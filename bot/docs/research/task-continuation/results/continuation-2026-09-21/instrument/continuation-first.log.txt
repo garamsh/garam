@@ -1,1 +1,0 @@
-ok  	github.com/garamsh/sherlock/tests	5.071s

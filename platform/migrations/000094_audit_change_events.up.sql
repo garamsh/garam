@@ -35,7 +35,10 @@ CREATE TABLE audit_change_events (
 
 CREATE INDEX audit_change_events_org_idx ON audit_change_events (org_grn, recorded_at DESC, id DESC);
 
-CREATE FUNCTION audit_org_created() RETURNS trigger LANGUAGE plpgsql AS $$
+-- The functions keep the search path the migration ran under, so a trigger
+-- writes the table of the schema it was created in and not whichever
+-- schema a later session names first.
+CREATE FUNCTION audit_org_created() RETURNS trigger LANGUAGE plpgsql SET search_path FROM CURRENT AS $$
 BEGIN
     INSERT INTO audit_change_events (org_grn, subject_grn, change)
     VALUES (NEW.grn, NEW.grn, 'org_created');
@@ -46,7 +49,7 @@ $$;
 CREATE TRIGGER audit_org_created AFTER INSERT ON orgs
     FOR EACH ROW EXECUTE FUNCTION audit_org_created();
 
-CREATE FUNCTION audit_member_changed() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION audit_member_changed() RETURNS trigger LANGUAGE plpgsql SET search_path FROM CURRENT AS $$
 BEGIN
     IF TG_OP = 'INSERT' THEN
         INSERT INTO audit_change_events (org_grn, subject_grn, change, role_after)

@@ -29,5 +29,8 @@ lint:
 test:
 	pnpm test
 
+# vite empties dist/, and with it the tracked .gitkeep that lets the
+# core compile before the page is built, so the build puts it back.
 build:
 	pnpm build
+	touch dist/.gitkeep

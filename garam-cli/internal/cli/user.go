@@ -11,10 +11,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/garamsh/garam/garam-cli/internal/session"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
 	apigen "github.com/garamsh/garam/lib/platform-sdk-go"
+	"github.com/garamsh/garam/lib/session"
 )
 
 // userRequestTimeout bounds one call a user command makes to the API.
@@ -44,6 +44,10 @@ func (f *userFlags) bind(cmd *cobra.Command) {
 	cmd.PersistentFlags().StringVarP(&f.output, "output", "o", outputTable, "table or json")
 }
 
+// cliApp is how the CLI names itself to the platform and to the
+// person.
+var cliApp = session.App{Name: "garam CLI", SignIn: "run garam login"}
+
 // userCommand is one run of a user command: the session it calls as,
 // and where it prints.
 type userCommand struct {
@@ -70,7 +74,7 @@ func newUserCommand(cmd *cobra.Command, flags *userFlags) (*userCommand, error) 
 		return nil, err
 	}
 	return &userCommand{
-		flags: flags, session: session.New(endpoint, path, &http.Client{Timeout: userRequestTimeout}),
+		flags: flags, session: session.New(cliApp, endpoint, path, &http.Client{Timeout: userRequestTimeout}),
 		out: cmd.OutOrStdout(),
 	}, nil
 }

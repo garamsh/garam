@@ -1,8 +1,9 @@
-// Package session is the garam CLI's session with the platform
-// (ADR-0120): the credentials file it is kept in between runs, the lock
-// two commands share it under, the device grant that signs the CLI in,
-// and the refresh that keeps the session live. Every command, the
-// platform's and cowork's alike (ADR-0133), presents the bearer
+// Package session is a person's session with the platform (ADR-0120):
+// the credentials file it is kept in between runs, the lock two
+// processes share it under, the device grant that signs a client in,
+// and the refresh that keeps the session live. Every call a client
+// makes as the person, the garam CLI's commands (ADR-0133) and the
+// desktop app's account calls (ADR-0202) alike, presents the bearer
 // Session.Bearer answers, so a credential read from anywhere else lands
 // there and nowhere else.
 package session
@@ -21,8 +22,9 @@ import (
 )
 
 // File is the credentials file: per platform endpoint, the session's
-// tokens and the organization `garam orgs use` saved. The tokens are a
-// session's, so the file is its owner's alone and nothing prints it.
+// tokens and the organization the CLI's `garam orgs use` saved. The
+// tokens are a session's, so the file is its owner's alone and nothing
+// prints it.
 type File struct {
 	Endpoints map[string]*Entry `json:"endpoints"`
 }
@@ -42,10 +44,12 @@ func (e *Entry) SignedIn(now time.Time) bool {
 	return e != nil && e.RefreshToken != "" && now.Before(e.RefreshExpiresAt)
 }
 
-// Path is configHome/garam/credentials, or ~/.config/garam/credentials
-// where configHome, the caller's XDG_CONFIG_HOME, is empty. A relative
-// one is ignored, as the XDG base directory specification has it.
-func Path(configHome string) (string, error) {
+// Path is configHome/garam/<elem...>/credentials, or
+// ~/.config/garam/<elem...>/credentials where configHome, the caller's
+// XDG_CONFIG_HOME, is empty. A relative one is ignored, as the XDG base
+// directory specification has it. A client with a file of its own names
+// the directories under garam/ it keeps it in.
+func Path(configHome string, elem ...string) (string, error) {
 	if !filepath.IsAbs(configHome) {
 		home, err := os.UserHomeDir()
 		if err != nil {
@@ -53,11 +57,11 @@ func Path(configHome string) (string, error) {
 		}
 		configHome = filepath.Join(home, ".config")
 	}
-	return filepath.Join(configHome, "garam", "credentials"), nil
+	return filepath.Join(configHome, "garam", filepath.Join(elem...), "credentials"), nil
 }
 
 // Store reads and writes the credentials file at its path under an
-// exclusive lock on a file beside it, so two commands refreshing at
+// exclusive lock on a file beside it, so two processes refreshing at
 // once spend the refresh token once: the second reads what the first
 // wrote.
 type Store struct {

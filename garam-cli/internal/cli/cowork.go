@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/garamsh/garam/garam-cli/internal/session"
+	"github.com/garamsh/garam/lib/session"
 )
 
 // defaultCoworkEndpoint is the cowork a command talks to where neither

@@ -19,8 +19,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
-	"github.com/garamsh/garam/garam-cli/internal/session"
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/session"
 )
 
 // TestAPIOperations_PlaceEveryOperationOfTheSpecification is the
@@ -98,7 +98,7 @@ func signedInTo(t *testing.T, endpoint string) {
 	dir := t.TempDir()
 	t.Setenv(string(envXDGConfigHome), dir)
 	path := filepath.Join(dir, "garam", "credentials")
-	require.NoError(t, session.New(endpoint, path, nil).Store.Update(func(file *session.File) (bool, error) {
+	require.NoError(t, session.New(cliApp, endpoint, path, nil).Store.Update(func(file *session.File) (bool, error) {
 		file.Endpoints[endpoint] = &session.Entry{
 			AccessToken: "access", AccessExpiresAt: time.Now().Add(time.Hour),
 			RefreshToken: "refresh", RefreshExpiresAt: time.Now().Add(24 * time.Hour), Org: "acme",

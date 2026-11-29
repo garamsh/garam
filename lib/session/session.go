@@ -13,7 +13,7 @@ import (
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 )
 
-// DefaultEndpoint is the platform the CLI signs in to where nothing
+// DefaultEndpoint is the platform a client signs in to where nothing
 // names another (ADR-0120).
 const DefaultEndpoint = "https://garam.sh"
 
@@ -55,9 +55,21 @@ func loopback(host string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// Session is the CLI's session with one platform endpoint, kept in a
+// App is what a client says of itself to the platform and to the
+// person.
+type App struct {
+	// Name is what the platform's session list calls the client, the
+	// host it runs on appended.
+	Name string
+	// SignIn is what a refusal tells the person to do, such as
+	// "run garam login".
+	SignIn string
+}
+
+// Session is a client's session with one platform endpoint, kept in a
 // store.
 type Session struct {
+	App      App
 	Endpoint string
 	Store    Store
 	HTTP     *http.Client
@@ -66,9 +78,9 @@ type Session struct {
 	SlowDown time.Duration
 }
 
-// New is the session with endpoint kept in the file at path.
-func New(endpoint, path string, h *http.Client) *Session {
-	return &Session{Endpoint: endpoint, Store: Store{Path: path}, HTTP: h, Now: time.Now, SlowDown: slowDownStep}
+// New is app's session with endpoint kept in the file at path.
+func New(app App, endpoint, path string, h *http.Client) *Session {
+	return &Session{App: app, Endpoint: endpoint, Store: Store{Path: path}, HTTP: h, Now: time.Now, SlowDown: slowDownStep}
 }
 
 // APIBase is where the platform's browser API answers under the
@@ -104,7 +116,7 @@ func (s *Session) SignedIn(ctx context.Context) (*platformsdk.ClientWithResponse
 
 func (s *Session) notSignedIn() error {
 	return errorx.New(errorx.KindUnauthenticated,
-		fmt.Sprintf("not signed in to %s; run garam login", s.Endpoint))
+		fmt.Sprintf("not signed in to %s; %s", s.Endpoint, s.App.SignIn))
 }
 
 // Bearer answers the session's access token, refreshed first where it
@@ -169,8 +181,8 @@ func unexpected(resp *http.Response) error {
 	return errorx.New(errorx.KindUnavailable, "the platform answered "+resp.Status)
 }
 
-// Org is the organization `garam orgs use` saved for the endpoint,
-// empty where none is.
+// Org is the organization the CLI's `garam orgs use` saved for the
+// endpoint, empty where none is.
 func (s *Session) Org() (string, error) {
 	var org string
 	err := s.Store.Update(func(f *File) (bool, error) {

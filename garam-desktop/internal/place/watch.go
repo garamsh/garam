@@ -1,0 +1,233 @@
+package place
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"sort"
+	"sync"
+
+	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+)
+
+// unknown is how an open enumeration's value this client does not
+// know is read (VER-5).
+const unknown = "unknown"
+
+// Bot is one Bot of the place, as far as a list shows it.
+type Bot struct {
+	Name    string `json:"name"`
+	Role    string `json:"role"`
+	Stopped bool   `json:"stopped"`
+}
+
+// View is what a watch holds of the place: the place as it was read
+// last and its objects, by "<kind>/<name>".
+type View struct {
+	mu      sync.Mutex
+	place   v1alpha1.Place
+	objects map[string]v1alpha1.Entry
+}
+
+// Place is the place as the watch read it last.
+func (v *View) Place() v1alpha1.Place {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.place
+}
+
+// Objects are the objects the watch holds, by "<kind>/<name>".
+func (v *View) Objects() map[string]v1alpha1.Entry {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	objects := make(map[string]v1alpha1.Entry, len(v.objects))
+	for k, e := range v.objects {
+		objects[k] = e
+	}
+	return objects
+}
+
+// Bots are the place's Bots, by name.
+func (v *View) Bots() []Bot {
+	return botsOf(v.Objects())
+}
+
+func botsOf(objects map[string]v1alpha1.Entry) []Bot {
+	bots := []Bot{}
+	for _, e := range objects {
+		var object struct {
+			Kind     string `json:"kind"`
+			Metadata struct {
+				Name string `json:"name"`
+			} `json:"metadata"`
+			Spec struct {
+				Persona struct {
+					Role string `json:"role"`
+				} `json:"persona"`
+			} `json:"spec"`
+		}
+		if json.Unmarshal(e.Object, &object) != nil || object.Kind != v1alpha1.KindBot || object.Metadata.Name == "" {
+			continue
+		}
+		bots = append(bots, Bot{Name: object.Metadata.Name, Role: object.Spec.Persona.Role, Stopped: e.Stopped})
+	}
+	sort.Slice(bots, func(i, j int) bool { return bots[i].Name < bots[j].Name })
+	return bots
+}
+
+// Bots reads the place's Bots once, after discovery.
+func (c *Client) Bots(ctx context.Context) ([]Bot, error) {
+	if err := c.Check(ctx); err != nil {
+		return nil, err
+	}
+	path := v1alpha1.Prefix + "/objects/" + v1alpha1.KindBot
+	a, err := send(ctx, http.MethodGet, path, nil)
+	if err != nil {
+		return nil, err
+	}
+	if a.status != http.StatusOK {
+		return nil, a.failure(http.MethodGet, path)
+	}
+	var list v1alpha1.List[v1alpha1.Entry]
+	if err := json.Unmarshal(a.body, &list); err != nil {
+		return nil, err
+	}
+	objects := make(map[string]v1alpha1.Entry, len(list.Items))
+	for _, e := range list.Items {
+		if key, ok := keyOf(e); ok {
+			objects[key] = e
+		}
+	}
+	return botsOf(objects), nil
+}
+
+// Watch reads the place and follows its changes until ctx ends. It
+// returns at once, before it has read anything.
+func (c *Client) Watch(ctx context.Context) *View {
+	v := &View{objects: map[string]v1alpha1.Entry{}}
+	go c.follow(ctx, v)
+	return v
+}
+
+// follow reads discovery, then the state, then changes from the
+// state's cursor (WATCH-1, WATCH-4).
+func (c *Client) follow(ctx context.Context, v *View) {
+	backoff := firstBackoff
+	// wait is the wait after a failure (T-9): a Retry-After where the
+	// daemon gave one with 429 or 503, otherwise the backoff, doubling.
+	wait := func(a answer) error {
+		if a.retryAfter > 0 && (a.status == http.StatusTooManyRequests || a.status == http.StatusServiceUnavailable) {
+			return c.sleep(ctx, a.retryAfter)
+		}
+		d := backoff
+		backoff = min(2*backoff, lastBackoff)
+		return c.sleep(ctx, d)
+	}
+	discovered, cursor := false, ""
+	for ctx.Err() == nil {
+		if !discovered {
+			if err := c.Check(ctx); err != nil {
+				if wait(answer{}) != nil {
+					return
+				}
+				continue
+			}
+			discovered = true
+		}
+		if cursor == "" {
+			a, err := send(ctx, http.MethodGet, v1alpha1.Prefix+"/state", nil)
+			var state v1alpha1.State
+			if err != nil || a.status != http.StatusOK || json.Unmarshal(a.body, &state) != nil {
+				if wait(a) != nil {
+					return
+				}
+				continue
+			}
+			v.reset(state)
+			cursor, backoff = state.Cursor, firstBackoff
+			continue
+		}
+		a, err := send(ctx, http.MethodGet, v1alpha1.Prefix+"/changes", url.Values{"after": {cursor}})
+		var changes v1alpha1.Changes
+		switch {
+		case err == nil && a.status == http.StatusGone:
+			// CLI-3: the expired cursor is never sent again.
+			cursor = ""
+		case err == nil && a.status == http.StatusOK && json.Unmarshal(a.body, &changes) == nil:
+			// CLI-4: the next request goes at once.
+			v.apply(changes.Changes)
+			cursor, backoff = changes.Cursor, firstBackoff
+		default:
+			if wait(a) != nil {
+				return
+			}
+		}
+	}
+}
+
+// reset replaces the view with state.
+func (v *View) reset(state v1alpha1.State) {
+	objects := make(map[string]v1alpha1.Entry, len(state.Objects))
+	for _, e := range state.Objects {
+		if key, ok := keyOf(e); ok {
+			objects[key] = e
+		}
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.place, v.objects = normalise(state.Place), objects
+}
+
+// apply applies changes and skips a type it does not hold (CLI-2).
+func (v *View) apply(changes []v1alpha1.Change) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	for _, change := range changes {
+		switch change.Type {
+		case v1alpha1.ChangePlace:
+			var p v1alpha1.Place
+			if !change.Deleted && json.Unmarshal(change.Value, &p) == nil {
+				v.place = normalise(p)
+			}
+		case v1alpha1.ChangeObject:
+			var e v1alpha1.Entry
+			switch {
+			case change.Deleted:
+				delete(v.objects, change.Key)
+			case json.Unmarshal(change.Value, &e) == nil:
+				v.objects[change.Key] = e
+			}
+		}
+	}
+}
+
+// keyOf is an entry's key, "<kind>/<name>".
+func keyOf(e v1alpha1.Entry) (string, bool) {
+	var object struct {
+		Kind     string `json:"kind"`
+		Metadata struct {
+			Name string `json:"name"`
+		} `json:"metadata"`
+	}
+	if json.Unmarshal(e.Object, &object) != nil || object.Kind == "" || object.Metadata.Name == "" {
+		return "", false
+	}
+	return object.Kind + "/" + object.Metadata.Name, true
+}
+
+// normalise reads an enumeration's value it does not know as unknown
+// rather than as a value it does (VER-5).
+func normalise(p v1alpha1.Place) v1alpha1.Place {
+	switch p.Kind {
+	case v1alpha1.PlacePC, v1alpha1.PlaceNaruHost:
+	default:
+		p.Kind = unknown
+	}
+	switch p.Host.State {
+	case v1alpha1.HostStarting, v1alpha1.HostRunning, v1alpha1.HostStopped, v1alpha1.HostFailed:
+	default:
+		p.Host.State = unknown
+	}
+	return p
+}

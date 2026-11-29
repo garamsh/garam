@@ -4,9 +4,10 @@ What the Linux desktop app, `garam-desktop/`, is responsible for: the
 two paths it reaches the PC and the account by, what it holds, the
 releases it requires, and how it is packaged.
 
-Nothing here is built. ADR-0202 decides the shape and #2128 builds
-it; the directory, its gate and its entry in `tooling/ci/modules` do
-not exist until its second pull request merges.
+Built so far: the folder, its gate, its page and the client of the PC's
+daemon (#2128, second pull request). Not built: the account path, the
+registration of the PC, any screen, any style and every package. Each
+section below says which of its parts exist.
 
 ## Contents
 - What it is
@@ -27,16 +28,36 @@ system's web view, with a TypeScript and React front end that uses
 `go.work` with the front end as a pnpm package inside it. The engine,
 `garam-bot daemon`, stays in garam-bot.
 
+The core is `cmd/garam-desktop/`, which creates one window and binds
+`internal/app/`'s services. The front end is `frontend/`, built by
+Vite into `frontend/dist/`, which `frontend/embed.go` embeds; only the
+`.gitkeep` there is tracked, so the core compiles before the page is
+built. The page calls a bound method by its name and holds no token,
+socket path or address. It shows the place's Bots as an unstyled list
+and imports nothing of `lib/design/` yet.
+
+`garam-desktop` and `garam-desktop/frontend` are two modules in
+`tooling/ci/modules`, the first depending on the second, since the core
+embeds the page's build. The core links WebKitGTK: Wails v3.1.0 builds
+against GTK 4, WebKitGTK 6.0 and libsoup 3 by default, which
+`make -C garam-desktop system-deps` installs on a runner and names
+elsewhere.
+
 ## The two paths
 
-- **The PC's own place:** `garam-desktop/internal/place/`, the client
-  of the daemon's local API, interface 12 in garam-bot's `api` module.
-  It finds the socket as that specification's T-2 says, reads
+- **The PC's own place:** `garam-desktop/internal/place/`, built: the
+  client of the daemon's local API, interface 12 in garam-bot's `api`
+  module. It finds the socket as that specification's T-2 says, reads
   `GET /daemon/versions` first, and reports an unsupported release as
-  unsupported, never as a daemon that is down.
-- **The whole account:** `garam-desktop/internal/account/`, the client
-  of garam's public API through `lib/platform-sdk-go/`, signed in by
-  the device grant (ADR-0120) with a session of its own.
+  unsupported, never as a daemon that is down. Its tests run garam-bot's
+  client suite against the suite's scripted daemon, and list Bots from
+  garam-bot's reference daemon, which they serve in the test's process.
+  It reads, watches, claims and deletes; it has no start, stop or write
+  of an object yet.
+- **The whole account:** `garam-desktop/internal/account/`, not built:
+  the client of garam's public API through `lib/platform-sdk-go/`,
+  signed in by the device grant (ADR-0120) with a session of its own.
+  The grant is still in `garam-cli/internal/session/`.
 - The packages import neither each other nor the other's module, and a
   test fails the build when one does. Registering the PC is the one act
   needing both, and `garam-desktop/internal/registration/` is the one
@@ -56,7 +77,8 @@ system's web view, with a TypeScript and React front end that uses
 
 - Interface 12 `v1alpha1`, at a `SpecRelease` of the same major and
   minor as 0.1. The pin is in `garam-desktop/go.mod`, which is
-  authoritative for the garam-bot commit or tag.
+  authoritative: the tag `api/v0.9.0` of garam-bot, the first to hold
+  interface 12.
 - The public API of the garam release the app is tagged with. No
   version of the server is read at run time.
 
@@ -75,12 +97,19 @@ account's places and bots are is the platform's.
 
 ## Not established
 
-- **Everything above is unbuilt** (#2128).
+- **Every part this page does not call built** (#2128).
 - **Where the `.deb` and `.rpm` repository is hosted,** so how an
   installed app is updated.
 - **How the app reads a server's release,** which no endpoint answers.
-- **That Wails v3 builds on the CI runner and on the distributions'
-  WebKitGTK,** which the second pull request measures.
+- **That Wails v3 builds on the distributions' WebKitGTK.** It built in
+  an `ubuntu:24.04` container against GTK 4 and against GTK 3 (build tag
+  `gtk3`); the CI runner is the same release. Debian 12 and the RPM
+  distributions are unmeasured, and the packages the default build
+  needs decide which releases the `.deb` and the `.rpm` can name.
+- **That the window opens and the page reaches the core.** No test
+  starts the web view; the Bot list is tested at the core's method and
+  at the page's component, and the call between them is a name the page
+  spells (`frontend/src/place.ts`).
 
 ## Decisions this rests on
 

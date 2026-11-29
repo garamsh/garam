@@ -1,0 +1,33 @@
+# garam-desktop/frontend — the desktop app's page (ADR-0202), a Vite and
+# React package that installs from the workspace's lockfile at the root.
+# Its verbs are every module's (#1661); `make -C garam-desktop/frontend
+# ci` is its gate, and `build` writes the dist/ the core embeds.
+
+.PHONY: ci install format lint test build
+
+ci: install format lint test build
+
+# install pins the install to the lockfile, which pnpm would otherwise
+# resolve itself.
+install:
+	pnpm install --frozen-lockfile
+
+# prettier reports no count and exits 0 when its ignore files leave it
+# nothing, so the files it checks are listed first and zero fails.
+FORMAT_FILES = $(shell git ls-files --cached --others --exclude-standard -- '*.ts' '*.tsx' '*.json' '*.html')
+
+format:
+	@echo 'format: $(words $(FORMAT_FILES)) files (prettier)'
+	@test -n '$(FORMAT_FILES)' || { echo 'format: nothing to check — git lists no file prettier reads'; exit 1; }
+	@pnpm exec prettier --check $(FORMAT_FILES)
+
+# tsc is the page's only linter for now: strict, with unused locals and
+# parameters errors. ESLint arrives with the first screen.
+lint:
+	pnpm typecheck
+
+test:
+	pnpm test
+
+build:
+	pnpm build

@@ -914,6 +914,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/send-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.
+         * @description Answers the send events garam recorded in the transaction of each send's outcome (ADR-0106) where the organization is the sender's or the recipient's, newest first, paged by `limit` and `offset` like every other list. An event names the sender, the recipient and whether garam authorized the send; an authorized one names the message it stored and when, and a refused one names none. No event carries a body.
+         *
+         *     `iam:audit.read` on the organization is decided by the policy service, current, as for the audit records (ADR-0201). A caller it refuses is answered 403.
+         */
+        get: operations["listSendEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/change-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.
+         * @description Answers the organization's creation and each member added, removed or given another role, newest first, paged by `limit` and `offset` (ADR-0201). Each is recorded in the transaction of the change itself. A membership that goes because its organization is deleted is not an event: the events go with the organization.
+         *
+         *     Authorized as the send events are.
+         */
+        get: operations["listChangeEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/apps": {
         parameters: {
             query?: never;
@@ -2460,6 +2504,33 @@ export interface components {
              * @description Until when the issued credential is accepted; absent for one that does not expire.
              */
             notAfter?: string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        SendEvent: {
+            senderGrn: string;
+            recipientGrn: string;
+            /** @enum {string} */
+            decision: "authorized" | "refused";
+            /** @description The message an authorized send stored; absent when refused. */
+            messageId?: string;
+            /**
+             * Format: date-time
+             * @description When the queue stored it; absent when refused.
+             */
+            messageCreatedAt?: string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        ChangeEvent: {
+            /** @description The user a membership change is about, or the organization for its creation. */
+            subjectGrn: string;
+            /** @enum {string} */
+            change: "org_created" | "member_added" | "member_removed" | "member_role_changed";
+            /** @description The role the member held before; absent where it held none. */
+            roleBefore?: string;
+            /** @description The role the member holds after; absent where it holds none. */
+            roleAfter?: string;
             /** Format: date-time */
             recordedAt: string;
         };
@@ -4627,6 +4698,68 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+        };
+    };
+    listSendEvents: {
+        parameters: {
+            query?: {
+                /** @description Maximum entries to return; 0 means no limit. */
+                limit?: components["parameters"]["limit"];
+                offset?: components["parameters"]["offset"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organization's send events, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SendEvent"][];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listChangeEvents: {
+        parameters: {
+            query?: {
+                /** @description Maximum entries to return; 0 means no limit. */
+                limit?: components["parameters"]["limit"];
+                offset?: components["parameters"]["offset"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organization's change events, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeEvent"][];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listApps: {

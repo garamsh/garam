@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -15,10 +16,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam/garam-cli/internal/session"
 	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
+	"github.com/garamsh/garam/lib/session"
 )
+
+// app is a client that is not the CLI, so a message or a name the
+// library took from the CLI would not match it.
+var app = session.App{Name: "test client", SignIn: "sign in again here"}
 
 // platform answers the device grant as garam's does: each poll the
 // next of polls, then ada's tokens; each refresh spends its token for
@@ -30,6 +35,7 @@ type platform struct {
 	refresh  string
 	issued   int
 	loggedIn map[string]bool
+	names    []string
 }
 
 func (p *platform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -55,6 +61,7 @@ func (p *platform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			answer(400, map[string]string{"error": "invalid_client"})
 			return
 		}
+		p.names = append(p.names, r.Form.Get("client_name"))
 		answer(200, map[string]any{"device_code": "dc", "user_code": "ABCD-EFGH", "verification_uri": "/device",
 			"verification_uri_complete": "/device?code=ABCD-EFGH", "expires_in": 600, "interval": 0})
 	case "/api/auth/device/token":
@@ -88,7 +95,7 @@ func newSession(t *testing.T, now *time.Time, polls ...string) (*session.Session
 	p := &platform{loggedIn: map[string]bool{}, polls: polls}
 	srv := httptest.NewServer(p)
 	t.Cleanup(srv.Close)
-	s := session.New(srv.URL, filepath.Join(t.TempDir(), "garam", "credentials"), srv.Client())
+	s := session.New(app, srv.URL, filepath.Join(t.TempDir(), "garam", "credentials"), srv.Client())
 	s.Now = func() time.Time { return *now }
 	s.SlowDown = 50 * time.Millisecond
 	return s, p
@@ -150,6 +157,22 @@ func TestSession_EndsTheGrantOnADenialOrALapse(t *testing.T) {
 	}
 }
 
+// TestSession_NamesTheClientAndTellsTheLapsedCodeHowToSignIn: the name
+// the platform lists and the instruction a lapsed code gives are the
+// app's, whatever app it is.
+func TestSession_NamesTheClientAndTellsTheLapsedCodeHowToSignIn(t *testing.T) {
+	now := time.Now()
+	s, p := newSession(t, &now, "expired_token")
+	code, err := s.Start(context.Background())
+	require.NoError(t, err)
+	require.Len(t, p.names, 1)
+	assert.True(t, strings.HasPrefix(p.names[0], app.Name), p.names[0])
+	err = s.Wait(context.Background(), code)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), app.SignIn+" again")
+	assert.NotContains(t, err.Error(), "garam login")
+}
+
 // TestSession_RefreshesALapsingTokenOnce has the access token lapse,
 // and the next bearer spend the refresh token for a new pair.
 func TestSession_RefreshesALapsingTokenOnce(t *testing.T) {
@@ -175,7 +198,7 @@ func TestSession_IsNotSignedInWithoutALiveSession(t *testing.T) {
 	s, p := newSession(t, &now)
 	_, err := s.Bearer(context.Background())
 	assert.True(t, errorx.IsKind(err, errorx.KindUnauthenticated))
-	assert.Contains(t, err.Error(), "garam login")
+	assert.Contains(t, err.Error(), app.SignIn)
 
 	signIn(t, s)
 	p.refresh = "spent elsewhere"
@@ -212,7 +235,7 @@ func TestSession_LogoutRevokesAndKeepsTheOrganization(t *testing.T) {
 func TestStore_RefusesAFileOthersCanRead(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "credentials")
 	require.NoError(t, os.WriteFile(path, []byte(`{"endpoints":{"https://garam.sh":{"org":"acme"}}}`), 0o644))
-	s := session.New("https://garam.sh", path, nil)
+	s := session.New(app, "https://garam.sh", path, nil)
 	_, err := s.Org()
 	assert.True(t, errorx.IsKind(err, errorx.KindFailedPrecondition))
 	assert.ErrorContains(t, err, "readable by others")
@@ -230,7 +253,7 @@ func TestStore_ReadsTheFileFieldByField(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, []byte(`{"endpoints":{"https://garam.sh":{
 		"accessToken":"a","accessExpiresAt":"2030-01-01T00:00:00Z",
 		"refreshToken":"r","refreshExpiresAt":"2030-02-01T00:00:00Z","org":"acme"}}}`), 0o600))
-	s := session.New("https://garam.sh", path, nil)
+	s := session.New(app, "https://garam.sh", path, nil)
 	s.Now = func() time.Time { return time.Date(2029, 1, 1, 0, 0, 0, 0, time.UTC) }
 	bearer, err := s.Bearer(context.Background())
 	require.NoError(t, err)
@@ -248,6 +271,9 @@ func TestPath_FollowsXDGConfigHomeWhenItIsAbsolute(t *testing.T) {
 	got, err := session.Path("/etc/xdg-here")
 	require.NoError(t, err)
 	assert.Equal(t, "/etc/xdg-here/garam/credentials", got)
+	got, err = session.Path("/etc/xdg-here", "desktop")
+	require.NoError(t, err)
+	assert.Equal(t, "/etc/xdg-here/garam/desktop/credentials", got)
 	got, err = session.Path("relative")
 	require.NoError(t, err)
 	assert.Equal(t, filepath.Join(home, ".config", "garam", "credentials"), got)
@@ -279,7 +305,7 @@ func TestParseEndpoint_AcceptsAnOriginTheTokensMayCross(t *testing.T) {
 // TestVerificationURL_JoinsThePathTheAPIAnswersToTheEndpoint, and keeps
 // an absolute URL as answered.
 func TestVerificationURL_JoinsThePathTheAPIAnswersToTheEndpoint(t *testing.T) {
-	s := session.New("https://garam.sh", "", nil)
+	s := session.New(app, "https://garam.sh", "", nil)
 	assert.Equal(t, "https://garam.sh/device?code=BCDF-GHJK",
 		s.VerificationURL(&platformsdk.DeviceCode{VerificationUriComplete: "/device?code=BCDF-GHJK"}))
 	assert.Equal(t, "https://other.example/device",

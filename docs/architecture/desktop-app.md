@@ -57,7 +57,7 @@ elsewhere.
 - **The whole account:** `garam-desktop/internal/account/`, not built:
   the client of garam's public API through `lib/platform-sdk-go/`,
   signed in by the device grant (ADR-0120) with a session of its own.
-  The grant is still in `garam-cli/internal/session/`.
+  The grant is `lib/session/`, which `garam-cli/` links too.
 - The packages import neither each other nor the other's module, and a
   test fails the build when one does. Registering the PC is the one act
   needing both, and `garam-desktop/internal/registration/` is the one

@@ -124,7 +124,7 @@ out.
 lets an agent run the CLI as itself, with no sign-in and no browser
 step. Today every command presents a person's session. When it is
 built it is read where the session's bearer is answered,
-`garam-cli/internal/session`, so cowork's commands and its bridge take
+`lib/session`, so cowork's commands and its bridge take
 it with the platform's (ADR-0133).
 
 - **A service that rests on garam reads the same token.** codehub's
@@ -149,9 +149,10 @@ it with the platform's (ADR-0133).
 
 ## What it keeps
 
-`garam-cli/internal/session` holds all of it: the file's format, its
-lock, the device grant and the refresh, and the bearer every command
-presents (ADR-0133).
+`lib/session` holds all of it: the file's format, its lock, the device
+grant and the refresh, and the bearer every command presents
+(ADR-0133). The desktop app links the same library for its own file
+(ADR-0202), and the CLI names itself to it.
 
 - **The file.** `$XDG_CONFIG_HOME/garam/credentials`, or
   `~/.config/garam/credentials` where that is unset or relative. It

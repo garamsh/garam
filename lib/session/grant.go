@@ -11,10 +11,10 @@ import (
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 )
 
-// ClientName is what the platform's session list calls this CLI: the
-// host it runs on, bounded as the platform bounds it.
-func ClientName() string {
-	name := "garam CLI"
+// ClientName is what the platform's session list calls app: its name
+// and the host it runs on, bounded as the platform bounds it.
+func ClientName(app App) string {
+	name := app.Name
 	if host, err := os.Hostname(); err == nil && host != "" {
 		name += " on " + host
 	}
@@ -25,13 +25,13 @@ func ClientName() string {
 	return name
 }
 
-// Start begins a device sign-in (RFC 8628 §3.2) under the CLI's name.
+// Start begins a device sign-in (RFC 8628 §3.2) under the app's name.
 func (s *Session) Start(ctx context.Context) (*platformsdk.DeviceCode, error) {
 	client, err := s.Anonymous()
 	if err != nil {
 		return nil, err
 	}
-	name := ClientName()
+	name := ClientName(s.App)
 	resp, err := client.RequestDeviceCodeWithFormdataBodyWithResponse(ctx, platformsdk.RequestDeviceCodeFormdataRequestBody{
 		ClientId: platformsdk.DeviceCodeRequestClientIdGaramCli, ClientName: &name,
 	})
@@ -114,7 +114,7 @@ func (s *Session) poll(ctx context.Context, code *platformsdk.DeviceCode) (*plat
 		case platformsdk.AccessDenied:
 			return nil, errorx.New(errorx.KindPermissionDenied, "the sign-in was denied")
 		case platformsdk.ExpiredToken:
-			return nil, errorx.New(errorx.KindDeadlineExceeded, "the code lapsed before it was approved; run garam login again")
+			return nil, errorx.New(errorx.KindDeadlineExceeded, "the code lapsed before it was approved; "+s.App.SignIn+" again")
 		default:
 			return nil, errorx.New(errorx.KindInvalidArgument, "the token endpoint refused the poll: "+string(resp.JSON400.Error))
 		}

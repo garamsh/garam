@@ -15,8 +15,8 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
 
-	"github.com/garamsh/garam/garam-cli/internal/session"
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/session"
 )
 
 // What cowork's MCP endpoint publishes besides its tools

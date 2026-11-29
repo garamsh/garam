@@ -1757,3 +1757,10 @@ ADRs:
   vendored; the connector pins garam-bot's `api` module and
   `garam-bot` chart; the pair of garam-bot ADR 0051; accepted, not
   built (#2132, #2133, #2134); supersedes 0186 from #2133
+- [0199](./adr/0199-a-pin-of-garams-server-root-survives-the-roots-renewal-when-the-renewal-keeps-the-key-and-a-new-key-is-a-replacement.md)
+  — a renewal of garam's server root keeps its key and subject, so
+  every pin survives it while the earlier certificate is valid; a
+  connector's root file may hold several certificates, read per
+  verification, and learns a renewed root from its deployment alone;
+  a new key is a replacement and a re-pin; accepted, built for the
+  documents only (garam-bot#1207 builds the connector's side)

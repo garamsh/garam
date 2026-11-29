@@ -8,7 +8,8 @@ found wrong is corrected in an appended note, not edited out; a revised
 decision is a new ADR that supersedes this one.
 
 Drafted for #2098, which `audit.md` §Open questions listed as three
-open points. garam is read at `0e8134fa92867a3718c86960a9bc81776a14f5e3`.
+open points. garam is read at
+`0e8134fa92867a3718c86960a9bc81776a14f5e3`.
 
 ## Context
 

@@ -1,0 +1,264 @@
+// Package account is the client of garam's public API for the person's
+// whole account: the places it holds and the bots declared at them,
+// with whether each bot can take a message. It calls as the person,
+// with the device-grant session of lib/session, never as a bot
+// (ADR-0202). It imports nothing of garam-bot, and package place
+// imports nothing of it.
+package account
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"path/filepath"
+	"sort"
+
+	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/grn"
+	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
+	"github.com/garamsh/garam/lib/session"
+)
+
+// App is how the desktop app names itself to the platform and to the
+// person.
+var App = session.App{Name: "garam desktop", SignIn: "sign in from the app"}
+
+// credentialsDir is the folder under garam's config folder that holds
+// the app's own credentials file, apart from the CLI's.
+const credentialsDir = "desktop"
+
+// SessionPath is the app's credentials file under configHome, which
+// is $XDG_CONFIG_HOME.
+func SessionPath(configHome string) (string, error) {
+	return session.Path(configHome, credentialsDir)
+}
+
+// orgPage is how many organizations one request asks for.
+const orgPage = 100
+
+// Place is an instance of the account, where bots are declared.
+type Place struct {
+	// GRN names the place.
+	GRN string `json:"grn"`
+	// Name is what the organization calls it.
+	Name string `json:"name"`
+	// Org is the identifier of the organization it belongs to.
+	Org string `json:"org"`
+	// Installation is the identifier of the installation it is a copy
+	// of.
+	Installation string `json:"installation"`
+	// Instance is its own identifier.
+	Instance string `json:"instance"`
+}
+
+// Bot is a Bot declared at a place.
+type Bot struct {
+	// ID is the declaration's identifier, which names the bot to the
+	// availability route.
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Namespace string `json:"namespace"`
+	// Place is the place it is declared at.
+	Place Place `json:"place"`
+}
+
+// Client calls garam's public API as the person.
+type Client struct {
+	session *session.Session
+	flow    Flow
+}
+
+// New is a client calling with s.
+func New(s *session.Session) *Client { return &Client{session: s} }
+
+// Places lists the places of every organization the person belongs to,
+// sorted by organization, installation and name.
+func (c *Client) Places(ctx context.Context) ([]Place, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	orgs, err := listOrgs(ctx, api)
+	if err != nil {
+		return nil, err
+	}
+	var places []Place
+	for _, org := range orgs {
+		found, err := orgPlaces(ctx, api, org)
+		if err != nil {
+			return nil, err
+		}
+		places = append(places, found...)
+	}
+	sort.SliceStable(places, func(i, j int) bool {
+		a, b := places[i], places[j]
+		if a.Org != b.Org {
+			return a.Org < b.Org
+		}
+		if a.Installation != b.Installation {
+			return a.Installation < b.Installation
+		}
+		return a.Name < b.Name
+	})
+	return places, nil
+}
+
+func listOrgs(ctx context.Context, api *platformsdk.ClientWithResponses) ([]string, error) {
+	var orgs []string
+	for offset := 0; ; offset += orgPage {
+		limit, off := orgPage, offset
+		resp, err := api.ListOrgsWithResponse(ctx, &platformsdk.ListOrgsParams{Limit: &limit, Offset: &off})
+		if err != nil {
+			return nil, errorx.Wrap(err, "list organizations", errorx.KindUnavailable)
+		}
+		if resp.JSON200 == nil {
+			return nil, refusal(resp.HTTPResponse, resp.Body)
+		}
+		for _, o := range *resp.JSON200 {
+			id, err := identifier(o.Grn)
+			if err != nil {
+				return nil, err
+			}
+			orgs = append(orgs, id)
+		}
+		if len(*resp.JSON200) < orgPage {
+			return orgs, nil
+		}
+	}
+}
+
+func orgPlaces(ctx context.Context, api *platformsdk.ClientWithResponses, org string) ([]Place, error) {
+	installs, err := api.ListInstallationsWithResponse(ctx, org)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list installations", errorx.KindUnavailable)
+	}
+	if installs.JSON200 == nil {
+		return nil, refusal(installs.HTTPResponse, installs.Body)
+	}
+	var places []Place
+	for _, in := range *installs.JSON200 {
+		slug, err := identifier(in.Grn)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := api.ListInstancesWithResponse(ctx, org, slug)
+		if err != nil {
+			return nil, errorx.Wrap(err, "list instances", errorx.KindUnavailable)
+		}
+		if resp.JSON200 == nil {
+			return nil, refusal(resp.HTTPResponse, resp.Body)
+		}
+		for _, in := range *resp.JSON200 {
+			id, err := identifier(in.Grn)
+			if err != nil {
+				return nil, err
+			}
+			places = append(places, Place{GRN: in.Grn, Name: in.Name, Org: org, Installation: slug, Instance: id})
+		}
+	}
+	return places, nil
+}
+
+// Bots lists the Bots declared at p, sorted by namespace and name.
+func (c *Client) Bots(ctx context.Context, p Place) ([]Bot, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := api.ListInstanceDeclarationsWithResponse(ctx, p.Org, p.Installation, p.Instance)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list declarations", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return nil, refusal(resp.HTTPResponse, resp.Body)
+	}
+	var bots []Bot
+	for _, d := range resp.JSON200.Declarations {
+		var obj struct {
+			Kind     string `json:"kind"`
+			Metadata struct {
+				Name      string `json:"name"`
+				Namespace string `json:"namespace"`
+			} `json:"metadata"`
+		}
+		if json.Unmarshal(d.Object, &obj) != nil || obj.Kind != "Bot" {
+			continue
+		}
+		bots = append(bots, Bot{ID: d.Id, Name: obj.Metadata.Name, Namespace: obj.Metadata.Namespace, Place: p})
+	}
+	sort.SliceStable(bots, func(i, j int) bool {
+		a, b := bots[i], bots[j]
+		if a.Namespace != b.Namespace {
+			return a.Namespace < b.Namespace
+		}
+		return a.Name < b.Name
+	})
+	return bots, nil
+}
+
+// identifier is the last segment of a GRN, which the API's paths name
+// an entity by.
+func identifier(raw string) (string, error) {
+	g, err := grn.Parse(raw)
+	if err != nil {
+		return "", errorx.Wrap(err, "the API answered a malformed GRN", errorx.KindUnavailable)
+	}
+	return g.Identifier, nil
+}
+
+// refusal reads a refusal the API answered into an error carrying its
+// kind and message.
+func refusal(resp *http.Response, body []byte) error {
+	var e platformsdk.Error
+	if json.Unmarshal(body, &e) != nil || e.Message == "" {
+		return errorx.New(errorx.KindUnavailable, fmt.Sprintf("the API answered %s", resp.Status))
+	}
+	kind := errorx.KindUnknown
+	switch resp.StatusCode {
+	case http.StatusUnauthorized:
+		kind = errorx.KindUnauthenticated
+	case http.StatusForbidden:
+		kind = errorx.KindPermissionDenied
+	case http.StatusNotFound:
+		kind = errorx.KindNotFound
+	case http.StatusBadRequest:
+		kind = errorx.KindInvalidArgument
+	case http.StatusTooManyRequests:
+		kind = errorx.KindResourceExhausted
+	}
+	return errorx.New(kind, e.Message)
+}
+
+// The environment the app reads, as the CLI reads it.
+const (
+	envEndpoint = "GARAM_ENDPOINT"
+	envConfig   = "XDG_CONFIG_HOME"
+)
+
+// FromEnvironment is the app's client of the garam GARAM_ENDPOINT
+// names (session.DefaultEndpoint where unset), keeping its session in
+// $XDG_CONFIG_HOME/garam/desktop/credentials.
+func FromEnvironment(getenv func(string) string, userHome func() (string, error)) (*Client, error) {
+	raw := getenv(envEndpoint)
+	if raw == "" {
+		raw = session.DefaultEndpoint
+	}
+	endpoint, err := session.ParseEndpoint(raw)
+	if err != nil {
+		return nil, err
+	}
+	config := getenv(envConfig)
+	if config == "" {
+		home, err := userHome()
+		if err != nil {
+			return nil, errorx.Wrap(err, "find the home folder")
+		}
+		config = filepath.Join(home, ".config")
+	}
+	path, err := SessionPath(config)
+	if err != nil {
+		return nil, err
+	}
+	return New(session.New(App, endpoint, path, nil)), nil
+}

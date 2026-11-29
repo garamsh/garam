@@ -1,0 +1,343 @@
+package account_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/account"
+	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/grn"
+	"github.com/garamsh/garam/lib/session"
+)
+
+// fake is garam's public API as far as the account path reaches it:
+// the device grant, the lists down to a place's declarations, and the
+// availability route as ADR-0197 has it.
+type fake struct {
+	mu      sync.Mutex
+	orgs    []string
+	places  map[string][]string // "org/installation" -> instance ids
+	decls   []map[string]any
+	version int64
+	status  string
+	changed chan struct{}
+	queries []string
+	refuse  int
+}
+
+func newFake() *fake {
+	return &fake{
+		orgs:    []string{"acme", "zeta"},
+		places:  map[string][]string{"acme/connector": {"b2", "a1"}, "zeta/connector": {"c3"}},
+		version: 1, status: "True", changed: make(chan struct{}),
+	}
+}
+
+// bump moves the availability to status, as a report or a sweep does.
+func (f *fake) bump(status string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.version++
+	f.status = status
+	close(f.changed)
+	f.changed = make(chan struct{})
+}
+
+func send(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	path := strings.TrimPrefix(r.URL.Path, "/api")
+	switch path {
+	case "/auth/device":
+		send(w, map[string]any{"device_code": "secret-device-code", "user_code": "ABCD-EFGH",
+			"verification_uri": "/device", "verification_uri_complete": "/device?code=ABCD-EFGH",
+			"expires_in": 600, "interval": 0})
+		return
+	case "/auth/device/token":
+		send(w, map[string]any{"access_token": "access-1", "token_type": "Bearer", "expires_in": 3600,
+			"refresh_token": "refresh-1", "refresh_token_expires_in": 86400})
+		return
+	case "/auth/logout":
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	f.mu.Lock()
+	f.queries = append(f.queries, path+"?"+r.URL.RawQuery)
+	refuse := f.refuse
+	f.mu.Unlock()
+	if r.Header.Get("Authorization") != "Bearer access-1" {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	if refuse != 0 {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(refuse)
+		_ = json.NewEncoder(w).Encode(map[string]string{"kind": "x", "message": "refused " + strconv.Itoa(refuse)})
+		return
+	}
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	switch {
+	case path == "/orgs":
+		off, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+		lim, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+		out := []map[string]any{}
+		for i := off; i < len(f.orgs) && i < off+lim; i++ {
+			out = append(out, map[string]any{"grn": grn.Org(f.orgs[i]).String(), "name": f.orgs[i], "createdAt": time.Unix(0, 0)})
+		}
+		send(w, out)
+	case len(parts) == 3 && parts[2] == "installations":
+		out := []map[string]any{}
+		if len(f.places[parts[1]+"/connector"]) > 0 {
+			out = append(out, map[string]any{"grn": grn.New(parts[1], "installation", "connector").String()})
+		}
+		send(w, out)
+	case len(parts) == 5 && parts[4] == "instances":
+		out := []map[string]any{}
+		for _, id := range f.places[parts[1]+"/"+parts[3]] {
+			out = append(out, map[string]any{"grn": grn.New(parts[1], "instance", id).String(), "name": "place " + id})
+		}
+		send(w, out)
+	case len(parts) == 7 && parts[6] == "declarations":
+		send(w, map[string]any{"declarations": f.decls})
+	case len(parts) == 5 && parts[2] == "bots" && parts[4] == "availability":
+		f.availability(w, r)
+	default:
+		w.WriteHeader(http.StatusNotFound)
+	}
+}
+
+// availability holds a request that names the current version until
+// the version moves or the request ends.
+func (f *fake) availability(w http.ResponseWriter, r *http.Request) {
+	after, held := r.URL.Query().Get("after"), false
+	for {
+		f.mu.Lock()
+		current, changed := f.version, f.changed
+		f.mu.Unlock()
+		if after == "" || after != strconv.FormatInt(current, 10) || held {
+			break
+		}
+		select {
+		case <-changed:
+		case <-r.Context().Done():
+			return
+		}
+		held = true
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	send(w, map[string]any{"bot": "grn:acme/app/bot/x", "place": "p", "status": f.status, "reason": "Why",
+		"observedGeneration": nil, "since": time.Unix(100, 0), "version": f.version,
+		"lastContactAt": nil, "observedAt": nil, "reported": nil})
+}
+
+func declaration(id, kind, namespace, name string) map[string]any {
+	return map[string]any{"id": id, "instance": "p", "generation": 1, "createdAt": time.Unix(0, 0), "updatedAt": time.Unix(0, 0),
+		"object": map[string]any{"apiVersion": "bot.garam.sh/v1alpha1", "kind": kind,
+			"metadata": map[string]string{"namespace": namespace, "name": name}}}
+}
+
+// signedIn is a client of f that has finished the device sign-in, and
+// the credentials file it kept.
+func signedIn(t *testing.T, f *fake) (*account.Client, string) {
+	t.Helper()
+	srv := httptest.NewServer(f)
+	t.Cleanup(srv.Close)
+	path, err := account.SessionPath(t.TempDir())
+	require.NoError(t, err)
+	c := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	_, err = c.StartSignIn(context.Background())
+	require.NoError(t, err)
+	require.NoError(t, c.FinishSignIn(context.Background()))
+	return c, path
+}
+
+func TestPlaces_WalkEveryOrganizationAndInstallationAsThePerson(t *testing.T) {
+	f := newFake()
+	c, _ := signedIn(t, f)
+
+	places, err := c.Places(context.Background())
+
+	require.NoError(t, err)
+	var got []string
+	for _, p := range places {
+		got = append(got, p.Org+"/"+p.Installation+"/"+p.Instance+" "+p.Name)
+	}
+	assert.Equal(t, []string{
+		"acme/connector/a1 place a1", "acme/connector/b2 place b2", "zeta/connector/c3 place c3",
+	}, got, "sorted by organization and installation, then name")
+}
+
+func TestPlaces_PageThroughOrganizationsBeyondOnePage(t *testing.T) {
+	f := newFake()
+	f.orgs, f.places = nil, map[string][]string{}
+	for i := 0; i < 250; i++ {
+		f.orgs = append(f.orgs, "org"+strconv.Itoa(i))
+	}
+	f.places["org249/connector"] = []string{"z9"}
+	c, _ := signedIn(t, f)
+
+	places, err := c.Places(context.Background())
+
+	require.NoError(t, err)
+	require.Len(t, places, 1, "the last organization, on the third page, is reached")
+	assert.Equal(t, "org249", places[0].Org)
+}
+
+func TestBots_ListOnlyDeclaredBotsSortedByNamespaceAndName(t *testing.T) {
+	f := newFake()
+	f.decls = []map[string]any{
+		declaration("decl-2", "Bot", "team-b", "mira"),
+		declaration("decl-9", "Secret", "team-a", "key"),
+		declaration("decl-1", "Bot", "team-a", "reviewer"),
+	}
+	c, _ := signedIn(t, f)
+	place := account.Place{Org: "acme", Installation: "connector", Instance: "a1"}
+
+	bots, err := c.Bots(context.Background(), place)
+
+	require.NoError(t, err)
+	require.Len(t, bots, 2)
+	assert.Equal(t, "decl-1", bots[0].ID)
+	assert.Equal(t, "team-a", bots[0].Namespace)
+	assert.Equal(t, "mira", bots[1].Name)
+	assert.Equal(t, place, bots[1].Place)
+}
+
+func TestAvailability_ReadsAtOnceThenHoldsForTheNextVersion(t *testing.T) {
+	f := newFake()
+	c, _ := signedIn(t, f)
+	bot := account.Bot{ID: "decl-1", Place: account.Place{Org: "acme"}}
+
+	first, err := c.Availability(context.Background(), bot, nil)
+	require.NoError(t, err)
+	assert.Equal(t, account.StatusTrue, first.Status)
+	assert.Equal(t, int64(1), first.Version)
+	f.mu.Lock()
+	assert.Equal(t, "/orgs/acme/bots/decl-1/availability?", f.queries[len(f.queries)-1], "a read names no version and no wait")
+	f.mu.Unlock()
+
+	type result struct {
+		a   account.Availability
+		err error
+	}
+	done := make(chan result)
+	go func() {
+		a, err := c.Availability(context.Background(), bot, &first.Version)
+		done <- result{a, err}
+	}()
+	select {
+	case <-done:
+		t.Fatal("the answer came before the version moved")
+	case <-time.After(100 * time.Millisecond):
+	}
+	f.bump("False")
+	got := <-done
+
+	require.NoError(t, got.err)
+	assert.Equal(t, account.StatusFalse, got.a.Status)
+	assert.Equal(t, int64(2), got.a.Version)
+	f.mu.Lock()
+	assert.Contains(t, f.queries[len(f.queries)-1], "after=1")
+	assert.Contains(t, f.queries[len(f.queries)-1], "wait=50")
+	f.mu.Unlock()
+}
+
+func TestAvailability_ReadsAStatusItDoesNotKnowAsUnknown(t *testing.T) {
+	f := newFake()
+	f.status = "Degraded"
+	c, _ := signedIn(t, f)
+
+	got, err := c.Availability(context.Background(), account.Bot{ID: "decl-1", Place: account.Place{Org: "acme"}}, nil)
+
+	require.NoError(t, err)
+	assert.Equal(t, account.StatusUnknown, got.Status)
+}
+
+func TestAccount_AnswersARefusalWithItsKind(t *testing.T) {
+	for status, kind := range map[int]errorx.Kind{
+		http.StatusNotFound:        errorx.KindNotFound,
+		http.StatusForbidden:       errorx.KindPermissionDenied,
+		http.StatusTooManyRequests: errorx.KindResourceExhausted,
+	} {
+		f := newFake()
+		c, _ := signedIn(t, f)
+		f.refuse = status
+
+		_, err := c.Availability(context.Background(), account.Bot{ID: "decl-1", Place: account.Place{Org: "acme"}}, nil)
+
+		require.Error(t, err, status)
+		assert.Equal(t, kind, errorx.KindOf(err), status)
+		assert.Contains(t, err.Error(), "refused "+strconv.Itoa(status))
+	}
+}
+
+func TestAccount_WithoutASessionTellsThePersonHowToSignIn(t *testing.T) {
+	srv := httptest.NewServer(newFake())
+	t.Cleanup(srv.Close)
+	path, err := account.SessionPath(t.TempDir())
+	require.NoError(t, err)
+	c := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+
+	_, err = c.Places(context.Background())
+
+	assert.Equal(t, errorx.KindUnauthenticated, errorx.KindOf(err))
+	assert.Contains(t, err.Error(), account.App.SignIn)
+	assert.False(t, c.SignedIn(context.Background()))
+}
+
+func TestSignIn_ShowsTheCodeAndKeepsTheDeviceCodeInTheCore(t *testing.T) {
+	srv := httptest.NewServer(newFake())
+	t.Cleanup(srv.Close)
+	path, err := account.SessionPath(t.TempDir())
+	require.NoError(t, err)
+	c := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+
+	assert.Equal(t, errorx.KindFailedPrecondition, errorx.KindOf(c.FinishSignIn(context.Background())), "nothing to finish before one is started")
+
+	shown, err := c.StartSignIn(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, srv.URL+"/device?code=ABCD-EFGH", shown.URL)
+	assert.Equal(t, "ABCD-EFGH", shown.UserCode)
+	page, err := json.Marshal(shown)
+	require.NoError(t, err)
+	assert.NotContains(t, string(page), "secret-device-code", "what the page receives carries no device code")
+
+	require.NoError(t, c.FinishSignIn(context.Background()))
+	assert.True(t, c.SignedIn(context.Background()))
+	info, err := os.Stat(path)
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+
+	require.NoError(t, c.SignOut(context.Background()))
+	assert.False(t, c.SignedIn(context.Background()))
+}
+
+func TestFromEnvironment_KeepsTheSessionUnderTheDesktopFolderOfTheConfigHome(t *testing.T) {
+	env := map[string]string{"XDG_CONFIG_HOME": "/cfg", "GARAM_ENDPOINT": "http://127.0.0.1:9"}
+	home := func() (string, error) { return "/home/ada", nil }
+
+	_, err := account.FromEnvironment(func(k string) string { return env[k] }, home)
+	require.NoError(t, err)
+	path, err := account.SessionPath("/cfg")
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join("/cfg", "garam", "desktop", "credentials"), path)
+
+	_, err = account.FromEnvironment(func(k string) string { return map[string]string{"GARAM_ENDPOINT": "http://example.com"}[k] }, home)
+	assert.Equal(t, errorx.KindInvalidArgument, errorx.KindOf(err), "http to a host that is not loopback is refused")
+}

@@ -1099,6 +1099,10 @@ ADRs:
   CLI holds a server-side session of kind `cli` presented as a bearer
   wherever the cookie is accepted, refreshed by a token spent once, and
   kept in one owner-only file
+- [0121](./adr/0121-garam-drops-the-retired-certificate-authorities-and-the-deletion-preview-stops-naming-one.md)
+  — garam drops the retired `certificate_authorities` table by a
+  migration with no down, and the organization deletion preview stops
+  naming a certificate authority; supersedes 0118's kept-rows clause
 - [0122](./adr/0122-the-cli-derives-a-command-for-every-browser-api-operation-and-writes-a-secret-to-a-file-alone.md)
   — the CLI derives a command for every browser API operation from
   `platform/api/openapi.yaml`, with one grammar, output contract and set
@@ -1760,6 +1764,15 @@ ADRs:
   vendored; the connector pins garam-bot's `api` module and
   `garam-bot` chart; the pair of garam-bot ADR 0051; accepted, not
   built (#2132, #2133, #2134); supersedes 0186 from #2133
+- [0197](./adr/0197-garam-reads-a-bots-available-condition-from-its-places-report-ages-it-by-its-own-clock-and-answers-it-with-a-watch.md)
+  — garam reads one condition `Available` of a Bot and
+  `connector.contactInterval` from a place's report and ages them by
+  its own clock, in REP-11's order; it judges on each report, each read
+  and every 30 seconds, keeps a row only where status or reason
+  changed, and answers a long poll over its version; a person under
+  `iam:bot.read` and an agent of the organization read, and a bot as
+  caller waits for #2137; accepted, built (#2129); stands beside 0188
+  decision 3
 - [0199](./adr/0199-a-pin-of-garams-server-root-survives-the-roots-renewal-when-the-renewal-keeps-the-key-and-a-new-key-is-a-replacement.md)
   — a renewal of garam's server root keeps its key and subject, so
   every pin survives it while the earlier certificate is valid; a

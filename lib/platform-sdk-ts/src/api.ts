@@ -440,8 +440,6 @@ export interface paths {
          * @description What `deleteOrg` would remove, counted on the server at the moment of the read. Nothing here deletes anything and nothing here reserves the counts: an organization written to after this answers is deleted with what it holds then.
          *
          *     The counts are of the resources keyed on the organization itself. What is keyed on those in turn goes with its parent and is not counted apart from it — a group's members with the group, a project's members with the project, an agent's assignment with the agent, and an operator's keys with the operator.
-         *
-         *     `certificateAuthority` is outside `counts` because it is the one thing on this answer that cannot be created again. The rest can be re-made by whoever made them; the retired authority's private key is stored sealed and goes with the row, and nothing imports or restores one (ADR-0016, ADR-0118).
          */
         get: operations["getOrgDeletionPreview"];
         put?: never;
@@ -2009,8 +2007,6 @@ export interface components {
         };
         /** @description What deleting one organization would destroy, read from the server rather than assembled from what a caller happens to hold. A count taken from a list the caller already has is wrong exactly when that list is filtered or stale, which is when the answer matters most. */
         OrgDeletionPreview: {
-            /** @description The organization still holds a retired certificate authority, which the deletion destroys and nothing restores. It is its own field and not an entry in `counts` because it is the only thing here that cannot be created again: the private key is stored sealed under a key-encryption key and goes with the row, and garam has no import, restore or recreate route (ADR-0016, ADR-0118). garam creates no authority since ADR-0118, so it is false for an organization that never needed one. */
-            certificateAuthority: boolean;
             counts: components["schemas"]["OrgDeletionCounts"];
         };
         PermissionCheckRequest: {

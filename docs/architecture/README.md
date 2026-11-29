@@ -1757,3 +1757,10 @@ ADRs:
   vendored; the connector pins garam-bot's `api` module and
   `garam-bot` chart; the pair of garam-bot ADR 0051; accepted, not
   built (#2132, #2133, #2134); supersedes 0186 from #2133
+- [0200](./adr/0200-the-machine-listener-reads-a-clients-address-from-a-proxy-protocol-header-only-from-configured-proxies-and-labels-an-exchange-by-the-subject-it-issued-to.md)
+  — the machine listener reads a client's address from a PROXY protocol
+  header only from peers in `GARAM_MACHINE_TRUSTED_PROXIES`, and reads
+  no forwarded HTTP header; the token exchange counter carries
+  `client_id`, the subject it issued to; the leaf's names are
+  `cluster/key-material.sh`'s `--machine-host` and `--public-name`;
+  accepted (#2088)

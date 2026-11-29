@@ -21,7 +21,7 @@ services:
     # and the dev cluster in garamsh/gitops — read there on 2026-08-26 —
     # run that same major, so a bump crossing it lands at all three sites
     # or at none.
-    image: postgres:17.11-alpine3.24@sha256:18cfe3ef5e6815560c98237d6216d1e5119702fb0f3894c8785dd58b8bbe5d73
+    image: postgres:19.0-alpine3.24@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
     environment:
       POSTGRES_USER: garam
       POSTGRES_PASSWORD: garam
@@ -225,7 +225,7 @@ services:
   # moves with that one.
   cowork-db:
     profiles: ["cowork"]
-    image: postgres:17.11-alpine3.24@sha256:18cfe3ef5e6815560c98237d6216d1e5119702fb0f3894c8785dd58b8bbe5d73
+    image: postgres:19.0-alpine3.24@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
     environment:
       PGHOST: postgres
       PGUSER: garam
@@ -340,7 +340,7 @@ services:
   # The policy service keeps a database of its own on the one Postgres
   # (ADR-0130), created as cowork-db creates cowork's.
   policy-db:
-    image: postgres:17.11-alpine3.24@sha256:18cfe3ef5e6815560c98237d6216d1e5119702fb0f3894c8785dd58b8bbe5d73
+    image: postgres:19.0-alpine3.24@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
     environment:
       PGHOST: postgres
       PGUSER: garam

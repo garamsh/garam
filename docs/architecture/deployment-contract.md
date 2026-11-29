@@ -407,9 +407,21 @@ instead is who signs them
   — a mismatch reaches every caller and works for none. A deployment
   writing an adapter's files takes that same `serverRootPem` for
   `GARAM_ADAPTER_SERVER_ROOT_FILE` ([adapter.md](./adapter.md)).
-- **Replacing that authority invalidates the root every caller already
-  holds**, and garam reads it once, so it is a restart, with every
-  holder's copy replaced, rather than a rotation. Nothing in garam
+- **Renewing that authority's certificate keeps its key and subject,
+  and every pin survives it**
+  ([ADR-0199](./adr/0199-a-pin-of-garams-server-root-survives-the-roots-renewal-when-the-renewal-keeps-the-key-and-a-new-key-is-a-replacement.md)).
+  Issue the renewed certificate from the key the root already has,
+  and have it reach every holder before the certificate it renews
+  expires. A connector's root file may hold both certificates; it
+  accepts a chain to any of them and reads the file for each
+  verification, so a file replaced under it is the next connection's
+  root. garam hands a connector no renewed root in any answer: the
+  bot-token exchange carries none.
+- **Replacing that authority with a new key invalidates the root every
+  caller already holds**, and garam reads it once, so it is a restart,
+  with every holder's copy replaced, rather than a rotation. Add the
+  new certificate to every connector's root file first, then move the
+  listener's issuer, then remove the old one. Nothing in garam
   schedules it; it should outlive the certificates it signs by years.
 - **An operator needs that root before it calls.** The root is what the
   operator verifies garam by on its first exchange, so it reaches the
@@ -784,13 +796,16 @@ every connection of `openPool`.
   registration and rotation bounds, are per process, so at the
   balancer they are N times with N replicas. A per-address bound reads
   the TCP peer of the machine listener's connection
-  (`platform/internal/machineapi/oauth.go` §sourceOf); garam reads no
-  forwarded address and no PROXY protocol. Behind an L4 balancer that
-  rewrites the source, every caller is one address, so the instance
-  registration bound (`GARAM_INSTANCE_REGISTRATION_LIMIT`) is shared by
-  every connector a replica serves. The cluster and the operator
-  exchanges each keep their own per-address budget, so one address
-  gets both.
+  (`platform/internal/machineapi/oauth.go` §sourceOf), or, for a peer
+  listed in `GARAM_MACHINE_TRUSTED_PROXIES`, the source address of the
+  PROXY protocol header that peer must open with
+  ([ADR-0200](./adr/0200-the-machine-listener-reads-a-clients-address-from-a-proxy-protocol-header-only-from-configured-proxies-and-labels-an-exchange-by-the-subject-it-issued-to.md));
+  garam reads no forwarded HTTP header. Behind an L4 balancer that
+  rewrites the source and sends no PROXY header, every caller is one
+  address, so the instance registration bound
+  (`GARAM_INSTANCE_REGISTRATION_LIMIT`) is shared by every connector a
+  replica serves. The cluster and the operator exchanges each keep
+  their own per-address budget, so one address gets both.
 - **Not changed by replicas:** a lost replica's queued policy denials
   are lost and counted, a Watcher count over-reports for up to 45 s,
   and per-replica metrics are summed by the deployment.

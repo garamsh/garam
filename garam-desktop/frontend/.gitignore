@@ -1,0 +1,5 @@
+# The build the core embeds; only the placeholder that lets the core
+# compile before the page is built is tracked.
+/dist/*
+!/dist/.gitkeep
+/node_modules

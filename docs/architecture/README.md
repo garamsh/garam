@@ -516,7 +516,8 @@ Responsibility documents:
   not decide
 - [desktop-app.md](./desktop-app.md) — the Linux desktop app: its two
   paths to the PC's daemon and to garam's public API, what it must not
-  hold, the releases it requires and its packages; not yet built
+  hold, the releases it requires and its packages; the PC's place
+  is built, the account path is not
 
 ADRs:
 
@@ -1773,6 +1774,20 @@ ADRs:
   `iam:bot.read` and an agent of the organization read, and a bot as
   caller waits for #2137; accepted, built (#2129); stands beside 0188
   decision 3
+- [0199](./adr/0199-a-pin-of-garams-server-root-survives-the-roots-renewal-when-the-renewal-keeps-the-key-and-a-new-key-is-a-replacement.md)
+  — a renewal of garam's server root keeps its key and subject, so
+  every pin survives it while the earlier certificate is valid; a
+  connector's root file may hold several certificates, read per
+  verification, and learns a renewed root from its deployment alone;
+  a new key is a replacement and a re-pin; accepted, built for the
+  documents only (garam-bot#1207 builds the connector's side)
+- [0200](./adr/0200-the-machine-listener-reads-a-clients-address-from-a-proxy-protocol-header-only-from-configured-proxies-and-labels-an-exchange-by-the-subject-it-issued-to.md)
+  — the machine listener reads a client's address from a PROXY protocol
+  header only from peers in `GARAM_MACHINE_TRUSTED_PROXIES`, and reads
+  no forwarded HTTP header; the token exchange counter carries
+  `client_id`, the subject it issued to; the leaf's names are
+  `cluster/key-material.sh`'s `--machine-host` and `--public-name`;
+  accepted (#2088)
 - [0201](./adr/0201-garam-records-a-membership-change-in-the-change-itself-and-reads-send-and-change-events-through-two-routes-on-iam-audit-read.md)
   — an organization's creation and each member added, removed or
   given another role is an `audit_change_events` row written by a

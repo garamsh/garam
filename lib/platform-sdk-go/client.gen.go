@@ -122,19 +122,19 @@ func (e AgentProvisioningState) Valid() bool {
 
 // Defines values for AgentRuntimeState.
 const (
-	Connected    AgentRuntimeState = "connected"
-	Disconnected AgentRuntimeState = "disconnected"
-	Unknown      AgentRuntimeState = "unknown"
+	AgentRuntimeStateConnected    AgentRuntimeState = "connected"
+	AgentRuntimeStateDisconnected AgentRuntimeState = "disconnected"
+	AgentRuntimeStateUnknown      AgentRuntimeState = "unknown"
 )
 
 // Valid indicates whether the value is a known member of the AgentRuntimeState enum.
 func (e AgentRuntimeState) Valid() bool {
 	switch e {
-	case Connected:
+	case AgentRuntimeStateConnected:
 		return true
-	case Disconnected:
+	case AgentRuntimeStateDisconnected:
 		return true
-	case Unknown:
+	case AgentRuntimeStateUnknown:
 		return true
 	default:
 		return false
@@ -246,6 +246,27 @@ func (e AuditRecordKind) Valid() bool {
 	case DenialOverflow:
 		return true
 	case Write:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotAvailabilityStatus.
+const (
+	BotAvailabilityStatusFalse   BotAvailabilityStatus = "False"
+	BotAvailabilityStatusTrue    BotAvailabilityStatus = "True"
+	BotAvailabilityStatusUnknown BotAvailabilityStatus = "Unknown"
+)
+
+// Valid indicates whether the value is a known member of the BotAvailabilityStatus enum.
+func (e BotAvailabilityStatus) Valid() bool {
+	switch e {
+	case BotAvailabilityStatusFalse:
+		return true
+	case BotAvailabilityStatusTrue:
+		return true
+	case BotAvailabilityStatusUnknown:
 		return true
 	default:
 		return false
@@ -1386,6 +1407,42 @@ type AuditRecordPage struct {
 	Records       []AuditRecord `json:"records"`
 }
 
+// BotAvailability Whether a bot can take a message, as garam judges it from what its place reported and by garam's own clock (ADR-0197).
+type BotAvailability struct {
+	// Bot The bot's GRN.
+	Bot string `json:"bot"`
+
+	// LastContactAt garam's time of the place's last authenticated request.
+	LastContactAt *time.Time `json:"lastContactAt"`
+
+	// ObservedAt The latest report's own `observedAt`, display data.
+	ObservedAt *time.Time `json:"observedAt"`
+
+	// ObservedGeneration The generation of the declaration the place ran, where it said.
+	ObservedGeneration *int64 `json:"observedGeneration"`
+
+	// Place The GRN of the instance the bot is declared at.
+	Place string `json:"place"`
+
+	// Reason Why. The place's reason where it is one interface 1 names, `Unrecognized` where it is not (the `status` then stands), and garam's own for `Unknown`: `PlaceUnreachable`, `ReportStale`, `NotReported`, `Unrecognized`. Act on `status`; a reason is for a person to read.
+	Reason string `json:"reason"`
+
+	// Reported The `Available` condition as the place wrote it. Display data, never acted on (ADR-0188).
+	Reported *map[string]interface{} `json:"reported"`
+
+	// Since garam's time of the last change of `status` or `reason`.
+	Since time.Time `json:"since"`
+
+	// Status `True` where the bot can take a message, `False` where its place says it cannot, `Unknown` where garam cannot tell.
+	Status BotAvailabilityStatus `json:"status"`
+
+	// Version Moves with each change of `status` or `reason`; a watcher's `after`.
+	Version int64 `json:"version"`
+}
+
+// BotAvailabilityStatus `True` where the bot can take a message, `False` where its place says it cannot, `Unknown` where garam cannot tell.
+type BotAvailabilityStatus string
+
 // ControlEndpointWrite defines model for ControlEndpointWrite.
 type ControlEndpointWrite struct {
 	Url string `json:"url"`
@@ -2219,9 +2276,6 @@ type OrgDeletionCounts struct {
 
 // OrgDeletionPreview What deleting one organization would destroy, read from the server rather than assembled from what a caller happens to hold. A count taken from a list the caller already has is wrong exactly when that list is filtered or stale, which is when the answer matters most.
 type OrgDeletionPreview struct {
-	// CertificateAuthority The organization still holds a retired certificate authority, which the deletion destroys and nothing restores. It is its own field and not an entry in `counts` because it is the only thing here that cannot be created again: the private key is stored sealed under a key-encryption key and goes with the row, and garam has no import, restore or recreate route (ADR-0016, ADR-0118). garam creates no authority since ADR-0118, so it is false for an organization that never needed one.
-	CertificateAuthority bool `json:"certificateAuthority"`
-
 	// Counts How many of each kind the deletion removes. Every one of these can be created again; what cannot is on `OrgDeletionPreview` itself.
 	//
 	// A zero means the organization holds none of that kind. It never means the caller may not see them: no count here is filtered by what the caller could list, because the deletion is not filtered either — the cascade takes every row whatever the caller may read. A count narrowed to what one caller can see would under-report what the deletion destroys, which is the failure this operation exists to prevent. The one permission is on the operation itself.
@@ -2605,6 +2659,15 @@ type AgentSlug = string
 // AppSlug defines model for app.
 type AppSlug = string
 
+// AvailabilityAfter defines model for availabilityAfter.
+type AvailabilityAfter = int64
+
+// AvailabilityWait defines model for availabilityWait.
+type AvailabilityWait = int
+
+// BotDeclaration defines model for botDeclaration.
+type BotDeclaration = string
+
 // ContractVersion defines model for contractVersion.
 type ContractVersion = string
 
@@ -2706,6 +2769,15 @@ type ListAuditRecordsParams struct {
 
 	// PageToken The previous page's `nextPageToken`; absent for the first.
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// GetBotAvailabilityParams defines parameters for GetBotAvailability.
+type GetBotAvailabilityParams struct {
+	// After The `version` of the availability the caller holds. The answer waits for one that differs.
+	After *AvailabilityAfter `form:"after,omitempty" json:"after,omitempty"`
+
+	// Wait Seconds to hold for a change, 0 to 50; 0 where absent.
+	Wait *AvailabilityWait `form:"wait,omitempty" json:"wait,omitempty"`
 }
 
 // ListCredentialEventsParams defines parameters for ListCredentialEvents.
@@ -3419,6 +3491,14 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecords(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetBotAvailability Read whether a bot can take a message, optionally holding for a change. Requires the `member` role.
+	//
+	// A bot's availability as garam judges it (ADR-0197): the `Available` condition its place reported, aged by garam's own clock, so a place that went silent or a report that went stale is `Unknown` rather than its last word. `since` is garam's time of the last change of `status` or `reason`, and `observedAt` is the place's own time, display data. `reported` is the condition as the place wrote it, to be rendered as text and never acted on.
+	// `version` moves with each change of `status` or `reason`. A caller that sends it as `after` with a `wait` is answered when it differs, or the current state when `wait` seconds pass; a caller whose `after` is behind is answered at once. Without `after` the answer is immediate. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the bot.
+	//
+	// Corresponds with GET /orgs/{org}/bots/{bot}/availability (the `GetBotAvailability` operationId).
+	GetBotAvailability(ctx context.Context, org Org, botDeclaration BotDeclaration, params *GetBotAvailabilityParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListOrgConsents List the org's cross-organization consents. Requires the `admin` role.
 	//
 	// Every relation the organization is a side of, standing or waiting on one half (ADR-0035). A message crosses between the two organizations only while both halves stand.
@@ -3458,8 +3538,6 @@ type ClientInterface interface {
 	// What `deleteOrg` would remove, counted on the server at the moment of the read. Nothing here deletes anything and nothing here reserves the counts: an organization written to after this answers is deleted with what it holds then.
 	//
 	// The counts are of the resources keyed on the organization itself. What is keyed on those in turn goes with its parent and is not counted apart from it — a group's members with the group, a project's members with the project, an agent's assignment with the agent, and an operator's keys with the operator.
-	//
-	// `certificateAuthority` is outside `counts` because it is the one thing on this answer that cannot be created again. The rest can be re-made by whoever made them; the retired authority's private key is stored sealed and goes with the row, and nothing imports or restores one (ADR-0016, ADR-0118).
 	//
 	// Corresponds with GET /orgs/{org}/deletion-preview (the `GetOrgDeletionPreview` operationId).
 	GetOrgDeletionPreview(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5134,6 +5212,24 @@ func (c *Client) ListAuditRecords(ctx context.Context, org Org, params *ListAudi
 	return c.Client.Do(req)
 }
 
+// GetBotAvailability Read whether a bot can take a message, optionally holding for a change. Requires the `member` role.
+//
+// A bot's availability as garam judges it (ADR-0197): the `Available` condition its place reported, aged by garam's own clock, so a place that went silent or a report that went stale is `Unknown` rather than its last word. `since` is garam's time of the last change of `status` or `reason`, and `observedAt` is the place's own time, display data. `reported` is the condition as the place wrote it, to be rendered as text and never acted on.
+// `version` moves with each change of `status` or `reason`. A caller that sends it as `after` with a `wait` is answered when it differs, or the current state when `wait` seconds pass; a caller whose `after` is behind is answered at once. Without `after` the answer is immediate. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the bot.
+//
+// Corresponds with GET /orgs/{org}/bots/{bot}/availability (the `GetBotAvailability` operationId).
+func (c *Client) GetBotAvailability(ctx context.Context, org Org, botDeclaration BotDeclaration, params *GetBotAvailabilityParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBotAvailabilityRequest(c.Server, org, botDeclaration, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListOrgConsents List the org's cross-organization consents. Requires the `admin` role.
 //
 // Every relation the organization is a side of, standing or waiting on one half (ADR-0035). A message crosses between the two organizations only while both halves stand.
@@ -5213,8 +5309,6 @@ func (c *Client) ListCredentialEvents(ctx context.Context, org Org, params *List
 // What `deleteOrg` would remove, counted on the server at the moment of the read. Nothing here deletes anything and nothing here reserves the counts: an organization written to after this answers is deleted with what it holds then.
 //
 // The counts are of the resources keyed on the organization itself. What is keyed on those in turn goes with its parent and is not counted apart from it — a group's members with the group, a project's members with the project, an agent's assignment with the agent, and an operator's keys with the operator.
-//
-// `certificateAuthority` is outside `counts` because it is the one thing on this answer that cannot be created again. The rest can be re-made by whoever made them; the retired authority's private key is stored sealed and goes with the row, and nothing imports or restores one (ADR-0016, ADR-0118).
 //
 // Corresponds with GET /orgs/{org}/deletion-preview (the `GetOrgDeletionPreview` operationId).
 func (c *Client) GetOrgDeletionPreview(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8468,6 +8562,86 @@ func NewListAuditRecordsRequest(server string, org Org, params *ListAuditRecords
 		if params.PageToken != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetBotAvailabilityRequest constructs an http.Request for the GetBotAvailability method
+func NewGetBotAvailabilityRequest(server string, org Org, botDeclaration BotDeclaration, params *GetBotAvailabilityParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", botDeclaration, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/bots/%s/availability", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.After != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after", *params.After, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Wait != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "wait", *params.Wait, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -12686,6 +12860,16 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecordsWithResponse(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*ListAuditRecordsResponse, error)
 
+	// GetBotAvailabilityWithResponse Read whether a bot can take a message, optionally holding for a change. Requires the `member` role.
+	//
+	// A bot's availability as garam judges it (ADR-0197): the `Available` condition its place reported, aged by garam's own clock, so a place that went silent or a report that went stale is `Unknown` rather than its last word. `since` is garam's time of the last change of `status` or `reason`, and `observedAt` is the place's own time, display data. `reported` is the condition as the place wrote it, to be rendered as text and never acted on.
+	// `version` moves with each change of `status` or `reason`. A caller that sends it as `after` with a `wait` is answered when it differs, or the current state when `wait` seconds pass; a caller whose `after` is behind is answered at once. Without `after` the answer is immediate. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the bot.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/bots/{bot}/availability (the `GetBotAvailability` operationId).
+	GetBotAvailabilityWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, params *GetBotAvailabilityParams, reqEditors ...RequestEditorFn) (*GetBotAvailabilityResponse, error)
+
 	// ListOrgConsentsWithResponse List the org's cross-organization consents. Requires the `admin` role.
 	//
 	// Every relation the organization is a side of, standing or waiting on one half (ADR-0035). A message crosses between the two organizations only while both halves stand.
@@ -12733,8 +12917,6 @@ type ClientWithResponsesInterface interface {
 	// What `deleteOrg` would remove, counted on the server at the moment of the read. Nothing here deletes anything and nothing here reserves the counts: an organization written to after this answers is deleted with what it holds then.
 	//
 	// The counts are of the resources keyed on the organization itself. What is keyed on those in turn goes with its parent and is not counted apart from it — a group's members with the group, a project's members with the project, an agent's assignment with the agent, and an operator's keys with the operator.
-	//
-	// `certificateAuthority` is outside `counts` because it is the one thing on this answer that cannot be created again. The rest can be re-made by whoever made them; the retired authority's private key is stored sealed and goes with the row, and nothing imports or restores one (ADR-0016, ADR-0118).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -15723,6 +15905,82 @@ func (r ListAuditRecordsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListAuditRecordsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBotAvailabilityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotAvailability
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBotAvailabilityResponse) GetJSON200() *BotAvailability {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetBotAvailabilityResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetBotAvailabilityResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetBotAvailabilityResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetBotAvailabilityResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetBotAvailabilityResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBotAvailabilityResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBotAvailabilityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBotAvailabilityResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBotAvailabilityResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -21692,6 +21950,22 @@ func (c *ClientWithResponses) ListAuditRecordsWithResponse(ctx context.Context, 
 	return ParseListAuditRecordsResponse(rsp)
 }
 
+// GetBotAvailabilityWithResponse Read whether a bot can take a message, optionally holding for a change. Requires the `member` role.
+//
+// A bot's availability as garam judges it (ADR-0197): the `Available` condition its place reported, aged by garam's own clock, so a place that went silent or a report that went stale is `Unknown` rather than its last word. `since` is garam's time of the last change of `status` or `reason`, and `observedAt` is the place's own time, display data. `reported` is the condition as the place wrote it, to be rendered as text and never acted on.
+// `version` moves with each change of `status` or `reason`. A caller that sends it as `after` with a `wait` is answered when it differs, or the current state when `wait` seconds pass; a caller whose `after` is behind is answered at once. Without `after` the answer is immediate. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the bot.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/bots/{bot}/availability (the `GetBotAvailability` operationId).
+func (c *ClientWithResponses) GetBotAvailabilityWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, params *GetBotAvailabilityParams, reqEditors ...RequestEditorFn) (*GetBotAvailabilityResponse, error) {
+	rsp, err := c.GetBotAvailability(ctx, org, botDeclaration, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBotAvailabilityResponse(rsp)
+}
+
 // ListOrgConsentsWithResponse List the org's cross-organization consents. Requires the `admin` role.
 //
 // Every relation the organization is a side of, standing or waiting on one half (ADR-0035). A message crosses between the two organizations only while both halves stand.
@@ -21763,8 +22037,6 @@ func (c *ClientWithResponses) ListCredentialEventsWithResponse(ctx context.Conte
 // What `deleteOrg` would remove, counted on the server at the moment of the read. Nothing here deletes anything and nothing here reserves the counts: an organization written to after this answers is deleted with what it holds then.
 //
 // The counts are of the resources keyed on the organization itself. What is keyed on those in turn goes with its parent and is not counted apart from it — a group's members with the group, a project's members with the project, an agent's assignment with the agent, and an operator's keys with the operator.
-//
-// `certificateAuthority` is outside `counts` because it is the one thing on this answer that cannot be created again. The rest can be re-made by whoever made them; the retired authority's private key is stored sealed and goes with the row, and nothing imports or restores one (ADR-0016, ADR-0118).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -24830,6 +25102,67 @@ func ParseListAuditRecordsResponse(rsp *http.Response) (*ListAuditRecordsRespons
 			return nil, err
 		}
 		response.JSON504 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBotAvailabilityResponse parses an HTTP response from a GetBotAvailabilityWithResponse call
+func ParseGetBotAvailabilityResponse(rsp *http.Response) (*GetBotAvailabilityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBotAvailabilityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotAvailability
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	}
 

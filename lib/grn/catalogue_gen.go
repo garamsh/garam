@@ -63,6 +63,7 @@ var generatedActions = []ActionInfo{
 	{Name: "iam:audit.read", Principals: []string{"Iam::User", "Iam::Agent"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:bot.host", Principals: []string{"Iam::Installation"}, Resources: []string{"Iam::Installation"}},
 	{Name: "iam:bot.place", Principals: []string{"Iam::User", "Iam::Agent"}, Resources: []string{"Iam::Org", "Iam::Instance"}},
+	{Name: "iam:bot.read", Principals: []string{"Iam::User", "Iam::Agent"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:consent.grant", Principals: []string{"Iam::User", "Iam::Agent"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:consent.read", Principals: []string{"Iam::User", "Iam::Agent"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:consent.withdraw", Principals: []string{"Iam::User", "Iam::Agent"}, Resources: []string{"Iam::Org"}},

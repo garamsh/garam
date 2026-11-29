@@ -440,8 +440,6 @@ export interface paths {
          * @description What `deleteOrg` would remove, counted on the server at the moment of the read. Nothing here deletes anything and nothing here reserves the counts: an organization written to after this answers is deleted with what it holds then.
          *
          *     The counts are of the resources keyed on the organization itself. What is keyed on those in turn goes with its parent and is not counted apart from it — a group's members with the group, a project's members with the project, an agent's assignment with the agent, and an operator's keys with the operator.
-         *
-         *     `certificateAuthority` is outside `counts` because it is the one thing on this answer that cannot be created again. The rest can be re-made by whoever made them; the retired authority's private key is stored sealed and goes with the row, and nothing imports or restores one (ADR-0016, ADR-0118).
          */
         get: operations["getOrgDeletionPreview"];
         put?: never;
@@ -1135,6 +1133,27 @@ export interface paths {
          * @description Withdraws the key (ADR-0184 decision 7): the next request presenting a token exchanged under it is refused, on a connection already open too. The key's record stays, listed as `revoked`, and a rotation to it is refused. Withdrawing a key already withdrawn answers 204 again. Authorized as `iam:instance.reissue` on the installation, as withdrawing an operator's key is `iam:operator.reissue`.
          */
         delete: operations["revokeInstanceKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/bots/{bot}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether a bot can take a message, optionally holding for a change. Requires the `member` role.
+         * @description A bot's availability as garam judges it (ADR-0197): the `Available` condition its place reported, aged by garam's own clock, so a place that went silent or a report that went stale is `Unknown` rather than its last word. `since` is garam's time of the last change of `status` or `reason`, and `observedAt` is the place's own time, display data. `reported` is the condition as the place wrote it, to be rendered as text and never acted on.
+         *     `version` moves with each change of `status` or `reason`. A caller that sends it as `after` with a `wait` is answered when it differs, or the current state when `wait` seconds pass; a caller whose `after` is behind is answered at once. Without `after` the answer is immediate. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the bot.
+         */
+        get: operations["getBotAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1988,8 +2007,6 @@ export interface components {
         };
         /** @description What deleting one organization would destroy, read from the server rather than assembled from what a caller happens to hold. A count taken from a list the caller already has is wrong exactly when that list is filtered or stale, which is when the answer matters most. */
         OrgDeletionPreview: {
-            /** @description The organization still holds a retired certificate authority, which the deletion destroys and nothing restores. It is its own field and not an entry in `counts` because it is the only thing here that cannot be created again: the private key is stored sealed under a key-encryption key and goes with the row, and garam has no import, restore or recreate route (ADR-0016, ADR-0118). garam creates no authority since ADR-0118, so it is false for an organization that never needed one. */
-            certificateAuthority: boolean;
             counts: components["schemas"]["OrgDeletionCounts"];
         };
         PermissionCheckRequest: {
@@ -2719,6 +2736,49 @@ export interface components {
         DeclarationList: {
             declarations: components["schemas"]["Declaration"][];
         };
+        /** @description Whether a bot can take a message, as garam judges it from what its place reported and by garam's own clock (ADR-0197). */
+        BotAvailability: {
+            /** @description The bot's GRN. */
+            bot: string;
+            /** @description The GRN of the instance the bot is declared at. */
+            place: string;
+            /**
+             * @description `True` where the bot can take a message, `False` where its place says it cannot, `Unknown` where garam cannot tell.
+             * @enum {string}
+             */
+            status: "True" | "False" | "Unknown";
+            /** @description Why. The place's reason where it is one interface 1 names, `Unrecognized` where it is not (the `status` then stands), and garam's own for `Unknown`: `PlaceUnreachable`, `ReportStale`, `NotReported`, `Unrecognized`. Act on `status`; a reason is for a person to read. */
+            reason: string;
+            /**
+             * Format: int64
+             * @description The generation of the declaration the place ran, where it said.
+             */
+            observedGeneration: number | null;
+            /**
+             * Format: date-time
+             * @description garam's time of the last change of `status` or `reason`.
+             */
+            since: string;
+            /**
+             * Format: int64
+             * @description Moves with each change of `status` or `reason`; a watcher's `after`.
+             */
+            version: number;
+            /**
+             * Format: date-time
+             * @description garam's time of the place's last authenticated request.
+             */
+            lastContactAt: string | null;
+            /**
+             * Format: date-time
+             * @description The latest report's own `observedAt`, display data.
+             */
+            observedAt: string | null;
+            /** @description The `Available` condition as the place wrote it. Display data, never acted on (ADR-0188). */
+            reported: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** @description What garam holds of an instance's reports. */
         InstanceReportView: {
             /** @description The instance's GRN. */
@@ -2932,6 +2992,12 @@ export interface components {
         app: string;
         /** @description An installation's identifier, its app's slug. */
         installation: string;
+        /** @description The bot's declaration identifier (the last GRN segment). */
+        botDeclaration: string;
+        /** @description The `version` of the availability the caller holds. The answer waits for one that differs. */
+        availabilityAfter: number;
+        /** @description Seconds to hold for a change, 0 to 50; 0 where absent. */
+        availabilityWait: number;
         /** @description Instance identifier (the last GRN segment). */
         instance: string;
         /** @description A declaration's identifier: 1 to 128 letters, digits, `.`, `_` or `-`. */
@@ -5046,6 +5112,41 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getBotAvailability: {
+        parameters: {
+            query?: {
+                /** @description The `version` of the availability the caller holds. The answer waits for one that differs. */
+                after?: components["parameters"]["availabilityAfter"];
+                /** @description Seconds to hold for a change, 0 to 50; 0 where absent. */
+                wait?: components["parameters"]["availabilityWait"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The bot's declaration identifier (the last GRN segment). */
+                bot: components["parameters"]["botDeclaration"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bot's availability. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotAvailability"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     getInstanceReport: {

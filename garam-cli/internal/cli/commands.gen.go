@@ -98,7 +98,7 @@ var apiOperations = []apiOperation{
 		ID: "getOrgDeletionPreview", Method: "GET", Path: "/orgs/{org}/deletion-preview",
 		Words: []string{"orgs"}, Verb: "deletion-preview", Short: "What deleting the organization would destroy. Requires the `owner` role.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"certificateAuthority", "counts.groups", "counts.projects", "counts.members", "counts.invitations", "counts.policies", "counts.agents", "counts.operators", "counts.consents"},
+		Columns: []string{"counts.groups", "counts.projects", "counts.members", "counts.invitations", "counts.policies", "counts.agents", "counts.operators", "counts.consents"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetOrgDeletionPreviewRequest(server, path[0])
 		},
@@ -469,6 +469,19 @@ var apiOperations = []apiOperation{
 		Args: []string{"installation", "instance", "kid"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewRevokeInstanceKeyRequest(server, path[0], path[1], path[2], path[3])
+		},
+	},
+	{
+		ID: "getBotAvailability", Method: "GET", Path: "/orgs/{org}/bots/{bot}/availability",
+		Words: []string{"bots", "availability"}, Verb: "get", Short: "Read whether a bot can take a message, optionally holding for a change. Requires the `member` role.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "after", In: "query", Kind: "integer", Required: false, Help: "The `version` of the availability the caller holds."},
+			{Name: "wait", In: "query", Kind: "integer", Required: false, Help: "Seconds to hold for a change, 0 to 50; 0 where absent."},
+		},
+		Columns: []string{"bot", "place", "status", "reason", "observedGeneration", "since", "version", "lastContactAt", "observedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetBotAvailabilityRequest(server, path[0], path[1], nil)
 		},
 	},
 	{

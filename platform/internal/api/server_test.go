@@ -23,6 +23,7 @@ import (
 	agentmocks "github.com/garamsh/garam/platform/internal/agent/mocks"
 	"github.com/garamsh/garam/platform/internal/api"
 	"github.com/garamsh/garam/platform/internal/authn"
+	"github.com/garamsh/garam/platform/internal/bot"
 	operatormocks "github.com/garamsh/garam/platform/internal/operator/mocks"
 	"github.com/garamsh/garam/platform/internal/org"
 	"github.com/garamsh/garam/platform/internal/policydecision"
@@ -48,7 +49,6 @@ type fixture struct {
 	attempts     *fakePasswordAttemptStore
 	provider     *fakeProvider
 	decisions    *policydecisionmocks.MockService
-	authorities  *fakeAuthorityReader
 	authority    *operatormocks.MockAuthorityService
 	standalone   *agentmocks.MockStandaloneService
 	devices      *fakeDeviceStore
@@ -61,6 +61,8 @@ type fixture struct {
 	policies *fakePolicies
 	// botTokens records each installation whose bot tokens were revoked.
 	botTokens *fakeBotTokens
+	// availability answers each bot's availability from what a test sets.
+	availability *fakeAvailability
 }
 
 // fixtureTokenURL is the token endpoint every fixture is configured
@@ -89,7 +91,6 @@ func newFixtureConfigured(t *testing.T, cfg api.Config, extra ...authn.Provider)
 		attempts:    newFakePasswordAttemptStore(),
 		provider:    &fakeProvider{name: "google"},
 		decisions:   policydecisionmocks.NewMockService(t),
-		authorities: newFakeAuthorityReader(),
 		authority:   operatormocks.NewMockAuthorityService(t),
 		standalone:  agentmocks.NewMockStandaloneService(t),
 		devices:     &fakeDeviceStore{},
@@ -100,6 +101,7 @@ func newFixtureConfigured(t *testing.T, cfg api.Config, extra ...authn.Provider)
 	f.instanceKeys = newFakeInstanceCredentials(f.apps)
 	f.declared = newFakeDeclarations(f.apps)
 	f.reports = newFakeReports(f.apps)
+	f.availability = &fakeAvailability{kept: map[string]bot.Availability{}}
 	// The events a stream carries were forwarded to another process, so
 	// this one delivers what the relay announces to the watches it holds
 	// (ADR-0017) — the goroutine `serve api` runs. The lease is short so
@@ -109,10 +111,11 @@ func newFixtureConfigured(t *testing.T, cfg api.Config, extra ...authn.Provider)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go func() { _ = watches.Receive(ctx) }()
-	srv := api.NewServer(f.users, f.orgs, f.agents, f.operators, f.consents, watches, f.sessions, f.states, f.credentials, f.attempts, append([]authn.Provider{f.provider}, extra...), f.decisions, f.authorities, f.authority, f.standalone, cfg).
+	srv := api.NewServer(f.users, f.orgs, f.agents, f.operators, f.consents, watches, f.sessions, f.states, f.credentials, f.attempts, append([]authn.Provider{f.provider}, extra...), f.decisions, f.authority, f.standalone, cfg).
 		WithDeviceGrant(f.devices).
 		WithApps(f.apps, f.instanceKeys, f.declared, f.reports, f.botTokens).
-		WithPolicyRelay(f.policies)
+		WithPolicyRelay(f.policies).
+		WithBotAvailability(bot.NewAvailabilityService(f.availability, f.apps, bot.AvailabilityConfig{Recheck: time.Hour}))
 	// Wired as `serve api` wires it: a binding failure is refused
 	// before any handler runs, so the option is what decides the body.
 	f.server = srv

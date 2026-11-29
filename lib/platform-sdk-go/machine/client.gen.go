@@ -96,6 +96,27 @@ func (e AgentEnrollmentBindingPlacement) Valid() bool {
 	}
 }
 
+// Defines values for BotAvailabilityStatus.
+const (
+	BotAvailabilityStatusFalse   BotAvailabilityStatus = "False"
+	BotAvailabilityStatusTrue    BotAvailabilityStatus = "True"
+	BotAvailabilityStatusUnknown BotAvailabilityStatus = "Unknown"
+)
+
+// Valid indicates whether the value is a known member of the BotAvailabilityStatus enum.
+func (e BotAvailabilityStatus) Valid() bool {
+	switch e {
+	case BotAvailabilityStatusFalse:
+		return true
+	case BotAvailabilityStatusTrue:
+		return true
+	case BotAvailabilityStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExecutionIntrospectionCredential.
 const (
 	ExecutionIntrospectionCredentialCurrent ExecutionIntrospectionCredential = "current"
@@ -377,19 +398,19 @@ func (e ProvisioningState) Valid() bool {
 
 // Defines values for RuntimeState.
 const (
-	Connected    RuntimeState = "connected"
-	Disconnected RuntimeState = "disconnected"
-	Unknown      RuntimeState = "unknown"
+	RuntimeStateConnected    RuntimeState = "connected"
+	RuntimeStateDisconnected RuntimeState = "disconnected"
+	RuntimeStateUnknown      RuntimeState = "unknown"
 )
 
 // Valid indicates whether the value is a known member of the RuntimeState enum.
 func (e RuntimeState) Valid() bool {
 	switch e {
-	case Connected:
+	case RuntimeStateConnected:
 		return true
-	case Disconnected:
+	case RuntimeStateDisconnected:
 		return true
-	case Unknown:
+	case RuntimeStateUnknown:
 		return true
 	default:
 		return false
@@ -633,6 +654,42 @@ type AuthorityIntrospection struct {
 	// Authority The opaque authority, carried in the body so it never reaches a URL.
 	Authority string `json:"authority"`
 }
+
+// BotAvailability Whether a bot can take a message, as garam judges it from what its place reported and by garam's own clock (ADR-0197).
+type BotAvailability struct {
+	// Bot The bot's GRN.
+	Bot string `json:"bot"`
+
+	// LastContactAt garam's time of the place's last authenticated request.
+	LastContactAt *time.Time `json:"lastContactAt"`
+
+	// ObservedAt The latest report's own `observedAt`, display data.
+	ObservedAt *time.Time `json:"observedAt"`
+
+	// ObservedGeneration The generation of the declaration the place ran, where it said.
+	ObservedGeneration *int64 `json:"observedGeneration"`
+
+	// Place The GRN of the instance the bot is declared at.
+	Place string `json:"place"`
+
+	// Reason Why. The place's reason where it is one interface 1 names, `Unrecognized` where it is not (the `status` then stands), and garam's own for `Unknown`: `PlaceUnreachable`, `ReportStale`, `NotReported`, `Unrecognized`. Act on `status`; a reason is for a person to read.
+	Reason string `json:"reason"`
+
+	// Reported The `Available` condition as the place wrote it. Display data, never acted on (ADR-0188).
+	Reported *map[string]interface{} `json:"reported"`
+
+	// Since garam's time of the last change of `status` or `reason`.
+	Since time.Time `json:"since"`
+
+	// Status `True` where the bot can take a message, `False` where its place says it cannot, `Unknown` where garam cannot tell.
+	Status BotAvailabilityStatus `json:"status"`
+
+	// Version Moves with each change of `status` or `reason`; a watcher's `after`.
+	Version int64 `json:"version"`
+}
+
+// BotAvailabilityStatus `True` where the bot can take a message, `False` where its place says it cannot, `Unknown` where garam cannot tell.
+type BotAvailabilityStatus string
 
 // BotDelivery One message handed to a bot's process, the cursor that acknowledges it, and garam's signature over it (ADR-0101).
 type BotDelivery struct {
@@ -1227,6 +1284,15 @@ type MintAgentTokenParams struct {
 	TokenContractVersion TokenContractVersion `json:"Garam-Contract-Version"`
 }
 
+// GetBotAvailabilityParams defines parameters for GetBotAvailability.
+type GetBotAvailabilityParams struct {
+	// After The `version` of the availability the caller holds.
+	After *int64 `form:"after,omitempty" json:"after,omitempty"`
+
+	// Wait Seconds to hold for a change, 0 to 50; 0 where absent.
+	Wait *int `form:"wait,omitempty" json:"wait,omitempty"`
+}
+
 // PollBotMailboxParams defines parameters for PollBotMailbox.
 type PollBotMailboxParams struct {
 	// Cursor The `cursor` the previous poll for this bot answered, which acknowledges its message. Absent acknowledges nothing.
@@ -1697,6 +1763,15 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /agents/{agent}/turn-events (the `ForwardTurnEvent` operationId).
 	ForwardTurnEvent(ctx context.Context, agentGrn AgentGrn, body ForwardTurnEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetBotAvailability Read whether a bot of the caller's organization can take a message.
+	//
+	// A bot's availability as garam judges it (ADR-0197): the `Available` condition its place reported, aged by garam's own clock, so a place that went silent or a report that went stale is `Unknown` rather than its last word. Act on `status`; a `reason` is for a person to read, and one a later release adds is answered `Unrecognized` with the `status` standing.
+	// `version` moves with each change of `status` or `reason`. A caller that sends it as `after` with a `wait` is answered when it differs, or the current state when `wait` seconds pass; a caller whose `after` is behind is answered at once.
+	// An agent reads the bots of its own organization under policy (ADR-0189) and no others: a bot of another organization, one that does not exist, and one the policy does not let the caller see are all `404`. An agent presents its execution token as on `getMessageStatus`.
+	//
+	// Corresponds with GET /bots/{bot}/availability (the `GetBotAvailability` operationId).
+	GetBotAvailability(ctx context.Context, botGrn BotGrn, params *GetBotAvailabilityParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PollBotMailbox Long-poll the next message addressed to a bot, acknowledging the last.
 	//
@@ -2463,6 +2538,25 @@ func (c *Client) ForwardTurnEventWithBody(ctx context.Context, agentGrn AgentGrn
 // Corresponds with POST /agents/{agent}/turn-events (the `ForwardTurnEvent` operationId).
 func (c *Client) ForwardTurnEvent(ctx context.Context, agentGrn AgentGrn, body ForwardTurnEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewForwardTurnEventRequest(c.Server, agentGrn, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBotAvailability Read whether a bot of the caller's organization can take a message.
+//
+// A bot's availability as garam judges it (ADR-0197): the `Available` condition its place reported, aged by garam's own clock, so a place that went silent or a report that went stale is `Unknown` rather than its last word. Act on `status`; a `reason` is for a person to read, and one a later release adds is answered `Unrecognized` with the `status` standing.
+// `version` moves with each change of `status` or `reason`. A caller that sends it as `after` with a `wait` is answered when it differs, or the current state when `wait` seconds pass; a caller whose `after` is behind is answered at once.
+// An agent reads the bots of its own organization under policy (ADR-0189) and no others: a bot of another organization, one that does not exist, and one the policy does not let the caller see are all `404`. An agent presents its execution token as on `getMessageStatus`.
+//
+// Corresponds with GET /bots/{bot}/availability (the `GetBotAvailability` operationId).
+func (c *Client) GetBotAvailability(ctx context.Context, botGrn BotGrn, params *GetBotAvailabilityParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBotAvailabilityRequest(c.Server, botGrn, params)
 	if err != nil {
 		return nil, err
 	}
@@ -3633,6 +3727,79 @@ func NewForwardTurnEventRequestWithBody(server string, agentGrn AgentGrn, conten
 	return req, nil
 }
 
+// NewGetBotAvailabilityRequest constructs an http.Request for the GetBotAvailability method
+func NewGetBotAvailabilityRequest(server string, botGrn BotGrn, params *GetBotAvailabilityParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "bot", botGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/bots/%s/availability", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.After != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after", *params.After, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Wait != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "wait", *params.Wait, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewPollBotMailboxRequest constructs an http.Request for the PollBotMailbox method
 func NewPollBotMailboxRequest(server string, botGrn BotGrn, params *PollBotMailboxParams) (*http.Request, error) {
 	var err error
@@ -4580,6 +4747,17 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /agents/{agent}/turn-events (the `ForwardTurnEvent` operationId).
 	ForwardTurnEventWithResponse(ctx context.Context, agentGrn AgentGrn, body ForwardTurnEventJSONRequestBody, reqEditors ...RequestEditorFn) (*ForwardTurnEventResponse, error)
+
+	// GetBotAvailabilityWithResponse Read whether a bot of the caller's organization can take a message.
+	//
+	// A bot's availability as garam judges it (ADR-0197): the `Available` condition its place reported, aged by garam's own clock, so a place that went silent or a report that went stale is `Unknown` rather than its last word. Act on `status`; a `reason` is for a person to read, and one a later release adds is answered `Unrecognized` with the `status` standing.
+	// `version` moves with each change of `status` or `reason`. A caller that sends it as `after` with a `wait` is answered when it differs, or the current state when `wait` seconds pass; a caller whose `after` is behind is answered at once.
+	// An agent reads the bots of its own organization under policy (ADR-0189) and no others: a bot of another organization, one that does not exist, and one the policy does not let the caller see are all `404`. An agent presents its execution token as on `getMessageStatus`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /bots/{bot}/availability (the `GetBotAvailability` operationId).
+	GetBotAvailabilityWithResponse(ctx context.Context, botGrn BotGrn, params *GetBotAvailabilityParams, reqEditors ...RequestEditorFn) (*GetBotAvailabilityResponse, error)
 
 	// PollBotMailboxWithResponse Long-poll the next message addressed to a bot, acknowledging the last.
 	//
@@ -6205,6 +6383,96 @@ func (r ForwardTurnEventResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ForwardTurnEventResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetBotAvailabilityResponse429Headers the declared response headers of an HTTP 429 response for GetBotAvailability
+type GetBotAvailabilityResponse429Headers struct {
+	RetryAfter *int
+}
+
+type GetBotAvailabilityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotAvailability
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetBotAvailabilityResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBotAvailabilityResponse) GetJSON200() *BotAvailability {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetBotAvailabilityResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetBotAvailabilityResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetBotAvailabilityResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetBotAvailabilityResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r GetBotAvailabilityResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetBotAvailabilityResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBotAvailabilityResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBotAvailabilityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBotAvailabilityResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBotAvailabilityResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -7849,6 +8117,23 @@ func (c *ClientWithResponses) ForwardTurnEventWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseForwardTurnEventResponse(rsp)
+}
+
+// GetBotAvailabilityWithResponse Read whether a bot of the caller's organization can take a message.
+//
+// A bot's availability as garam judges it (ADR-0197): the `Available` condition its place reported, aged by garam's own clock, so a place that went silent or a report that went stale is `Unknown` rather than its last word. Act on `status`; a `reason` is for a person to read, and one a later release adds is answered `Unrecognized` with the `status` standing.
+// `version` moves with each change of `status` or `reason`. A caller that sends it as `after` with a `wait` is answered when it differs, or the current state when `wait` seconds pass; a caller whose `after` is behind is answered at once.
+// An agent reads the bots of its own organization under policy (ADR-0189) and no others: a bot of another organization, one that does not exist, and one the policy does not let the caller see are all `404`. An agent presents its execution token as on `getMessageStatus`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /bots/{bot}/availability (the `GetBotAvailability` operationId).
+func (c *ClientWithResponses) GetBotAvailabilityWithResponse(ctx context.Context, botGrn BotGrn, params *GetBotAvailabilityParams, reqEditors ...RequestEditorFn) (*GetBotAvailabilityResponse, error) {
+	rsp, err := c.GetBotAvailability(ctx, botGrn, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBotAvailabilityResponse(rsp)
 }
 
 // PollBotMailboxWithResponse Long-poll the next message addressed to a bot, acknowledging the last.
@@ -9589,6 +9874,87 @@ func ParseForwardTurnEventResponse(rsp *http.Response) (*ForwardTurnEventRespons
 		}
 		response.JSON409 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseGetBotAvailabilityResponse parses an HTTP response from a GetBotAvailabilityWithResponse call
+func ParseGetBotAvailabilityResponse(rsp *http.Response) (*GetBotAvailabilityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBotAvailabilityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotAvailability
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetBotAvailabilityResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
 	}
 
 	return response, nil

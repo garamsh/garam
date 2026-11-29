@@ -446,6 +446,19 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "getBotAvailability", Method: "GET", Path: "/orgs/{org}/bots/{bot}/availability",
+		Words: []string{"bots", "availability"}, Verb: "get", Short: "Read whether a bot can take a message, optionally holding for a change. Requires the `member` role.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "after", In: "query", Kind: "integer", Required: false, Help: "The `version` of the availability the caller holds."},
+			{Name: "wait", In: "query", Kind: "integer", Required: false, Help: "Seconds to hold for a change, 0 to 50; 0 where absent."},
+		},
+		Columns: []string{"bot", "place", "status", "reason", "observedGeneration", "since", "version", "lastContactAt", "observedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetBotAvailabilityRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
 		ID: "getInstanceReport", Method: "GET", Path: "/orgs/{org}/installations/{installation}/instances/{instance}/report",
 		Words: []string{"installations", "instances", "report"}, Verb: "get", Short: "Read what an instance last reported, and when it last reached garam. Requires the `member` role.",
 		Args: []string{"installation", "instance"}, FromOrg: true,

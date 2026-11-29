@@ -1140,6 +1140,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/bots/{bot}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether a bot can take a message, optionally holding for a change. Requires the `member` role.
+         * @description A bot's availability as garam judges it (ADR-0197): the `Available` condition its place reported, aged by garam's own clock, so a place that went silent or a report that went stale is `Unknown` rather than its last word. `since` is garam's time of the last change of `status` or `reason`, and `observedAt` is the place's own time, display data. `reported` is the condition as the place wrote it, to be rendered as text and never acted on.
+         *     `version` moves with each change of `status` or `reason`. A caller that sends it as `after` with a `wait` is answered when it differs, or the current state when `wait` seconds pass; a caller whose `after` is behind is answered at once. Without `after` the answer is immediate. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the bot.
+         */
+        get: operations["getBotAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/installations/{installation}/instances/{instance}/report": {
         parameters: {
             query?: never;
@@ -2719,6 +2740,49 @@ export interface components {
         DeclarationList: {
             declarations: components["schemas"]["Declaration"][];
         };
+        /** @description Whether a bot can take a message, as garam judges it from what its place reported and by garam's own clock (ADR-0197). */
+        BotAvailability: {
+            /** @description The bot's GRN. */
+            bot: string;
+            /** @description The GRN of the instance the bot is declared at. */
+            place: string;
+            /**
+             * @description `True` where the bot can take a message, `False` where its place says it cannot, `Unknown` where garam cannot tell.
+             * @enum {string}
+             */
+            status: "True" | "False" | "Unknown";
+            /** @description Why. The place's reason where it is one interface 1 names, `Unrecognized` where it is not (the `status` then stands), and garam's own for `Unknown`: `PlaceUnreachable`, `ReportStale`, `NotReported`, `Unrecognized`. Act on `status`; a reason is for a person to read. */
+            reason: string;
+            /**
+             * Format: int64
+             * @description The generation of the declaration the place ran, where it said.
+             */
+            observedGeneration: number | null;
+            /**
+             * Format: date-time
+             * @description garam's time of the last change of `status` or `reason`.
+             */
+            since: string;
+            /**
+             * Format: int64
+             * @description Moves with each change of `status` or `reason`; a watcher's `after`.
+             */
+            version: number;
+            /**
+             * Format: date-time
+             * @description garam's time of the place's last authenticated request.
+             */
+            lastContactAt: string | null;
+            /**
+             * Format: date-time
+             * @description The latest report's own `observedAt`, display data.
+             */
+            observedAt: string | null;
+            /** @description The `Available` condition as the place wrote it. Display data, never acted on (ADR-0188). */
+            reported: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** @description What garam holds of an instance's reports. */
         InstanceReportView: {
             /** @description The instance's GRN. */
@@ -2932,6 +2996,12 @@ export interface components {
         app: string;
         /** @description An installation's identifier, its app's slug. */
         installation: string;
+        /** @description The bot's declaration identifier (the last GRN segment). */
+        botDeclaration: string;
+        /** @description The `version` of the availability the caller holds. The answer waits for one that differs. */
+        availabilityAfter: number;
+        /** @description Seconds to hold for a change, 0 to 50; 0 where absent. */
+        availabilityWait: number;
         /** @description Instance identifier (the last GRN segment). */
         instance: string;
         /** @description A declaration's identifier: 1 to 128 letters, digits, `.`, `_` or `-`. */
@@ -5046,6 +5116,41 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getBotAvailability: {
+        parameters: {
+            query?: {
+                /** @description The `version` of the availability the caller holds. The answer waits for one that differs. */
+                after?: components["parameters"]["availabilityAfter"];
+                /** @description Seconds to hold for a change, 0 to 50; 0 where absent. */
+                wait?: components["parameters"]["availabilityWait"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The bot's declaration identifier (the last GRN segment). */
+                bot: components["parameters"]["botDeclaration"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bot's availability. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotAvailability"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     getInstanceReport: {

@@ -1757,3 +1757,12 @@ ADRs:
   vendored; the connector pins garam-bot's `api` module and
   `garam-bot` chart; the pair of garam-bot ADR 0051; accepted, not
   built (#2132, #2133, #2134); supersedes 0186 from #2133
+- [0201](./adr/0201-garam-records-a-membership-change-in-the-change-itself-and-reads-send-and-change-events-through-two-routes-on-iam-audit-read.md)
+  — an organization's creation and each member added, removed or
+  given another role is an `audit_change_events` row written by a
+  trigger in the change's own transaction, with no actor, and gone
+  with its organization; `listSendEvents` and `listChangeEvents` read
+  the platform's send and change events on `iam:audit.read`, which the
+  policy service decides; the policy service's records going with
+  their organization is built (ADR-0148's trigger); accepted, built
+  (#2098)

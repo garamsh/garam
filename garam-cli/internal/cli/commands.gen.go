@@ -288,6 +288,32 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listSendEvents", Method: "GET", Path: "/orgs/{org}/send-events",
+		Words: []string{"send-events"}, Verb: "list", Short: "List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "Maximum entries to return; 0 means no limit."},
+			{Name: "offset", In: "query", Kind: "integer", Required: false, Help: ""},
+		},
+		Columns: []string{"senderGrn", "recipientGrn", "decision", "messageId", "messageCreatedAt", "recordedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListSendEventsRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "listChangeEvents", Method: "GET", Path: "/orgs/{org}/change-events",
+		Words: []string{"change-events"}, Verb: "list", Short: "List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "Maximum entries to return; 0 means no limit."},
+			{Name: "offset", In: "query", Kind: "integer", Required: false, Help: ""},
+		},
+		Columns: []string{"subjectGrn", "change", "roleBefore", "roleAfter", "recordedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListChangeEventsRequest(server, path[0], nil)
+		},
+	},
+	{
 		ID: "listApps", Method: "GET", Path: "/orgs/{org}/apps",
 		Words: []string{"apps"}, Verb: "list", Short: "List the apps an organization may install. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,

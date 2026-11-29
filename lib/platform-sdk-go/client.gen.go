@@ -252,6 +252,30 @@ func (e AuditRecordKind) Valid() bool {
 	}
 }
 
+// Defines values for ChangeEventChange.
+const (
+	ChangeEventMemberAdded       ChangeEventChange = "member_added"
+	ChangeEventMemberRemoved     ChangeEventChange = "member_removed"
+	ChangeEventMemberRoleChanged ChangeEventChange = "member_role_changed"
+	ChangeEventOrgCreated        ChangeEventChange = "org_created"
+)
+
+// Valid indicates whether the value is a known member of the ChangeEventChange enum.
+func (e ChangeEventChange) Valid() bool {
+	switch e {
+	case ChangeEventMemberAdded:
+		return true
+	case ChangeEventMemberRemoved:
+		return true
+	case ChangeEventMemberRoleChanged:
+		return true
+	case ChangeEventOrgCreated:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CredentialEventAction.
 const (
 	EventIssue CredentialEventAction = "issue"
@@ -1029,6 +1053,24 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Defines values for SendEventDecision.
+const (
+	SendEventAuthorized SendEventDecision = "authorized"
+	SendEventRefused    SendEventDecision = "refused"
+)
+
+// Valid indicates whether the value is a known member of the SendEventDecision enum.
+func (e SendEventDecision) Valid() bool {
+	switch e {
+	case SendEventAuthorized:
+		return true
+	case SendEventRefused:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SessionKind.
 const (
 	Browser SessionKind = "browser"
@@ -1385,6 +1427,24 @@ type AuditRecordPage struct {
 	NextPageToken *string       `json:"nextPageToken,omitempty"`
 	Records       []AuditRecord `json:"records"`
 }
+
+// ChangeEvent defines model for ChangeEvent.
+type ChangeEvent struct {
+	Change     ChangeEventChange `json:"change"`
+	RecordedAt time.Time         `json:"recordedAt"`
+
+	// RoleAfter The role the member holds after; absent where it holds none.
+	RoleAfter *string `json:"roleAfter,omitempty"`
+
+	// RoleBefore The role the member held before; absent where it held none.
+	RoleBefore *string `json:"roleBefore,omitempty"`
+
+	// SubjectGrn The user a membership change is about, or the organization for its creation.
+	SubjectGrn string `json:"subjectGrn"`
+}
+
+// ChangeEventChange defines model for ChangeEvent.Change.
+type ChangeEventChange string
 
 // ControlEndpointWrite defines model for ControlEndpointWrite.
 type ControlEndpointWrite struct {
@@ -2495,6 +2555,23 @@ type Role string
 // ScopedRoles Roles a group or project grants its own members, scoped to that group or project alone. Omitting the field on a patch leaves the roles unchanged; an empty array clears them.
 type ScopedRoles = []Role
 
+// SendEvent defines model for SendEvent.
+type SendEvent struct {
+	Decision SendEventDecision `json:"decision"`
+
+	// MessageCreatedAt When the queue stored it; absent when refused.
+	MessageCreatedAt *time.Time `json:"messageCreatedAt,omitempty"`
+
+	// MessageId The message an authorized send stored; absent when refused.
+	MessageId    *string   `json:"messageId,omitempty"`
+	RecipientGrn string    `json:"recipientGrn"`
+	RecordedAt   time.Time `json:"recordedAt"`
+	SenderGrn    string    `json:"senderGrn"`
+}
+
+// SendEventDecision defines model for SendEvent.Decision.
+type SendEventDecision string
+
 // Session One of the user's sessions, browser or CLI (ADR-0120).
 type Session struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -2708,6 +2785,13 @@ type ListAuditRecordsParams struct {
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
+// ListChangeEventsParams defines parameters for ListChangeEvents.
+type ListChangeEventsParams struct {
+	// Limit Maximum entries to return; 0 means no limit.
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // ListCredentialEventsParams defines parameters for ListCredentialEvents.
 type ListCredentialEventsParams struct {
 	// Subject The GRN of the operator, agent or supervisor.
@@ -2816,6 +2900,13 @@ type SearchOrgParams struct {
 
 	// Limit How many objects of each kind to answer, from 1 to 20; 5 when absent.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListSendEventsParams defines parameters for ListSendEvents.
+type ListSendEventsParams struct {
+	// Limit Maximum entries to return; 0 means no limit.
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
 // DescribeGrnParams defines parameters for DescribeGrn.
@@ -3418,6 +3509,15 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecords(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListChangeEvents List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.
+	//
+	// Answers the organization's creation and each member added, removed or given another role, newest first, paged by `limit` and `offset` (ADR-0201). Each is recorded in the transaction of the change itself. A membership that goes because its organization is deleted is not an event: the events go with the organization.
+	//
+	// Authorized as the send events are.
+	//
+	// Corresponds with GET /orgs/{org}/change-events (the `ListChangeEvents` operationId).
+	ListChangeEvents(ctx context.Context, org Org, params *ListChangeEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListOrgConsents List the org's cross-organization consents. Requires the `admin` role.
 	//
@@ -4208,6 +4308,15 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/search (the `SearchOrg` operationId).
 	SearchOrg(ctx context.Context, org Org, params *SearchOrgParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListSendEvents List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.
+	//
+	// Answers the send events garam recorded in the transaction of each send's outcome (ADR-0106) where the organization is the sender's or the recipient's, newest first, paged by `limit` and `offset` like every other list. An event names the sender, the recipient and whether garam authorized the send; an authorized one names the message it stored and when, and a refused one names none. No event carries a body.
+	//
+	// `iam:audit.read` on the organization is decided by the policy service, current, as for the audit records (ADR-0201). A caller it refuses is answered 403.
+	//
+	// Corresponds with GET /orgs/{org}/send-events (the `ListSendEvents` operationId).
+	ListSendEvents(ctx context.Context, org Org, params *ListSendEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetRegistry List the services, their types and their actions. Requires a signed-in caller.
 	//
@@ -5124,6 +5233,25 @@ func (c *Client) GetApp(ctx context.Context, org Org, appSlug AppSlug, reqEditor
 // Corresponds with GET /orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 func (c *Client) ListAuditRecords(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListAuditRecordsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListChangeEvents List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.
+//
+// Answers the organization's creation and each member added, removed or given another role, newest first, paged by `limit` and `offset` (ADR-0201). Each is recorded in the transaction of the change itself. A membership that goes because its organization is deleted is not an event: the events go with the organization.
+//
+// Authorized as the send events are.
+//
+// Corresponds with GET /orgs/{org}/change-events (the `ListChangeEvents` operationId).
+func (c *Client) ListChangeEvents(ctx context.Context, org Org, params *ListChangeEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListChangeEventsRequest(c.Server, org, params)
 	if err != nil {
 		return nil, err
 	}
@@ -6874,6 +7002,25 @@ func (c *Client) SearchOrg(ctx context.Context, org Org, params *SearchOrgParams
 	return c.Client.Do(req)
 }
 
+// ListSendEvents List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.
+//
+// Answers the send events garam recorded in the transaction of each send's outcome (ADR-0106) where the organization is the sender's or the recipient's, newest first, paged by `limit` and `offset` like every other list. An event names the sender, the recipient and whether garam authorized the send; an authorized one names the message it stored and when, and a refused one names none. No event carries a body.
+//
+// `iam:audit.read` on the organization is decided by the policy service, current, as for the audit records (ADR-0201). A caller it refuses is answered 403.
+//
+// Corresponds with GET /orgs/{org}/send-events (the `ListSendEvents` operationId).
+func (c *Client) ListSendEvents(ctx context.Context, org Org, params *ListSendEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListSendEventsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetRegistry List the services, their types and their actions. Requires a signed-in caller.
 //
 // What the service manifests declare (ADR-0143): each service, the entity types a GRN of it names, with each type's parent types, and each action of it with the types it applies to. It answers from the manifests the platform was built with and reads no organization, so it holds nothing of one and asks the caller for no permission beyond a session.
@@ -8468,6 +8615,79 @@ func NewListAuditRecordsRequest(server string, org Org, params *ListAuditRecords
 		if params.PageToken != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListChangeEventsRequest constructs an http.Request for the ListChangeEvents method
+func NewListChangeEventsRequest(server string, org Org, params *ListChangeEventsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/change-events", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -12107,6 +12327,79 @@ func NewSearchOrgRequest(server string, org Org, params *SearchOrgParams) (*http
 	return req, nil
 }
 
+// NewListSendEventsRequest constructs an http.Request for the ListSendEvents method
+func NewListSendEventsRequest(server string, org Org, params *ListSendEventsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/send-events", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetRegistryRequest constructs an http.Request for the GetRegistry method
 func NewGetRegistryRequest(server string) (*http.Request, error) {
 	var err error
@@ -12685,6 +12978,17 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecordsWithResponse(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*ListAuditRecordsResponse, error)
+
+	// ListChangeEventsWithResponse List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.
+	//
+	// Answers the organization's creation and each member added, removed or given another role, newest first, paged by `limit` and `offset` (ADR-0201). Each is recorded in the transaction of the change itself. A membership that goes because its organization is deleted is not an event: the events go with the organization.
+	//
+	// Authorized as the send events are.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/change-events (the `ListChangeEvents` operationId).
+	ListChangeEventsWithResponse(ctx context.Context, org Org, params *ListChangeEventsParams, reqEditors ...RequestEditorFn) (*ListChangeEventsResponse, error)
 
 	// ListOrgConsentsWithResponse List the org's cross-organization consents. Requires the `admin` role.
 	//
@@ -13569,6 +13873,17 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/search (the `SearchOrg` operationId).
 	SearchOrgWithResponse(ctx context.Context, org Org, params *SearchOrgParams, reqEditors ...RequestEditorFn) (*SearchOrgResponse, error)
+
+	// ListSendEventsWithResponse List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.
+	//
+	// Answers the send events garam recorded in the transaction of each send's outcome (ADR-0106) where the organization is the sender's or the recipient's, newest first, paged by `limit` and `offset` like every other list. An event names the sender, the recipient and whether garam authorized the send; an authorized one names the message it stored and when, and a refused one names none. No event carries a body.
+	//
+	// `iam:audit.read` on the organization is decided by the policy service, current, as for the audit records (ADR-0201). A caller it refuses is answered 403.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/send-events (the `ListSendEvents` operationId).
+	ListSendEventsWithResponse(ctx context.Context, org Org, params *ListSendEventsParams, reqEditors ...RequestEditorFn) (*ListSendEventsResponse, error)
 
 	// GetRegistryWithResponse List the services, their types and their actions. Requires a signed-in caller.
 	//
@@ -15723,6 +16038,75 @@ func (r ListAuditRecordsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListAuditRecordsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListChangeEventsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ChangeEvent
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListChangeEventsResponse) GetJSON200() *[]ChangeEvent {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListChangeEventsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListChangeEventsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListChangeEventsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListChangeEventsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListChangeEventsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListChangeEventsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListChangeEventsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListChangeEventsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -20831,6 +21215,75 @@ func (r SearchOrgResponse) ContentType() string {
 	return ""
 }
 
+type ListSendEventsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]SendEvent
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListSendEventsResponse) GetJSON200() *[]SendEvent {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListSendEventsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListSendEventsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListSendEventsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListSendEventsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListSendEventsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListSendEventsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListSendEventsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListSendEventsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetRegistryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -21690,6 +22143,23 @@ func (c *ClientWithResponses) ListAuditRecordsWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseListAuditRecordsResponse(rsp)
+}
+
+// ListChangeEventsWithResponse List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.
+//
+// Answers the organization's creation and each member added, removed or given another role, newest first, paged by `limit` and `offset` (ADR-0201). Each is recorded in the transaction of the change itself. A membership that goes because its organization is deleted is not an event: the events go with the organization.
+//
+// Authorized as the send events are.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/change-events (the `ListChangeEvents` operationId).
+func (c *ClientWithResponses) ListChangeEventsWithResponse(ctx context.Context, org Org, params *ListChangeEventsParams, reqEditors ...RequestEditorFn) (*ListChangeEventsResponse, error) {
+	rsp, err := c.ListChangeEvents(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListChangeEventsResponse(rsp)
 }
 
 // ListOrgConsentsWithResponse List the org's cross-organization consents. Requires the `admin` role.
@@ -23144,6 +23614,23 @@ func (c *ClientWithResponses) SearchOrgWithResponse(ctx context.Context, org Org
 		return nil, err
 	}
 	return ParseSearchOrgResponse(rsp)
+}
+
+// ListSendEventsWithResponse List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.
+//
+// Answers the send events garam recorded in the transaction of each send's outcome (ADR-0106) where the organization is the sender's or the recipient's, newest first, paged by `limit` and `offset` like every other list. An event names the sender, the recipient and whether garam authorized the send; an authorized one names the message it stored and when, and a refused one names none. No event carries a body.
+//
+// `iam:audit.read` on the organization is decided by the policy service, current, as for the audit records (ADR-0201). A caller it refuses is answered 403.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/send-events (the `ListSendEvents` operationId).
+func (c *ClientWithResponses) ListSendEventsWithResponse(ctx context.Context, org Org, params *ListSendEventsParams, reqEditors ...RequestEditorFn) (*ListSendEventsResponse, error) {
+	rsp, err := c.ListSendEvents(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListSendEventsResponse(rsp)
 }
 
 // GetRegistryWithResponse List the services, their types and their actions. Requires a signed-in caller.
@@ -24830,6 +25317,60 @@ func ParseListAuditRecordsResponse(rsp *http.Response) (*ListAuditRecordsRespons
 			return nil, err
 		}
 		response.JSON504 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListChangeEventsResponse parses an HTTP response from a ListChangeEventsWithResponse call
+func ParseListChangeEventsResponse(rsp *http.Response) (*ListChangeEventsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListChangeEventsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ChangeEvent
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -29059,6 +29600,60 @@ func ParseSearchOrgResponse(rsp *http.Response) (*SearchOrgResponse, error) {
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListSendEventsResponse parses an HTTP response from a ListSendEventsWithResponse call
+func ParseListSendEventsResponse(rsp *http.Response) (*ListSendEventsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListSendEventsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []SendEvent
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

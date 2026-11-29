@@ -9,4 +9,7 @@
 -- what it held. A rollback past this version restores the schema from
 -- the backup taken before it ran, which is the only source of those
 -- rows.
-DROP TABLE certificate_authorities;
+--
+-- IF EXISTS because a rollback passes this version without a down and
+-- leaves the table dropped, so applying it again finds nothing to drop.
+DROP TABLE IF EXISTS certificate_authorities;

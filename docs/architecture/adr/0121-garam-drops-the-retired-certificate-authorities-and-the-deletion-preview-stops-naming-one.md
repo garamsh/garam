@@ -31,12 +31,14 @@ deletion preview's presence check
 
 ## Decision
 
-1. **Migration 000095 drops `certificate_authorities`.** It has no
-   down file. A down that recreated the table empty would restore a
-   name and none of what it held, and a rollback past this version
-   restores the schema from the backup taken before it ran. Migration
-   000059 and its test stay as they were: they run against a schema
-   migrated only to 000058 and 000059, where the table still exists.
+1. **Migration 000095 drops `certificate_authorities`.** It has no down
+   file. A down that recreated the table empty would restore a name and
+   none of what it held, and a rollback past this version restores the
+   schema from the backup taken before it ran. The drop is `IF EXISTS`,
+   because a rollback passes this version with nothing to run and
+   applying it again must find the table already gone. Migration 000059
+   and its test stay as they were: they run against a schema migrated
+   only to 000058 and 000059, where the table still exists.
 2. **The deletion preview drops `certificateAuthority`.** The answer is
    `counts` alone. The field is removed from the specification, both
    SDKs, the CLI's columns and the console, rather than kept as a

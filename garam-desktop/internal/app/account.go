@@ -1,0 +1,50 @@
+package app
+
+import (
+	"context"
+
+	"github.com/garamsh/garam/garam-desktop/internal/account"
+)
+
+// AccountService is the person's whole account, reached through
+// garam's public API as the person.
+type AccountService struct {
+	client *account.Client
+}
+
+// NewAccountService returns the service over client.
+func NewAccountService(client *account.Client) *AccountService {
+	return &AccountService{client: client}
+}
+
+// SignedIn reports whether the app holds a live session.
+func (s *AccountService) SignedIn(ctx context.Context) bool { return s.client.SignedIn(ctx) }
+
+// StartSignIn begins the device sign-in and answers what to show.
+func (s *AccountService) StartSignIn(ctx context.Context) (account.SignIn, error) {
+	return s.client.StartSignIn(ctx)
+}
+
+// FinishSignIn waits for the person to approve the sign-in.
+func (s *AccountService) FinishSignIn(ctx context.Context) error {
+	return s.client.FinishSignIn(ctx)
+}
+
+// SignOut revokes the session.
+func (s *AccountService) SignOut(ctx context.Context) error { return s.client.SignOut(ctx) }
+
+// Places lists the account's places.
+func (s *AccountService) Places(ctx context.Context) ([]account.Place, error) {
+	return s.client.Places(ctx)
+}
+
+// Bots lists the Bots declared at place.
+func (s *AccountService) Bots(ctx context.Context, place account.Place) ([]account.Bot, error) {
+	return s.client.Bots(ctx, place)
+}
+
+// Availability reads whether bot can take a message. A nil after reads
+// at once; the version a caller holds waits for a change.
+func (s *AccountService) Availability(ctx context.Context, bot account.Bot, after *int64) (account.Availability, error) {
+	return s.client.Availability(ctx, bot, after)
+}

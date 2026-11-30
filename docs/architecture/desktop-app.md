@@ -4,10 +4,11 @@ What the Linux desktop app, `garam-desktop/`, is responsible for: the
 two paths it reaches the PC and the account by, what it holds, the
 releases it requires, and how it is packaged.
 
-Built so far: the folder, its gate, its page and the client of the PC's
-daemon (#2128, second pull request). Not built: the account path, the
-registration of the PC, any screen, any style and every package. Each
-section below says which of its parts exist.
+Built so far: the folder, its gate, its page, the client of the PC's
+daemon (#2128, second pull request) and the account path's core
+(#2128, fourth pull request). Not built: the registration of the PC,
+any screen, any style and every package. Each section below says which
+of its parts exist.
 
 ## Contents
 - What it is
@@ -54,10 +55,23 @@ elsewhere.
   garam-bot's reference daemon, which they serve in the test's process.
   It reads, watches, claims and deletes; it has no start, stop or write
   of an object yet.
-- **The whole account:** `garam-desktop/internal/account/`, not built:
-  the client of garam's public API through `lib/platform-sdk-go/`,
-  signed in by the device grant (ADR-0120) with a session of its own.
-  The grant is `lib/session/`, which `garam-cli/` links too.
+- **The whole account:** `garam-desktop/internal/account/`, built: the
+  client of garam's public API through `lib/platform-sdk-go/`, signed
+  in by the device grant (ADR-0120) with a session of its own. The
+  grant is `lib/session/`, which `garam-cli/` links too; the app
+  names itself `garam desktop` to it, though the grant's `client_id`
+  enum holds `garam-cli` alone, so the platform tells the two apart by
+  the client name. It lists the places of every organization the
+  person belongs to (organizations, then each one's installations,
+  then each installation's instances), the Bots declared at a place
+  (the declarations of kind `Bot`), and reads whether a Bot can take a
+  message from `getBotAvailability` (ADR-0197), held for a change by
+  the route's long poll of 50 seconds. A declaration's identifier is
+  the `{bot}` the route names. `internal/app/`'s `AccountService`
+  binds these and the sign-in for the page, which receives the code
+  and the page to approve it on and never the device code or a token.
+  Its tests run against a fake of the API's routes the core calls;
+  none runs against garam's own stack.
 - The packages import neither each other nor the other's module, and a
   test fails the build when one does. Registering the PC is the one act
   needing both, and `garam-desktop/internal/registration/` is the one

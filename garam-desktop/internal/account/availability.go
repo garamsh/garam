@@ -1,0 +1,68 @@
+package account
+
+import (
+	"context"
+	"time"
+
+	"github.com/garamsh/garam/lib/errorx"
+	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
+)
+
+// Status is whether a bot can take a message, as garam judges it from
+// what its place reported and by garam's own clock (ADR-0197).
+type Status string
+
+// The statuses the route answers; any other the route may answer
+// later reads as Unknown.
+const (
+	StatusTrue    Status = "True"
+	StatusFalse   Status = "False"
+	StatusUnknown Status = "Unknown"
+)
+
+// longPoll is how long one availability request is held for a change:
+// the route's most (ADR-0197 decision 5).
+const longPoll = 50
+
+// Availability is one answer of the availability route.
+type Availability struct {
+	Status Status `json:"status"`
+	// Reason is why, for a person to read; act on Status.
+	Reason string `json:"reason"`
+	// Version is what the next call names as After.
+	Version int64 `json:"version"`
+	// Since is garam's time of the last change of status or reason.
+	Since time.Time `json:"since"`
+	// LastContactAt is garam's time of the place's last request, where
+	// it has made one.
+	LastContactAt *time.Time `json:"lastContactAt"`
+}
+
+// Availability reads whether b can take a message. A nil after reads
+// the current answer at once; one that names the version the caller
+// holds is held until the version moves or the poll's wait ends, and
+// then answers the version it holds, so the caller asks again.
+func (c *Client) Availability(ctx context.Context, b Bot, after *int64) (Availability, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return Availability{}, err
+	}
+	params := platformsdk.GetBotAvailabilityParams{}
+	if after != nil {
+		wait := longPoll
+		params.After, params.Wait = after, &wait
+	}
+	resp, err := api.GetBotAvailabilityWithResponse(ctx, b.Place.Org, b.ID, &params)
+	if err != nil {
+		return Availability{}, errorx.Wrap(err, "read availability", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return Availability{}, refusal(resp.HTTPResponse, resp.Body)
+	}
+	a := resp.JSON200
+	status := Status(a.Status)
+	if status != StatusTrue && status != StatusFalse {
+		status = StatusUnknown
+	}
+	return Availability{Status: status, Reason: a.Reason, Version: a.Version, Since: a.Since, LastContactAt: a.LastContactAt}, nil
+}

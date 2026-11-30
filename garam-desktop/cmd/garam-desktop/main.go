@@ -6,10 +6,12 @@ package main
 import (
 	"io/fs"
 	"log"
+	"os"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/garamsh/garam/garam-desktop/frontend"
+	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
@@ -19,10 +21,15 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	signedIn, err := account.FromEnvironment(os.Getenv, os.UserHomeDir)
+	if err != nil {
+		log.Fatal(err)
+	}
 	wails := application.New(application.Options{
 		Name: "garam",
 		Services: []application.Service{
 			application.NewService(app.NewPlaceService(place.New(nil))),
+			application.NewService(app.NewAccountService(signedIn)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(dist),

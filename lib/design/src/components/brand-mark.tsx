@@ -1,4 +1,4 @@
-import Link from "next/link";
+import type { ComponentType, ReactNode } from "react";
 
 import { cn } from "../lib/utils";
 
@@ -9,8 +9,21 @@ import { cn } from "../lib/utils";
  * The link's font-size is the kit's S — the icon height — so the lockup
  * ratios hold at whatever size a caller sets: gap 0.28 S, wordmark
  * 0.7143 S, whose 0.70em cap height is the kit's 0.50 S.
+ *
+ * `linkComponent` is the app's router link, so that this package names
+ * no framework.
  */
-export function BrandMark({ className }: { className?: string }) {
+export function BrandMark({
+  linkComponent: Link,
+  className,
+}: {
+  linkComponent: ComponentType<{
+    href: string;
+    className?: string;
+    children: ReactNode;
+  }>;
+  className?: string;
+}) {
   return (
     <Link
       href="/"

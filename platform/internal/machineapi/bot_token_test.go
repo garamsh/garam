@@ -316,8 +316,8 @@ func TestExchangeBotToken_AnUnauthenticatedFloodWritesNoJTI(t *testing.T) {
 	form.Set("actor_token", app.TokenPrefix+strings.Repeat("ab", 32))
 	for range 50 {
 		resp, body := exchangeBound(t, client, base, form.Encode(), dpoptest.NewKey(t))
-		require.Equal(t, http.StatusBadRequest, resp.StatusCode, body)
-		require.Equal(t, "invalid_request", oauthError(t, body))
+		require.Equal(t, http.StatusUnauthorized, resp.StatusCode, body)
+		require.Equal(t, "invalid_token", oauthError(t, body))
 	}
 	jtis, nonces := store.Held()
 	assert.Zero(t, jtis, "no unauthenticated proof was spent")

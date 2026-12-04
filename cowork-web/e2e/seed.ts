@@ -117,12 +117,13 @@ export async function seedWorkspace(
       `INSERT INTO orgs (grn, name, created_at, updated_at) VALUES ($1, $2, now(), now())`,
       [orgGrn, orgSlug],
     );
-    // The identity cowork holds in the organization, which the machine
+    // cowork's installation in the organization, which the machine
     // listener admits its token request for: CreateOrg writes it with
     // the organization.
     await client.query(
-      `INSERT INTO service_principals (grn, org_grn, created_at)
-       VALUES ('grn:' || grn_id($1::text) || '/iam/service/cowork', $1, now())`,
+      `INSERT INTO installations (grn, org_grn, app_grn, scope, created_by, created_at)
+       VALUES ('grn:' || grn_id($1::text) || '/iam/installation/cowork', $1,
+               'grn:root/iam/app/cowork', 'organization', 'grn:root/iam/app/cowork', now())`,
       [orgGrn],
     );
     const members: Person[] = [];

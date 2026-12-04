@@ -283,7 +283,7 @@ func TestService_AgreesWithTheCatalogue(t *testing.T) {
 	want := map[string]string{
 		"user": "iam", "agent": "iam", "org": "iam", "group": "iam",
 		"project": "iam", "operator": "iam", "supervisor": "iam",
-		"policy": "iam", "service": "iam",
+		"policy": "iam", "installation": "iam",
 		"page": "cowork", "channel": "cowork", "task": "cowork",
 		"artifact": "cowork",
 	}

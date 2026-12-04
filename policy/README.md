@@ -63,21 +63,20 @@ it through `garam policy-feed` (#1689, #1888).
   `@caller` annotations, and a test holds each to that list: every
   entity type names a `Caller`'s name, or `none`.
 - **A `sub` names a caller in one of two forms.** The platform is the
-  bare `platform`. Any other caller is a service principal's GRN,
-  `grn:<org>/iam/service/<name>`, where `<name>` is the caller's name
-  in the table and `<org>` a slug other than `root`: the caller is then
-  bound to that organization. The bare name of a bound caller, a
-  principal named `platform`, a GRN of another service or type, and a
+  bare `platform`. Any other caller is an installation's GRN,
+  `grn:<org>/iam/installation/<name>`, where `<name>` is the caller's
+  name in the table and `<org>` a slug other than `root`: the caller is
+  then bound to that organization. The bare name of a bound caller, an
+  installation named `platform`, a GRN of another service or type, and a
   name outside the list are each an unknown caller.
 
 | `sub` | Writes | Asks |
 |-------|--------|------|
 | `platform` | the types whose `@caller` is `platform`: `Iam::Org`, `Iam::OrgMembers`, `Iam::Team`, `Iam::Project`, `Iam::User`, `Iam::Agent`, `Iam::Operator`, `Iam::Supervisor` | anything |
-| `grn:<org>/iam/service/cowork` | the types whose `@caller` is `cowork`: `Cowork::Channel`, `Cowork::Page`, `Cowork::Task`, `Cowork::Artifact`, into `<org>` alone | `cowork:` actions on resources of `<org>` |
-| `grn:<org>/iam/service/codehub` | the types whose `@caller` is `codehub`: `Codehub::Repo`, into `<org>` alone | `codehub:` actions on resources of `<org>` |
+| `grn:<org>/iam/installation/cowork` | the types whose `@caller` is `cowork`: `Cowork::Channel`, `Cowork::Page`, `Cowork::Task`, `Cowork::Artifact`, into `<org>` alone | `cowork:` actions on resources of `<org>` |
+| `grn:<org>/iam/installation/codehub` | the types whose `@caller` is `codehub`: `Codehub::Repo`, into `<org>` alone | `codehub:` actions on resources of `<org>` |
 
-- **No caller writes the rest.** `@caller("none")` holds `Iam::Policy`
-  and `Iam::Service`.
+- **No caller writes the rest.** `@caller("none")` holds `Iam::Policy`.
 - **A caller bound to an organization writes only into it.** Every
   entity of its `ApplyEntityChanges` is of a type it owns, has a GRN
   beginning `grn:<org>/`, names `<org>`'s own `Iam::Org` as its `org`,

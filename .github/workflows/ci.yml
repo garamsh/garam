@@ -143,6 +143,14 @@ jobs:
           MODULE: ${{ matrix.module }}
         run: make -C "$MODULE" suites
 
+  # The desktop app's packages, as artifacts of the pull request.
+  desktop-package:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.ci), 'garam-desktop')
+    uses: ./.github/workflows/desktop-package.yml
+    with:
+      version: 0.0.0-pr.${{ github.event.pull_request.number }}
+
   # The one check branch protection needs (#1661). It fails when a job
   # above failed or was cancelled, and when one was skipped although
   # `changes` selected modules for it; a job is skipped rightly only
@@ -150,10 +158,10 @@ jobs:
   # `needs`.
   ci-ok:
     if: always()
-    needs: [changes, ci, suites]
+    needs: [changes, ci, suites, desktop-package]
     runs-on: ubuntu-24.04
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: ${{ needs.changes.outputs.ci == '[]' && 'ci,' || '' }}${{ needs.changes.outputs.suites == '[]' && 'suites' || '' }}
+          allowed-skips: ${{ needs.changes.outputs.ci == '[]' && 'ci,' || '' }}${{ needs.changes.outputs.suites == '[]' && 'suites,' || '' }}${{ !contains(fromJSON(needs.changes.outputs.ci || '[]'), 'garam-desktop') && 'desktop-package' || '' }}
           jobs: ${{ toJSON(needs) }}

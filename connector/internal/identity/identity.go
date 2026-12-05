@@ -127,6 +127,9 @@ func (e *ThrottledError) Error() string {
 	return "identity: garam throttled the request for " + e.After.String()
 }
 
+// RetryAfter is the wait garam asked for.
+func (e *ThrottledError) RetryAfter() time.Duration { return e.After }
+
 // Kind classifies the error for errorx.
 func (*ThrottledError) Kind() errorx.Kind {
 	return errorx.KindResourceExhausted

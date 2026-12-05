@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -295,4 +296,51 @@ func TestHost_ReportsThePlaceToGaram(t *testing.T) {
 	stopDaemon()
 	silent := reported(t, garam, again, "lead", "NotReady")
 	assert.Len(t, silent.Objects, 2)
+}
+
+func TestHost_ReportsADeclarationsOutcome(t *testing.T) {
+	garam, url, caFile := startGaram(t)
+	socket, app, _ := startDaemon(t)
+	t.Setenv(connector.EnvServerURL, url)
+	t.Setenv(connector.EnvCAFile, caFile)
+	t.Setenv(connector.EnvStateDir, filepath.Join(t.TempDir(), "state"))
+	t.Setenv(daemon.SocketEnv, socket)
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan error, 1)
+	go func() { stopped <- run(ctx, slog.New(slog.DiscardHandler)) }()
+	t.Cleanup(func() {
+		cancel()
+		assert.NoError(t, <-stopped)
+	})
+	got := settled(t, app, hand(t, app, mintToken(t, garam)))
+	require.Equal(t, daemon.RegistrationRegistered, got.State, got.Message)
+	record := strings.TrimPrefix(got.Message, "registered as ")
+
+	// A namespace the daemon does not hold has an outcome with no
+	// binding in place.
+	body, err := json.Marshal(map[string]any{"cluster": record,
+		"object": map[string]any{
+			"apiVersion": "bot.garam.sh/v1alpha1", "kind": "Bot",
+			"metadata": map[string]any{
+				"namespace": "elsewhere", "name": "x"},
+			"spec": map[string]any{
+				"persona": map[string]any{"role": "Lead"},
+				"agent":   map[string]any{"harness": "claude-code"}}}})
+	require.NoError(t, err)
+	recorder := httptest.NewRecorder()
+	garam.Fixture().ServeHTTP(recorder, httptest.NewRequest(
+		http.MethodPost, "/declare", bytes.NewReader(body)))
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	// A change of the daemon's has the report sent at once.
+	attempts := 0
+	require.Eventually(t, func() bool {
+		attempts++
+		putBot(t, app, "lead-"+strconv.Itoa(attempts))
+		recorder := httptest.NewRecorder()
+		garam.Fixture().ServeHTTP(recorder, httptest.NewRequest(
+			http.MethodPost, "/latest-report",
+			strings.NewReader(`{"cluster":"`+record+`"}`)))
+		return strings.Contains(recorder.Body.String(),
+			"namespaceNotWatched")
+	}, 30*time.Second, time.Second)
 }

@@ -16,6 +16,7 @@ import { cn } from "../lib/utils";
 export function BrandMark({
   linkComponent: Link,
   className,
+  wordmark = "GARAM",
 }: {
   linkComponent: ComponentType<{
     href: string;
@@ -23,6 +24,8 @@ export function BrandMark({
     children: ReactNode;
   }>;
   className?: string;
+  /** The name as drawn beside the mark. */
+  wordmark?: "GARAM" | "garam";
 }) {
   return (
     <Link
@@ -41,7 +44,7 @@ export function BrandMark({
         />
       </svg>
       <span className="font-heading text-[0.7143em] leading-none font-semibold tracking-[0.02em]">
-        GARAM
+        {wordmark}
       </span>
     </Link>
   );

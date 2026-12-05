@@ -448,7 +448,10 @@ func TestApplied_AnswersOnlyForABotAppliedAndStillDeclared(t *testing.T) {
 	c := h.declare(grn, "", "c", "reviewer")
 	h.step(s)
 	assert.Equal(t, c, applied(s, "c"))
-	// Nothing is answered for a registration not yet followed.
+	// It stands across the same record's new registration, and not
+	// under another record.
 	h.register(grn)
+	assert.Equal(t, c, applied(s, "c"))
+	h.register("")
 	assert.Empty(t, applied(s, "c"))
 }

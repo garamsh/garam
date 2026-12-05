@@ -3,7 +3,7 @@ package declaration
 import "context"
 
 // Place is the daemon's objects. A refused write wraps ErrUnbound,
-// ErrHeld, ErrInvalidObject or ErrChanged.
+// ErrHeld, ErrInvalidObject, ErrNamespace or ErrChanged.
 type Place interface {
 	// Namespace is the one namespace the place holds.
 	Namespace(ctx context.Context) (string, error)

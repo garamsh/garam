@@ -97,6 +97,10 @@ var (
 	// ErrInvalidObject is an object the place does not admit.
 	ErrInvalidObject = errorx.New(errorx.KindInvalidArgument,
 		"declaration: the daemon does not admit the object")
+	// ErrNamespace is an object of a namespace the place does not
+	// hold.
+	ErrNamespace = errorx.New(errorx.KindInvalidArgument,
+		"declaration: the daemon does not watch the namespace")
 	// ErrChanged is a write whose precondition no longer holds.
 	ErrChanged = errorx.New(errorx.KindAborted,
 		"declaration: the object changed")

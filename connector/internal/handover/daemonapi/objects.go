@@ -117,8 +117,10 @@ func written(err error) error {
 	case v1alpha1.ErrOwnerConflict, v1alpha1.ErrReadOnly:
 		read = declaration.ErrHeld
 	case v1alpha1.ErrInvalidObject, v1alpha1.ErrInvalidRequest,
-		v1alpha1.ErrRequestTooLarge, v1alpha1.ErrNamespaceMismatch:
+		v1alpha1.ErrRequestTooLarge:
 		read = declaration.ErrInvalidObject
+	case v1alpha1.ErrNamespaceMismatch:
+		read = declaration.ErrNamespace
 	case v1alpha1.ErrPreconditionFailed:
 		read = declaration.ErrChanged
 	default:

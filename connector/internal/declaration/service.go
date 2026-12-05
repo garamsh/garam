@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	declared "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+
 	"github.com/garamsh/garam/connector/internal/identity"
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -41,7 +43,7 @@ type Service interface {
 	// declaration received names (DECL-13), sorted.
 	Orphaned() []string
 	// Applied answers the declaration the Bot of namespace and name was
-	// applied from under the current registration. It answers false for
+	// applied from under the record registered now. It answers false for
 	// a Bot deleted, orphaned or refused.
 	Applied(namespace, name string) (declarationID string, ok bool)
 }
@@ -75,8 +77,11 @@ type view struct {
 	deleted map[string]bool
 	// announced is set once other records' objects were logged.
 	announced bool
-	// waiting is set while a declaration is not carried out.
+	// waiting is set while something can come right with no change of
+	// the feed, so it is looked at again soon.
 	waiting bool
+	// unbound is set while the place holds no garam binding.
+	unbound bool
 }
 
 type service struct {
@@ -88,8 +93,8 @@ type service struct {
 	outcomes Outcomes
 	orphaned []string
 	bots     map[target]string
-	// registration is the one bots was applied under.
-	registration uint64
+	// record is the one bots was applied under.
+	record string
 }
 
 // NewService returns a Service over cfg. Step and Run are not safe for
@@ -146,8 +151,13 @@ func (s *service) Step(ctx context.Context) error {
 	if !ok {
 		return identity.ErrNotRegistered
 	}
-	if s.view == nil || s.view.registration != registration {
+	switch {
+	case s.view == nil || s.view.record != record.GRN:
 		s.reset(record.GRN, registration)
+	case s.view.registration != registration:
+		// The same record again: only the full set is read again.
+		s.view.registration = registration
+		s.view.cursor, s.view.full = "", nil
 	}
 	v := s.view
 	page, err := s.poll(ctx, v)
@@ -183,7 +193,7 @@ func (s *service) reset(record string, registration uint64) {
 	s.view = &view{registration: registration, record: record,
 		live: map[string]desired{}, deleted: map[string]bool{}}
 	s.publish(Outcomes{Record: record, ByID: map[string]Outcome{}}, nil)
-	s.keep(registration, map[target]string{})
+	s.keep(record, map[target]string{})
 }
 
 // poll reads one page, exchanging again once on a 401 (AUTH-3).
@@ -262,7 +272,8 @@ func (s *service) reconcile(ctx context.Context, v *view) error {
 			!v.deleted[marker.ID] {
 			continue
 		}
-		err := s.cfg.Place.Delete(ctx, object.Owner, object.Kind,
+		err := s.cfg.Place.Delete(ctx,
+			string(declared.OwnerGaram), object.Kind,
 			object.Name, object.Revision)
 		switch {
 		case errors.Is(err, ErrChanged):
@@ -284,21 +295,38 @@ func (s *service) reconcile(ctx context.Context, v *view) error {
 		}
 	}
 	outcomes := Outcomes{Record: v.record, ByID: map[string]Outcome{}}
-	previous := s.Outcomes()
+	previous, before := s.Outcomes(), s.appliedBots()
+	unbound := false
 	for _, id := range slices.Sorted(maps.Keys(v.live)) {
 		outcome, err := s.apply(ctx, v.record, namespace, id, v.live[id], held)
 		switch {
 		case errors.Is(err, ErrUnbound), errors.Is(err, ErrChanged):
-			s.cfg.Log.Warn("a declaration waits to be applied",
-				"declaration", id, "error", err)
 			waiting = true
+			switch {
+			case errors.Is(err, ErrChanged):
+				s.cfg.Log.Warn("a declaration waits to be applied",
+					"declaration", id, "error", err)
+			case !unbound && !v.unbound:
+				s.cfg.Log.Warn("declarations wait to be applied",
+					"error", err)
+			}
+			unbound = unbound || errors.Is(err, ErrUnbound)
+			// What was applied before stands while its successor waits.
+			if last, ok := previous.ByID[id]; ok {
+				outcomes.ByID[id] = last
+			}
+			for at, from := range before {
+				if from == id {
+					bots[at] = id
+				}
+			}
 			continue
 		case err != nil:
 			return errorx.Wrap(err, "apply a declaration")
 		}
 		if outcome.Result != Applied {
 			// A held name can come free with no change of the feed.
-			waiting = true
+			waiting = waiting || outcome.Result == Conflict
 			if previous.ByID[id] != outcome {
 				s.cfg.Log.Warn("a declaration was not applied",
 					"declaration", id, "outcome", outcome.Result,
@@ -327,9 +355,9 @@ func (s *service) reconcile(ctx context.Context, v *view) error {
 		}
 	}
 	slices.Sort(orphaned)
-	v.waiting = waiting
+	v.waiting, v.unbound = waiting, unbound
 	s.publish(outcomes, orphaned)
-	s.keep(v.registration, bots)
+	s.keep(v.record, bots)
 	return nil
 }
 
@@ -386,6 +414,8 @@ func (s *service) apply(ctx context.Context, record, namespace, id string,
 	switch {
 	case errors.Is(err, ErrHeld):
 		return outcome(Conflict, err.Error())
+	case errors.Is(err, ErrNamespace):
+		return outcome(NamespaceNotWatched, err.Error())
 	case errors.Is(err, ErrInvalidObject):
 		return outcome(Invalid, err.Error())
 	case err != nil:
@@ -402,10 +432,16 @@ func (s *service) apply(ctx context.Context, record, namespace, id string,
 const botKind = "Bot"
 
 // keep replaces what Applied answers from.
-func (s *service) keep(registration uint64, bots map[target]string) {
+func (s *service) keep(record string, bots map[target]string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.registration, s.bots = registration, bots
+	s.record, s.bots = record, bots
+}
+
+func (s *service) appliedBots() map[target]string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return maps.Clone(s.bots)
 }
 
 // withdraw stops Applied answering for a declaration no longer live,
@@ -420,10 +456,10 @@ func (s *service) withdraw(live map[string]desired) {
 }
 
 func (s *service) Applied(namespace, name string) (string, bool) {
-	_, registration, registered := s.cfg.Identity.Registration()
+	record, _, registered := s.cfg.Identity.Registration()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !registered || registration != s.registration {
+	if !registered || record.GRN != s.record {
 		return "", false
 	}
 	id, ok := s.bots[target{kind: botKind, namespace: namespace, name: name}]

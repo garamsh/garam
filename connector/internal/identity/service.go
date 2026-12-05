@@ -105,7 +105,7 @@ func NewService(ctx context.Context, cfg Config) (Service, error) {
 		return nil, errorx.Wrap(err, "load the connector's identity")
 	}
 	s := &service{cfg: cfg}
-	s.set(state)
+	s.set(state, 0)
 	return s, nil
 }
 
@@ -116,10 +116,12 @@ func (s *service) current() (State, *tokens) {
 }
 
 // set replaces the state held, and the token source with it where the
-// signing key changed.
-func (s *service) set(state State) {
+// signing key changed. It counts registrations in the same step, so
+// Registration never answers a new record with the old count.
+func (s *service) set(state State, registrations uint64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.registrations += registrations
 	old := s.state.Binding
 	s.state = state
 	switch binding := state.Binding; {
@@ -139,13 +141,6 @@ func (s *service) Registration() (Record, uint64, bool) {
 	return s.state.Binding.Record, s.registrations, true
 }
 
-// registered counts a registration that was stored.
-func (s *service) registered() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.registrations++
-}
-
 func (s *service) LastClaim() Claim {
 	state, _ := s.current()
 	return state.Claim
@@ -161,10 +156,16 @@ func (s *service) RecordClaim(ctx context.Context, claim Claim) error {
 
 // save stores state, then holds it.
 func (s *service) save(ctx context.Context, state State) error {
+	return s.store(ctx, state, 0)
+}
+
+// store is save, counting the registrations that state carries.
+func (s *service) store(ctx context.Context, state State,
+	registrations uint64) error {
 	if err := s.cfg.Store.Save(ctx, state); err != nil {
 		return errorx.Wrap(err, "store the connector's identity")
 	}
-	s.set(state)
+	s.set(state, registrations)
 	return nil
 }
 

@@ -44,7 +44,6 @@ func (s *service) Register(ctx context.Context,
 	if err := s.keep(ctx, state); err != nil {
 		return Record{}, err
 	}
-	s.registered()
 	s.backoff = 0
 	return record, nil
 }
@@ -72,7 +71,7 @@ func (s *service) present(ctx context.Context, token RegistrationToken,
 func (s *service) keep(ctx context.Context, state State) error {
 	wait := firstBackoff
 	for attempt := 1; ; attempt++ {
-		err := s.save(ctx, state)
+		err := s.store(ctx, state, 1)
 		if err == nil || attempt == keepAttempts {
 			return err
 		}

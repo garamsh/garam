@@ -63,9 +63,9 @@ elsewhere.
   It reads, watches, claims, deletes, stops and starts; it writes no
   object. A Bot it answers carries its activity, whether a stop after
   the current task is pending and its `Available` condition. A stop
-  waits for the current task unless the caller asks for now. `internal/app/`'s `PlaceService`
-  binds the list, the stop and the start; the page calls the list
-  alone.
+  waits for the current task unless the caller asks for now.
+  `internal/app/`'s `PlaceService` binds the list, the stop and the
+  start; the page calls the list alone.
 - **The whole account:** `garam-desktop/internal/account/`, built: the
   client of garam's public API through `lib/platform-sdk-go/`, signed
   in by the device grant (ADR-0120) with a session of its own. The

@@ -35,7 +35,8 @@ type credentials struct {
 }
 
 // use is a credential spent for one bot (CRED-3). It is named by its
-// verified claims: one signed credential has many encodings that verify.
+// verified claims: one signed credential has many encodings that
+// verify.
 type use struct {
 	issuer, id, bot string
 }

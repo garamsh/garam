@@ -78,8 +78,8 @@ func (c *Client) Holder(ctx context.Context,
 }
 
 // Runs reports whether garam owns a Bot of that name that is not
-// stopped and is still of stamp. A place has one namespace and one host, which holds every
-// Bot of it (interface 12 CRED-4).
+// stopped and is still of stamp. A place has one namespace and one
+// host, which holds every Bot of it (interface 12 CRED-4).
 func (c *Client) Runs(ctx context.Context,
 	_, namespace, name, stamp string) (bool, error) {
 	place, err := c.place(ctx)

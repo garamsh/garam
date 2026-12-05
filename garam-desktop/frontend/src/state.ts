@@ -34,7 +34,7 @@ export interface BotState {
   since?: string;
 }
 
-// What keeps a running Bot from taking a task, by the condition's reason.
+// What keeps a running Bot from taking a task, by condition reason.
 const BLOCKERS: Record<string, string> = {
   WaitingForWorkspace: "Waiting for its workspace",
   WaitingForGateway: "Waiting for the model gateway",

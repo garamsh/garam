@@ -31,7 +31,7 @@ type Bot struct {
 }
 
 // Availability says whether a Bot can take a message, and why not.
-// Reason is open (VER-2): a reader that does not know one goes by Status.
+// Reason is open (VER-2): a reader that does not know it uses Status.
 type Availability struct {
 	Status string `json:"status"`
 	Reason string `json:"reason"`

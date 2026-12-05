@@ -62,8 +62,8 @@ elsewhere.
   garam-bot's reference daemon, which they serve in the test's process.
   It reads, watches, claims, deletes, stops and starts; it writes no
   object. A Bot it answers carries its activity, whether a stop after
-  the current task is pending and its `Available` condition. A stop waits for the current task
-  unless the caller asks for now. `internal/app/`'s `PlaceService`
+  the current task is pending and its `Available` condition. A stop
+  waits for the current task unless the caller asks for now. `internal/app/`'s `PlaceService`
   binds the list, the stop and the start; the page calls the list
   alone.
 - **The whole account:** `garam-desktop/internal/account/`, built: the

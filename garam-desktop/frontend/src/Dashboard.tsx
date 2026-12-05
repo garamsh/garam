@@ -5,6 +5,7 @@ import {
   MonitorIcon,
   TriangleAlertIcon,
 } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { Dot } from "./Dot";
 import type { Bot } from "./place";
@@ -30,16 +31,26 @@ export function Dashboard({
   checked,
   now,
   open,
+  empty,
 }: {
   bots: Bot[];
   checked: string;
   now: number;
   open: (name: string) => void;
+  // What follows the verdict where the PC holds no bot.
+  empty: { detail: string; action?: ReactNode };
 }) {
   const rows = bots.map((bot) => ({ name: bot.name, ...stateOf(bot) }));
   const waiting = rows.filter((row) => needsYou(row.kind));
   const others = rows.filter((row) => !needsYou(row.kind));
-  if (!rows.length) return <Verdict rows={rows} checked={checked} />;
+  if (!rows.length) {
+    return (
+      <>
+        <Verdict rows={rows} checked={checked} none={empty.detail} />
+        {empty.action}
+      </>
+    );
+  }
   return (
     <>
       <Verdict rows={rows} checked={checked} />
@@ -61,7 +72,16 @@ export function Dashboard({
   );
 }
 
-function Verdict({ rows, checked }: { rows: Row[]; checked: string }) {
+function Verdict({
+  rows,
+  checked,
+  none,
+}: {
+  rows: Row[];
+  checked: string;
+  // The sentence where there is no bot.
+  none?: string;
+}) {
   const waiting = rows.filter((row) => needsYou(row.kind)).length;
   const rest = rows.length - waiting;
   const fine = rows.every((row) => FINE.includes(row.kind));
@@ -69,7 +89,7 @@ function Verdict({ rows, checked }: { rows: Row[]; checked: string }) {
   let detail: string;
   if (!rows.length) {
     title = "No bots on this PC yet";
-    detail = "Connect this PC to garam, then put a bot on it from garam";
+    detail = none ?? "";
   } else if (waiting) {
     title = waiting === 1 ? "1 bot needs you" : `${waiting} bots need you`;
     detail = rows.every((row) => needsYou(row.kind) || FINE.includes(row.kind))
@@ -127,13 +147,7 @@ function counts(rows: Row[]): string {
     .join(", ");
 }
 
-function Section({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
       <h2 className="px-1 text-sm font-semibold">{title}</h2>

@@ -40,6 +40,15 @@ func (c *Connector) Orgs(ctx context.Context) ([]account.Org, error) {
 	return c.account.HostOrgs(ctx)
 }
 
+// DefaultName is the PC's host name.
+func (c *Connector) DefaultName() (string, error) {
+	host, err := c.hostname()
+	if err != nil {
+		return "", errorx.Wrap(err, "read the host name")
+	}
+	return host, nil
+}
+
 // Connect creates a place for this PC in org, named name or else by
 // the PC's host name, and hands its token to the daemon. The daemon is
 // checked first, so one that is down or unsupported creates nothing.
@@ -49,9 +58,9 @@ func (c *Connector) Connect(ctx context.Context, org, name string) (Connection, 
 		return Connection{}, err
 	}
 	if name == "" {
-		host, err := c.hostname()
+		host, err := c.DefaultName()
 		if err != nil {
-			return Connection{}, errorx.Wrap(err, "read the host name")
+			return Connection{}, err
 		}
 		name = host
 	}

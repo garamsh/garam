@@ -2790,7 +2790,7 @@ export interface components {
             createdAt: string;
         };
         AppKeyCreation: {
-            /** @description The public half alone, an RSA key of 3072 to 4096 bits as a JWK with its `kid`. */
+            /** @description The public half alone, an RSA key of 3072 to 4096 bits as a JWK. Its `kid` is its RFC 7638 thumbprint, which the answer carries and an assertion names; a different `kid` sent here is refused. */
             jwk: {
                 [key: string]: unknown;
             };

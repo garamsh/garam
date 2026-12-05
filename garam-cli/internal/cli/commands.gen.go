@@ -389,7 +389,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"apps", "keys"}, Verb: "add", Short: "Give an app a public key. Requires the `owner` or `admin` role.",
 		Args: []string{"app"}, FromOrg: true,
 		Fields: []apiField{
-			{Name: "jwk", In: "body", Kind: "json", Required: true, Help: "The public half alone, an RSA key of 3072 to 4096 bits as a JWK with its `kid`."},
+			{Name: "jwk", In: "body", Kind: "json", Required: true, Help: "The public half alone, an RSA key of 3072 to 4096 bits as a JWK."},
 		},
 		BodyType: "application/json",
 		Columns:  []string{"kid", "createdAt"},

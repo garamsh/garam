@@ -102,7 +102,7 @@ const createApp = `-- name: CreateApp :one
 INSERT INTO apps (grn, slug, org_grn, name, description, visibility, requested_actions,
                   requests_bot_hosting, instances, delivery)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-RETURNING grn, slug, org_grn, name, description, visibility, requested_actions, requests_bot_hosting, instances, delivery, machine_operations, created_at, issuer_audiences, automatic_install, introspects_own, fixed_policies, review_number, approved_number, review_actions, review_bot_hosting, rejection_reason
+RETURNING grn, slug, org_grn, name, description, visibility, requested_actions, requests_bot_hosting, instances, delivery, machine_operations, created_at, issuer_audiences, automatic_install, introspects_own, fixed_policies, review_number, approved_number, review_actions, review_bot_hosting, rejection_reason, retiring
 `
 
 type CreateAppParams struct {
@@ -154,6 +154,7 @@ func (q *Queries) CreateApp(ctx context.Context, arg CreateAppParams) (App, erro
 		&i.ReviewActions,
 		&i.ReviewBotHosting,
 		&i.RejectionReason,
+		&i.Retiring,
 	)
 	return i, err
 }
@@ -364,7 +365,7 @@ func (q *Queries) DeleteInstanceTokens(ctx context.Context, instanceGrn string) 
 }
 
 const getApp = `-- name: GetApp :one
-SELECT grn, slug, org_grn, name, description, visibility, requested_actions, requests_bot_hosting, instances, delivery, machine_operations, created_at, issuer_audiences, automatic_install, introspects_own, fixed_policies, review_number, approved_number, review_actions, review_bot_hosting, rejection_reason FROM apps WHERE grn = $1
+SELECT grn, slug, org_grn, name, description, visibility, requested_actions, requests_bot_hosting, instances, delivery, machine_operations, created_at, issuer_audiences, automatic_install, introspects_own, fixed_policies, review_number, approved_number, review_actions, review_bot_hosting, rejection_reason, retiring FROM apps WHERE grn = $1
 `
 
 func (q *Queries) GetApp(ctx context.Context, grn string) (App, error) {
@@ -392,6 +393,7 @@ func (q *Queries) GetApp(ctx context.Context, grn string) (App, error) {
 		&i.ReviewActions,
 		&i.ReviewBotHosting,
 		&i.RejectionReason,
+		&i.Retiring,
 	)
 	return i, err
 }
@@ -500,7 +502,7 @@ func (q *Queries) GetLiveInstanceKey(ctx context.Context, arg GetLiveInstanceKey
 }
 
 const holdApp = `-- name: HoldApp :one
-SELECT grn, slug, org_grn, name, description, visibility, requested_actions, requests_bot_hosting, instances, delivery, machine_operations, created_at, issuer_audiences, automatic_install, introspects_own, fixed_policies, review_number, approved_number, review_actions, review_bot_hosting, rejection_reason FROM apps WHERE grn = $1 FOR SHARE
+SELECT grn, slug, org_grn, name, description, visibility, requested_actions, requests_bot_hosting, instances, delivery, machine_operations, created_at, issuer_audiences, automatic_install, introspects_own, fixed_policies, review_number, approved_number, review_actions, review_bot_hosting, rejection_reason, retiring FROM apps WHERE grn = $1 FOR SHARE
 `
 
 // Held while an installation is written, so the app is not made private
@@ -530,6 +532,7 @@ func (q *Queries) HoldApp(ctx context.Context, grn string) (App, error) {
 		&i.ReviewActions,
 		&i.ReviewBotHosting,
 		&i.RejectionReason,
+		&i.Retiring,
 	)
 	return i, err
 }
@@ -693,7 +696,7 @@ func (q *Queries) ListAppKeys(ctx context.Context, appGrn string) ([]AppKey, err
 }
 
 const listApps = `-- name: ListApps :many
-SELECT grn, slug, org_grn, name, description, visibility, requested_actions, requests_bot_hosting, instances, delivery, machine_operations, created_at, issuer_audiences, automatic_install, introspects_own, fixed_policies, review_number, approved_number, review_actions, review_bot_hosting, rejection_reason FROM apps
+SELECT grn, slug, org_grn, name, description, visibility, requested_actions, requests_bot_hosting, instances, delivery, machine_operations, created_at, issuer_audiences, automatic_install, introspects_own, fixed_policies, review_number, approved_number, review_actions, review_bot_hosting, rejection_reason, retiring FROM apps
 WHERE visibility = 'public' OR org_grn = $1
 ORDER BY grn
 `
@@ -730,6 +733,7 @@ func (q *Queries) ListApps(ctx context.Context, orgGrn pgtype.Text) ([]App, erro
 			&i.ReviewActions,
 			&i.ReviewBotHosting,
 			&i.RejectionReason,
+			&i.Retiring,
 		); err != nil {
 			return nil, err
 		}
@@ -858,7 +862,7 @@ func (q *Queries) ListInstances(ctx context.Context, installationGrn string) ([]
 }
 
 const lockApp = `-- name: LockApp :one
-SELECT grn, slug, org_grn, name, description, visibility, requested_actions, requests_bot_hosting, instances, delivery, machine_operations, created_at, issuer_audiences, automatic_install, introspects_own, fixed_policies, review_number, approved_number, review_actions, review_bot_hosting, rejection_reason FROM apps WHERE grn = $1 FOR UPDATE
+SELECT grn, slug, org_grn, name, description, visibility, requested_actions, requests_bot_hosting, instances, delivery, machine_operations, created_at, issuer_audiences, automatic_install, introspects_own, fixed_policies, review_number, approved_number, review_actions, review_bot_hosting, rejection_reason, retiring FROM apps WHERE grn = $1 FOR UPDATE
 `
 
 func (q *Queries) LockApp(ctx context.Context, grn string) (App, error) {
@@ -886,6 +890,7 @@ func (q *Queries) LockApp(ctx context.Context, grn string) (App, error) {
 		&i.ReviewActions,
 		&i.ReviewBotHosting,
 		&i.RejectionReason,
+		&i.Retiring,
 	)
 	return i, err
 }
@@ -1135,11 +1140,11 @@ const updateApp = `-- name: UpdateApp :one
 UPDATE apps
 SET name = $2, description = $3, visibility = $4, requested_actions = $5,
     requests_bot_hosting = $6, instances = $7, review_number = $8, approved_number = $9,
-    review_actions = $11,
-    review_bot_hosting = $12,
-    rejection_reason = $10
+    review_actions = $12,
+    review_bot_hosting = $13,
+    rejection_reason = $10, retiring = $11
 WHERE grn = $1
-RETURNING grn, slug, org_grn, name, description, visibility, requested_actions, requests_bot_hosting, instances, delivery, machine_operations, created_at, issuer_audiences, automatic_install, introspects_own, fixed_policies, review_number, approved_number, review_actions, review_bot_hosting, rejection_reason
+RETURNING grn, slug, org_grn, name, description, visibility, requested_actions, requests_bot_hosting, instances, delivery, machine_operations, created_at, issuer_audiences, automatic_install, introspects_own, fixed_policies, review_number, approved_number, review_actions, review_bot_hosting, rejection_reason, retiring
 `
 
 type UpdateAppParams struct {
@@ -1153,6 +1158,7 @@ type UpdateAppParams struct {
 	ReviewNumber       int32
 	ApprovedNumber     int32
 	RejectionReason    string
+	Retiring           bool
 	ReviewActions      []string
 	ReviewBotHosting   pgtype.Bool
 }
@@ -1169,6 +1175,7 @@ func (q *Queries) UpdateApp(ctx context.Context, arg UpdateAppParams) (App, erro
 		arg.ReviewNumber,
 		arg.ApprovedNumber,
 		arg.RejectionReason,
+		arg.Retiring,
 		arg.ReviewActions,
 		arg.ReviewBotHosting,
 	)
@@ -1195,6 +1202,7 @@ func (q *Queries) UpdateApp(ctx context.Context, arg UpdateAppParams) (App, erro
 		&i.ReviewActions,
 		&i.ReviewBotHosting,
 		&i.RejectionReason,
+		&i.Retiring,
 	)
 	return i, err
 }

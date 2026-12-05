@@ -49,14 +49,7 @@ func newAppCommand() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return withRegisteredApp(cmd, args[0], func(l app.Lifecycle, a *app.App) error {
-				changed, err := l.Store.ChangeApp(cmd.Context(), a.GRN, true, func(held *app.App) error {
-					held.Unpublish()
-					return nil
-				})
-				if err != nil {
-					return err
-				}
-				removed, err := l.UninstallElsewhere(cmd.Context(), app.DeploymentActor, changed)
+				removed, err := l.Unpublish(cmd.Context(), app.DeploymentActor, a.GRN)
 				if err != nil {
 					return err
 				}
@@ -96,11 +89,8 @@ func reviewNumber(raw string) (int, error) {
 // every installation what its approved request no longer holds.
 func changeRegisteredApp(cmd *cobra.Command, raw string, force bool, change func(*app.App) error) error {
 	return withRegisteredApp(cmd, raw, func(l app.Lifecycle, a *app.App) error {
-		changed, err := l.Store.ChangeApp(cmd.Context(), a.GRN, force, change)
+		changed, err := l.Change(cmd.Context(), app.DeploymentActor, a.GRN, force, change)
 		if err != nil {
-			return err
-		}
-		if err := l.Withdraw(cmd.Context(), app.DeploymentActor, changed); err != nil {
 			return err
 		}
 		_, err = fmt.Fprintf(cmd.OutOrStdout(), "%s is %s\n", changed.GRN, changed.Visibility)

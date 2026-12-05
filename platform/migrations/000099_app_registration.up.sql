@@ -30,6 +30,8 @@ ALTER TABLE apps
     ADD COLUMN review_actions text[],
     ADD COLUMN review_bot_hosting boolean,
     ADD COLUMN rejection_reason text NOT NULL DEFAULT '',
+    -- Set once its deletion began; no organization installs it then.
+    ADD COLUMN retiring boolean NOT NULL DEFAULT false,
     ADD CONSTRAINT apps_review_whole
         CHECK ((review_actions IS NULL) = (review_bot_hosting IS NULL));
 

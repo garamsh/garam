@@ -12,7 +12,6 @@ import (
 	"github.com/garamsh/garam/platform/internal/app"
 	"github.com/garamsh/garam/platform/internal/org"
 	"github.com/garamsh/garam/platform/internal/policyfeed"
-	"github.com/garamsh/garam/platform/internal/policyrelay"
 	"github.com/garamsh/garam/platform/internal/user"
 )
 
@@ -22,16 +21,6 @@ func (s *Server) lifecycle(stores *appStores) app.Lifecycle {
 		l.BotTokens = stores.botTokens
 	}
 	return l
-}
-
-// withdrawDropped takes from every installation what the app's record
-// no longer requests.
-func (s *Server) withdrawDropped(ctx context.Context, stores *appStores, actor, appGRN grn.GRN) error {
-	a, err := stores.records.GetApp(ctx, appGRN)
-	if err != nil {
-		return err
-	}
-	return s.lifecycle(stores).Withdraw(ctx, actor, a)
 }
 
 // withdrawDroppedSince withdraws only where the app stopped requesting
@@ -146,16 +135,12 @@ func (s *Server) UpdateApp(w http.ResponseWriter, r *http.Request, orgSlug apige
 		i := app.Instances(*body.Instances)
 		change.Instances = &i
 	}
-	changed, err := stores.records.ChangeApp(r.Context(), a.GRN, false, func(held *app.App) error {
+	// The withdrawal runs on every update, so one that failed part way
+	// is completed by asking again.
+	changed, err := s.lifecycle(stores).Change(r.Context(), u.GRN, a.GRN, false, func(held *app.App) error {
 		return held.Apply(change, stores.declared)
 	})
 	if err != nil {
-		writeError(w, err)
-		return
-	}
-	// Run on every update, so one that failed part way is completed by
-	// asking again.
-	if err := s.lifecycle(stores).Withdraw(r.Context(), u.GRN, changed); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -223,7 +208,7 @@ func (s *Server) AddAppKey(w http.ResponseWriter, r *http.Request, orgSlug apige
 		writeError(w, app.ErrInvalidKey)
 		return
 	}
-	key, err := app.ParsePublicJWK(raw)
+	key, err := app.ParseAppKey(raw)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -270,50 +255,8 @@ func (s *Server) AcceptInstallationActions(w http.ResponseWriter, r *http.Reques
 		writeError(w, err)
 		return
 	}
-	// First, so a withdrawal that failed earlier is completed before
-	// the record it reads is overwritten.
-	if err := s.withdrawDropped(r.Context(), stores, u.GRN, installation.App); err != nil {
-		writeError(w, err)
-		return
-	}
-	installation, err = stores.records.GetInstallation(r.Context(), installation.GRN)
+	installation, err = s.lifecycle(stores).Accept(r.Context(), u.GRN, installation, body.Actions, stores.declared)
 	if err != nil {
-		writeError(w, err)
-		return
-	}
-	a, err := stores.records.GetApp(r.Context(), installation.App)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	if err := installation.Accept(a, body.Actions); err != nil {
-		writeError(w, err)
-		return
-	}
-	grants, err := installation.Grants(a, stores.declared)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	// Recorded before the permits are written, so a withdrawal that
-	// runs meanwhile finds what to take.
-	if err := stores.records.SetAcceptedActions(r.Context(), installation.GRN, installation.AcceptedActions); err != nil {
-		writeError(w, err)
-		return
-	}
-	for _, g := range grants {
-		write := policyrelay.Write{Writer: u.GRN, Org: installation.Organization, ID: g.ID}
-		err = s.policyRelay.Create(r.Context(), write, g.Name, policyrelay.Body{Kind: policyrelay.KindPermit, Text: g.Text})
-		if err != nil && !errorx.IsKind(err, errorx.KindAlreadyExists) {
-			writeError(w, err)
-			return
-		}
-		if err := s.policyRelay.Activate(r.Context(), write); err != nil {
-			writeError(w, err)
-			return
-		}
-	}
-	if err := s.withdrawDropped(r.Context(), stores, u.GRN, installation.App); err != nil {
 		writeError(w, err)
 		return
 	}

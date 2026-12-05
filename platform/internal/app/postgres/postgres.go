@@ -328,6 +328,7 @@ func rowToApp(row db.App) (*app.App, error) {
 		ReviewNumber:       int(row.ReviewNumber),
 		ApprovedNumber:     int(row.ApprovedNumber),
 		RejectionReason:    row.RejectionReason,
+		Retiring:           row.Retiring,
 	}
 	if row.ReviewBotHosting.Valid {
 		a.Review = &app.Submission{

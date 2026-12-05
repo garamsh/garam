@@ -130,6 +130,8 @@ type App struct {
 	// RejectionReason is why the last submission was rejected, empty
 	// where it was not.
 	RejectionReason string
+	// Retiring is set once the app's deletion began.
+	Retiring bool
 }
 
 // ErrAutomaticInstallation refuses installing or uninstalling an app
@@ -139,9 +141,10 @@ var ErrAutomaticInstallation = errorx.New(errorx.KindPermissionDenied,
 	"app: the platform installs this app in every organization, and no route installs or deletes it")
 
 // InstallableIn reports whether an organization may install the app:
-// any may install a public app, and only its owner a private one.
+// any may install a public app, only its owner a private one, and none
+// a retiring one.
 func (a *App) InstallableIn(orgGRN grn.GRN) bool {
-	return a.Visibility == VisibilityPublic || a.GRN.Organization == orgGRN.Identifier
+	return !a.Retiring && (a.Visibility == VisibilityPublic || a.GRN.Organization == orgGRN.Identifier)
 }
 
 // AppGRN names the app registered under slug by owner, the

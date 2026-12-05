@@ -71,6 +71,10 @@ func NewApp(orgGRN grn.GRN, r Registration, declared []grn.ActionInfo) (*App, er
 		return nil, errorx.New(errorx.KindInvalidArgument,
 			"a slug is 3 to 39 lowercase letters, digits and '-'")
 	}
+	if r.Slug == platformSlug || strings.HasPrefix(r.Slug, platformSlug+"-") {
+		return nil, errorx.New(errorx.KindInvalidArgument,
+			"the slug 'garam' and slugs starting 'garam-' are the platform's")
+	}
 	a := &App{GRN: g, Slug: r.Slug, Visibility: VisibilityPrivate, Delivery: DeliveryPull}
 	bot := r.RequestsBotHosting
 	actions := r.RequestedActions
@@ -83,6 +87,10 @@ func NewApp(orgGRN grn.GRN, r Registration, declared []grn.ActionInfo) (*App, er
 	return a, nil
 }
 
+// platformSlug heads the slugs no organization registers, so a
+// platform app seeded later finds its own free.
+const platformSlug = "garam"
+
 func isSlug(s string) bool {
 	if len(s) < 3 || len(s) > 39 {
 		return false
@@ -94,10 +102,11 @@ func isSlug(s string) bool {
 
 // Apply changes the app as its owner asks (ADR-0192 decision 3). The
 // name, description and instance setting take effect at once. A public
-// app's requested actions and bot-hosting request are held as a pending
-// submission; a private app's take effect, and asking for public holds
-// them as one. It reports no refusal for another organization's
-// installations, which the store holds.
+// app's dropped actions and bot-hosting request leave its approved
+// request at once (ADR-0192 decision 4) and what it adds is held as a
+// pending submission; a private app's take effect, and asking for
+// public holds them as one. It reports no refusal for another
+// organization's installations, which the store holds.
 func (a *App) Apply(c Change, declared []grn.ActionInfo) error {
 	if err := a.applyDetails(c); err != nil {
 		return err
@@ -130,6 +139,13 @@ func (a *App) Apply(c Change, declared []grn.ActionInfo) error {
 	case want == VisibilityPrivate:
 		a.Visibility, a.RequestedActions, a.RequestsBotHosting, a.Review = want, actions, bot, nil
 	case a.Visibility == VisibilityPublic:
+		kept := []string{}
+		for _, action := range a.RequestedActions {
+			if slices.Contains(actions, action) {
+				kept = append(kept, action)
+			}
+		}
+		a.RequestedActions, a.RequestsBotHosting = kept, a.RequestsBotHosting && bot
 		if sameSet(actions, a.RequestedActions) && bot == a.RequestsBotHosting {
 			a.Review = nil
 			return nil
@@ -236,6 +252,13 @@ func (a *App) Reject(number int, reason string) error {
 		return ErrSubmissionChanged
 	}
 	a.Review, a.RejectionReason = nil, reason
+	return nil
+}
+
+// Retire stops every organization, its owner's included, installing
+// the app, which its deletion does before it uninstalls it.
+func (a *App) Retire() error {
+	a.Retiring = true
 	return nil
 }
 

@@ -81,6 +81,14 @@ func TestAppRegistrationStore_HoldsSlugsReviewsAndPublication(t *testing.T) {
 	_, err = s.ChangeApp(ctx, a.GRN, true, to(private))
 	require.NoError(t, err)
 
+	retired, err := s.ChangeApp(ctx, a.GRN, true, (*app.App).Retire)
+	require.NoError(t, err)
+	late, err := app.NewInstallation(orgRootGRN("acme"), approved, grn.New("acme", "user", "ada"), app.Scope{})
+	require.NoError(t, err)
+	_, err = s.CreateInstallation(ctx, late)
+	assert.ErrorIs(t, err, app.ErrAppNotFound, "read as retiring under the lock")
+	assert.True(t, retired.Retiring)
+
 	require.NoError(t, s.DeleteApp(ctx, a.GRN))
 	_, err = s.CreateApp(ctx, a)
 	assert.ErrorIs(t, err, app.ErrSlugTaken)
@@ -107,11 +115,11 @@ func TestAppKeyExchange_IsRefusedOnceTheKeyOrTheAppIsGone(t *testing.T) {
 	public, err := app.ParsePublicJWK(raw)
 	require.NoError(t, err)
 
-	exchange := func() (identity.InstallationToken, error) {
+	exchangeAs := func(client *app.Installation) (identity.InstallationToken, error) {
 		signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: private},
 			(&jose.SignerOptions{}).WithType("client-authentication+jwt").WithHeader("kid", public.KID()))
 		require.NoError(t, err)
-		id := installation.GRN.String()
+		id := client.GRN.String()
 		now := time.Now()
 		payload, err := json.Marshal(map[string]any{"iss": id, "sub": id, "aud": issuer,
 			"jti": uuid.NewString(), "iat": now.Unix(), "exp": now.Add(time.Minute).Unix()})
@@ -120,8 +128,9 @@ func TestAppKeyExchange_IsRefusedOnceTheKeyOrTheAppIsGone(t *testing.T) {
 		require.NoError(t, err)
 		compact, err := signed.CompactSerialize()
 		require.NoError(t, err)
-		return principals.ExchangeAppKey(ctx, "192.0.2.1", id, compact)
+		return principals.ExchangeAppKey(ctx, id, compact)
 	}
+	exchange := func() (identity.InstallationToken, error) { return exchangeAs(installation) }
 
 	_, err = exchange()
 	require.ErrorIs(t, err, operator.ErrClientInvalid, "no key set")
@@ -133,6 +142,30 @@ func TestAppKeyExchange_IsRefusedOnceTheKeyOrTheAppIsGone(t *testing.T) {
 	got, err := principals.ResolveInstallationToken(ctx, token.Value)
 	require.NoError(t, err)
 	assert.Equal(t, installation.GRN, got)
+
+	other, err := app.NewApp(orgRootGRN("acme"),
+		app.Registration{Slug: "search", Name: "Search", Instances: app.InstancesOne}, grn.Actions())
+	require.NoError(t, err)
+	other, err = s.CreateApp(ctx, other)
+	require.NoError(t, err)
+	foreign := install(t, s, "acme", other)
+	_, err = exchangeAs(foreign)
+	assert.ErrorIs(t, err, operator.ErrClientInvalid, "another app's key")
+
+	execSQL(t, p, "UPDATE installations SET revoked_at = now() WHERE grn = '"+installation.GRN.String()+"'")
+	_, err = principals.ResolveInstallationToken(ctx, token.Value)
+	assert.ErrorIs(t, err, app.ErrTokenInvalid, "the installation revoked")
+	_, err = exchange()
+	assert.ErrorIs(t, err, operator.ErrClientInvalid, "the installation revoked")
+	execSQL(t, p, "UPDATE installations SET revoked_at = NULL WHERE grn = '"+installation.GRN.String()+"'")
+
+	_, err = s.DeleteInstallation(ctx, installation.GRN)
+	require.NoError(t, err)
+	_, err = principals.ResolveInstallationToken(ctx, token.Value)
+	assert.ErrorIs(t, err, app.ErrTokenInvalid, "the app uninstalled")
+	installation = install(t, s, "acme", a)
+	token, err = exchange()
+	require.NoError(t, err)
 
 	require.NoError(t, s.DeleteAppKey(ctx, a.GRN, added.KID))
 	_, err = principals.ResolveInstallationToken(ctx, token.Value)

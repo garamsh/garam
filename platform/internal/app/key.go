@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -20,6 +21,27 @@ var (
 	ErrAppKeyHeld     = errorx.New(errorx.KindAlreadyExists, "the app holds this key")
 	ErrAppKeyNotFound = errorx.New(errorx.KindNotFound, "app key not found")
 )
+
+// ParseAppKey reads a registered app's public key as ParsePublicJWK
+// does, and refuses a `kid` that is not its thumbprint: an assertion
+// naming the owner's own would be refused with no reason given.
+func ParseAppKey(raw []byte) (PublicKey, error) {
+	key, err := ParsePublicJWK(raw)
+	if err != nil {
+		return PublicKey{}, err
+	}
+	var named struct {
+		KID *string `json:"kid"`
+	}
+	if err := json.Unmarshal(raw, &named); err != nil {
+		return PublicKey{}, ErrInvalidKey
+	}
+	if named.KID != nil && *named.KID != key.KID() {
+		return PublicKey{}, errorx.New(errorx.KindInvalidArgument,
+			"a key's kid is its RFC 7638 thumbprint, "+key.KID()+"; send that or none")
+	}
+	return key, nil
+}
 
 // AppKey is a public key a registered app's owner set. garam never
 // holds its private half.

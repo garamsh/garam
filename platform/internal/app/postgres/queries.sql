@@ -32,7 +32,7 @@ SET name = $2, description = $3, visibility = $4, requested_actions = $5,
     requests_bot_hosting = $6, instances = $7, review_number = $8, approved_number = $9,
     review_actions = sqlc.narg('review_actions'),
     review_bot_hosting = sqlc.narg('review_bot_hosting'),
-    rejection_reason = $10
+    rejection_reason = $10, retiring = $11
 WHERE grn = $1
 RETURNING *;
 

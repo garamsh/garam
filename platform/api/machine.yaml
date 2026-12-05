@@ -369,7 +369,9 @@ paths:
         `invalid_request`. The answer is an opaque token of the
         installation, prefixed `garam_it_`, which garam alone accepts
         and which is refused from the next request once the key is
-        withdrawn, the app uninstalled or deleted.
+        withdrawn, the app uninstalled or deleted. The assertion's
+        protected header names the key by its RFC 7638 thumbprint as
+        `kid`.
 
         **Each assertion is exchanged once.** Its (`client_id`, `jti`)
         is spent in the transaction that records the token, on every

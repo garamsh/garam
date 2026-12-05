@@ -92,7 +92,8 @@ cowork's machine-listener token for `/messages` is unbuilt (#1664).
     administrator approves or rejects it by a server command. A public
     app's changed requested actions, bot-hosting request or webhook URL
     is a pending revision, and every installation uses the last
-    approved one until it is approved.
+    approved one until it is approved. What it drops is not part of the
+    wait: it leaves the approved request at once.
   - A public app goes private only while no other organization has it
     installed. Deleting an app, by its owner or by a server command,
     deletes every installation of it.
@@ -214,7 +215,12 @@ cowork's machine-listener token for `/messages` is unbuilt (#1664).
   deleting an organization deletes its installations and its own apps.
 - **A slug is taken for good.** Every app's insertion writes its slug
   to `app_slugs`, which references nothing, in the same transaction
-  (`platform/migrations/000099_app_registration.up.sql`).
+  (`platform/migrations/000099_app_registration.up.sql`). No
+  organization registers `garam` or a slug starting `garam-`, which
+  leaves them to platform apps seeded later.
+- **A deletion first retires the app.** A retiring app is installable
+  nowhere, so none lands behind the uninstalls, and a delete that
+  failed part way stays so until it is asked again.
 - **A review is one numbered submission.** A change that asks for
   something else replaces it under the next number, and the commands
   name the number they decide, so a replaced one is not approved.
@@ -224,7 +230,9 @@ cowork's machine-listener token for `/messages` is unbuilt (#1664).
   organization but its owner's; `delete <grn>` deletes it. Each refuses
   a platform app, which only the deployment changes. The owner reads
   the pending submission and a rejection's reason; no other
-  organization does.
+  organization does. In a public app only what it adds waits there: a
+  dropped action or bot-hosting request leaves the approved request
+  with the update that drops it.
 - **An installation holds what its owner accepted.** Its record keeps
   the accepted actions, and its `permit`s are those.
   `acceptInstallationActions`, under `iam:installation.update`, names
@@ -235,12 +243,13 @@ cowork's machine-listener token for `/messages` is unbuilt (#1664).
   Repeating the update, the command or the acceptance completes one
   that failed part way.
 - **A registered app's key is exchanged for an opaque token.** Its owner
-  sets at most two public RSA keys. The assertion is an installation's,
-  its `aud` the issuer identifier, and names no `audience`; the answer
-  is a `garam_it_` token held as a hash and read from the database on
-  every use, so withdrawing the key, uninstalling and deleting the app
-  refuse the next one. No route accepts it yet: the event log that does
-  is unbuilt (#2083).
+  sets at most two public RSA keys, each named by its RFC 7638
+  thumbprint; a JWK sent with another `kid` is refused. The assertion
+  is an installation's, its `aud` the issuer identifier, and names no
+  `audience`; the answer is a `garam_it_` token held as a hash and
+  read from the database on every use, so withdrawing the key,
+  uninstalling and deleting the app refuse the next one. No route
+  accepts it yet: the event log that does is unbuilt (#2083).
 - **An installation and an instance are fed to the policy service**,
   as `Iam::Installation` in its organization's `Iam::OrgMembers` beside
   its `Iam::Org`, and `Iam::Instance` in its installation, each with

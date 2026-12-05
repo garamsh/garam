@@ -152,7 +152,7 @@ func (s *Server) exchangeInstallation(w http.ResponseWriter, r *http.Request, fo
 		writeOAuthError(w, identity.ErrPrincipalsOff)
 		return
 	}
-	registered, err := s.principals.RegisteredApp(r.Context(), form.Get("client_id"))
+	registered, err := s.principals.AdmitExchange(r.Context(), sourceOf(r), form.Get("client_id"))
 	if err != nil {
 		writeOAuthError(w, err)
 		return
@@ -171,7 +171,7 @@ func (s *Server) exchangeInstallation(w http.ResponseWriter, r *http.Request, fo
 			"audience is one the issuer serves, for an installation"})
 		return
 	}
-	installation, err := s.principals.AuthenticateInstallation(r.Context(), sourceOf(r),
+	installation, err := s.principals.AuthenticateInstallation(r.Context(),
 		form.Get("client_id"), audience[0], form.Get("client_assertion"))
 	if err != nil {
 		writeOAuthError(w, err)
@@ -199,7 +199,7 @@ func (s *Server) exchangeAppKey(w http.ResponseWriter, r *http.Request, form url
 			"an installation of a registered app names no audience"})
 		return
 	}
-	token, err := s.principals.ExchangeAppKey(r.Context(), sourceOf(r), form.Get("client_id"), form.Get("client_assertion"))
+	token, err := s.principals.ExchangeAppKey(r.Context(), form.Get("client_id"), form.Get("client_assertion"))
 	if err != nil {
 		writeOAuthError(w, err)
 		return

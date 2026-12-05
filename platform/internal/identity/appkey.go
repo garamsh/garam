@@ -43,10 +43,17 @@ type InstallationToken struct {
 // listener that cannot verify one.
 var errAppKeysOff = errorx.Wrap(ErrPrincipalsOff, "app keys", errorx.KindUnavailable)
 
-// RegisteredApp reports whether clientID names an installation of an
-// app an organization registered, whose assertion its owner's key
-// signs and not the service keys file's.
-func (p *Principals) RegisteredApp(ctx context.Context, clientID string) (bool, error) {
+// AdmitExchange counts source against the exchange's bound, before
+// anything is read, and reports whether clientID names an installation
+// of an app an organization registered, whose assertion its owner's key
+// signs and not the service keys file's. Past the bound it is an
+// [*operator.Exceeded]. An installation's exchange goes through it
+// first: neither [Principals.AuthenticateInstallation] nor
+// [Principals.ExchangeAppKey] counts again.
+func (p *Principals) AdmitExchange(ctx context.Context, source, clientID string) (bool, error) {
+	if err := p.perSource[RouteExchange].Check(source); err != nil {
+		return false, err
+	}
 	installation, ok := parseInstallation(clientID)
 	if !ok || p.appKeys == nil {
 		return false, nil
@@ -58,12 +65,9 @@ func (p *Principals) RegisteredApp(ctx context.Context, clientID string) (bool, 
 // app with a token of the installation clientID names, which garam
 // alone accepts. It refuses as [Principals.AuthenticateInstallation]
 // does.
-func (p *Principals) ExchangeAppKey(ctx context.Context, source, clientID, assertion string) (InstallationToken, error) {
+func (p *Principals) ExchangeAppKey(ctx context.Context, clientID, assertion string) (InstallationToken, error) {
 	if p.appKeys == nil || p.issuer == "" {
 		return InstallationToken{}, errAppKeysOff
-	}
-	if err := p.perSource[RouteExchange].Check(source); err != nil {
-		return InstallationToken{}, err
 	}
 	installation, ok := parseInstallation(clientID)
 	if !ok {

@@ -204,12 +204,129 @@ func TestAppRevision_GrantsNothingUntilApprovedAndAcceptedAndDropsAtOnce(t *test
 	assert.ElementsMatch(t, []string{"iam:org.read", "iam:project.read"}, r.permits(r.globex, "reports"))
 
 	dropped := r.patch(t, "reports", `{"requestedActions":["iam:project.read"]}`)
-	assert.ElementsMatch(t, []string{"iam:org.read", "iam:project.read"}, r.permits(r.globex, "reports"),
-		"a public app's drop waits for the review with the rest of the change")
-	r.approve(t, "reports", dropped.Review.Number)
-	r.patch(t, "reports", `{}`)
+	assert.Nil(t, dropped.Review, "a drop alone waits for no review")
+	assert.Equal(t, []string{"iam:project.read"}, dropped.RequestedActions)
 	assert.Equal(t, []string{"iam:project.read"}, r.permits(r.globex, "reports"))
 	assert.Equal(t, []string{"iam:project.read"}, r.installation(t, r.globex, "reports", r.other).AcceptedActions)
+}
+
+// TestAppRevision_DropsAtOnceWhileWhatItAddsWaits holds ADR-0192
+// decision 4 on one update that both drops and adds.
+func TestAppRevision_DropsAtOnceWhileWhatItAddsWaits(t *testing.T) {
+	r := newRegistry(t)
+	r.register(t, "reports", `["iam:org.read"]`)
+	r.approve(t, "reports", r.patch(t, "reports", `{"visibility":"public"}`).Review.Number)
+	rec := r.f.do(t, "POST", "/orgs/"+r.globex+"/installations", `{"app":"reports"}`, r.other)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+
+	revised := r.patch(t, "reports", `{"requestedActions":["iam:project.read"]}`)
+
+	assert.Empty(t, revised.RequestedActions)
+	require.NotNil(t, revised.Review)
+	assert.Empty(t, r.permits(r.globex, "reports"))
+}
+
+// lifecycle is what the server commands run on.
+func (r *registry) lifecycle() app.Lifecycle {
+	return app.Lifecycle{Store: r.f.apps, Policies: r.f.policies}
+}
+
+// TestLifecycle_ChangeCompletesAWithdrawalThatFailed holds what
+// `garam app approve` and `reject` run: the change, then the withdrawal
+// of what the approved request no longer holds.
+func TestLifecycle_ChangeCompletesAWithdrawalThatFailed(t *testing.T) {
+	r := newRegistry(t)
+	r.register(t, "reports", `["iam:org.read"]`)
+	r.approve(t, "reports", r.patch(t, "reports", `{"visibility":"public"}`).Review.Number)
+	rec := r.f.do(t, "POST", "/orgs/"+r.globex+"/installations", `{"app":"reports"}`, r.other)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	r.f.policies.purgeFailAt = len(r.f.policies.purges) + 1
+	rec = r.f.do(t, "PATCH", "/orgs/"+r.acme+"/apps/reports", `{"requestedActions":["iam:project.read"]}`, r.owner)
+	require.NotEqual(t, http.StatusOK, rec.Code)
+	require.Equal(t, []string{"iam:org.read"}, r.permits(r.globex, "reports"))
+	held, err := r.f.apps.GetApp(testCtx(t), grn.New(r.acme, app.AppType, "reports"))
+	require.NoError(t, err)
+	number := held.Review.Number
+
+	_, err = r.lifecycle().Change(testCtx(t), app.DeploymentActor, held.GRN, false,
+		func(a *app.App) error { return a.Approve(number) })
+
+	require.NoError(t, err)
+	assert.Empty(t, r.permits(r.globex, "reports"))
+}
+
+// TestLifecycle_UnpublishUninstallsItFromEveryOtherOrganization holds
+// what `garam app unpublish` runs.
+func TestLifecycle_UnpublishUninstallsItFromEveryOtherOrganization(t *testing.T) {
+	r := newRegistry(t)
+	r.register(t, "reports", `["iam:org.read"]`)
+	r.approve(t, "reports", r.patch(t, "reports", `{"visibility":"public"}`).Review.Number)
+	for orgSlug, owner := range map[string]*http.Cookie{r.acme: r.owner, r.globex: r.other} {
+		rec := r.f.do(t, "POST", "/orgs/"+orgSlug+"/installations", `{"app":"reports"}`, owner)
+		require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	}
+	g := grn.New(r.acme, app.AppType, "reports")
+
+	removed, err := r.lifecycle().Unpublish(testCtx(t), app.DeploymentActor, g)
+
+	require.NoError(t, err)
+	require.Len(t, removed, 1)
+	assert.Empty(t, r.permits(r.globex, "reports"))
+	assert.Equal(t, []string{"iam:org.read"}, r.permits(r.acme, "reports"))
+	held, err := r.f.apps.GetApp(testCtx(t), g)
+	require.NoError(t, err)
+	assert.Equal(t, app.VisibilityPrivate, held.Visibility)
+}
+
+// TestAppChanges_AreRefusedWithoutTheirActions holds the decision each
+// changing route asks.
+func TestAppChanges_AreRefusedWithoutTheirActions(t *testing.T) {
+	r := newRegistry(t)
+	r.register(t, "reports", `["iam:org.read"]`)
+	rec := r.f.do(t, "POST", "/orgs/"+r.acme+"/installations", `{"app":"reports"}`, r.owner)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	for _, c := range []struct{ action, method, path, body string }{
+		{org.ActionAppUpdate, "PATCH", "/apps/reports", `{"name":"Other"}`},
+		{org.ActionAppDelete, "DELETE", "/apps/reports", ""},
+		{org.ActionInstallationUpdate, "POST", "/installations/reports/accept", `{"actions":["iam:org.read"]}`},
+	} {
+		r.refused = map[string]bool{c.action: true}
+		rec := r.f.do(t, c.method, "/orgs/"+r.acme+c.path, c.body, r.owner)
+		assert.Equal(t, http.StatusForbidden, rec.Code, c.action)
+	}
+}
+
+// TestDeleteApp_StopsItsInstallBeforeItUninstalls holds that a delete
+// under way, one that failed part way included, takes no new
+// installation, which asking again then deletes.
+func TestDeleteApp_StopsItsInstallBeforeItUninstalls(t *testing.T) {
+	r := newRegistry(t)
+	r.register(t, "reports", `["iam:org.read"]`)
+	rec := r.f.do(t, "POST", "/orgs/"+r.acme+"/installations", `{"app":"reports"}`, r.owner)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	r.approve(t, "reports", r.patch(t, "reports", `{"visibility":"public"}`).Review.Number)
+	r.f.policies.purgeFailAt = len(r.f.policies.purges) + 1
+	rec = r.f.do(t, "DELETE", "/orgs/"+r.acme+"/apps/reports", "", r.owner)
+	require.NotEqual(t, http.StatusNoContent, rec.Code)
+
+	rec = r.f.do(t, "POST", "/orgs/"+r.globex+"/installations", `{"app":"reports"}`, r.other)
+
+	assert.Equal(t, http.StatusNotFound, rec.Code, rec.Body.String())
+	rec = r.f.do(t, "DELETE", "/orgs/"+r.acme+"/apps/reports", "", r.owner)
+	assert.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
+}
+
+// TestCreateApp_KeepsThePlatformsSlugs holds that no organization
+// takes a slug a platform app seeded later would need.
+func TestCreateApp_KeepsThePlatformsSlugs(t *testing.T) {
+	r := newRegistry(t)
+	for slug, want := range map[string]int{
+		"garam": http.StatusBadRequest, "garam-search": http.StatusBadRequest, "garamond": http.StatusCreated,
+	} {
+		rec := r.f.do(t, "POST", "/orgs/"+r.acme+"/apps",
+			`{"slug":"`+slug+`","name":"Reports","instances":"one"}`, r.owner)
+		assert.Equal(t, want, rec.Code, slug)
+	}
 }
 
 // TestDeleteApp_UninstallsItFromEveryOrganization holds ADR-0192
@@ -248,7 +365,11 @@ func TestAppKeys_HoldTwoPublicHalvesUnderTheUpdateAction(t *testing.T) {
 		keys[i] = k
 	}
 	body := func(key any) string {
-		raw, err := json.Marshal(map[string]any{"jwk": jose.JSONWebKey{Key: key}})
+		jwk, ok := key.(jose.JSONWebKey)
+		if !ok {
+			jwk = jose.JSONWebKey{Key: key}
+		}
+		raw, err := json.Marshal(map[string]any{"jwk": jwk})
 		require.NoError(t, err)
 		return string(raw)
 	}
@@ -257,6 +378,10 @@ func TestAppKeys_HoldTwoPublicHalvesUnderTheUpdateAction(t *testing.T) {
 	r.refused[org.ActionAppUpdate] = true
 	assert.Equal(t, http.StatusForbidden, r.f.do(t, "POST", path, body(&keys[0].PublicKey), r.owner).Code)
 	delete(r.refused, org.ActionAppUpdate)
+
+	named := r.f.do(t, "POST", path, body(jose.JSONWebKey{Key: &keys[0].PublicKey, KeyID: "reports-2026"}), r.owner)
+	assert.Equal(t, http.StatusBadRequest, named.Code, "a kid of the owner's own")
+	assert.Contains(t, named.Body.String(), "thumbprint")
 
 	var first apigen.AppKey
 	for i, want := range []int{http.StatusCreated, http.StatusCreated, http.StatusConflict} {

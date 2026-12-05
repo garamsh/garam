@@ -80,19 +80,19 @@ func NewPrincipals(cfg PrincipalsConfig) *Principals {
 
 // AuthenticateInstallation returns the installation clientID proved
 // itself as with an assertion signed by a key its app's slug holds,
-// for a token of audience (ADR-0192 decision 5). Past
-// the per-source bound, which is an [*operator.Exceeded] and counts
-// before anything else is read, a bad signature, an app with no key, a
-// wrong identity, audience or time, an installation that is gone or
-// revoked and a replayed assertion are one [operator.ErrClientInvalid].
+// for a token of audience (ADR-0192 decision 5), once
+// [Principals.AdmitExchange] counted the request. A bad signature, an
+// app with no key, a wrong identity, audience or time, an installation
+// that is gone or revoked and a replayed assertion are one
+// [operator.ErrClientInvalid].
 // An installation of an organization that is not held is told apart
 // only once the signature verified ([ErrOrganizationUnknown]), and
 // the installation's app must list audience, which is
 // [ErrAudienceNotListed] once the signature verified and spends
 // nothing. Keys that cannot be read are [ErrPrincipalsOff]'s kind,
 // unavailable, and not a bad client.
-func (p *Principals) AuthenticateInstallation(ctx context.Context, source, clientID, audience, assertion string) (Principal, error) {
-	return p.authenticate(ctx, RouteExchange, source, clientID, assertion,
+func (p *Principals) AuthenticateInstallation(ctx context.Context, clientID, audience, assertion string) (Principal, error) {
+	return p.authenticate(ctx, clientID, assertion,
 		func(installation Principal, verified operator.VerifiedAssertion) error {
 			return p.admitter.AdmitInstallation(ctx, installation.GRN, audience, verified)
 		})
@@ -104,20 +104,23 @@ func (p *Principals) AuthenticateInstallation(ctx context.Context, source, clien
 // app must introspect them, which is [ErrIntrospectionNotHeld] once the
 // signature verified and spends nothing.
 func (p *Principals) AuthenticateIntrospector(ctx context.Context, source, clientID, assertion string) (Principal, error) {
-	return p.authenticate(ctx, RouteIntrospect, source, clientID, assertion,
+	if p.keys == nil {
+		return Principal{}, ErrPrincipalsOff
+	}
+	if err := p.perSource[RouteIntrospect].Check(source); err != nil {
+		return Principal{}, err
+	}
+	return p.authenticate(ctx, clientID, assertion,
 		func(installation Principal, verified operator.VerifiedAssertion) error {
 			return p.admitter.AdmitIntrospector(ctx, installation.GRN, verified)
 		})
 }
 
-func (p *Principals) authenticate(ctx context.Context, route Route, source, clientID, assertion string,
+func (p *Principals) authenticate(ctx context.Context, clientID, assertion string,
 	admit func(Principal, operator.VerifiedAssertion) error,
 ) (Principal, error) {
 	if p.keys == nil {
 		return Principal{}, ErrPrincipalsOff
-	}
-	if err := p.perSource[route].Check(source); err != nil {
-		return Principal{}, err
 	}
 	installation, ok := parseInstallation(clientID)
 	if !ok {

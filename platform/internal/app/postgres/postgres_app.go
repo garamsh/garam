@@ -63,7 +63,7 @@ func (s *Store) ChangeApp(ctx context.Context, g grn.GRN, force bool, change fun
 		RequestedActions:   append([]string{}, a.RequestedActions...),
 		RequestsBotHosting: a.RequestsBotHosting, Instances: string(a.Instances),
 		ReviewNumber: int32(a.ReviewNumber), ApprovedNumber: int32(a.ApprovedNumber),
-		RejectionReason: a.RejectionReason,
+		RejectionReason: a.RejectionReason, Retiring: a.Retiring,
 	}
 	if r := a.Review; r != nil {
 		params.ReviewActions = append([]string{}, r.RequestedActions...)

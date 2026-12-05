@@ -7,7 +7,8 @@ ALTER TABLE apps
     DROP COLUMN approved_number,
     DROP COLUMN review_actions,
     DROP COLUMN review_bot_hosting,
-    DROP COLUMN rejection_reason;
+    DROP COLUMN rejection_reason,
+    DROP COLUMN retiring;
 DROP TRIGGER apps_slug_taken ON apps;
 DROP FUNCTION app_slug_taken();
 DROP TABLE app_slugs;

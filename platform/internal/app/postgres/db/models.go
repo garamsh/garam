@@ -30,6 +30,7 @@ type App struct {
 	ReviewActions      []string
 	ReviewBotHosting   pgtype.Bool
 	RejectionReason    string
+	Retiring           bool
 }
 
 type AppKey struct {

@@ -218,12 +218,8 @@ func (s *Server) grantInstallation(ctx context.Context, stores *appStores, a *ap
 		_, err = s.policyRelay.Purge(ctx, policyrelay.Purge{Actor: owner, Org: installation.Organization,
 			Entities: []grn.GRN{installation.GRN}, Within: app.GrantPrefix})
 	}
-	for i := 0; err == nil && i < len(grants); i++ {
-		write := policyrelay.Write{Writer: owner, Org: installation.Organization, ID: grants[i].ID}
-		err = s.policyRelay.Create(ctx, write, grants[i].Name, policyrelay.Body{Kind: policyrelay.KindPermit, Text: grants[i].Text})
-		if err == nil {
-			err = s.policyRelay.Activate(ctx, write)
-		}
+	if err == nil {
+		err = s.lifecycle(stores).WriteGrants(ctx, owner, installation.Organization, grants, false)
 	}
 	if err == nil {
 		return nil

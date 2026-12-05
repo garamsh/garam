@@ -1484,7 +1484,7 @@ type AppKey struct {
 
 // AppKeyCreation defines model for AppKeyCreation.
 type AppKeyCreation struct {
-	// Jwk The public half alone, an RSA key of 3072 to 4096 bits as a JWK with its `kid`.
+	// Jwk The public half alone, an RSA key of 3072 to 4096 bits as a JWK. Its `kid` is its RFC 7638 thumbprint, which the answer carries and an assertion names; a different `kid` sent here is refused.
 	Jwk map[string]interface{} `json:"jwk"`
 }
 

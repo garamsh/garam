@@ -46,7 +46,7 @@ type verified struct {
 	Holder
 	instance string
 	digest   [sha256.Size]byte
-	expiry    time.Time
+	expiry   time.Time
 }
 
 func newCredentials(place Place, now func() time.Time) *credentials {

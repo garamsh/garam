@@ -15,7 +15,8 @@ import (
 // timeout bounds a request's header, and the drain at the end.
 const timeout = 10 * time.Second
 
-// Serve serves handler on listener under certificates until ctx ends.
+// Serve serves handler on listener under certificates until ctx ends,
+// and answers ctx's error where it ended with nothing else wrong.
 func Serve(ctx context.Context, listener net.Listener, handler http.Handler,
 	certificates *Certificates, log *slog.Logger) error {
 	server := &http.Server{
@@ -38,5 +39,8 @@ func Serve(ctx context.Context, listener net.Listener, handler http.Handler,
 	if ended := <-served; !errors.Is(ended, http.ErrServerClosed) {
 		err = errors.Join(err, ended)
 	}
-	return errors.Join(ctx.Err(), err)
+	if err != nil {
+		return errorx.Wrap(err, "stop serving bot tokens")
+	}
+	return ctx.Err()
 }

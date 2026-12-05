@@ -55,7 +55,7 @@ func TestNotifier_TellsEachFaultOnce(t *testing.T) {
 
 	assert.Equal(t, []app.Notification{
 		{Bot: "tester", Title: "tester stopped responding", Body: "No word from it since 14:02"},
-		{Bot: "builder", Title: "builder failed to start", Body: "Since 14:02"},
+		{Bot: "builder", Title: "builder couldn't start", Body: "Open garam to see why."},
 	}, sent)
 }
 
@@ -75,5 +75,5 @@ func TestNotifier_TellsNothingOfWhatItsFirstReadHolds(t *testing.T) {
 func TestNotifier_TellsOfABotThatArrivesFailed(t *testing.T) {
 	sent := notified(t, []place.Bot{}, []place.Bot{faulty("new", place.FailedStart, place.ReasonBotInvalid)})
 
-	assert.Equal(t, []app.Notification{{Bot: "new", Title: "new failed to start", Body: "Its setup is not valid"}}, sent)
+	assert.Equal(t, []app.Notification{{Bot: "new", Title: "new couldn't start", Body: "Open garam to see why."}}, sent)
 }

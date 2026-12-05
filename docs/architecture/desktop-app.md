@@ -37,7 +37,9 @@ The core is `cmd/garam-desktop/`, which creates one window and binds
 Vite into `frontend/dist/`, which `frontend/embed.go` embeds; only the
 `.gitkeep` there is tracked, so the core compiles before the page is
 built. The page calls a bound method by its name and holds no token,
-socket path or address. It is a shell (a top bar whose navigation is
+socket path or daemon address; the one address it reads is garam's own
+in a browser, to open it there. It is a shell
+(a top bar whose navigation is
 the brand's link home, over one content column) holding the dashboard
 of the PC's Bots: one sentence on how they are doing, the ones that
 need the person (not responding, or failed to start) and the others.
@@ -47,20 +49,24 @@ page asks for the list again 5 seconds after each answer.
 
 A row opens the Bot's screen: its state, its current task, and the
 tasks it finished in the daemon's last 24 hours with their outcomes and
-links, which open in the system's browser. A row changes nothing; the
-stop, start and restart are on this screen. Pause and restart ask in a
-dialog first. A pause waits for the current task unless the person
-chooses now, and the dashboard then offers an undo, which is a start.
-The daemon's API has no restart: the core stops the Bot at once, waits
-the 5 seconds in which the daemon takes a stopped Bot from its host,
-and starts it. If the app ends in that wait, the Bot stays stopped.
+links, which open in the system's browser. A link whose title or address
+stands in the task's summary is made of those words; another follows
+the summary. A row changes nothing; the stop, start and restart are on
+this screen, the start as a button on a paused Bot's state and the
+others in a menu. Pause and restart ask in a dialog first. A pause waits
+for the current task unless the person chooses now, and the dashboard
+then offers an undo, which is a start. The daemon's API has no restart:
+the core stops the Bot at once, waits the 5 seconds in which the daemon
+takes a stopped Bot from its host, and starts it. If the app ends in
+that wait, the Bot stays stopped.
 
 A person who is signed out, on a PC with no Bot to show, is asked to
 sign in. The page shows the grant's code and opens the page that
 approves it in the system's browser; cancelling ends the wait in the
 core. Where the PC already has Bots, the dashboard stays and the top bar
 offers the sign-in. Signed in, the top bar holds an account menu that
-signs out. It shows no name, since the core reads none.
+shows the person's nickname and organizations, which the core reads
+from the public API, and signs out.
 
 Its tokens and stylesheet are `lib/design/`'s, built by Tailwind's Vite
 plugin, and it follows the desktop's colour scheme.
@@ -113,9 +119,9 @@ without actions can report a dismissal as a click.
   unsupported, never as a daemon that is down. Its tests run garam-bot's
   client suite against the suite's scripted daemon, and list Bots from
   garam-bot's reference daemon, which they serve in the test's process.
-  It reads, watches, claims, deletes, stops, starts and restarts, and
-  posts and reads a registration; it writes no object. A Bot it answers
-  carries its activity, whether a stop after the current task is
+  It reads, watches, claims, deletes, stops, starts and restarts, posts
+  and reads a registration and lists them; it writes no object. A Bot it
+  answers carries its activity, whether a stop after the current task is
   pending and its `Available` condition. A stop waits for the current
   task unless the caller asks for now. `internal/app/`'s `PlaceService`
   binds the list, the stop, the start and the restart. Where the daemon
@@ -169,8 +175,13 @@ dashboard's empty state opens for a signed-in person.
 - The page asks for the progress again 2 seconds after each answer,
   with the dialog open or closed, until it is `Registered`, `Failed` or
   `Expired`. A read that fails is shown and asked again. `Failed` and
-  `Expired` offer a new connection. What the page knows of a connection
-  lasts as long as the window's page and ends at sign-out.
+  `Expired` offer a new connection. The progress the page follows lasts
+  as long as the window's page and ends at sign-out.
+- Where the dashboard holds no Bot, the core lists the daemon's
+  registrations, and one of controller `garam` that reached `Registered`
+  takes the place of the connect button with a sentence that the PC is
+  connected. The daemon keeps registrations in memory (REG-6), so after
+  it restarts the button is back, with a line against connecting twice.
 - Its tests run garam-bot's reference daemon in the test's process,
   playing the connector's claim and report over the socket, against a
   fake of the API's routes. None runs with garam's connector or stack.
@@ -180,7 +191,8 @@ dashboard's empty state opens for a signed-in person.
 - It holds the person's session, in
   `~/.config/garam/desktop/credentials`, and nothing of the daemon's
   state beyond the process's memory.
-- The page holds no credential and no address: the core holds both.
+- The page holds no credential and calls no address: the core holds
+  both. It reads garam's browser address only to have it opened.
 - It holds no bot's token or connector's key, calls no workspace, bot
   process, model gateway or remote place, and calls no API the console
   and the CLI do not.
@@ -237,10 +249,11 @@ account's places and bots are is the platform's.
   created, because the token did not reach the daemon or the connector
   reported `Failed`: its record stays in the organization, and
   connecting again creates another.
-- **Whether this PC is already connected.** Interface 12 reads a
-  registration only by its identifier, which only the running page
-  holds, so after a restart a connected PC with no Bot is offered the
-  connection again, and taking it creates another instance.
+- **Whether this PC is already connected, after the daemon restarted**
+  (#2227). Interface 12 keeps no record of a finished registration
+  across a restart, and the app keeps none of its own, so a connected PC
+  with no Bot is then offered the connection again, and taking it
+  creates another instance.
 - **That signing in and connecting work against a running garam and its
   connector.** The page's tests put stubs in the core's place.
 - **When a person paused a Bot,** which the daemon does not answer; the

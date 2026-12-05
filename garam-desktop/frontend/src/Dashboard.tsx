@@ -103,7 +103,7 @@ function Verdict({
     title = !fine
       ? "Nothing needs you"
       : rows.length === 1
-        ? "Your bot is fine"
+        ? `${rows[0]!.name} is fine`
         : `All ${rows.length} bots are fine`;
     detail = counts(rows);
   }

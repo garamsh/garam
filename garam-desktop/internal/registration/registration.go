@@ -77,6 +77,12 @@ func (c *Connector) Connect(ctx context.Context, org, name string) (Connection, 
 	return Connection{Place: created.Place, Registration: held}, nil
 }
 
+// Connected says whether the daemon knows this PC to be connected.
+// False also covers a PC connected before the daemon last started.
+func (c *Connector) Connected(ctx context.Context) (bool, error) {
+	return c.place.Registered(ctx, controller)
+}
+
 // Progress reads how far the registration id has come, as the daemon
 // holds it and the connector reported it.
 func (c *Connector) Progress(ctx context.Context, id string) (place.Registration, error) {

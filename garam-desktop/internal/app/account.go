@@ -33,6 +33,14 @@ func (s *AccountService) FinishSignIn(ctx context.Context) error {
 // SignOut revokes the session.
 func (s *AccountService) SignOut(ctx context.Context) error { return s.client.SignOut(ctx) }
 
+// Me reads who is signed in.
+func (s *AccountService) Me(ctx context.Context) (account.Person, error) {
+	return s.client.Me(ctx)
+}
+
+// Web is the address of garam in a browser.
+func (s *AccountService) Web() string { return s.client.Web() }
+
 // Places lists the account's places.
 func (s *AccountService) Places(ctx context.Context) ([]account.Place, error) {
 	return s.client.Places(ctx)

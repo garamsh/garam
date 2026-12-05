@@ -92,6 +92,8 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	switch {
+	case path == "/me":
+		send(w, map[string]any{"grn": "grn:user:u-1", "nickname": "sam"})
 	case path == "/orgs":
 		off, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 		lim, _ := strconv.Atoi(r.URL.Query().Get("limit"))
@@ -165,6 +167,15 @@ func signedIn(t *testing.T, f *fake) (*account.Client, string) {
 	require.NoError(t, err)
 	require.NoError(t, c.FinishSignIn(context.Background()))
 	return c, path
+}
+
+func TestMe_NamesThePersonAndTheirOrganizations(t *testing.T) {
+	c, _ := signedIn(t, newFake())
+
+	got, err := c.Me(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, account.Person{Name: "sam", Orgs: []account.Org{{ID: "acme", Name: "acme"}, {ID: "zeta", Name: "zeta"}}}, got)
 }
 
 func TestPlaces_WalkEveryOrganizationAndInstallationAsThePerson(t *testing.T) {

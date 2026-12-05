@@ -184,9 +184,9 @@ test("connects with the first organization and the host name", async () => {
   await submit();
 
   expect(connect).toHaveBeenCalledWith("o1", "sauce-desktop");
-  expect(screen.getByRole("button", { name: "Connecting…" })).toHaveProperty(
-    "disabled",
-    true,
+  screen.getByRole("heading", { name: "Connecting this PC" });
+  expect(screen.getByRole("status").textContent).toBe(
+    "Creating sauce-desktop in garam…",
   );
 });
 
@@ -205,6 +205,27 @@ test("connects with the organization and name the person chose", async () => {
   click("Connect");
 
   expect(connect).toHaveBeenCalledWith("o2", "study");
+});
+
+test("names a lone organization without a choice, and offers Cancel", async () => {
+  await openDialog({
+    orgs: async () => ({
+      state: "allowed",
+      orgs: [{ id: "o1", name: "Acme" }],
+    }),
+  });
+
+  await screen.findByText("Acme");
+  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeDefined();
+});
+
+test("says a person with no organization is in none", async () => {
+  await openDialog({ orgs: async () => ({ state: "noOrg" }) });
+
+  await screen.findByText(
+    "A PC is connected to an organization, and you aren’t in one yet. Create one in garam, or ask someone to invite you, then try again.",
+  );
 });
 
 test.each([
@@ -246,8 +267,11 @@ test("keeps the form and says why where connecting fails", async () => {
   await submit();
 
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "Couldn’t connect: the daemon does not answer",
+    "Couldn’t connect this PC. Try again.",
   );
+  expect(screen.queryByText("the daemon does not answer")).toBeNull();
+  click("Details");
+  screen.getByText("the daemon does not answer");
   expect(screen.getByRole("button", { name: "Connect" })).toBeDefined();
 });
 
@@ -259,38 +283,54 @@ const connected = (first: Registration) => async () => ({
 // Runs one wait of the progress poll.
 const tick = () => act(() => vi.advanceTimersByTimeAsync(PROGRESS_MS));
 
+const waiting = () => {
+  screen.getByRole("heading", { name: "Connecting this PC" });
+  expect(screen.getByRole("status").textContent).toBe(
+    "Setting up sauce-desktop on this PC…",
+  );
+};
+
 test("follows the progress from pending to registered", async () => {
   const progress = vi
     .fn<Core["progress"]>()
     .mockResolvedValueOnce(held("Claimed"))
     .mockResolvedValue(held("Registered"));
-  await openDialog({ connect: connected(held("Pending")), progress });
+  const openLink = vi.fn();
+  await openDialog({
+    connect: connected(held("Pending")),
+    progress,
+    openLink,
+  });
   await screen.findByRole("option", { name: "Acme" });
   vi.useFakeTimers();
 
   await act(async () => click("Connect"));
-  screen.getByRole("heading", { name: "Waiting for the connector" });
+  waiting();
   await tick();
-  screen.getByRole("heading", { name: "Registering this PC" });
+  waiting();
   await tick();
   screen.getByRole("heading", { name: "This PC is connected" });
   await tick();
 
   expect(progress).toHaveBeenCalledTimes(2);
+  await act(async () => click("Open garam"));
+  expect(openLink).toHaveBeenCalledWith("https://garam.example");
   click("Close");
-  expect(screen.getByText("Put a bot on it from garam")).toBeDefined();
+  expect(
+    screen.getByText("This PC is connected. Put a bot on it from garam."),
+  ).toBeDefined();
   expect(screen.queryByRole("button", { name: "Connect this PC" })).toBeNull();
 });
 
 test("keeps the progress across closing the dialog", async () => {
   await openDialog({ connect: connected(held("Pending")) });
   await submit();
-  await heading("Waiting for the connector");
+  await heading("Connecting this PC");
 
   click("Close");
   click("Connect this PC");
 
-  await heading("Waiting for the connector");
+  await heading("Connecting this PC");
 });
 
 test.each([
@@ -302,7 +342,10 @@ test.each([
     await openDialog({ connect: connected(held(state, said)) });
     await submit();
     await heading(title);
-    if (said) screen.getByText(said);
+    if (said) {
+      click("Details");
+      screen.getByText(said);
+    }
 
     click("Try again");
 
@@ -335,6 +378,6 @@ test("keeps asking after a failed progress read and says so", async () => {
   screen.getByRole("button", { name: "Try again" });
   await tick();
 
-  screen.getByRole("heading", { name: "Registering this PC" });
+  waiting();
   expect(screen.queryByRole("alert")).toBeNull();
 });

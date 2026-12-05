@@ -113,11 +113,62 @@ test("shows the task in hand and the finished ones with outcomes", async () => {
     .map((item) => item.textContent);
   expect(today).toEqual([
     "14:02Reviewing PR #412now",
-    "13:40Approved PR #409PR #409Done",
+    "13:40Approved PR #409Done",
     "11:12Ran the testsFailed",
   ]);
   fireEvent.click(screen.getByRole("link", { name: "PR #409" }));
   expect(core.openLink).toHaveBeenCalledWith("https://example.test/409");
+});
+
+test("links the words a title already says, and appends only others", async () => {
+  const link = (title: string, n: string) => ({
+    url: `https://example.test/${n}`,
+    title,
+  });
+  const task = (summary: string, links: ReturnType<typeof link>[]) => ({
+    summary,
+    links,
+    finishedAt: AT,
+    outcome: "done" as const,
+  });
+  await openBot(
+    fake({
+      ...busy,
+      activity: {
+        finished: [
+          task("Merged pr #409 and closed #41", [
+            link("PR #409", "409"),
+            link("#41", "41"),
+          ]),
+          task("Closed PR #409", [link("PR #40", "40")]),
+          task("Wrote notes", [link("Wrote notes", "notes")]),
+        ],
+      },
+    }),
+  );
+
+  const links = within(screen.getByRole("list", { name: "Today" }))
+    .getAllByRole("link")
+    .map((a) => a.textContent);
+  expect(links).toEqual(["pr #409", "#41", "PR #40", "Wrote notes"]);
+  const today = within(screen.getByRole("list", { name: "Today" }))
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
+  expect(today).toEqual([
+    "14:02Merged pr #409 and closed #41Done",
+    "14:02Closed PR #409PR #40Done",
+    "14:02Wrote notesDone",
+  ]);
+});
+
+test("offers pause before restart, with no note", async () => {
+  await openBot(fake(busy));
+
+  fireEvent.keyDown(screen.getByRole("button", { name: "Actions" }), {
+    key: "Enter",
+  });
+
+  expect(screen.getByRole("menu").textContent).toBe("Pause…Restart…");
 });
 
 test("pauses after the task by default, and undoes it", async () => {
@@ -133,7 +184,9 @@ test("pauses after the task by default, and undoes it", async () => {
   expect(screen.getByRole("status").textContent).toBe(
     "reviewer will pause after this taskUndo",
   );
-  expect(row()).toContain("Pausing · after it finishes Reviewing PR #412");
+  expect(row()).toContain(
+    "Pausing · after the current task (Reviewing PR #412)",
+  );
 
   await press("Undo");
 
@@ -195,8 +248,8 @@ test("resumes a stopped bot", async () => {
   );
   expect(screen.getByText("No tasks in the last 24 hours.")).toBeDefined();
 
-  choose("Resume");
-  await act(async () => {});
+  expect(screen.queryByRole("button", { name: "Actions" })).toBeNull();
+  await press("Resume");
 
   expect(core.start).toHaveBeenCalledWith("reviewer");
   expect(screen.getByRole("region", { name: "Now" }).textContent).toContain(

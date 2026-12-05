@@ -72,6 +72,37 @@ type Client struct {
 // New is a client calling with s.
 func New(s *session.Session) *Client { return &Client{session: s} }
 
+// Person is who is signed in.
+type Person struct {
+	// Name is the person's nickname.
+	Name string `json:"name"`
+	// Orgs are the organizations they belong to.
+	Orgs []Org `json:"orgs"`
+}
+
+// Me reads who is signed in and the organizations they belong to.
+func (c *Client) Me(ctx context.Context) (Person, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return Person{}, err
+	}
+	resp, err := api.MeWithResponse(ctx)
+	if err != nil {
+		return Person{}, errorx.Wrap(err, "read who is signed in", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return Person{}, refusal(resp.HTTPResponse, resp.Body)
+	}
+	orgs, err := listOrgs(ctx, api)
+	if err != nil {
+		return Person{}, err
+	}
+	return Person{Name: resp.JSON200.Nickname, Orgs: orgs}, nil
+}
+
+// Web is the address of garam in a browser.
+func (c *Client) Web() string { return c.session.Endpoint }
+
 // Places lists the places of every organization the person belongs to,
 // sorted by organization, installation and name.
 func (c *Client) Places(ctx context.Context) ([]Place, error) {

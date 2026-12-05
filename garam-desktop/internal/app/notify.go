@@ -69,13 +69,9 @@ func (n *Notifier) observe(bots []place.Bot, failed func(error)) {
 
 // notificationOf words the fault of bot, which has one.
 func notificationOf(bot place.Bot) Notification {
-	since := bot.Available.Since.Local().Format("15:04")
 	if bot.Fault == place.Unresponsive {
+		since := bot.Available.Since.Local().Format("15:04")
 		return Notification{Bot: bot.Name, Title: bot.Name + " stopped responding", Body: "No word from it since " + since}
 	}
-	body := "Since " + since
-	if bot.Available.Reason == place.ReasonBotInvalid {
-		body = "Its setup is not valid"
-	}
-	return Notification{Bot: bot.Name, Title: bot.Name + " failed to start", Body: body}
+	return Notification{Bot: bot.Name, Title: bot.Name + " couldn't start", Body: "Open garam to see why."}
 }

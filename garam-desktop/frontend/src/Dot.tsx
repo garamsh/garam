@@ -5,7 +5,7 @@ const DOTS: Record<Kind, string> = {
   failed: "bg-danger",
   working: "bg-ok",
   ready: "bg-ok",
-  pausing: "bg-ok",
+  pausing: "bg-info",
   starting: "bg-warn",
   notReady: "bg-warn",
   paused: "border-2 border-muted-foreground",

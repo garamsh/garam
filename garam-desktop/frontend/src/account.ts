@@ -26,6 +26,12 @@ export interface Registration {
   message: string;
 }
 
+// Who is signed in, and the organizations they belong to.
+export interface Person {
+  name: string;
+  orgs: Org[] | null;
+}
+
 export interface Connection {
   place: { name: string };
   registration: Registration;
@@ -51,11 +57,18 @@ export const accountCore = {
   signOut: async () => {
     await Call.ByName(`${ACCOUNT}.SignOut`);
   },
+  me: async () => (await Call.ByName(`${ACCOUNT}.Me`)) as Person,
+  // The address of garam in a browser.
+  web: async () => (await Call.ByName(`${ACCOUNT}.Web`)) as string,
   orgs: async () => (await Call.ByName(`${REGISTRATION}.Orgs`)) as Orgs,
   defaultName: async () =>
     (await Call.ByName(`${REGISTRATION}.DefaultName`)) as string,
   connect: async (org: string, name: string) =>
     (await Call.ByName(`${REGISTRATION}.Connect`, org, name)) as Connection,
+  // True only where the daemon holds this PC's finished registration,
+  // which a daemon restart drops.
+  connected: async () =>
+    (await Call.ByName(`${REGISTRATION}.Connected`)) as boolean,
   progress: async (id: string) =>
     (await Call.ByName(`${REGISTRATION}.Progress`, id)) as Registration,
 };

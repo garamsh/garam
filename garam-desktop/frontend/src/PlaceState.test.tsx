@@ -118,7 +118,7 @@ test("says where a command could not be copied", async () => {
 
 test.each([
   [false, "Update garam to see this PC", "garam-desktop"],
-  [true, "Update the bot service to see this PC", "garam-bot-daemon"],
+  [true, "Update the garam bot service to see this PC", "garam-bot-daemon"],
 ])(
   "says what to update where the daemon is older: %s",
   async (daemonOlder, title, packageName) => {

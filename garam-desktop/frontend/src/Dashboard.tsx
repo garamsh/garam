@@ -1,29 +1,25 @@
 import {
   CheckIcon,
-  GlobeIcon,
+  ChevronRightIcon,
   InfoIcon,
+  MonitorIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 
+import { Dot } from "./Dot";
 import type { Bot } from "./place";
-import { type BotState, type Kind, needsYou, stateOf, WORDS } from "./state";
+import {
+  age,
+  type BotState,
+  type Kind,
+  needsYou,
+  stateOf,
+  WORDS,
+} from "./state";
 
 interface Row extends BotState {
   name: string;
 }
-
-const DOTS: Record<Kind, string> = {
-  unresponsive: "bg-danger",
-  failed: "bg-danger",
-  working: "bg-ok",
-  ready: "bg-ok",
-  pausing: "bg-ok",
-  starting: "bg-warn",
-  notReady: "bg-warn",
-  paused: "border-2 border-muted-foreground",
-  notRunning: "border-2 border-muted-foreground",
-  unreported: "border-2 border-muted-foreground",
-};
 
 // The states that let the verdict say every bot is fine.
 const FINE: Kind[] = ["working", "ready", "paused", "pausing"];
@@ -33,20 +29,23 @@ export function Dashboard({
   bots,
   checked,
   now,
+  open,
 }: {
   bots: Bot[];
   checked: string;
   now: number;
+  open: (name: string) => void;
 }) {
   const rows = bots.map((bot) => ({ name: bot.name, ...stateOf(bot) }));
   const waiting = rows.filter((row) => needsYou(row.kind));
   const others = rows.filter((row) => !needsYou(row.kind));
+  if (!rows.length) return <Verdict rows={rows} checked={checked} />;
   return (
     <>
       <Verdict rows={rows} checked={checked} />
       <Section title="Needs you">
         {waiting.length ? (
-          <Rows label="Needs you" rows={waiting} now={now} />
+          <Rows label="Needs you" rows={waiting} now={now} open={open} />
         ) : (
           <p className="px-1 text-xs text-muted-foreground">
             Nothing is waiting for you.
@@ -55,16 +54,13 @@ export function Dashboard({
       </Section>
       <Section title="On this PC">
         {others.length ? (
-          <Rows label="On this PC" rows={others} now={now} />
+          <Rows label="On this PC" rows={others} now={now} open={open} />
         ) : (
           <p className="px-1 text-xs text-muted-foreground">
-            {rows.length
-              ? "Every bot here is listed above."
-              : "No bots run on this PC yet."}
+            Every bot here is listed above.
           </p>
         )}
       </Section>
-      <OtherPlaces />
     </>
   );
 }
@@ -77,7 +73,7 @@ function Verdict({ rows, checked }: { rows: Row[]; checked: string }) {
   let detail: string;
   if (!rows.length) {
     title = "No bots on this PC yet";
-    detail = "";
+    detail = "Connect this PC to garam, then put a bot on it from garam";
   } else if (waiting) {
     title = waiting === 1 ? "1 bot needs you" : `${waiting} bots need you`;
     detail = rows.every((row) => needsYou(row.kind) || FINE.includes(row.kind))
@@ -95,11 +91,13 @@ function Verdict({ rows, checked }: { rows: Row[]; checked: string }) {
         : `All ${rows.length} bots are fine`;
     detail = counts(rows);
   }
-  const Icon = waiting
-    ? TriangleAlertIcon
-    : fine && rows.length
-      ? CheckIcon
-      : InfoIcon;
+  const Icon = !rows.length
+    ? MonitorIcon
+    : waiting
+      ? TriangleAlertIcon
+      : fine
+        ? CheckIcon
+        : InfoIcon;
   const tone = waiting
     ? "bg-danger/10 text-danger"
     : fine && rows.length
@@ -116,7 +114,7 @@ function Verdict({ rows, checked }: { rows: Row[]; checked: string }) {
       <div className="min-w-0">
         <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
         <p className="text-sm text-muted-foreground">
-          {[detail, checked].filter(Boolean).join(" · ")}
+          {rows.length ? [detail, checked].filter(Boolean).join(" · ") : detail}
         </p>
       </div>
     </div>
@@ -152,57 +150,47 @@ function Rows({
   label,
   rows,
   now,
+  open,
 }: {
   label: string;
   rows: Row[];
   now: number;
+  open: (name: string) => void;
 }) {
   return (
     <ul aria-label={label} className="divide-y rounded-xl border bg-card">
       {rows.map((row) => (
-        <li key={row.name} className="flex items-center gap-3 px-4 py-3">
-          <span
-            aria-hidden
-            className={`size-2.5 shrink-0 rounded-full ${DOTS[row.kind]}`}
-          />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold">{row.name}</p>
-            <p
-              className={`line-clamp-2 text-xs ${needsYou(row.kind) ? "text-danger" : "text-muted-foreground"}`}
-            >
-              <span className="font-medium">{WORDS[row.kind]}</span>
-              {" · "}
-              {row.sentence}
-            </p>
-          </div>
-          {row.since && (
-            <span className="shrink-0 text-xs text-muted-foreground">
-              {age(row.since, now)}
+        <li key={row.name}>
+          <button
+            type="button"
+            onClick={() => open(row.name)}
+            className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50"
+          >
+            <Dot kind={row.kind} />
+            <span className="block min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">
+                {row.name}
+              </span>
+              <span
+                className={`line-clamp-2 text-xs ${needsYou(row.kind) ? "text-danger" : "text-muted-foreground"}`}
+              >
+                <span className="font-medium">{WORDS[row.kind]}</span>
+                {" · "}
+                {row.sentence}
+              </span>
             </span>
-          )}
+            {row.since && (
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {age(row.since, now)}
+              </span>
+            )}
+            <ChevronRightIcon
+              aria-hidden
+              className="size-4 shrink-0 text-muted-foreground"
+            />
+          </button>
         </li>
       ))}
     </ul>
-  );
-}
-
-function age(since: string, now: number): string {
-  const minutes = Math.max(0, Math.floor((now - Date.parse(since)) / 60_000));
-  if (minutes < 60) return `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours} h` : `${Math.floor(hours / 24)} d`;
-}
-
-// Holds the place of the account's other places until the core's list
-// of them is wired to the page.
-function OtherPlaces() {
-  return (
-    <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3">
-      <GlobeIcon aria-hidden className="size-4 shrink-0" />
-      <div>
-        <h2 className="text-sm font-semibold">Your other places</h2>
-        <p className="text-xs text-muted-foreground">Not shown here yet</p>
-      </div>
-    </div>
   );
 }

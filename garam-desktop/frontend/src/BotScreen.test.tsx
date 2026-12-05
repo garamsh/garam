@@ -1,0 +1,221 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { App } from "./App";
+import type { Bot, Core, StopMode } from "./place";
+
+// jsdom implements neither, and the menu calls both while opening.
+Element.prototype.hasPointerCapture = () => false;
+Element.prototype.scrollIntoView = () => {};
+
+afterEach(cleanup);
+
+const AT = "2026-12-05T14:02:00";
+
+const busy: Bot = {
+  name: "reviewer",
+  role: "Reviews pull requests",
+  stopped: false,
+  stopping: false,
+  available: { status: "True", reason: "Available", since: AT },
+  activity: {
+    current: { summary: "Reviewing PR #412", startedAt: AT },
+    finished: [
+      {
+        summary: "Approved PR #409",
+        finishedAt: "2026-12-05T13:40:00",
+        outcome: "done",
+        links: [{ url: "https://example.test/409", title: "PR #409" }],
+      },
+      {
+        summary: "Ran the tests",
+        finishedAt: "2026-12-05T11:12:00",
+        outcome: "failed",
+      },
+    ],
+  },
+};
+
+const stopped: Bot = {
+  ...busy,
+  stopped: true,
+  activity: { finished: [] },
+  available: { status: "False", reason: "Stopped", since: AT },
+};
+
+// A core holding one Bot, whose stop and start change it as the
+// daemon's do. tooOld answers as a 0.1 daemon does.
+function fake(first: Bot, { tooOld = false } = {}) {
+  let bot = first;
+  const core = {
+    listBots: vi.fn(async () => [bot]),
+    stop: vi.fn(async (_: string, mode: StopMode) => {
+      if (tooOld && mode === "after-current") {
+        return { afterCurrentUnsupported: true };
+      }
+      bot =
+        mode === "now" ? stopped : { ...bot, stopping: true, stopped: false };
+      return { afterCurrentUnsupported: false };
+    }),
+    start: vi.fn(async () => {
+      bot = busy;
+    }),
+    restart: vi.fn(async () => {}),
+    openLink: vi.fn(),
+  } satisfies Core;
+  return core;
+}
+
+async function openBot(core: Core) {
+  render(<App core={core} />);
+  fireEvent.click(await screen.findByRole("button", { name: /^reviewer/ }));
+}
+
+function choose(item: string) {
+  fireEvent.keyDown(screen.getByRole("button", { name: "Actions" }), {
+    key: "Enter",
+  });
+  fireEvent.click(screen.getByRole("menuitem", { name: item }));
+}
+
+const press = (name: string) =>
+  act(async () => {
+    fireEvent.click(screen.getByRole("button", { name }));
+  });
+
+const row = () => screen.getByRole("list", { name: "On this PC" }).textContent;
+
+test("shows the task in hand and the finished ones with outcomes", async () => {
+  const core = fake(busy);
+  await openBot(core);
+
+  expect(screen.getByRole("region", { name: "Now" }).textContent).toContain(
+    "Working",
+  );
+  const today = within(screen.getByRole("list", { name: "Today" }))
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
+  expect(today).toEqual([
+    "14:02Reviewing PR #412now",
+    "13:40Approved PR #409PR #409Done",
+    "11:12Ran the testsFailed",
+  ]);
+  fireEvent.click(screen.getByRole("link", { name: "PR #409" }));
+  expect(core.openLink).toHaveBeenCalledWith("https://example.test/409");
+});
+
+test("pauses after the task by default, and undoes it", async () => {
+  const core = fake(busy);
+  await openBot(core);
+  choose("Pause…");
+
+  expect(document.activeElement?.textContent).toBe("Cancel");
+  expect(core.stop).not.toHaveBeenCalled();
+  await press("Pause after this task");
+
+  expect(core.stop).toHaveBeenCalledWith("reviewer", "after-current");
+  expect(screen.getByRole("status").textContent).toBe(
+    "reviewer will pause after this taskUndo",
+  );
+  expect(row()).toContain("Pausing · after it finishes Reviewing PR #412");
+
+  await press("Undo");
+
+  expect(core.start).toHaveBeenCalledWith("reviewer");
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(row()).toContain("Working · Reviewing PR #412");
+});
+
+test("pauses now when chosen", async () => {
+  const core = fake(busy);
+  await openBot(core);
+  choose("Pause…");
+  fireEvent.click(screen.getByRole("radio", { name: /^Now/ }));
+  await press("Pause now");
+
+  expect(core.stop).toHaveBeenCalledWith("reviewer", "now");
+  expect(screen.getByRole("status").textContent).toBe("reviewer is pausedUndo");
+  expect(row()).toContain("Paused · since 14:02");
+});
+
+test("says an old daemon cannot wait, and offers only now", async () => {
+  const core = fake(busy, { tooOld: true });
+  await openBot(core);
+  choose("Pause…");
+  await press("Pause after this task");
+
+  expect(screen.getByRole("alert").textContent).toContain(
+    "too old to pause after a task",
+  );
+  const after = screen.getByRole<HTMLInputElement>("radio", {
+    name: /^After this task/,
+  });
+  expect(after.disabled).toBe(true);
+  expect(screen.queryByRole("status")).toBeNull();
+
+  await press("Pause now");
+
+  expect(core.stop).toHaveBeenLastCalledWith("reviewer", "now");
+});
+
+test("keeps the dialog and says why where a pause fails", async () => {
+  const core = fake(busy);
+  core.stop.mockRejectedValueOnce(new Error("the daemon cannot be reached"));
+  await openBot(core);
+  choose("Pause…");
+  await press("Pause after this task");
+
+  expect(screen.getByRole("alert").textContent).toBe(
+    "the daemon cannot be reached",
+  );
+  expect(screen.getByRole("alertdialog")).toBeDefined();
+});
+
+test("resumes a stopped bot", async () => {
+  const core = fake(stopped);
+  await openBot(core);
+  expect(screen.getByRole("region", { name: "Now" }).textContent).toContain(
+    "Pausedsince 14:02",
+  );
+  expect(screen.getByText("No tasks in the last 24 hours.")).toBeDefined();
+
+  choose("Resume");
+  await act(async () => {});
+
+  expect(core.start).toHaveBeenCalledWith("reviewer");
+  expect(screen.getByRole("region", { name: "Now" }).textContent).toContain(
+    "Working",
+  );
+});
+
+test("cancels a pending stop from the bot's screen", async () => {
+  const core = fake({ ...busy, stopping: true });
+  await openBot(core);
+
+  choose("Don’t pause");
+  await act(async () => {});
+
+  expect(core.start).toHaveBeenCalledWith("reviewer");
+});
+
+test("restarts only after asking, saying the task starts over", async () => {
+  const core = fake(busy);
+  await openBot(core);
+  choose("Restart…");
+
+  expect(screen.getByRole("alertdialog").textContent).toContain(
+    "It starts over",
+  );
+  expect(core.restart).not.toHaveBeenCalled();
+  await press("Restart reviewer");
+
+  expect(core.restart).toHaveBeenCalledWith("reviewer");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});

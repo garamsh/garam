@@ -76,17 +76,17 @@ func TestTokens_AssertionCarriesTheClaimsTheEndpointRequires(t *testing.T) {
 	require.Len(t, ex, 2)
 	first := ex[0]
 	assert.Equal(t, "acme", first.Org)
-	assert.Equal(t, "grn:acme/iam/service/cowork", policy.ClientID("acme"))
+	assert.Equal(t, "grn:acme/iam/installation/cowork", policy.ClientID("acme"))
 	assert.Equal(t, map[string]string{
 		"grant_type":            "client_credentials",
-		"client_id":             "grn:acme/iam/service/cowork",
+		"client_id":             "grn:acme/iam/installation/cowork",
 		"client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
 		"client_assertion":      first.Form["client_assertion"],
 		"audience":              "policy",
 	}, first.Form)
 	assert.Equal(t, map[string]any{"alg": "RS256", "kid": policytest.Thumbprint(pub), "typ": "client-authentication+jwt"}, first.Header)
-	assert.Equal(t, "grn:acme/iam/service/cowork", first.Claims["iss"])
-	assert.Equal(t, "grn:acme/iam/service/cowork", first.Claims["sub"])
+	assert.Equal(t, "grn:acme/iam/installation/cowork", first.Claims["iss"])
+	assert.Equal(t, "grn:acme/iam/installation/cowork", first.Claims["sub"])
 	assert.Equal(t, endpoint.Issuer, first.Claims["aud"], "the issuer identifier, as a string and alone")
 	assert.NotEqual(t, endpoint.URL, first.Claims["aud"], "control: the token URL is not the audience")
 	assert.EqualValues(t, 1_800_000_000, first.Claims["iat"])

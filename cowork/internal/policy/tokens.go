@@ -89,10 +89,10 @@ func NewTokens(cfg Config, now func() time.Time) (*Tokens, error) {
 	}, nil
 }
 
-// ClientID is the principal cowork presents as in org:
-// grn:<org>/iam/service/cowork (ADR-0129).
+// ClientID is the installation cowork presents as in org:
+// grn:<org>/iam/installation/cowork (ADR-0192).
 func ClientID(org string) string {
-	return grn.NewIn(org, "iam", "service", "cowork").String()
+	return grn.NewIn(org, "iam", "installation", "cowork").String()
 }
 
 // Token answers cowork's caller token for org, asking the endpoint

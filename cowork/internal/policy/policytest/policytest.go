@@ -159,7 +159,7 @@ func (e *Endpoint) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, err := grn.Parse(form["client_id"])
-	if err != nil || id.Service != "iam" || id.ServiceType != "service" || id.Identifier != "cowork" || id.Ancestors != "" {
+	if err != nil || id.Service != "iam" || id.ServiceType != "installation" || id.Identifier != "cowork" || id.Ancestors != "" {
 		refuse("client_id")
 		return
 	}

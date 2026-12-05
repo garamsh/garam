@@ -8,7 +8,7 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import { App } from "./App";
-import type { Bot } from "./place";
+import type { Bot, Core } from "./place";
 
 afterEach(() => {
   cleanup();
@@ -41,9 +41,17 @@ const working = (summary: string) => ({
   finished: [],
 });
 
+const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
+  listBots,
+  stop: async () => ({ afterCurrentUnsupported: false }),
+  start: async () => {},
+  restart: async () => {},
+  openLink: () => {},
+});
+
 function show(bots: Bot[]) {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
-  render(<App listBots={async () => bots} />);
+  render(<App core={coreOf(async () => bots)} />);
   return screen.findByRole("heading", { level: 1 });
 }
 
@@ -67,7 +75,7 @@ test("says all are fine and gives each bot one state and sentence", async () => 
   expect(rows("On this PC")).toEqual([
     "reviewerWorking · Reviewing PR #4126 min",
     "helperReady · Waiting for new messages",
-    "scribePaused · Since 14:02",
+    "scribePaused · since 14:02",
   ]);
 });
 
@@ -86,8 +94,8 @@ test("puts bots not responding or failed to start under Needs you", async () => 
     screen.getByText("The other one is fine · checked just now"),
   ).toBeDefined();
   expect(rows("Needs you")).toEqual([
-    "testerNot responding · Stopped responding at 14:02, during the nightly test run6 min",
-    "builderFailed to start · Did not start at 14:026 min",
+    "testerNot responding · No word from it since 14:02, during the nightly test run6 min",
+    "builderFailed to start · since 14:026 min",
   ]);
   expect(rows("On this PC")).toEqual([
     "helperReady · Waiting for new messages",
@@ -103,28 +111,33 @@ test("does not call a bot fine that is neither working nor ready", async () => {
 
   expect(verdict.textContent).toBe("Nothing needs you");
   expect(rows("On this PC")).toEqual([
-    "aStarting · Getting ready to work",
-    "bNot ready · Cannot take a message",
-    "cPausing · After it finishes PR #4126 min",
+    "aStarting · Not taking messages yet",
+    "bNot ready · since 14:02",
+    "cPausing · after it finishes PR #4126 min",
   ]);
 });
 
-test("offers no stop or start control", async () => {
+test("offers nothing on a row but opening the bot", async () => {
   await show([bot("helper")]);
 
-  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.getAllByRole("button")).toHaveLength(1);
 });
 
-test("says there are no bots where the place holds none", async () => {
+test("says how to get a first bot where the place holds none", async () => {
   const verdict = await show([]);
 
   expect(verdict.textContent).toBe("No bots on this PC yet");
-  expect(screen.getByText("No bots run on this PC yet.")).toBeDefined();
+  expect(
+    screen.getByText(
+      "Connect this PC to garam, then put a bot on it from garam",
+    ),
+  ).toBeDefined();
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
   expect(screen.queryByRole("list")).toBeNull();
 });
 
 test("shows a busy placeholder until the core answers", () => {
-  render(<App listBots={() => new Promise(() => {})} />);
+  render(<App core={coreOf(() => new Promise(() => {}))} />);
 
   expect(screen.getByRole("status").getAttribute("aria-busy")).toBe("true");
   expect(screen.queryByRole("heading")).toBeNull();
@@ -135,7 +148,7 @@ test("shows the core's error and reads again on request", async () => {
     .fn<() => Promise<Bot[]>>()
     .mockRejectedValueOnce(new Error("the daemon cannot be reached"))
     .mockResolvedValue([bot("helper")]);
-  render(<App listBots={listBots} />);
+  render(<App core={coreOf(listBots)} />);
 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "the daemon cannot be reached",
@@ -157,7 +170,7 @@ test("reads again by itself and keeps the last list where that fails", async () 
     .fn<() => Promise<Bot[]>>()
     .mockResolvedValueOnce([bot("helper")])
     .mockRejectedValue(new Error("the daemon cannot be reached"));
-  render(<App listBots={listBots} />);
+  render(<App core={coreOf(listBots)} />);
   await act(() => vi.advanceTimersByTimeAsync(0));
 
   await act(() => vi.advanceTimersByTimeAsync(5_000));

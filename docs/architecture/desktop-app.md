@@ -4,11 +4,11 @@ What the Linux desktop app, `garam-desktop/`, is responsible for: the
 two paths it reaches the PC and the account by, what it holds, the
 releases it requires, and how it is packaged.
 
-Built so far: the folder, its gate, its page with the dashboard, the
-client of the PC's daemon, the account path's core, the registration of
-the PC in the core and the packages (#2128). Not built: the screens
-that sign in and register, and the other screens. Each section below
-says which of its parts exist.
+Built so far: the folder, its gate, its page with the dashboard and a
+Bot's screen, the client of the PC's daemon, the account path's core,
+the registration of the PC in the core and the packages (#2128). Not
+built: the screens that sign in and register, and the other screens.
+Each section below says which of its parts exist.
 
 ## Contents
 - What it is
@@ -38,12 +38,22 @@ built. The page calls a bound method by its name and holds no token,
 socket path or address. It is a shell (a top bar whose navigation is
 the brand's link home, over one content column) holding the dashboard
 of the PC's Bots: one sentence on how they are doing, the ones that
-need the person (not responding, or failed to start), the others, and a
-placeholder for the account's other places. Each Bot shows one state,
-which `frontend/src/state.ts` picks from its stop flags, its activity
-and the daemon's `Available` condition. The page asks for the list
-again 5 seconds after each answer and offers no stop or start. Its
-tokens and stylesheet are `lib/design/`'s, built by Tailwind's Vite
+need the person (not responding, or failed to start) and the others.
+Each Bot shows one state, which `frontend/src/state.ts` picks from its
+stop flags, its activity and the daemon's `Available` condition. The
+page asks for the list again 5 seconds after each answer.
+
+A row opens the Bot's screen: its state, its current task, and the
+tasks it finished in the daemon's last 24 hours with their outcomes and
+links, which open in the system's browser. A row changes nothing; the
+stop, start and restart are on this screen. Pause and restart ask in a
+dialog first. A pause waits for the current task unless the person
+chooses now, and the dashboard then offers an undo, which is a start.
+The daemon's API has no restart: the core stops the Bot at once, waits
+the 5 seconds in which the daemon takes a stopped Bot from its host,
+and starts it. If the app ends in that wait, the Bot stays stopped.
+
+Its tokens and stylesheet are `lib/design/`'s, built by Tailwind's Vite
 plugin, and it follows the desktop's colour scheme.
 
 `garam-desktop` and `garam-desktop/frontend` are two modules in
@@ -62,12 +72,14 @@ elsewhere.
   unsupported, never as a daemon that is down. Its tests run garam-bot's
   client suite against the suite's scripted daemon, and list Bots from
   garam-bot's reference daemon, which they serve in the test's process.
-  It reads, watches, claims, deletes, stops and starts, and posts and
-  reads a registration; it writes no object. A Bot it answers carries
-  its activity, whether a stop after the current task is pending and its
-  `Available` condition. A stop waits for the current task unless the
-  caller asks for now. `internal/app/`'s `PlaceService` binds the list,
-  the stop and the start; the page calls the list alone.
+  It reads, watches, claims, deletes, stops, starts and restarts, and
+  posts and reads a registration; it writes no object. A Bot it answers
+  carries its activity, whether a stop after the current task is
+  pending and its `Available` condition. A stop waits for the current
+  task unless the caller asks for now. `internal/app/`'s `PlaceService`
+  binds the list, the stop, the start and the restart. Where the daemon
+  is too old to stop after a task, the bound stop answers that as a
+  value, which the page reads.
 - **The whole account:** `garam-desktop/internal/account/`, built: the
   client of garam's public API through `lib/platform-sdk-go/`, signed
   in by the device grant (ADR-0120) with a session of its own. The

@@ -2,13 +2,18 @@ import { Button } from "@garam/design/ui/button";
 import { Skeleton } from "@garam/design/ui/skeleton";
 import { useCallback, useEffect, useState } from "react";
 
+import { BotScreen } from "./BotScreen";
 import { Dashboard } from "./Dashboard";
-import type { Bot } from "./place";
+import type { Bot, Core } from "./place";
 import { Shell } from "./Shell";
 import { clock } from "./state";
+import { Toast, type Undoable } from "./Toast";
 
 // How long after one answer the list is asked for again.
 const REFRESH_MS = 5_000;
+
+const message = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
 
 interface State {
   // The last list read, kept while later reads fail.
@@ -18,8 +23,13 @@ interface State {
   busy: boolean;
 }
 
-// The window: the shell holding the dashboard of this PC's Bots.
-export function App({ listBots }: { listBots: () => Promise<Bot[]> }) {
+// The window: the shell holding the dashboard of this PC's Bots, or
+// the screen of the one opened from it.
+export function App({ core }: { core: Core }) {
+  const { listBots } = core;
+  const [open, setOpen] = useState<string>();
+  const [undo, setUndo] = useState<Undoable>();
+  const [undoFailure, setUndoFailure] = useState<string>();
   const [state, setState] = useState<State>({ busy: true });
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
@@ -38,7 +48,7 @@ export function App({ listBots }: { listBots: () => Promise<Bot[]> }) {
             current &&
             setState((state) => ({
               ...state,
-              failure: error instanceof Error ? error.message : String(error),
+              failure: message(error),
               busy: false,
             })),
         )
@@ -53,9 +63,37 @@ export function App({ listBots }: { listBots: () => Promise<Bot[]> }) {
     };
   }, [listBots, attempt]);
 
+  // A pause leaves for the dashboard, where its row says what follows.
+  const paused = (done: Undoable) => {
+    setOpen(undefined);
+    setUndo(done);
+    retry();
+  };
+  const dismiss = useCallback(() => setUndo(undefined), []);
+  const takeBack = (name: string) => {
+    setUndo(undefined);
+    setUndoFailure(undefined);
+    core.start(name).then(retry, (error: unknown) => {
+      setUndoFailure(`Couldn’t undo: ${message(error)}`);
+    });
+  };
+
   return (
     <Shell>
-      <Content state={state} retry={retry} />
+      {undoFailure && (
+        <p role="alert" className="text-xs text-danger">
+          {undoFailure}
+        </p>
+      )}
+      <Content
+        state={state}
+        retry={retry}
+        core={core}
+        open={open}
+        setOpen={setOpen}
+        paused={paused}
+      />
+      {undo && <Toast done={undo} undo={takeBack} dismiss={dismiss} />}
     </Shell>
   );
 }
@@ -63,9 +101,17 @@ export function App({ listBots }: { listBots: () => Promise<Bot[]> }) {
 function Content({
   state: { read, failure, busy },
   retry,
+  core,
+  open,
+  setOpen,
+  paused,
 }: {
   state: State;
   retry: () => void;
+  core: Core;
+  open?: string;
+  setOpen: (name?: string) => void;
+  paused: (done: Undoable) => void;
 }) {
   if (!read) {
     if (!failure) return <Loading />;
@@ -96,7 +142,24 @@ function Content({
           Couldn’t check just now: {failure}
         </p>
       )}
-      <Dashboard bots={read.bots} checked={checked} now={Date.now()} />
+      {open === undefined ? (
+        <Dashboard
+          bots={read.bots}
+          checked={checked}
+          now={Date.now()}
+          open={setOpen}
+        />
+      ) : (
+        <BotScreen
+          name={open}
+          bot={read.bots.find((bot) => bot.name === open)}
+          now={Date.now()}
+          core={core}
+          back={() => setOpen(undefined)}
+          changed={retry}
+          paused={paused}
+        />
+      )}
     </>
   );
 }

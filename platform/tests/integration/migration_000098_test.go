@@ -13,7 +13,7 @@ import (
 )
 
 // beforeRename is the version 000098 applies over.
-const beforeRename = 96
+const beforeRename = 97
 
 // renameSeed is what an organization holds of one agent at
 // beforeRename: the record, its execution and token, a grant naming

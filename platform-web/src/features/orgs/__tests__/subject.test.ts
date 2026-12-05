@@ -13,6 +13,7 @@ describe("kindFromGrn", () => {
 
   it.each([
     "grn:acme/iam/policy/a1b2c3d4",
+    "grn:acme/iam/agent/bot-1",
     "grn:root/iam/org/acme",
     "grn:acme:default:agent",
     "",

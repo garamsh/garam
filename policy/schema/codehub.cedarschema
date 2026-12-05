@@ -40,13 +40,13 @@ namespace Codehub {
   action "repo.run", "repo.release", "repo.delete"
     in [Iam::Action::"role-owner", Iam::Action::"role-admin"]
     appliesTo {
-      principal: [Iam::User, Iam::Agent, Iam::Bot],
+      principal: [Iam::User, Iam::Bot],
       resource: [Iam::Org, Repo]
     };
   action "org.delete"
     in [Iam::Action::"role-owner"]
     appliesTo {
-      principal: [Iam::User, Iam::Agent, Iam::Bot],
+      principal: [Iam::User, Iam::Bot],
       resource: [Iam::Org]
     };
   action "org.use"

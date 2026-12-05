@@ -247,7 +247,7 @@ func TestGRN_ParentIsTheNameWithItsLastPairRemoved(t *testing.T) {
 		{"one pair", "grn:acme/iam/user/alice", ""},
 		{"organization", "grn:root/iam/org/acme", ""},
 		{"project-scoped cowork name", "grn:acme/cowork/project/frontend/channel/general", "grn:acme/iam/project/frontend"},
-		{"iam name under a project", "grn:acme/iam/project/frontend/agent/bot", "grn:acme/iam/project/frontend"},
+		{"iam name under a project", "grn:acme/iam/project/frontend/bot/b1", "grn:acme/iam/project/frontend"},
 		{"nested two deep", "grn:acme/cowork/project/frontend/channel/general/task/t1", "grn:acme/cowork/project/frontend/channel/general"},
 		{"locator dropped", "grn:acme/cowork/project/frontend/page/home#section-2", "grn:acme/iam/project/frontend"},
 	}
@@ -266,7 +266,7 @@ func TestGRN_ParentIsTheNameWithItsLastPairRemoved(t *testing.T) {
 func TestGRN_EveryParentIsAGRN(t *testing.T) {
 	for _, input := range []string{
 		"grn:acme/cowork/project/frontend/channel/general",
-		"grn:acme/iam/project/frontend/agent/bot",
+		"grn:acme/iam/project/frontend/bot/b1",
 		"grn:acme/cowork/project/frontend/channel/general/task/t1",
 		"grn:acme/cowork/project/frontend/page/home#section-2",
 	} {

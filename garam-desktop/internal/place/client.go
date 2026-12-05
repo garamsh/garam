@@ -32,6 +32,10 @@ const (
 	lastBackoff  = 30 * time.Second
 )
 
+// reliesOn is the release that has every feature this client uses
+// (VER-3): it uses nothing a later release added.
+const reliesOn = "0.1.0"
+
 // Sleep waits d and returns the context's error when ctx ends first.
 type Sleep func(ctx context.Context, d time.Duration) error
 
@@ -127,13 +131,13 @@ func (c *Client) Check(ctx context.Context) error {
 	}
 	served := make([]string, 0, len(versions.Versions))
 	for _, v := range versions.Versions {
-		if v.Version == v1alpha1.Version && covers(v.SpecRelease, v1alpha1.SpecRelease) {
+		if v.Version == v1alpha1.Version && covers(v.SpecRelease, reliesOn) {
 			return nil
 		}
 		served = append(served, v.Version+" "+v.SpecRelease)
 	}
 	return fmt.Errorf("%w: it serves [%s], and this client speaks %s %s", ErrUnsupported,
-		strings.Join(served, ", "), v1alpha1.Version, v1alpha1.SpecRelease)
+		strings.Join(served, ", "), v1alpha1.Version, reliesOn)
 }
 
 // covers says whether release has every feature of wanted: the same

@@ -1,6 +1,7 @@
 // Command host is the host connector: a service beside garam-bot daemon
-// that registers this computer at garam with the token the daemon holds,
-// keeps the identity it gets (ADR-0210) and reports the place to garam.
+// that registers this computer at garam with the token the daemon
+// holds, keeps the identity it gets (ADR-0210) and reports the place to
+// garam.
 package main
 
 import (

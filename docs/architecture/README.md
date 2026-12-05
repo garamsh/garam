@@ -1847,3 +1847,7 @@ ADRs:
   names, living at most an hour and bound to no key; accepted, built
   (#2189); supersedes ADR-0191 decision 1 and ADR-0141 decisions 3, 5
   and 6 in part
+- [0210](./adr/0210-the-host-connector-starts-the-connector-module-on-garam-bots-cluster-connection-types-ahead-of-the-import.md)
+  — the host connector starts `connector/` before the import, on
+  garam-bot's released interface 4; accepted, built in part (#2207);
+  supersedes ADR-0196 in part

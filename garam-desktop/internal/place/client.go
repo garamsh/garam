@@ -33,8 +33,14 @@ const (
 )
 
 // reliesOn is the release that has every feature this client uses
-// (VER-3): it uses nothing a later release added.
+// (VER-3), but one: it reads a daemon that holds no activity as holding
+// none.
 const reliesOn = "0.1.0"
+
+// afterCurrentSince is the release that added stopping after the
+// current task. An earlier daemon ignores the mode and stops at once
+// (STOP-5).
+const afterCurrentSince = "0.2.0"
 
 // Sleep waits d and returns the context's error when ctx ends first.
 type Sleep func(ctx context.Context, d time.Duration) error
@@ -118,6 +124,11 @@ func (a answer) failure(method, path string) error {
 // Check reads discovery, which every other call reads first, and
 // answers nil where the daemon serves a release this client speaks.
 func (c *Client) Check(ctx context.Context) error {
+	return c.requires(ctx, reliesOn)
+}
+
+// requires is Check for a call that relies on the release wanted.
+func (c *Client) requires(ctx context.Context, wanted string) error {
 	a, err := send(ctx, http.MethodGet, v1alpha1.VersionsPath, nil)
 	if err != nil {
 		return err
@@ -131,13 +142,13 @@ func (c *Client) Check(ctx context.Context) error {
 	}
 	served := make([]string, 0, len(versions.Versions))
 	for _, v := range versions.Versions {
-		if v.Version == v1alpha1.Version && covers(v.SpecRelease, reliesOn) {
+		if v.Version == v1alpha1.Version && covers(v.SpecRelease, wanted) {
 			return nil
 		}
 		served = append(served, v.Version+" "+v.SpecRelease)
 	}
 	return fmt.Errorf("%w: it serves [%s], and this client speaks %s %s", ErrUnsupported,
-		strings.Join(served, ", "), v1alpha1.Version, reliesOn)
+		strings.Join(served, ", "), v1alpha1.Version, wanted)
 }
 
 // covers says whether release has every feature of wanted: the same
@@ -184,6 +195,61 @@ func (c *Client) Claim(ctx context.Context, id string) (string, error) {
 		return "", errors.Join(errors.New("the claim's answer holds no token"), err)
 	}
 	return claimed.Token, nil
+}
+
+// StopMode says when a stop takes effect (STOP-5). Its zero value is
+// StopAfterCurrent, which differs from the API's own default.
+type StopMode string
+
+// The modes of a stop.
+const (
+	StopAfterCurrent StopMode = v1alpha1.StopAfterCurrent
+	StopNow          StopMode = v1alpha1.StopNow
+)
+
+// Stop stops the Bot name and answers it as the daemon then holds it.
+// After the current task, a Bot with one is answered as stopping and
+// not yet stopped (STOP-6). A daemon too old to wait for the task is
+// reported as ErrUnsupported and not asked to stop.
+func (c *Client) Stop(ctx context.Context, name string, mode StopMode) (Bot, error) {
+	if mode == "" {
+		mode = StopAfterCurrent
+	}
+	wanted := afterCurrentSince
+	if mode == StopNow {
+		wanted = reliesOn
+	}
+	return c.setStopped(ctx, wanted, name, "stop", url.Values{"mode": {string(mode)}})
+}
+
+// Start starts the Bot name, which also cancels a pending stop
+// (STOP-8), and answers it as the daemon then holds it.
+func (c *Client) Start(ctx context.Context, name string) (Bot, error) {
+	return c.setStopped(ctx, reliesOn, name, "start", nil)
+}
+
+// setStopped posts the verb of STOP-1 to the Bot name.
+func (c *Client) setStopped(ctx context.Context, wanted, name, verb string, query url.Values) (Bot, error) {
+	if err := c.requires(ctx, wanted); err != nil {
+		return Bot{}, err
+	}
+	path := v1alpha1.Prefix + "/objects/" + v1alpha1.KindBot + "/" + url.PathEscape(name) + "/" + verb
+	a, err := send(ctx, http.MethodPost, path, query)
+	if err != nil {
+		return Bot{}, err
+	}
+	if a.status != http.StatusOK {
+		return Bot{}, a.failure(http.MethodPost, path)
+	}
+	var entry v1alpha1.Entry
+	if err := json.Unmarshal(a.body, &entry); err != nil {
+		return Bot{}, fmt.Errorf("read the %s's answer: %w", verb, err)
+	}
+	bot, ok := botOf(entry)
+	if !ok {
+		return Bot{}, fmt.Errorf("the %s's answer holds no Bot", verb)
+	}
+	return bot, nil
 }
 
 // Delete deletes the object kind/name as the controller of the

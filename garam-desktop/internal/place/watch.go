@@ -20,6 +20,10 @@ type Bot struct {
 	Name    string `json:"name"`
 	Role    string `json:"role"`
 	Stopped bool   `json:"stopped"`
+	// Stopping says a stop after the current task is pending.
+	Stopping bool `json:"stopping"`
+	// Activity is the Bot's task in hand and its finished ones.
+	Activity v1alpha1.Activity `json:"activity"`
 }
 
 // View is what a watch holds of the place: the place as it was read
@@ -56,24 +60,56 @@ func (v *View) Bots() []Bot {
 func botsOf(objects map[string]v1alpha1.Entry) []Bot {
 	bots := []Bot{}
 	for _, e := range objects {
-		var object struct {
-			Kind     string `json:"kind"`
-			Metadata struct {
-				Name string `json:"name"`
-			} `json:"metadata"`
-			Spec struct {
-				Persona struct {
-					Role string `json:"role"`
-				} `json:"persona"`
-			} `json:"spec"`
+		if bot, ok := botOf(e); ok {
+			bots = append(bots, bot)
 		}
-		if json.Unmarshal(e.Object, &object) != nil || object.Kind != v1alpha1.KindBot || object.Metadata.Name == "" {
-			continue
-		}
-		bots = append(bots, Bot{Name: object.Metadata.Name, Role: object.Spec.Persona.Role, Stopped: e.Stopped})
 	}
 	sort.Slice(bots, func(i, j int) bool { return bots[i].Name < bots[j].Name })
 	return bots
+}
+
+// botOf reads an entry as a Bot, and says whether it is one.
+func botOf(e v1alpha1.Entry) (Bot, bool) {
+	var object struct {
+		Kind     string `json:"kind"`
+		Metadata struct {
+			Name string `json:"name"`
+		} `json:"metadata"`
+		Spec struct {
+			Persona struct {
+				Role string `json:"role"`
+			} `json:"persona"`
+		} `json:"spec"`
+	}
+	if json.Unmarshal(e.Object, &object) != nil || object.Kind != v1alpha1.KindBot || object.Metadata.Name == "" {
+		return Bot{}, false
+	}
+	return Bot{
+		Name:     object.Metadata.Name,
+		Role:     object.Spec.Persona.Role,
+		Stopped:  e.Stopped,
+		Stopping: e.Stopping,
+		Activity: activityOf(e.Activity),
+	}, true
+}
+
+// activityOf is a copy of a Bot's activity, with an outcome it does not
+// know read as unknown (VER-5) and no finished task as an empty list.
+func activityOf(a *v1alpha1.Activity) v1alpha1.Activity {
+	activity := v1alpha1.Activity{Finished: []v1alpha1.FinishedTask{}}
+	if a == nil {
+		return activity
+	}
+	activity.Current = a.Current
+	for _, task := range a.Finished {
+		switch task.Outcome {
+		case v1alpha1.OutcomeDone, v1alpha1.OutcomeFailed, v1alpha1.OutcomeCancelled:
+		default:
+			task.Outcome = unknown
+		}
+		activity.Finished = append(activity.Finished, task)
+	}
+	return activity
 }
 
 // Bots reads the place's Bots once, after discovery.

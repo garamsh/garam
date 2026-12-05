@@ -38,6 +38,9 @@ func (s *service) Register(ctx context.Context,
 		return Record{}, errorx.Wrap(err, "register with garam")
 	}
 	state.Binding = &Binding{Record: record, Key: key, KeySince: s.cfg.Now()}
+	if state.Claim.Registration != "" {
+		state.Claim.GRN = record.GRN
+	}
 	if err := s.keep(ctx, state); err != nil {
 		return Record{}, err
 	}

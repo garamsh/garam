@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -37,11 +38,24 @@ func (d *daemon) Report(_ context.Context, _ string,
 	return d.reportErr
 }
 
-type registrar struct{ registrations int }
+// registrar holds the claim as identity.Service stores it.
+type registrar struct {
+	registrations int
+	claim         identity.Claim
+}
+
+func (r *registrar) LastClaim() identity.Claim { return r.claim }
+
+func (r *registrar) RecordClaim(_ context.Context,
+	claim identity.Claim) error {
+	r.claim = claim
+	return nil
+}
 
 func (r *registrar) Register(context.Context,
 	identity.RegistrationToken) (identity.Record, error) {
 	r.registrations++
+	r.claim.GRN = "grn:o:iam/instance/1"
 	return identity.Record{GRN: "grn:o:iam/instance/1"}, nil
 }
 
@@ -87,16 +101,78 @@ func TestSweep_RepeatsAReportUntilTheDaemonAnswers(t *testing.T) {
 	assert.True(t, d.reports[1].IsRegistered())
 }
 
-func TestSweep_ReportsAClaimAnEarlierRunLeftFailed(t *testing.T) {
+func TestSweep_ReportsAnEarlierRunsClaimAsItEnded(t *testing.T) {
+	cases := map[string]struct {
+		claim      identity.Claim
+		registered bool
+		message    string
+	}{
+		"registered": {claim: identity.Claim{Registration: "1", GRN: "grn:x"},
+			registered: true, message: "registered as grn:x"},
+		"failed": {claim: identity.Claim{Registration: "1", Failure: "why"},
+			message: "why"},
+		"stopped midway": {claim: identity.Claim{Registration: "1"},
+			message: "stopped before reporting"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			d := &daemon{held: pending("garam")}
+			d.held.State = handover.Claimed
+
+			sweep(t, handover.NewService(handover.Config{
+				Daemon: d, Registrar: &registrar{claim: c.claim}}), 2)
+
+			assert.Zero(t, d.claims)
+			require.Len(t, d.reports, 1)
+			assert.Equal(t, c.registered, d.reports[0].IsRegistered())
+			assert.Contains(t, d.reports[0].Message(), c.message)
+		})
+	}
+}
+
+func TestSweep_LeavesAClaimItDidNotMake(t *testing.T) {
 	d := &daemon{held: pending("garam")}
 	d.held.State = handover.Claimed
 
-	sweep(t, handover.NewService(
-		handover.Config{Daemon: d, Registrar: &registrar{}}), 2)
+	sweep(t, handover.NewService(handover.Config{Daemon: d,
+		Registrar: &registrar{claim: identity.Claim{Registration: "0"}}}), 2)
 
 	assert.Zero(t, d.claims)
-	require.Len(t, d.reports, 1)
-	assert.False(t, d.reports[0].IsRegistered())
+	assert.Empty(t, d.reports)
+}
+
+func TestSweep_LeavesARegistrationAnotherClaimedFirst(t *testing.T) {
+	d := &daemon{held: pending("garam"), claimErr: handover.ErrSettled}
+	r := &registrar{}
+	service := handover.NewService(handover.Config{Daemon: d, Registrar: r})
+	sweep(t, service, 1)
+	d.held.State = handover.Claimed
+
+	sweep(t, service, 1)
+
+	assert.Empty(t, d.reports)
+	assert.Zero(t, r.claim)
+}
+
+func TestRun_BacksOffWhileTheReportFails(t *testing.T) {
+	d := &daemon{held: pending("garam"), reportErr: errors.New("no answer")}
+	var waits []time.Duration
+	stop := errors.New("stop")
+	service := handover.NewService(handover.Config{
+		Daemon: d, Registrar: &registrar{},
+		Sleep: func(_ context.Context, wait time.Duration) error {
+			waits = append(waits, wait)
+			if len(waits) == 7 {
+				return stop
+			}
+			return nil
+		}})
+
+	require.ErrorIs(t, service.Run(context.Background()), stop)
+
+	assert.Equal(t, []time.Duration{time.Second, 2 * time.Second,
+		4 * time.Second, 8 * time.Second, 16 * time.Second,
+		30 * time.Second, 30 * time.Second}, waits)
 }
 
 func TestSweep_LeavesAnotherControllersRegistration(t *testing.T) {

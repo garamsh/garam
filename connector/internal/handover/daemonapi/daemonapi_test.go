@@ -2,6 +2,7 @@ package daemonapi_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -9,12 +10,14 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/connector/internal/handover"
 	"github.com/garamsh/garam/connector/internal/handover/daemonapi"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // serve answers a socket on which every request gets handler.
@@ -43,8 +46,60 @@ func TestList_ReportsAnUnsupportedReleaseApartFromADownDaemon(t *testing.T) {
 
 	_, err := daemonapi.New(socket).List(context.Background())
 	assert.ErrorIs(t, err, handover.ErrUnsupported)
+	// VER-3 names both releases.
+	assert.ErrorContains(t, err, "v1alpha1 1.4.0")
+	assert.ErrorContains(t, err, "v1alpha1 0.1 or later")
 
 	_, err = daemonapi.New(socket + ".gone").List(context.Background())
 	require.Error(t, err)
 	assert.NotErrorIs(t, err, handover.ErrUnsupported)
+}
+
+func TestReport_ReadsTheDaemonsStatus(t *testing.T) {
+	cases := map[string]struct {
+		status     int
+		retryAfter string
+		settled    bool
+		wait       time.Duration
+		kind       errorx.Kind
+	}{
+		"conflict":  {status: 409, settled: true},
+		"gone":      {status: 404, settled: true},
+		"throttled": {status: 429, retryAfter: "7", wait: 7 * time.Second},
+		"unready":   {status: 503, wait: time.Second},
+		"forbidden peer": {status: 403,
+			kind: errorx.KindPermissionDenied},
+		"broken": {status: 500, kind: errorx.KindUnavailable},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			socket := serve(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodGet {
+					_, err := io.WriteString(w, `{"versions":[`+
+						`{"version":"v1alpha1","specRelease":"0.2.0"}]}`)
+					assert.NoError(t, err)
+					return
+				}
+				if c.retryAfter != "" {
+					w.Header().Set("Retry-After", c.retryAfter)
+				}
+				w.WriteHeader(c.status)
+			})
+
+			err := daemonapi.New(socket).Report(context.Background(), "1",
+				handover.Failed("why"))
+
+			require.Error(t, err)
+			assert.Equal(t, c.settled, errors.Is(err, handover.ErrSettled))
+			var asked *handover.RetryAfterError
+			if c.wait == 0 {
+				assert.False(t, errors.As(err, &asked))
+			} else if assert.ErrorAs(t, err, &asked) {
+				assert.Equal(t, c.wait, asked.After)
+			}
+			if c.kind != errorx.KindUnknown {
+				assert.True(t, errorx.IsKind(err, c.kind), err)
+			}
+		})
+	}
 }

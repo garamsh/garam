@@ -36,6 +36,11 @@ type Service interface {
 	// answers, replacing any binding held. On failure the binding
 	// held stays.
 	Register(ctx context.Context, token RegistrationToken) (Record, error)
+	// LastClaim answers the claim stored.
+	LastClaim() Claim
+	// RecordClaim stores claim in place of the one held. A Register
+	// that succeeds sets its GRN in the write that stores the record.
+	RecordClaim(ctx context.Context, claim Claim) error
 	// Token answers the access token to present now.
 	Token(ctx context.Context) (string, error)
 	// Invalidate drops token where it is the one held, so the next
@@ -118,6 +123,19 @@ func (s *service) set(state State) {
 	case old == nil || old.Key != binding.Key:
 		s.tokens = s.newTokens(Signer{Record: binding.Record, Key: binding.Key})
 	}
+}
+
+func (s *service) LastClaim() Claim {
+	state, _ := s.current()
+	return state.Claim
+}
+
+func (s *service) RecordClaim(ctx context.Context, claim Claim) error {
+	s.writing.Lock()
+	defer s.writing.Unlock()
+	state, _ := s.current()
+	state.Claim = claim
+	return s.save(ctx, state)
 }
 
 // save stores state, then holds it.

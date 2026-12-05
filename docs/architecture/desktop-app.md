@@ -54,8 +54,12 @@ elsewhere.
   unsupported, never as a daemon that is down. Its tests run garam-bot's
   client suite against the suite's scripted daemon, and list Bots from
   garam-bot's reference daemon, which they serve in the test's process.
-  It reads, watches, claims and deletes; it has no start, stop or write
-  of an object yet.
+  It reads, watches, claims, deletes, stops and starts; it writes no
+  object. A Bot it answers carries its activity and whether a stop
+  after the current task is pending. A stop waits for the current task
+  unless the caller asks for now. `internal/app/`'s `PlaceService`
+  binds the list, the stop and the start; the page calls the list
+  alone.
 - **The whole account:** `garam-desktop/internal/account/`, built: the
   client of garam's public API through `lib/platform-sdk-go/`, signed
   in by the device grant (ADR-0120) with a session of its own. The
@@ -90,10 +94,12 @@ elsewhere.
 
 ## The releases it requires
 
-- Interface 12 `v1alpha1`, at a `SpecRelease` of the same major and
-  minor as 0.1. The pin is in `garam-desktop/go.mod`, which is
-  authoritative: the tag `api/v0.9.0` of garam-bot, the first to hold
-  interface 12.
+- Interface 12 `v1alpha1`, at a `SpecRelease` of 0.1 or later within
+  major 0. Stopping a Bot after its current task requires 0.2 or
+  later: an earlier daemon ignores the mode and stops at once, so the
+  app reports it as unsupported and sends no stop. A 0.1 daemon is read
+  as holding no activity. The pin is in `garam-desktop/go.mod`, which
+  is authoritative for the `api` tag.
 - The public API of the garam release the app is tagged with. No
   version of the server is read at run time.
 
@@ -151,6 +157,8 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0211](./adr/0211-the-desktop-app-requires-interface-12-0-1-or-later-and-0-2-to-stop-a-bot-after-its-task.md)
+  — the releases of interface 12 the app requires
 - [ADR-0202](./adr/0202-the-desktop-app-is-a-wails-application-in-garam-desktop-with-a-go-core-and-two-clients-that-never-meet.md)
   — the toolkit, the folder, the two paths, what the app must not
   hold, the releases it requires and the Linux packages

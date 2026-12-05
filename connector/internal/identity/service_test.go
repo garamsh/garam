@@ -6,9 +6,12 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"encoding/pem"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -31,6 +34,14 @@ const (
 	throttled fault = iota + 1
 	// lost serves the request and drops the answer.
 	lost
+	// unauthorized answers 401, conflict 409, invalid 400 and down
+	// 503; none serves anything.
+	unauthorized
+	conflict
+	invalid
+	down
+	// badGrant answers an exchange 400 invalid_grant.
+	badGrant
 )
 
 // harness is a connector identity over interface 4's reference server,
@@ -44,7 +55,7 @@ type harness struct {
 
 	mu     sync.Mutex
 	now    time.Time
-	faults map[string]fault
+	faults map[string][]fault
 	sent   map[string]int
 	slept  []time.Duration
 }
@@ -56,19 +67,21 @@ const (
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	h := &harness{t: t, dir: t.TempDir(), now: time.Now(),
-		faults: map[string]fault{}, sent: map[string]int{}}
+	h := &harness{t: t, dir: filepath.Join(t.TempDir(), "state"), now: time.Now(),
+		faults: map[string][]fault{}, sent: map[string]int{}}
 	listening := httptest.NewUnstartedServer(nil)
-	url := "https://" + listening.Listener.Addr().String()
-	h.garam = reference.New(reference.Config{BaseURL: url,
+	base := "https://" + listening.Listener.Addr().String()
+	h.garam = reference.New(reference.Config{BaseURL: base,
 		PageSize: 10, RegistrationLimit: 100, Now: h.clock, Random: rand.Reader})
 	served := h.garam.Handler()
 	listening.Config.Handler = http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
 			h.mu.Lock()
 			h.sent[r.URL.Path]++
-			next := h.faults[r.URL.Path]
-			delete(h.faults, r.URL.Path)
+			var next fault
+			if queued := h.faults[r.URL.Path]; len(queued) > 0 {
+				next, h.faults[r.URL.Path] = queued[0], queued[1:]
+			}
 			h.mu.Unlock()
 			switch next {
 			case throttled:
@@ -77,6 +90,18 @@ func newHarness(t *testing.T) *harness {
 			case lost:
 				served.ServeHTTP(httptest.NewRecorder(), r)
 				panic(http.ErrAbortHandler)
+			case unauthorized:
+				w.WriteHeader(http.StatusUnauthorized)
+			case conflict:
+				w.WriteHeader(http.StatusConflict)
+			case invalid:
+				w.WriteHeader(http.StatusBadRequest)
+			case down:
+				w.WriteHeader(http.StatusServiceUnavailable)
+			case badGrant:
+				w.WriteHeader(http.StatusBadRequest)
+				_, err := w.Write([]byte(`{"error":"invalid_grant"}`))
+				assert.NoError(t, err)
 			default:
 				served.ServeHTTP(w, r)
 			}
@@ -84,7 +109,7 @@ func newHarness(t *testing.T) *harness {
 	listening.StartTLS()
 	t.Cleanup(listening.Close)
 	client, err := clusterconnection.New(clusterconnection.Config{
-		BaseURL: url, Version: "test", Now: h.clock,
+		BaseURL: base, Version: "test", Now: h.clock,
 		RootPEM: pem.EncodeToMemory(&pem.Block{
 			Type: "CERTIFICATE", Bytes: listening.Certificate().Raw}),
 	})
@@ -111,10 +136,11 @@ func (h *harness) advance(d time.Duration) {
 	h.now = h.now.Add(d)
 }
 
-func (h *harness) fail(path string, f fault) {
+// fail queues what happens to the next requests of a path.
+func (h *harness) fail(path string, f ...fault) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.faults[path] = f
+	h.faults[path] = append(h.faults[path], f...)
 }
 
 func (h *harness) count(path string) int {
@@ -130,7 +156,7 @@ func (h *harness) start() identity.Service {
 	if h.store != nil {
 		require.NoError(h.t, h.store.Close())
 	}
-	store, err := file.Open(h.dir)
+	store, err := file.Open(h.dir, slog.Default())
 	require.NoError(h.t, err)
 	h.store = store
 	config := h.config
@@ -298,4 +324,115 @@ func TestMaintain_ResumesAStoredSuccessorAfterARestart(t *testing.T) {
 	assert.NotEqual(t, first, h.keyOf(h.stored()))
 	assert.Equal(t, interrupted.Binding.Successor, h.keyOf(h.stored()))
 	assert.NotContains(t, h.stored(), `"successor"`)
+}
+
+// due answers a registered service whose key is due, with the path its
+// tokens are exchanged at.
+func (h *harness) due() (identity.Service, string) {
+	h.t.Helper()
+	service := h.start()
+	record, err := service.Register(context.Background(), h.mint())
+	require.NoError(h.t, err)
+	exchange, err := url.Parse(record.TokenURL)
+	require.NoError(h.t, err)
+	h.advance(31 * 24 * time.Hour)
+	return service, exchange.Path
+}
+
+// successor answers the stored successor, empty where none.
+func (h *harness) successor() string {
+	h.t.Helper()
+	var read struct {
+		Binding struct {
+			Successor string `json:"successor"`
+		} `json:"binding"`
+	}
+	require.NoError(h.t, json.Unmarshal([]byte(h.stored()), &read))
+	return read.Binding.Successor
+}
+
+func TestMaintain_SendsOnceMoreAfterA401(t *testing.T) {
+	h := newHarness(t)
+	service, _ := h.due()
+	first := h.keyOf(h.stored())
+	h.fail(keys, unauthorized)
+
+	_, err := service.Maintain(context.Background())
+
+	require.NoError(t, err)
+	assert.Equal(t, 2, h.count(keys))
+	assert.NotEqual(t, first, h.keyOf(h.stored()))
+}
+
+func TestMaintain_BacksOffAfterASecond401(t *testing.T) {
+	h := newHarness(t)
+	service, _ := h.due()
+	h.fail(keys, unauthorized, unauthorized)
+
+	wait, err := service.Maintain(context.Background())
+
+	require.ErrorIs(t, err, identity.ErrUnauthorized)
+	assert.Equal(t, time.Second, wait)
+	assert.Equal(t, 2, h.count(keys))
+	assert.NotEmpty(t, h.successor())
+}
+
+// The successor's exchange answers invalid_client, so it is not live.
+func TestMaintain_AbandonsARefusedSuccessorThatIsNotLive(t *testing.T) {
+	for name, f := range map[string]fault{"409": conflict, "400": invalid} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			service, _ := h.due()
+			first := h.keyOf(h.stored())
+			h.fail(keys, f)
+
+			_, err := service.Maintain(context.Background())
+
+			require.Error(t, err)
+			assert.Equal(t, 1, h.count(keys))
+			assert.Empty(t, h.successor())
+			assert.Equal(t, first, h.keyOf(h.stored()))
+		})
+	}
+}
+
+// ROT-5: a refused rotation whose successor cannot be probed is kept,
+// reported and never sent again, across a restart too.
+func TestMaintain_NeverResendsARefusedRotation(t *testing.T) {
+	for name, f := range map[string]fault{"409": conflict, "400": invalid} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			ctx := context.Background()
+			service, exchange := h.due()
+			h.fail(keys, f)
+			// The predecessor's exchange succeeds, the successor's
+			// does not.
+			h.fail(exchange, 0, down)
+			_, err := service.Maintain(ctx)
+			require.Error(t, err)
+			kept := h.successor()
+			require.NotEmpty(t, kept)
+			h.fail(exchange, down)
+
+			_, err = h.start().Maintain(ctx)
+
+			require.ErrorIs(t, err, identity.ErrRefused)
+			assert.Equal(t, kept, h.successor())
+			assert.Equal(t, 1, h.count(keys))
+		})
+	}
+}
+
+func TestMaintain_KeepsTheSuccessorWhenTheExchangeIsRefused(t *testing.T) {
+	h := newHarness(t)
+	service, exchange := h.due()
+	// The predecessor's exchange is refused, which says nothing of the
+	// rotation, so the successor stays even though it is not live yet.
+	h.fail(exchange, badGrant)
+
+	_, err := service.Maintain(context.Background())
+
+	require.ErrorIs(t, err, identity.ErrRefused)
+	assert.NotEmpty(t, h.successor())
+	assert.Zero(t, h.count(keys))
 }

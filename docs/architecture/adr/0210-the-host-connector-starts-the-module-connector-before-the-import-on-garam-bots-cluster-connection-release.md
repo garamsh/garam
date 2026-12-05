@@ -40,9 +40,10 @@ server at `cluster-connection/v1alpha1/`.
    identity held only once garam answers it. The key and record are a
    file only the connector's account reads, not a Secret.
 4. **This supersedes ADR-0196 in part:** decision 6's order for
-   garam#2134, and decision 1's requirement of
-   `lib/cluster-connection` for as long as it is not built. The rest of
-   ADR-0196 stands.
+   garam#2134, and decision 1's requirements of
+   `lib/cluster-connection` for as long as it is not built and of
+   `lib/grn`, which the connector does not require: it keeps the GRN
+   garam answers as text. The rest of ADR-0196 stands.
 
 ## Consequences
 

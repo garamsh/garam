@@ -70,7 +70,7 @@ Beside it:
   garam-bot's `api` module at a released tag and no other garam-bot
   module
   ([ADR-0196](./adr/0196-garams-connectors-are-the-module-connector-tagged-and-released-on-their-own-and-interface-4-is-garams-lib-cluster-connection.md),
-  [ADR-0210](./adr/0210-the-host-connector-starts-the-connector-module-on-garam-bots-cluster-connection-types-ahead-of-the-import.md)).
+  [ADR-0210](./adr/0210-the-host-connector-starts-the-module-connector-before-the-import-on-garam-bots-cluster-connection-release.md)).
 - **`lib/cluster-connection/`**, not built (#2133): interface 4, its
   specification, `openapi.yaml`, suites and reference server, a
   library the platform and the connector require (ADR-0196); until

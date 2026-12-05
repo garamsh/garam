@@ -8,6 +8,10 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
+// errRefusedEarlier reports a refused rotation again on each look.
+var errRefusedEarlier = errorx.Wrap(ErrRefused,
+	"the stored successor's rotation was refused")
+
 func (s *service) Maintain(ctx context.Context) (time.Duration, error) {
 	s.writing.Lock()
 	defer s.writing.Unlock()
@@ -19,8 +23,17 @@ func (s *service) Maintain(ctx context.Context) (time.Duration, error) {
 	// A successor already stored was sent, or may have been, by an
 	// attempt whose answer never settled it.
 	if binding.Successor != nil {
-		if s.probe(ctx, binding) == tookPlace {
+		switch s.probe(ctx, binding) {
+		case tookPlace:
 			return s.promote(ctx, state, binding)
+		case notTaken:
+			if binding.SuccessorRefused {
+				return s.abandon(ctx, state, binding, errRefusedEarlier)
+			}
+		case unsettled:
+			if binding.SuccessorRefused {
+				return s.wait(), errRefusedEarlier
+			}
 		}
 		return s.rotate(ctx, state, binding)
 	}
@@ -43,48 +56,74 @@ func (s *service) Maintain(ctx context.Context) (time.Duration, error) {
 }
 
 // rotate sends the stored rotation once and acts on the answer.
+//
+// The successor is dropped only once its own exchange answers
+// invalid_client: until then it may be the record's one live key.
+// garam's token endpoint (platform/internal/machineapi,
+// writeOAuthError) answers invalid_client to a key it does not take,
+// invalid_request to a request it cannot read, 429, and
+// temporarily_unavailable or server_error otherwise. Only the first of
+// these says anything about the key.
 func (s *service) rotate(ctx context.Context, state State,
 	binding Binding) (time.Duration, error) {
-	err := s.send(ctx, binding)
+	answered, err := s.send(ctx, binding)
 	var throttled *ThrottledError
 	switch {
 	case err == nil:
 		return s.promote(ctx, state, binding)
 	case errors.As(err, &throttled):
 		return throttled.After, errorx.Wrap(err, "rotate the key")
-	case errors.Is(err, ErrRefused):
-		return s.abandon(ctx, state, binding, err)
 	}
+	// A refusal of the exchange for a bearer token is none of the
+	// rotation.
+	refused := answered &&
+		(errors.Is(err, ErrKeyConflict) || errors.Is(err, ErrRefused))
 	// A 409, a lost answer or a refused token may follow a rotation
 	// that took place: only the successor's exchange tells.
 	switch s.probe(ctx, binding) {
 	case tookPlace:
 		return s.promote(ctx, state, binding)
 	case notTaken:
-		if errors.Is(err, ErrKeyConflict) {
+		if refused {
 			return s.abandon(ctx, state, binding, err)
 		}
 	case unsettled:
 	}
+	if refused {
+		// ROT-5: after a refusal the predecessor signs on and the
+		// rotation is not repeated.
+		binding.SuccessorRefused = true
+		state.Binding = &binding
+		if saveErr := s.save(ctx, state); saveErr != nil {
+			return rotationRetry, errors.Join(err, saveErr)
+		}
+	}
+	return s.wait(), errorx.Wrap(err, "rotate the key")
+}
+
+// wait doubles the wait between unsettled attempts.
+func (s *service) wait() time.Duration {
 	s.backoff = min(max(2*s.backoff, firstBackoff), lastBackoff)
-	return s.backoff, errorx.Wrap(err, "rotate the key")
+	return s.backoff
 }
 
 // send sends ROT-1's request, once more under a fresh token after a
-// 401 (AUTH-3).
-func (s *service) send(ctx context.Context, binding Binding) error {
+// 401 (AUTH-3). answered tells an error of the rotation from one of
+// getting its token.
+func (s *service) send(ctx context.Context,
+	binding Binding) (answered bool, err error) {
 	_, held := s.current()
 	rotation := Rotation{Record: binding.Record, Key: binding.Key,
 		Successor: binding.Successor}
 	for attempt := 1; ; attempt++ {
 		bearer, err := held.get(ctx)
 		if err != nil {
-			return err
+			return false, err
 		}
 		rotation.Bearer = bearer
 		err = s.cfg.Garam.Rotate(ctx, rotation)
 		if attempt > 1 || !errors.Is(err, ErrUnauthorized) {
-			return err
+			return true, err
 		}
 		held.invalidate(bearer)
 	}
@@ -119,6 +158,7 @@ func (s *service) probe(ctx context.Context, binding Binding) settled {
 func (s *service) promote(ctx context.Context, state State,
 	binding Binding) (time.Duration, error) {
 	binding.Key, binding.Successor = binding.Successor, nil
+	binding.SuccessorRefused = false
 	binding.KeySince = s.cfg.Now()
 	state.Binding = &binding
 	if err := s.save(ctx, state); err != nil {
@@ -135,7 +175,7 @@ func (s *service) promote(ctx context.Context, state State,
 // answers why.
 func (s *service) abandon(ctx context.Context, state State,
 	binding Binding, why error) (time.Duration, error) {
-	binding.Successor = nil
+	binding.Successor, binding.SuccessorRefused = nil, false
 	state.Binding = &binding
 	if err := s.save(ctx, state); err != nil {
 		return rotationRetry, errors.Join(why, err)

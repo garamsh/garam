@@ -54,7 +54,7 @@ func run(ctx context.Context, log *slog.Logger) (err error) {
 	if err != nil {
 		return err
 	}
-	store, err := file.Open(cfg.StateDir)
+	store, err := file.Open(cfg.StateDir, log)
 	if err != nil {
 		return err
 	}

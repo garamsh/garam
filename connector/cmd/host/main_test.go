@@ -141,6 +141,16 @@ func settled(t *testing.T, app *http.Client, id string) daemon.Registration {
 	return got
 }
 
+// binding answers the identity file's record and key.
+func binding(t *testing.T, file []byte) string {
+	t.Helper()
+	var read struct {
+		Binding json.RawMessage `json:"binding"`
+	}
+	require.NoError(t, json.Unmarshal(file, &read))
+	return string(read.Binding)
+}
+
 func TestHost_RegistersTheTokenTheDaemonHolds(t *testing.T) {
 	garam, url, caFile := startGaram(t)
 	socket, app := startDaemon(t)
@@ -182,5 +192,5 @@ func TestHost_RegistersTheTokenTheDaemonHolds(t *testing.T) {
 	assert.NotEmpty(t, refused.Message)
 	after, err := os.ReadFile(identity)
 	require.NoError(t, err)
-	assert.Equal(t, kept, after)
+	assert.JSONEq(t, binding(t, kept), binding(t, after))
 }

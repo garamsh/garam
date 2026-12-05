@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -119,13 +120,18 @@ func (c *Client) discover(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	releases := make([]string, 0, len(versions.Versions))
 	for _, served := range versions.Versions {
 		if served.Version == v1alpha1.Version && speaks(served.SpecRelease) {
 			c.checked = true
 			return nil
 		}
+		releases = append(releases, served.Version+" "+served.SpecRelease)
 	}
-	return handover.ErrUnsupported
+	// VER-3 names both releases.
+	return errorx.Wrap(handover.ErrUnsupported, fmt.Sprintf(
+		"the daemon serves [%s]; this connector needs %s 0.1 or later "+
+			"within major 0", strings.Join(releases, ", "), v1alpha1.Version))
 }
 
 // speaks reports whether release is major 0 from minor 1, which is

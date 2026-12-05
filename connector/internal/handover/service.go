@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/connector/internal/identity"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 const (
@@ -112,12 +113,16 @@ func (s *service) Sweep(ctx context.Context) error {
 		if _, taken := s.taken[id]; !taken {
 			switch registration.State {
 			case Pending:
-				outcome := s.take(ctx, id)
-				s.taken[id] = &outcome
+				outcome, err := s.take(ctx, id)
+				if err != nil {
+					return err
+				}
+				s.taken[id] = outcome
 			case Claimed:
-				// Claimed by a run of this connector that did not report.
-				outcome := Failed(msgRestarted)
-				s.taken[id] = &outcome
+				// One the store does not name is another process's.
+				if last := s.cfg.Registrar.LastClaim(); last.Registration == id {
+					s.taken[id] = recorded(last)
+				}
 			}
 		}
 		if err := s.report(ctx, id); err != nil {
@@ -133,28 +138,75 @@ func (s *service) Sweep(ctx context.Context) error {
 	return nil
 }
 
-// take claims once and registers, and answers what to report.
-func (s *service) take(ctx context.Context, id string) Outcome {
+// recorded is what an earlier run's claim is reported as.
+func recorded(claim identity.Claim) *Outcome {
+	var outcome Outcome
+	switch {
+	case claim.GRN != "":
+		outcome = registeredAs(claim.GRN)
+	case claim.Failure != "":
+		outcome = Failed(claim.Failure)
+	default:
+		outcome = Failed(msgRestarted)
+	}
+	return &outcome
+}
+
+func registeredAs(grn string) Outcome {
+	return Registered("registered as " + grn)
+}
+
+// take records the claim, claims once and registers, and answers what
+// to report: nil where the registration is not this process's. It
+// errs only before the claim is sent.
+func (s *service) take(ctx context.Context, id string) (*Outcome, error) {
+	claim := identity.Claim{Registration: id}
+	if err := s.cfg.Registrar.RecordClaim(ctx, claim); err != nil {
+		return nil, errorx.Wrap(err, "record a claim")
+	}
 	token, err := s.cfg.Daemon.Claim(ctx, id)
+	if errors.Is(err, ErrSettled) {
+		s.cfg.Log.Warn("another claimed the registration first", "id", id)
+		s.record(ctx, identity.Claim{})
+		return nil, nil
+	}
 	if err != nil {
 		s.cfg.Log.Error("claim a registration", "id", id, "error", err)
-		return Failed(msgNoToken)
+		return s.failed(ctx, claim, msgNoToken), nil
 	}
 	record, err := s.cfg.Registrar.Register(ctx, token)
 	if err == nil {
 		s.cfg.Log.Info("registered with garam", "id", id, "record", record.GRN)
-		return Registered("registered as " + record.GRN)
+		outcome := registeredAs(record.GRN)
+		return &outcome, nil
 	}
 	s.cfg.Log.Error("register with garam", "id", id, "error", err)
+	message := msgFailed
 	switch {
 	case errors.Is(err, identity.ErrRefused):
-		return Failed(msgRefused)
+		message = msgRefused
 	case errors.Is(err, identity.ErrTokenPresented):
-		return Failed(msgSpent)
+		message = msgSpent
 	case errors.Is(err, identity.ErrUnanswered):
-		return Failed(msgNoAnswer)
+		message = msgNoAnswer
 	}
-	return Failed(msgFailed)
+	return s.failed(ctx, claim, message), nil
+}
+
+func (s *service) failed(ctx context.Context, claim identity.Claim,
+	message string) *Outcome {
+	claim.Failure = message
+	s.record(ctx, claim)
+	outcome := Failed(message)
+	return &outcome
+}
+
+// record stores a claim's end. A failure costs a restart its message
+// alone.
+func (s *service) record(ctx context.Context, claim identity.Claim) {
+	if err := s.cfg.Registrar.RecordClaim(ctx, claim); err != nil {
+		s.cfg.Log.Warn("the claim's end was not stored", "error", err)
+	}
 }
 
 // report sends what is owed for id, and keeps it where the daemon did

@@ -9,7 +9,9 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -29,6 +31,7 @@ const (
 type Store struct {
 	dir  string
 	lock *os.File
+	log  *slog.Logger
 }
 
 var _ identity.Store = (*Store)(nil)
@@ -36,6 +39,13 @@ var _ identity.Store = (*Store)(nil)
 type stored struct {
 	Binding   *storedBinding `json:"binding,omitempty"`
 	Presented string         `json:"presented,omitempty"`
+	Claim     storedClaim    `json:"claim,omitzero"`
+}
+
+type storedClaim struct {
+	Registration string `json:"registration"`
+	GRN          string `json:"grn,omitempty"`
+	Failure      string `json:"failure,omitempty"`
 }
 
 type storedBinding struct {
@@ -45,16 +55,24 @@ type storedBinding struct {
 	Key       string    `json:"key"`
 	KeySince  time.Time `json:"keySince"`
 	Successor string    `json:"successor,omitempty"`
+	Refused   bool      `json:"successorRefused,omitempty"`
 }
 
-// Open makes dir where it is missing, closes it to other accounts and
-// locks it, so one process writes it. Close releases it.
-func Open(dir string) (*Store, error) {
+// Open makes dir where it is missing and locks it, so one process
+// writes it. It refuses a directory another account may enter, and
+// leaves its mode alone. Close releases it.
+func Open(dir string, log *slog.Logger) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, wrap(err, "make the state directory")
 	}
-	if err := os.Chmod(dir, 0o700); err != nil {
-		return nil, wrap(err, "close the state directory")
+	info, err := os.Stat(dir)
+	if err != nil {
+		return nil, wrap(err, "stat the state directory")
+	}
+	if mode := info.Mode().Perm(); mode&0o077 != 0 {
+		return nil, errorx.New(errorx.KindFailedPrecondition,
+			fmt.Sprintf("state directory %s is open to other accounts "+
+				"(mode %04o); want 0700", dir, mode))
 	}
 	lock, err := os.OpenFile(filepath.Join(dir, lockName),
 		os.O_RDWR|os.O_CREATE, 0o600)
@@ -66,7 +84,7 @@ func Open(dir string) (*Store, error) {
 		return nil, errors.Join(wrap(err,
 			"another process holds the state directory"), lock.Close())
 	}
-	return &Store{dir: dir, lock: lock}, nil
+	return &Store{dir: dir, lock: lock, log: log}, nil
 }
 
 // Close releases the directory.
@@ -96,12 +114,14 @@ func (s *Store) Load(context.Context) (identity.State, error) {
 		// The decoder's error can quote the file, which holds keys.
 		return identity.State{}, corrupt()
 	}
-	state := identity.State{Presented: read.Presented}
+	state := identity.State{Presented: read.Presented,
+		Claim: identity.Claim(read.Claim)}
 	if b := read.Binding; b != nil {
 		binding := &identity.Binding{
 			Record: identity.Record{
 				GRN: b.GRN, ClientID: b.ClientID, TokenURL: b.TokenURL},
-			KeySince: b.KeySince,
+			KeySince:         b.KeySince,
+			SuccessorRefused: b.Refused,
 		}
 		if binding.Key, err = decodeKey(b.Key); err != nil {
 			return identity.State{}, err
@@ -119,13 +139,16 @@ func (s *Store) Load(context.Context) (identity.State, error) {
 	return state, nil
 }
 
-// Save writes the State beside the file and renames it over.
+// Save writes the State beside the file and renames it over. Once
+// renamed the State is stored: a failure to sync the directory is
+// logged, and a power loss may then bring the earlier file back.
 func (s *Store) Save(_ context.Context, state identity.State) (err error) {
-	out := stored{Presented: state.Presented}
+	out := stored{Presented: state.Presented,
+		Claim: storedClaim(state.Claim)}
 	if b := state.Binding; b != nil {
 		out.Binding = &storedBinding{GRN: b.Record.GRN,
 			ClientID: b.Record.ClientID, TokenURL: b.Record.TokenURL,
-			KeySince: b.KeySince}
+			KeySince: b.KeySince, Refused: b.SuccessorRefused}
 		if out.Binding.Key, err = encodeKey(b.Key); err != nil {
 			return err
 		}
@@ -144,8 +167,9 @@ func (s *Store) Save(_ context.Context, state identity.State) (err error) {
 	if err != nil {
 		return wrap(err, "create the identity file")
 	}
+	renamed := false
 	defer func() {
-		if err != nil {
+		if err != nil && !renamed {
 			err = errors.Join(err, os.Remove(temp.Name()))
 		}
 	}()
@@ -156,7 +180,12 @@ func (s *Store) Save(_ context.Context, state identity.State) (err error) {
 	if err := os.Rename(temp.Name(), filepath.Join(s.dir, stateName)); err != nil {
 		return wrap(err, "replace the identity file")
 	}
-	return syncDir(s.dir)
+	renamed = true
+	if err := syncDir(s.dir); err != nil {
+		s.log.Warn("the identity was saved, but its directory was not "+
+			"synced", "error", err)
+	}
+	return nil
 }
 
 func syncDir(dir string) error {

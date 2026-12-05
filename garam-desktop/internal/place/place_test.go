@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -83,6 +84,11 @@ func addBot(t *testing.T, daemon *reference.Server, name, role string) {
 	require.NoError(t, daemon.AddFile(data))
 }
 
+// idle is a started Bot with no task.
+func idle(name, role string) place.Bot {
+	return place.Bot{Name: name, Role: role, Activity: v1alpha1.Activity{Finished: []v1alpha1.FinishedTask{}}}
+}
+
 // The first scaffold's test: the place's Bots, listed from the
 // reference daemon.
 func TestBotsListsThePlacesBotsFromTheReferenceDaemon(t *testing.T) {
@@ -97,11 +103,11 @@ func TestBotsListsThePlacesBotsFromTheReferenceDaemon(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, []place.Bot{
-		{Name: "arlo", Role: "Designer"},
-		{Name: "bea", Role: "Writer"},
-		{Name: "kai", Role: "Engineer"},
-		{Name: "mira", Role: "Game Lead"},
-		{Name: "zed", Role: "Reviewer"},
+		idle("arlo", "Designer"),
+		idle("bea", "Writer"),
+		idle("kai", "Engineer"),
+		idle("mira", "Game Lead"),
+		idle("zed", "Reviewer"),
 	}, bots, "the list is sorted by name, whatever order the daemon answers in")
 }
 
@@ -157,5 +163,124 @@ func TestWatchHoldsTheBotsTheDaemonHolds(t *testing.T) {
 	view := place.New(nil).Watch(t.Context())
 
 	require.Eventually(t, func() bool { return len(view.Bots()) == 1 }, 10*time.Second, 5*time.Millisecond)
-	assert.Equal(t, []place.Bot{{Name: "mira", Role: "Game Lead"}}, view.Bots())
+	assert.Equal(t, []place.Bot{idle("mira", "Game Lead")}, view.Bots())
+}
+
+func TestWatchFollowsABotsTaskUntilItFinishes(t *testing.T) {
+	daemon := serve(t)
+	addBot(t, daemon, "mira", "Game Lead")
+	view := place.New(nil).Watch(t.Context())
+	require.Eventually(t, func() bool { return len(view.Bots()) == 1 }, 10*time.Second, 5*time.Millisecond)
+
+	require.NoError(t, daemon.StartTask("mira", "review the level"))
+
+	require.Eventually(t, func() bool { return view.Bots()[0].Activity.Current != nil }, 10*time.Second, 5*time.Millisecond)
+	assert.Equal(t, "review the level", view.Bots()[0].Activity.Current.Summary)
+
+	require.NoError(t, daemon.EndTask("mira", "abandoned", nil, 0))
+
+	require.Eventually(t, func() bool { return len(view.Bots()[0].Activity.Finished) == 1 }, 10*time.Second, 5*time.Millisecond)
+	activity := view.Bots()[0].Activity
+	assert.Nil(t, activity.Current)
+	assert.Equal(t, "review the level", activity.Finished[0].Summary)
+	assert.Equal(t, "unknown", activity.Finished[0].Outcome, "VER-5: an outcome the client does not know")
+}
+
+func TestStop_OfABusyBot(t *testing.T) {
+	tests := []struct {
+		name     string
+		mode     place.StopMode
+		stopped  bool
+		stopping bool
+	}{
+		{name: "no mode waits for the task", mode: "", stopping: true},
+		{name: "after-current waits for the task", mode: place.StopAfterCurrent, stopping: true},
+		{name: "now stops at once", mode: place.StopNow, stopped: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			daemon := serve(t)
+			addBot(t, daemon, "mira", "Game Lead")
+			require.NoError(t, daemon.StartTask("mira", "review the level"))
+
+			bot, err := place.New(nil).Stop(t.Context(), "mira", tt.mode)
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.stopped, bot.Stopped)
+			assert.Equal(t, tt.stopping, bot.Stopping)
+			assert.Equal(t, tt.stopping, bot.Activity.Current != nil, "a task runs on only while the stop is pending")
+		})
+	}
+}
+
+func TestStart_CancelsAPendingStopAndStartsAStoppedBot(t *testing.T) {
+	daemon := serve(t)
+	addBot(t, daemon, "mira", "Game Lead")
+	require.NoError(t, daemon.StartTask("mira", "review the level"))
+	client := place.New(nil)
+
+	_, err := client.Stop(t.Context(), "mira", place.StopAfterCurrent)
+	require.NoError(t, err)
+	bot, err := client.Start(t.Context(), "mira")
+
+	require.NoError(t, err)
+	assert.False(t, bot.Stopping)
+	assert.False(t, bot.Stopped)
+
+	_, err = client.Stop(t.Context(), "mira", place.StopNow)
+	require.NoError(t, err)
+	bot, err = client.Start(t.Context(), "mira")
+
+	require.NoError(t, err)
+	assert.False(t, bot.Stopped)
+}
+
+func TestStop_NamesTheDaemonsRefusal(t *testing.T) {
+	daemon := serve(t)
+	addBot(t, daemon, "mira", "Game Lead")
+	tests := []struct {
+		name string
+		bot  string
+		mode place.StopMode
+		want string
+	}{
+		{name: "no such Bot", bot: "nobody", mode: place.StopNow, want: "404"},
+		{name: "unknown mode", bot: "mira", mode: "later", want: "400"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := place.New(nil).Stop(t.Context(), tt.bot, tt.mode)
+
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tt.want)
+		})
+	}
+}
+
+// A 0.1.0 daemon ignores the mode and would stop at once (STOP-5).
+func TestStop_AfterCurrentAsksNothingOfADaemonTooOldToWait(t *testing.T) {
+	dir, err := os.MkdirTemp("", "place-")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	socket := filepath.Join(dir, "api.sock")
+	listener, err := v1alpha1.Listen(socket, -1)
+	require.NoError(t, err)
+	var posted atomic.Bool
+	old := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			posted.Store(true)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"versions":[{"version":"v1alpha1","specRelease":"0.1.0"}]}`))
+	})
+	server := &http.Server{Handler: old}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+	t.Setenv(v1alpha1.SocketEnv, socket)
+
+	_, err = place.New(nil).Stop(t.Context(), "mira", place.StopAfterCurrent)
+
+	require.ErrorIs(t, err, place.ErrUnsupported)
+	assert.Contains(t, err.Error(), "v1alpha1 0.2.0")
+	assert.False(t, posted.Load())
 }

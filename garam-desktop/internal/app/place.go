@@ -24,3 +24,13 @@ func NewPlaceService(client *place.Client) *PlaceService {
 func (s *PlaceService) Bots(ctx context.Context) ([]place.Bot, error) {
 	return s.client.Bots(ctx)
 }
+
+// Stop stops the Bot name: after its current task, unless mode is now.
+func (s *PlaceService) Stop(ctx context.Context, name string, mode place.StopMode) (place.Bot, error) {
+	return s.client.Stop(ctx, name, mode)
+}
+
+// Start starts the Bot name, cancelling a pending stop.
+func (s *PlaceService) Start(ctx context.Context, name string) (place.Bot, error) {
+	return s.client.Start(ctx, name)
+}

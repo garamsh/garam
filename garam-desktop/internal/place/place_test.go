@@ -136,7 +136,7 @@ func TestBotsNamesBothReleasesWhereTheDaemonServesNoneItSpeaks(t *testing.T) {
 
 	require.ErrorIs(t, err, place.ErrUnsupported)
 	assert.Contains(t, err.Error(), "v1alpha1 0.0.4", "VER-3 names the release the daemon serves")
-	assert.Contains(t, err.Error(), "v1alpha1 "+v1alpha1.SpecRelease, "VER-3 names the release the client speaks")
+	assert.Contains(t, err.Error(), "v1alpha1 0.1.0", "VER-3 names the release the client speaks")
 }
 
 func TestBotsOfADaemonThatIsNotThereIsUnreachableNotUnsupported(t *testing.T) {

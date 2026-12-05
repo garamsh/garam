@@ -79,6 +79,10 @@ type Object struct {
 	// FromFile is an object only its file changes.
 	FromFile bool
 	Revision string
+	// Stamp is the same for as long as the object is not written or
+	// made again, whatever becomes of its status. It is empty where
+	// the connector did not write the object.
+	Stamp string
 	// Marker is nil where the object carries no valid garam marker.
 	Marker *Marker
 }

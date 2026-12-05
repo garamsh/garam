@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/garamsh/garam/connector/internal/bottoken"
 	"github.com/garamsh/garam/connector/internal/bottoken/daemonapi"
+	handover "github.com/garamsh/garam/connector/internal/handover/daemonapi"
 )
 
 // startDaemon serves interface 12's reference daemon on a socket.
@@ -42,7 +44,8 @@ func startDaemon(t *testing.T) (*daemonreference.Server, string) {
 	return daemon, socket
 }
 
-func declare(t *testing.T, socket, name string) {
+// bot is a Bot garam owns, as a file writes it.
+func bot(t *testing.T, name, role string) []byte {
 	t.Helper()
 	body, err := json.Marshal(map[string]any{
 		"apiVersion": "bot.garam.sh/v1alpha1", "kind": "Bot",
@@ -50,9 +53,16 @@ func declare(t *testing.T, socket, name string) {
 			"labels": map[string]any{
 				"bot.garam.sh/managed-by": "garam"}},
 		"spec": map[string]any{
-			"persona": map[string]any{"role": "dev"},
+			"persona": map[string]any{"role": role},
 			"agent":   map[string]any{"harness": "claude-code"}}})
 	require.NoError(t, err)
+	return body
+}
+
+// declare writes a Bot as another writer would.
+func declare(t *testing.T, socket, name string) {
+	t.Helper()
+	body := bot(t, name, "dev")
 	client := &http.Client{Transport: &http.Transport{
 		DialContext: func(ctx context.Context,
 			_, _ string) (net.Conn, error) {
@@ -72,22 +82,30 @@ func TestTheDaemonHoldsTheBinding(t *testing.T) {
 	_, socket := startDaemon(t)
 	daemon := daemonapi.New(socket)
 	ctx := context.Background()
-	want := bottoken.Binding{BotTokenURL: "https://127.0.0.1:8445",
-		Trust: "pem"}
+	ensure := func(url, trust string) bottoken.Binding {
+		t.Helper()
+		require.NoError(t, bottoken.NewBinder(daemon, url, trust,
+			slog.Default()).Ensure(ctx))
+		got, ok, err := daemon.Binding(ctx, bottoken.BindingName)
+		require.NoError(t, err)
+		require.True(t, ok)
+		assert.Equal(t, url, got.BotTokenURL)
+		assert.Equal(t, trust, got.Trust)
+		return got
+	}
 
-	require.NoError(t, bottoken.NewBinder(daemon, want).Ensure(ctx))
-	require.NoError(t, bottoken.NewBinder(daemon, want).Ensure(ctx))
-	got, ok, err := daemon.Binding(ctx, bottoken.BindingName)
-	require.NoError(t, err)
-	assert.True(t, ok)
-	assert.Equal(t, want, got)
+	first := ensure("https://127.0.0.1:8445", "pem")
+	assert.Equal(t, first, ensure("https://127.0.0.1:8445", "pem"),
+		"not written again")
 
-	// A restarted server has another trust, which replaces the held.
-	want.Trust = "another"
-	require.NoError(t, bottoken.NewBinder(daemon, want).Ensure(ctx))
-	got, _, err = daemon.Binding(ctx, bottoken.BindingName)
-	require.NoError(t, err)
-	assert.Equal(t, want, got)
+	// What another set on the binding stays when the trust changes.
+	first.ToolBrokerURL = "https://127.0.0.1:8446"
+	require.NoError(t, daemon.PutBinding(ctx, bottoken.BindingName, first))
+	got := ensure("https://127.0.0.1:8445", "another")
+	assert.Equal(t, "https://127.0.0.1:8446", got.ToolBrokerURL)
+
+	assert.ErrorIs(t, daemon.PutBinding(ctx, bottoken.BindingName, first),
+		bottoken.ErrBindingChanged)
 }
 
 // The daemon's own credential and objects are read as interface 12
@@ -96,9 +114,12 @@ func TestThePlaceIsReadFromTheDaemon(t *testing.T) {
 	reference, socket := startDaemon(t)
 	daemon := daemonapi.New(socket)
 	ctx := context.Background()
-	require.NoError(t, bottoken.NewBinder(daemon, bottoken.Binding{
-		BotTokenURL: "https://127.0.0.1:8445", Trust: "pem"}).Ensure(ctx))
-	declare(t, socket, "mira")
+	require.NoError(t, bottoken.NewBinder(daemon,
+		"https://127.0.0.1:8445", "pem", slog.Default()).Ensure(ctx))
+	objects := handover.New(socket)
+	stamp, err := objects.Put(ctx, "Bot", "mira", "", bot(t, "mira", "dev"))
+	require.NoError(t, err)
+	require.NotEmpty(t, stamp)
 	credential, err := reference.Credential(bottoken.Audience, time.Hour)
 	require.NoError(t, err)
 
@@ -121,13 +142,28 @@ func TestThePlaceIsReadFromTheDaemon(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, ok)
 
-	for name, want := range map[string]bool{
-		"mira": true, "nobody": false} {
-		runs, err := daemon.Runs(ctx, claims.Subject, "default", name)
+	runs := func(namespace, name, of string) bool {
+		t.Helper()
+		got, err := daemon.Runs(ctx, claims.Subject, namespace, name, of)
 		require.NoError(t, err)
-		assert.Equal(t, want, runs, name)
+		return got
 	}
-	runs, err := daemon.Runs(ctx, claims.Subject, "other", "mira")
+	assert.True(t, runs("default", "mira", stamp))
+	assert.False(t, runs("default", "nobody", stamp))
+	assert.False(t, runs("other", "mira", stamp))
+
+	// Made again under the same name with the same spec.
+	listed, err := objects.Objects(ctx)
 	require.NoError(t, err)
-	assert.False(t, runs)
+	require.Len(t, listed, 1)
+	require.NoError(t, objects.Delete(ctx, "garam", "Bot", "mira", ""))
+	declare(t, socket, "mira")
+	assert.False(t, runs("default", "mira", stamp))
+
+	// Nor is it the one written before where the connector made it.
+	require.NoError(t, objects.Delete(ctx, "garam", "Bot", "mira", ""))
+	again, err := objects.Put(ctx, "Bot", "mira", "", bot(t, "mira", "dev"))
+	require.NoError(t, err)
+	assert.False(t, runs("default", "mira", stamp))
+	assert.True(t, runs("default", "mira", again))
 }

@@ -12,8 +12,15 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// timeout bounds a request's header, and the drain at the end.
-const timeout = 10 * time.Second
+const (
+	// timeout bounds reading a request, and the drain at the end.
+	timeout = 10 * time.Second
+	// answerTimeout bounds a request's answer, which waits for the
+	// daemon and for garam.
+	answerTimeout = time.Minute
+	// idleTimeout ends a connection with no request on it.
+	idleTimeout = time.Minute
+)
 
 // Serve serves handler on listener under certificates until ctx ends,
 // and answers ctx's error where it ended with nothing else wrong.
@@ -24,6 +31,9 @@ func Serve(ctx context.Context, listener net.Listener, handler http.Handler,
 		TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13,
 			GetCertificate: certificates.get},
 		ReadHeaderTimeout: timeout,
+		ReadTimeout:       timeout,
+		WriteTimeout:      answerTimeout,
+		IdleTimeout:       idleTimeout,
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 	}
 	served := make(chan error, 1)

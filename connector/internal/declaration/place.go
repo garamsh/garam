@@ -9,8 +9,10 @@ type Place interface {
 	Namespace(ctx context.Context) (string, error)
 	Objects(ctx context.Context) ([]Object, error)
 	// Put creates kind/name where revision is empty, and otherwise
-	// replaces that revision of it.
-	Put(ctx context.Context, kind, name, revision string, object []byte) error
+	// replaces that revision of it. It answers the Stamp of what was
+	// written.
+	Put(ctx context.Context, kind, name, revision string,
+		object []byte) (string, error)
 	// Delete deletes that revision of owner's kind/name. An object
 	// already gone is deleted.
 	Delete(ctx context.Context, owner, kind, name, revision string) error

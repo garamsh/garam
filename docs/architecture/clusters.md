@@ -170,11 +170,11 @@ instance, first met here.
   daemon**, in `connector/internal/declaration`. It long-polls interface
   4's declarations and writes each as the daemon's object, owned by
   `garam` under interface 12's marker; a tombstone deletes the object.
-  It keeps no cursor, so a restart reads the full set again, and an
-  object that set no longer names is held back as orphaned, not
-  deleted, until garam sends its tombstone. Before it writes objects it
-  keeps the daemon's `garam` controller binding, without which the
-  daemon admits none of them.
+  It keeps no cursor, so a restart reads the full set again and writes
+  each declared Bot again, and an object that set no longer names is
+  held back as orphaned, not deleted, until garam sends its tombstone.
+  Before it writes objects it keeps the daemon's `garam` controller
+  binding, without which the daemon admits none of them.
 - **A new registration as the same record reads the full set again. As
   another record, the connector forgets the old one's declarations and
   leaves its objects in the daemon**, logging one warning for each
@@ -186,9 +186,10 @@ instance, first met here.
   ([ADR-0213](./adr/0213-the-host-connector-serves-bot-tokens-on-one-loopback-address-under-a-root-it-makes-per-start-for-the-audience-garam-connector.md)):
   garam-bot's interface 6 over TLS 1.3 on a loopback address, under a
   root made at each start, which the `garam` binding carries. For a Bot
-  it applied that `garam` owns and that is not stopped, it exchanges the
-  client's proof and its own token for the bot's DPoP-bound token
-  (ADR-0189, ADR-0191) and keeps neither. At garam-bot
+  it applied that `garam` owns, that is not stopped and that was not
+  written or made again since, it exchanges the client's proof and its
+  own token for the bot's DPoP-bound token (ADR-0189, ADR-0191) and
+  keeps neither. At garam-bot
   `a94ae92bd324421254cc5000705d02dc2f64cced` the daemon's host child
   does not yet ask it for one.
 

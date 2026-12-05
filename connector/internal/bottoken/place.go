@@ -17,8 +17,10 @@ type Place interface {
 	// where the place does not run it.
 	Holder(ctx context.Context, instance string) (Holder, bool, error)
 	// Runs reports whether the place gives instance a Bot of that name
-	// in namespace that garam owns and that is not stopped.
-	Runs(ctx context.Context, instance, namespace, name string) (bool, error)
+	// in namespace that garam owns, that is not stopped and that is
+	// still of that stamp.
+	Runs(ctx context.Context,
+		instance, namespace, name, stamp string) (bool, error)
 }
 
 // Holder is whom a place credential was issued to (CRED-1).

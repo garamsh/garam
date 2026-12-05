@@ -92,9 +92,8 @@ func run(ctx context.Context, log *slog.Logger) (err error) {
 	place := bottokendaemon.New(cfg.DaemonSocket)
 	declarations := declaration.NewService(declaration.Config{
 		Feed: garam, Identity: held, Place: daemon, Log: log,
-		Binder: bottoken.NewBinder(place, bottoken.Binding{
-			BotTokenURL: "https://" + cfg.Listen.String(),
-			Trust:       certificates.Trust()})})
+		Binder: bottoken.NewBinder(place, "https://"+cfg.Listen.String(),
+			certificates.Trust(), log)})
 	reports := report.NewService(report.Config{
 		Daemon: daemon, Garam: garam, Identity: held,
 		Declarations: declared{declarations}, Version: version, Log: log})

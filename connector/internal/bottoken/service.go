@@ -87,13 +87,19 @@ func named(holder Holder, bots []string) (string, error) {
 func (s *service) exchange(ctx context.Context, held verified,
 	name string, proofs []string) (Token, error) {
 	namespace := held.Namespace
-	runs, err := s.cfg.Place.Runs(ctx, held.instance, namespace, name)
+	id, stamp, applied := s.cfg.Bots.Applied(namespace, name)
+	record, _, registered := s.cfg.Identity.Registration()
+	if !applied || !registered {
+		return Token{}, ErrUnknownBot
+	}
+	// BOT-1: the Bot the place holds now is the one that was applied,
+	// not one another writer put in its place.
+	runs, err := s.cfg.Place.Runs(ctx, held.instance, namespace, name,
+		stamp)
 	if err != nil {
 		return Token{}, errorx.Wrap(ErrUnavailable, err.Error())
 	}
-	id, applied := s.cfg.Bots.Applied(namespace, name)
-	record, _, registered := s.cfg.Identity.Registration()
-	if !runs || !applied || !registered {
+	if !runs {
 		return Token{}, ErrUnknownBot
 	}
 	subject, err := BotGRN(record.GRN, id)
@@ -109,22 +115,23 @@ func (s *service) exchange(ctx context.Context, held verified,
 	if len(proofs) != 1 {
 		return Token{}, &ProofError{Code: CodeInvalidProof}
 	}
+	// LIMIT-1: only a request that asks garam takes from the limit, so
+	// the connector's own token is held first.
+	actor, err := s.cfg.Identity.Token(ctx)
+	if err != nil {
+		return Token{}, errorx.Wrap(ErrUnavailable, err.Error())
+	}
 	if err := s.limits.take(namespace + "/" + name); err != nil {
 		return Token{}, err
 	}
 	return s.send(ctx, Exchange{TokenURL: record.TokenURL,
-		Subject: subject, Proof: proofs[0]})
+		Actor: actor, Subject: subject, Proof: proofs[0]})
 }
 
 // send makes the exchange, once more with a fresh token of the
 // connector's own where garam refuses the first with 401 (BOT-2).
 func (s *service) send(ctx context.Context, exchange Exchange) (Token, error) {
 	for attempt := 1; ; attempt++ {
-		actor, err := s.cfg.Identity.Token(ctx)
-		if err != nil {
-			return Token{}, errorx.Wrap(ErrUnavailable, err.Error())
-		}
-		exchange.Actor = actor
 		token, nonce, err := s.cfg.Garam.Exchange(ctx, exchange)
 		if nonce != "" {
 			s.mu.Lock()
@@ -142,10 +149,13 @@ func (s *service) send(ctx context.Context, exchange Exchange) (Token, error) {
 		case !errors.Is(err, ErrActorRefused):
 			return token, err
 		}
-		s.cfg.Identity.Invalidate(actor)
+		s.cfg.Identity.Invalidate(exchange.Actor)
 		if attempt == 2 {
 			return Token{}, errorx.Wrap(ErrUnavailable,
 				"garam refused the connector's token twice")
+		}
+		if exchange.Actor, err = s.cfg.Identity.Token(ctx); err != nil {
+			return Token{}, errorx.Wrap(ErrUnavailable, err.Error())
 		}
 	}
 }

@@ -30,7 +30,9 @@ side.
 2. **The connector is its own certificate authority.** Each start makes
    a root held in memory and a leaf under it, replaced while running.
    The binding's `trust` is that root, so a restart writes the binding
-   again and a replaced leaf changes nothing a client holds.
+   again and a replaced leaf changes nothing a client holds. The write
+   keeps the binding's other members and holds the revision read. A
+   binding of the daemon's configuration is left as it is and logged.
 3. **A place credential names the audience `garam-connector`**, the
    cluster connector's default. Beyond that it is verified as interface
    12 CRED-4 says, against the daemon's keys, and as interface 6 CRED-2
@@ -39,10 +41,23 @@ side.
    child, so every request names its bot in `Garam-Bot`, and a bot is
    one the place's namespace holds, owned by `garam`, not stopped, that
    the connector applied under its current registration.
+5. **A Bot is the one applied while its generation and write annotation
+   are those of the connector's own write.** The connector puts a random
+   value in the annotation `connector.garam.sh/write` at each write, and
+   writes every declared Bot once after a start. Interface 12's
+   `revision` moves with a Bot's status, and its entry carries no uid.
+6. **A credential is spent by its issuer, `jti` and bot.** One with no
+   `jti` is refused: the same credential has more than one spelling.
 
 ## Consequences
 
 - No certificate or key of this server is written to disk.
+- A Bot made again by a writer that copies the annotation, at the same
+  generation, passes for the one applied.
+- A restart of the connector writes each declared Bot again, and until
+  then none obtains a token.
+- A request not yet verified costs two reads of the daemon, whose keys
+  its signature is checked against.
 - Until the daemon writes the binding again after a restart of the
   connector, a client holds a root that no longer verifies the server.
 - No bot obtains a token this way until garam-bot's daemon gives its

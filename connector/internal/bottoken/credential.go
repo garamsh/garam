@@ -2,7 +2,6 @@ package bottoken
 
 import (
 	"context"
-	"crypto/sha256"
 	"sync"
 	"time"
 
@@ -35,18 +34,18 @@ type credentials struct {
 	spent map[use]time.Time
 }
 
-// use is a credential spent for one bot (CRED-3).
+// use is a credential spent for one bot (CRED-3). It is named by its
+// verified claims: one signed credential has many encodings that verify.
 type use struct {
-	digest [sha256.Size]byte
-	bot    string
+	issuer, id, bot string
 }
 
 // verified is a credential that verified.
 type verified struct {
 	Holder
-	instance string
-	digest   [sha256.Size]byte
-	expiry   time.Time
+	instance   string
+	issuer, id string
+	expiry     time.Time
 }
 
 func newCredentials(place Place, now func() time.Time) *credentials {
@@ -90,6 +89,8 @@ func (c *credentials) verify(ctx context.Context,
 	case claims.IssuedAt.Time().Before(c.startedAt):
 		return verified{}, errorx.Wrap(ErrCredential,
 			"it was issued before this server started")
+	case claims.ID == "":
+		return verified{}, errorx.Wrap(ErrCredential, "no jti")
 	}
 	holder, current, err := c.place.Holder(ctx, claims.Subject)
 	switch {
@@ -100,7 +101,7 @@ func (c *credentials) verify(ctx context.Context,
 			"the place does not run its instance")
 	}
 	return verified{Holder: holder, instance: claims.Subject,
-		digest: sha256.Sum256([]byte(raw)),
+		issuer: claims.Issuer, id: claims.ID,
 		expiry: claims.Expiry.Time()}, nil
 }
 
@@ -108,7 +109,7 @@ func (c *credentials) verify(ctx context.Context,
 // token. The answer settles the reservation: spent where obtained.
 func (c *credentials) take(held verified,
 	bot string) (func(obtained bool), error) {
-	key := use{digest: held.digest, bot: bot}
+	key := use{issuer: held.issuer, id: held.id, bot: bot}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	now := c.now()

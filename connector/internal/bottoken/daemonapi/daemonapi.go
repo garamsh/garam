@@ -17,6 +17,7 @@ import (
 	"github.com/go-jose/go-jose/v4"
 
 	"github.com/garamsh/garam/connector/internal/bottoken"
+	handover "github.com/garamsh/garam/connector/internal/handover/daemonapi"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -77,10 +78,10 @@ func (c *Client) Holder(ctx context.Context,
 }
 
 // Runs reports whether garam owns a Bot of that name that is not
-// stopped. A place has one namespace and one host, which holds every
+// stopped and is still of stamp. A place has one namespace and one host, which holds every
 // Bot of it (interface 12 CRED-4).
 func (c *Client) Runs(ctx context.Context,
-	_, namespace, name string) (bool, error) {
+	_, namespace, name, stamp string) (bool, error) {
 	place, err := c.place(ctx)
 	if err != nil {
 		return false, err
@@ -94,7 +95,9 @@ func (c *Client) Runs(ctx context.Context,
 	if err != nil {
 		return false, errorx.Wrap(err, "read a Bot")
 	}
-	return found && entry.Owner == bottoken.BindingName && !entry.Stopped, nil
+	return found && entry.Owner == bottoken.BindingName && !entry.Stopped &&
+		stamp != "" &&
+		handover.Stamp(entry.Object) == stamp, nil
 }
 
 // Binding answers the controller binding of that name.
@@ -106,23 +109,38 @@ func (c *Client) Binding(ctx context.Context,
 		return bottoken.Binding{}, false, errorx.Wrap(err, "read a binding")
 	}
 	return bottoken.Binding{BotTokenURL: held.BotTokenURL,
-		Trust: held.Trust}, found, nil
+		Trust: held.Trust, MessageSourceURL: held.MessageSourceURL,
+		MessageJWKS: held.MessageJWKS, ToolBrokerURL: held.ToolBrokerURL,
+		Revision: held.Revision,
+		FromFile: held.Origin == v1alpha1.OriginFile}, found, nil
 }
 
-// PutBinding creates or replaces the binding.
+// PutBinding creates the binding, or replaces the revision it names
+// (BIND-2, OBJ-7).
 func (c *Client) PutBinding(ctx context.Context, name string,
 	binding bottoken.Binding) error {
 	body, err := json.Marshal(v1alpha1.Binding{Name: name,
-		BotTokenURL: binding.BotTokenURL, Trust: binding.Trust})
+		BotTokenURL: binding.BotTokenURL, Trust: binding.Trust,
+		MessageSourceURL: binding.MessageSourceURL,
+		MessageJWKS:      binding.MessageJWKS,
+		ToolBrokerURL:    binding.ToolBrokerURL})
 	if err != nil {
 		return errorx.Wrap(err, "encode a binding", errorx.KindInternal)
 	}
-	status, _, err := c.send(ctx, http.MethodPut,
-		"/bindings/"+url.PathEscape(name), body)
-	if err != nil {
-		return err
+	precondition := http.Header{"If-None-Match": {"*"}}
+	if binding.Revision != "" {
+		precondition = http.Header{"If-Match": {`"` + binding.Revision + `"`}}
 	}
-	if status != http.StatusOK && status != http.StatusCreated {
+	status, _, err := c.send(ctx, http.MethodPut,
+		"/bindings/"+url.PathEscape(name), body, precondition)
+	switch {
+	case err != nil:
+		return err
+	case status == http.StatusPreconditionFailed:
+		return bottoken.ErrBindingChanged
+	case status == http.StatusForbidden:
+		return bottoken.ErrBindingReadOnly
+	case status != http.StatusOK && status != http.StatusCreated:
 		return answered(status)
 	}
 	return nil
@@ -143,7 +161,7 @@ func (c *Client) place(ctx context.Context) (v1alpha1.Place, error) {
 // get reads path into answer, and answers false on 404.
 func (c *Client) get(ctx context.Context, path string,
 	answer any) (bool, error) {
-	status, body, err := c.send(ctx, http.MethodGet, path, nil)
+	status, body, err := c.send(ctx, http.MethodGet, path, nil, nil)
 	switch {
 	case err != nil:
 		return false, err
@@ -160,13 +178,16 @@ func (c *Client) get(ctx context.Context, path string,
 }
 
 func (c *Client) send(ctx context.Context, method, path string,
-	body []byte) (int, []byte, error) {
+	body []byte, header http.Header) (int, []byte, error) {
 	// The host is fixed; the socket is what is dialled (T-6).
 	request, err := http.NewRequestWithContext(ctx, method,
 		"http://localhost"+v1alpha1.Prefix+path, bytes.NewReader(body))
 	if err != nil {
 		return 0, nil, errorx.Wrap(err, "build a request",
 			errorx.KindInternal)
+	}
+	for name, values := range header {
+		request.Header[name] = values
 	}
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")

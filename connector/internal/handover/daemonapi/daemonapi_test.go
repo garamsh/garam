@@ -133,7 +133,7 @@ func TestPut_ReadsARefusalByItsCode(t *testing.T) {
 			})
 			client := daemonapi.New(socket)
 
-			err := client.Put(context.Background(), "Bot", "a", "",
+			_, err := client.Put(context.Background(), "Bot", "a", "",
 				[]byte(`{}`))
 			assert.ErrorIs(t, err, c.want)
 			err = client.Delete(context.Background(), "garam", "Bot", "a",

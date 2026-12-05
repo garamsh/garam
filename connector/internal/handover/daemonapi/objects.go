@@ -44,7 +44,7 @@ func (c *Client) Objects(ctx context.Context) ([]declaration.Object, error) {
 		object := declaration.Object{Kind: read.GetKind(),
 			Name: read.GetName(), Owner: entry.Owner,
 			FromFile: entry.Origin == v1alpha1.OriginFile,
-			Revision: entry.Revision}
+			Revision: entry.Revision, Stamp: Stamp(entry.Object)}
 		// An object whose marker does not parse is nobody's of garam's.
 		if management, err := declared.ManagementOf(&read); err == nil {
 			if from, ok := management.Garam(); ok {
@@ -58,20 +58,26 @@ func (c *Client) Objects(ctx context.Context) ([]declaration.Object, error) {
 }
 
 // Put creates kind/name where revision is empty, and otherwise
-// replaces that revision (OBJ-7).
+// replaces that revision (OBJ-7), and answers the Stamp of what was
+// written.
 func (c *Client) Put(ctx context.Context, kind, name, revision string,
-	object []byte) error {
+	object []byte) (string, error) {
 	header := map[string]string{"If-None-Match": "*"}
 	if revision != "" {
 		header = ifMatch(revision)
 	}
 	if err := c.discover(ctx); err != nil {
-		return err
+		return "", err
 	}
-	err := c.send(ctx, request{method: http.MethodPut,
-		path: objectPath(kind, name), body: json.RawMessage(object),
-		header: header}, nil)
-	return written(err)
+	body, err := stamped(object)
+	if err != nil {
+		return "", err
+	}
+	var entry v1alpha1.Entry
+	err = c.send(ctx, request{method: http.MethodPut,
+		path: objectPath(kind, name), body: body,
+		header: header}, &entry)
+	return Stamp(entry.Object), written(err)
 }
 
 // Delete deletes owner's kind/name, at revision where it is set

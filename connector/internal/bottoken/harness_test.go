@@ -136,6 +136,8 @@ type place struct {
 	holders map[string]bottoken.Holder
 	// owners maps namespace/name to the Bot's owner.
 	owners map[string]string
+	// replaced names the Bots made again since they were applied.
+	replaced map[string]bool
 	// assigned maps a host instance to the names assigned to it.
 	assigned map[string]map[string]bool
 }
@@ -145,7 +147,8 @@ func newPlace(t *testing.T) *place {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 	return &place{key: key, holders: map[string]bottoken.Holder{},
-		owners: map[string]string{}, assigned: map[string]map[string]bool{}}
+		owners: map[string]string{}, replaced: map[string]bool{},
+		assigned: map[string]map[string]bool{}}
 }
 
 func (p *place) Keys(context.Context) (string, jose.JSONWebKeySet, error) {
@@ -162,23 +165,32 @@ func (p *place) Holder(_ context.Context,
 }
 
 func (p *place) Runs(_ context.Context,
-	instance, namespace, name string) (bool, error) {
+	instance, namespace, name, stamp string) (bool, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	assigned, host := p.assigned[instance]
 	if host && !assigned[name] {
 		return false, nil
 	}
-	return p.owners[namespace+"/"+name] == "garam", nil
+	key := namespace + "/" + name
+	return p.owners[key] == "garam" && !p.replaced[key] &&
+		stamp == "s-"+key, nil
 }
 
 // Applied answers as the connector's declarations do: it applied every
 // Bot that garam owns.
-func (p *place) Applied(namespace, name string) (string, bool) {
+func (p *place) Applied(namespace, name string) (string, string, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	key := namespace + "/" + name
-	return "d-" + namespace + "-" + name, p.owners[key] == "garam"
+	return "d-" + namespace + "-" + name, "s-" + key,
+		p.owners[key] == "garam"
+}
+
+func (p *place) replace(namespace, name string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.replaced[namespace+"/"+name] = true
 }
 
 func (p *place) bot(namespace, name, owner string) {
@@ -244,12 +256,19 @@ type connector struct {
 	mu          sync.Mutex
 	generation  int
 	invalidated []string
+	err         error
+}
+
+func (c *connector) fail(err error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.err = err
 }
 
 func (c *connector) Token(context.Context) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return "actor-" + strconv.Itoa(c.generation), nil
+	return "actor-" + strconv.Itoa(c.generation), c.err
 }
 
 func (c *connector) Invalidate(token string) {

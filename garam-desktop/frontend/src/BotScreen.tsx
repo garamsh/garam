@@ -3,8 +3,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@garam/design/ui/dropdown-menu";
 import { ChevronLeftIcon, EllipsisIcon } from "lucide-react";
@@ -15,6 +13,7 @@ import { PauseDialog } from "./PauseDialog";
 import type { Bot, Core, FinishedTask } from "./place";
 import { RestartDialog } from "./RestartDialog";
 import { age, clock, stateOf, WORDS } from "./state";
+import { TaskSummary } from "./TaskSummary";
 import type { Undoable } from "./Toast";
 
 const OUTCOMES: Record<FinishedTask["outcome"], string> = {
@@ -25,7 +24,8 @@ const OUTCOMES: Record<FinishedTask["outcome"], string> = {
 };
 
 // One Bot of this PC: what it does now, what it did in the last 24
-// hours, and its actions, which live in the menu alone.
+// hours, and its actions: Resume on a paused one's card, the rest in
+// the menu.
 export function BotScreen({
   name,
   bot,
@@ -71,7 +71,7 @@ export function BotScreen({
             {[bot?.role, "on this PC"].filter(Boolean).join(" · ")}
           </p>
         </div>
-        {bot && (
+        {bot && !bot.stopped && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="icon" aria-label="Actions">
@@ -79,27 +79,17 @@ export function BotScreen({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-              {bot.stopped ? (
-                <DropdownMenuItem onSelect={start}>Resume</DropdownMenuItem>
-              ) : (
-                <>
-                  {bot.stopping && (
-                    <DropdownMenuItem onSelect={start}>
-                      Don’t pause
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem onSelect={() => setAsking("restart")}>
-                    Restart…
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setAsking("pause")}>
-                    Pause…
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel className="font-normal">
-                    Pausing and restarting ask first.
-                  </DropdownMenuLabel>
-                </>
+              {bot.stopping && (
+                <DropdownMenuItem onSelect={start}>
+                  Don’t pause
+                </DropdownMenuItem>
               )}
+              <DropdownMenuItem onSelect={() => setAsking("pause")}>
+                Pause…
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setAsking("restart")}>
+                Restart…
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -111,7 +101,7 @@ export function BotScreen({
       )}
       {bot ? (
         <>
-          <Now bot={bot} now={now} />
+          <Now bot={bot} now={now} resume={start} />
           <Today bot={bot} openLink={core.openLink} />
           {asking === "pause" && (
             <PauseDialog
@@ -143,7 +133,15 @@ export function BotScreen({
   );
 }
 
-function Now({ bot, now }: { bot: Bot; now: number }) {
+function Now({
+  bot,
+  now,
+  resume,
+}: {
+  bot: Bot;
+  now: number;
+  resume: () => void;
+}) {
   const state = stateOf(bot);
   const { current } = bot.activity;
   return (
@@ -165,6 +163,11 @@ function Now({ bot, now }: { bot: Bot; now: number }) {
         <p className="text-xs text-muted-foreground">
           Current task: {current.summary}
         </p>
+      )}
+      {bot.stopped && (
+        <Button size="sm" className="mt-1 self-start" onClick={resume}>
+          Resume
+        </Button>
       )}
     </section>
   );
@@ -198,20 +201,11 @@ function Today({
               time={task.finishedAt}
             >
               <span className="min-w-0 flex-1">
-                {task.summary}
-                {task.links?.map((link) => (
-                  <a
-                    key={link.url}
-                    href={link.url}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      openLink(link.url);
-                    }}
-                    className="ml-2 font-semibold underline-offset-4 hover:underline"
-                  >
-                    {link.title || link.url}
-                  </a>
-                ))}
+                <TaskSummary
+                  summary={task.summary}
+                  links={task.links}
+                  openLink={openLink}
+                />
               </span>
               <span
                 className={`text-xs ${task.outcome === "failed" ? "text-danger" : "text-muted-foreground"}`}
@@ -241,7 +235,7 @@ function Entry({
     <li className="flex items-baseline gap-3 px-4 py-3 text-sm">
       <time
         dateTime={time}
-        className="w-11 shrink-0 font-mono text-[12.5px] text-muted-foreground"
+        className="w-11 shrink-0 text-[12.5px] text-muted-foreground tabular-nums"
       >
         {clock(time)}
       </time>

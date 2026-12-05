@@ -92,7 +92,7 @@ export function stateOf({
     return {
       kind: "pausing",
       sentence: current
-        ? `after it finishes ${current.summary}`
+        ? `after the current task (${current.summary})`
         : "after its current task",
       since: current?.startedAt,
     };

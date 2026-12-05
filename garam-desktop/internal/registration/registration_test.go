@@ -289,6 +289,30 @@ func TestProgressOfARegistrationTheDaemonDroppedSaysSo(t *testing.T) {
 	assert.ErrorIs(t, err, place.ErrNoRegistration)
 }
 
+func TestConnectedHoldsOnlyWhileTheDaemonKeepsTheRegistration(t *testing.T) {
+	daemon(t, nil)
+	c := connector(t, &api{orgs: []string{"acme"}, role: "owner"})
+	connected := func() bool {
+		t.Helper()
+		got, err := c.Connected(t.Context())
+		require.NoError(t, err)
+		return got
+	}
+	assert.False(t, connected(), "nothing posted")
+
+	got, err := c.Connect(t.Context(), "acme", "desk")
+	require.NoError(t, err)
+	assert.False(t, connected(), "pending")
+	_, err = place.New(nil).Claim(t.Context(), got.Registration.ID)
+	require.NoError(t, err)
+	report(t, got.Registration.ID, v1alpha1.Report{State: v1alpha1.RegistrationRegistered, Message: "registered"})
+	assert.True(t, connected())
+
+	// A restarted daemon holds no registration.
+	daemon(t, nil)
+	assert.False(t, connected())
+}
+
 func TestOrgs(t *testing.T) {
 	for _, c := range []struct {
 		name string

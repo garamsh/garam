@@ -79,6 +79,33 @@ func (c *Client) Registration(ctx context.Context, id string) (Registration, err
 	return Registration{}, a.failure(http.MethodGet, path)
 }
 
+// Registered says whether the daemon holds a registration for
+// controller that reached Registered. The daemon keeps registrations in
+// memory, so false does not say the PC was never connected (REG-6).
+func (c *Client) Registered(ctx context.Context, controller string) (bool, error) {
+	if err := c.Check(ctx); err != nil {
+		return false, err
+	}
+	path := v1alpha1.Prefix + "/registrations"
+	a, err := send(ctx, http.MethodGet, path, nil)
+	if err != nil {
+		return false, err
+	}
+	if a.status != http.StatusOK {
+		return false, a.failure(http.MethodGet, path)
+	}
+	var held v1alpha1.List[v1alpha1.Registration]
+	if err := json.Unmarshal(a.body, &held); err != nil {
+		return false, fmt.Errorf("read the registrations: %w", err)
+	}
+	for _, r := range held.Items {
+		if r.Controller == controller && r.State == v1alpha1.RegistrationRegistered {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func registrationOf(a answer) (Registration, error) {
 	var r v1alpha1.Registration
 	if err := json.Unmarshal(a.body, &r); err != nil {

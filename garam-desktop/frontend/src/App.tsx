@@ -2,6 +2,7 @@ import { Button } from "@garam/design/ui/button";
 import { Skeleton } from "@garam/design/ui/skeleton";
 import { useCallback, useEffect, useState } from "react";
 
+import type { Person } from "./account";
 import { AccountMenu } from "./AccountMenu";
 import { BotScreen } from "./BotScreen";
 import { ConnectDialog } from "./ConnectDialog";
@@ -44,6 +45,11 @@ export function App({ core }: { core: Core }) {
   const [connecting, setConnecting] = useState(false);
   const [accountFailure, setAccountFailure] = useState<string>();
   const connection = useConnection(core);
+  // Who is signed in, absent where the core could not read it.
+  const [person, setPerson] = useState<Person>();
+  // Whether the daemon holds this PC's finished registration, absent
+  // until the core answers.
+  const [connected, setConnected] = useState<boolean>();
 
   useEffect(() => {
     let current = true;
@@ -84,6 +90,36 @@ export function App({ core }: { core: Core }) {
       setAccountFailure(`Couldn’t read your sign-in: ${message(error)}`);
     });
   }, [core]);
+  useEffect(() => {
+    if (!signedIn) return;
+    let current = true;
+    core.me().then(
+      (answer) => current && setPerson(answer),
+      (error: unknown) =>
+        current &&
+        setAccountFailure(`Couldn’t read who is signed in: ${message(error)}`),
+    );
+    return () => {
+      current = false;
+      setPerson(undefined);
+    };
+  }, [core, signedIn]);
+
+  // Asked with each read that finds no bot, where the button would be.
+  const emptyAt =
+    state.read && !state.read.bots.length ? state.read.at : undefined;
+  useEffect(() => {
+    if (emptyAt === undefined) return;
+    let current = true;
+    core.connected().then(
+      (answer) => current && setConnected(answer),
+      // Unanswered, the button stays, with its warning.
+      () => current && setConnected(false),
+    );
+    return () => {
+      current = false;
+    };
+  }, [core, emptyAt]);
   const signedInNow = () => {
     setSigningIn(false);
     setSignedIn(true);
@@ -136,6 +172,7 @@ export function App({ core }: { core: Core }) {
         (signedIn || !onSignIn) && (
           <AccountMenu
             signedIn={signedIn}
+            person={person}
             signIn={() => setSigningIn(true)}
             signOut={signOut}
           />
@@ -168,6 +205,7 @@ export function App({ core }: { core: Core }) {
           paused={paused}
           signedIn={signedIn}
           connection={connection}
+          connected={connected}
           connect={() => setConnecting(true)}
         />
       )}
@@ -192,6 +230,7 @@ function Content({
   paused,
   signedIn,
   connection: { at },
+  connected,
   connect,
 }: {
   state: State;
@@ -202,6 +241,7 @@ function Content({
   paused: (done: Undoable) => void;
   signedIn?: boolean;
   connection: PcConnection;
+  connected?: boolean;
   connect: () => void;
 }) {
   if (blocked) {
@@ -234,15 +274,19 @@ function Content({
       ? "checking…"
       : "checked just now";
   const registered =
-    at.step === "held" && at.registration.state === "Registered";
+    connected || (at.step === "held" && at.registration.state === "Registered");
   const empty = registered
-    ? { detail: "Put a bot on it from garam" }
+    ? { detail: "This PC is connected. Put a bot on it from garam." }
     : {
         detail: "Connect this PC to garam, then put a bot on it from garam",
-        action: signedIn && (
-          <Button className="self-start" onClick={connect}>
-            Connect this PC
-          </Button>
+        action: signedIn && connected === false && (
+          <div className="flex flex-col items-start gap-2">
+            <Button onClick={connect}>Connect this PC</Button>
+            <p className="text-xs text-muted-foreground">
+              Already connected this PC? Don’t connect it again; put a bot on it
+              from garam.
+            </p>
+          </div>
         ),
       };
   return (

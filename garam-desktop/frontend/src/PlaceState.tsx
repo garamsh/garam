@@ -1,6 +1,7 @@
 import { Button } from "@garam/design/ui/button";
 import { type ReactNode, useState } from "react";
 
+import { Disclosure } from "./Disclosure";
 import type { Core, DaemonStart } from "./place";
 
 const START = "sudo systemctl start garam-bot-daemon.service";
@@ -36,7 +37,7 @@ export function ServiceDown({ core, detail, retry }: Again & { core: Core }) {
   return (
     <Screen
       title="Bots on this PC aren’t running"
-      body="The garam bot service on this PC stopped. Your bots elsewhere are not affected, and no work is lost: tasks wait until the service is back."
+      body="The garam bot service on this PC stopped. Your bots elsewhere are not affected, and no work is lost: messages wait until the service is back."
     >
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={ask} disabled={starting}>
@@ -108,13 +109,13 @@ export function Unsupported({
     <Screen
       title={
         daemonOlder
-          ? "Update the bot service to see this PC"
+          ? "Update the garam bot service to see this PC"
           : "Update garam to see this PC"
       }
       body={
         daemonOlder
-          ? "The bot service on this PC is too old for this app to read. Your bots keep working meanwhile."
-          : "The bot service on this PC was updated, and this app is too old to read it. Your bots keep working meanwhile."
+          ? "The garam bot service on this PC is too old for this app to read. Your bots keep working meanwhile."
+          : "The garam bot service on this PC was updated, and this app is too old to read it. Your bots keep working meanwhile."
       }
     >
       <p className="text-sm">
@@ -158,27 +159,6 @@ function CheckAgain({ retry, busy, detail }: Again) {
       </Button>
       <Disclosure label="Details">{detail}</Disclosure>
     </div>
-  );
-}
-
-// A button that shows and hides the core's own words.
-function Disclosure({ label, children }: { label: string; children: string }) {
-  const [shown, setShown] = useState(false);
-  return (
-    <>
-      <Button
-        variant="ghost"
-        aria-expanded={shown}
-        onClick={() => setShown(!shown)}
-      >
-        {label}
-      </Button>
-      {shown && (
-        <p className="w-full font-mono text-xs break-all text-muted-foreground">
-          {children}
-        </p>
-      )}
-    </>
   );
 }
 

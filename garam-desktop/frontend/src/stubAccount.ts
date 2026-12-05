@@ -7,17 +7,23 @@ export const stubAccount: Pick<
   | "startSignIn"
   | "finishSignIn"
   | "signOut"
+  | "me"
+  | "web"
   | "orgs"
   | "defaultName"
   | "connect"
+  | "connected"
   | "progress"
 > = {
   signedIn: async () => true,
   startSignIn: async () => ({ url: "", userCode: "", expiresIn: 600 }),
   finishSignIn: async () => {},
   signOut: async () => {},
+  me: async () => ({ name: "sam", orgs: [] }),
+  web: async () => "https://garam.example",
   orgs: async () => ({ state: "allowed", orgs: [] }),
   defaultName: async () => "",
   connect: () => new Promise(() => {}),
+  connected: async () => false,
   progress: () => new Promise(() => {}),
 };

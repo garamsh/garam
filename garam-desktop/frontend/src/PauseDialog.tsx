@@ -57,12 +57,6 @@ export function PauseDialog({
       confirm={confirm}
       close={close}
     >
-      {tooOld && (
-        <p role="alert" className="text-sm text-danger">
-          The bot service on this PC is too old to pause after a task, so
-          nothing was paused. You can pause now instead.
-        </p>
-      )}
       <fieldset disabled={working} className="flex flex-col gap-2">
         <legend className="sr-only">When to pause</legend>
         <Choice
@@ -72,6 +66,12 @@ export function PauseDialog({
           disabled={tooOld}
           choose={() => setMode("after-current")}
         />
+        {tooOld && (
+          <p role="alert" className="px-3 text-xs text-muted-foreground">
+            Nothing was paused: the garam bot service on this PC is too old to
+            pause after a task. You can pause now instead.
+          </p>
+        )}
         <Choice
           label="Now"
           detail="Stops mid-task. Work not yet saved or posted is lost."

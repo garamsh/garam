@@ -70,6 +70,12 @@ func (s *RegistrationService) Connect(ctx context.Context, org, name string) (re
 	return s.connector.Connect(ctx, org, name)
 }
 
+// Connected says whether the daemon knows this PC to be connected.
+// False does not say it never was.
+func (s *RegistrationService) Connected(ctx context.Context) (bool, error) {
+	return s.connector.Connected(ctx)
+}
+
 // Progress reads how far the registration id has come.
 func (s *RegistrationService) Progress(ctx context.Context, id string) (place.Registration, error) {
 	return s.connector.Progress(ctx, id)

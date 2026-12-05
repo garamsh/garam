@@ -121,7 +121,7 @@ test("does not call a bot fine that is neither working nor ready", async () => {
   expect(rows("On this PC")).toEqual([
     "aStarting · Not taking messages yet",
     "bNot ready · since 14:02",
-    "cPausing · after it finishes PR #4126 min",
+    "cPausing · after the current task (PR #412)6 min",
   ]);
 });
 
@@ -143,6 +143,62 @@ test("says how to get a first bot where the place holds none", async () => {
   ).toBeDefined();
   expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
   expect(screen.queryByRole("list")).toBeNull();
+});
+
+test("offers no connect where the daemon knows this PC is connected", async () => {
+  render(
+    <App core={{ ...coreOf(async () => []), connected: async () => true }} />,
+  );
+
+  expect(
+    await screen.findByText(
+      "This PC is connected. Put a bot on it from garam.",
+    ),
+  ).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Connect this PC" })).toBeNull();
+});
+
+test.each([
+  ["does not know", async () => false],
+  [
+    "cannot say",
+    async () => {
+      throw new Error("the daemon does not answer");
+    },
+  ],
+])(
+  "warns against a second connect where the daemon %s",
+  async (_, connected) => {
+    render(<App core={{ ...coreOf(async () => []), connected }} />);
+
+    expect(
+      await screen.findByRole("button", { name: "Connect this PC" }),
+    ).toBeDefined();
+    expect(
+      screen.getByText(
+        "Already connected this PC? Don’t connect it again; put a bot on it from garam.",
+      ),
+    ).toBeDefined();
+  },
+);
+
+test("says who is signed in and where, in the account menu", async () => {
+  const me = async () => ({
+    name: "sam",
+    orgs: [
+      { id: "o1", name: "Acme" },
+      { id: "o2", name: "Globex" },
+    ],
+  });
+  render(<App core={{ ...coreOf(async () => []), me }} />);
+
+  fireEvent.keyDown(await screen.findByRole("button", { name: "Account" }), {
+    key: "Enter",
+  });
+
+  expect((await screen.findByRole("menu")).textContent).toBe(
+    "samAcme, GlobexSign out",
+  );
 });
 
 test("shows a busy placeholder until the core answers", () => {
@@ -169,7 +225,7 @@ test("shows the core's error and reads again on request", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
-  expect(await screen.findByText("Your bot is fine")).toBeDefined();
+  expect(await screen.findByText("helper is fine")).toBeDefined();
   expect(screen.queryByRole("alert")).toBeNull();
 });
 

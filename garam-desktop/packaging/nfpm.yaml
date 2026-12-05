@@ -1,0 +1,36 @@
+# The .deb and .rpm of garam-desktop, built by `make -C garam-desktop
+# package`, which sets VERSION and lays the files named here under
+# packaging/out/. The daemon's and the connector's packages ADR-0202
+# decides these depend on are not built (garam-bot#1231, garam#2134), so
+# no dependency names them yet.
+name: garam-desktop
+arch: amd64
+platform: linux
+version: ${VERSION}
+section: utils
+maintainer: garam
+vendor: garam
+description: The garam desktop app
+homepage: https://garam.sh
+license: LicenseRef-Proprietary
+contents:
+  - src: packaging/out/garam-desktop
+    dst: /usr/bin/garam-desktop
+    file_info:
+      mode: 0755
+  - src: packaging/garam-desktop.desktop
+    dst: /usr/share/applications/garam-desktop.desktop
+  - src: packaging/out/garam-desktop.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/garam-desktop.svg
+# The libraries the default build links: GTK 4, WebKitGTK 6.0, libsoup 3.
+overrides:
+  deb:
+    depends:
+      - libgtk-4-1
+      - libwebkitgtk-6.0-4
+      - libsoup-3.0-0
+  rpm:
+    depends:
+      - gtk4
+      - webkitgtk6.0
+      - libsoup3

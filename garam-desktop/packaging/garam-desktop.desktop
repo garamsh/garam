@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=garam
+Comment=The garam desktop app
+Exec=garam-desktop
+Icon=garam-desktop
+Terminal=false
+Categories=Utility;

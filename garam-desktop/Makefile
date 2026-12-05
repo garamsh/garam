@@ -6,7 +6,13 @@
 
 include ../tooling/make/go.mk
 
-.PHONY: ci system-deps format lint test build
+# `make -C garam-desktop package VERSION=<semver>` builds the .deb, the
+# .rpm and the AppImage into packaging/out/dist/ (ADR-0202 §8). It is no
+# part of `ci`: the desktop-package job of .github/workflows/ci.yml runs
+# it. Nothing uploads what it builds: distribution waits for the owner's
+# decision.
+
+.PHONY: ci system-deps format lint test build package package-deps
 
 ci: system-deps format lint test build
 
@@ -40,3 +46,75 @@ test:
 build:
 	@$(MAKE) --no-print-directory -C frontend build
 	$(go-build)
+
+VERSION ?= 0.0.0-dev
+OUT := packaging/out
+DIST := $(OUT)/dist
+APPIMAGE := $(DIST)/garam-desktop-x86_64.AppImage
+
+# No bot proposes a bump of nfpm, linuxdeploy, the AppImage runtime or
+# the Fedora image and no scheduled review is named, so they are the
+# PM's to move. The digests of the two downloads are the ones GitHub
+# lists for the release's asset. The wails3 command is the version
+# go.mod pins.
+# Where CI installs the .rpm: the runner is not an rpm-based system.
+FEDORA_IMAGE := fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e
+NFPM := go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
+LINUXDEPLOY_URL := https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage
+LINUXDEPLOY_SHA256 := c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d
+RUNTIME_URL := https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+RUNTIME_SHA256 := 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+# What AppImageUpdate reads to find a newer release (ADR-0202 §8).
+UPDATE_INFORMATION := gh-releases-zsync|garamsh|garam|latest|garam-desktop-x86_64.AppImage.zsync
+
+# What packaging needs beyond the build: rpm reads the .rpm back, and
+# linuxdeploy's GTK plugin reads the pixbuf loaders and GLib schemas.
+PACKAGE_PACKAGES := rpm file librsvg2-dev libglib2.0-bin
+
+package-deps: system-deps
+	@if test -n "$$CI"; then \
+		sudo apt-get install -y -qq $(PACKAGE_PACKAGES) && echo 'package-deps: installed $(PACKAGE_PACKAGES)'; \
+	else \
+		echo 'package-deps: needs $(PACKAGE_PACKAGES), not checked outside CI'; \
+	fi
+
+# fetch <url> <sha256> <file>
+fetch = curl -fsSL -o '$(3)' '$(1)' && echo '$(2)  $(3)' | sha256sum -c - && chmod +x '$(3)'
+
+# The binary is built as Wails' own Linux build does it: the
+# `production` tag leaves out the development server and tools.
+package: package-deps
+	rm -rf $(OUT)
+	mkdir -p $(DIST) $(OUT)/appimage
+	@$(MAKE) --no-print-directory -C frontend install build
+	go build -tags production -trimpath -buildvcs=false -ldflags='-w -s' -o $(OUT)/garam-desktop ./cmd/garam-desktop
+	cp ../site-web/src/app/icon.svg $(OUT)/garam-desktop.svg
+	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager deb --target '$(DIST)/garam-desktop_$(VERSION)_amd64.deb'
+	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager rpm --target '$(DIST)/garam-desktop-$(VERSION).x86_64.rpm'
+	$(call fetch,$(LINUXDEPLOY_URL),$(LINUXDEPLOY_SHA256),$(OUT)/appimage/linuxdeploy-x86_64.AppImage)
+	$(call fetch,$(RUNTIME_URL),$(RUNTIME_SHA256),$(OUT)/appimage/runtime-x86_64)
+	LDAI_RUNTIME_FILE='$(CURDIR)/$(OUT)/appimage/runtime-x86_64' LDAI_UPDATE_INFORMATION='$(UPDATE_INFORMATION)' \
+		go run github.com/wailsapp/wails/v3/cmd/wails3@$$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3) \
+		generate appimage -binary $(OUT)/garam-desktop -icon $(OUT)/garam-desktop.svg \
+		-desktopfile packaging/garam-desktop.desktop -outputdir $(DIST) -builddir $(OUT)/appimage
+	cp $(OUT)/appimage/garam-desktop-x86_64.AppImage.zsync $(DIST)/
+	@# Each artifact is read back: its metadata, and the files it holds.
+	dpkg-deb --info '$(DIST)/garam-desktop_$(VERSION)_amd64.deb'
+	dpkg-deb --contents '$(DIST)/garam-desktop_$(VERSION)_amd64.deb'
+	rpm -qp --info --requires --list '$(DIST)/garam-desktop-$(VERSION).x86_64.rpm'
+	test "$$($(APPIMAGE) --appimage-updateinformation)" = '$(UPDATE_INFORMATION)'
+	cd $(OUT)/appimage && ../dist/garam-desktop-x86_64.AppImage --appimage-extract >/dev/null && \
+		test -x squashfs-root/usr/bin/garam-desktop && \
+		find squashfs-root -name WebKitNetworkProcess | grep .
+	@# Each is installed, and ldd then names no library as missing.
+	@if test -n "$$CI"; then \
+		sudo apt-get install -y -qq './$(DIST)/garam-desktop_$(VERSION)_amd64.deb' && \
+		libs="$$(ldd /usr/bin/garam-desktop)" && ! echo "$$libs" | grep 'not found' && \
+		echo 'package: the .deb installs'; \
+	fi
+	@if test -n "$$CI"; then \
+		docker run --rm -v '$(CURDIR)/$(DIST):/dist:ro' $(FEDORA_IMAGE) sh -ec \
+			'dnf install -y -q /dist/garam-desktop-$(VERSION).x86_64.rpm; libs="$$(ldd /usr/bin/garam-desktop)"; ! echo "$$libs" | grep "not found"' && \
+		echo 'package: the .rpm installs on $(FEDORA_IMAGE)'; \
+	fi
+	@echo 'package: $(VERSION)' && ls -l $(DIST)

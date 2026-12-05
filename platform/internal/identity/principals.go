@@ -37,6 +37,8 @@ type PrincipalsConfig struct {
 	Issuer string
 	// Admitter holds the installation's record and the jtis spent.
 	Admitter Admitter
+	// AppKeys holds the registered apps' keys; nil serves none.
+	AppKeys AppKeys
 	// Now supplies the time the per-source bound counts in; zero takes
 	// time.Now. The assertion's own time is read from the database.
 	Now func() time.Time
@@ -54,6 +56,7 @@ type Principals struct {
 	keys      KeySource
 	issuer    string
 	admitter  Admitter
+	appKeys   AppKeys
 	perSource map[Route]*operator.Limiter
 }
 
@@ -70,6 +73,7 @@ func NewPrincipals(cfg PrincipalsConfig) *Principals {
 		keys:      cfg.Keys,
 		issuer:    cfg.Issuer,
 		admitter:  cfg.Admitter,
+		appKeys:   cfg.AppKeys,
 		perSource: map[Route]*operator.Limiter{RouteExchange: limiter(), RouteIntrospect: limiter()},
 	}
 }
@@ -109,6 +113,9 @@ func (p *Principals) AuthenticateIntrospector(ctx context.Context, source, clien
 func (p *Principals) authenticate(ctx context.Context, route Route, source, clientID, assertion string,
 	admit func(Principal, operator.VerifiedAssertion) error,
 ) (Principal, error) {
+	if p.keys == nil {
+		return Principal{}, ErrPrincipalsOff
+	}
 	if err := p.perSource[route].Check(source); err != nil {
 		return Principal{}, err
 	}

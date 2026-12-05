@@ -231,6 +231,66 @@ func (e AppVisibility) Valid() bool {
 	}
 }
 
+// Defines values for AppChangeInstances.
+const (
+	ChangeInstancesMany AppChangeInstances = "many"
+	ChangeInstancesNone AppChangeInstances = "none"
+	ChangeInstancesOne  AppChangeInstances = "one"
+)
+
+// Valid indicates whether the value is a known member of the AppChangeInstances enum.
+func (e AppChangeInstances) Valid() bool {
+	switch e {
+	case ChangeInstancesMany:
+		return true
+	case ChangeInstancesNone:
+		return true
+	case ChangeInstancesOne:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppChangeVisibility.
+const (
+	ChangeToPrivate AppChangeVisibility = "private"
+	ChangeToPublic  AppChangeVisibility = "public"
+)
+
+// Valid indicates whether the value is a known member of the AppChangeVisibility enum.
+func (e AppChangeVisibility) Valid() bool {
+	switch e {
+	case ChangeToPrivate:
+		return true
+	case ChangeToPublic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppRegistrationInstances.
+const (
+	RegisterInstancesMany AppRegistrationInstances = "many"
+	RegisterInstancesNone AppRegistrationInstances = "none"
+	RegisterInstancesOne  AppRegistrationInstances = "one"
+)
+
+// Valid indicates whether the value is a known member of the AppRegistrationInstances enum.
+func (e AppRegistrationInstances) Valid() bool {
+	switch e {
+	case RegisterInstancesMany:
+		return true
+	case RegisterInstancesNone:
+		return true
+	case RegisterInstancesOne:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AuditRecordKind.
 const (
 	Denial         AuditRecordKind = "denial"
@@ -1376,12 +1436,18 @@ type App struct {
 	Instances AppInstances `json:"instances"`
 	Name      string       `json:"name"`
 
+	// RejectionReason Why the last review was rejected. Answered to the owning organization alone.
+	RejectionReason *string `json:"rejectionReason,omitempty"`
+
 	// RequestedActions The single action ids an installation is granted, each written as a permit on the installation.
 	RequestedActions []string `json:"requestedActions"`
 
 	// RequestsBotHosting Whether it asks to host bots, which an installation's owner grants apart from the requested actions.
-	RequestsBotHosting bool   `json:"requestsBotHosting"`
-	Slug               string `json:"slug"`
+	RequestsBotHosting bool `json:"requestsBotHosting"`
+
+	// Review What waits for the platform's decision, answered to the owning organization alone.
+	Review *AppReview `json:"review,omitempty"`
+	Slug   string     `json:"slug"`
 
 	// Visibility A private app is installable only in its own organization.
 	Visibility AppVisibility `json:"visibility"`
@@ -1395,6 +1461,57 @@ type AppInstances string
 
 // AppVisibility A private app is installable only in its own organization.
 type AppVisibility string
+
+// AppChange A member left out is not changed.
+type AppChange struct {
+	Description        *string              `json:"description,omitempty"`
+	Instances          *AppChangeInstances  `json:"instances,omitempty"`
+	Name               *string              `json:"name,omitempty"`
+	RequestedActions   *[]string            `json:"requestedActions,omitempty"`
+	RequestsBotHosting *bool                `json:"requestsBotHosting,omitempty"`
+	Visibility         *AppChangeVisibility `json:"visibility,omitempty"`
+}
+
+// AppChangeInstances defines model for AppChange.Instances.
+type AppChangeInstances string
+
+// AppChangeVisibility defines model for AppChange.Visibility.
+type AppChangeVisibility string
+
+// AppKey defines model for AppKey.
+type AppKey struct {
+	CreatedAt time.Time `json:"createdAt"`
+	Kid       string    `json:"kid"`
+}
+
+// AppKeyCreation defines model for AppKeyCreation.
+type AppKeyCreation struct {
+	// Jwk The public half alone, an RSA key of 3072 to 4096 bits as a JWK with its `kid`.
+	Jwk map[string]interface{} `json:"jwk"`
+}
+
+// AppRegistration defines model for AppRegistration.
+type AppRegistration struct {
+	Description        *string                  `json:"description,omitempty"`
+	Instances          AppRegistrationInstances `json:"instances"`
+	Name               string                   `json:"name"`
+	RequestedActions   *[]string                `json:"requestedActions,omitempty"`
+	RequestsBotHosting *bool                    `json:"requestsBotHosting,omitempty"`
+
+	// Slug 3 to 39 lowercase letters, digits and '-'.
+	Slug string `json:"slug"`
+}
+
+// AppRegistrationInstances defines model for AppRegistration.Instances.
+type AppRegistrationInstances string
+
+// AppReview What waits for the platform's decision, answered to the owning organization alone.
+type AppReview struct {
+	// Number The review's number, which the approving command names.
+	Number             int      `json:"number"`
+	RequestedActions   []string `json:"requestedActions"`
+	RequestsBotHosting bool     `json:"requestsBotHosting"`
+}
 
 // AuditRecord One record of the policy service's audit (ADR-0148). It holds no policy text, no context, no token and no fault text.
 type AuditRecord struct {
@@ -1874,7 +1991,9 @@ type IamRoleLinkScope string
 
 // Installation One app installed in one organization (ADR-0192 decision 4).
 type Installation struct {
-	AppGrn string `json:"appGrn"`
+	// AcceptedActions The requested actions its owner accepted, each held as a permit.
+	AcceptedActions []string `json:"acceptedActions"`
+	AppGrn          string   `json:"appGrn"`
 
 	// BotHosting Whether it holds `iam:bot.host`, which its owner grants apart from the actions its app requests (ADR-0192 decision 10).
 	BotHosting bool      `json:"botHosting"`
@@ -1890,6 +2009,11 @@ type Installation struct {
 
 	// Projects The GRNs of the projects its grants reach, empty where they reach the whole organization.
 	Projects []string `json:"projects"`
+}
+
+// InstallationAcceptance defines model for InstallationAcceptance.
+type InstallationAcceptance struct {
+	Actions []string `json:"actions"`
 }
 
 // InstallationCreation defines model for InstallationCreation.
@@ -3026,6 +3150,15 @@ type ApproveAgentEnrollmentJSONRequestBody = AgentEnrollmentApproval
 // RenameAgentJSONRequestBody defines body for RenameAgent for application/json ContentType.
 type RenameAgentJSONRequestBody = AgentPatch
 
+// CreateAppJSONRequestBody defines body for CreateApp for application/json ContentType.
+type CreateAppJSONRequestBody = AppRegistration
+
+// UpdateAppJSONRequestBody defines body for UpdateApp for application/json ContentType.
+type UpdateAppJSONRequestBody = AppChange
+
+// AddAppKeyJSONRequestBody defines body for AddAppKey for application/json ContentType.
+type AddAppKeyJSONRequestBody = AppKeyCreation
+
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = GroupCreate
 
@@ -3046,6 +3179,9 @@ type CreateIamPolicyVersionJSONRequestBody = IamPolicyVersionCreate
 
 // CreateInstallationJSONRequestBody defines body for CreateInstallation for application/json ContentType.
 type CreateInstallationJSONRequestBody = InstallationCreation
+
+// AcceptInstallationActionsJSONRequestBody defines body for AcceptInstallationActions for application/json ContentType.
+type AcceptInstallationActionsJSONRequestBody = InstallationAcceptance
 
 // CreateInstanceJSONRequestBody defines body for CreateInstance for application/json ContentType.
 type CreateInstanceJSONRequestBody = InstanceCreation
@@ -3568,12 +3704,87 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/apps (the `ListApps` operationId).
 	ListApps(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateAppWithBody Register an app of an organization. Requires the `owner` or `admin` role.
+	//
+	// Registers a private app under `grn:<org>/iam/app/<slug>` (ADR-0192 decisions 2 and 3). A slug is unique across every owner and is never reused, a deleted app's included: a second answers 409. A requested action is one single action an installation may hold; any other answers 400. Authorized as `iam:app.create` on the organization.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/apps (the `CreateApp` operationId).
+	CreateAppWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateApp Register an app of an organization. Requires the `owner` or `admin` role.
+	//
+	// Registers a private app under `grn:<org>/iam/app/<slug>` (ADR-0192 decisions 2 and 3). A slug is unique across every owner and is never reused, a deleted app's included: a second answers 409. A requested action is one single action an installation may hold; any other answers 400. Authorized as `iam:app.create` on the organization.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/apps (the `CreateApp` operationId).
+	CreateApp(ctx context.Context, org Org, body CreateAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteApp Delete an organization's app. Requires the `owner` or `admin` role.
+	//
+	// Deletes every installation of it in every organization, with their policies, instances, keys and tokens, then the app (ADR-0192 decision 3). Its slug is not reused. Authorized as `iam:app.delete` on the organization.
+	//
+	// Corresponds with DELETE /orgs/{org}/apps/{app} (the `DeleteApp` operationId).
+	DeleteApp(ctx context.Context, org Org, appSlug AppSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetApp Read an app the organization may install. Requires the `member` role.
 	//
 	// Another organization's private app answers 404, as one that is not there does. Authorized as `iam:app.read` on the organization.
 	//
 	// Corresponds with GET /orgs/{org}/apps/{app} (the `GetApp` operationId).
 	GetApp(ctx context.Context, org Org, appSlug AppSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateAppWithBody Change an organization's app. Requires the `owner` or `admin` role.
+	//
+	// Changes what the body names. Asking for `public` leaves the app private with a pending review until the platform decides it. A public app's change to its requested actions or bot-hosting request is a pending review too, and the approved ones stay in force. An action the approved request loses is withdrawn from every installation at once. Asking for `private` withdraws a pending request, and answers 409 while another organization holds an installation of a public app. Authorized as `iam:app.update` on the organization.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/apps/{app} (the `UpdateApp` operationId).
+	UpdateAppWithBody(ctx context.Context, org Org, appSlug AppSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateApp Change an organization's app. Requires the `owner` or `admin` role.
+	//
+	// Changes what the body names. Asking for `public` leaves the app private with a pending review until the platform decides it. A public app's change to its requested actions or bot-hosting request is a pending review too, and the approved ones stay in force. An action the approved request loses is withdrawn from every installation at once. Asking for `private` withdraws a pending request, and answers 409 while another organization holds an installation of a public app. Authorized as `iam:app.update` on the organization.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/apps/{app} (the `UpdateApp` operationId).
+	UpdateApp(ctx context.Context, org Org, appSlug AppSlug, body UpdateAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListAppKeys List an app's public keys. Requires the `owner` or `admin` role.
+	//
+	// Oldest first. Authorized as `iam:app.update` on the organization.
+	//
+	// Corresponds with GET /orgs/{org}/apps/{app}/keys (the `ListAppKeys` operationId).
+	ListAppKeys(ctx context.Context, org Org, appSlug AppSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddAppKeyWithBody Give an app a public key. Requires the `owner` or `admin` role.
+	//
+	// An app holds two keys at most, so a successor is added and proven before the old one is withdrawn (ADR-0192 decision 5). A body carrying a private member is refused. Authorized as `iam:app.update` on the organization.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/apps/{app}/keys (the `AddAppKey` operationId).
+	AddAppKeyWithBody(ctx context.Context, org Org, appSlug AppSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddAppKey Give an app a public key. Requires the `owner` or `admin` role.
+	//
+	// An app holds two keys at most, so a successor is added and proven before the old one is withdrawn (ADR-0192 decision 5). A body carrying a private member is refused. Authorized as `iam:app.update` on the organization.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/apps/{app}/keys (the `AddAppKey` operationId).
+	AddAppKey(ctx context.Context, org Org, appSlug AppSlug, body AddAppKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteAppKey Withdraw an app's public key. Requires the `owner` or `admin` role.
+	//
+	// Every token exchanged under the key is refused on the next request. Authorized as `iam:app.update` on the organization.
+	//
+	// Corresponds with DELETE /orgs/{org}/apps/{app}/keys/{kid} (the `DeleteAppKey` operationId).
+	DeleteAppKey(ctx context.Context, org Org, appSlug AppSlug, kid string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAuditRecords Read an organization's audit records, newest first.
 	//
@@ -3831,6 +4042,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/installations/{installation} (the `GetInstallation` operationId).
 	GetInstallation(ctx context.Context, org Org, installationSlug InstallationSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptInstallationActionsWithBody Accept an app's requested actions. Requires the `owner` role.
+	//
+	// Writes the permits of the actions the app's approved request added since the installation's owner last accepted (ADR-0192 decision 4). The body names the whole approved set, and any other answers 409. Authorized as `iam:installation.update` on the installation.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/installations/{installation}/accept (the `AcceptInstallationActions` operationId).
+	AcceptInstallationActionsWithBody(ctx context.Context, org Org, installationSlug InstallationSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptInstallationActions Accept an app's requested actions. Requires the `owner` role.
+	//
+	// Writes the permits of the actions the app's approved request added since the installation's owner last accepted (ADR-0192 decision 4). The body names the whole approved set, and any other answers 409. Authorized as `iam:installation.update` on the installation.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/installations/{installation}/accept (the `AcceptInstallationActions` operationId).
+	AcceptInstallationActions(ctx context.Context, org Org, installationSlug InstallationSlug, body AcceptInstallationActionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// WithdrawInstallationBotHosting Withdraw an installation's bot hosting. Requires the `owner` role.
 	//
@@ -5287,6 +5516,61 @@ func (c *Client) ListApps(ctx context.Context, org Org, reqEditors ...RequestEdi
 	return c.Client.Do(req)
 }
 
+// CreateAppWithBody Register an app of an organization. Requires the `owner` or `admin` role.
+//
+// Registers a private app under `grn:<org>/iam/app/<slug>` (ADR-0192 decisions 2 and 3). A slug is unique across every owner and is never reused, a deleted app's included: a second answers 409. A requested action is one single action an installation may hold; any other answers 400. Authorized as `iam:app.create` on the organization.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/apps (the `CreateApp` operationId).
+func (c *Client) CreateAppWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAppRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateApp Register an app of an organization. Requires the `owner` or `admin` role.
+//
+// Registers a private app under `grn:<org>/iam/app/<slug>` (ADR-0192 decisions 2 and 3). A slug is unique across every owner and is never reused, a deleted app's included: a second answers 409. A requested action is one single action an installation may hold; any other answers 400. Authorized as `iam:app.create` on the organization.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/apps (the `CreateApp` operationId).
+func (c *Client) CreateApp(ctx context.Context, org Org, body CreateAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAppRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteApp Delete an organization's app. Requires the `owner` or `admin` role.
+//
+// Deletes every installation of it in every organization, with their policies, instances, keys and tokens, then the app (ADR-0192 decision 3). Its slug is not reused. Authorized as `iam:app.delete` on the organization.
+//
+// Corresponds with DELETE /orgs/{org}/apps/{app} (the `DeleteApp` operationId).
+func (c *Client) DeleteApp(ctx context.Context, org Org, appSlug AppSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteAppRequest(c.Server, org, appSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetApp Read an app the organization may install. Requires the `member` role.
 //
 // Another organization's private app answers 404, as one that is not there does. Authorized as `iam:app.read` on the organization.
@@ -5294,6 +5578,116 @@ func (c *Client) ListApps(ctx context.Context, org Org, reqEditors ...RequestEdi
 // Corresponds with GET /orgs/{org}/apps/{app} (the `GetApp` operationId).
 func (c *Client) GetApp(ctx context.Context, org Org, appSlug AppSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAppRequest(c.Server, org, appSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateAppWithBody Change an organization's app. Requires the `owner` or `admin` role.
+//
+// Changes what the body names. Asking for `public` leaves the app private with a pending review until the platform decides it. A public app's change to its requested actions or bot-hosting request is a pending review too, and the approved ones stay in force. An action the approved request loses is withdrawn from every installation at once. Asking for `private` withdraws a pending request, and answers 409 while another organization holds an installation of a public app. Authorized as `iam:app.update` on the organization.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /orgs/{org}/apps/{app} (the `UpdateApp` operationId).
+func (c *Client) UpdateAppWithBody(ctx context.Context, org Org, appSlug AppSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateAppRequestWithBody(c.Server, org, appSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateApp Change an organization's app. Requires the `owner` or `admin` role.
+//
+// Changes what the body names. Asking for `public` leaves the app private with a pending review until the platform decides it. A public app's change to its requested actions or bot-hosting request is a pending review too, and the approved ones stay in force. An action the approved request loses is withdrawn from every installation at once. Asking for `private` withdraws a pending request, and answers 409 while another organization holds an installation of a public app. Authorized as `iam:app.update` on the organization.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /orgs/{org}/apps/{app} (the `UpdateApp` operationId).
+func (c *Client) UpdateApp(ctx context.Context, org Org, appSlug AppSlug, body UpdateAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateAppRequest(c.Server, org, appSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListAppKeys List an app's public keys. Requires the `owner` or `admin` role.
+//
+// Oldest first. Authorized as `iam:app.update` on the organization.
+//
+// Corresponds with GET /orgs/{org}/apps/{app}/keys (the `ListAppKeys` operationId).
+func (c *Client) ListAppKeys(ctx context.Context, org Org, appSlug AppSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAppKeysRequest(c.Server, org, appSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddAppKeyWithBody Give an app a public key. Requires the `owner` or `admin` role.
+//
+// An app holds two keys at most, so a successor is added and proven before the old one is withdrawn (ADR-0192 decision 5). A body carrying a private member is refused. Authorized as `iam:app.update` on the organization.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/apps/{app}/keys (the `AddAppKey` operationId).
+func (c *Client) AddAppKeyWithBody(ctx context.Context, org Org, appSlug AppSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddAppKeyRequestWithBody(c.Server, org, appSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddAppKey Give an app a public key. Requires the `owner` or `admin` role.
+//
+// An app holds two keys at most, so a successor is added and proven before the old one is withdrawn (ADR-0192 decision 5). A body carrying a private member is refused. Authorized as `iam:app.update` on the organization.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/apps/{app}/keys (the `AddAppKey` operationId).
+func (c *Client) AddAppKey(ctx context.Context, org Org, appSlug AppSlug, body AddAppKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddAppKeyRequest(c.Server, org, appSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteAppKey Withdraw an app's public key. Requires the `owner` or `admin` role.
+//
+// Every token exchanged under the key is refused on the next request. Authorized as `iam:app.update` on the organization.
+//
+// Corresponds with DELETE /orgs/{org}/apps/{app}/keys/{kid} (the `DeleteAppKey` operationId).
+func (c *Client) DeleteAppKey(ctx context.Context, org Org, appSlug AppSlug, kid string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteAppKeyRequest(c.Server, org, appSlug, kid)
 	if err != nil {
 		return nil, err
 	}
@@ -5891,6 +6285,44 @@ func (c *Client) DeleteInstallation(ctx context.Context, org Org, installationSl
 // Corresponds with GET /orgs/{org}/installations/{installation} (the `GetInstallation` operationId).
 func (c *Client) GetInstallation(ctx context.Context, org Org, installationSlug InstallationSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetInstallationRequest(c.Server, org, installationSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptInstallationActionsWithBody Accept an app's requested actions. Requires the `owner` role.
+//
+// Writes the permits of the actions the app's approved request added since the installation's owner last accepted (ADR-0192 decision 4). The body names the whole approved set, and any other answers 409. Authorized as `iam:installation.update` on the installation.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/installations/{installation}/accept (the `AcceptInstallationActions` operationId).
+func (c *Client) AcceptInstallationActionsWithBody(ctx context.Context, org Org, installationSlug InstallationSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptInstallationActionsRequestWithBody(c.Server, org, installationSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptInstallationActions Accept an app's requested actions. Requires the `owner` role.
+//
+// Writes the permits of the actions the app's approved request added since the installation's owner last accepted (ADR-0192 decision 4). The body names the whole approved set, and any other answers 409. Authorized as `iam:installation.update` on the installation.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/installations/{installation}/accept (the `AcceptInstallationActions` operationId).
+func (c *Client) AcceptInstallationActions(ctx context.Context, org Org, installationSlug InstallationSlug, body AcceptInstallationActionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptInstallationActionsRequest(c.Server, org, installationSlug, body)
 	if err != nil {
 		return nil, err
 	}
@@ -8618,6 +9050,94 @@ func NewListAppsRequest(server string, org Org) (*http.Request, error) {
 	return req, nil
 }
 
+// NewCreateAppRequest calls the generic CreateApp builder with application/json body
+func NewCreateAppRequest(server string, org Org, body CreateAppJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateAppRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewCreateAppRequestWithBody constructs an http.Request for the CreateApp method, with any body, and a specified content type
+func NewCreateAppRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/apps", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteAppRequest constructs an http.Request for the DeleteApp method
+func NewDeleteAppRequest(server string, org Org, appSlug AppSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "app", appSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/apps/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetAppRequest constructs an http.Request for the GetApp method
 func NewGetAppRequest(server string, org Org, appSlug AppSlug) (*http.Request, error) {
 	var err error
@@ -8652,6 +9172,203 @@ func NewGetAppRequest(server string, org Org, appSlug AppSlug) (*http.Request, e
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateAppRequest calls the generic UpdateApp builder with application/json body
+func NewUpdateAppRequest(server string, org Org, appSlug AppSlug, body UpdateAppJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateAppRequestWithBody(server, org, appSlug, "application/json", bodyReader)
+}
+
+// NewUpdateAppRequestWithBody constructs an http.Request for the UpdateApp method, with any body, and a specified content type
+func NewUpdateAppRequestWithBody(server string, org Org, appSlug AppSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "app", appSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/apps/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListAppKeysRequest constructs an http.Request for the ListAppKeys method
+func NewListAppKeysRequest(server string, org Org, appSlug AppSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "app", appSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/apps/%s/keys", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddAppKeyRequest calls the generic AddAppKey builder with application/json body
+func NewAddAppKeyRequest(server string, org Org, appSlug AppSlug, body AddAppKeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddAppKeyRequestWithBody(server, org, appSlug, "application/json", bodyReader)
+}
+
+// NewAddAppKeyRequestWithBody constructs an http.Request for the AddAppKey method, with any body, and a specified content type
+func NewAddAppKeyRequestWithBody(server string, org Org, appSlug AppSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "app", appSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/apps/%s/keys", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteAppKeyRequest constructs an http.Request for the DeleteAppKey method
+func NewDeleteAppKeyRequest(server string, org Org, appSlug AppSlug, kid string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "app", appSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "kid", kid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/apps/%s/keys/%s", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -9998,6 +10715,60 @@ func NewGetInstallationRequest(server string, org Org, installationSlug Installa
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewAcceptInstallationActionsRequest calls the generic AcceptInstallationActions builder with application/json body
+func NewAcceptInstallationActionsRequest(server string, org Org, installationSlug InstallationSlug, body AcceptInstallationActionsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAcceptInstallationActionsRequestWithBody(server, org, installationSlug, "application/json", bodyReader)
+}
+
+// NewAcceptInstallationActionsRequestWithBody constructs an http.Request for the AcceptInstallationActions method, with any body, and a specified content type
+func NewAcceptInstallationActionsRequestWithBody(server string, org Org, installationSlug InstallationSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "installation", installationSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/installations/%s/accept", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -13135,6 +13906,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/apps (the `ListApps` operationId).
 	ListAppsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListAppsResponse, error)
 
+	// CreateAppWithBodyWithResponse Register an app of an organization. Requires the `owner` or `admin` role.
+	//
+	// Registers a private app under `grn:<org>/iam/app/<slug>` (ADR-0192 decisions 2 and 3). A slug is unique across every owner and is never reused, a deleted app's included: a second answers 409. A requested action is one single action an installation may hold; any other answers 400. Authorized as `iam:app.create` on the organization.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/apps (the `CreateApp` operationId).
+	CreateAppWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAppResponse, error)
+
+	// CreateAppWithResponse Register an app of an organization. Requires the `owner` or `admin` role.
+	//
+	// Registers a private app under `grn:<org>/iam/app/<slug>` (ADR-0192 decisions 2 and 3). A slug is unique across every owner and is never reused, a deleted app's included: a second answers 409. A requested action is one single action an installation may hold; any other answers 400. Authorized as `iam:app.create` on the organization.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/apps (the `CreateApp` operationId).
+	CreateAppWithResponse(ctx context.Context, org Org, body CreateAppJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAppResponse, error)
+
+	// DeleteAppWithResponse Delete an organization's app. Requires the `owner` or `admin` role.
+	//
+	// Deletes every installation of it in every organization, with their policies, instances, keys and tokens, then the app (ADR-0192 decision 3). Its slug is not reused. Authorized as `iam:app.delete` on the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /orgs/{org}/apps/{app} (the `DeleteApp` operationId).
+	DeleteAppWithResponse(ctx context.Context, org Org, appSlug AppSlug, reqEditors ...RequestEditorFn) (*DeleteAppResponse, error)
+
 	// GetAppWithResponse Read an app the organization may install. Requires the `member` role.
 	//
 	// Another organization's private app answers 404, as one that is not there does. Authorized as `iam:app.read` on the organization.
@@ -13143,6 +13941,60 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/apps/{app} (the `GetApp` operationId).
 	GetAppWithResponse(ctx context.Context, org Org, appSlug AppSlug, reqEditors ...RequestEditorFn) (*GetAppResponse, error)
+
+	// UpdateAppWithBodyWithResponse Change an organization's app. Requires the `owner` or `admin` role.
+	//
+	// Changes what the body names. Asking for `public` leaves the app private with a pending review until the platform decides it. A public app's change to its requested actions or bot-hosting request is a pending review too, and the approved ones stay in force. An action the approved request loses is withdrawn from every installation at once. Asking for `private` withdraws a pending request, and answers 409 while another organization holds an installation of a public app. Authorized as `iam:app.update` on the organization.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/apps/{app} (the `UpdateApp` operationId).
+	UpdateAppWithBodyWithResponse(ctx context.Context, org Org, appSlug AppSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAppResponse, error)
+
+	// UpdateAppWithResponse Change an organization's app. Requires the `owner` or `admin` role.
+	//
+	// Changes what the body names. Asking for `public` leaves the app private with a pending review until the platform decides it. A public app's change to its requested actions or bot-hosting request is a pending review too, and the approved ones stay in force. An action the approved request loses is withdrawn from every installation at once. Asking for `private` withdraws a pending request, and answers 409 while another organization holds an installation of a public app. Authorized as `iam:app.update` on the organization.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/apps/{app} (the `UpdateApp` operationId).
+	UpdateAppWithResponse(ctx context.Context, org Org, appSlug AppSlug, body UpdateAppJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAppResponse, error)
+
+	// ListAppKeysWithResponse List an app's public keys. Requires the `owner` or `admin` role.
+	//
+	// Oldest first. Authorized as `iam:app.update` on the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/apps/{app}/keys (the `ListAppKeys` operationId).
+	ListAppKeysWithResponse(ctx context.Context, org Org, appSlug AppSlug, reqEditors ...RequestEditorFn) (*ListAppKeysResponse, error)
+
+	// AddAppKeyWithBodyWithResponse Give an app a public key. Requires the `owner` or `admin` role.
+	//
+	// An app holds two keys at most, so a successor is added and proven before the old one is withdrawn (ADR-0192 decision 5). A body carrying a private member is refused. Authorized as `iam:app.update` on the organization.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/apps/{app}/keys (the `AddAppKey` operationId).
+	AddAppKeyWithBodyWithResponse(ctx context.Context, org Org, appSlug AppSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddAppKeyResponse, error)
+
+	// AddAppKeyWithResponse Give an app a public key. Requires the `owner` or `admin` role.
+	//
+	// An app holds two keys at most, so a successor is added and proven before the old one is withdrawn (ADR-0192 decision 5). A body carrying a private member is refused. Authorized as `iam:app.update` on the organization.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/apps/{app}/keys (the `AddAppKey` operationId).
+	AddAppKeyWithResponse(ctx context.Context, org Org, appSlug AppSlug, body AddAppKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*AddAppKeyResponse, error)
+
+	// DeleteAppKeyWithResponse Withdraw an app's public key. Requires the `owner` or `admin` role.
+	//
+	// Every token exchanged under the key is refused on the next request. Authorized as `iam:app.update` on the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /orgs/{org}/apps/{app}/keys/{kid} (the `DeleteAppKey` operationId).
+	DeleteAppKeyWithResponse(ctx context.Context, org Org, appSlug AppSlug, kid string, reqEditors ...RequestEditorFn) (*DeleteAppKeyResponse, error)
 
 	// ListAuditRecordsWithResponse Read an organization's audit records, newest first.
 	//
@@ -13440,6 +14292,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/installations/{installation} (the `GetInstallation` operationId).
 	GetInstallationWithResponse(ctx context.Context, org Org, installationSlug InstallationSlug, reqEditors ...RequestEditorFn) (*GetInstallationResponse, error)
+
+	// AcceptInstallationActionsWithBodyWithResponse Accept an app's requested actions. Requires the `owner` role.
+	//
+	// Writes the permits of the actions the app's approved request added since the installation's owner last accepted (ADR-0192 decision 4). The body names the whole approved set, and any other answers 409. Authorized as `iam:installation.update` on the installation.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/installations/{installation}/accept (the `AcceptInstallationActions` operationId).
+	AcceptInstallationActionsWithBodyWithResponse(ctx context.Context, org Org, installationSlug InstallationSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptInstallationActionsResponse, error)
+
+	// AcceptInstallationActionsWithResponse Accept an app's requested actions. Requires the `owner` role.
+	//
+	// Writes the permits of the actions the app's approved request added since the installation's owner last accepted (ADR-0192 decision 4). The body names the whole approved set, and any other answers 409. Authorized as `iam:installation.update` on the installation.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/installations/{installation}/accept (the `AcceptInstallationActions` operationId).
+	AcceptInstallationActionsWithResponse(ctx context.Context, org Org, installationSlug InstallationSlug, body AcceptInstallationActionsJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptInstallationActionsResponse, error)
 
 	// WithdrawInstallationBotHostingWithResponse Withdraw an installation's bot hosting. Requires the `owner` role.
 	//
@@ -16081,6 +16951,151 @@ func (r ListAppsResponse) ContentType() string {
 	return ""
 }
 
+type CreateAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *App
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateAppResponse) GetJSON201() *App {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateAppResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateAppResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateAppResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateAppResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateAppResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteAppResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteAppResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteAppResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteAppResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DeleteAppResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetAppResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -16144,6 +17159,296 @@ func (r GetAppResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *App
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateAppResponse) GetJSON200() *App {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdateAppResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateAppResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UpdateAppResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateAppResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r UpdateAppResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r UpdateAppResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListAppKeysResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]AppKey
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListAppKeysResponse) GetJSON200() *[]AppKey {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListAppKeysResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListAppKeysResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListAppKeysResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListAppKeysResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListAppKeysResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAppKeysResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAppKeysResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAppKeysResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddAppKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *AppKey
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AddAppKeyResponse) GetJSON201() *AppKey {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AddAppKeyResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AddAppKeyResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AddAppKeyResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AddAppKeyResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AddAppKeyResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r AddAppKeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddAppKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddAppKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddAppKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteAppKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteAppKeyResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteAppKeyResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteAppKeyResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteAppKeyResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteAppKeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteAppKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteAppKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteAppKeyResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -18028,6 +19333,89 @@ func (r GetInstallationResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetInstallationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AcceptInstallationActionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Installation
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AcceptInstallationActionsResponse) GetJSON200() *Installation {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AcceptInstallationActionsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AcceptInstallationActionsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AcceptInstallationActionsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AcceptInstallationActionsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AcceptInstallationActionsResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r AcceptInstallationActionsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AcceptInstallationActionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AcceptInstallationActionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AcceptInstallationActionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AcceptInstallationActionsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -22373,6 +23761,51 @@ func (c *ClientWithResponses) ListAppsWithResponse(ctx context.Context, org Org,
 	return ParseListAppsResponse(rsp)
 }
 
+// CreateAppWithBodyWithResponse Register an app of an organization. Requires the `owner` or `admin` role.
+//
+// Registers a private app under `grn:<org>/iam/app/<slug>` (ADR-0192 decisions 2 and 3). A slug is unique across every owner and is never reused, a deleted app's included: a second answers 409. A requested action is one single action an installation may hold; any other answers 400. Authorized as `iam:app.create` on the organization.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/apps (the `CreateApp` operationId).
+func (c *ClientWithResponses) CreateAppWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAppResponse, error) {
+	rsp, err := c.CreateAppWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAppResponse(rsp)
+}
+
+// CreateAppWithResponse Register an app of an organization. Requires the `owner` or `admin` role.
+//
+// Registers a private app under `grn:<org>/iam/app/<slug>` (ADR-0192 decisions 2 and 3). A slug is unique across every owner and is never reused, a deleted app's included: a second answers 409. A requested action is one single action an installation may hold; any other answers 400. Authorized as `iam:app.create` on the organization.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/apps (the `CreateApp` operationId).
+func (c *ClientWithResponses) CreateAppWithResponse(ctx context.Context, org Org, body CreateAppJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAppResponse, error) {
+	rsp, err := c.CreateApp(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAppResponse(rsp)
+}
+
+// DeleteAppWithResponse Delete an organization's app. Requires the `owner` or `admin` role.
+//
+// Deletes every installation of it in every organization, with their policies, instances, keys and tokens, then the app (ADR-0192 decision 3). Its slug is not reused. Authorized as `iam:app.delete` on the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /orgs/{org}/apps/{app} (the `DeleteApp` operationId).
+func (c *ClientWithResponses) DeleteAppWithResponse(ctx context.Context, org Org, appSlug AppSlug, reqEditors ...RequestEditorFn) (*DeleteAppResponse, error) {
+	rsp, err := c.DeleteApp(ctx, org, appSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteAppResponse(rsp)
+}
+
 // GetAppWithResponse Read an app the organization may install. Requires the `member` role.
 //
 // Another organization's private app answers 404, as one that is not there does. Authorized as `iam:app.read` on the organization.
@@ -22386,6 +23819,96 @@ func (c *ClientWithResponses) GetAppWithResponse(ctx context.Context, org Org, a
 		return nil, err
 	}
 	return ParseGetAppResponse(rsp)
+}
+
+// UpdateAppWithBodyWithResponse Change an organization's app. Requires the `owner` or `admin` role.
+//
+// Changes what the body names. Asking for `public` leaves the app private with a pending review until the platform decides it. A public app's change to its requested actions or bot-hosting request is a pending review too, and the approved ones stay in force. An action the approved request loses is withdrawn from every installation at once. Asking for `private` withdraws a pending request, and answers 409 while another organization holds an installation of a public app. Authorized as `iam:app.update` on the organization.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/apps/{app} (the `UpdateApp` operationId).
+func (c *ClientWithResponses) UpdateAppWithBodyWithResponse(ctx context.Context, org Org, appSlug AppSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAppResponse, error) {
+	rsp, err := c.UpdateAppWithBody(ctx, org, appSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateAppResponse(rsp)
+}
+
+// UpdateAppWithResponse Change an organization's app. Requires the `owner` or `admin` role.
+//
+// Changes what the body names. Asking for `public` leaves the app private with a pending review until the platform decides it. A public app's change to its requested actions or bot-hosting request is a pending review too, and the approved ones stay in force. An action the approved request loses is withdrawn from every installation at once. Asking for `private` withdraws a pending request, and answers 409 while another organization holds an installation of a public app. Authorized as `iam:app.update` on the organization.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/apps/{app} (the `UpdateApp` operationId).
+func (c *ClientWithResponses) UpdateAppWithResponse(ctx context.Context, org Org, appSlug AppSlug, body UpdateAppJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAppResponse, error) {
+	rsp, err := c.UpdateApp(ctx, org, appSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateAppResponse(rsp)
+}
+
+// ListAppKeysWithResponse List an app's public keys. Requires the `owner` or `admin` role.
+//
+// Oldest first. Authorized as `iam:app.update` on the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/apps/{app}/keys (the `ListAppKeys` operationId).
+func (c *ClientWithResponses) ListAppKeysWithResponse(ctx context.Context, org Org, appSlug AppSlug, reqEditors ...RequestEditorFn) (*ListAppKeysResponse, error) {
+	rsp, err := c.ListAppKeys(ctx, org, appSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAppKeysResponse(rsp)
+}
+
+// AddAppKeyWithBodyWithResponse Give an app a public key. Requires the `owner` or `admin` role.
+//
+// An app holds two keys at most, so a successor is added and proven before the old one is withdrawn (ADR-0192 decision 5). A body carrying a private member is refused. Authorized as `iam:app.update` on the organization.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/apps/{app}/keys (the `AddAppKey` operationId).
+func (c *ClientWithResponses) AddAppKeyWithBodyWithResponse(ctx context.Context, org Org, appSlug AppSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddAppKeyResponse, error) {
+	rsp, err := c.AddAppKeyWithBody(ctx, org, appSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddAppKeyResponse(rsp)
+}
+
+// AddAppKeyWithResponse Give an app a public key. Requires the `owner` or `admin` role.
+//
+// An app holds two keys at most, so a successor is added and proven before the old one is withdrawn (ADR-0192 decision 5). A body carrying a private member is refused. Authorized as `iam:app.update` on the organization.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/apps/{app}/keys (the `AddAppKey` operationId).
+func (c *ClientWithResponses) AddAppKeyWithResponse(ctx context.Context, org Org, appSlug AppSlug, body AddAppKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*AddAppKeyResponse, error) {
+	rsp, err := c.AddAppKey(ctx, org, appSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddAppKeyResponse(rsp)
+}
+
+// DeleteAppKeyWithResponse Withdraw an app's public key. Requires the `owner` or `admin` role.
+//
+// Every token exchanged under the key is refused on the next request. Authorized as `iam:app.update` on the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /orgs/{org}/apps/{app}/keys/{kid} (the `DeleteAppKey` operationId).
+func (c *ClientWithResponses) DeleteAppKeyWithResponse(ctx context.Context, org Org, appSlug AppSlug, kid string, reqEditors ...RequestEditorFn) (*DeleteAppKeyResponse, error) {
+	rsp, err := c.DeleteAppKey(ctx, org, appSlug, kid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteAppKeyResponse(rsp)
 }
 
 // ListAuditRecordsWithResponse Read an organization's audit records, newest first.
@@ -22887,6 +24410,36 @@ func (c *ClientWithResponses) GetInstallationWithResponse(ctx context.Context, o
 		return nil, err
 	}
 	return ParseGetInstallationResponse(rsp)
+}
+
+// AcceptInstallationActionsWithBodyWithResponse Accept an app's requested actions. Requires the `owner` role.
+//
+// Writes the permits of the actions the app's approved request added since the installation's owner last accepted (ADR-0192 decision 4). The body names the whole approved set, and any other answers 409. Authorized as `iam:installation.update` on the installation.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/installations/{installation}/accept (the `AcceptInstallationActions` operationId).
+func (c *ClientWithResponses) AcceptInstallationActionsWithBodyWithResponse(ctx context.Context, org Org, installationSlug InstallationSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptInstallationActionsResponse, error) {
+	rsp, err := c.AcceptInstallationActionsWithBody(ctx, org, installationSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptInstallationActionsResponse(rsp)
+}
+
+// AcceptInstallationActionsWithResponse Accept an app's requested actions. Requires the `owner` role.
+//
+// Writes the permits of the actions the app's approved request added since the installation's owner last accepted (ADR-0192 decision 4). The body names the whole approved set, and any other answers 409. Authorized as `iam:installation.update` on the installation.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/installations/{installation}/accept (the `AcceptInstallationActions` operationId).
+func (c *ClientWithResponses) AcceptInstallationActionsWithResponse(ctx context.Context, org Org, installationSlug InstallationSlug, body AcceptInstallationActionsJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptInstallationActionsResponse, error) {
+	rsp, err := c.AcceptInstallationActions(ctx, org, installationSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptInstallationActionsResponse(rsp)
 }
 
 // WithdrawInstallationBotHostingWithResponse Withdraw an installation's bot hosting. Requires the `owner` role.
@@ -25480,6 +27033,124 @@ func ParseListAppsResponse(rsp *http.Response) (*ListAppsResponse, error) {
 	return response, nil
 }
 
+// ParseCreateAppResponse parses an HTTP response from a CreateAppWithResponse call
+func ParseCreateAppResponse(rsp *http.Response) (*CreateAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest App
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteAppResponse parses an HTTP response from a DeleteAppWithResponse call
+func ParseDeleteAppResponse(rsp *http.Response) (*DeleteAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetAppResponse parses an HTTP response from a GetAppWithResponse call
 func ParseGetAppResponse(rsp *http.Response) (*GetAppResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -25500,6 +27171,239 @@ func ParseGetAppResponse(rsp *http.Response) (*GetAppResponse, error) {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateAppResponse parses an HTTP response from a UpdateAppWithResponse call
+func ParseUpdateAppResponse(rsp *http.Response) (*UpdateAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest App
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListAppKeysResponse parses an HTTP response from a ListAppKeysWithResponse call
+func ParseListAppKeysResponse(rsp *http.Response) (*ListAppKeysResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAppKeysResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []AppKey
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddAppKeyResponse parses an HTTP response from a AddAppKeyWithResponse call
+func ParseAddAppKeyResponse(rsp *http.Response) (*AddAppKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddAppKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest AppKey
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteAppKeyResponse parses an HTTP response from a DeleteAppKeyWithResponse call
+func ParseDeleteAppKeyResponse(rsp *http.Response) (*DeleteAppKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteAppKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest Error
@@ -27031,6 +28935,74 @@ func ParseGetInstallationResponse(rsp *http.Response) (*GetInstallationResponse,
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAcceptInstallationActionsResponse parses an HTTP response from a AcceptInstallationActionsWithResponse call
+func ParseAcceptInstallationActionsResponse(rsp *http.Response) (*AcceptInstallationActionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AcceptInstallationActionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Installation
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

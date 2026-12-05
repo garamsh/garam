@@ -121,6 +121,15 @@ type App struct {
 	// installation of it that no route installs or deletes (ADR-0192
 	// decision 4).
 	AutomaticInstall bool
+	// Review is the submission waiting for the platform, nil where none
+	// is. ReviewNumber is the last submission's number and
+	// ApprovedNumber the last approved one's.
+	Review         *Submission
+	ReviewNumber   int
+	ApprovedNumber int
+	// RejectionReason is why the last submission was rejected, empty
+	// where it was not.
+	RejectionReason string
 }
 
 // ErrAutomaticInstallation refuses installing or uninstalling an app
@@ -186,8 +195,11 @@ type Installation struct {
 	// same app, which held the same GRN.
 	Incarnation string
 	Scope       Scope
-	CreatedBy   grn.GRN
-	CreatedAt   time.Time
+	// AcceptedActions are the requested actions its owner accepted,
+	// each held as a permit.
+	AcceptedActions []string
+	CreatedBy       grn.GRN
+	CreatedAt       time.Time
 }
 
 // NewInstallation installs a in orgGRN over scope, for createdBy. An
@@ -205,7 +217,8 @@ func NewInstallation(orgGRN grn.GRN, a *App, createdBy grn.GRN, scope Scope) (*I
 		return nil, err
 	}
 	return &Installation{GRN: g, Organization: orgGRN, App: a.GRN, Scope: scope,
-		CreatedBy: createdBy, CreatedAt: time.Now().UTC()}, nil
+		AcceptedActions: slices.Clone(a.RequestedActions),
+		CreatedBy:       createdBy, CreatedAt: time.Now().UTC()}, nil
 }
 
 // InstallationGRN names the installation in orgGRN of the app under

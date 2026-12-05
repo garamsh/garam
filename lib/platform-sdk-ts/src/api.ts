@@ -971,7 +971,11 @@ export interface paths {
          */
         get: operations["listApps"];
         put?: never;
-        post?: never;
+        /**
+         * Register an app of an organization. Requires the `owner` or `admin` role.
+         * @description Registers a private app under `grn:<org>/iam/app/<slug>` (ADR-0192 decisions 2 and 3). A slug is unique across every owner and is never reused, a deleted app's included: a second answers 409. A requested action is one single action an installation may hold; any other answers 400. Authorized as `iam:app.create` on the organization.
+         */
+        post: operations["createApp"];
         delete?: never;
         options?: never;
         head?: never;
@@ -992,6 +996,78 @@ export interface paths {
         get: operations["getApp"];
         put?: never;
         post?: never;
+        /**
+         * Delete an organization's app. Requires the `owner` or `admin` role.
+         * @description Deletes every installation of it in every organization, with their policies, instances, keys and tokens, then the app (ADR-0192 decision 3). Its slug is not reused. Authorized as `iam:app.delete` on the organization.
+         */
+        delete: operations["deleteApp"];
+        options?: never;
+        head?: never;
+        /**
+         * Change an organization's app. Requires the `owner` or `admin` role.
+         * @description Changes what the body names. Asking for `public` leaves the app private with a pending review until the platform decides it. A public app's change to its requested actions or bot-hosting request is a pending review too, and the approved ones stay in force. An action the approved request loses is withdrawn from every installation at once. Asking for `private` withdraws a pending request, and answers 409 while another organization holds an installation of a public app. Authorized as `iam:app.update` on the organization.
+         */
+        patch: operations["updateApp"];
+        trace?: never;
+    };
+    "/orgs/{org}/apps/{app}/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List an app's public keys. Requires the `owner` or `admin` role.
+         * @description Oldest first. Authorized as `iam:app.update` on the organization.
+         */
+        get: operations["listAppKeys"];
+        put?: never;
+        /**
+         * Give an app a public key. Requires the `owner` or `admin` role.
+         * @description An app holds two keys at most, so a successor is added and proven before the old one is withdrawn (ADR-0192 decision 5). A body carrying a private member is refused. Authorized as `iam:app.update` on the organization.
+         */
+        post: operations["addAppKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/apps/{app}/keys/{kid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Withdraw an app's public key. Requires the `owner` or `admin` role.
+         * @description Every token exchanged under the key is refused on the next request. Authorized as `iam:app.update` on the organization.
+         */
+        delete: operations["deleteAppKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/installations/{installation}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an app's requested actions. Requires the `owner` role.
+         * @description Writes the permits of the actions the app's approved request added since the installation's owner last accepted (ADR-0192 decision 4). The body names the whole approved set, and any other answers 409. Authorized as `iam:installation.update` on the installation.
+         */
+        post: operations["acceptInstallationActions"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2673,6 +2749,54 @@ export interface components {
              * @enum {string}
              */
             delivery: "pull";
+            review?: components["schemas"]["AppReview"];
+            /** @description Why the last review was rejected. Answered to the owning organization alone. */
+            rejectionReason?: string;
+        };
+        /** @description What waits for the platform's decision, answered to the owning organization alone. */
+        AppReview: {
+            /** @description The review's number, which the approving command names. */
+            number: number;
+            requestedActions: string[];
+            requestsBotHosting: boolean;
+        };
+        AppRegistration: {
+            /**
+             * @description 3 to 39 lowercase letters, digits and '-'.
+             * @example field-reports
+             */
+            slug: string;
+            name: string;
+            description?: string;
+            requestedActions?: string[];
+            requestsBotHosting?: boolean;
+            /** @enum {string} */
+            instances: "none" | "one" | "many";
+        };
+        /** @description A member left out is not changed. */
+        AppChange: {
+            name?: string;
+            description?: string;
+            /** @enum {string} */
+            visibility?: "private" | "public";
+            requestedActions?: string[];
+            requestsBotHosting?: boolean;
+            /** @enum {string} */
+            instances?: "none" | "one" | "many";
+        };
+        AppKey: {
+            kid: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AppKeyCreation: {
+            /** @description The public half alone, an RSA key of 3072 to 4096 bits as a JWK with its `kid`. */
+            jwk: {
+                [key: string]: unknown;
+            };
+        };
+        InstallationAcceptance: {
+            actions: string[];
         };
         /** @description One app installed in one organization (ADR-0192 decision 4). */
         Installation: {
@@ -2684,6 +2808,8 @@ export interface components {
             incarnation: string;
             /** @description The GRNs of the projects its grants reach, empty where they reach the whole organization. */
             projects: string[];
+            /** @description The requested actions its owner accepted, each held as a permit. */
+            acceptedActions: string[];
             /** @description Whether it holds `iam:bot.host`, which its owner grants apart from the actions its app requests (ADR-0192 decision 10). */
             botHosting: boolean;
             /** @description The owner that installed it. */
@@ -4788,6 +4914,38 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    createApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppRegistration"];
+            };
+        };
+        responses: {
+            /** @description The app. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["App"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
     getApp: {
         parameters: {
             query?: never;
@@ -4815,6 +4973,196 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    deleteApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An app's slug, the last segment of its GRN. */
+                app: components["parameters"]["app"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The app is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An app's slug, the last segment of its GRN. */
+                app: components["parameters"]["app"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppChange"];
+            };
+        };
+        responses: {
+            /** @description The app as changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["App"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listAppKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An app's slug, the last segment of its GRN. */
+                app: components["parameters"]["app"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppKey"][];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    addAppKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An app's slug, the last segment of its GRN. */
+                app: components["parameters"]["app"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppKeyCreation"];
+            };
+        };
+        responses: {
+            /** @description The key. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppKey"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteAppKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An app's slug, the last segment of its GRN. */
+                app: components["parameters"]["app"];
+                /** @description The key's id. */
+                kid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key is withdrawn. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    acceptInstallationActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An installation's identifier, its app's slug. */
+                installation: components["parameters"]["installation"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallationAcceptance"];
+            };
+        };
+        responses: {
+            /** @description The installation as accepted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Installation"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listInstallations: {

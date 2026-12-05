@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
 	"io"
@@ -155,6 +157,55 @@ func binding(t *testing.T, file []byte) string {
 	return string(read.Binding)
 }
 
+// freeAddress is a loopback address nothing listens on.
+func freeAddress(t *testing.T) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	address := listener.Addr().String()
+	require.NoError(t, listener.Close())
+	return address
+}
+
+// declare declares a Bot at garam on the record identity holds.
+func declare(t *testing.T, server *reference.Server, identity []byte) {
+	t.Helper()
+	var read struct {
+		Binding struct {
+			GRN string `json:"grn"`
+		} `json:"binding"`
+	}
+	require.NoError(t, json.Unmarshal(identity, &read))
+	body, err := json.Marshal(map[string]any{
+		"cluster": read.Binding.GRN,
+		"object": map[string]any{
+			"apiVersion": "bot.garam.sh/v1alpha1", "kind": "Bot",
+			"metadata": map[string]any{
+				"namespace": "default", "name": "mira"},
+			"spec": map[string]any{
+				"persona": map[string]any{"role": "dev"},
+				"agent":   map[string]any{"harness": "claude-code"}}}})
+	require.NoError(t, err)
+	recorder := httptest.NewRecorder()
+	server.Fixture().ServeHTTP(recorder, httptest.NewRequest(
+		http.MethodPost, "/declare", bytes.NewReader(body)))
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+}
+
+// held reads the daemon's path into answer, where it holds it.
+func held(app *http.Client, path string, answer any) bool {
+	response, err := app.Get("http://localhost/daemon/v1alpha1" + path)
+	if err != nil {
+		return false
+	}
+	read, err := io.ReadAll(response.Body)
+	if response.Body.Close() != nil || err != nil ||
+		response.StatusCode != http.StatusOK {
+		return false
+	}
+	return answer == nil || json.Unmarshal(read, answer) == nil
+}
+
 func TestHost_RegistersTheTokenTheDaemonHolds(t *testing.T) {
 	garam, url, caFile := startGaram(t)
 	socket, app, _ := startDaemon(t)
@@ -163,6 +214,8 @@ func TestHost_RegistersTheTokenTheDaemonHolds(t *testing.T) {
 	t.Setenv(connector.EnvCAFile, caFile)
 	t.Setenv(connector.EnvStateDir, state)
 	t.Setenv(daemon.SocketEnv, socket)
+	listen := freeAddress(t)
+	t.Setenv(connector.EnvListen, listen)
 	log := &lockedBuffer{}
 	ctx, cancel := context.WithCancel(context.Background())
 	stopped := make(chan error, 1)
@@ -189,6 +242,22 @@ func TestHost_RegistersTheTokenTheDaemonHolds(t *testing.T) {
 	assert.NotContains(t, string(kept), token)
 	assert.NotContains(t, log.String(), token)
 	assert.NotContains(t, log.String(), "PRIVATE KEY")
+
+	// A Bot declared on the record reaches the daemon, which holds the
+	// binding that names the connector's bot token server.
+	declare(t, garam, kept)
+	require.Eventually(t, func() bool {
+		return held(app, "/objects/Bot/mira", nil)
+	}, time.Minute, 100*time.Millisecond)
+	var bound daemon.Binding
+	require.True(t, held(app, "/bindings/garam", &bound))
+	assert.Equal(t, "https://"+listen, bound.BotTokenURL)
+	roots := x509.NewCertPool()
+	require.True(t, roots.AppendCertsFromPEM([]byte(bound.Trust)))
+	conn, err := tls.Dial("tcp", listen,
+		&tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS13})
+	require.NoError(t, err)
+	require.NoError(t, conn.Close())
 
 	// A spent token is reported Failed, and the identity held stays.
 	refused := settled(t, app, hand(t, app, token))

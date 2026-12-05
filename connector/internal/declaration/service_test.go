@@ -334,7 +334,15 @@ func TestStep_ResumesAfterARestartAndAnExpiredCursor(t *testing.T) {
 	h.fix("tombstone", reference.FixtureRequest{ID: b})
 	s := h.service()
 	h.step(s)
-	assert.Equal(t, before["a"].Revision, h.objects()["a"].Revision)
+	// A Bot is written again, so that Applied answers for it, and once.
+	written := h.objects()["a"]
+	assert.NotEqual(t, before["a"].Stamp, written.Stamp)
+	assert.Equal(t, before["a"].Marker, written.Marker)
+	h.step(s)
+	assert.Equal(t, written.Revision, h.objects()["a"].Revision)
+	_, stamp, ok := s.Applied(h.namespace, "a")
+	assert.True(t, ok)
+	assert.Equal(t, written.Stamp, stamp)
 	assert.Contains(t, h.objects(), "b")
 	assert.Equal(t, []string{b}, s.Orphaned())
 	assert.Equal(t, declaration.Applied, results(s)[a])
@@ -412,7 +420,7 @@ func TestApplied_AnswersOnlyForABotAppliedAndStillDeclared(t *testing.T) {
 	a := h.declare(grn, "", "a", "reviewer")
 	b := h.declare(grn, "", "b", "reviewer")
 	applied := func(s declaration.Service, name string) string {
-		id, ok := s.Applied(h.namespace, name)
+		id, _, ok := s.Applied(h.namespace, name)
 		assert.Equal(t, id != "", ok)
 		return id
 	}
@@ -430,7 +438,7 @@ func TestApplied_AnswersOnlyForABotAppliedAndStillDeclared(t *testing.T) {
 	assert.Equal(t, a, applied(s, "a"))
 	assert.Equal(t, b, applied(s, "b"))
 	assert.Empty(t, applied(s, "mine"), "refused")
-	_, ok := s.Applied("elsewhere", "a")
+	_, _, ok := s.Applied("elsewhere", "a")
 	assert.False(t, ok)
 
 	h.fix("tombstone", reference.FixtureRequest{ID: b})

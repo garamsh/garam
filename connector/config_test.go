@@ -1,6 +1,7 @@
 package connector_test
 
 import (
+	"net/netip"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -23,6 +24,7 @@ func TestLoadHost_Defaults(t *testing.T) {
 		ServerURL:    "https://machine.garam.example:8443",
 		StateDir:     "/var/lib/garam-connector",
 		DaemonSocket: "/run/garam-bot-daemon/api.sock",
+		Listen:       netip.MustParseAddrPort("127.0.0.1:8445"),
 	}, cfg)
 }
 
@@ -48,5 +50,22 @@ func TestLoadHost_Refuses(t *testing.T) {
 
 			assert.True(t, errorx.IsKind(err, errorx.KindInvalidArgument))
 		})
+	}
+}
+
+// Bot tokens are served on loopback alone, at a port the daemon can be
+// told.
+func TestLoadHost_RefusesListen(t *testing.T) {
+	for _, listen := range []string{
+		"0.0.0.0:8445", "192.0.2.1:8445", "localhost:8445", "127.0.0.1:0"} {
+		env := map[string]string{
+			connector.EnvServerURL: "https://garam.example",
+			connector.EnvStateDir:  "/s",
+			connector.EnvListen:    listen,
+		}
+
+		_, err := connector.LoadHost(func(k string) string { return env[k] })
+
+		assert.True(t, errorx.IsKind(err, errorx.KindInvalidArgument), listen)
 	}
 }

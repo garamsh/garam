@@ -45,9 +45,11 @@ type Service interface {
 	// Snapshot answers Outcomes and Orphaned as of one pass.
 	Snapshot() (Outcomes, []string)
 	// Applied answers the declaration the Bot of namespace and name was
-	// applied from under the record registered now. It answers false for
-	// a Bot deleted, orphaned or refused.
-	Applied(namespace, name string) (declarationID string, ok bool)
+	// applied from under the record registered now, and the Stamp the
+	// place answered to that write. It answers false for a Bot deleted,
+	// orphaned, refused or not written by this Service.
+	Applied(namespace, name string) (declarationID, stamp string,
+		ok bool)
 }
 
 // Config is what a Service is built from. Feed, Identity and Place are
@@ -94,9 +96,12 @@ type service struct {
 	mu       sync.Mutex
 	outcomes Outcomes
 	orphaned []string
-	bots     map[target]string
+	bots     map[target]appliedBot
 	// record is the one bots was applied under.
 	record string
+	// written holds the Stamp the place answered to each Bot this
+	// Service wrote. Only Step touches it.
+	written map[target]string
 }
 
 // NewService returns a Service over cfg. Step and Run are not safe for
@@ -195,7 +200,8 @@ func (s *service) reset(record string, registration uint64) {
 	s.view = &view{registration: registration, record: record,
 		live: map[string]desired{}, deleted: map[string]bool{}}
 	s.publish(Outcomes{Record: record, ByID: map[string]Outcome{}}, nil)
-	s.keep(record, map[target]string{})
+	s.written = nil
+	s.keep(record, map[target]appliedBot{})
 }
 
 // poll reads one page, exchanging again once on a 401 (AUTH-3).
@@ -267,7 +273,7 @@ func (s *service) reconcile(ctx context.Context, v *view) error {
 	}
 	s.announce(v, listed)
 	waiting := false
-	bots := map[target]string{}
+	bots := map[target]appliedBot{}
 	for _, object := range listed {
 		marker := object.Marker
 		if marker == nil || marker.Record != v.record || object.FromFile ||
@@ -318,8 +324,8 @@ func (s *service) reconcile(ctx context.Context, v *view) error {
 				outcomes.ByID[id] = last
 			}
 			for at, from := range before {
-				if from == id {
-					bots[at] = id
+				if from.id == id {
+					bots[at] = from
 				}
 			}
 			continue
@@ -343,8 +349,8 @@ func (s *service) reconcile(ctx context.Context, v *view) error {
 		if err != nil {
 			return errorx.Wrap(err, "read an applied declaration")
 		}
-		if at.kind == botKind {
-			bots[at] = id
+		if stamp, mine := s.written[at]; mine {
+			bots[at] = appliedBot{id: id, stamp: stamp}
 		}
 	}
 	var orphaned []string
@@ -403,15 +409,22 @@ func (s *service) apply(ctx context.Context, record, namespace, id string,
 			marker.ID != id {
 			return outcome(Conflict, key+" is held by another object")
 		}
-		if marker.Generation >= declaration.generation {
+		// A Bot this Service did not write as it stands is written
+		// again (DECL-10), so that Applied can answer for it.
+		stamp, mine := s.written[at]
+		stands := at.kind != botKind ||
+			marker.Generation > declaration.generation ||
+			mine && stamp == object.Stamp
+		if marker.Generation >= declaration.generation && stands {
 			return Outcome{Generation: marker.Generation, Result: Applied}, nil
 		}
 		revision = object.Revision
 	}
 	marker := Marker{Record: record, ID: id, Generation: declaration.generation}
 	marked, err := mark(declaration.object, marker)
+	var stamp string
 	if err == nil {
-		err = s.cfg.Place.Put(ctx, at.kind, at.name, revision, marked)
+		stamp, err = s.cfg.Place.Put(ctx, at.kind, at.name, revision, marked)
 	}
 	switch {
 	case errors.Is(err, ErrHeld):
@@ -423,7 +436,14 @@ func (s *service) apply(ctx context.Context, record, namespace, id string,
 	case err != nil:
 		return Outcome{}, err
 	}
-	held[key] = Object{Kind: at.kind, Name: at.name, Marker: &marker}
+	held[key] = Object{Kind: at.kind, Name: at.name, Marker: &marker,
+		Stamp: stamp}
+	if at.kind == botKind {
+		if s.written == nil {
+			s.written = map[target]string{}
+		}
+		s.written[at] = stamp
+	}
 	s.cfg.Log.Info("applied a declaration", "declaration", id,
 		"kind", at.kind, "name", at.name,
 		"generation", declaration.generation)
@@ -433,14 +453,17 @@ func (s *service) apply(ctx context.Context, record, namespace, id string,
 // botKind is interface 1's kind of a bot.
 const botKind = "Bot"
 
+// appliedBot is a declared Bot as this Service wrote it.
+type appliedBot struct{ id, stamp string }
+
 // keep replaces what Applied answers from.
-func (s *service) keep(record string, bots map[target]string) {
+func (s *service) keep(record string, bots map[target]appliedBot) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.record, s.bots = record, bots
 }
 
-func (s *service) appliedBots() map[target]string {
+func (s *service) appliedBots() map[target]appliedBot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return maps.Clone(s.bots)
@@ -451,21 +474,22 @@ func (s *service) appliedBots() map[target]string {
 func (s *service) withdraw(live map[string]desired) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	maps.DeleteFunc(s.bots, func(_ target, id string) bool {
-		_, ok := live[id]
+	maps.DeleteFunc(s.bots, func(_ target, bot appliedBot) bool {
+		_, ok := live[bot.id]
 		return !ok
 	})
 }
 
-func (s *service) Applied(namespace, name string) (string, bool) {
+func (s *service) Applied(namespace, name string) (declarationID,
+	stamp string, ok bool) {
 	record, _, registered := s.cfg.Identity.Registration()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !registered || record.GRN != s.record {
-		return "", false
+		return "", "", false
 	}
-	id, ok := s.bots[target{kind: botKind, namespace: namespace, name: name}]
-	return id, ok
+	bot, ok := s.bots[target{kind: botKind, namespace: namespace, name: name}]
+	return bot.id, bot.stamp, ok
 }
 
 // maxMessage is DeclarationOutcome's bound on a message.

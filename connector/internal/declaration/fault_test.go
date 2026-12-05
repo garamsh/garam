@@ -79,8 +79,9 @@ func (p *place) Objects(context.Context) ([]declaration.Object, error) {
 	return p.objects, nil
 }
 
-func (p *place) Put(context.Context, string, string, string, []byte) error {
-	return p.putErr
+func (p *place) Put(context.Context, string, string, string,
+	[]byte) (string, error) {
+	return "stamp", p.putErr
 }
 
 func (p *place) Delete(_ context.Context, owner, _, name, _ string) error {
@@ -169,7 +170,7 @@ func TestStep_KeepsWhatWasAppliedWhileItsSuccessorWaits(t *testing.T) {
 	f.step(t)
 
 	assert.Equal(t, int64(1), f.service.Outcomes().ByID["a"].Generation)
-	id, ok := f.service.Applied("ns", "a")
+	id, _, ok := f.service.Applied("ns", "a")
 	assert.True(t, ok)
 	assert.Equal(t, "a", id)
 
@@ -215,7 +216,7 @@ func TestStep_KeepsAPendingTombstoneUntilItsDeleteHolds(t *testing.T) {
 
 	// The same record registers again: the cursor alone is dropped.
 	f.identity.count++
-	_, ok := f.service.Applied("ns", "a")
+	_, _, ok := f.service.Applied("ns", "a")
 	assert.True(t, ok)
 	f.place.deleteErr = nil
 	f.feed.pages = []declaration.Page{page(apply("a", "a", 1))}

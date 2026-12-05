@@ -6,10 +6,10 @@ releases it requires, and how it is packaged.
 
 Built so far: the folder, its gate, its page with the dashboard, a
 Bot's screen and the states of a PC whose daemon cannot be read, the
-desktop notifications, the client of the PC's daemon, the account
-path's core, the registration of the PC in the core and the packages
-(#2128). Not built: the screens that sign in and register, and the
-other screens.
+screens that sign in and connect this PC, the desktop notifications,
+the client of the PC's daemon, the account path's core, the
+registration of the PC in the core and the packages (#2128). Not
+built: the other screens.
 Each section below says which of its parts exist.
 
 ## Contents
@@ -54,6 +54,13 @@ chooses now, and the dashboard then offers an undo, which is a start.
 The daemon's API has no restart: the core stops the Bot at once, waits
 the 5 seconds in which the daemon takes a stopped Bot from its host,
 and starts it. If the app ends in that wait, the Bot stays stopped.
+
+A person who is signed out, on a PC with no Bot to show, is asked to
+sign in. The page shows the grant's code and opens the page that
+approves it in the system's browser; cancelling ends the wait in the
+core. Where the PC already has Bots, the dashboard stays and the top bar
+offers the sign-in. Signed in, the top bar holds an account menu that
+signs out. It shows no name, since the core reads none.
 
 Its tokens and stylesheet are `lib/design/`'s, built by Tailwind's Vite
 plugin, and it follows the desktop's colour scheme.
@@ -139,23 +146,31 @@ without actions can report a dismissal as a click.
 ## Registering the PC
 
 `internal/registration/` is built and bound by `internal/app/`'s
-`RegistrationService`; no page calls it yet.
+`RegistrationService`. The page calls it from the dialog that the
+dashboard's empty state opens for a signed-in person.
 
 - It lists the organizations the person may host bots in: those where
   `checkPermissions` allows every step still to take. The steps are
   installing the `garam-bot-connector` app, granting its installation
   bot hosting and creating an instance of it (ADR-0192). A person with
-  no organization, and one who may in none, are each refused by name.
+  no organization, and one who may in none, are each refused by name,
+  which the bound call answers as a state the page puts into words.
 - To connect, it checks the daemon's release first, so a daemon that is
   down or unsupported creates nothing. It then installs and grants what
   the organization lacks, creates an instance of kind `pc` named by the
-  person or else by the host name, and posts the one-time token to the
-  daemon as controller `garam`. The token is held in memory for that
-  call alone, and neither the page nor an error carries it.
+  person or else by the host name, which the dialog starts with, and
+  posts the one-time token to the daemon as controller `garam`. The
+  token is held in memory for that call alone, and neither the page nor
+  an error carries it.
 - It reads the registration's progress as the daemon holds it:
   `Pending`, `Claimed`, `Registered`, `Failed`, `Expired`, or `unknown`
   for a state a later daemon adds, with the connector's message. A
   registration the daemon no longer holds is reported as such.
+- The page asks for the progress again 2 seconds after each answer,
+  with the dialog open or closed, until it is `Registered`, `Failed` or
+  `Expired`. A read that fails is shown and asked again. `Failed` and
+  `Expired` offer a new connection. What the page knows of a connection
+  lasts as long as the window's page and ends at sign-out.
 - Its tests run garam-bot's reference daemon in the test's process,
   playing the connector's claim and report over the socket, against a
   fake of the API's routes. None runs with garam's connector or stack.
@@ -222,6 +237,12 @@ account's places and bots are is the platform's.
   created, because the token did not reach the daemon or the connector
   reported `Failed`: its record stays in the organization, and
   connecting again creates another.
+- **Whether this PC is already connected.** Interface 12 reads a
+  registration only by its identifier, which only the running page
+  holds, so after a restart a connected PC with no Bot is offered the
+  connection again, and taking it creates another instance.
+- **That signing in and connecting work against a running garam and its
+  connector.** The page's tests put stubs in the core's place.
 - **When a person paused a Bot,** which the daemon does not answer; the
   page shows when its `Available` condition last changed.
 - **Where the `.deb` and `.rpm` repository is hosted,** so how an

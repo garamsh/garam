@@ -4,10 +4,12 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { App } from "./App";
+import { stubAccount } from "./stubAccount";
 import type { Bot, Core } from "./place";
 
 afterEach(() => {
@@ -43,6 +45,7 @@ const working = (summary: string) => ({
 });
 
 const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
+  ...stubAccount,
   listBots: async () => ({ state: "read", bots: await listBots() }),
   startService: async () => ({ outcome: "started", detail: "" }),
   onOpenBot: () => () => {},
@@ -125,7 +128,8 @@ test("does not call a bot fine that is neither working nor ready", async () => {
 test("offers nothing on a row but opening the bot", async () => {
   await show([bot("helper")]);
 
-  expect(screen.getAllByRole("button")).toHaveLength(1);
+  const content = within(screen.getByRole("main"));
+  expect(content.getAllByRole("button")).toHaveLength(1);
 });
 
 test("says how to get a first bot where the place holds none", async () => {

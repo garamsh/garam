@@ -1,5 +1,7 @@
 import { Browser, Call, Clipboard, Events } from "@wailsio/runtime";
 
+import { accountCore } from "./account";
+
 // The task a Bot has in hand.
 export interface CurrentTask {
   summary: string;
@@ -72,6 +74,7 @@ const OPEN_BOT = "open-bot";
 // What the page asks of the core. The page holds no socket and no
 // token: the core reaches the daemon.
 export const core = {
+  ...accountCore,
   listBots: async () => (await Call.ByName(`${PLACE}.Bots`)) as Listing,
   startService: async () =>
     (await Call.ByName(`${DAEMON}.Start`)) as DaemonStart,

@@ -2,19 +2,21 @@ import { Button } from "@garam/design/ui/button";
 import { Skeleton } from "@garam/design/ui/skeleton";
 import { useCallback, useEffect, useState } from "react";
 
+import { AccountMenu } from "./AccountMenu";
 import { BotScreen } from "./BotScreen";
+import { ConnectDialog } from "./ConnectDialog";
 import { Dashboard } from "./Dashboard";
+import { message } from "./message";
 import type { Bot, Core, Listing } from "./place";
 import { NotAdmitted, ServiceDown, Unsupported } from "./PlaceState";
 import { Shell } from "./Shell";
+import { SignIn } from "./SignIn";
 import { clock } from "./state";
 import { Toast, type Undoable } from "./Toast";
+import { type PcConnection, useConnection } from "./useConnection";
 
 // How long after one answer the list is asked for again.
 const REFRESH_MS = 5_000;
-
-const message = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
 
 interface State {
   // The last list read, kept while later reads fail.
@@ -26,8 +28,8 @@ interface State {
   busy: boolean;
 }
 
-// The window: the shell holding the dashboard of this PC's Bots, or
-// the screen of the one opened from it.
+// The window: the shell holding the dashboard of this PC's Bots, the
+// screen of the one opened from it, or the sign-in.
 export function App({ core }: { core: Core }) {
   const { listBots } = core;
   const [open, setOpen] = useState<string>();
@@ -36,6 +38,12 @@ export function App({ core }: { core: Core }) {
   const [state, setState] = useState<State>({ busy: true });
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  // Absent until the core answers.
+  const [signedIn, setSignedIn] = useState<boolean>();
+  const [signingIn, setSigningIn] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [accountFailure, setAccountFailure] = useState<string>();
+  const connection = useConnection(core);
 
   useEffect(() => {
     let current = true;
@@ -71,6 +79,38 @@ export function App({ core }: { core: Core }) {
     };
   }, [listBots, attempt]);
 
+  useEffect(() => {
+    core.signedIn().then(setSignedIn, (error: unknown) => {
+      setAccountFailure(`Couldn’t read your sign-in: ${message(error)}`);
+    });
+  }, [core]);
+  const signedInNow = () => {
+    setSigningIn(false);
+    setSignedIn(true);
+    setAccountFailure(undefined);
+  };
+  const signOut = () => {
+    setAccountFailure(undefined);
+    core.signOut().then(
+      () => {
+        setSignedIn(false);
+        setConnecting(false);
+        connection.reset();
+      },
+      (error: unknown) => {
+        setAccountFailure(`Couldn’t sign out: ${message(error)}`);
+      },
+    );
+  };
+
+  // Signed out with no bot here, signing in is all there is to do.
+  const signInOnly =
+    open === undefined &&
+    signedIn === false &&
+    !state.blocked &&
+    state.read?.bots.length === 0;
+  const onSignIn = signingIn || signInOnly;
+
   const { onOpenBot } = core;
   useEffect(() => onOpenBot(setOpen), [onOpenBot]);
 
@@ -90,20 +130,54 @@ export function App({ core }: { core: Core }) {
   };
 
   return (
-    <Shell>
+    <Shell
+      account={
+        signedIn !== undefined &&
+        (signedIn || !onSignIn) && (
+          <AccountMenu
+            signedIn={signedIn}
+            signIn={() => setSigningIn(true)}
+            signOut={signOut}
+          />
+        )
+      }
+    >
+      {accountFailure && (
+        <p role="alert" className="text-xs text-danger">
+          {accountFailure}
+        </p>
+      )}
       {undoFailure && (
         <p role="alert" className="text-xs text-danger">
           {undoFailure}
         </p>
       )}
-      <Content
-        state={state}
-        retry={retry}
-        core={core}
-        open={open}
-        setOpen={setOpen}
-        paused={paused}
-      />
+      {onSignIn ? (
+        <SignIn
+          core={core}
+          done={signedInNow}
+          back={signInOnly ? undefined : () => setSigningIn(false)}
+        />
+      ) : (
+        <Content
+          state={state}
+          retry={retry}
+          core={core}
+          open={open}
+          setOpen={setOpen}
+          paused={paused}
+          signedIn={signedIn}
+          connection={connection}
+          connect={() => setConnecting(true)}
+        />
+      )}
+      {connecting && (
+        <ConnectDialog
+          core={core}
+          connection={connection}
+          close={() => setConnecting(false)}
+        />
+      )}
       {undo && <Toast done={undo} undo={takeBack} dismiss={dismiss} />}
     </Shell>
   );
@@ -116,6 +190,9 @@ function Content({
   open,
   setOpen,
   paused,
+  signedIn,
+  connection: { at },
+  connect,
 }: {
   state: State;
   retry: () => void;
@@ -123,6 +200,9 @@ function Content({
   open?: string;
   setOpen: (name?: string) => void;
   paused: (done: Undoable) => void;
+  signedIn?: boolean;
+  connection: PcConnection;
+  connect: () => void;
 }) {
   if (blocked) {
     const again = { retry, busy, detail: blocked.detail };
@@ -153,6 +233,18 @@ function Content({
     : busy
       ? "checking…"
       : "checked just now";
+  const registered =
+    at.step === "held" && at.registration.state === "Registered";
+  const empty = registered
+    ? { detail: "Put a bot on it from garam" }
+    : {
+        detail: "Connect this PC to garam, then put a bot on it from garam",
+        action: signedIn && (
+          <Button className="self-start" onClick={connect}>
+            Connect this PC
+          </Button>
+        ),
+      };
   return (
     <>
       {failure && (
@@ -166,6 +258,7 @@ function Content({
           checked={checked}
           now={Date.now()}
           open={setOpen}
+          empty={empty}
         />
       ) : (
         <BotScreen

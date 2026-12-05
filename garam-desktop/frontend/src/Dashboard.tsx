@@ -43,15 +43,11 @@ export function Dashboard({
   return (
     <>
       <Verdict rows={rows} checked={checked} />
-      <Section title="Needs you">
-        {waiting.length ? (
+      {waiting.length > 0 && (
+        <Section title="Needs you">
           <Rows label="Needs you" rows={waiting} now={now} open={open} />
-        ) : (
-          <p className="px-1 text-xs text-muted-foreground">
-            Nothing is waiting for you.
-          </p>
-        )}
-      </Section>
+        </Section>
+      )}
       <Section title="On this PC">
         {others.length ? (
           <Rows label="On this PC" rows={others} now={now} open={open} />

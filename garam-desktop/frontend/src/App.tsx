@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 
 import { BotScreen } from "./BotScreen";
 import { Dashboard } from "./Dashboard";
-import type { Bot, Core } from "./place";
+import type { Bot, Core, Listing } from "./place";
+import { NotAdmitted, ServiceDown, Unsupported } from "./PlaceState";
 import { Shell } from "./Shell";
 import { clock } from "./state";
 import { Toast, type Undoable } from "./Toast";
@@ -18,6 +19,8 @@ const message = (error: unknown) =>
 interface State {
   // The last list read, kept while later reads fail.
   read?: { bots: Bot[]; at: number };
+  // Why the daemon answers no list, as the latest read found it.
+  blocked?: Exclude<Listing, { state: "read" }>;
   // Why the latest read failed.
   failure?: string;
   busy: boolean;
@@ -41,13 +44,18 @@ export function App({ core }: { core: Core }) {
       setState((state) => ({ ...state, busy: true }));
       listBots()
         .then(
-          (bots) =>
+          (listing) =>
             current &&
-            setState({ read: { bots, at: Date.now() }, busy: false }),
+            setState(
+              listing.state === "read"
+                ? { read: { bots: listing.bots, at: Date.now() }, busy: false }
+                : { blocked: listing, busy: false },
+            ),
           (error: unknown) =>
             current &&
             setState((state) => ({
               ...state,
+              blocked: undefined,
               failure: message(error),
               busy: false,
             })),
@@ -62,6 +70,9 @@ export function App({ core }: { core: Core }) {
       clearTimeout(next);
     };
   }, [listBots, attempt]);
+
+  const { onOpenBot } = core;
+  useEffect(() => onOpenBot(setOpen), [onOpenBot]);
 
   // A pause leaves for the dashboard, where its row says what follows.
   const paused = (done: Undoable) => {
@@ -99,7 +110,7 @@ export function App({ core }: { core: Core }) {
 }
 
 function Content({
-  state: { read, failure, busy },
+  state: { read, blocked, failure, busy },
   retry,
   core,
   open,
@@ -113,6 +124,13 @@ function Content({
   setOpen: (name?: string) => void;
   paused: (done: Undoable) => void;
 }) {
+  if (blocked) {
+    const again = { retry, busy, detail: blocked.detail };
+    if (blocked.state === "down") return <ServiceDown {...again} core={core} />;
+    if (blocked.state === "notAdmitted")
+      return <NotAdmitted {...again} core={core} user={blocked.user} />;
+    return <Unsupported {...again} daemonOlder={blocked.daemonOlder} />;
+  }
   if (!read) {
     if (!failure) return <Loading />;
     return (

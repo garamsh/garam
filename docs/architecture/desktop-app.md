@@ -4,10 +4,12 @@ What the Linux desktop app, `garam-desktop/`, is responsible for: the
 two paths it reaches the PC and the account by, what it holds, the
 releases it requires, and how it is packaged.
 
-Built so far: the folder, its gate, its page with the dashboard and a
-Bot's screen, the client of the PC's daemon, the account path's core,
-the registration of the PC in the core and the packages (#2128). Not
-built: the screens that sign in and register, and the other screens.
+Built so far: the folder, its gate, its page with the dashboard, a
+Bot's screen and the states of a PC whose daemon cannot be read, the
+desktop notifications, the client of the PC's daemon, the account
+path's core, the registration of the PC in the core and the packages
+(#2128). Not built: the screens that sign in and register, and the
+other screens.
 Each section below says which of its parts exist.
 
 ## Contents
@@ -62,6 +64,38 @@ embeds the page's build. The core links WebKitGTK: Wails v3.1.0 builds
 against GTK 4, WebKitGTK 6.0 and libsoup 3 by default, which
 `make -C garam-desktop system-deps` installs on a runner and names
 elsewhere.
+
+## When the daemon cannot be read
+
+The bound list answers a state, and the page shows one screen for each
+in place of the dashboard:
+
+- **Down,** where the socket does not answer: the work is not lost, and
+  a button starts the daemon's unit. The core runs
+  `pkexec systemctl start garam-bot-daemon.service`, which asks the
+  person for a password; the app holds no privilege of its own. Where
+  `pkexec` is missing, refused or fails, the page gives the command to
+  copy.
+- **Not admitted,** where the socket refuses the person or the daemon
+  answers `forbidden_peer`: the page gives the commands that add them
+  to `garam-bot-users` and restart the daemon, and says to log out and
+  in.
+- **Unsupported,** where the daemon's releases are outside what the app
+  requires: the page says whether the app or the daemon is the older
+  one to update. The app updates neither itself.
+
+## Notifications
+
+While the app runs, the core reads the list every 5 seconds and sends a
+desktop notification when a Bot stops responding or fails to start, and
+for nothing else. It sends one per change: a fault that lasts is not
+repeated, and what the first read finds is not announced. Which of the
+two a Bot has is decided in `internal/place/` and carried to the page,
+so the screen and the notification agree. Clicking one raises the
+window on that Bot's screen. They go through Wails' notification
+service, over D-Bus on Linux; where that service does not start, the
+app runs without notifications and logs why. A notification server
+without actions can report a dismissal as a click.
 
 ## The two paths
 
@@ -200,6 +234,10 @@ account's places and bots are is the platform's.
   `gtk3`); the CI runner is the same release. Debian 12 and the RPM
   distributions are unmeasured, and the packages the default build
   needs decide which releases the `.deb` and the `.rpm` can name.
+- **That a notification appears on a desktop and its click opens the
+  Bot.** The tests stop at the core's sender.
+- **That `pkexec` starts the unit from the app on an installed PC.** The
+  tests put a fake in the command runner's place.
 - **That the window opens and the page reaches the core.** No test
   starts the web view; the Bot list is tested at the core's method and
   at the page's component, and the call between them is a name the page

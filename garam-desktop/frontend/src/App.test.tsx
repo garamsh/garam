@@ -26,6 +26,7 @@ function bot(name: string, over: Partial<Bot> = {}): Bot {
     stopping: false,
     activity: { finished: [] },
     available: { status: "True", reason: "Available", since: SINCE },
+    fault: "",
     ...over,
   };
 }
@@ -42,7 +43,10 @@ const working = (summary: string) => ({
 });
 
 const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
-  listBots,
+  listBots: async () => ({ state: "read", bots: await listBots() }),
+  startService: async () => ({ outcome: "started", detail: "" }),
+  onOpenBot: () => () => {},
+  copy: async () => {},
   stop: async () => ({ afterCurrentUnsupported: false }),
   start: async () => {},
   restart: async () => {},
@@ -71,7 +75,7 @@ test("says all are fine and gives each bot one state and sentence", async () => 
   expect(
     screen.getByText("1 working, 1 ready, 1 paused · checked just now"),
   ).toBeDefined();
-  expect(screen.getByText("Nothing is waiting for you.")).toBeDefined();
+  expect(screen.queryByRole("heading", { name: "Needs you" })).toBeNull();
   expect(rows("On this PC")).toEqual([
     "reviewerWorking · Reviewing PR #4126 min",
     "helperReady · Waiting for new messages",
@@ -83,9 +87,10 @@ test("puts bots not responding or failed to start under Needs you", async () => 
   const verdict = await show([
     bot("tester", {
       available: down("Unresponsive"),
+      fault: "unresponsive",
       activity: working("the nightly test run"),
     }),
-    bot("builder", { available: down("Failed") }),
+    bot("builder", { available: down("Failed"), fault: "failed" }),
     bot("helper"),
   ]);
 

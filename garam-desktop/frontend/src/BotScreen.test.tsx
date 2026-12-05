@@ -25,6 +25,7 @@ const busy: Bot = {
   stopped: false,
   stopping: false,
   available: { status: "True", reason: "Available", since: AT },
+  fault: "",
   activity: {
     current: { summary: "Reviewing PR #412", startedAt: AT },
     finished: [
@@ -55,7 +56,13 @@ const stopped: Bot = {
 function fake(first: Bot, { tooOld = false } = {}) {
   let bot = first;
   const core = {
-    listBots: vi.fn(async () => [bot]),
+    listBots: vi.fn(async () => ({ state: "read" as const, bots: [bot] })),
+    startService: vi.fn(async () => ({
+      outcome: "started" as const,
+      detail: "",
+    })),
+    onOpenBot: () => () => {},
+    copy: vi.fn(async () => {}),
     stop: vi.fn(async (_: string, mode: StopMode) => {
       if (tooOld && mode === "after-current") {
         return { afterCurrentUnsupported: true };

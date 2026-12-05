@@ -57,6 +57,7 @@ export function clock(time: string): string {
 export function stateOf({
   stopped,
   stopping,
+  fault,
   activity: { current },
   available,
 }: Bot): BotState {
@@ -69,7 +70,7 @@ export function stateOf({
     };
   }
   const reason = available?.status === "True" ? undefined : available?.reason;
-  if (reason === "Unresponsive") {
+  if (fault === "unresponsive") {
     const during = current ? `, during ${current.summary}` : "";
     return {
       kind: "unresponsive",
@@ -77,7 +78,7 @@ export function stateOf({
       since: available!.since,
     };
   }
-  if (reason === "Failed" || reason === "BotInvalid") {
+  if (fault === "failed") {
     return {
       kind: "failed",
       sentence:

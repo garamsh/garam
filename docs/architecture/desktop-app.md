@@ -5,13 +5,15 @@ two paths it reaches the PC and the account by, what it holds, the
 releases it requires, and how it is packaged.
 
 Built so far: the folder, its gate, its page with the dashboard, the
-client of the PC's daemon, the account path's core and the packages
-(#2128). Not built: the registration of the PC and the other screens.
-Each section below says which of its parts exist.
+client of the PC's daemon, the account path's core, the registration of
+the PC in the core and the packages (#2128). Not built: the screens
+that sign in and register, and the other screens. Each section below
+says which of its parts exist.
 
 ## Contents
 - What it is
 - The two paths
+- Registering the PC
 - What it holds and what it must not
 - The releases it requires
 - Packaging
@@ -60,12 +62,12 @@ elsewhere.
   unsupported, never as a daemon that is down. Its tests run garam-bot's
   client suite against the suite's scripted daemon, and list Bots from
   garam-bot's reference daemon, which they serve in the test's process.
-  It reads, watches, claims, deletes, stops and starts; it writes no
-  object. A Bot it answers carries its activity, whether a stop after
-  the current task is pending and its `Available` condition. A stop
-  waits for the current task unless the caller asks for now.
-  `internal/app/`'s `PlaceService` binds the list, the stop and the
-  start; the page calls the list alone.
+  It reads, watches, claims, deletes, stops and starts, and posts and
+  reads a registration; it writes no object. A Bot it answers carries
+  its activity, whether a stop after the current task is pending and its
+  `Available` condition. A stop waits for the current task unless the
+  caller asks for now. `internal/app/`'s `PlaceService` binds the list,
+  the stop and the start; the page calls the list alone.
 - **The whole account:** `garam-desktop/internal/account/`, built: the
   client of garam's public API through `lib/platform-sdk-go/`, signed
   in by the device grant (ADR-0120) with a session of its own. The
@@ -87,6 +89,30 @@ elsewhere.
   test fails the build when one does. Registering the PC is the one act
   needing both, and `garam-desktop/internal/registration/` is the one
   place they meet.
+
+## Registering the PC
+
+`internal/registration/` is built and bound by `internal/app/`'s
+`RegistrationService`; no page calls it yet.
+
+- It lists the organizations the person may host bots in: those where
+  `checkPermissions` allows every step still to take. The steps are
+  installing the `garam-bot-connector` app, granting its installation
+  bot hosting and creating an instance of it (ADR-0192). A person with
+  no organization, and one who may in none, are each refused by name.
+- To connect, it checks the daemon's release first, so a daemon that is
+  down or unsupported creates nothing. It then installs and grants what
+  the organization lacks, creates an instance of kind `pc` named by the
+  person or else by the host name, and posts the one-time token to the
+  daemon as controller `garam`. The token is held in memory for that
+  call alone, and neither the page nor an error carries it.
+- It reads the registration's progress as the daemon holds it:
+  `Pending`, `Claimed`, `Registered`, `Failed`, `Expired`, or `unknown`
+  for a state a later daemon adds, with the connector's message. A
+  registration the daemon no longer holds is reported as such.
+- Its tests run garam-bot's reference daemon in the test's process,
+  playing the connector's claim and report over the socket, against a
+  fake of the API's routes. None runs with garam's connector or stack.
 
 ## What it holds and what it must not
 
@@ -144,6 +170,10 @@ account's places and bots are is the platform's.
 ## Not established
 
 - **Every part this page does not call built** (#2128).
+- **What removes the instance of a connection that failed** after it was
+  created, because the token did not reach the daemon or the connector
+  reported `Failed`: its record stays in the organization, and
+  connecting again creates another.
 - **When a person paused a Bot,** which the daemon does not answer; the
   page shows when its `Available` condition last changed.
 - **Where the `.deb` and `.rpm` repository is hosted,** so how an

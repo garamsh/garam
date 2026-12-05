@@ -85,7 +85,7 @@ func (c *Client) Places(ctx context.Context) ([]Place, error) {
 	}
 	var places []Place
 	for _, org := range orgs {
-		found, err := orgPlaces(ctx, api, org)
+		found, err := orgPlaces(ctx, api, org.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -104,8 +104,15 @@ func (c *Client) Places(ctx context.Context) ([]Place, error) {
 	return places, nil
 }
 
-func listOrgs(ctx context.Context, api *platformsdk.ClientWithResponses) ([]string, error) {
-	var orgs []string
+// Org is an organization the person belongs to.
+type Org struct {
+	// ID is what the API's paths name it by.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+func listOrgs(ctx context.Context, api *platformsdk.ClientWithResponses) ([]Org, error) {
+	var orgs []Org
 	for offset := 0; ; offset += orgPage {
 		limit, off := orgPage, offset
 		resp, err := api.ListOrgsWithResponse(ctx, &platformsdk.ListOrgsParams{Limit: &limit, Offset: &off})
@@ -120,7 +127,7 @@ func listOrgs(ctx context.Context, api *platformsdk.ClientWithResponses) ([]stri
 			if err != nil {
 				return nil, err
 			}
-			orgs = append(orgs, id)
+			orgs = append(orgs, Org{ID: id, Name: o.Name})
 		}
 		if len(*resp.JSON200) < orgPage {
 			return orgs, nil

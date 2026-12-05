@@ -6,6 +6,7 @@
 package place
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -78,10 +79,16 @@ type answer struct {
 	retryAfter time.Duration
 }
 
-// send makes one request to the socket T-2 names. Each request has a
-// connection of its own, closed with its answer, so the transport
-// never repeats a request on a connection the daemon closed (CLI-6).
+// send makes one request without a body.
 func send(ctx context.Context, method, path string, query url.Values) (answer, error) {
+	return sendBody(ctx, method, path, query, nil)
+}
+
+// sendBody makes one request to the socket T-2 names. Each request has
+// a connection of its own, closed with its answer, so the transport
+// never repeats a request on a connection the daemon closed (CLI-6). A
+// nil body sends none.
+func sendBody(ctx context.Context, method, path string, query url.Values, body []byte) (answer, error) {
 	socket := v1alpha1.SocketPath()
 	transport := &http.Transport{
 		DisableKeepAlives: true,
@@ -94,20 +101,27 @@ func send(ctx context.Context, method, path string, query url.Values) (answer, e
 	if len(query) > 0 {
 		target += "?" + query.Encode()
 	}
-	request, err := http.NewRequestWithContext(ctx, method, target, nil)
+	var content io.Reader
+	if body != nil {
+		content = bytes.NewReader(body)
+	}
+	request, err := http.NewRequestWithContext(ctx, method, target, content)
 	if err != nil {
 		return answer{}, err
+	}
+	if body != nil {
+		request.Header.Set("Content-Type", "application/json")
 	}
 	response, err := (&http.Client{Transport: transport}).Do(request)
 	if err != nil {
 		return answer{}, fmt.Errorf("reach the daemon at %s: %w", socket, err)
 	}
 	defer func() { _ = response.Body.Close() }()
-	body, err := io.ReadAll(io.LimitReader(response.Body, v1alpha1.MaxBody))
+	read, err := io.ReadAll(io.LimitReader(response.Body, v1alpha1.MaxBody))
 	if err != nil {
 		return answer{}, fmt.Errorf("read the daemon's answer: %w", err)
 	}
-	a := answer{status: response.StatusCode, body: body}
+	a := answer{status: response.StatusCode, body: read}
 	if seconds, err := strconv.Atoi(response.Header.Get("Retry-After")); err == nil && seconds > 0 {
 		a.retryAfter = time.Duration(seconds) * time.Second
 	}

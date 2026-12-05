@@ -118,6 +118,6 @@ var (
 	ErrTaskNotFound = errorx.New(errorx.KindNotFound, "task not found")
 	ErrInvalidTask  = errorx.New(errorx.KindInvalidArgument,
 		"a task has a title of 1 to 500 bytes, a description of at most 40000, a status of todo, doing or done, a due date as YYYY-MM-DD, and at most 20 pages and 20 messages")
-	ErrInvalidAssignee = errorx.New(errorx.KindInvalidArgument, "an assignee is a person's or an agent's GRN")
+	ErrInvalidAssignee = errorx.New(errorx.KindInvalidArgument, "an assignee is a person's or a bot's GRN")
 	ErrInvalidComment  = errorx.New(errorx.KindInvalidArgument, "a comment has a body of 1 to 40000 bytes")
 )

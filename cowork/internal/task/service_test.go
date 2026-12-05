@@ -106,9 +106,18 @@ func TestCreate_TakesItsFieldsAndStartsTodo(t *testing.T) {
 	assert.Equal(t, []string{"m1"}, got.Messages)
 }
 
+// TestCreate_TakesABotAsAssignee keeps a bot's GRN as the assignee.
+func TestCreate_TakesABotAsAssignee(t *testing.T) {
+	s := newService(nil, nil)
+	bot := grn.New("acme", "bot", "triage")
+	tk, err := s.Create(ctx, ada, "acme", task.CreateInput{Title: "x", Assignee: bot})
+	require.NoError(t, err)
+	assert.Equal(t, bot, tk.Assignee)
+}
+
 // TestCreate_RefusesWhatItCannotKeep: no title, a status it does not
 // know, a date that is not one, and an assignee that is neither a
-// person nor an agent.
+// person nor a bot.
 func TestCreate_RefusesWhatItCannotKeep(t *testing.T) {
 	s := newService(nil, nil)
 	many := make([]string, 21)

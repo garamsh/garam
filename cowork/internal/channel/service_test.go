@@ -232,7 +232,7 @@ type inbox struct{ got [][]byte }
 func (i *inbox) Deliver(msg []byte) { i.got = append(i.got, msg) }
 
 // TestListen_DeliversEveryMessagePosted listens on a channel and
-// receives a message posted there, with an agent it mentions marked
+// receives a message posted there, with each bot it mentions marked
 // undelivered, and nothing from another channel.
 func TestListen_DeliversEveryMessagePosted(t *testing.T) {
 	s, _, _ := newService(t)
@@ -244,8 +244,9 @@ func TestListen_DeliversEveryMessagePosted(t *testing.T) {
 	defer leave()
 
 	agent := grn.New("acme", "agent", "helper")
+	bot := grn.New("acme", "bot", "scribe")
 	post(t, s, ada, other.ID, channel.PostInput{Body: "elsewhere"})
-	post(t, s, ada, general.ID, channel.PostInput{Body: "@helper look", Mentions: []grn.GRN{bob.GRN, agent}})
+	post(t, s, ada, general.ID, channel.PostInput{Body: "@helper look", Mentions: []grn.GRN{bob.GRN, agent, bot}})
 
 	require.Len(t, box.got, 1)
 	var got struct {
@@ -255,8 +256,8 @@ func TestListen_DeliversEveryMessagePosted(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(box.got[0], &got))
 	assert.Equal(t, "@helper look", got.Body)
-	assert.Equal(t, []string{bob.GRN.String(), agent.String()}, got.Mentions)
-	assert.Equal(t, []string{agent.String()}, got.UndeliveredMentions)
+	assert.Equal(t, []string{bob.GRN.String(), agent.String(), bot.String()}, got.Mentions)
+	assert.Equal(t, []string{agent.String(), bot.String()}, got.UndeliveredMentions)
 }
 
 // TestCreate_RefusesWhatItCannotKeep refuses a nameless channel, a

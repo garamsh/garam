@@ -8,6 +8,7 @@ package channel
 import (
 	"time"
 
+	"github.com/garamsh/garam/cowork/internal/platform"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
 )
@@ -82,13 +83,13 @@ type Message struct {
 	Replies int
 }
 
-// UndeliveredMentions are the agents a message names. Reaching an
-// agent's runtime waits on the principal the platform issues cowork
+// UndeliveredMentions are the bots a message names. Reaching a bot's
+// runtime waits on the principal the platform issues cowork
 // (#1664), so every one is undelivered.
 func (m Message) UndeliveredMentions() []grn.GRN {
 	var out []grn.GRN
 	for _, g := range m.Mentions {
-		if g.ServiceType == "agent" {
+		if platform.IsBot(g) {
 			out = append(out, g)
 		}
 	}

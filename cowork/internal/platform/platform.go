@@ -67,6 +67,10 @@ func (c Check) AsProbe() Check {
 	return c
 }
 
+// IsBot reports whether g names a bot. The platform names one by the
+// agent type until it rewrites its records (ADR-0203).
+func IsBot(g grn.GRN) bool { return g.ServiceType == "bot" || g.ServiceType == "agent" }
+
 // OnPage is a check of action on one page.
 func OnPage(action, id string) Check { return Check{Action: action, Kind: KindPage, ID: id} }
 

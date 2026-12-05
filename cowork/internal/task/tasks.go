@@ -47,7 +47,7 @@ func validAssignee(g grn.GRN) error {
 	if g.IsZero() {
 		return nil
 	}
-	if g.Validate() != nil || (g.ServiceType != "user" && g.ServiceType != "agent") {
+	if g.Validate() != nil || (g.ServiceType != "user" && !platform.IsBot(g)) {
 		return ErrInvalidAssignee
 	}
 	return nil

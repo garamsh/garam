@@ -1,37 +1,172 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { App } from "./App";
+import type { Bot } from "./place";
 
-afterEach(cleanup);
-
-test("lists the Bots the core returns", async () => {
-  render(
-    <App
-      listBots={async () => [
-        { name: "arlo", role: "Designer", stopped: false },
-        { name: "mira", role: "Game Lead", stopped: false },
-      ]}
-    />,
-  );
-
-  const items = await screen.findAllByRole("listitem");
-  expect(items.map((item) => item.textContent)).toEqual(["arlo", "mira"]);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
 });
 
-test("shows the core's error and no list where the core fails", async () => {
-  render(
-    <App
-      listBots={async () => {
-        throw new Error("the daemon serves no release this client speaks");
-      }}
-    />,
+const NOW = Date.parse("2026-12-05T14:08:00");
+const SINCE = "2026-12-05T14:02:00";
+
+function bot(name: string, over: Partial<Bot> = {}): Bot {
+  return {
+    name,
+    role: "",
+    stopped: false,
+    stopping: false,
+    activity: { finished: [] },
+    available: { status: "True", reason: "Available", since: SINCE },
+    ...over,
+  };
+}
+
+const down = (reason: string) => ({
+  status: "False" as const,
+  reason,
+  since: SINCE,
+});
+
+const working = (summary: string) => ({
+  current: { summary, startedAt: SINCE },
+  finished: [],
+});
+
+function show(bots: Bot[]) {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+  render(<App listBots={async () => bots} />);
+  return screen.findByRole("heading", { level: 1 });
+}
+
+const rows = (label: string) =>
+  [...screen.getByRole("list", { name: label }).children].map(
+    (row) => row.textContent,
   );
 
+test("says all are fine and gives each bot one state and sentence", async () => {
+  const verdict = await show([
+    bot("reviewer", { activity: working("Reviewing PR #412") }),
+    bot("helper"),
+    bot("scribe", { stopped: true, available: down("Stopped") }),
+  ]);
+
+  expect(verdict.textContent).toBe("All 3 bots are fine");
+  expect(
+    screen.getByText("1 working, 1 ready, 1 paused · checked just now"),
+  ).toBeDefined();
+  expect(screen.getByText("Nothing is waiting for you.")).toBeDefined();
+  expect(rows("On this PC")).toEqual([
+    "reviewerWorking · Reviewing PR #4126 min",
+    "helperReady · Waiting for new messages",
+    "scribePaused · Since 14:02",
+  ]);
+});
+
+test("puts bots not responding or failed to start under Needs you", async () => {
+  const verdict = await show([
+    bot("tester", {
+      available: down("Unresponsive"),
+      activity: working("the nightly test run"),
+    }),
+    bot("builder", { available: down("Failed") }),
+    bot("helper"),
+  ]);
+
+  expect(verdict.textContent).toBe("2 bots need you");
+  expect(
+    screen.getByText("The other one is fine · checked just now"),
+  ).toBeDefined();
+  expect(rows("Needs you")).toEqual([
+    "testerNot responding · Stopped responding at 14:02, during the nightly test run6 min",
+    "builderFailed to start · Did not start at 14:026 min",
+  ]);
+  expect(rows("On this PC")).toEqual([
+    "helperReady · Waiting for new messages",
+  ]);
+});
+
+test("does not call a bot fine that is neither working nor ready", async () => {
+  const verdict = await show([
+    bot("a", { available: down("Starting") }),
+    bot("b", { available: down("SomeLaterReason") }),
+    bot("c", { stopping: true, activity: working("PR #412") }),
+  ]);
+
+  expect(verdict.textContent).toBe("Nothing needs you");
+  expect(rows("On this PC")).toEqual([
+    "aStarting · Getting ready to work",
+    "bNot ready · Cannot take a message",
+    "cPausing · After it finishes PR #4126 min",
+  ]);
+});
+
+test("offers no stop or start control", async () => {
+  await show([bot("helper")]);
+
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+test("says there are no bots where the place holds none", async () => {
+  const verdict = await show([]);
+
+  expect(verdict.textContent).toBe("No bots on this PC yet");
+  expect(screen.getByText("No bots run on this PC yet.")).toBeDefined();
+  expect(screen.queryByRole("list")).toBeNull();
+});
+
+test("shows a busy placeholder until the core answers", () => {
+  render(<App listBots={() => new Promise(() => {})} />);
+
+  expect(screen.getByRole("status").getAttribute("aria-busy")).toBe("true");
+  expect(screen.queryByRole("heading")).toBeNull();
+});
+
+test("shows the core's error and reads again on request", async () => {
+  const listBots = vi
+    .fn<() => Promise<Bot[]>>()
+    .mockRejectedValueOnce(new Error("the daemon cannot be reached"))
+    .mockResolvedValue([bot("helper")]);
+  render(<App listBots={listBots} />);
+
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "the daemon serves no release this client speaks",
+    "the daemon cannot be reached",
   );
   expect(screen.queryByRole("list")).toBeNull();
-  expect(screen.getByRole("navigation", { name: "Main" })).toBeDefined();
-  expect(screen.getByRole("main")).toBeDefined();
+  expect(screen.getByRole("navigation", { name: "Main" }).textContent).toBe(
+    "garam",
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  expect(await screen.findByText("Your bot is fine")).toBeDefined();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("reads again by itself and keeps the last list where that fails", async () => {
+  vi.useFakeTimers();
+  const listBots = vi
+    .fn<() => Promise<Bot[]>>()
+    .mockResolvedValueOnce([bot("helper")])
+    .mockRejectedValue(new Error("the daemon cannot be reached"));
+  render(<App listBots={listBots} />);
+  await act(() => vi.advanceTimersByTimeAsync(0));
+
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+
+  expect(screen.getByRole("alert").textContent).toBe(
+    "Couldn’t check just now: the daemon cannot be reached",
+  );
+  expect(rows("On this PC")).toEqual([
+    "helperReady · Waiting for new messages",
+  ]);
+  expect(screen.getByText(/last checked at/)).toBeDefined();
 });

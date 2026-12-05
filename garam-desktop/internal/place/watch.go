@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"sort"
 	"sync"
+	"time"
 
 	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
 )
@@ -24,6 +25,18 @@ type Bot struct {
 	Stopping bool `json:"stopping"`
 	// Activity is the Bot's task in hand and its finished ones.
 	Activity v1alpha1.Activity `json:"activity"`
+	// Available is the daemon's Available condition (DMN-2), nil where
+	// the entry carries none.
+	Available *Availability `json:"available,omitempty"`
+}
+
+// Availability says whether a Bot can take a message, and why not.
+// Reason is open (VER-2): a reader that does not know it uses Status.
+type Availability struct {
+	Status string `json:"status"`
+	Reason string `json:"reason"`
+	// Since is when Status last changed.
+	Since time.Time `json:"since"`
 }
 
 // View is what a watch holds of the place: the place as it was read
@@ -80,16 +93,31 @@ func botOf(e v1alpha1.Entry) (Bot, bool) {
 				Role string `json:"role"`
 			} `json:"persona"`
 		} `json:"spec"`
+		Status struct {
+			Conditions []struct {
+				Type               string    `json:"type"`
+				Status             string    `json:"status"`
+				Reason             string    `json:"reason"`
+				LastTransitionTime time.Time `json:"lastTransitionTime"`
+			} `json:"conditions"`
+		} `json:"status"`
 	}
 	if json.Unmarshal(e.Object, &object) != nil || object.Kind != v1alpha1.KindBot || object.Metadata.Name == "" {
 		return Bot{}, false
 	}
+	var available *Availability
+	for _, c := range object.Status.Conditions {
+		if c.Type == v1alpha1.ConditionAvailable {
+			available = &Availability{Status: c.Status, Reason: c.Reason, Since: c.LastTransitionTime}
+		}
+	}
 	return Bot{
-		Name:     object.Metadata.Name,
-		Role:     object.Spec.Persona.Role,
-		Stopped:  e.Stopped,
-		Stopping: e.Stopping,
-		Activity: activityOf(e.Activity),
+		Name:      object.Metadata.Name,
+		Role:      object.Spec.Persona.Role,
+		Stopped:   e.Stopped,
+		Stopping:  e.Stopping,
+		Activity:  activityOf(e.Activity),
+		Available: available,
 	}, true
 }
 

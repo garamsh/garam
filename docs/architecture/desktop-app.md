@@ -56,7 +56,8 @@ elsewhere.
   client suite against the suite's scripted daemon, and list Bots from
   garam-bot's reference daemon, which they serve in the test's process.
   It reads, watches, claims, deletes, stops and starts, and posts and
-  reads a registration; it writes no object. A Bot it answers carries its activity and whether a stop
+  reads a registration; it writes no object. A Bot it
+  answers carries its activity and whether a stop
   after the current task is pending. A stop waits for the current task
   unless the caller asks for now. `internal/app/`'s `PlaceService`
   binds the list, the stop and the start; the page calls the list

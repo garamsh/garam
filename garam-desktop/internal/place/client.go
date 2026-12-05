@@ -84,10 +84,10 @@ func send(ctx context.Context, method, path string, query url.Values) (answer, e
 	return sendBody(ctx, method, path, query, nil)
 }
 
-// sendBody makes one request to the socket T-2 names. Each request has a
-// connection of its own, closed with its answer, so the transport
-// never repeats a request on a connection the daemon closed (CLI-6).
-// A nil body sends none.
+// sendBody makes one request to the socket T-2 names. Each request has
+// a connection of its own, closed with its answer, so the transport
+// never repeats a request on a connection the daemon closed (CLI-6). A
+// nil body sends none.
 func sendBody(ctx context.Context, method, path string, query url.Values, body []byte) (answer, error) {
 	socket := v1alpha1.SocketPath()
 	transport := &http.Transport{

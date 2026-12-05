@@ -1,0 +1,42 @@
+package httpserver
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"log/slog"
+	"net"
+	"net/http"
+	"time"
+
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// timeout bounds a request's header, and the drain at the end.
+const timeout = 10 * time.Second
+
+// Serve serves handler on listener under certificates until ctx ends.
+func Serve(ctx context.Context, listener net.Listener, handler http.Handler,
+	certificates *Certificates, log *slog.Logger) error {
+	server := &http.Server{
+		Handler: handler,
+		TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13,
+			GetCertificate: certificates.get},
+		ReadHeaderTimeout: timeout,
+		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
+	}
+	served := make(chan error, 1)
+	go func() { served <- server.ServeTLS(listener, "", "") }()
+	select {
+	case err := <-served:
+		return errorx.Wrap(err, "serve bot tokens")
+	case <-ctx.Done():
+	}
+	drain, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+	defer cancel()
+	err := server.Shutdown(drain)
+	if ended := <-served; !errors.Is(ended, http.ErrServerClosed) {
+		err = errors.Join(err, ended)
+	}
+	return errors.Join(ctx.Err(), err)
+}

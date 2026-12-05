@@ -14,6 +14,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/registration"
 )
 
 func main() {
@@ -25,11 +26,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	daemon := place.New(nil)
 	wails := application.New(application.Options{
 		Name: "garam",
 		Services: []application.Service{
-			application.NewService(app.NewPlaceService(place.New(nil))),
+			application.NewService(app.NewPlaceService(daemon)),
 			application.NewService(app.NewAccountService(signedIn)),
+			application.NewService(app.NewRegistrationService(registration.New(signedIn, daemon))),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(dist),

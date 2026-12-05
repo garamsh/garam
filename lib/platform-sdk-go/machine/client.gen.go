@@ -1302,6 +1302,12 @@ type PollBotMailboxParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// AckBotMailboxParams defines parameters for AckBotMailbox.
+type AckBotMailboxParams struct {
+	// Cursor The `cursor` a poll for this bot answered.
+	Cursor string `form:"cursor" json:"cursor"`
+}
+
 // IntrospectOperationAuthorityParams defines parameters for IntrospectOperationAuthority.
 type IntrospectOperationAuthorityParams struct {
 	// ContractVersion `operation-authority.v2` (ADR-0079, ADR-0100, ADR-0118); any other value is refused with 400 naming it.
@@ -1780,7 +1786,8 @@ type ClientInterface interface {
 	//
 	// A bot garam declared and placed receives the messages addressed to its GRN by this long poll, which its own process opens with its bot token (ADR-0194). The caller polls for the bot its token names and is refused every other one.
 	// The poll answers the oldest message not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the message: it is completed, its body dropped, and it is not handed out again. A message handed out and not acknowledged is handed out again by the next poll, before any later one, so a process whose connection dropped polls again with the cursor it last held and is handed what it missed. Each hand-out spends one of the message's attempts, and one that spends them all is not handed out again (ADR-0018).
-	// What a poll hands out again is what was handed under its own token's key: each hand-out names the key the polling token is bound to, and a message handed to another process of the bot, under another key, is left to that process until its lease lapses, 30 seconds by default, and is then handed on. Each garam replica holds at most two polls of one bot at once and admits 300 of one bot's polls a minute; past either a poll is answered 429 with `Retry-After`, acknowledging and claiming nothing.
+	// What a poll hands out again is what was handed under its own token's key: each hand-out names the key the polling token is bound to, and a message handed to another process of the bot, under another key, is left to that process until its lease lapses, 30 seconds by default, and is then handed on. Each garam replica holds at most two polls of one bot at once and admits 300 of one bot's polls and acknowledgements a minute; past either a poll is answered 429 with `Retry-After`, acknowledging and claiming nothing.
+	// A bot that is to take no further message acknowledges its last one with `ackBotMailbox` instead of polling.
 	// A cursor whose message was handed out again since is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused, so polling again with it after a 204 is harmless.
 	// The server holds a poll for longer than the 30 seconds it waits, since the poll first resolves the token, acknowledges and hands out again. A client and every proxy between it and garam read for at least 45 seconds, and a poll aborted on the client's side is sent again with the same cursor: an answer that never arrived spent an attempt of the message it carried, which the next poll hands out again.
 	// The token is sent as `Authorization: DPoP <token>`, in one `Authorization` header, with a `DPoP` proof signed by the key it is bound to, with `ath` the token's hash. The proof's `htm` is `POST`, and its `htu` is this route's URL at garam's machine origin, which is not the address a client dials where a proxy stands between: it is the `iss` of every hand-out's `signature`, and the bot's place is configured with it beside the address it dials. The bot's GRN is one path segment percent-encoded as the request's path encodes it, its `/` as `%2F` and its `:` literal, because the two paths are compared as written. This route takes no DPoP nonce and ignores one: it answers no `DPoP-Nonce` and never `use_dpop_nonce`. A proof is spent once.
@@ -1788,6 +1795,15 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /bots/{bot}/mailbox (the `PollBotMailbox` operationId).
 	PollBotMailbox(ctx context.Context, botGrn BotGrn, params *PollBotMailboxParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AckBotMailbox Acknowledge a bot's message without claiming the next.
+	//
+	// Acknowledges the message `cursor` names and hands out nothing (ADR-0205): a bot that stops after the message in hand calls this, so that message is not handed out again. The message is completed and its body dropped, as a poll naming the cursor does.
+	// A cursor already acknowledged is answered 204 again, so a call whose answer was lost is sent again with the same cursor. A cursor whose message was handed out again since, or that names no hand-out of this bot, is answered 409 `failed_precondition`, and nothing is acknowledged.
+	// The token and the proof are sent as `pollBotMailbox` takes them, the proof's `htu` this route's URL at garam's machine origin, without the query, and are refused as it refuses them. A token of another bot is 403. Each garam replica admits 300 of one bot's polls and acknowledgements a minute, past which either is answered 429 with `Retry-After`. An acknowledgement takes none of the two polls held at once. A listener with no bot tokens configured, and a store it cannot reach, answer 503, which the caller retries after a pause.
+	//
+	// Corresponds with POST /bots/{bot}/mailbox/ack (the `AckBotMailbox` operationId).
+	AckBotMailbox(ctx context.Context, botGrn BotGrn, params *AckBotMailboxParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetIdentity Return the identity the connection authenticated as.
 	//
@@ -2574,7 +2590,8 @@ func (c *Client) GetBotAvailability(ctx context.Context, botGrn BotGrn, params *
 //
 // A bot garam declared and placed receives the messages addressed to its GRN by this long poll, which its own process opens with its bot token (ADR-0194). The caller polls for the bot its token names and is refused every other one.
 // The poll answers the oldest message not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the message: it is completed, its body dropped, and it is not handed out again. A message handed out and not acknowledged is handed out again by the next poll, before any later one, so a process whose connection dropped polls again with the cursor it last held and is handed what it missed. Each hand-out spends one of the message's attempts, and one that spends them all is not handed out again (ADR-0018).
-// What a poll hands out again is what was handed under its own token's key: each hand-out names the key the polling token is bound to, and a message handed to another process of the bot, under another key, is left to that process until its lease lapses, 30 seconds by default, and is then handed on. Each garam replica holds at most two polls of one bot at once and admits 300 of one bot's polls a minute; past either a poll is answered 429 with `Retry-After`, acknowledging and claiming nothing.
+// What a poll hands out again is what was handed under its own token's key: each hand-out names the key the polling token is bound to, and a message handed to another process of the bot, under another key, is left to that process until its lease lapses, 30 seconds by default, and is then handed on. Each garam replica holds at most two polls of one bot at once and admits 300 of one bot's polls and acknowledgements a minute; past either a poll is answered 429 with `Retry-After`, acknowledging and claiming nothing.
+// A bot that is to take no further message acknowledges its last one with `ackBotMailbox` instead of polling.
 // A cursor whose message was handed out again since is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused, so polling again with it after a 204 is harmless.
 // The server holds a poll for longer than the 30 seconds it waits, since the poll first resolves the token, acknowledges and hands out again. A client and every proxy between it and garam read for at least 45 seconds, and a poll aborted on the client's side is sent again with the same cursor: an answer that never arrived spent an attempt of the message it carried, which the next poll hands out again.
 // The token is sent as `Authorization: DPoP <token>`, in one `Authorization` header, with a `DPoP` proof signed by the key it is bound to, with `ath` the token's hash. The proof's `htm` is `POST`, and its `htu` is this route's URL at garam's machine origin, which is not the address a client dials where a proxy stands between: it is the `iss` of every hand-out's `signature`, and the bot's place is configured with it beside the address it dials. The bot's GRN is one path segment percent-encoded as the request's path encodes it, its `/` as `%2F` and its `:` literal, because the two paths are compared as written. This route takes no DPoP nonce and ignores one: it answers no `DPoP-Nonce` and never `use_dpop_nonce`. A proof is spent once.
@@ -2583,6 +2600,25 @@ func (c *Client) GetBotAvailability(ctx context.Context, botGrn BotGrn, params *
 // Corresponds with POST /bots/{bot}/mailbox (the `PollBotMailbox` operationId).
 func (c *Client) PollBotMailbox(ctx context.Context, botGrn BotGrn, params *PollBotMailboxParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPollBotMailboxRequest(c.Server, botGrn, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AckBotMailbox Acknowledge a bot's message without claiming the next.
+//
+// Acknowledges the message `cursor` names and hands out nothing (ADR-0205): a bot that stops after the message in hand calls this, so that message is not handed out again. The message is completed and its body dropped, as a poll naming the cursor does.
+// A cursor already acknowledged is answered 204 again, so a call whose answer was lost is sent again with the same cursor. A cursor whose message was handed out again since, or that names no hand-out of this bot, is answered 409 `failed_precondition`, and nothing is acknowledged.
+// The token and the proof are sent as `pollBotMailbox` takes them, the proof's `htu` this route's URL at garam's machine origin, without the query, and are refused as it refuses them. A token of another bot is 403. Each garam replica admits 300 of one bot's polls and acknowledgements a minute, past which either is answered 429 with `Retry-After`. An acknowledgement takes none of the two polls held at once. A listener with no bot tokens configured, and a store it cannot reach, answer 503, which the caller retries after a pause.
+//
+// Corresponds with POST /bots/{bot}/mailbox/ack (the `AckBotMailbox` operationId).
+func (c *Client) AckBotMailbox(ctx context.Context, botGrn BotGrn, params *AckBotMailboxParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAckBotMailboxRequest(c.Server, botGrn, params)
 	if err != nil {
 		return nil, err
 	}
@@ -3864,6 +3900,63 @@ func NewPollBotMailboxRequest(server string, botGrn BotGrn, params *PollBotMailb
 	return req, nil
 }
 
+// NewAckBotMailboxRequest constructs an http.Request for the AckBotMailbox method
+func NewAckBotMailboxRequest(server string, botGrn BotGrn, params *AckBotMailboxParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "bot", botGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/bots/%s/mailbox/ack", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetIdentityRequest constructs an http.Request for the GetIdentity method
 func NewGetIdentityRequest(server string) (*http.Request, error) {
 	var err error
@@ -4766,7 +4859,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// A bot garam declared and placed receives the messages addressed to its GRN by this long poll, which its own process opens with its bot token (ADR-0194). The caller polls for the bot its token names and is refused every other one.
 	// The poll answers the oldest message not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the message: it is completed, its body dropped, and it is not handed out again. A message handed out and not acknowledged is handed out again by the next poll, before any later one, so a process whose connection dropped polls again with the cursor it last held and is handed what it missed. Each hand-out spends one of the message's attempts, and one that spends them all is not handed out again (ADR-0018).
-	// What a poll hands out again is what was handed under its own token's key: each hand-out names the key the polling token is bound to, and a message handed to another process of the bot, under another key, is left to that process until its lease lapses, 30 seconds by default, and is then handed on. Each garam replica holds at most two polls of one bot at once and admits 300 of one bot's polls a minute; past either a poll is answered 429 with `Retry-After`, acknowledging and claiming nothing.
+	// What a poll hands out again is what was handed under its own token's key: each hand-out names the key the polling token is bound to, and a message handed to another process of the bot, under another key, is left to that process until its lease lapses, 30 seconds by default, and is then handed on. Each garam replica holds at most two polls of one bot at once and admits 300 of one bot's polls and acknowledgements a minute; past either a poll is answered 429 with `Retry-After`, acknowledging and claiming nothing.
+	// A bot that is to take no further message acknowledges its last one with `ackBotMailbox` instead of polling.
 	// A cursor whose message was handed out again since is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused, so polling again with it after a 204 is harmless.
 	// The server holds a poll for longer than the 30 seconds it waits, since the poll first resolves the token, acknowledges and hands out again. A client and every proxy between it and garam read for at least 45 seconds, and a poll aborted on the client's side is sent again with the same cursor: an answer that never arrived spent an attempt of the message it carried, which the next poll hands out again.
 	// The token is sent as `Authorization: DPoP <token>`, in one `Authorization` header, with a `DPoP` proof signed by the key it is bound to, with `ath` the token's hash. The proof's `htm` is `POST`, and its `htu` is this route's URL at garam's machine origin, which is not the address a client dials where a proxy stands between: it is the `iss` of every hand-out's `signature`, and the bot's place is configured with it beside the address it dials. The bot's GRN is one path segment percent-encoded as the request's path encodes it, its `/` as `%2F` and its `:` literal, because the two paths are compared as written. This route takes no DPoP nonce and ignores one: it answers no `DPoP-Nonce` and never `use_dpop_nonce`. A proof is spent once.
@@ -4776,6 +4870,17 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /bots/{bot}/mailbox (the `PollBotMailbox` operationId).
 	PollBotMailboxWithResponse(ctx context.Context, botGrn BotGrn, params *PollBotMailboxParams, reqEditors ...RequestEditorFn) (*PollBotMailboxResponse, error)
+
+	// AckBotMailboxWithResponse Acknowledge a bot's message without claiming the next.
+	//
+	// Acknowledges the message `cursor` names and hands out nothing (ADR-0205): a bot that stops after the message in hand calls this, so that message is not handed out again. The message is completed and its body dropped, as a poll naming the cursor does.
+	// A cursor already acknowledged is answered 204 again, so a call whose answer was lost is sent again with the same cursor. A cursor whose message was handed out again since, or that names no hand-out of this bot, is answered 409 `failed_precondition`, and nothing is acknowledged.
+	// The token and the proof are sent as `pollBotMailbox` takes them, the proof's `htu` this route's URL at garam's machine origin, without the query, and are refused as it refuses them. A token of another bot is 403. Each garam replica admits 300 of one bot's polls and acknowledgements a minute, past which either is answered 429 with `Retry-After`. An acknowledgement takes none of the two polls held at once. A listener with no bot tokens configured, and a store it cannot reach, answer 503, which the caller retries after a pause.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /bots/{bot}/mailbox/ack (the `AckBotMailbox` operationId).
+	AckBotMailboxWithResponse(ctx context.Context, botGrn BotGrn, params *AckBotMailboxParams, reqEditors ...RequestEditorFn) (*AckBotMailboxResponse, error)
 
 	// GetIdentityWithResponse Return the identity the connection authenticated as.
 	//
@@ -6572,6 +6677,89 @@ func (r PollBotMailboxResponse) ContentType() string {
 	return ""
 }
 
+// AckBotMailboxResponse401Headers the declared response headers of an HTTP 401 response for AckBotMailbox
+type AckBotMailboxResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// AckBotMailboxResponse429Headers the declared response headers of an HTTP 429 response for AckBotMailbox
+type AckBotMailboxResponse429Headers struct {
+	RetryAfter *int
+}
+
+type AckBotMailboxResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *BotTokenRefused
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *AckBotMailboxResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *AckBotMailboxResponse429Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AckBotMailboxResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AckBotMailboxResponse) GetJSON401() *BotTokenRefused {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AckBotMailboxResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AckBotMailboxResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r AckBotMailboxResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r AckBotMailboxResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AckBotMailboxResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AckBotMailboxResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AckBotMailboxResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetIdentityResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -8159,7 +8347,8 @@ func (c *ClientWithResponses) GetBotAvailabilityWithResponse(ctx context.Context
 //
 // A bot garam declared and placed receives the messages addressed to its GRN by this long poll, which its own process opens with its bot token (ADR-0194). The caller polls for the bot its token names and is refused every other one.
 // The poll answers the oldest message not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the message: it is completed, its body dropped, and it is not handed out again. A message handed out and not acknowledged is handed out again by the next poll, before any later one, so a process whose connection dropped polls again with the cursor it last held and is handed what it missed. Each hand-out spends one of the message's attempts, and one that spends them all is not handed out again (ADR-0018).
-// What a poll hands out again is what was handed under its own token's key: each hand-out names the key the polling token is bound to, and a message handed to another process of the bot, under another key, is left to that process until its lease lapses, 30 seconds by default, and is then handed on. Each garam replica holds at most two polls of one bot at once and admits 300 of one bot's polls a minute; past either a poll is answered 429 with `Retry-After`, acknowledging and claiming nothing.
+// What a poll hands out again is what was handed under its own token's key: each hand-out names the key the polling token is bound to, and a message handed to another process of the bot, under another key, is left to that process until its lease lapses, 30 seconds by default, and is then handed on. Each garam replica holds at most two polls of one bot at once and admits 300 of one bot's polls and acknowledgements a minute; past either a poll is answered 429 with `Retry-After`, acknowledging and claiming nothing.
+// A bot that is to take no further message acknowledges its last one with `ackBotMailbox` instead of polling.
 // A cursor whose message was handed out again since is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused, so polling again with it after a 204 is harmless.
 // The server holds a poll for longer than the 30 seconds it waits, since the poll first resolves the token, acknowledges and hands out again. A client and every proxy between it and garam read for at least 45 seconds, and a poll aborted on the client's side is sent again with the same cursor: an answer that never arrived spent an attempt of the message it carried, which the next poll hands out again.
 // The token is sent as `Authorization: DPoP <token>`, in one `Authorization` header, with a `DPoP` proof signed by the key it is bound to, with `ath` the token's hash. The proof's `htm` is `POST`, and its `htu` is this route's URL at garam's machine origin, which is not the address a client dials where a proxy stands between: it is the `iss` of every hand-out's `signature`, and the bot's place is configured with it beside the address it dials. The bot's GRN is one path segment percent-encoded as the request's path encodes it, its `/` as `%2F` and its `:` literal, because the two paths are compared as written. This route takes no DPoP nonce and ignores one: it answers no `DPoP-Nonce` and never `use_dpop_nonce`. A proof is spent once.
@@ -8174,6 +8363,23 @@ func (c *ClientWithResponses) PollBotMailboxWithResponse(ctx context.Context, bo
 		return nil, err
 	}
 	return ParsePollBotMailboxResponse(rsp)
+}
+
+// AckBotMailboxWithResponse Acknowledge a bot's message without claiming the next.
+//
+// Acknowledges the message `cursor` names and hands out nothing (ADR-0205): a bot that stops after the message in hand calls this, so that message is not handed out again. The message is completed and its body dropped, as a poll naming the cursor does.
+// A cursor already acknowledged is answered 204 again, so a call whose answer was lost is sent again with the same cursor. A cursor whose message was handed out again since, or that names no hand-out of this bot, is answered 409 `failed_precondition`, and nothing is acknowledged.
+// The token and the proof are sent as `pollBotMailbox` takes them, the proof's `htu` this route's URL at garam's machine origin, without the query, and are refused as it refuses them. A token of another bot is 403. Each garam replica admits 300 of one bot's polls and acknowledgements a minute, past which either is answered 429 with `Retry-After`. An acknowledgement takes none of the two polls held at once. A listener with no bot tokens configured, and a store it cannot reach, answer 503, which the caller retries after a pause.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /bots/{bot}/mailbox/ack (the `AckBotMailbox` operationId).
+func (c *ClientWithResponses) AckBotMailboxWithResponse(ctx context.Context, botGrn BotGrn, params *AckBotMailboxParams, reqEditors ...RequestEditorFn) (*AckBotMailboxResponse, error) {
+	rsp, err := c.AckBotMailbox(ctx, botGrn, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAckBotMailboxResponse(rsp)
 }
 
 // GetIdentityWithResponse Return the identity the connection authenticated as.
@@ -10053,6 +10259,86 @@ func ParsePollBotMailboxResponse(rsp *http.Response) (*PollBotMailboxResponse, e
 		response.Headers401 = &headers
 	case rsp.StatusCode == 429:
 		var headers PollBotMailboxResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseAckBotMailboxResponse parses an HTTP response from a AckBotMailboxWithResponse call
+func ParseAckBotMailboxResponse(rsp *http.Response) (*AckBotMailboxResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AckBotMailboxResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest BotTokenRefused
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers AckBotMailboxResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers AckBotMailboxResponse429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value int
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {

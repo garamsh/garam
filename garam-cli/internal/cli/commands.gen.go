@@ -317,18 +317,105 @@ var apiOperations = []apiOperation{
 		ID: "listApps", Method: "GET", Path: "/orgs/{org}/apps",
 		Words: []string{"apps"}, Verb: "list", Short: "List the apps an organization may install. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"grn", "slug", "name", "description", "visibility", "requestsBotHosting", "instances", "delivery"},
+		Columns: []string{"grn", "slug", "name", "description", "visibility", "requestsBotHosting", "instances", "delivery", "review.number", "review.requestsBotHosting", "rejectionReason"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListAppsRequest(server, path[0])
+		},
+	},
+	{
+		ID: "createApp", Method: "POST", Path: "/orgs/{org}/apps",
+		Words: []string{"apps"}, Verb: "create", Short: "Register an app of an organization. Requires the `owner` or `admin` role.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "slug", In: "body", Kind: "string", Required: true, Help: "3 to 39 lowercase letters, digits and '-'."},
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "description", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "requestedActions", In: "body", Kind: "strings", Required: false, Help: ""},
+			{Name: "requestsBotHosting", In: "body", Kind: "boolean", Required: false, Help: ""},
+			{Name: "instances", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "slug", "name", "description", "visibility", "requestsBotHosting", "instances", "delivery", "review.number", "review.requestsBotHosting", "rejectionReason"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCreateAppRequestWithBody(server, path[0], contentType, body)
 		},
 	},
 	{
 		ID: "getApp", Method: "GET", Path: "/orgs/{org}/apps/{app}",
 		Words: []string{"apps"}, Verb: "get", Short: "Read an app the organization may install. Requires the `member` role.",
 		Args: []string{"app"}, FromOrg: true,
-		Columns: []string{"grn", "slug", "name", "description", "visibility", "requestsBotHosting", "instances", "delivery"},
+		Columns: []string{"grn", "slug", "name", "description", "visibility", "requestsBotHosting", "instances", "delivery", "review.number", "review.requestsBotHosting", "rejectionReason"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetAppRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "updateApp", Method: "PATCH", Path: "/orgs/{org}/apps/{app}",
+		Words: []string{"apps"}, Verb: "update", Short: "Change an organization's app. Requires the `owner` or `admin` role.",
+		Args: []string{"app"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "name", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "description", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "visibility", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "requestedActions", In: "body", Kind: "strings", Required: false, Help: ""},
+			{Name: "requestsBotHosting", In: "body", Kind: "boolean", Required: false, Help: ""},
+			{Name: "instances", In: "body", Kind: "string", Required: false, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "slug", "name", "description", "visibility", "requestsBotHosting", "instances", "delivery", "review.number", "review.requestsBotHosting", "rejectionReason"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewUpdateAppRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "deleteApp", Method: "DELETE", Path: "/orgs/{org}/apps/{app}",
+		Words: []string{"apps"}, Verb: "delete", Short: "Delete an organization's app. Requires the `owner` or `admin` role.",
+		Args: []string{"app"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteAppRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "listAppKeys", Method: "GET", Path: "/orgs/{org}/apps/{app}/keys",
+		Words: []string{"apps", "keys"}, Verb: "list", Short: "List an app's public keys. Requires the `owner` or `admin` role.",
+		Args: []string{"app"}, FromOrg: true,
+		Columns: []string{"kid", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListAppKeysRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "addAppKey", Method: "POST", Path: "/orgs/{org}/apps/{app}/keys",
+		Words: []string{"apps", "keys"}, Verb: "add", Short: "Give an app a public key. Requires the `owner` or `admin` role.",
+		Args: []string{"app"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "jwk", In: "body", Kind: "json", Required: true, Help: "The public half alone, an RSA key of 3072 to 4096 bits as a JWK."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"kid", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewAddAppKeyRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "deleteAppKey", Method: "DELETE", Path: "/orgs/{org}/apps/{app}/keys/{kid}",
+		Words: []string{"apps", "keys"}, Verb: "delete", Short: "Withdraw an app's public key. Requires the `owner` or `admin` role.",
+		Args: []string{"app", "kid"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteAppKeyRequest(server, path[0], path[1], path[2])
+		},
+	},
+	{
+		ID: "acceptInstallationActions", Method: "POST", Path: "/orgs/{org}/installations/{installation}/accept",
+		Words: []string{"installations"}, Verb: "accept", Short: "Accept an app's requested actions. Requires the `owner` role.",
+		Args: []string{"installation"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "actions", In: "body", Kind: "strings", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "orgGrn", "appGrn", "incarnation", "botHosting", "createdBy", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewAcceptInstallationActionsRequestWithBody(server, path[0], path[1], contentType, body)
 		},
 	},
 	{

@@ -175,7 +175,7 @@ func policyID(t *testing.T, got string) string {
 // guardrail, a permit and a role link, each as the owner.
 func TestPolicyRelay_AnOwnerWritesEachKindThroughItsLifecycle(t *testing.T) {
 	s := newRelayStack(t, realRelay)
-	agentLink := linkBody(grn.New("acme", "agent", "bot").String(), s.acme.String(), "organization")
+	agentLink := linkBody(grn.New("acme", "bot", "bot").String(), s.acme.String(), "organization")
 	for name, body := range map[string][2]string{
 		"guardrail": {textBody("guardrail", relayGuardrail), textBody("guardrail", relayGuardrail+" ")},
 		"permit":    {textBody("permit", relayPermit), textBody("permit", relayPermit+" ")},
@@ -317,7 +317,7 @@ func TestPolicyRelay_AMembershipsRoleLinkIsNotWrittenHere(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, status, "a team's own scoped link is derived: %s", got)
 	assert.Equal(t, before, s.ids(t), "neither was stored")
 
-	status, got = s.create(t, s.owner, linkBody(grn.New("acme", "agent", "bot").String(), org, "organization"))
+	status, got = s.create(t, s.owner, linkBody(grn.New("acme", "bot", "bot").String(), org, "organization"))
 	assert.Equal(t, http.StatusCreated, status, "control: an agent's link is a writer's: %s", got)
 	status, got = s.create(t, s.owner, linkBody(s.ownerGRN.String(), team, "team-or-project"))
 	assert.Equal(t, http.StatusCreated, status, "control: a user's link to a team is a writer's: %s", got)

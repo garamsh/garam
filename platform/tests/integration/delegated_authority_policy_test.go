@@ -173,17 +173,17 @@ func TestDelegatedAuthorityPolicy_TheMemberHalfIsTheServicesDecision(t *testing.
 	s := newAuthorityStackDeciding(t, p, rp.asked)
 	rp.deliver(t)
 	rp.deliverWhileRunning(t)
-	d := s.grant(t, "g-1", nil, "iam:agent.create", "iam:agent.configure")
+	d := s.grant(t, "g-1", nil, "iam:bot.create", "iam:bot.configure")
 	agentGRN := s.provisionAgent(t)
 	require.Eventually(t, func() bool { return len(outboxMarks(t, p)) == 0 }, 10*time.Second, 50*time.Millisecond,
 		"the service holds the organization, its members, the grant and the agent")
 
 	before := len(rp.asked.questions())
-	status, body := s.mint(t, s.member, "iam:agent.create", s.controller.String(), "req-1")
+	status, body := s.mint(t, s.member, "iam:bot.create", s.controller.String(), "req-1")
 	assert.Equal(t, http.StatusCreated, status, "a member's role carries agent.create: %s", body)
-	status, body = s.mint(t, s.member, "iam:agent.configure", agentGRN, "req-2")
+	status, body = s.mint(t, s.member, "iam:bot.configure", agentGRN, "req-2")
 	assert.Equal(t, http.StatusForbidden, status, "a member's role does not carry agent.configure: %s", body)
-	status, body = s.mint(t, s.owner, "iam:agent.configure", agentGRN, "req-2")
+	status, body = s.mint(t, s.owner, "iam:bot.configure", agentGRN, "req-2")
 	assert.Equal(t, http.StatusCreated, status, "the owner's does: %s", body)
 
 	asked := rp.asked.questions()[before:]
@@ -195,7 +195,7 @@ func TestDelegatedAuthorityPolicy_TheMemberHalfIsTheServicesDecision(t *testing.
 	status, body = call(t, http.DefaultClient, http.MethodDelete, s.delegationPath(), s.owner, `{"grantId":"`+d.GrantId+`"}`)
 	require.Equal(t, http.StatusNoContent, status, body)
 	ended := len(rp.asked.questions())
-	status, body = s.mint(t, s.owner, "iam:agent.create", s.controller.String(), "req-3")
+	status, body = s.mint(t, s.owner, "iam:bot.create", s.controller.String(), "req-3")
 	assert.Equal(t, http.StatusForbidden, status, "the grant ended: %s", body)
 	assert.Len(t, rp.asked.questions(), ended, "the platform refused an ended grant before it asked")
 }

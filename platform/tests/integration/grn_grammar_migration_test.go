@@ -34,8 +34,8 @@ func TestMigration000069_RestatesTheChecksInTheGrammarAndRewritesNoRow(t *testin
 	formerAgent := formerGRN("grm", "agent", "9f2ac1b40d8e7a35")
 	org := grn.New(grn.RootOwner, "org", "grm2")
 	other := grn.New(grn.RootOwner, "org", "grm3")
-	agent := grn.New("grm2", "agent", "9f2ac1b40d8e7a35")
-	crossing := grn.New("grm3", "agent", "9f2ac1b40d8e7a35")
+	agent := grn.New("grm2", "bot", "9f2ac1b40d8e7a35")
+	crossing := grn.New("grm3", "bot", "9f2ac1b40d8e7a35")
 	wrongType := grn.New("grm2", "operator", "9f2ac1b40d8e7a35")
 
 	insertAgent := func(agentName, orgName string) error {

@@ -53,7 +53,7 @@ func (c *heldClock) set(at time.Time) {
 
 // proofStack is the machine listener `garam serve machine` builds, over
 // Postgres and a policy engine, with acme's hosted operator, the
-// controller its grant covers for iam:agent.activate, a second
+// controller its grant covers for iam:bot.activate, a second
 // controller the grant does not name, and globex's controller beside
 // them.
 type proofStack struct {
@@ -176,7 +176,7 @@ func (s *proofStack) operatorTLS(t *testing.T, subject grn.GRN) *http.Client {
 	return tokenPresenting(t, s.token(t, subject, nil))
 }
 
-// delegate writes the hosted operator's grant of iam:agent.activate on
+// delegate writes the hosted operator's grant of iam:bot.activate on
 // controllers, replacing expected, and answers its identifier.
 func (s *proofStack) delegate(t *testing.T, requestID string, expected *operator.GrantID, expiresAt time.Time, controllers ...grn.GRN) operator.GrantID {
 	t.Helper()
@@ -414,11 +414,11 @@ func TestControllerProof_AsksTheServiceOnEveryProof(t *testing.T) {
 	require.Len(t, asked, 2, "one question for each proof, none answered from the one before")
 	for _, q := range asked {
 		assert.Equal(t, policydecision.Question{
-			Subject: s.hosted, Action: "iam:agent.activate", Resource: s.acme, Current: true,
+			Subject: s.hosted, Action: "iam:bot.activate", Resource: s.acme, Current: true,
 		}, q)
 	}
 
-	decisions.forbid(s.hosted, "iam:agent.activate")
+	decisions.forbid(s.hosted, "iam:bot.activate")
 	onOpenConnection(t, s.prove(t, s.hostedTLS, s.controller, s.controllerShown, ""), http.StatusForbidden, "the service now denies it")
 	onOpenConnection(t, s.prove(t, s.hostedTLS, s.controller, s.controllerShown, placed), http.StatusForbidden, "and denies it for an agent")
 }

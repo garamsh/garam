@@ -33,9 +33,13 @@ var generatedTypes = map[string]map[string]TypeInfo{
 // generatedActions holds each action a manifest declares with what it
 // applies to, by its name on the wire.
 var generatedActions = []ActionInfo{
+	{Name: "codehub:org.delete", Principals: []string{"Iam::User", "Iam::Agent", "Iam::Bot"}, Resources: []string{"Iam::Org"}},
 	{Name: "codehub:org.use", Principals: []string{"Iam::User", "Iam::Agent", "Iam::Bot"}, Resources: []string{"Iam::Org"}},
 	{Name: "codehub:repo.create", Principals: []string{"Iam::User", "Iam::Agent", "Iam::Bot"}, Resources: []string{"Iam::Org"}},
+	{Name: "codehub:repo.delete", Principals: []string{"Iam::User", "Iam::Agent", "Iam::Bot"}, Resources: []string{"Iam::Org", "Codehub::Repo"}},
 	{Name: "codehub:repo.read", Principals: []string{"Iam::User", "Iam::Agent", "Iam::Bot"}, Resources: []string{"Iam::Org", "Codehub::Repo"}},
+	{Name: "codehub:repo.release", Principals: []string{"Iam::User", "Iam::Agent", "Iam::Bot"}, Resources: []string{"Iam::Org", "Codehub::Repo"}},
+	{Name: "codehub:repo.run", Principals: []string{"Iam::User", "Iam::Agent", "Iam::Bot"}, Resources: []string{"Iam::Org", "Codehub::Repo"}},
 	{Name: "codehub:repo.write", Principals: []string{"Iam::User", "Iam::Agent", "Iam::Bot"}, Resources: []string{"Iam::Org", "Codehub::Repo"}},
 	{Name: "codehub:runner.administer", Principals: []string{"Iam::User", "Iam::Agent", "Iam::Bot"}, Resources: []string{"Iam::Org"}},
 	{Name: "cowork:artifact.read", Principals: []string{"Iam::User", "Iam::Agent", "Iam::Bot"}, Resources: []string{"Iam::Org", "Cowork::Artifact"}},

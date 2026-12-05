@@ -6,7 +6,7 @@ releases it requires, and how it is packaged.
 
 Built so far: the folder, its gate, its page, the client of the PC's
 daemon, the account path's core and the packages (#2128). Not built:
-the registration of the PC, any screen and any style. Each section
+the registration of the PC and any screen. Each section
 below says which of its parts exist.
 
 ## Contents
@@ -33,8 +33,10 @@ The core is `cmd/garam-desktop/`, which creates one window and binds
 Vite into `frontend/dist/`, which `frontend/embed.go` embeds; only the
 `.gitkeep` there is tracked, so the core compiles before the page is
 built. The page calls a bound method by its name and holds no token,
-socket path or address. It shows the place's Bots as an unstyled list
-and imports nothing of `lib/design/` yet.
+socket path or address. It is a shell (a top bar with the brand and an
+empty navigation, over one content column) holding the place's Bots as
+a list. Its tokens and stylesheet are `lib/design/`'s, built by
+Tailwind's Vite plugin, and it follows the desktop's colour scheme.
 
 `garam-desktop` and `garam-desktop/frontend` are two modules in
 `tooling/ci/modules`, the first depending on the second, since the core

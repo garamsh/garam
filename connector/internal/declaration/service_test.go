@@ -400,3 +400,55 @@ func TestStep_ReportsAnObjectInterface1RefusesAsInvalid(t *testing.T) {
 	assert.Equal(t, int64(3), outcome.Generation)
 	assert.NotEmpty(t, outcome.Message)
 }
+
+func TestApplied_AnswersOnlyForABotAppliedAndStillDeclared(t *testing.T) {
+	h := newHarness(t)
+	s := h.service()
+	grn := h.register("")
+	h.bind()
+	h.send(http.MethodPut, "/objects/Bot/mine",
+		h.bot(h.namespace, "mine", "reviewer"))
+	h.declare(grn, "", "mine", "writer")
+	a := h.declare(grn, "", "a", "reviewer")
+	b := h.declare(grn, "", "b", "reviewer")
+	applied := func(s declaration.Service, name string) string {
+		id, ok := s.Applied(h.namespace, name)
+		assert.Equal(t, id != "", ok)
+		return id
+	}
+	// It is read from other goroutines while the service steps.
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 100 {
+			s.Applied(h.namespace, "a")
+		}
+	}()
+	h.step(s)
+	<-done
+
+	assert.Equal(t, a, applied(s, "a"))
+	assert.Equal(t, b, applied(s, "b"))
+	assert.Empty(t, applied(s, "mine"), "refused")
+	_, ok := s.Applied("elsewhere", "a")
+	assert.False(t, ok)
+
+	h.fix("tombstone", reference.FixtureRequest{ID: b})
+	h.step(s)
+	assert.Empty(t, applied(s, "b"), "deleted")
+
+	// A full set that omits a Bot leaves it orphaned.
+	h.fix("expire-cursors",
+		reference.FixtureRequest{Cluster: reference.GRN(grn)})
+	h.fix("tombstone", reference.FixtureRequest{ID: a})
+	h.step(s)
+	assert.Equal(t, []string{a}, s.Orphaned())
+	assert.Empty(t, applied(s, "a"), "orphaned")
+
+	c := h.declare(grn, "", "c", "reviewer")
+	h.step(s)
+	assert.Equal(t, c, applied(s, "c"))
+	// Nothing is answered for a registration not yet followed.
+	h.register(grn)
+	assert.Empty(t, applied(s, "c"))
+}

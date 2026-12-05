@@ -40,6 +40,10 @@ type Service interface {
 	// Orphaned answers the identifiers of the record's objects that no
 	// declaration received names (DECL-13), sorted.
 	Orphaned() []string
+	// Applied answers the declaration the Bot of namespace and name was
+	// applied from under the current registration. It answers false for
+	// a Bot deleted, orphaned or refused.
+	Applied(namespace, name string) (declarationID string, ok bool)
 }
 
 // Config is what a Service is built from. Feed, Identity and Place are
@@ -83,10 +87,13 @@ type service struct {
 	mu       sync.Mutex
 	outcomes Outcomes
 	orphaned []string
+	bots     map[target]string
+	// registration is the one bots was applied under.
+	registration uint64
 }
 
 // NewService returns a Service over cfg. Step and Run are not safe for
-// concurrent use; Outcomes and Orphaned are.
+// concurrent use; Outcomes, Orphaned and Applied are.
 func NewService(cfg Config) Service {
 	if cfg.Log == nil {
 		cfg.Log = slog.Default()
@@ -161,6 +168,9 @@ func (s *service) Step(ctx context.Context) error {
 		return err
 	}
 	v.receive(page)
+	if v.complete {
+		s.withdraw(v.live)
+	}
 	if !v.complete || v.full != nil {
 		return nil
 	}
@@ -173,6 +183,7 @@ func (s *service) reset(record string, registration uint64) {
 	s.view = &view{registration: registration, record: record,
 		live: map[string]desired{}, deleted: map[string]bool{}}
 	s.publish(Outcomes{Record: record, ByID: map[string]Outcome{}}, nil)
+	s.keep(registration, map[target]string{})
 }
 
 // poll reads one page, exchanging again once on a 401 (AUTH-3).
@@ -244,6 +255,7 @@ func (s *service) reconcile(ctx context.Context, v *view) error {
 	}
 	s.announce(v, listed)
 	waiting := false
+	bots := map[target]string{}
 	for _, object := range listed {
 		marker := object.Marker
 		if marker == nil || marker.Record != v.record || object.FromFile ||
@@ -294,6 +306,16 @@ func (s *service) reconcile(ctx context.Context, v *view) error {
 			}
 		}
 		outcomes.ByID[id] = outcome
+		if outcome.Result != Applied {
+			continue
+		}
+		at, err := admit(v.live[id].object)
+		if err != nil {
+			return errorx.Wrap(err, "read an applied declaration")
+		}
+		if at.kind == botKind {
+			bots[at] = id
+		}
 	}
 	var orphaned []string
 	for _, object := range held {
@@ -307,6 +329,7 @@ func (s *service) reconcile(ctx context.Context, v *view) error {
 	slices.Sort(orphaned)
 	v.waiting = waiting
 	s.publish(outcomes, orphaned)
+	s.keep(v.registration, bots)
 	return nil
 }
 
@@ -373,6 +396,38 @@ func (s *service) apply(ctx context.Context, record, namespace, id string,
 		"kind", at.kind, "name", at.name,
 		"generation", declaration.generation)
 	return outcome(Applied, "")
+}
+
+// botKind is interface 1's kind of a bot.
+const botKind = "Bot"
+
+// keep replaces what Applied answers from.
+func (s *service) keep(registration uint64, bots map[target]string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.registration, s.bots = registration, bots
+}
+
+// withdraw stops Applied answering for a declaration no longer live,
+// before the place has been brought up to date.
+func (s *service) withdraw(live map[string]desired) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	maps.DeleteFunc(s.bots, func(_ target, id string) bool {
+		_, ok := live[id]
+		return !ok
+	})
+}
+
+func (s *service) Applied(namespace, name string) (string, bool) {
+	_, registration, registered := s.cfg.Identity.Registration()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !registered || registration != s.registration {
+		return "", false
+	}
+	id, ok := s.bots[target{kind: botKind, namespace: namespace, name: name}]
+	return id, ok
 }
 
 // maxMessage is DeclarationOutcome's bound on a message.

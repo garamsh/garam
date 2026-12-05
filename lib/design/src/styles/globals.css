@@ -60,13 +60,14 @@
   --color-warn: var(--warn);
   --color-danger: var(--danger);
   --color-info: var(--info);
+  /* Secondary text is 13px, as tables are; the caption is for number
+     badges alone. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
   --text-table: 0.8125rem;
   --text-table--line-height: 1.25rem;
-  --text-caption: 0.6875rem;
+  --text-caption: 0.75rem;
   --text-caption--line-height: 1rem;
-  --text-eyebrow: 0.6875rem;
-  --text-eyebrow--line-height: 1.2;
-  --text-eyebrow--letter-spacing: 0.16em;
   --text-display: clamp(2.375rem, 1.85rem + 2.2vw, 3.5rem);
   --text-display--line-height: 1.08;
   --text-display--letter-spacing: -0.035em;

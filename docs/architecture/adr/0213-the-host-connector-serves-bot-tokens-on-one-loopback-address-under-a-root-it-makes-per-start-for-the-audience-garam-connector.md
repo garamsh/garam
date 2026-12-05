@@ -9,7 +9,7 @@ decision is a new ADR that supersedes this one.
 
 Task G4 of the local-bot goal, garam#2207. garam-bot's interface 6
 (`bot-token/v1alpha1`) and interface 12 (`daemon/v1alpha1`) are read in
-its `api` module at `v0.16.0`, and its daemon at commit
+its `api` module at `v0.17.0`, and its daemon at commit
 `a94ae92b`.
 
 ## Context

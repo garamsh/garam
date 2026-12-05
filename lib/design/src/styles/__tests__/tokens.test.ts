@@ -137,3 +137,13 @@ describe("theme tokens", () => {
     });
   }
 });
+
+describe("type scale", () => {
+  it("sets secondary text at 13px and the number badge caption at 12px", () => {
+    const theme = block("@theme inline");
+    expect(theme.get("--text-xs")).toBe("0.8125rem");
+    expect(theme.get("--text-table")).toBe("0.8125rem");
+    expect(theme.get("--text-caption")).toBe("0.75rem");
+    expect([...theme.keys()].filter((k) => k.includes("eyebrow"))).toEqual([]);
+  });
+});

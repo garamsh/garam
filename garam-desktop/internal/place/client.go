@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/url"
@@ -26,6 +27,18 @@ import (
 // release of the API this client speaks (VER-3). A daemon that cannot
 // be reached is not unsupported, and its error does not wrap this one.
 var ErrUnsupported = errors.New("the daemon serves no release of the local API this client speaks")
+
+// ErrDaemonOlder is what an ErrUnsupported also wraps when the daemon,
+// not this client, is the side that is behind.
+var ErrDaemonOlder = errors.New("the daemon is older than this client")
+
+// ErrUnreachable is what a call's error wraps when the daemon's socket
+// does not answer.
+var ErrUnreachable = errors.New("reach the daemon")
+
+// ErrNotAdmitted is what a call's error wraps when this account may not
+// use the daemon: the socket refuses it, or the daemon does (T-4).
+var ErrNotAdmitted = errors.New("this account is not admitted to the daemon")
 
 // The backoff of T-9: from one second, doubling to thirty.
 const (
@@ -56,12 +69,13 @@ type Client struct {
 // the clock where sleep is nil.
 func New(sleep Sleep) *Client {
 	if sleep == nil {
-		sleep = clockSleep
+		sleep = ClockSleep
 	}
 	return &Client{sleep: sleep}
 }
 
-func clockSleep(ctx context.Context, d time.Duration) error {
+// ClockSleep is the Sleep of the clock.
+func ClockSleep(ctx context.Context, d time.Duration) error {
 	timer := time.NewTimer(d)
 	defer timer.Stop()
 	select {
@@ -114,12 +128,16 @@ func sendBody(ctx context.Context, method, path string, query url.Values, body [
 	}
 	response, err := (&http.Client{Transport: transport}).Do(request)
 	if err != nil {
-		return answer{}, fmt.Errorf("reach the daemon at %s: %w", socket, err)
+		cause := ErrUnreachable
+		if errors.Is(err, fs.ErrPermission) {
+			cause = ErrNotAdmitted
+		}
+		return answer{}, fmt.Errorf("%w at %s: %w", cause, socket, err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	read, err := io.ReadAll(io.LimitReader(response.Body, v1alpha1.MaxBody))
 	if err != nil {
-		return answer{}, fmt.Errorf("read the daemon's answer: %w", err)
+		return answer{}, fmt.Errorf("%w: read its answer: %w", ErrUnreachable, err)
 	}
 	a := answer{status: response.StatusCode, body: read}
 	if seconds, err := strconv.Atoi(response.Header.Get("Retry-After")); err == nil && seconds > 0 {
@@ -132,7 +150,11 @@ func sendBody(ctx context.Context, method, path string, query url.Values, body [
 func (a answer) failure(method, path string) error {
 	var body v1alpha1.Error
 	_ = json.Unmarshal(a.body, &body)
-	return fmt.Errorf("%s %s: %d %s: %s", method, path, a.status, body.Error, body.Message)
+	err := fmt.Errorf("%s %s: %d %s: %s", method, path, a.status, body.Error, body.Message)
+	if body.Error == v1alpha1.ErrForbiddenPeer {
+		return fmt.Errorf("%w: %w", ErrNotAdmitted, err)
+	}
+	return err
 }
 
 // Check reads discovery, which every other call reads first, and
@@ -161,8 +183,14 @@ func (c *Client) requires(ctx context.Context, wanted string) error {
 		}
 		served = append(served, v.Version+" "+v.SpecRelease)
 	}
-	return fmt.Errorf("%w: it serves [%s], and this client speaks %s %s", ErrUnsupported,
+	unsupported := fmt.Errorf("%w: it serves [%s], and this client speaks %s %s", ErrUnsupported,
 		strings.Join(served, ", "), v1alpha1.Version, wanted)
+	for _, v := range versions.Versions {
+		if v.Version == v1alpha1.Version && older(v.SpecRelease, wanted) {
+			return fmt.Errorf("%w: %w", ErrDaemonOlder, unsupported)
+		}
+	}
+	return unsupported
 }
 
 // covers says whether release has every feature of wanted: the same
@@ -171,6 +199,13 @@ func covers(release, wanted string) bool {
 	major, minor, ok := majorMinor(release)
 	wantMajor, wantMinor, wantOK := majorMinor(wanted)
 	return ok && wantOK && major == wantMajor && minor >= wantMinor
+}
+
+// older says whether release comes before wanted.
+func older(release, wanted string) bool {
+	major, minor, ok := majorMinor(release)
+	wantMajor, wantMinor, wantOK := majorMinor(wanted)
+	return ok && wantOK && (major < wantMajor || major == wantMajor && minor < wantMinor)
 }
 
 func majorMinor(release string) (major, minor int, ok bool) {

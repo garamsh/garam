@@ -16,6 +16,34 @@ import (
 // know is read (VER-5).
 const unknown = "unknown"
 
+// Fault is what is wrong with a Bot that needs the person.
+type Fault string
+
+// The faults. NoFault is a Bot that is paused or needs nothing.
+const (
+	NoFault      Fault = ""
+	Unresponsive Fault = "unresponsive"
+	FailedStart  Fault = "failed"
+)
+
+// ReasonBotInvalid is the Available reason of a Bot whose object is not
+// valid, one of the two a FailedStart is read from.
+const ReasonBotInvalid = "BotInvalid"
+
+// faultOf reads a Bot's fault. A pause the person set outranks it.
+func faultOf(stopped bool, available *Availability) Fault {
+	if stopped || available == nil || available.Status == "True" {
+		return NoFault
+	}
+	switch available.Reason {
+	case "Unresponsive":
+		return Unresponsive
+	case "Failed", ReasonBotInvalid:
+		return FailedStart
+	}
+	return NoFault
+}
+
 // Bot is one Bot of the place, as far as a list shows it.
 type Bot struct {
 	Name    string `json:"name"`
@@ -28,6 +56,8 @@ type Bot struct {
 	// Available is the daemon's Available condition (DMN-2), nil where
 	// the entry carries none.
 	Available *Availability `json:"available,omitempty"`
+	// Fault is read from Stopped and Available.
+	Fault Fault `json:"fault"`
 }
 
 // Availability says whether a Bot can take a message, and why not.
@@ -118,6 +148,7 @@ func botOf(e v1alpha1.Entry) (Bot, bool) {
 		Stopping:  e.Stopping,
 		Activity:  activityOf(e.Activity),
 		Available: available,
+		Fault:     faultOf(e.Stopped, available),
 	}, true
 }
 

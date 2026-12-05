@@ -27,18 +27,28 @@ func main() {
 		log.Fatal(err)
 	}
 	daemon := place.New(nil)
-	wails := application.New(application.Options{
+	var window *application.WebviewWindow
+	var wails *application.App
+	botNotes := &botNotifications{list: daemon.Bots, open: func(bot string) {
+		window.Show()
+		window.UnMinimise()
+		window.Focus()
+		wails.Event.Emit(openBotEvent, bot)
+	}}
+	wails = application.New(application.Options{
 		Name: "garam",
 		Services: []application.Service{
 			application.NewService(app.NewPlaceService(daemon)),
 			application.NewService(app.NewAccountService(signedIn)),
 			application.NewService(app.NewRegistrationService(registration.New(signedIn, daemon))),
+			application.NewService(app.NewDaemonService(app.ExecRunner{})),
+			application.NewService(botNotes),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(dist),
 		},
 	})
-	wails.Window.NewWithOptions(application.WebviewWindowOptions{
+	window = wails.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title: "garam",
 		URL:   "/",
 	})

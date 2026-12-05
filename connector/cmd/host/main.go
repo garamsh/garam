@@ -1,7 +1,8 @@
 // Command host is the host connector: a service beside garam-bot daemon
 // that registers this computer at garam with the token the daemon
-// holds, keeps the identity it gets (ADR-0210), carries the declarations
-// placed on it into the daemon and reports the place to garam.
+// holds, keeps the identity it gets (ADR-0210), carries the
+// declarations placed on it into the daemon and reports the place to
+// garam.
 package main
 
 import (
@@ -79,7 +80,7 @@ func run(ctx context.Context, log *slog.Logger) (err error) {
 		Feed: garam, Identity: held, Place: daemon, Log: log})
 	reports := report.NewService(report.Config{
 		Daemon: daemon, Garam: garam, Identity: held,
-		Version: version, Log: log})
+		Declarations: declared{declarations}, Version: version, Log: log})
 	log.Info("host connector started", "version", version,
 		"server", cfg.ServerURL, "daemon", cfg.DaemonSocket)
 

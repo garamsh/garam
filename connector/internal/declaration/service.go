@@ -42,6 +42,8 @@ type Service interface {
 	// Orphaned answers the identifiers of the record's objects that no
 	// declaration received names (DECL-13), sorted.
 	Orphaned() []string
+	// Snapshot answers Outcomes and Orphaned as of one pass.
+	Snapshot() (Outcomes, []string)
 	// Applied answers the declaration the Bot of namespace and name was
 	// applied from under the record registered now. It answers false for
 	// a Bot deleted, orphaned or refused.
@@ -486,6 +488,13 @@ func (s *service) Outcomes() Outcomes {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return Outcomes{Record: s.outcomes.Record, ByID: maps.Clone(s.outcomes.ByID)}
+}
+
+func (s *service) Snapshot() (Outcomes, []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return Outcomes{Record: s.outcomes.Record,
+		ByID: maps.Clone(s.outcomes.ByID)}, slices.Clone(s.orphaned)
 }
 
 func (s *service) Orphaned() []string {

@@ -32,4 +32,6 @@ test("shows the core's error and no list where the core fails", async () => {
     "the daemon serves no release this client speaks",
   );
   expect(screen.queryByRole("list")).toBeNull();
+  expect(screen.getByRole("navigation", { name: "Main" })).toBeDefined();
+  expect(screen.getByRole("main")).toBeDefined();
 });

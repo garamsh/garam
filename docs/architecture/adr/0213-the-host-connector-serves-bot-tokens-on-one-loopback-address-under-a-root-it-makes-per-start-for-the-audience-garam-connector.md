@@ -18,8 +18,9 @@ A PC has no cluster to give the connector a certificate, an issuer or a
 Service name. Interface 6 leaves open what the daemon issues as the
 place's credential to a host's process: it "is decided with the daemon".
 At the commit read, the daemon's host child is issued no credential of a
-bot token server and reads no binding's `botTokenUrl`
-(garam-bot#1367).
+bot token server and reads no binding's `botTokenUrl`. garam-bot#1367
+gives the runtime a controller binding and does not name the daemon's
+side.
 
 ## Decision
 
@@ -44,14 +45,14 @@ bot token server and reads no binding's `botTokenUrl`
 - No certificate or key of this server is written to disk.
 - Until the daemon writes the binding again after a restart of the
   connector, a client holds a root that no longer verifies the server.
-- No bot obtains a token this way until garam-bot's host child asks
-  for one.
+- No bot obtains a token this way until garam-bot's daemon gives its
+  host child a credential and the binding, and the child asks.
 - The server's handling of a single bot's own credential (CRED-1) is
   exercised by the conformance suite alone: no daemon issues one.
 
 ## Signs the decision was wrong
 
-- garam-bot#1367 gives the host child a credential of another audience,
-  or a bot's process one of its own.
+- The daemon gives its host child a credential of another audience, or
+  a bot's process one of its own.
 - A second program on the computer has to trust this server and cannot
   read the daemon's binding.

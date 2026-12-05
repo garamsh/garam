@@ -188,8 +188,9 @@ instance, first met here.
   root made at each start, which the `garam` binding carries. For a Bot
   it applied that `garam` owns and that is not stopped, it exchanges the
   client's proof and its own token for the bot's DPoP-bound token
-  (ADR-0189, ADR-0191) and keeps neither. garam-bot's daemon does not
-  yet ask it for one (garam-bot#1367).
+  (ADR-0189, ADR-0191) and keeps neither. At garam-bot
+  `a94ae92bd324421254cc5000705d02dc2f64cced` the daemon's host child
+  does not yet ask it for one.
 
 ## Rationale
 

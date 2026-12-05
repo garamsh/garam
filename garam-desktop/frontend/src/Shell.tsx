@@ -16,8 +16,13 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-screen flex-col">
       <header className="flex h-topbar shrink-0 items-center gap-4 border-b px-4">
-        <BrandMark linkComponent={Home} className="text-xl" />
-        <nav aria-label="Main" />
+        <nav aria-label="Main">
+          <BrandMark
+            linkComponent={Home}
+            wordmark="garam"
+            className="text-xl"
+          />
+        </nav>
       </header>
       <main className="flex-1 overflow-y-auto px-4 py-6">
         <div className="mx-auto flex max-w-2xl flex-col gap-4">{children}</div>

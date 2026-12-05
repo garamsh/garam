@@ -4,10 +4,10 @@ What the Linux desktop app, `garam-desktop/`, is responsible for: the
 two paths it reaches the PC and the account by, what it holds, the
 releases it requires, and how it is packaged.
 
-Built so far: the folder, its gate, its page, the client of the PC's
-daemon, the account path's core and the packages (#2128). Not built:
-the registration of the PC and any screen. Each section
-below says which of its parts exist.
+Built so far: the folder, its gate, its page with the dashboard, the
+client of the PC's daemon, the account path's core and the packages
+(#2128). Not built: the registration of the PC and the other screens.
+Each section below says which of its parts exist.
 
 ## Contents
 - What it is
@@ -33,10 +33,16 @@ The core is `cmd/garam-desktop/`, which creates one window and binds
 Vite into `frontend/dist/`, which `frontend/embed.go` embeds; only the
 `.gitkeep` there is tracked, so the core compiles before the page is
 built. The page calls a bound method by its name and holds no token,
-socket path or address. It is a shell (a top bar with the brand and an
-empty navigation, over one content column) holding the place's Bots as
-a list. Its tokens and stylesheet are `lib/design/`'s, built by
-Tailwind's Vite plugin, and it follows the desktop's colour scheme.
+socket path or address. It is a shell (a top bar whose navigation is
+the brand's link home, over one content column) holding the dashboard
+of the PC's Bots: one sentence on how they are doing, the ones that
+need the person (not responding, or failed to start), the others, and a
+placeholder for the account's other places. Each Bot shows one state,
+which `frontend/src/state.ts` picks from its stop flags, its activity
+and the daemon's `Available` condition. The page asks for the list
+again 5 seconds after each answer and offers no stop or start. Its
+tokens and stylesheet are `lib/design/`'s, built by Tailwind's Vite
+plugin, and it follows the desktop's colour scheme.
 
 `garam-desktop` and `garam-desktop/frontend` are two modules in
 `tooling/ci/modules`, the first depending on the second, since the core
@@ -55,8 +61,8 @@ elsewhere.
   client suite against the suite's scripted daemon, and list Bots from
   garam-bot's reference daemon, which they serve in the test's process.
   It reads, watches, claims, deletes, stops and starts; it writes no
-  object. A Bot it answers carries its activity and whether a stop
-  after the current task is pending. A stop waits for the current task
+  object. A Bot it answers carries its activity, whether a stop after
+  the current task is pending and its `Available` condition. A stop waits for the current task
   unless the caller asks for now. `internal/app/`'s `PlaceService`
   binds the list, the stop and the start; the page calls the list
   alone.
@@ -138,6 +144,8 @@ account's places and bots are is the platform's.
 ## Not established
 
 - **Every part this page does not call built** (#2128).
+- **When a person paused a Bot,** which the daemon does not answer; the
+  page shows when its `Available` condition last changed.
 - **Where the `.deb` and `.rpm` repository is hosted,** so how an
   installed app is updated.
 - **That an installed app or the AppImage starts.** CI installs the

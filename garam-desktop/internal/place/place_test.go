@@ -108,7 +108,7 @@ func TestBotsListsThePlacesBotsFromTheReferenceDaemon(t *testing.T) {
 		idle("kai", "Engineer"),
 		idle("mira", "Game Lead"),
 		idle("zed", "Reviewer"),
-	}, bots, "the list is sorted by name, whatever order the daemon answers in")
+	}, withoutAvailability(bots), "the list is sorted by name, whatever order the daemon answers in")
 }
 
 func TestBotsOfAPlaceWithNoBotIsAnEmptyListNotNil(t *testing.T) {
@@ -156,6 +156,15 @@ func TestBotsOfADaemonThatIsNotThereIsUnreachableNotUnsupported(t *testing.T) {
 	assert.NotErrorIs(t, err, place.ErrUnsupported)
 }
 
+// withoutAvailability drops the condition, which carries the daemon's
+// clock; its own test reads it.
+func withoutAvailability(bots []place.Bot) []place.Bot {
+	for i := range bots {
+		bots[i].Available = nil
+	}
+	return bots
+}
+
 func TestWatchHoldsTheBotsTheDaemonHolds(t *testing.T) {
 	daemon := serve(t)
 	addBot(t, daemon, "mira", "Game Lead")
@@ -163,7 +172,7 @@ func TestWatchHoldsTheBotsTheDaemonHolds(t *testing.T) {
 	view := place.New(nil).Watch(t.Context())
 
 	require.Eventually(t, func() bool { return len(view.Bots()) == 1 }, 10*time.Second, 5*time.Millisecond)
-	assert.Equal(t, []place.Bot{idle("mira", "Game Lead")}, view.Bots())
+	assert.Equal(t, []place.Bot{idle("mira", "Game Lead")}, withoutAvailability(view.Bots()))
 }
 
 func TestWatchFollowsABotsTaskUntilItFinishes(t *testing.T) {
@@ -184,6 +193,25 @@ func TestWatchFollowsABotsTaskUntilItFinishes(t *testing.T) {
 	assert.Nil(t, activity.Current)
 	assert.Equal(t, "review the level", activity.Finished[0].Summary)
 	assert.Equal(t, "unknown", activity.Finished[0].Outcome, "VER-5: an outcome the client does not know")
+}
+
+func TestBotsCarryTheDaemonsAvailableCondition(t *testing.T) {
+	daemon := serve(t)
+	addBot(t, daemon, "mira", "Game Lead")
+	client := place.New(nil)
+
+	bots, err := client.Bots(t.Context())
+
+	require.NoError(t, err)
+	require.NotNil(t, bots[0].Available)
+	assert.Equal(t, "False", bots[0].Available.Status)
+	assert.Equal(t, "Starting", bots[0].Available.Reason)
+	assert.False(t, bots[0].Available.Since.IsZero())
+
+	bot, err := client.Stop(t.Context(), "mira", place.StopNow)
+
+	require.NoError(t, err)
+	assert.Equal(t, "Stopped", bot.Available.Reason)
 }
 
 func TestStop_OfABusyBot(t *testing.T) {

@@ -1,7 +1,7 @@
 // Command host is the host connector: a service beside garam-bot daemon
 // that registers this computer at garam with the token the daemon
-// holds, keeps the identity it gets (ADR-0210) and reports the place to
-// garam.
+// holds, keeps the identity it gets (ADR-0210), carries the declarations
+// placed on it into the daemon and reports the place to garam.
 package main
 
 import (
@@ -13,6 +13,7 @@ import (
 	"syscall"
 
 	"github.com/garamsh/garam/connector"
+	"github.com/garamsh/garam/connector/internal/declaration"
 	"github.com/garamsh/garam/connector/internal/handover"
 	"github.com/garamsh/garam/connector/internal/handover/daemonapi"
 	"github.com/garamsh/garam/connector/internal/identity"
@@ -66,23 +67,25 @@ func run(ctx context.Context, log *slog.Logger) (err error) {
 	if err != nil {
 		return err
 	}
+	daemon := daemonapi.New(cfg.DaemonSocket)
 	registrations := handover.NewService(handover.Config{
-		Daemon:    daemonapi.New(cfg.DaemonSocket),
+		Daemon:    daemon,
 		Registrar: held,
 		Log:       log,
 	})
-	// No declarations source yet: the loop that carries them out is not
-	// composed here.
+	// No Binder yet: until one puts the `garam` binding, the daemon
+	// admits no declared object and each waits.
+	declarations := declaration.NewService(declaration.Config{
+		Feed: garam, Identity: held, Place: daemon, Log: log})
 	reports := report.NewService(report.Config{
-		// A client of its own: daemonapi.Client is one loop's.
-		Daemon: daemonapi.New(cfg.DaemonSocket), Garam: garam,
-		Identity: held, Version: version, Log: log})
+		Daemon: daemon, Garam: garam, Identity: held,
+		Version: version, Log: log})
 	log.Info("host connector started", "version", version,
 		"server", cfg.ServerURL, "daemon", cfg.DaemonSocket)
 
 	// Each Run returns only once ctx ends.
 	loops := []func(context.Context) error{
-		held.Run, reports.Run, registrations.Run}
+		held.Run, declarations.Run, reports.Run, registrations.Run}
 	stopped := make(chan error, len(loops))
 	for _, loop := range loops {
 		go func() { stopped <- loop(ctx) }()

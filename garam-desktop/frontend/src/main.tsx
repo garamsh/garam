@@ -1,8 +1,14 @@
+import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+import "@garam/design/styles/globals.css";
+
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./App";
 import { listBots } from "./place";
+import { followSystemTheme } from "./theme";
+
+followSystemTheme();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

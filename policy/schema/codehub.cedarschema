@@ -16,21 +16,21 @@ namespace Codehub {
     in [Iam::Action::"role-owner", Iam::Action::"role-admin",
         Iam::Action::"role-member"]
     appliesTo {
-      principal: [Iam::User, Iam::Agent, Iam::Bot],
+      principal: [Iam::User, Iam::Bot],
       resource: [Iam::Org, Repo],
       context: { path?: String }
     };
   action "repo.write"
     in [Iam::Action::"role-owner", Iam::Action::"role-admin"]
     appliesTo {
-      principal: [Iam::User, Iam::Agent, Iam::Bot],
+      principal: [Iam::User, Iam::Bot],
       resource: [Iam::Org, Repo],
       context: { path?: String }
     };
   action "repo.create", "runner.administer"
     in [Iam::Action::"role-owner", Iam::Action::"role-admin"]
     appliesTo {
-      principal: [Iam::User, Iam::Agent, Iam::Bot],
+      principal: [Iam::User, Iam::Bot],
       resource: [Iam::Org]
     };
   // Each is asked of a whole repository, so none takes `path`.
@@ -53,7 +53,7 @@ namespace Codehub {
     in [Iam::Action::"role-owner", Iam::Action::"role-admin",
         Iam::Action::"role-member"]
     appliesTo {
-      principal: [Iam::User, Iam::Agent, Iam::Bot],
+      principal: [Iam::User, Iam::Bot],
       resource: [Iam::Org]
     };
 }

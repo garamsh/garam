@@ -13,6 +13,8 @@ describe("BOT_STATUS", () => {
       ["Setup failed", "danger"],
       ["Place offline", "neutral"],
       ["Not placed", "neutral"],
+      ["Stopped", "neutral"],
+      ["No report yet", "neutral"],
     ]);
   });
 });

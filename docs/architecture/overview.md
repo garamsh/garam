@@ -370,8 +370,8 @@ list below is today's tree
   a password account (ADR-0041). It keeps the same rewrite, and sends
   every `/console` address to the console's host (ADR-0131).
 - `lib/design/` — the components, styles and tokens both web apps and
-  the desktop app's page import; `lib/platform-sdk-ts/` — the client of the platform's API both apps
-  call it through.
+  the desktop app's page import; `lib/platform-sdk-ts/` — the client of
+  the platform's API both web apps call it through.
 - `garam-cli/` — the one client CLI, the `garam` a person signs in
   with (ADR-0120, ADR-0133, [cli.md](./cli.md)): `login` | `logout` |
   `whoami` | `orgs` | `operators` | `agents`, the commands derived from

@@ -8,7 +8,9 @@ include ../tooling/make/go.mk
 
 # `make -C garam-desktop package VERSION=<semver>` builds the .deb, the
 # .rpm and the AppImage into packaging/out/dist/ (ADR-0202 §8). It is no
-# part of `ci`: .github/workflows/desktop-package.yml runs it.
+# part of `ci`: the desktop-package job of .github/workflows/ci.yml runs
+# it. Nothing uploads what it builds: distribution waits for the owner's
+# decision.
 
 .PHONY: ci system-deps format lint test build package package-deps
 
@@ -50,10 +52,13 @@ OUT := packaging/out
 DIST := $(OUT)/dist
 APPIMAGE := $(DIST)/garam-desktop-x86_64.AppImage
 
-# No bot proposes a bump of nfpm, linuxdeploy or the AppImage runtime
-# and no scheduled review is named, so they are the PM's to move. The
-# digests are the ones GitHub lists for the release's asset. The wails3
-# command is the version go.mod pins.
+# No bot proposes a bump of nfpm, linuxdeploy, the AppImage runtime or
+# the Fedora image and no scheduled review is named, so they are the
+# PM's to move. The digests of the two downloads are the ones GitHub
+# lists for the release's asset. The wails3 command is the version
+# go.mod pins.
+# Where CI installs the .rpm: the runner is not an rpm-based system.
+FEDORA_IMAGE := fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e
 NFPM := go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
 LINUXDEPLOY_URL := https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage
 LINUXDEPLOY_SHA256 := c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d
@@ -101,5 +106,15 @@ package: package-deps
 	cd $(OUT)/appimage && ../dist/garam-desktop-x86_64.AppImage --appimage-extract >/dev/null && \
 		test -x squashfs-root/usr/bin/garam-desktop && \
 		find squashfs-root -name WebKitNetworkProcess | grep .
-	@if test -n "$$CI"; then sudo apt-get install -y -qq './$(DIST)/garam-desktop_$(VERSION)_amd64.deb' && echo 'package: the .deb installs'; fi
+	@# Each is installed, and ldd then names no library as missing.
+	@if test -n "$$CI"; then \
+		sudo apt-get install -y -qq './$(DIST)/garam-desktop_$(VERSION)_amd64.deb' && \
+		libs="$$(ldd /usr/bin/garam-desktop)" && ! echo "$$libs" | grep 'not found' && \
+		echo 'package: the .deb installs'; \
+	fi
+	@if test -n "$$CI"; then \
+		docker run --rm -v '$(CURDIR)/$(DIST):/dist:ro' $(FEDORA_IMAGE) sh -ec \
+			'dnf install -y -q /dist/garam-desktop-$(VERSION).x86_64.rpm; libs="$$(ldd /usr/bin/garam-desktop)"; ! echo "$$libs" | grep "not found"' && \
+		echo 'package: the .rpm installs on $(FEDORA_IMAGE)'; \
+	fi
 	@echo 'package: $(VERSION)' && ls -l $(DIST)

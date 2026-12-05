@@ -99,12 +99,18 @@ elsewhere.
 
 A `.deb`, an `.rpm` and an AppImage for x86-64, built by
 `make -C garam-desktop package` from one `production` build of the
-core. `.github/workflows/desktop-package.yml` runs it: on a pull
-request that selects the app, which keeps the files as a workflow
-artifact, and on a `v*` tag, which attaches them to the release. The
-files are not signed. They carry the name `garam-desktop`, the license
-`LicenseRef-Proprietary`, since the repository holds no license, and
-the site's icon.
+core. CI runs it on a pull request that selects the app, installs the
+`.deb` on the runner and the `.rpm` in a Fedora container, and uploads
+nothing. The files are not signed. They carry the name
+`garam-desktop`, the license `LicenseRef-Proprietary`, since the
+repository holds no license, and the site's icon.
+
+**Distribution waits for the owner's decision.** Nothing is publicly
+distributed until the owner says so (2026-11-29,
+[discussion 6, comment 19994151](https://github.com/garamsh/discussions/discussions/6#discussioncomment-19994151)),
+and this repository is public. So no workflow attaches a package to a
+release or keeps one as an artifact, and ADR-0202 §8's publication on a
+`v*` tag is not built.
 
 - The `.deb` and `.rpm` depend on GTK 4, WebKitGTK 6.0 and libsoup 3.
 - They do not yet depend on the daemon's package or on garam's
@@ -126,9 +132,10 @@ account's places and bots are is the platform's.
 - **Every part this page does not call built** (#2128).
 - **Where the `.deb` and `.rpm` repository is hosted,** so how an
   installed app is updated.
-- **That the `.rpm` installs and the AppImage starts.** CI installs the
-  `.deb` alone, and reads the other two without running the app; the
-  `.rpm`'s dependency names are Fedora's.
+- **That an installed app or the AppImage starts.** CI installs the
+  `.deb` and the `.rpm` and reads the AppImage without running any; the
+  `.rpm`'s dependency names are Fedora's, and no other RPM distribution
+  is tried.
 - **How the app reads a server's release,** which no endpoint answers.
 - **That Wails v3 builds on the distributions' WebKitGTK.** It built in
   an `ubuntu:24.04` container against GTK 4 and against GTK 3 (build tag

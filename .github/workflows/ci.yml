@@ -143,13 +143,32 @@ jobs:
           MODULE: ${{ matrix.module }}
         run: make -C "$MODULE" suites
 
-  # The desktop app's packages, as artifacts of the pull request.
+  # Builds the desktop app's packages and installs them, as a check. It
+  # uploads nothing: this repository is public, so an artifact of a run
+  # is a distribution.
   desktop-package:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.ci), 'garam-desktop')
-    uses: ./.github/workflows/desktop-package.yml
-    with:
-      version: 0.0.0-pr.${{ github.event.pull_request.number }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: tooling/record-runner-image.sh
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: platform/go.mod
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          package-json-file: package.json
+          install: false
+          node-version-file: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: platform-web/.nvmrc
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - env:
+          VERSION: 0.0.0-pr.${{ github.event.pull_request.number }}
+        run: make -C garam-desktop package VERSION="$VERSION"
 
   # The one check branch protection needs (#1661). It fails when a job
   # above failed or was cancelled, and when one was skipped although

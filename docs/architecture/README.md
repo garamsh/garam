@@ -1864,7 +1864,7 @@ ADRs:
   connector's packages and depend on neither, as the connector's
   recommends the daemon's; supersedes that sentence of ADR-0202
   decision 8; accepted, built (#2207)
-- [0212](./adr/0212-the-host-connector-serves-bot-tokens-on-one-loopback-address-under-a-root-it-makes-per-start-for-the-audience-garam-connector.md)
+- [0213](./adr/0213-the-host-connector-serves-bot-tokens-on-one-loopback-address-under-a-root-it-makes-per-start-for-the-audience-garam-connector.md)
   — the host connector serves interface 6 on one loopback address under
   a root it makes per start, for the audience `garam-connector`;
   accepted, built (#2207)

@@ -2,7 +2,7 @@
 // that registers this computer at garam with the token the daemon
 // holds, keeps the identity it gets (ADR-0210), carries the
 // declarations placed on it into the daemon, reports the place to garam
-// and serves their bots' tokens to the daemon's host (ADR-0212).
+// and serves their bots' tokens to the daemon's host (ADR-0213).
 package main
 
 import (

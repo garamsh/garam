@@ -1,7 +1,7 @@
 // Package bottoken obtains a garam bot token for a Bot's process at
 // this computer: it serves interface 6 (garam-bot bot-token v1alpha1)
 // to the daemon's host child, and keeps the daemon's `garam` controller
-// binding that names that server (ADR-0212).
+// binding that names that server (ADR-0213).
 package bottoken
 
 import (

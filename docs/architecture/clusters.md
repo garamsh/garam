@@ -183,7 +183,7 @@ instance, first met here.
   daemon's socket.
 - **The host connector serves bot tokens to the daemon's host**, in
   `connector/internal/bottoken`
-  ([ADR-0212](./adr/0212-the-host-connector-serves-bot-tokens-on-one-loopback-address-under-a-root-it-makes-per-start-for-the-audience-garam-connector.md)):
+  ([ADR-0213](./adr/0213-the-host-connector-serves-bot-tokens-on-one-loopback-address-under-a-root-it-makes-per-start-for-the-audience-garam-connector.md)):
   garam-bot's interface 6 over TLS 1.3 on a loopback address, under a
   root made at each start, which the `garam` binding carries. For a Bot
   it applied that `garam` owns and that is not stopped, it exchanges the

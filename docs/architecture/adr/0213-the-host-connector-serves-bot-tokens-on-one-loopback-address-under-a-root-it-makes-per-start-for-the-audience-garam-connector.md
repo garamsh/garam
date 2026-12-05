@@ -1,4 +1,4 @@
-# ADR 0212: the host connector serves bot tokens on one loopback address, under a root it makes per start, for the audience garam-connector
+# ADR 0213: the host connector serves bot tokens on one loopback address, under a root it makes per start, for the audience garam-connector
 
 > Status: accepted
 > Date: 2026-12-06

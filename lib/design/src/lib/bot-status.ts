@@ -13,4 +13,6 @@ export const BOT_STATUS = {
   setupFailed: { tone: "danger", label: "Setup failed" },
   placeOffline: { tone: "neutral", label: "Place offline" },
   notPlaced: { tone: "neutral", label: "Not placed" },
+  stopped: { tone: "neutral", label: "Stopped" },
+  noReport: { tone: "neutral", label: "No report yet" },
 } as const satisfies Record<string, { tone: StatusTone; label: string }>;

@@ -44,6 +44,7 @@ func (s *service) Register(ctx context.Context,
 	if err := s.keep(ctx, state); err != nil {
 		return Record{}, err
 	}
+	s.registered()
 	s.backoff = 0
 	return record, nil
 }

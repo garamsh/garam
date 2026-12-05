@@ -1,6 +1,6 @@
 // Command host is the host connector: a service beside garam-bot daemon
-// that registers this computer at garam with the token the daemon holds
-// and keeps the identity it gets (ADR-0210).
+// that registers this computer at garam with the token the daemon holds,
+// keeps the identity it gets (ADR-0210) and reports the place to garam.
 package main
 
 import (
@@ -17,6 +17,7 @@ import (
 	"github.com/garamsh/garam/connector/internal/identity"
 	"github.com/garamsh/garam/connector/internal/identity/clusterconnection"
 	"github.com/garamsh/garam/connector/internal/identity/file"
+	"github.com/garamsh/garam/connector/internal/report"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -69,15 +70,26 @@ func run(ctx context.Context, log *slog.Logger) (err error) {
 		Registrar: held,
 		Log:       log,
 	})
+	// No declarations source yet: the loop that carries them out is not
+	// composed here.
+	reports := report.NewService(report.Config{
+		// A client of its own: daemonapi.Client is one loop's.
+		Daemon: daemonapi.New(cfg.DaemonSocket), Garam: garam,
+		Identity: held, Version: version, Log: log})
 	log.Info("host connector started", "version", version,
 		"server", cfg.ServerURL, "daemon", cfg.DaemonSocket)
 
 	// Each Run returns only once ctx ends.
-	rotations := make(chan error, 1)
-	go func() { rotations <- held.Run(ctx) }()
-	err = errors.Join(registrations.Run(ctx), <-rotations)
-	if errors.Is(err, context.Canceled) {
-		return nil
+	loops := []func(context.Context) error{
+		held.Run, reports.Run, registrations.Run}
+	stopped := make(chan error, len(loops))
+	for _, loop := range loops {
+		go func() { stopped <- loop(ctx) }()
+	}
+	for range loops {
+		if ended := <-stopped; !errors.Is(ended, context.Canceled) {
+			err = errors.Join(err, ended)
+		}
 	}
 	return err
 }

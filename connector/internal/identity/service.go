@@ -41,6 +41,9 @@ type Service interface {
 	// RecordClaim stores claim in place of the one held. A Register
 	// that succeeds sets its GRN in the write that stores the record.
 	RecordClaim(ctx context.Context, claim Claim) error
+	// Registration answers the record bound, false where none is, and
+	// a count that changes with each Register that succeeds.
+	Registration() (Record, uint64, bool)
 	// Token answers the access token to present now.
 	Token(ctx context.Context) (string, error)
 	// Invalidate drops token where it is the one held, so the next
@@ -73,10 +76,12 @@ type service struct {
 	// backoff is the wait after the last unanswered rotation.
 	backoff time.Duration
 
-	// mu guards state and tokens, and is never held across a write.
-	mu     sync.Mutex
-	state  State
-	tokens *tokens
+	// mu guards state, tokens and registrations, and is never held
+	// across a write.
+	mu            sync.Mutex
+	state         State
+	tokens        *tokens
+	registrations uint64
 }
 
 // NewService loads the stored State and answers the Service over it.
@@ -123,6 +128,22 @@ func (s *service) set(state State) {
 	case old == nil || old.Key != binding.Key:
 		s.tokens = s.newTokens(Signer{Record: binding.Record, Key: binding.Key})
 	}
+}
+
+func (s *service) Registration() (Record, uint64, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.state.Binding == nil {
+		return Record{}, s.registrations, false
+	}
+	return s.state.Binding.Record, s.registrations, true
+}
+
+// registered counts a registration that was stored.
+func (s *service) registered() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.registrations++
 }
 
 func (s *service) LastClaim() Claim {

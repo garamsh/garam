@@ -69,5 +69,8 @@ func (e *RetryAfterError) Error() string {
 	return "handover: the daemon asked for a wait of " + e.After.String()
 }
 
+// RetryAfter is the wait the daemon asked for.
+func (e *RetryAfterError) RetryAfter() time.Duration { return e.After }
+
 // Kind classifies the error for errorx.
 func (*RetryAfterError) Kind() errorx.Kind { return errorx.KindUnavailable }

@@ -21,11 +21,12 @@ it through `garam policy-feed` (#1689, #1888).
   an audience of the platform names no manifest service and is not
   `policy`.
 - `system-policies/` — the system tier: tenant isolation and its one
-  exception, an agent's sending, a hosted operator's ten delegated
-  operations (`operator-<type>-<verb>`), a supervisor's activation of
-  the agent it holds (`supervisor-agent-activate`), and the role
-  templates. One policy per file, and the file's
-  stem is the id a decision's reasons name. Their tests sit in
+  exception, an agent's sending, the sending of an installation whose
+  app holds it (`installation-message-send`), a hosted operator's ten
+  delegated operations (`operator-<type>-<verb>`), a supervisor's
+  activation of the agent it holds (`supervisor-agent-activate`), and
+  the role templates. One policy per file, and the file's stem is the
+  id a decision's reasons name. Their tests sit in
   `crates/decision/tests/`.
 - `migrations/` — the service's own database.
 - `crates/decision/` — decides a request against the system tier, an
@@ -332,8 +333,9 @@ solver and fetches it under `target/`. They hold that:
   `message.send` to an agent of an organization that consents to each
   other, and a second proof names that send as the only request
   members alone do not cover;
-- the tier alone allows an agent's sending and an operator's ten
-  delegable operations, and denies every other request.
+- the tier alone allows an agent's sending, an installation's sending
+  where its app holds it, an operator's ten delegable operations and a
+  supervisor's activation, and denies every other request.
 
 `make -C policy ci` is the fast gate, and `make -C policy stack-up
 suites` runs the store tests against Postgres and the analysis.

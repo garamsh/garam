@@ -35,7 +35,8 @@ func (c *Client) View(ctx context.Context) (report.View, error) {
 			Spec   json.RawMessage `json:"spec"`
 			Status json.RawMessage `json:"status"`
 		}
-		if json.Unmarshal(entry.Object, &read.Object) != nil ||
+		meta, err := metadataOf(entry.Object)
+		if err != nil || json.Unmarshal(entry.Object, &read.Object) != nil ||
 			json.Unmarshal(entry.Object, &members) != nil {
 			return report.View{}, errorx.New(errorx.KindInternal,
 				"an object of the daemon's does not parse")
@@ -46,7 +47,7 @@ func (c *Client) View(ctx context.Context) (report.View, error) {
 		object := report.Object{APIVersion: read.GetAPIVersion(),
 			Kind: read.GetKind(), Namespace: view.Namespace,
 			Name: read.GetName(), UID: string(read.GetUID()),
-			Generation: max(read.GetGeneration(), 1), Binding: entry.Owner,
+			Generation: max(meta.Generation, 1), Binding: entry.Owner,
 			Spec: members.Spec, Status: members.Status}
 		if len(object.Status) == 0 || string(object.Status) == "null" {
 			object.Status = json.RawMessage(`{}`)

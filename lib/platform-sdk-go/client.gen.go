@@ -383,14 +383,14 @@ func (e DeclarationOutcomeOutcome) Valid() bool {
 
 // Defines values for DelegatedOperation.
 const (
-	DelegatedOperationIamAgentActivate        DelegatedOperation = "iam:agent.activate"
-	DelegatedOperationIamAgentConfigure       DelegatedOperation = "iam:agent.configure"
-	DelegatedOperationIamAgentCreate          DelegatedOperation = "iam:agent.create"
-	DelegatedOperationIamAgentExecutionRead   DelegatedOperation = "iam:agent.execution-read"
-	DelegatedOperationIamAgentRecover         DelegatedOperation = "iam:agent.recover"
-	DelegatedOperationIamAgentReplace         DelegatedOperation = "iam:agent.replace"
-	DelegatedOperationIamAgentTemplatePublish DelegatedOperation = "iam:agent-template.publish"
-	DelegatedOperationIamAgentTemplateRead    DelegatedOperation = "iam:agent-template.read"
+	DelegatedOperationIamBotActivate          DelegatedOperation = "iam:bot.activate"
+	DelegatedOperationIamBotConfigure         DelegatedOperation = "iam:bot.configure"
+	DelegatedOperationIamBotCreate            DelegatedOperation = "iam:bot.create"
+	DelegatedOperationIamBotExecutionRead     DelegatedOperation = "iam:bot.execution-read"
+	DelegatedOperationIamBotRecover           DelegatedOperation = "iam:bot.recover"
+	DelegatedOperationIamBotReplace           DelegatedOperation = "iam:bot.replace"
+	DelegatedOperationIamBotTemplatePublish   DelegatedOperation = "iam:bot-template.publish"
+	DelegatedOperationIamBotTemplateRead      DelegatedOperation = "iam:bot-template.read"
 	DelegatedOperationIamExecutionProfileRead DelegatedOperation = "iam:execution-profile.read"
 	DelegatedOperationIamOperatorRead         DelegatedOperation = "iam:operator.read"
 )
@@ -398,21 +398,21 @@ const (
 // Valid indicates whether the value is a known member of the DelegatedOperation enum.
 func (e DelegatedOperation) Valid() bool {
 	switch e {
-	case DelegatedOperationIamAgentActivate:
+	case DelegatedOperationIamBotActivate:
 		return true
-	case DelegatedOperationIamAgentConfigure:
+	case DelegatedOperationIamBotConfigure:
 		return true
-	case DelegatedOperationIamAgentCreate:
+	case DelegatedOperationIamBotCreate:
 		return true
-	case DelegatedOperationIamAgentExecutionRead:
+	case DelegatedOperationIamBotExecutionRead:
 		return true
-	case DelegatedOperationIamAgentRecover:
+	case DelegatedOperationIamBotRecover:
 		return true
-	case DelegatedOperationIamAgentReplace:
+	case DelegatedOperationIamBotReplace:
 		return true
-	case DelegatedOperationIamAgentTemplatePublish:
+	case DelegatedOperationIamBotTemplatePublish:
 		return true
-	case DelegatedOperationIamAgentTemplateRead:
+	case DelegatedOperationIamBotTemplateRead:
 		return true
 	case DelegatedOperationIamExecutionProfileRead:
 		return true
@@ -782,13 +782,13 @@ func (e OAuthErrorError) Valid() bool {
 
 // Defines values for OperationAuthorityRequestOperation.
 const (
-	OperationAuthorityRequestOperationIamAgentConfigure       OperationAuthorityRequestOperation = "iam:agent.configure"
-	OperationAuthorityRequestOperationIamAgentCreate          OperationAuthorityRequestOperation = "iam:agent.create"
-	OperationAuthorityRequestOperationIamAgentExecutionRead   OperationAuthorityRequestOperation = "iam:agent.execution-read"
-	OperationAuthorityRequestOperationIamAgentRecover         OperationAuthorityRequestOperation = "iam:agent.recover"
-	OperationAuthorityRequestOperationIamAgentReplace         OperationAuthorityRequestOperation = "iam:agent.replace"
-	OperationAuthorityRequestOperationIamAgentTemplatePublish OperationAuthorityRequestOperation = "iam:agent-template.publish"
-	OperationAuthorityRequestOperationIamAgentTemplateRead    OperationAuthorityRequestOperation = "iam:agent-template.read"
+	OperationAuthorityRequestOperationIamBotConfigure         OperationAuthorityRequestOperation = "iam:bot.configure"
+	OperationAuthorityRequestOperationIamBotCreate            OperationAuthorityRequestOperation = "iam:bot.create"
+	OperationAuthorityRequestOperationIamBotExecutionRead     OperationAuthorityRequestOperation = "iam:bot.execution-read"
+	OperationAuthorityRequestOperationIamBotRecover           OperationAuthorityRequestOperation = "iam:bot.recover"
+	OperationAuthorityRequestOperationIamBotReplace           OperationAuthorityRequestOperation = "iam:bot.replace"
+	OperationAuthorityRequestOperationIamBotTemplatePublish   OperationAuthorityRequestOperation = "iam:bot-template.publish"
+	OperationAuthorityRequestOperationIamBotTemplateRead      OperationAuthorityRequestOperation = "iam:bot-template.read"
 	OperationAuthorityRequestOperationIamExecutionProfileRead OperationAuthorityRequestOperation = "iam:execution-profile.read"
 	OperationAuthorityRequestOperationIamOperatorRead         OperationAuthorityRequestOperation = "iam:operator.read"
 )
@@ -796,19 +796,19 @@ const (
 // Valid indicates whether the value is a known member of the OperationAuthorityRequestOperation enum.
 func (e OperationAuthorityRequestOperation) Valid() bool {
 	switch e {
-	case OperationAuthorityRequestOperationIamAgentConfigure:
+	case OperationAuthorityRequestOperationIamBotConfigure:
 		return true
-	case OperationAuthorityRequestOperationIamAgentCreate:
+	case OperationAuthorityRequestOperationIamBotCreate:
 		return true
-	case OperationAuthorityRequestOperationIamAgentExecutionRead:
+	case OperationAuthorityRequestOperationIamBotExecutionRead:
 		return true
-	case OperationAuthorityRequestOperationIamAgentRecover:
+	case OperationAuthorityRequestOperationIamBotRecover:
 		return true
-	case OperationAuthorityRequestOperationIamAgentReplace:
+	case OperationAuthorityRequestOperationIamBotReplace:
 		return true
-	case OperationAuthorityRequestOperationIamAgentTemplatePublish:
+	case OperationAuthorityRequestOperationIamBotTemplatePublish:
 		return true
-	case OperationAuthorityRequestOperationIamAgentTemplateRead:
+	case OperationAuthorityRequestOperationIamBotTemplateRead:
 		return true
 	case OperationAuthorityRequestOperationIamExecutionProfileRead:
 		return true
@@ -1591,7 +1591,7 @@ type DeclarationWrite struct {
 // DeclaredObject An object of a kind cluster-connection v1alpha1 declares (DECL-7): `apiVersion`, `kind`, `metadata.namespace`, `metadata.name`, optional `metadata.labels` and `metadata.annotations`, and `spec`. garam keeps these members alone. The object must be one the parser of garam-bot's interface 1 admits, which refuses an unknown field, a field naming an image (DECL-9) and a secret named other than as `<secret-name>/<key>` (DECL-8). At most 65536 bytes once kept.
 type DeclaredObject = json.RawMessage
 
-// DelegatedOperation `iam:agent.activate` bounds the hosted operator's own lifecycle authority; no user mints it. `iam:agent-template.read`, `iam:agent-template.publish`, `iam:execution-profile.read` and `iam:operator.read` act on what the Operator holds for the organization and name no controller, so a grant covers them whatever controllers it lists.
+// DelegatedOperation `iam:bot.activate` bounds the hosted operator's own lifecycle authority; no user mints it. `iam:bot-template.read`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:operator.read` act on what the Operator holds for the organization and name no controller, so a grant covers them whatever controllers it lists.
 type DelegatedOperation string
 
 // Delegation defines model for Delegation.
@@ -2167,15 +2167,15 @@ type OperationAuthorityRequest struct {
 	// BodySha256 Lowercase hexadecimal SHA-256 of the exact request body the Operator receives; for a GET, that of the empty body.
 	BodySha256 string `json:"bodySha256"`
 
-	// Destination Required for `iam:agent.replace` and refused with 400 for every other operation: the GRN of the controller of this organization the replacement moves the agent to (ADR-0107).
+	// Destination Required for `iam:bot.replace` and refused with 400 for every other operation: the GRN of the controller of this organization the replacement moves the agent to (ADR-0107).
 	Destination *string                            `json:"destination,omitempty"`
 	Operation   OperationAuthorityRequestOperation `json:"operation"`
 	RequestId   RequestId                          `json:"requestId"`
 
-	// RequestTarget Required for `iam:agent-template.read`, `iam:agent-template.publish`, `iam:execution-profile.read`, `iam:agent.execution-read` and `iam:operator.read`, and refused with 400 for every other operation. The exact origin-form request target the route will receive: the escaped path and raw query, with no scheme or authority and no empty, `.` or `..` path segment, taken from the same URL the request is sent to. garam binds it as given and decodes nothing.
+	// RequestTarget Required for `iam:bot-template.read`, `iam:bot-template.publish`, `iam:execution-profile.read`, `iam:bot.execution-read` and `iam:operator.read`, and refused with 400 for every other operation. The exact origin-form request target the route will receive: the escaped path and raw query, with no scheme or authority and no empty, `.` or `..` path segment, taken from the same URL the request is sent to. garam binds it as given and decodes nothing.
 	RequestTarget *string `json:"requestTarget,omitempty"`
 
-	// Target Controller GRN for `iam:agent.create`; agent GRN for `iam:agent.configure`, `iam:agent.recover`, `iam:agent.execution-read` and `iam:agent.replace`; this organization's GRN for `iam:agent-template.read`, `iam:agent-template.publish`, `iam:execution-profile.read` and `iam:operator.read`.
+	// Target Controller GRN for `iam:bot.create`; agent GRN for `iam:bot.configure`, `iam:bot.recover`, `iam:bot.execution-read` and `iam:bot.replace`; this organization's GRN for `iam:bot-template.read`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:operator.read`.
 	Target string `json:"target"`
 }
 
@@ -3466,18 +3466,18 @@ type ClientInterface interface {
 	// Corresponds with PATCH /orgs/{org} (the `UpdateOrg` operationId).
 	UpdateOrg(ctx context.Context, org Org, body UpdateOrgJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListAgentEnrollments List the organization's standalone approvals. Requires `iam:agent.read`.
+	// ListAgentEnrollments List the organization's standalone approvals. Requires `iam:bot.read`.
 	//
 	// Lists every approval the organization holds, oldest first: pending, spent, withdrawn and expired, for standalone and direct placement alike (ADR-0082, ADR-0111). `state` is where each stands when this answers; an unspent approval past `expiresAt` is `expired` and never revived.
 	//
 	// An entry names what the approval binds and what spending it made, and nothing a host spends or proves with: no bootstrap secret or its hash, no key fingerprint, no request digest, no certificate and no credential.
 	//
-	// Authorization is `iam:agent.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Paged by `limit` and `offset` like every other list.
+	// Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Paged by `limit` and `offset` like every other list.
 	//
 	// Corresponds with GET /orgs/{org}/agent-enrollments (the `ListAgentEnrollments` operationId).
 	ListAgentEnrollments(ctx context.Context, org Org, params *ListAgentEnrollmentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ApproveAgentEnrollmentWithBody Approve a standalone host's enrollment. Requires current `iam:agent.enroll`.
+	// ApproveAgentEnrollmentWithBody Approve a standalone host's enrollment. Requires current `iam:bot.enroll`.
 	//
 	// Approves what a standalone host prepared before asking: the SHA-256 of a bootstrap secret it keeps and the request identifier it chose (ADR-0082). garam mints the supervisor's GRN and, for a new agent, the agent's, and stores the hash alone, so the host already holds what spending the approval needs and nothing is shown once.
 	// A replacement names an existing agent, the supervisor holding it and the epoch it holds it at; it stands a new supervisor up for the same GRN and moves the agent to a new credential lineage when spent, and only from exactly that assignment. Authorization is decided from current membership, roles, groups and persisted policies, on the organization for a new agent and on the agent for a replacement; an explicit Deny wins.
@@ -3488,7 +3488,7 @@ type ClientInterface interface {
 	// Corresponds with POST /orgs/{org}/agent-enrollments (the `ApproveAgentEnrollment` operationId).
 	ApproveAgentEnrollmentWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ApproveAgentEnrollment Approve a standalone host's enrollment. Requires current `iam:agent.enroll`.
+	// ApproveAgentEnrollment Approve a standalone host's enrollment. Requires current `iam:bot.enroll`.
 	//
 	// Approves what a standalone host prepared before asking: the SHA-256 of a bootstrap secret it keeps and the request identifier it chose (ADR-0082). garam mints the supervisor's GRN and, for a new agent, the agent's, and stores the hash alone, so the host already holds what spending the approval needs and nothing is shown once.
 	// A replacement names an existing agent, the supervisor holding it and the epoch it holds it at; it stands a new supervisor up for the same GRN and moves the agent to a new credential lineage when spent, and only from exactly that assignment. Authorization is decided from current membership, roles, groups and persisted policies, on the organization for a new agent and on the agent for a replacement; an explicit Deny wins.
@@ -3499,14 +3499,14 @@ type ClientInterface interface {
 	// Corresponds with POST /orgs/{org}/agent-enrollments (the `ApproveAgentEnrollment` operationId).
 	ApproveAgentEnrollment(ctx context.Context, org Org, body ApproveAgentEnrollmentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// WithdrawAgentEnrollment Withdraw an unspent standalone approval. Requires current `iam:agent.enroll`.
+	// WithdrawAgentEnrollment Withdraw an unspent standalone approval. Requires current `iam:bot.enroll`.
 	//
 	// Withdraws an approval no host has spent. Spending it afterwards is refused as an unknown bootstrap would be, and a withdrawal and a spending of one approval never both take effect. A withdrawn one answers 204 again; a spent one is refused with 409, because what it registered is ended by `revokeAgentSupervisor`.
 	//
 	// Corresponds with DELETE /orgs/{org}/agent-enrollments/{enrollment} (the `WithdrawAgentEnrollment` operationId).
 	WithdrawAgentEnrollment(ctx context.Context, org Org, enrollmentID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListAgentSupervisors List the organization's standalone supervisors. Requires `iam:agent.read`.
+	// ListAgentSupervisors List the organization's standalone supervisors. Requires `iam:bot.read`.
 	//
 	// Lists every supervisor registration the organization holds, oldest first: `active` while current, `revoked` once ended by `revokeAgentSupervisor` or by a replacement taking its agent (ADR-0082). Each names its host, its agent, the epoch its enrollment assigned and when its agent last activated at that epoch, absent where it never did.
 	//
@@ -3515,7 +3515,7 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/agent-supervisors (the `ListAgentSupervisors` operationId).
 	ListAgentSupervisors(ctx context.Context, org Org, params *ListAgentSupervisorsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RevokeAgentSupervisor Revoke a standalone host's supervisor. Requires current `iam:agent.enroll`.
+	// RevokeAgentSupervisor Revoke a standalone host's supervisor. Requires current `iam:bot.enroll`.
 	//
 	// Ends the supervisor's registration, the agent's current activation and every unspent approval for that agent, in one transaction under the agent's execution lock (ADR-0082). The supervisor's credential and every token exchanged for it are refused from the next request; the agent's protected writes are refused from its next request, because no activation admits them. The agent, its GRN and the memory its host keeps are untouched, and only a new approval stands a supervisor up for it again. Authorization is decided on the agent. A supervisor the organization holds no current registration of answers 404.
 	//
@@ -3524,7 +3524,7 @@ type ClientInterface interface {
 
 	// ListAgents List an organization's agents. Requires the `member` role.
 	//
-	// Authorized on `iam:agent.read` on the organization. Leaves out each agent whose own `iam:agent.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
+	// Authorized on `iam:bot.read` on the organization. Leaves out each agent whose own `iam:bot.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
 	//
 	// Corresponds with GET /orgs/{org}/agents (the `ListAgents` operationId).
 	ListAgents(ctx context.Context, org Org, params *ListAgentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3534,27 +3534,27 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/agents/{agent} (the `GetAgent` operationId).
 	GetAgent(ctx context.Context, org Org, agentSlug AgentSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RenameAgentWithBody Rename an agent. Requires `iam:agent.rename`.
+	// RenameAgentWithBody Rename an agent. Requires `iam:bot.rename`.
 	//
-	// Sets what the organization calls the agent, or clears it with `null`, and nothing else (ADR-0119). Its GRN, assignment, lineage and tokens stand as they were, and no operator is told: a name is not configuration. It is authorized on the agent's own GRN, so a policy denying `iam:agent.rename` on that agent refuses it (ADR-0115).
+	// Sets what the organization calls the agent, or clears it with `null`, and nothing else (ADR-0119). Its GRN, assignment, lineage and tokens stand as they were, and no operator is told: a name is not configuration. It is authorized on the agent's own GRN, so a policy denying `iam:bot.rename` on that agent refuses it (ADR-0115).
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PATCH /orgs/{org}/agents/{agent} (the `RenameAgent` operationId).
 	RenameAgentWithBody(ctx context.Context, org Org, agentSlug AgentSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RenameAgent Rename an agent. Requires `iam:agent.rename`.
+	// RenameAgent Rename an agent. Requires `iam:bot.rename`.
 	//
-	// Sets what the organization calls the agent, or clears it with `null`, and nothing else (ADR-0119). Its GRN, assignment, lineage and tokens stand as they were, and no operator is told: a name is not configuration. It is authorized on the agent's own GRN, so a policy denying `iam:agent.rename` on that agent refuses it (ADR-0115).
+	// Sets what the organization calls the agent, or clears it with `null`, and nothing else (ADR-0119). Its GRN, assignment, lineage and tokens stand as they were, and no operator is told: a name is not configuration. It is authorized on the agent's own GRN, so a policy denying `iam:bot.rename` on that agent refuses it (ADR-0115).
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PATCH /orgs/{org}/agents/{agent} (the `RenameAgent` operationId).
 	RenameAgent(ctx context.Context, org Org, agentSlug AgentSlug, body RenameAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// WatchAgent Watch an agent work. Requires the `iam:agent.watch` action.
+	// WatchAgent Watch an agent work. Requires the `iam:bot.watch` action.
 	//
-	// What the agent is saying now, as server-sent events, for as long as the caller holds the response open (ADR-0022). Watching is granted separately from reading: `iam:agent.read` says an agent exists and reports the states two parties report about it, and this exposes the content of its work, so a caller holding only the read is refused here.
+	// What the agent is saying now, as server-sent events, for as long as the caller holds the response open (ADR-0022). Watching is granted separately from reading: `iam:bot.read` says an agent exists and reports the states two parties report about it, and this exposes the content of its work, so a caller holding only the read is refused here.
 	// It is best effort and never a record. It begins when it is opened and replays nothing, because nothing was kept; the stream it rests on drops events for a subscriber that falls behind and marks no gap, so a gap here cannot be told from an agent that said nothing. What has to be true afterwards — what an agent did, which messages it consumed — comes from the queue instead.
 	// Each event carries the platform's own name for it and the event as the platform emitted it. garam writes a comment line on a fixed interval besides, so a caller can tell a live stream with nothing on it from one that is no longer connected. garam never ends the stream to report that the agent has finished: nothing here knows that, and an end that meant it would be the one reading a person could not check.
 	//
@@ -3628,7 +3628,7 @@ type ClientInterface interface {
 	//
 	// `replay` is an answer that repeated what an identical earlier request issued, which issued nothing new. A refusal is recorded only where garam could attribute the request to the subject: an enrollment whose token or bootstrap secret did not resolve names none, and a refusal of the member asking, before the subject's credential was reached, is the member's and not the subject's.
 	//
-	// It is authorized on the subject's own read: `iam:operator.read` on the organization for an operator, `iam:agent.read` on the agent for an agent, and `iam:agent.read` on the organization for a supervisor. A subject of another organization, or of any other kind, is refused with 400.
+	// It is authorized on the subject's own read: `iam:operator.read` on the organization for an operator, `iam:bot.read` on the agent for an agent, and `iam:bot.read` on the organization for a supervisor. A subject of another organization, or of any other kind, is refused with 400.
 	//
 	// Corresponds with GET /orgs/{org}/credential-events (the `ListCredentialEvents` operationId).
 	ListCredentialEvents(ctx context.Context, org Org, params *ListCredentialEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4029,7 +4029,7 @@ type ClientInterface interface {
 	//
 	// Mints an opaque authority bound to the signed-in user, this organization, the audience operator, the operation, its target, `requestId` and `bodySha256` (ADR-0078). The caller sends it to the Operator as `Authorization: Garam-Operation <authority>`, outside the body whose digest it binds. It is answered once and expires after five minutes or at the grant's expiry, whichever is first.
 	//
-	// `iam:agent.create` targets the controller that will run the agent and is authorized on the organization; `iam:agent.configure` and `iam:agent.recover` target the agent, are authorized on it, and bind where it runs now. `iam:agent.recover` authorizes one exact credential recovery, whose request body `bodySha256` digests (ADR-0078). `iam:agent.replace` targets the agent, is authorized on it, binds where it runs now and binds `destination`, the controller a replacement under `agent-enrollment.v1` moves it to (ADR-0107). `iam:agent-template.read`, `iam:agent-template.publish`, `iam:execution-profile.read` and `iam:operator.read` target this organization and are authorized on it; `iam:operator.read` reads what the Operator reports for every operator of it (#1374). `iam:agent.execution-read` targets the agent, is authorized on it and binds where it runs now. The audience's current grant must cover the operation and, where it names one, the controller; for `iam:agent.replace`, both the controller the agent is on and `destination`.
+	// `iam:bot.create` targets the controller that will run the agent and is authorized on the organization; `iam:bot.configure` and `iam:bot.recover` target the agent, are authorized on it, and bind where it runs now. `iam:bot.recover` authorizes one exact credential recovery, whose request body `bodySha256` digests (ADR-0078). `iam:bot.replace` targets the agent, is authorized on it, binds where it runs now and binds `destination`, the controller a replacement under `agent-enrollment.v1` moves it to (ADR-0107). `iam:bot-template.read`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:operator.read` target this organization and are authorized on it; `iam:operator.read` reads what the Operator reports for every operator of it (#1374). `iam:bot.execution-read` targets the agent, is authorized on it and binds where it runs now. The audience's current grant must cover the operation and, where it names one, the controller; for `iam:bot.replace`, both the controller the agent is on and `destination`.
 	//
 	// Those five operations also bind `requestTarget`, the exact request target of the one route they are sent to, so an authority for one route or query authorizes no other. No other operation takes one.
 	//
@@ -4044,7 +4044,7 @@ type ClientInterface interface {
 	//
 	// Mints an opaque authority bound to the signed-in user, this organization, the audience operator, the operation, its target, `requestId` and `bodySha256` (ADR-0078). The caller sends it to the Operator as `Authorization: Garam-Operation <authority>`, outside the body whose digest it binds. It is answered once and expires after five minutes or at the grant's expiry, whichever is first.
 	//
-	// `iam:agent.create` targets the controller that will run the agent and is authorized on the organization; `iam:agent.configure` and `iam:agent.recover` target the agent, are authorized on it, and bind where it runs now. `iam:agent.recover` authorizes one exact credential recovery, whose request body `bodySha256` digests (ADR-0078). `iam:agent.replace` targets the agent, is authorized on it, binds where it runs now and binds `destination`, the controller a replacement under `agent-enrollment.v1` moves it to (ADR-0107). `iam:agent-template.read`, `iam:agent-template.publish`, `iam:execution-profile.read` and `iam:operator.read` target this organization and are authorized on it; `iam:operator.read` reads what the Operator reports for every operator of it (#1374). `iam:agent.execution-read` targets the agent, is authorized on it and binds where it runs now. The audience's current grant must cover the operation and, where it names one, the controller; for `iam:agent.replace`, both the controller the agent is on and `destination`.
+	// `iam:bot.create` targets the controller that will run the agent and is authorized on the organization; `iam:bot.configure` and `iam:bot.recover` target the agent, are authorized on it, and bind where it runs now. `iam:bot.recover` authorizes one exact credential recovery, whose request body `bodySha256` digests (ADR-0078). `iam:bot.replace` targets the agent, is authorized on it, binds where it runs now and binds `destination`, the controller a replacement under `agent-enrollment.v1` moves it to (ADR-0107). `iam:bot-template.read`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:operator.read` target this organization and are authorized on it; `iam:operator.read` reads what the Operator reports for every operator of it (#1374). `iam:bot.execution-read` targets the agent, is authorized on it and binds where it runs now. The audience's current grant must cover the operation and, where it names one, the controller; for `iam:bot.replace`, both the controller the agent is on and `destination`.
 	//
 	// Those five operations also bind `requestTarget`, the exact request target of the one route they are sent to, so an authority for one route or query authorizes no other. No other operation takes one.
 	//
@@ -4247,7 +4247,7 @@ type ClientInterface interface {
 	//
 	// Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 	//
-	// Some actions are decided by more than the policy service's decision. `iam:agent.create`, `iam:agent.configure`, `iam:agent.recover`, `iam:agent.replace`, `iam:agent-template.publish`, `iam:execution-profile.read` and `iam:agent.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:agent.enroll` is put to the check `approveAgentEnrollment`, `withdrawAgentEnrollment` and `revokeAgentSupervisor` run, on the same current policy, on the organization for a new host and on the agent for one acting on an agent; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `approveAgentEnrollment`, `withdrawAgentEnrollment` and `revokeAgentSupervisor` run, on the same current policy, on the organization for a new host and on the agent for one acting on an agent; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 	//
 	// A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 	//
@@ -4262,7 +4262,7 @@ type ClientInterface interface {
 	//
 	// Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 	//
-	// Some actions are decided by more than the policy service's decision. `iam:agent.create`, `iam:agent.configure`, `iam:agent.recover`, `iam:agent.replace`, `iam:agent-template.publish`, `iam:execution-profile.read` and `iam:agent.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:agent.enroll` is put to the check `approveAgentEnrollment`, `withdrawAgentEnrollment` and `revokeAgentSupervisor` run, on the same current policy, on the organization for a new host and on the agent for one acting on an agent; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `approveAgentEnrollment`, `withdrawAgentEnrollment` and `revokeAgentSupervisor` run, on the same current policy, on the organization for a new host and on the agent for one acting on an agent; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 	//
 	// A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 	//
@@ -4292,7 +4292,7 @@ type ClientInterface interface {
 	//
 	// Answers which principals of the organization the policy service allows `action` on the resource, each asked of it as enforcement asks it: one decision per member or agent.
 	//
-	// It requires `iam:org.member-list` on the organization, the check `listOrgMembers` makes, since the answer names members. Agents are asked only where the caller also holds `iam:agent.read` on the organization, the check `listAgents` makes; otherwise none is listed.
+	// It requires `iam:org.member-list` on the organization, the check `listOrgMembers` makes, since the answer names members. Agents are asked only where the caller also holds `iam:bot.read` on the organization, the check `listAgents` makes; otherwise none is listed.
 	//
 	// The candidates are the organization's members in ascending GRN order followed by its agents in ascending GRN order. A page asks `limit` of them from `offset`, at most fifty, and answers those the policy service allows, so a page may hold fewer holders than it asked candidates, none at all among them. `nextOffset` is where the next page starts, and absent on the last.
 	//
@@ -4380,7 +4380,7 @@ type ClientInterface interface {
 	//
 	// Answers, for each kind the caller may list, the objects of that kind whose name or identifier holds `q`, case aside. `q` matches as typed: `%` and `_` match only themselves.
 	//
-	// Each kind is authorized as its list is: people on `iam:org.member-list`, as `listOrgMembers` is; agents on `iam:agent.read`, teams on `iam:group.read`, policies on `iam:policy.read` and projects on `iam:project.read`, each on the organization. A kind the caller may not list is left out of the answer. Agents, teams, policies and projects then leave out each object whose own read the caller is denied, as their lists do (ADR-0115).
+	// Each kind is authorized as its list is: people on `iam:org.member-list`, as `listOrgMembers` is; agents on `iam:bot.read`, teams on `iam:group.read`, policies on `iam:policy.read` and projects on `iam:project.read`, each on the organization. A kind the caller may not list is left out of the answer. Agents, teams, policies and projects then leave out each object whose own read the caller is denied, as their lists do (ADR-0115).
 	//
 	// A person is found by nickname or identifier, and an agent by its identifier. Each kind answers its first `limit` objects in the order its list gives them, and how many more it found past those.
 	//
@@ -5065,13 +5065,13 @@ func (c *Client) UpdateOrg(ctx context.Context, org Org, body UpdateOrgJSONReque
 	return c.Client.Do(req)
 }
 
-// ListAgentEnrollments List the organization's standalone approvals. Requires `iam:agent.read`.
+// ListAgentEnrollments List the organization's standalone approvals. Requires `iam:bot.read`.
 //
 // Lists every approval the organization holds, oldest first: pending, spent, withdrawn and expired, for standalone and direct placement alike (ADR-0082, ADR-0111). `state` is where each stands when this answers; an unspent approval past `expiresAt` is `expired` and never revived.
 //
 // An entry names what the approval binds and what spending it made, and nothing a host spends or proves with: no bootstrap secret or its hash, no key fingerprint, no request digest, no certificate and no credential.
 //
-// Authorization is `iam:agent.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Paged by `limit` and `offset` like every other list.
+// Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Paged by `limit` and `offset` like every other list.
 //
 // Corresponds with GET /orgs/{org}/agent-enrollments (the `ListAgentEnrollments` operationId).
 func (c *Client) ListAgentEnrollments(ctx context.Context, org Org, params *ListAgentEnrollmentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -5086,7 +5086,7 @@ func (c *Client) ListAgentEnrollments(ctx context.Context, org Org, params *List
 	return c.Client.Do(req)
 }
 
-// ApproveAgentEnrollmentWithBody Approve a standalone host's enrollment. Requires current `iam:agent.enroll`.
+// ApproveAgentEnrollmentWithBody Approve a standalone host's enrollment. Requires current `iam:bot.enroll`.
 //
 // Approves what a standalone host prepared before asking: the SHA-256 of a bootstrap secret it keeps and the request identifier it chose (ADR-0082). garam mints the supervisor's GRN and, for a new agent, the agent's, and stores the hash alone, so the host already holds what spending the approval needs and nothing is shown once.
 // A replacement names an existing agent, the supervisor holding it and the epoch it holds it at; it stands a new supervisor up for the same GRN and moves the agent to a new credential lineage when spent, and only from exactly that assignment. Authorization is decided from current membership, roles, groups and persisted policies, on the organization for a new agent and on the agent for a replacement; an explicit Deny wins.
@@ -5107,7 +5107,7 @@ func (c *Client) ApproveAgentEnrollmentWithBody(ctx context.Context, org Org, co
 	return c.Client.Do(req)
 }
 
-// ApproveAgentEnrollment Approve a standalone host's enrollment. Requires current `iam:agent.enroll`.
+// ApproveAgentEnrollment Approve a standalone host's enrollment. Requires current `iam:bot.enroll`.
 //
 // Approves what a standalone host prepared before asking: the SHA-256 of a bootstrap secret it keeps and the request identifier it chose (ADR-0082). garam mints the supervisor's GRN and, for a new agent, the agent's, and stores the hash alone, so the host already holds what spending the approval needs and nothing is shown once.
 // A replacement names an existing agent, the supervisor holding it and the epoch it holds it at; it stands a new supervisor up for the same GRN and moves the agent to a new credential lineage when spent, and only from exactly that assignment. Authorization is decided from current membership, roles, groups and persisted policies, on the organization for a new agent and on the agent for a replacement; an explicit Deny wins.
@@ -5128,7 +5128,7 @@ func (c *Client) ApproveAgentEnrollment(ctx context.Context, org Org, body Appro
 	return c.Client.Do(req)
 }
 
-// WithdrawAgentEnrollment Withdraw an unspent standalone approval. Requires current `iam:agent.enroll`.
+// WithdrawAgentEnrollment Withdraw an unspent standalone approval. Requires current `iam:bot.enroll`.
 //
 // Withdraws an approval no host has spent. Spending it afterwards is refused as an unknown bootstrap would be, and a withdrawal and a spending of one approval never both take effect. A withdrawn one answers 204 again; a spent one is refused with 409, because what it registered is ended by `revokeAgentSupervisor`.
 //
@@ -5145,7 +5145,7 @@ func (c *Client) WithdrawAgentEnrollment(ctx context.Context, org Org, enrollmen
 	return c.Client.Do(req)
 }
 
-// ListAgentSupervisors List the organization's standalone supervisors. Requires `iam:agent.read`.
+// ListAgentSupervisors List the organization's standalone supervisors. Requires `iam:bot.read`.
 //
 // Lists every supervisor registration the organization holds, oldest first: `active` while current, `revoked` once ended by `revokeAgentSupervisor` or by a replacement taking its agent (ADR-0082). Each names its host, its agent, the epoch its enrollment assigned and when its agent last activated at that epoch, absent where it never did.
 //
@@ -5164,7 +5164,7 @@ func (c *Client) ListAgentSupervisors(ctx context.Context, org Org, params *List
 	return c.Client.Do(req)
 }
 
-// RevokeAgentSupervisor Revoke a standalone host's supervisor. Requires current `iam:agent.enroll`.
+// RevokeAgentSupervisor Revoke a standalone host's supervisor. Requires current `iam:bot.enroll`.
 //
 // Ends the supervisor's registration, the agent's current activation and every unspent approval for that agent, in one transaction under the agent's execution lock (ADR-0082). The supervisor's credential and every token exchanged for it are refused from the next request; the agent's protected writes are refused from its next request, because no activation admits them. The agent, its GRN and the memory its host keeps are untouched, and only a new approval stands a supervisor up for it again. Authorization is decided on the agent. A supervisor the organization holds no current registration of answers 404.
 //
@@ -5183,7 +5183,7 @@ func (c *Client) RevokeAgentSupervisor(ctx context.Context, org Org, supervisorS
 
 // ListAgents List an organization's agents. Requires the `member` role.
 //
-// Authorized on `iam:agent.read` on the organization. Leaves out each agent whose own `iam:agent.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
+// Authorized on `iam:bot.read` on the organization. Leaves out each agent whose own `iam:bot.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
 //
 // Corresponds with GET /orgs/{org}/agents (the `ListAgents` operationId).
 func (c *Client) ListAgents(ctx context.Context, org Org, params *ListAgentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -5213,9 +5213,9 @@ func (c *Client) GetAgent(ctx context.Context, org Org, agentSlug AgentSlug, req
 	return c.Client.Do(req)
 }
 
-// RenameAgentWithBody Rename an agent. Requires `iam:agent.rename`.
+// RenameAgentWithBody Rename an agent. Requires `iam:bot.rename`.
 //
-// Sets what the organization calls the agent, or clears it with `null`, and nothing else (ADR-0119). Its GRN, assignment, lineage and tokens stand as they were, and no operator is told: a name is not configuration. It is authorized on the agent's own GRN, so a policy denying `iam:agent.rename` on that agent refuses it (ADR-0115).
+// Sets what the organization calls the agent, or clears it with `null`, and nothing else (ADR-0119). Its GRN, assignment, lineage and tokens stand as they were, and no operator is told: a name is not configuration. It is authorized on the agent's own GRN, so a policy denying `iam:bot.rename` on that agent refuses it (ADR-0115).
 //
 // Takes any type of body and a specified content type.
 //
@@ -5232,9 +5232,9 @@ func (c *Client) RenameAgentWithBody(ctx context.Context, org Org, agentSlug Age
 	return c.Client.Do(req)
 }
 
-// RenameAgent Rename an agent. Requires `iam:agent.rename`.
+// RenameAgent Rename an agent. Requires `iam:bot.rename`.
 //
-// Sets what the organization calls the agent, or clears it with `null`, and nothing else (ADR-0119). Its GRN, assignment, lineage and tokens stand as they were, and no operator is told: a name is not configuration. It is authorized on the agent's own GRN, so a policy denying `iam:agent.rename` on that agent refuses it (ADR-0115).
+// Sets what the organization calls the agent, or clears it with `null`, and nothing else (ADR-0119). Its GRN, assignment, lineage and tokens stand as they were, and no operator is told: a name is not configuration. It is authorized on the agent's own GRN, so a policy denying `iam:bot.rename` on that agent refuses it (ADR-0115).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -5251,9 +5251,9 @@ func (c *Client) RenameAgent(ctx context.Context, org Org, agentSlug AgentSlug, 
 	return c.Client.Do(req)
 }
 
-// WatchAgent Watch an agent work. Requires the `iam:agent.watch` action.
+// WatchAgent Watch an agent work. Requires the `iam:bot.watch` action.
 //
-// What the agent is saying now, as server-sent events, for as long as the caller holds the response open (ADR-0022). Watching is granted separately from reading: `iam:agent.read` says an agent exists and reports the states two parties report about it, and this exposes the content of its work, so a caller holding only the read is refused here.
+// What the agent is saying now, as server-sent events, for as long as the caller holds the response open (ADR-0022). Watching is granted separately from reading: `iam:bot.read` says an agent exists and reports the states two parties report about it, and this exposes the content of its work, so a caller holding only the read is refused here.
 // It is best effort and never a record. It begins when it is opened and replays nothing, because nothing was kept; the stream it rests on drops events for a subscriber that falls behind and marks no gap, so a gap here cannot be told from an agent that said nothing. What has to be true afterwards — what an agent did, which messages it consumed — comes from the queue instead.
 // Each event carries the platform's own name for it and the event as the platform emitted it. garam writes a comment line on a fixed interval besides, so a caller can tell a live stream with nothing on it from one that is no longer connected. garam never ends the stream to report that the agent has finished: nothing here knows that, and an end that meant it would be the one reading a person could not check.
 //
@@ -5417,7 +5417,7 @@ func (c *Client) GrantOrgConsent(ctx context.Context, org Org, otherSlug OtherSl
 //
 // `replay` is an answer that repeated what an identical earlier request issued, which issued nothing new. A refusal is recorded only where garam could attribute the request to the subject: an enrollment whose token or bootstrap secret did not resolve names none, and a refusal of the member asking, before the subject's credential was reached, is the member's and not the subject's.
 //
-// It is authorized on the subject's own read: `iam:operator.read` on the organization for an operator, `iam:agent.read` on the agent for an agent, and `iam:agent.read` on the organization for a supervisor. A subject of another organization, or of any other kind, is refused with 400.
+// It is authorized on the subject's own read: `iam:operator.read` on the organization for an operator, `iam:bot.read` on the agent for an agent, and `iam:bot.read` on the organization for a supervisor. A subject of another organization, or of any other kind, is refused with 400.
 //
 // Corresponds with GET /orgs/{org}/credential-events (the `ListCredentialEvents` operationId).
 func (c *Client) ListCredentialEvents(ctx context.Context, org Org, params *ListCredentialEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -6348,7 +6348,7 @@ func (c *Client) ListOrgMembers(ctx context.Context, org Org, reqEditors ...Requ
 //
 // Mints an opaque authority bound to the signed-in user, this organization, the audience operator, the operation, its target, `requestId` and `bodySha256` (ADR-0078). The caller sends it to the Operator as `Authorization: Garam-Operation <authority>`, outside the body whose digest it binds. It is answered once and expires after five minutes or at the grant's expiry, whichever is first.
 //
-// `iam:agent.create` targets the controller that will run the agent and is authorized on the organization; `iam:agent.configure` and `iam:agent.recover` target the agent, are authorized on it, and bind where it runs now. `iam:agent.recover` authorizes one exact credential recovery, whose request body `bodySha256` digests (ADR-0078). `iam:agent.replace` targets the agent, is authorized on it, binds where it runs now and binds `destination`, the controller a replacement under `agent-enrollment.v1` moves it to (ADR-0107). `iam:agent-template.read`, `iam:agent-template.publish`, `iam:execution-profile.read` and `iam:operator.read` target this organization and are authorized on it; `iam:operator.read` reads what the Operator reports for every operator of it (#1374). `iam:agent.execution-read` targets the agent, is authorized on it and binds where it runs now. The audience's current grant must cover the operation and, where it names one, the controller; for `iam:agent.replace`, both the controller the agent is on and `destination`.
+// `iam:bot.create` targets the controller that will run the agent and is authorized on the organization; `iam:bot.configure` and `iam:bot.recover` target the agent, are authorized on it, and bind where it runs now. `iam:bot.recover` authorizes one exact credential recovery, whose request body `bodySha256` digests (ADR-0078). `iam:bot.replace` targets the agent, is authorized on it, binds where it runs now and binds `destination`, the controller a replacement under `agent-enrollment.v1` moves it to (ADR-0107). `iam:bot-template.read`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:operator.read` target this organization and are authorized on it; `iam:operator.read` reads what the Operator reports for every operator of it (#1374). `iam:bot.execution-read` targets the agent, is authorized on it and binds where it runs now. The audience's current grant must cover the operation and, where it names one, the controller; for `iam:bot.replace`, both the controller the agent is on and `destination`.
 //
 // Those five operations also bind `requestTarget`, the exact request target of the one route they are sent to, so an authority for one route or query authorizes no other. No other operation takes one.
 //
@@ -6373,7 +6373,7 @@ func (c *Client) MintOperationAuthorityWithBody(ctx context.Context, org Org, pa
 //
 // Mints an opaque authority bound to the signed-in user, this organization, the audience operator, the operation, its target, `requestId` and `bodySha256` (ADR-0078). The caller sends it to the Operator as `Authorization: Garam-Operation <authority>`, outside the body whose digest it binds. It is answered once and expires after five minutes or at the grant's expiry, whichever is first.
 //
-// `iam:agent.create` targets the controller that will run the agent and is authorized on the organization; `iam:agent.configure` and `iam:agent.recover` target the agent, are authorized on it, and bind where it runs now. `iam:agent.recover` authorizes one exact credential recovery, whose request body `bodySha256` digests (ADR-0078). `iam:agent.replace` targets the agent, is authorized on it, binds where it runs now and binds `destination`, the controller a replacement under `agent-enrollment.v1` moves it to (ADR-0107). `iam:agent-template.read`, `iam:agent-template.publish`, `iam:execution-profile.read` and `iam:operator.read` target this organization and are authorized on it; `iam:operator.read` reads what the Operator reports for every operator of it (#1374). `iam:agent.execution-read` targets the agent, is authorized on it and binds where it runs now. The audience's current grant must cover the operation and, where it names one, the controller; for `iam:agent.replace`, both the controller the agent is on and `destination`.
+// `iam:bot.create` targets the controller that will run the agent and is authorized on the organization; `iam:bot.configure` and `iam:bot.recover` target the agent, are authorized on it, and bind where it runs now. `iam:bot.recover` authorizes one exact credential recovery, whose request body `bodySha256` digests (ADR-0078). `iam:bot.replace` targets the agent, is authorized on it, binds where it runs now and binds `destination`, the controller a replacement under `agent-enrollment.v1` moves it to (ADR-0107). `iam:bot-template.read`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:operator.read` target this organization and are authorized on it; `iam:operator.read` reads what the Operator reports for every operator of it (#1374). `iam:bot.execution-read` targets the agent, is authorized on it and binds where it runs now. The audience's current grant must cover the operation and, where it names one, the controller; for `iam:bot.replace`, both the controller the agent is on and `destination`.
 //
 // Those five operations also bind `requestTarget`, the exact request target of the one route they are sent to, so an authority for one route or query authorizes no other. No other operation takes one.
 //
@@ -6796,7 +6796,7 @@ func (c *Client) SetOperatorManager(ctx context.Context, org Org, operatorSlug O
 //
 // Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 //
-// Some actions are decided by more than the policy service's decision. `iam:agent.create`, `iam:agent.configure`, `iam:agent.recover`, `iam:agent.replace`, `iam:agent-template.publish`, `iam:execution-profile.read` and `iam:agent.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:agent.enroll` is put to the check `approveAgentEnrollment`, `withdrawAgentEnrollment` and `revokeAgentSupervisor` run, on the same current policy, on the organization for a new host and on the agent for one acting on an agent; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `approveAgentEnrollment`, `withdrawAgentEnrollment` and `revokeAgentSupervisor` run, on the same current policy, on the organization for a new host and on the agent for one acting on an agent; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 //
 // A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 //
@@ -6821,7 +6821,7 @@ func (c *Client) CheckPermissionsWithBody(ctx context.Context, org Org, contentT
 //
 // Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 //
-// Some actions are decided by more than the policy service's decision. `iam:agent.create`, `iam:agent.configure`, `iam:agent.recover`, `iam:agent.replace`, `iam:agent-template.publish`, `iam:execution-profile.read` and `iam:agent.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:agent.enroll` is put to the check `approveAgentEnrollment`, `withdrawAgentEnrollment` and `revokeAgentSupervisor` run, on the same current policy, on the organization for a new host and on the agent for one acting on an agent; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `approveAgentEnrollment`, `withdrawAgentEnrollment` and `revokeAgentSupervisor` run, on the same current policy, on the organization for a new host and on the agent for one acting on an agent; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 //
 // A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 //
@@ -6871,7 +6871,7 @@ func (c *Client) ExplainPermission(ctx context.Context, org Org, params *Explain
 //
 // Answers which principals of the organization the policy service allows `action` on the resource, each asked of it as enforcement asks it: one decision per member or agent.
 //
-// It requires `iam:org.member-list` on the organization, the check `listOrgMembers` makes, since the answer names members. Agents are asked only where the caller also holds `iam:agent.read` on the organization, the check `listAgents` makes; otherwise none is listed.
+// It requires `iam:org.member-list` on the organization, the check `listOrgMembers` makes, since the answer names members. Agents are asked only where the caller also holds `iam:bot.read` on the organization, the check `listAgents` makes; otherwise none is listed.
 //
 // The candidates are the organization's members in ascending GRN order followed by its agents in ascending GRN order. A page asks `limit` of them from `offset`, at most fifty, and answers those the policy service allows, so a page may hold fewer holders than it asked candidates, none at all among them. `nextOffset` is where the next page starts, and absent on the last.
 //
@@ -7079,7 +7079,7 @@ func (c *Client) RemoveProjectMember(ctx context.Context, org Org, projectSlug P
 //
 // Answers, for each kind the caller may list, the objects of that kind whose name or identifier holds `q`, case aside. `q` matches as typed: `%` and `_` match only themselves.
 //
-// Each kind is authorized as its list is: people on `iam:org.member-list`, as `listOrgMembers` is; agents on `iam:agent.read`, teams on `iam:group.read`, policies on `iam:policy.read` and projects on `iam:project.read`, each on the organization. A kind the caller may not list is left out of the answer. Agents, teams, policies and projects then leave out each object whose own read the caller is denied, as their lists do (ADR-0115).
+// Each kind is authorized as its list is: people on `iam:org.member-list`, as `listOrgMembers` is; agents on `iam:bot.read`, teams on `iam:group.read`, policies on `iam:policy.read` and projects on `iam:project.read`, each on the organization. A kind the caller may not list is left out of the answer. Agents, teams, policies and projects then leave out each object whose own read the caller is denied, as their lists do (ADR-0115).
 //
 // A person is found by nickname or identifier, and an agent by its identifier. Each kind answers its first `limit` objects in the order its list gives them, and how many more it found past those.
 //
@@ -13017,20 +13017,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /orgs/{org} (the `UpdateOrg` operationId).
 	UpdateOrgWithResponse(ctx context.Context, org Org, body UpdateOrgJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrgResponse, error)
 
-	// ListAgentEnrollmentsWithResponse List the organization's standalone approvals. Requires `iam:agent.read`.
+	// ListAgentEnrollmentsWithResponse List the organization's standalone approvals. Requires `iam:bot.read`.
 	//
 	// Lists every approval the organization holds, oldest first: pending, spent, withdrawn and expired, for standalone and direct placement alike (ADR-0082, ADR-0111). `state` is where each stands when this answers; an unspent approval past `expiresAt` is `expired` and never revived.
 	//
 	// An entry names what the approval binds and what spending it made, and nothing a host spends or proves with: no bootstrap secret or its hash, no key fingerprint, no request digest, no certificate and no credential.
 	//
-	// Authorization is `iam:agent.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Paged by `limit` and `offset` like every other list.
+	// Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Paged by `limit` and `offset` like every other list.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /orgs/{org}/agent-enrollments (the `ListAgentEnrollments` operationId).
 	ListAgentEnrollmentsWithResponse(ctx context.Context, org Org, params *ListAgentEnrollmentsParams, reqEditors ...RequestEditorFn) (*ListAgentEnrollmentsResponse, error)
 
-	// ApproveAgentEnrollmentWithBodyWithResponse Approve a standalone host's enrollment. Requires current `iam:agent.enroll`.
+	// ApproveAgentEnrollmentWithBodyWithResponse Approve a standalone host's enrollment. Requires current `iam:bot.enroll`.
 	//
 	// Approves what a standalone host prepared before asking: the SHA-256 of a bootstrap secret it keeps and the request identifier it chose (ADR-0082). garam mints the supervisor's GRN and, for a new agent, the agent's, and stores the hash alone, so the host already holds what spending the approval needs and nothing is shown once.
 	// A replacement names an existing agent, the supervisor holding it and the epoch it holds it at; it stands a new supervisor up for the same GRN and moves the agent to a new credential lineage when spent, and only from exactly that assignment. Authorization is decided from current membership, roles, groups and persisted policies, on the organization for a new agent and on the agent for a replacement; an explicit Deny wins.
@@ -13041,7 +13041,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /orgs/{org}/agent-enrollments (the `ApproveAgentEnrollment` operationId).
 	ApproveAgentEnrollmentWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveAgentEnrollmentResponse, error)
 
-	// ApproveAgentEnrollmentWithResponse Approve a standalone host's enrollment. Requires current `iam:agent.enroll`.
+	// ApproveAgentEnrollmentWithResponse Approve a standalone host's enrollment. Requires current `iam:bot.enroll`.
 	//
 	// Approves what a standalone host prepared before asking: the SHA-256 of a bootstrap secret it keeps and the request identifier it chose (ADR-0082). garam mints the supervisor's GRN and, for a new agent, the agent's, and stores the hash alone, so the host already holds what spending the approval needs and nothing is shown once.
 	// A replacement names an existing agent, the supervisor holding it and the epoch it holds it at; it stands a new supervisor up for the same GRN and moves the agent to a new credential lineage when spent, and only from exactly that assignment. Authorization is decided from current membership, roles, groups and persisted policies, on the organization for a new agent and on the agent for a replacement; an explicit Deny wins.
@@ -13052,7 +13052,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /orgs/{org}/agent-enrollments (the `ApproveAgentEnrollment` operationId).
 	ApproveAgentEnrollmentWithResponse(ctx context.Context, org Org, body ApproveAgentEnrollmentJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveAgentEnrollmentResponse, error)
 
-	// WithdrawAgentEnrollmentWithResponse Withdraw an unspent standalone approval. Requires current `iam:agent.enroll`.
+	// WithdrawAgentEnrollmentWithResponse Withdraw an unspent standalone approval. Requires current `iam:bot.enroll`.
 	//
 	// Withdraws an approval no host has spent. Spending it afterwards is refused as an unknown bootstrap would be, and a withdrawal and a spending of one approval never both take effect. A withdrawn one answers 204 again; a spent one is refused with 409, because what it registered is ended by `revokeAgentSupervisor`.
 	//
@@ -13061,7 +13061,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /orgs/{org}/agent-enrollments/{enrollment} (the `WithdrawAgentEnrollment` operationId).
 	WithdrawAgentEnrollmentWithResponse(ctx context.Context, org Org, enrollmentID openapi_types.UUID, reqEditors ...RequestEditorFn) (*WithdrawAgentEnrollmentResponse, error)
 
-	// ListAgentSupervisorsWithResponse List the organization's standalone supervisors. Requires `iam:agent.read`.
+	// ListAgentSupervisorsWithResponse List the organization's standalone supervisors. Requires `iam:bot.read`.
 	//
 	// Lists every supervisor registration the organization holds, oldest first: `active` while current, `revoked` once ended by `revokeAgentSupervisor` or by a replacement taking its agent (ADR-0082). Each names its host, its agent, the epoch its enrollment assigned and when its agent last activated at that epoch, absent where it never did.
 	//
@@ -13072,7 +13072,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/agent-supervisors (the `ListAgentSupervisors` operationId).
 	ListAgentSupervisorsWithResponse(ctx context.Context, org Org, params *ListAgentSupervisorsParams, reqEditors ...RequestEditorFn) (*ListAgentSupervisorsResponse, error)
 
-	// RevokeAgentSupervisorWithResponse Revoke a standalone host's supervisor. Requires current `iam:agent.enroll`.
+	// RevokeAgentSupervisorWithResponse Revoke a standalone host's supervisor. Requires current `iam:bot.enroll`.
 	//
 	// Ends the supervisor's registration, the agent's current activation and every unspent approval for that agent, in one transaction under the agent's execution lock (ADR-0082). The supervisor's credential and every token exchanged for it are refused from the next request; the agent's protected writes are refused from its next request, because no activation admits them. The agent, its GRN and the memory its host keeps are untouched, and only a new approval stands a supervisor up for it again. Authorization is decided on the agent. A supervisor the organization holds no current registration of answers 404.
 	//
@@ -13083,7 +13083,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListAgentsWithResponse List an organization's agents. Requires the `member` role.
 	//
-	// Authorized on `iam:agent.read` on the organization. Leaves out each agent whose own `iam:agent.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
+	// Authorized on `iam:bot.read` on the organization. Leaves out each agent whose own `iam:bot.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -13097,27 +13097,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/agents/{agent} (the `GetAgent` operationId).
 	GetAgentWithResponse(ctx context.Context, org Org, agentSlug AgentSlug, reqEditors ...RequestEditorFn) (*GetAgentResponse, error)
 
-	// RenameAgentWithBodyWithResponse Rename an agent. Requires `iam:agent.rename`.
+	// RenameAgentWithBodyWithResponse Rename an agent. Requires `iam:bot.rename`.
 	//
-	// Sets what the organization calls the agent, or clears it with `null`, and nothing else (ADR-0119). Its GRN, assignment, lineage and tokens stand as they were, and no operator is told: a name is not configuration. It is authorized on the agent's own GRN, so a policy denying `iam:agent.rename` on that agent refuses it (ADR-0115).
+	// Sets what the organization calls the agent, or clears it with `null`, and nothing else (ADR-0119). Its GRN, assignment, lineage and tokens stand as they were, and no operator is told: a name is not configuration. It is authorized on the agent's own GRN, so a policy denying `iam:bot.rename` on that agent refuses it (ADR-0115).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /orgs/{org}/agents/{agent} (the `RenameAgent` operationId).
 	RenameAgentWithBodyWithResponse(ctx context.Context, org Org, agentSlug AgentSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameAgentResponse, error)
 
-	// RenameAgentWithResponse Rename an agent. Requires `iam:agent.rename`.
+	// RenameAgentWithResponse Rename an agent. Requires `iam:bot.rename`.
 	//
-	// Sets what the organization calls the agent, or clears it with `null`, and nothing else (ADR-0119). Its GRN, assignment, lineage and tokens stand as they were, and no operator is told: a name is not configuration. It is authorized on the agent's own GRN, so a policy denying `iam:agent.rename` on that agent refuses it (ADR-0115).
+	// Sets what the organization calls the agent, or clears it with `null`, and nothing else (ADR-0119). Its GRN, assignment, lineage and tokens stand as they were, and no operator is told: a name is not configuration. It is authorized on the agent's own GRN, so a policy denying `iam:bot.rename` on that agent refuses it (ADR-0115).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /orgs/{org}/agents/{agent} (the `RenameAgent` operationId).
 	RenameAgentWithResponse(ctx context.Context, org Org, agentSlug AgentSlug, body RenameAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameAgentResponse, error)
 
-	// WatchAgentWithResponse Watch an agent work. Requires the `iam:agent.watch` action.
+	// WatchAgentWithResponse Watch an agent work. Requires the `iam:bot.watch` action.
 	//
-	// What the agent is saying now, as server-sent events, for as long as the caller holds the response open (ADR-0022). Watching is granted separately from reading: `iam:agent.read` says an agent exists and reports the states two parties report about it, and this exposes the content of its work, so a caller holding only the read is refused here.
+	// What the agent is saying now, as server-sent events, for as long as the caller holds the response open (ADR-0022). Watching is granted separately from reading: `iam:bot.read` says an agent exists and reports the states two parties report about it, and this exposes the content of its work, so a caller holding only the read is refused here.
 	// It is best effort and never a record. It begins when it is opened and replays nothing, because nothing was kept; the stream it rests on drops events for a subscriber that falls behind and marks no gap, so a gap here cannot be told from an agent that said nothing. What has to be true afterwards — what an agent did, which messages it consumed — comes from the queue instead.
 	// Each event carries the platform's own name for it and the event as the platform emitted it. garam writes a comment line on a fixed interval besides, so a caller can tell a live stream with nothing on it from one that is no longer connected. garam never ends the stream to report that the agent has finished: nothing here knows that, and an end that meant it would be the one reading a person could not check.
 	//
@@ -13209,7 +13209,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// `replay` is an answer that repeated what an identical earlier request issued, which issued nothing new. A refusal is recorded only where garam could attribute the request to the subject: an enrollment whose token or bootstrap secret did not resolve names none, and a refusal of the member asking, before the subject's credential was reached, is the member's and not the subject's.
 	//
-	// It is authorized on the subject's own read: `iam:operator.read` on the organization for an operator, `iam:agent.read` on the agent for an agent, and `iam:agent.read` on the organization for a supervisor. A subject of another organization, or of any other kind, is refused with 400.
+	// It is authorized on the subject's own read: `iam:operator.read` on the organization for an operator, `iam:bot.read` on the agent for an agent, and `iam:bot.read` on the organization for a supervisor. A subject of another organization, or of any other kind, is refused with 400.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -13668,7 +13668,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Mints an opaque authority bound to the signed-in user, this organization, the audience operator, the operation, its target, `requestId` and `bodySha256` (ADR-0078). The caller sends it to the Operator as `Authorization: Garam-Operation <authority>`, outside the body whose digest it binds. It is answered once and expires after five minutes or at the grant's expiry, whichever is first.
 	//
-	// `iam:agent.create` targets the controller that will run the agent and is authorized on the organization; `iam:agent.configure` and `iam:agent.recover` target the agent, are authorized on it, and bind where it runs now. `iam:agent.recover` authorizes one exact credential recovery, whose request body `bodySha256` digests (ADR-0078). `iam:agent.replace` targets the agent, is authorized on it, binds where it runs now and binds `destination`, the controller a replacement under `agent-enrollment.v1` moves it to (ADR-0107). `iam:agent-template.read`, `iam:agent-template.publish`, `iam:execution-profile.read` and `iam:operator.read` target this organization and are authorized on it; `iam:operator.read` reads what the Operator reports for every operator of it (#1374). `iam:agent.execution-read` targets the agent, is authorized on it and binds where it runs now. The audience's current grant must cover the operation and, where it names one, the controller; for `iam:agent.replace`, both the controller the agent is on and `destination`.
+	// `iam:bot.create` targets the controller that will run the agent and is authorized on the organization; `iam:bot.configure` and `iam:bot.recover` target the agent, are authorized on it, and bind where it runs now. `iam:bot.recover` authorizes one exact credential recovery, whose request body `bodySha256` digests (ADR-0078). `iam:bot.replace` targets the agent, is authorized on it, binds where it runs now and binds `destination`, the controller a replacement under `agent-enrollment.v1` moves it to (ADR-0107). `iam:bot-template.read`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:operator.read` target this organization and are authorized on it; `iam:operator.read` reads what the Operator reports for every operator of it (#1374). `iam:bot.execution-read` targets the agent, is authorized on it and binds where it runs now. The audience's current grant must cover the operation and, where it names one, the controller; for `iam:bot.replace`, both the controller the agent is on and `destination`.
 	//
 	// Those five operations also bind `requestTarget`, the exact request target of the one route they are sent to, so an authority for one route or query authorizes no other. No other operation takes one.
 	//
@@ -13683,7 +13683,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Mints an opaque authority bound to the signed-in user, this organization, the audience operator, the operation, its target, `requestId` and `bodySha256` (ADR-0078). The caller sends it to the Operator as `Authorization: Garam-Operation <authority>`, outside the body whose digest it binds. It is answered once and expires after five minutes or at the grant's expiry, whichever is first.
 	//
-	// `iam:agent.create` targets the controller that will run the agent and is authorized on the organization; `iam:agent.configure` and `iam:agent.recover` target the agent, are authorized on it, and bind where it runs now. `iam:agent.recover` authorizes one exact credential recovery, whose request body `bodySha256` digests (ADR-0078). `iam:agent.replace` targets the agent, is authorized on it, binds where it runs now and binds `destination`, the controller a replacement under `agent-enrollment.v1` moves it to (ADR-0107). `iam:agent-template.read`, `iam:agent-template.publish`, `iam:execution-profile.read` and `iam:operator.read` target this organization and are authorized on it; `iam:operator.read` reads what the Operator reports for every operator of it (#1374). `iam:agent.execution-read` targets the agent, is authorized on it and binds where it runs now. The audience's current grant must cover the operation and, where it names one, the controller; for `iam:agent.replace`, both the controller the agent is on and `destination`.
+	// `iam:bot.create` targets the controller that will run the agent and is authorized on the organization; `iam:bot.configure` and `iam:bot.recover` target the agent, are authorized on it, and bind where it runs now. `iam:bot.recover` authorizes one exact credential recovery, whose request body `bodySha256` digests (ADR-0078). `iam:bot.replace` targets the agent, is authorized on it, binds where it runs now and binds `destination`, the controller a replacement under `agent-enrollment.v1` moves it to (ADR-0107). `iam:bot-template.read`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:operator.read` target this organization and are authorized on it; `iam:operator.read` reads what the Operator reports for every operator of it (#1374). `iam:bot.execution-read` targets the agent, is authorized on it and binds where it runs now. The audience's current grant must cover the operation and, where it names one, the controller; for `iam:bot.replace`, both the controller the agent is on and `destination`.
 	//
 	// Those five operations also bind `requestTarget`, the exact request target of the one route they are sent to, so an authority for one route or query authorizes no other. No other operation takes one.
 	//
@@ -13900,7 +13900,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 	//
-	// Some actions are decided by more than the policy service's decision. `iam:agent.create`, `iam:agent.configure`, `iam:agent.recover`, `iam:agent.replace`, `iam:agent-template.publish`, `iam:execution-profile.read` and `iam:agent.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:agent.enroll` is put to the check `approveAgentEnrollment`, `withdrawAgentEnrollment` and `revokeAgentSupervisor` run, on the same current policy, on the organization for a new host and on the agent for one acting on an agent; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `approveAgentEnrollment`, `withdrawAgentEnrollment` and `revokeAgentSupervisor` run, on the same current policy, on the organization for a new host and on the agent for one acting on an agent; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 	//
 	// A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 	//
@@ -13915,7 +13915,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 	//
-	// Some actions are decided by more than the policy service's decision. `iam:agent.create`, `iam:agent.configure`, `iam:agent.recover`, `iam:agent.replace`, `iam:agent-template.publish`, `iam:execution-profile.read` and `iam:agent.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:agent.enroll` is put to the check `approveAgentEnrollment`, `withdrawAgentEnrollment` and `revokeAgentSupervisor` run, on the same current policy, on the organization for a new host and on the agent for one acting on an agent; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `approveAgentEnrollment`, `withdrawAgentEnrollment` and `revokeAgentSupervisor` run, on the same current policy, on the organization for a new host and on the agent for one acting on an agent; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 	//
 	// A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 	//
@@ -13947,7 +13947,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Answers which principals of the organization the policy service allows `action` on the resource, each asked of it as enforcement asks it: one decision per member or agent.
 	//
-	// It requires `iam:org.member-list` on the organization, the check `listOrgMembers` makes, since the answer names members. Agents are asked only where the caller also holds `iam:agent.read` on the organization, the check `listAgents` makes; otherwise none is listed.
+	// It requires `iam:org.member-list` on the organization, the check `listOrgMembers` makes, since the answer names members. Agents are asked only where the caller also holds `iam:bot.read` on the organization, the check `listAgents` makes; otherwise none is listed.
 	//
 	// The candidates are the organization's members in ascending GRN order followed by its agents in ascending GRN order. A page asks `limit` of them from `offset`, at most fifty, and answers those the policy service allows, so a page may hold fewer holders than it asked candidates, none at all among them. `nextOffset` is where the next page starts, and absent on the last.
 	//
@@ -14047,7 +14047,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Answers, for each kind the caller may list, the objects of that kind whose name or identifier holds `q`, case aside. `q` matches as typed: `%` and `_` match only themselves.
 	//
-	// Each kind is authorized as its list is: people on `iam:org.member-list`, as `listOrgMembers` is; agents on `iam:agent.read`, teams on `iam:group.read`, policies on `iam:policy.read` and projects on `iam:project.read`, each on the organization. A kind the caller may not list is left out of the answer. Agents, teams, policies and projects then leave out each object whose own read the caller is denied, as their lists do (ADR-0115).
+	// Each kind is authorized as its list is: people on `iam:org.member-list`, as `listOrgMembers` is; agents on `iam:bot.read`, teams on `iam:group.read`, policies on `iam:policy.read` and projects on `iam:project.read`, each on the organization. A kind the caller may not list is left out of the answer. Agents, teams, policies and projects then leave out each object whose own read the caller is denied, as their lists do (ADR-0115).
 	//
 	// A person is found by nickname or identifier, and an agent by its identifier. Each kind answers its first `limit` objects in the order its list gives them, and how many more it found past those.
 	//
@@ -22183,13 +22183,13 @@ func (c *ClientWithResponses) UpdateOrgWithResponse(ctx context.Context, org Org
 	return ParseUpdateOrgResponse(rsp)
 }
 
-// ListAgentEnrollmentsWithResponse List the organization's standalone approvals. Requires `iam:agent.read`.
+// ListAgentEnrollmentsWithResponse List the organization's standalone approvals. Requires `iam:bot.read`.
 //
 // Lists every approval the organization holds, oldest first: pending, spent, withdrawn and expired, for standalone and direct placement alike (ADR-0082, ADR-0111). `state` is where each stands when this answers; an unspent approval past `expiresAt` is `expired` and never revived.
 //
 // An entry names what the approval binds and what spending it made, and nothing a host spends or proves with: no bootstrap secret or its hash, no key fingerprint, no request digest, no certificate and no credential.
 //
-// Authorization is `iam:agent.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Paged by `limit` and `offset` like every other list.
+// Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Paged by `limit` and `offset` like every other list.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -22202,7 +22202,7 @@ func (c *ClientWithResponses) ListAgentEnrollmentsWithResponse(ctx context.Conte
 	return ParseListAgentEnrollmentsResponse(rsp)
 }
 
-// ApproveAgentEnrollmentWithBodyWithResponse Approve a standalone host's enrollment. Requires current `iam:agent.enroll`.
+// ApproveAgentEnrollmentWithBodyWithResponse Approve a standalone host's enrollment. Requires current `iam:bot.enroll`.
 //
 // Approves what a standalone host prepared before asking: the SHA-256 of a bootstrap secret it keeps and the request identifier it chose (ADR-0082). garam mints the supervisor's GRN and, for a new agent, the agent's, and stores the hash alone, so the host already holds what spending the approval needs and nothing is shown once.
 // A replacement names an existing agent, the supervisor holding it and the epoch it holds it at; it stands a new supervisor up for the same GRN and moves the agent to a new credential lineage when spent, and only from exactly that assignment. Authorization is decided from current membership, roles, groups and persisted policies, on the organization for a new agent and on the agent for a replacement; an explicit Deny wins.
@@ -22219,7 +22219,7 @@ func (c *ClientWithResponses) ApproveAgentEnrollmentWithBodyWithResponse(ctx con
 	return ParseApproveAgentEnrollmentResponse(rsp)
 }
 
-// ApproveAgentEnrollmentWithResponse Approve a standalone host's enrollment. Requires current `iam:agent.enroll`.
+// ApproveAgentEnrollmentWithResponse Approve a standalone host's enrollment. Requires current `iam:bot.enroll`.
 //
 // Approves what a standalone host prepared before asking: the SHA-256 of a bootstrap secret it keeps and the request identifier it chose (ADR-0082). garam mints the supervisor's GRN and, for a new agent, the agent's, and stores the hash alone, so the host already holds what spending the approval needs and nothing is shown once.
 // A replacement names an existing agent, the supervisor holding it and the epoch it holds it at; it stands a new supervisor up for the same GRN and moves the agent to a new credential lineage when spent, and only from exactly that assignment. Authorization is decided from current membership, roles, groups and persisted policies, on the organization for a new agent and on the agent for a replacement; an explicit Deny wins.
@@ -22236,7 +22236,7 @@ func (c *ClientWithResponses) ApproveAgentEnrollmentWithResponse(ctx context.Con
 	return ParseApproveAgentEnrollmentResponse(rsp)
 }
 
-// WithdrawAgentEnrollmentWithResponse Withdraw an unspent standalone approval. Requires current `iam:agent.enroll`.
+// WithdrawAgentEnrollmentWithResponse Withdraw an unspent standalone approval. Requires current `iam:bot.enroll`.
 //
 // Withdraws an approval no host has spent. Spending it afterwards is refused as an unknown bootstrap would be, and a withdrawal and a spending of one approval never both take effect. A withdrawn one answers 204 again; a spent one is refused with 409, because what it registered is ended by `revokeAgentSupervisor`.
 //
@@ -22251,7 +22251,7 @@ func (c *ClientWithResponses) WithdrawAgentEnrollmentWithResponse(ctx context.Co
 	return ParseWithdrawAgentEnrollmentResponse(rsp)
 }
 
-// ListAgentSupervisorsWithResponse List the organization's standalone supervisors. Requires `iam:agent.read`.
+// ListAgentSupervisorsWithResponse List the organization's standalone supervisors. Requires `iam:bot.read`.
 //
 // Lists every supervisor registration the organization holds, oldest first: `active` while current, `revoked` once ended by `revokeAgentSupervisor` or by a replacement taking its agent (ADR-0082). Each names its host, its agent, the epoch its enrollment assigned and when its agent last activated at that epoch, absent where it never did.
 //
@@ -22268,7 +22268,7 @@ func (c *ClientWithResponses) ListAgentSupervisorsWithResponse(ctx context.Conte
 	return ParseListAgentSupervisorsResponse(rsp)
 }
 
-// RevokeAgentSupervisorWithResponse Revoke a standalone host's supervisor. Requires current `iam:agent.enroll`.
+// RevokeAgentSupervisorWithResponse Revoke a standalone host's supervisor. Requires current `iam:bot.enroll`.
 //
 // Ends the supervisor's registration, the agent's current activation and every unspent approval for that agent, in one transaction under the agent's execution lock (ADR-0082). The supervisor's credential and every token exchanged for it are refused from the next request; the agent's protected writes are refused from its next request, because no activation admits them. The agent, its GRN and the memory its host keeps are untouched, and only a new approval stands a supervisor up for it again. Authorization is decided on the agent. A supervisor the organization holds no current registration of answers 404.
 //
@@ -22285,7 +22285,7 @@ func (c *ClientWithResponses) RevokeAgentSupervisorWithResponse(ctx context.Cont
 
 // ListAgentsWithResponse List an organization's agents. Requires the `member` role.
 //
-// Authorized on `iam:agent.read` on the organization. Leaves out each agent whose own `iam:agent.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
+// Authorized on `iam:bot.read` on the organization. Leaves out each agent whose own `iam:bot.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -22311,9 +22311,9 @@ func (c *ClientWithResponses) GetAgentWithResponse(ctx context.Context, org Org,
 	return ParseGetAgentResponse(rsp)
 }
 
-// RenameAgentWithBodyWithResponse Rename an agent. Requires `iam:agent.rename`.
+// RenameAgentWithBodyWithResponse Rename an agent. Requires `iam:bot.rename`.
 //
-// Sets what the organization calls the agent, or clears it with `null`, and nothing else (ADR-0119). Its GRN, assignment, lineage and tokens stand as they were, and no operator is told: a name is not configuration. It is authorized on the agent's own GRN, so a policy denying `iam:agent.rename` on that agent refuses it (ADR-0115).
+// Sets what the organization calls the agent, or clears it with `null`, and nothing else (ADR-0119). Its GRN, assignment, lineage and tokens stand as they were, and no operator is told: a name is not configuration. It is authorized on the agent's own GRN, so a policy denying `iam:bot.rename` on that agent refuses it (ADR-0115).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -22326,9 +22326,9 @@ func (c *ClientWithResponses) RenameAgentWithBodyWithResponse(ctx context.Contex
 	return ParseRenameAgentResponse(rsp)
 }
 
-// RenameAgentWithResponse Rename an agent. Requires `iam:agent.rename`.
+// RenameAgentWithResponse Rename an agent. Requires `iam:bot.rename`.
 //
-// Sets what the organization calls the agent, or clears it with `null`, and nothing else (ADR-0119). Its GRN, assignment, lineage and tokens stand as they were, and no operator is told: a name is not configuration. It is authorized on the agent's own GRN, so a policy denying `iam:agent.rename` on that agent refuses it (ADR-0115).
+// Sets what the organization calls the agent, or clears it with `null`, and nothing else (ADR-0119). Its GRN, assignment, lineage and tokens stand as they were, and no operator is told: a name is not configuration. It is authorized on the agent's own GRN, so a policy denying `iam:bot.rename` on that agent refuses it (ADR-0115).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -22341,9 +22341,9 @@ func (c *ClientWithResponses) RenameAgentWithResponse(ctx context.Context, org O
 	return ParseRenameAgentResponse(rsp)
 }
 
-// WatchAgentWithResponse Watch an agent work. Requires the `iam:agent.watch` action.
+// WatchAgentWithResponse Watch an agent work. Requires the `iam:bot.watch` action.
 //
-// What the agent is saying now, as server-sent events, for as long as the caller holds the response open (ADR-0022). Watching is granted separately from reading: `iam:agent.read` says an agent exists and reports the states two parties report about it, and this exposes the content of its work, so a caller holding only the read is refused here.
+// What the agent is saying now, as server-sent events, for as long as the caller holds the response open (ADR-0022). Watching is granted separately from reading: `iam:bot.read` says an agent exists and reports the states two parties report about it, and this exposes the content of its work, so a caller holding only the read is refused here.
 // It is best effort and never a record. It begins when it is opened and replays nothing, because nothing was kept; the stream it rests on drops events for a subscriber that falls behind and marks no gap, so a gap here cannot be told from an agent that said nothing. What has to be true afterwards — what an agent did, which messages it consumed — comes from the queue instead.
 // Each event carries the platform's own name for it and the event as the platform emitted it. garam writes a comment line on a fixed interval besides, so a caller can tell a live stream with nothing on it from one that is no longer connected. garam never ends the stream to report that the agent has finished: nothing here knows that, and an end that meant it would be the one reading a person could not check.
 //
@@ -22489,7 +22489,7 @@ func (c *ClientWithResponses) GrantOrgConsentWithResponse(ctx context.Context, o
 //
 // `replay` is an answer that repeated what an identical earlier request issued, which issued nothing new. A refusal is recorded only where garam could attribute the request to the subject: an enrollment whose token or bootstrap secret did not resolve names none, and a refusal of the member asking, before the subject's credential was reached, is the member's and not the subject's.
 //
-// It is authorized on the subject's own read: `iam:operator.read` on the organization for an operator, `iam:agent.read` on the agent for an agent, and `iam:agent.read` on the organization for a supervisor. A subject of another organization, or of any other kind, is refused with 400.
+// It is authorized on the subject's own read: `iam:operator.read` on the organization for an operator, `iam:bot.read` on the agent for an agent, and `iam:bot.read` on the organization for a supervisor. A subject of another organization, or of any other kind, is refused with 400.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -23266,7 +23266,7 @@ func (c *ClientWithResponses) ListOrgMembersWithResponse(ctx context.Context, or
 //
 // Mints an opaque authority bound to the signed-in user, this organization, the audience operator, the operation, its target, `requestId` and `bodySha256` (ADR-0078). The caller sends it to the Operator as `Authorization: Garam-Operation <authority>`, outside the body whose digest it binds. It is answered once and expires after five minutes or at the grant's expiry, whichever is first.
 //
-// `iam:agent.create` targets the controller that will run the agent and is authorized on the organization; `iam:agent.configure` and `iam:agent.recover` target the agent, are authorized on it, and bind where it runs now. `iam:agent.recover` authorizes one exact credential recovery, whose request body `bodySha256` digests (ADR-0078). `iam:agent.replace` targets the agent, is authorized on it, binds where it runs now and binds `destination`, the controller a replacement under `agent-enrollment.v1` moves it to (ADR-0107). `iam:agent-template.read`, `iam:agent-template.publish`, `iam:execution-profile.read` and `iam:operator.read` target this organization and are authorized on it; `iam:operator.read` reads what the Operator reports for every operator of it (#1374). `iam:agent.execution-read` targets the agent, is authorized on it and binds where it runs now. The audience's current grant must cover the operation and, where it names one, the controller; for `iam:agent.replace`, both the controller the agent is on and `destination`.
+// `iam:bot.create` targets the controller that will run the agent and is authorized on the organization; `iam:bot.configure` and `iam:bot.recover` target the agent, are authorized on it, and bind where it runs now. `iam:bot.recover` authorizes one exact credential recovery, whose request body `bodySha256` digests (ADR-0078). `iam:bot.replace` targets the agent, is authorized on it, binds where it runs now and binds `destination`, the controller a replacement under `agent-enrollment.v1` moves it to (ADR-0107). `iam:bot-template.read`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:operator.read` target this organization and are authorized on it; `iam:operator.read` reads what the Operator reports for every operator of it (#1374). `iam:bot.execution-read` targets the agent, is authorized on it and binds where it runs now. The audience's current grant must cover the operation and, where it names one, the controller; for `iam:bot.replace`, both the controller the agent is on and `destination`.
 //
 // Those five operations also bind `requestTarget`, the exact request target of the one route they are sent to, so an authority for one route or query authorizes no other. No other operation takes one.
 //
@@ -23287,7 +23287,7 @@ func (c *ClientWithResponses) MintOperationAuthorityWithBodyWithResponse(ctx con
 //
 // Mints an opaque authority bound to the signed-in user, this organization, the audience operator, the operation, its target, `requestId` and `bodySha256` (ADR-0078). The caller sends it to the Operator as `Authorization: Garam-Operation <authority>`, outside the body whose digest it binds. It is answered once and expires after five minutes or at the grant's expiry, whichever is first.
 //
-// `iam:agent.create` targets the controller that will run the agent and is authorized on the organization; `iam:agent.configure` and `iam:agent.recover` target the agent, are authorized on it, and bind where it runs now. `iam:agent.recover` authorizes one exact credential recovery, whose request body `bodySha256` digests (ADR-0078). `iam:agent.replace` targets the agent, is authorized on it, binds where it runs now and binds `destination`, the controller a replacement under `agent-enrollment.v1` moves it to (ADR-0107). `iam:agent-template.read`, `iam:agent-template.publish`, `iam:execution-profile.read` and `iam:operator.read` target this organization and are authorized on it; `iam:operator.read` reads what the Operator reports for every operator of it (#1374). `iam:agent.execution-read` targets the agent, is authorized on it and binds where it runs now. The audience's current grant must cover the operation and, where it names one, the controller; for `iam:agent.replace`, both the controller the agent is on and `destination`.
+// `iam:bot.create` targets the controller that will run the agent and is authorized on the organization; `iam:bot.configure` and `iam:bot.recover` target the agent, are authorized on it, and bind where it runs now. `iam:bot.recover` authorizes one exact credential recovery, whose request body `bodySha256` digests (ADR-0078). `iam:bot.replace` targets the agent, is authorized on it, binds where it runs now and binds `destination`, the controller a replacement under `agent-enrollment.v1` moves it to (ADR-0107). `iam:bot-template.read`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:operator.read` target this organization and are authorized on it; `iam:operator.read` reads what the Operator reports for every operator of it (#1374). `iam:bot.execution-read` targets the agent, is authorized on it and binds where it runs now. The audience's current grant must cover the operation and, where it names one, the controller; for `iam:bot.replace`, both the controller the agent is on and `destination`.
 //
 // Those five operations also bind `requestTarget`, the exact request target of the one route they are sent to, so an authority for one route or query authorizes no other. No other operation takes one.
 //
@@ -23636,7 +23636,7 @@ func (c *ClientWithResponses) SetOperatorManagerWithResponse(ctx context.Context
 //
 // Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 //
-// Some actions are decided by more than the policy service's decision. `iam:agent.create`, `iam:agent.configure`, `iam:agent.recover`, `iam:agent.replace`, `iam:agent-template.publish`, `iam:execution-profile.read` and `iam:agent.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:agent.enroll` is put to the check `approveAgentEnrollment`, `withdrawAgentEnrollment` and `revokeAgentSupervisor` run, on the same current policy, on the organization for a new host and on the agent for one acting on an agent; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `approveAgentEnrollment`, `withdrawAgentEnrollment` and `revokeAgentSupervisor` run, on the same current policy, on the organization for a new host and on the agent for one acting on an agent; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 //
 // A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 //
@@ -23657,7 +23657,7 @@ func (c *ClientWithResponses) CheckPermissionsWithBodyWithResponse(ctx context.C
 //
 // Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 //
-// Some actions are decided by more than the policy service's decision. `iam:agent.create`, `iam:agent.configure`, `iam:agent.recover`, `iam:agent.replace`, `iam:agent-template.publish`, `iam:execution-profile.read` and `iam:agent.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:agent.enroll` is put to the check `approveAgentEnrollment`, `withdrawAgentEnrollment` and `revokeAgentSupervisor` run, on the same current policy, on the organization for a new host and on the agent for one acting on an agent; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `approveAgentEnrollment`, `withdrawAgentEnrollment` and `revokeAgentSupervisor` run, on the same current policy, on the organization for a new host and on the agent for one acting on an agent; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 //
 // A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 //
@@ -23701,7 +23701,7 @@ func (c *ClientWithResponses) ExplainPermissionWithResponse(ctx context.Context,
 //
 // Answers which principals of the organization the policy service allows `action` on the resource, each asked of it as enforcement asks it: one decision per member or agent.
 //
-// It requires `iam:org.member-list` on the organization, the check `listOrgMembers` makes, since the answer names members. Agents are asked only where the caller also holds `iam:agent.read` on the organization, the check `listAgents` makes; otherwise none is listed.
+// It requires `iam:org.member-list` on the organization, the check `listOrgMembers` makes, since the answer names members. Agents are asked only where the caller also holds `iam:bot.read` on the organization, the check `listAgents` makes; otherwise none is listed.
 //
 // The candidates are the organization's members in ascending GRN order followed by its agents in ascending GRN order. A page asks `limit` of them from `offset`, at most fifty, and answers those the policy service allows, so a page may hold fewer holders than it asked candidates, none at all among them. `nextOffset` is where the next page starts, and absent on the last.
 //
@@ -23873,7 +23873,7 @@ func (c *ClientWithResponses) RemoveProjectMemberWithResponse(ctx context.Contex
 //
 // Answers, for each kind the caller may list, the objects of that kind whose name or identifier holds `q`, case aside. `q` matches as typed: `%` and `_` match only themselves.
 //
-// Each kind is authorized as its list is: people on `iam:org.member-list`, as `listOrgMembers` is; agents on `iam:agent.read`, teams on `iam:group.read`, policies on `iam:policy.read` and projects on `iam:project.read`, each on the organization. A kind the caller may not list is left out of the answer. Agents, teams, policies and projects then leave out each object whose own read the caller is denied, as their lists do (ADR-0115).
+// Each kind is authorized as its list is: people on `iam:org.member-list`, as `listOrgMembers` is; agents on `iam:bot.read`, teams on `iam:group.read`, policies on `iam:policy.read` and projects on `iam:project.read`, each on the organization. A kind the caller may not list is left out of the answer. Agents, teams, policies and projects then leave out each object whose own read the caller is denied, as their lists do (ADR-0115).
 //
 // A person is found by nickname or identifier, and an agent by its identifier. Each kind answers its first `limit` objects in the order its list gives them, and how many more it found past those.
 //

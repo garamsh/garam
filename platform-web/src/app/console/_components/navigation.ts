@@ -70,7 +70,7 @@ export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
     segment: "agents",
     label: "Agents",
     icon: Bot,
-    read: "iam:agent.read",
+    read: "iam:bot.read",
     items: { create: "New agent", fallback: "Agent" },
   },
   {
@@ -117,7 +117,7 @@ export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
     segment: "hosts",
     label: "Hosts",
     icon: HardDrive,
-    read: "iam:agent.read",
+    read: "iam:bot.read",
   },
   {
     // Listed in no sidebar group (ADR-0116): Settings and the palette

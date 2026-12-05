@@ -66,12 +66,12 @@ export default async function AgentPage({ params }: Params) {
     {
       key: "enroll",
       label: "Replace its standalone host",
-      check: { action: "iam:agent.enroll", resource: self },
+      check: { action: "iam:bot.enroll", resource: self },
     },
     {
       key: "rename",
       label: "Rename it",
-      check: { action: "iam:agent.rename", resource: self },
+      check: { action: "iam:bot.rename", resource: self },
     },
   ]);
   const [organization, agents, operators, hosted, readings] = await Promise.all(
@@ -164,7 +164,7 @@ export default async function AgentPage({ params }: Params) {
               agentGrn={agentGrn}
               hosted={hostedFor(
                 hosted.data,
-                "iam:agent.execution-read",
+                "iam:bot.execution-read",
                 reported.assignment?.assigneeGrn,
               )}
             />

@@ -9,7 +9,7 @@
 // Examples:
 //
 //	grn:acme/iam/user/alice
-//	grn:acme/iam/agent/bot-1
+//	grn:acme/iam/bot/bot-1
 //	grn:root/iam/org/acme
 //	grn:acme/cowork/project/frontend/channel/general
 //	grn:acme/cowork/page/home#section-2

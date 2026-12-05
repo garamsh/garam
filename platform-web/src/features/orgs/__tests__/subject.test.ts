@@ -6,7 +6,7 @@ describe("kindFromGrn", () => {
   it.each([
     ["grn:acme/iam/group/eng", "team"],
     ["grn:acme/iam/user/alice", "person"],
-    ["grn:acme/iam/agent/bot-1", "agent"],
+    ["grn:acme/iam/bot/bot-1", "agent"],
   ])("reads %s as a %s", (grn, kind) => {
     expect(kindFromGrn(grn)).toBe(kind);
   });

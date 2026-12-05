@@ -334,7 +334,7 @@ describe("an operator's page: its reported images and last contact", () => {
   it("says not checked, and why, where no grant carries iam:operator.read, and asks no control service", async () => {
     const asked = acme([
       service({
-        operations: ["iam:agent-template.read"],
+        operations: ["iam:bot-template.read"],
         answer: answering(reportFrom(fieldOne.grn)),
       }),
     ]);

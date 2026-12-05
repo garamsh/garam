@@ -37,7 +37,7 @@ func serve(t *testing.T, handler http.HandlerFunc) string {
 func TestList_ReportsAnUnsupportedReleaseApartFromADownDaemon(t *testing.T) {
 	socket := serve(t, func(w http.ResponseWriter, _ *http.Request) {
 		_, err := io.WriteString(w,
-			`{"versions":[{"version":"v1alpha1","specRelease":"1.0.0"}]}`)
+			`{"versions":[{"version":"v1alpha1","specRelease":"1.4.0"}]}`)
 		assert.NoError(t, err)
 	})
 

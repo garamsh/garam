@@ -271,6 +271,7 @@ func TestMaintain_SettlesARotationWhoseAnswerWasLost(t *testing.T) {
 	assert.NotEqual(t, first, h.keyOf(h.stored()))
 }
 
+// ROT-5: the successor already stored is the one sent again.
 func TestMaintain_ResumesAStoredSuccessorAfterARestart(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
@@ -283,11 +284,18 @@ func TestMaintain_ResumesAStoredSuccessorAfterARestart(t *testing.T) {
 	wait, err := service.Maintain(ctx)
 	require.Error(t, err)
 	assert.Equal(t, 7*time.Second, wait)
-	require.Contains(t, h.stored(), `"successor"`)
+	var interrupted struct {
+		Binding struct {
+			Successor string `json:"successor"`
+		} `json:"binding"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(h.stored()), &interrupted))
+	require.NotEmpty(t, interrupted.Binding.Successor)
 
 	_, err = h.start().Maintain(ctx)
 
 	require.NoError(t, err)
 	assert.NotEqual(t, first, h.keyOf(h.stored()))
+	assert.Equal(t, interrupted.Binding.Successor, h.keyOf(h.stored()))
 	assert.NotContains(t, h.stored(), `"successor"`)
 }

@@ -1,0 +1,49 @@
+# The .deb and .rpm of garam's host connector, built by
+# `make -C connector package`, which sets VERSION and ARCH and builds
+# the binary under packaging/out/. They are installed from the machine
+# that built them and uploaded nowhere (connector/README.md).
+name: garam-connector
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: utils
+maintainer: garam
+vendor: garam
+description: garam's host connector, which connects this computer's bots to garam
+homepage: https://garam.sh
+license: LicenseRef-Proprietary
+contents:
+  - src: packaging/out/garam-connector
+    dst: /usr/bin/garam-connector
+    file_info:
+      mode: 0755
+  - src: packaging/garam-connector.service
+    dst: /usr/lib/systemd/system/garam-connector.service
+    file_info:
+      mode: 0644
+  - src: packaging/connector.env
+    dst: /etc/garam/connector.env
+    type: config|noreplace
+    file_info:
+      mode: 0644
+scripts:
+  postinstall: packaging/postinstall.sh
+  preremove: packaging/preremove.sh
+  postremove: packaging/postremove.sh
+# The daemon is recommended and not required: it is built from another
+# repository and installed from its own local file.
+overrides:
+  deb:
+    depends:
+      - systemd
+      - passwd
+      - ca-certificates
+    recommends:
+      - garam-bot-daemon
+  rpm:
+    depends:
+      - systemd
+      - shadow-utils
+      - ca-certificates
+    recommends:
+      - garam-bot-daemon

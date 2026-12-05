@@ -18,6 +18,7 @@ nothing publishes or deploys either.
 - What it asks of the platform
 - Real-time editing
 - Messaging
+- Bot principals
 - Delivery to agents
 - Tasks
 - Artifacts
@@ -208,6 +209,14 @@ agents.
   is decided at the upgrade and at each re-check, as for a page's
   sync, the participant list with it.
 
+## Bot principals
+
+A bot is `grn:<org>/iam/bot/<id>`
+([ADR-0203](../../docs/architecture/adr/0203-the-agent-to-bot-rename-rewrites-stored-grns-and-keeps-old-names-only-where-another-repository-reads-them.md)):
+a caller, an assignee and a mention. The `agent` type is accepted as the
+same thing until the platform has rewritten its records (#2158), and
+cowork's own stored `iam/agent` GRNs are rewritten by its migrations.
+
 ## Delivery to agents
 
 **Unbuilt (#1664).**
@@ -237,7 +246,7 @@ mentions and delivers none.
 ## Tasks
 
 - **A task** has a title, a description, a status (`todo`, `doing`,
-  `done`), an assignee, a person's or an agent's GRN, and a due date.
+  `done`), an assignee, a person's or a bot's GRN, and a due date.
   Each change is the caller's `cowork:task.write` on the task, and a
   comment is the same act.
 - **Links.** A task links pages and messages its writer may read: a

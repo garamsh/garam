@@ -124,8 +124,8 @@ func evaluation(ch platform.Check, resource *policyv1.Resource) *policyv1.Evalua
 // subjectOf names the caller as the entity its GRN's type is.
 func subjectOf(caller platform.Caller) (*policyv1.Subject, error) {
 	info, ok := grn.Types("iam")[caller.GRN.ServiceType]
-	if !ok || (caller.GRN.ServiceType != "user" && caller.GRN.ServiceType != "agent") {
-		return nil, errorx.New(errorx.KindPermissionDenied, "the caller is neither a user nor an agent")
+	if !ok || (caller.GRN.ServiceType != "user" && !platform.IsBot(caller.GRN)) {
+		return nil, errorx.New(errorx.KindPermissionDenied, "the caller is neither a user nor a bot")
 	}
 	return &policyv1.Subject{Type: info.Entity, Id: caller.GRN.String()}, nil
 }

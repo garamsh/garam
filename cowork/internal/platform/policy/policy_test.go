@@ -111,6 +111,18 @@ func TestAllowed_AnAgentIsAskedAsAnAgent(t *testing.T) {
 	assert.Equal(t, "grn:acme/iam/agent/bot", subject.GetId())
 }
 
+func TestAllowed_ABotIsAskedAsABot(t *testing.T) {
+	f := newFixture(t, map[string]bool{"cowork:page.read@" + orgID: true})
+	bot := platform.Caller{GRN: grn.New("acme", "bot", "helper")}
+
+	_, err := f.adapter.Allowed(context.Background(), bot, "acme", nil)
+
+	require.NoError(t, err)
+	subject := f.server.Asked()[0].Request.GetSubject()
+	assert.Equal(t, "Iam::Bot", subject.GetType())
+	assert.Equal(t, "grn:acme/iam/bot/helper", subject.GetId())
+}
+
 func TestAllowed_ANonMemberIsDeniedAsThePlatformDeniesOne(t *testing.T) {
 	f := newFixture(t, map[string]bool{"cowork:page.read@" + pageID: true})
 	f.server.Member = func(_, subject string) bool { return subject != "grn:root/iam/user/eve" }

@@ -26,7 +26,7 @@ const (
 	// requestTimeout bounds each request.
 	requestTimeout = 10 * time.Second
 	// maxAnswer bounds an answer read.
-	maxAnswer = 1 << 20
+	maxAnswer = 16 << 20
 )
 
 // Client is a handover.Daemon over the daemon's socket. It is not safe

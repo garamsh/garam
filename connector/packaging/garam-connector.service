@@ -1,0 +1,47 @@
+[Unit]
+Description=garam host connector
+Documentation=https://github.com/garamsh/garam/blob/dev/connector/README.md
+After=network-online.target garam-bot-daemon.service
+Wants=network-online.target garam-bot-daemon.service
+
+[Service]
+User=garam-connector
+Group=garam-connector
+# The daemon's socket. The daemon also admits this account by uid, which
+# it reads from the group's members at its own start.
+SupplementaryGroups=garam-bot-users
+EnvironmentFile=/etc/garam/connector.env
+ExecStart=/usr/bin/garam-connector
+Restart=on-failure
+RestartSec=5
+
+# The connector's key and record; it refuses a directory others can enter.
+StateDirectory=garam-connector
+StateDirectoryMode=0700
+UMask=0077
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

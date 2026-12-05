@@ -199,9 +199,11 @@ release or keeps one as an artifact, and ADR-0202 §8's publication on a
 `v*` tag is not built.
 
 - The `.deb` and `.rpm` depend on GTK 4, WebKitGTK 6.0 and libsoup 3.
-- They do not yet depend on the daemon's package or on garam's
-  connector's package (ADR-0202 §8): neither is built (garam-bot#1231,
-  garam#2134), and each dependency is added when its package is.
+- They recommend the daemon's package, `garam-bot-daemon`, and
+  garam's connector's, `garam-connector`, and depend on neither, so the
+  app installs alone
+  ([ADR-0212](./adr/0212-the-desktop-packages-recommend-the-daemons-and-the-connectors-packages-and-do-not-depend-on-them.md)).
+  The connector's package is `connector/README.md`'s.
 - Updates come from the package source or the AppImage's update
   information, which names the repository's latest release and its
   `.zsync` file; a pre-release is not the latest. Flatpak, Snap and
@@ -250,6 +252,8 @@ account's places and bots are is the platform's.
 - [ADR-0202](./adr/0202-the-desktop-app-is-a-wails-application-in-garam-desktop-with-a-go-core-and-two-clients-that-never-meet.md)
   — the toolkit, the folder, the two paths, what the app must not
   hold, the releases it requires and the Linux packages
+- [ADR-0212](./adr/0212-the-desktop-packages-recommend-the-daemons-and-the-connectors-packages-and-do-not-depend-on-them.md)
+  — what the Linux packages recommend rather than depend on
 - [ADR-0120](./adr/0120-a-person-signs-the-cli-in-by-the-device-grant-and-holds-a-server-side-session-as-a-bearer.md)
   — the device grant and the session the app signs in with
 - [ADR-0132](./adr/0132-a-root-folder-is-an-executable-unit-named-service-surface-and-code-libraries-sit-under-lib.md)

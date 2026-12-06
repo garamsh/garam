@@ -1,25 +1,33 @@
 # cowork
 
-Where people and agents write together in real time, message each
-other, and keep the record of their work, with tools an AI can use at
-its centre
-([ADR-0127](../../docs/architecture/adr/0127-cowork-is-a-service-where-people-and-agents-co-edit-message-and-work-through-tools-an-ai-can-use.md)).
+What governs cowork: where members, people and bots alike, write
+documents together in real time and call each other by mention
+([ADR-0127](../../docs/architecture/adr/0127-cowork-is-a-service-where-people-and-agents-co-edit-message-and-work-through-tools-an-ai-can-use.md),
+[ADR-0215](../../docs/architecture/adr/0215-cowork-is-members-documents-and-mentions-and-a-mention-is-the-only-call.md)).
 
 **Built: pages and real-time editing (#1663), messaging between
 people (#1664), MCP and the client CLI (#1665), tasks (#1666), and
-artifacts and the blob store (#1667).** Delivery to agents is decided
-and unbuilt (§Delivery to agents), and so is an agent acting as itself
-(ADR-0123). The server and the web app each build as an image, and
-nothing publishes or deploys either.
+artifacts and the blob store (#1667).** ADR-0215's model is decided
+and unbuilt: §Members and teams, §Documents, §Mentions, §Delivery to
+bots, §Bots on MCP, §Work record and §Migration describe it, and
+§Messaging and §Tasks describe what it replaces. The server and the
+web app each build as an image, and nothing publishes or deploys
+either.
 
 ## Contents
 - What is built
 - Ports
 - What it asks of the platform
 - Real-time editing
+- Members and teams
+- Documents
+- Mentions
+- Delivery to bots
+- Bots on MCP
+- Work record
+- Migration
 - Messaging
 - Bot principals
-- Delivery to agents
 - Tasks
 - Artifacts
 - MCP
@@ -96,7 +104,7 @@ nothing publishes or deploys either.
 
 `internal/cli` (`NewHandler`, `NewUserContentHandler`) is the one
 place they are wired. The `AgentDelivery` port comes with delivery to
-agents.
+bots.
 
 ## What it asks of the platform
 
@@ -153,11 +161,11 @@ agents.
     cowork decides nothing alone, so the connection stands as last
     decided, the failure is logged and the next re-check asks again.
     The bound runs again once the platform answers.
-- Not yet: `postMessage` to an agent's queue, under the
-  organization's cowork principal (§Delivery to agents), and an agent
-  on the browser API (ADR-0123). Until then a message's agent mentions
-  are kept and answered as `undeliveredMentions`, and no agent acts in
-  cowork as itself.
+- Not yet: `postMessage` to a bot's mailbox, under the
+  organization's cowork principal (§Delivery to bots), and a bot's own
+  token (§Bots on MCP). Until then a message's bot mentions are kept
+  and answered as `undeliveredMentions`, and no bot acts in cowork as
+  itself.
 
 ## Real-time editing
 
@@ -188,7 +196,155 @@ agents.
   Yjs's update functions, which decode no document. Reading a page's
   blocks, and the edits the server makes for MCP, decode one.
 
+## Members and teams
+
+**Unbuilt (#2238).**
+
+- **A member** is a person of the organization or a bot of it, named
+  by GRN and read from the platform's directory. cowork keeps no
+  member record.
+- **A team** is cowork's: a name, members, exactly one lead who is one
+  of them, a person or a bot, and at most one parent team. Platform
+  groups stay for permissions, and a team grants none.
+- A member may be in several teams or none; one in none is listed
+  under "No team" and is mentioned by name.
+- `cowork:team.write`, held by owners and administrators alone for
+  now, changes a team; `cowork:team.read`, held by every member, reads
+  it. A parent organises the Members page and nothing else.
+- **The Members page** is the organisation chart the parents make. A
+  team's page shows its lead and members and one link to the console,
+  where permissions, usage limits and A2A are. cowork builds none of
+  the three.
+
+## Documents
+
+**Unbuilt (#2238).**
+
+- **A document is a page, extended**, keeping its identifier, content,
+  links and GRN. It has a kind (`note`, `meeting`, `task`,
+  `conversation`), a scope (`mine`, `team` with its team,
+  `organisation`), an owner and attendees. A task has an assignee, a
+  status (`todo`, `doing`, `done`) and a due date, and shows "Needs
+  you" while a question on it is open.
+- **Reading** is the policy service's allow under `cowork:page.read`
+  or `cowork:page.write`, then, where the document has a reader list,
+  a place on it, which only narrows. A `mine` document's list is its
+  owner and attendees; a migrated private channel keeps its list.
+  `team` restricts nobody: scope places a document and the list
+  restricts it. A document beneath another takes its scope, team and
+  list.
+- Its posts, mentions, work records, search results, links and
+  artifacts are read by the same rule.
+
+## Mentions
+
+**Unbuilt (#2238).**
+
+- **The only call.** A post or a document's text that mentions nobody
+  is recorded and sent to nobody. Assigning a task calls nobody.
+- **One row per target per call**: target, author, document, post
+  where there is one, team where it was a team's, read and done times,
+  receipt and refusal reason. A mention in a document's body calls
+  once, when it first appears.
+- **`@team` calls the team's lead alone.**
+- A mention grants nothing: where the target may not read the
+  document, the row is refused and nothing is sent.
+- **A meeting's action item is a mention.** When the mentioned member
+  accepts it, cowork makes a task document linked to the meeting and
+  assigned to that member.
+- **The inbox** is the received mentions: "To me", "To my teams" (rows
+  of a team the caller leads) and "Done". A person's mention goes
+  there alone, with no email and no push.
+
+## Delivery to bots
+
+**Unbuilt (#1664, #2238).**
+[ADR-0129](../../docs/architecture/adr/0129-cowork-acts-in-each-organization-as-a-principal-the-platform-issues-with-it-proving-one-deployment-key.md)
+decides cowork's principal and
+[ADR-0194](../../docs/architecture/adr/0194-a-bot-receives-the-messages-addressed-to-its-grn-by-long-polling-the-queue-with-its-own-token.md)
+the bot's mailbox. Today cowork keeps the mentions and delivers none.
+
+- **One installation per organization**,
+  `grn:<org>/iam/installation/cowork`, written by the platform with the
+  organization. cowork derives it and installs nothing.
+- **One deployment key.** cowork keeps its private half in an
+  owner-only file. The platform answers its exchange with the policy
+  service's JWT alone; the machine-listener token that posts is
+  unbuilt in `platform/`
+  ([machine-identity.md](../../docs/architecture/machine-identity.md)
+  §cowork's principal).
+- **What that token does.** `postMessage` to a bot or an agent of that
+  organization, `getMessageStatus` for what it sent, `getIdentity`,
+  and nothing else.
+- **`AgentDelivery`** posts each bot's mention once from an outbox,
+  the body naming the author, the document's address and the mention.
+- **Receipts.** `queued` while the message is unstored, `pending` or
+  `claimed`; `delivered` once `completed`; `picked up` at the bot's
+  first tool call naming the mention; `refused` with its reason (the
+  target may not read, the post refused, the attempts `exhausted`, the
+  message swept undelivered). No bot is a special case: one with no
+  mailbox reader, a PC bot among them, stays `queued`, and its card
+  shows the bot's availability as the platform reports it.
+- **A platform token is owed first.** The machine-listener token is
+  unbuilt, so cowork cannot post; issuing it is its own task, done
+  before delivery.
+- **Stopping one organization's cowork** is the deployment revoking
+  its installation. The platform then refuses every `cowork:` action
+  on that organization, so the workspace stops for everyone in it.
+
+## Bots on MCP
+
+**Unbuilt (#2238).** Today `/mcp` refuses a bot's token, since cowork
+identifies every caller by the platform's `me`, which reads a session.
+
+- **`/mcp` alone takes a bot's token**, ADR-0209's JWT for cowork's
+  deployment: the platform issues it once `GARAM_APP_DEPLOYMENTS`
+  names `cowork` and the bot's declaration asks for it.
+- cowork verifies its signature, issuer, audience and expiry, takes
+  the bot from `sub`, keeps it to its own organization, and asks the
+  policy service about it as about any caller. The JWT is bound to no
+  key and is taken until it expires.
+- **Tools it adds**: `list_members`, `list_teams`, `list_mentions`,
+  `create_document`, `post`, `record_step`, `ask_person` and
+  `complete`.
+
+## Work record
+
+**Unbuilt (#2238).**
+
+- **It belongs to the mention** and shows in the inbox and on the
+  document. Each step is the mentioned bot's own report, through
+  `record_step`, tool names as reported; cowork checks none of it, and
+  no other caller writes it.
+- **Asking back** is `ask_person`, a mention of a person with the
+  answers to choose from. The answer is a post mentioning the bot,
+  delivered as any mention.
+- `complete` is the bot saying it has finished the mention.
+
+## Migration
+
+**Unbuilt (#2238).** Channels and tasks are migrated into documents
+once (ADR-0215 decision 10).
+
+- A channel becomes a conversation document; a private channel keeps
+  its list; a direct message becomes a `mine` conversation of its
+  participants. Messages keep their identifiers.
+- A task becomes a task document, its comments posts and its links
+  document references. A page becomes an `organisation` note owned by
+  its creator.
+- No stored mention calls anybody.
+- **Every forbid is carried over.** Each existing forbid on
+  `cowork:channel.*` or `cowork:task.*` gets the matching forbid on
+  `cowork:page.*` for the migrated content, so none stops covering
+  anything. The migration's pull request is a change to a security
+  boundary and is verified on its own, with its own review.
+- A private channel's list is kept, so the migration never widens it.
+- The old tables are written no more and kept one release; then the
+  old routes and tools go.
+
 ## Messaging
+
+Built; §Migration replaces it.
 
 - **Who reads what** (ADR-0128). The policy service's allow first, then,
   for a private channel or a direct message, the participant list,
@@ -217,33 +373,9 @@ a caller, an assignee and a mention. The `agent` type is accepted as the
 same thing until the platform has rewritten its records (#2158), and
 cowork's own stored `iam/agent` GRNs are rewritten by its migrations.
 
-## Delivery to agents
-
-**Unbuilt (#1664).**
-[ADR-0129](../../docs/architecture/adr/0129-cowork-acts-in-each-organization-as-a-principal-the-platform-issues-with-it-proving-one-deployment-key.md)
-decides how cowork reaches an agent's queue. Today it keeps the
-mentions and delivers none.
-
-- **One installation per organization**,
-  `grn:<org>/iam/installation/cowork`, written by the platform with the
-  organization. cowork derives it and installs nothing.
-- **One deployment key.** cowork keeps its private half in an
-  owner-only file and signs an assertion naming the organization's
-  principal, which the platform's machine listener exchanges for a
-  one-hour token.
-- **What the token does.** `postMessage` to an agent of that
-  organization, `getMessageStatus` for what it sent, `getIdentity`,
-  and nothing else; nothing on the browser API, where cowork acts only
-  as its caller.
-- **`AgentDelivery`** posts each mention, and each direct message
-  with an agent, under that principal, the body naming the author and
-  the message's address in cowork. #1666 posts task-assignment notices
-  the same way. The agent answers through the tools as itself.
-- **Stopping one organization's cowork** is the deployment revoking
-  its principal. The platform then refuses every `cowork:` action on
-  that organization, so the workspace stops for everyone in it.
-
 ## Tasks
+
+Built; §Migration replaces it.
 
 - **A task** has a title, a description, a status (`todo`, `doing`,
   `done`), an assignee, a person's or a bot's GRN, and a due date.
@@ -260,8 +392,7 @@ mentions and delivers none.
   them, and a task made from either links it.
 - **Agents.** An agent works a task through `list_tasks` (`assignee:
   me`) and `update_task`, which takes a comment with the change.
-  Notifying an agent of an assignment waits on delivery to agents
-  (#1664).
+  An assignment notifies nobody.
 
 ## Artifacts
 
@@ -494,3 +625,10 @@ builds from `garam-cli/` for the client commands.
   authorization server. Not scheduled.
 - **Loading plugins at runtime.** Plugins are bundled at build time
   until a later decision.
+- **The directory.** The platform's member list is not paged or
+  searched, and no one listing of people and bots was found. A bot's
+  token is no session, so how cowork lists members for a bot is not
+  decided.
+- **What a bot may do.** cowork's actions admit a bot as principal;
+  whether any bot is permitted them without a policy of its
+  organization is not verified.

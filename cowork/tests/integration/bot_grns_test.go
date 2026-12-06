@@ -38,8 +38,8 @@ func TestMigration_RewritesAgentGRNsAsBotGRNs(t *testing.T) {
 	}
 	exec("SET search_path TO bot_grns")
 	exec(`
-		INSERT INTO pages (org, id, position, created_by, created_at, updated_at)
-			VALUES ('acme', 'p', 0, 'grn:acme/iam/agent/a', now(), now());
+		INSERT INTO pages (org, id, position, created_by, owner, created_at, updated_at)
+			VALUES ('acme', 'p', 0, 'grn:acme/iam/agent/a', 'grn:acme/iam/agent/a', now(), now());
 		INSERT INTO channels (org, id, kind, name, created_by, created_at)
 			VALUES ('acme', 'c', 'private', 'n', 'grn:acme/iam/agent/a', now());
 		INSERT INTO channel_members (org, channel_id, member, added_at) VALUES

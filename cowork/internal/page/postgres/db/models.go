@@ -17,4 +17,11 @@ type Page struct {
 	CreatedBy string
 	CreatedAt pgtype.Timestamptz
 	UpdatedAt pgtype.Timestamptz
+	Kind      string
+	Scope     string
+	Team      string
+	Owner     string
+	Assignee  pgtype.Text
+	Status    pgtype.Text
+	Due       pgtype.Date
 }

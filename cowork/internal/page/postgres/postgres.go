@@ -23,6 +23,11 @@ import (
 // does not exist: here, a parent page.
 const foreignKeyViolation = "23503"
 
+// checkViolation is the SQL state of a row the table's checks refuse:
+// here, fields that do not fit one another, which the service refuses
+// first and a concurrent change can still reach.
+const checkViolation = "23514"
+
 // Repository implements page.Repository against PostgreSQL.
 type Repository struct {
 	pool *pgxpool.Pool
@@ -48,6 +53,8 @@ func translate(err error, op string) error {
 		return page.ErrPageNotFound
 	case errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation:
 		return page.ErrPageNotFound
+	case errors.As(err, &pgErr) && pgErr.Code == checkViolation:
+		return errorx.Wrap(err, "pages: "+op, errorx.KindFailedPrecondition)
 	case errorx.KindOf(err) != errorx.KindUnknown:
 		return err
 	}
@@ -58,12 +65,45 @@ func parentText(parent string) pgtype.Text {
 	return pgtype.Text{String: parent, Valid: parent != ""}
 }
 
-func fromRow(r db.Page) (page.Page, error) {
-	creator, err := grn.Parse(r.CreatedBy)
-	if err != nil {
-		return page.Page{}, errorx.Wrap(err, "pages: stored creator", errorx.KindDataLoss)
+func optionalText(s string) pgtype.Text { return pgtype.Text{String: s, Valid: s != ""} }
+
+func optionalGRN(g grn.GRN) pgtype.Text {
+	if g.IsZero() {
+		return pgtype.Text{}
 	}
-	return page.Page{
+	return pgtype.Text{String: g.String(), Valid: true}
+}
+
+func due(s string) (pgtype.Date, error) {
+	if s == "" {
+		return pgtype.Date{}, nil
+	}
+	d, err := time.Parse(page.DateLayout, s)
+	if err != nil {
+		return pgtype.Date{}, page.ErrInvalidDue
+	}
+	return pgtype.Date{Time: d, Valid: true}, nil
+}
+
+func parseStored(s, what string) (grn.GRN, error) {
+	g, err := grn.Parse(s)
+	if err != nil {
+		return grn.GRN{}, errorx.Wrap(err, "pages: stored "+what, errorx.KindDataLoss)
+	}
+	return g, nil
+}
+
+// fromRow restores a page from its row and its attendees' names.
+func fromRow(r db.Page, attendees []string) (page.Page, error) {
+	creator, err := parseStored(r.CreatedBy, "creator")
+	if err != nil {
+		return page.Page{}, err
+	}
+	owner, err := parseStored(r.Owner, "owner")
+	if err != nil {
+		return page.Page{}, err
+	}
+	p := page.Page{
 		ID:        r.ID,
 		Org:       r.Org,
 		Parent:    r.ParentID.String,
@@ -72,7 +112,52 @@ func fromRow(r db.Page) (page.Page, error) {
 		CreatedBy: creator,
 		CreatedAt: r.CreatedAt.Time,
 		UpdatedAt: r.UpdatedAt.Time,
-	}, nil
+		Kind:      page.Kind(r.Kind),
+		Scope:     page.Scope(r.Scope),
+		Team:      r.Team,
+		Owner:     owner,
+		Status:    page.Status(r.Status.String),
+	}
+	for _, a := range attendees {
+		g, err := parseStored(a, "attendee")
+		if err != nil {
+			return page.Page{}, err
+		}
+		p.Attendees = append(p.Attendees, g)
+	}
+	if r.Assignee.Valid {
+		if p.Assignee, err = parseStored(r.Assignee.String, "assignee"); err != nil {
+			return page.Page{}, err
+		}
+	}
+	if r.Due.Valid {
+		p.Due = r.Due.Time.Format(page.DateLayout)
+	}
+	return p, nil
+}
+
+// load restores a page from its row, reading its attendees.
+func load(ctx context.Context, q *db.Queries, r db.Page) (page.Page, error) {
+	attendees, err := q.GetAttendees(ctx, db.GetAttendeesParams{Org: r.Org, ID: r.ID})
+	if err != nil {
+		return page.Page{}, err
+	}
+	return fromRow(r, attendees)
+}
+
+// storeAttendees replaces a page's attendees with p's.
+func storeAttendees(ctx context.Context, q *db.Queries, p page.Page) error {
+	if err := q.DeleteAttendees(ctx, db.DeleteAttendeesParams{Org: p.Org, ID: p.ID}); err != nil {
+		return err
+	}
+	for i, a := range p.Attendees {
+		if err := q.InsertAttendee(ctx, db.InsertAttendeeParams{
+			Org: p.Org, ID: p.ID, Attendee: a.String(), Position: int32(i),
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // inTree runs fn in a transaction holding the organization's tree
@@ -89,13 +174,22 @@ func (r *Repository) inTree(ctx context.Context, org string, fn func(q *db.Queri
 
 // List implements page.Repository.
 func (r *Repository) List(ctx context.Context, org string) ([]page.Page, error) {
-	rows, err := db.New(r.pool).ListPages(ctx, org)
+	q := db.New(r.pool)
+	rows, err := q.ListPages(ctx, org)
 	if err != nil {
 		return nil, translate(err, "list")
 	}
+	named, err := q.ListAttendees(ctx, org)
+	if err != nil {
+		return nil, translate(err, "list")
+	}
+	attendees := map[string][]string{}
+	for _, a := range named {
+		attendees[a.DocumentID] = append(attendees[a.DocumentID], a.Attendee)
+	}
 	out := make([]page.Page, 0, len(rows))
 	for _, row := range rows {
-		p, err := fromRow(row)
+		p, err := fromRow(row, attendees[row.ID])
 		if err != nil {
 			return nil, err
 		}
@@ -106,11 +200,13 @@ func (r *Repository) List(ctx context.Context, org string) ([]page.Page, error) 
 
 // Get implements page.Repository.
 func (r *Repository) Get(ctx context.Context, org, id string) (page.Page, error) {
-	row, err := db.New(r.pool).GetPage(ctx, db.GetPageParams{Org: org, ID: id})
+	q := db.New(r.pool)
+	row, err := q.GetPage(ctx, db.GetPageParams{Org: org, ID: id})
 	if err != nil {
 		return page.Page{}, translate(err, "get")
 	}
-	return fromRow(row)
+	p, err := load(ctx, q, row)
+	return p, translate(err, "get")
 }
 
 // Create implements page.Repository.
@@ -118,6 +214,10 @@ func (r *Repository) Create(ctx context.Context, p page.Page) (page.Page, error)
 	var out page.Page
 	err := r.inTree(ctx, p.Org, func(q *db.Queries) error {
 		n, err := q.CountSiblings(ctx, db.CountSiblingsParams{Org: p.Org, ParentID: parentText(p.Parent)})
+		if err != nil {
+			return err
+		}
+		d, err := due(p.Due)
 		if err != nil {
 			return err
 		}
@@ -129,14 +229,32 @@ func (r *Repository) Create(ctx context.Context, p page.Page) (page.Page, error)
 			Position:  int32(n),
 			CreatedBy: p.CreatedBy.String(),
 			CreatedAt: pgtype.Timestamptz{Time: r.now(), Valid: true},
+			Kind:      string(p.Kind),
+			Scope:     string(p.Scope),
+			Team:      p.Team,
+			Owner:     p.Owner.String(),
+			Assignee:  optionalGRN(p.Assignee),
+			Status:    optionalText(string(p.Status)),
+			Due:       d,
 		})
 		if err != nil {
 			return err
 		}
-		out, err = fromRow(row)
+		if err := storeAttendees(ctx, q, p); err != nil {
+			return err
+		}
+		out, err = fromRow(row, attendeeNames(p.Attendees))
 		return err
 	})
 	return out, translate(err, "create")
+}
+
+func attendeeNames(gs []grn.GRN) []string {
+	out := make([]string, len(gs))
+	for i, g := range gs {
+		out[i] = g.String()
+	}
+	return out
 }
 
 // renumber writes positions 0, 1, 2 ... to ids in order.
@@ -157,6 +275,11 @@ func (r *Repository) Update(ctx context.Context, org, id string, in page.UpdateI
 		if err != nil {
 			return err
 		}
+		current, err := load(ctx, q, row)
+		if err != nil {
+			return err
+		}
+		doc := current.Described(in)
 		title, parent, position := row.Title, row.ParentID.String, int(row.Position)
 		if in.Title != nil {
 			title = *in.Title
@@ -169,6 +292,11 @@ func (r *Repository) Update(ctx context.Context, org, id string, in page.UpdateI
 			if len(above) == 0 {
 				return page.ErrPageNotFound
 			}
+			newParent, err := q.GetPage(ctx, db.GetPageParams{Org: org, ID: *in.Parent})
+			if err != nil {
+				return err
+			}
+			doc = doc.Under(page.Page{Scope: page.Scope(newParent.Scope), Team: newParent.Team})
 			if slices.Contains(above, id) {
 				return page.ErrPageCycle
 			}
@@ -199,14 +327,32 @@ func (r *Repository) Update(ctx context.Context, org, id string, in page.UpdateI
 				return err
 			}
 		}
+		d, err := due(doc.Due)
+		if err != nil {
+			return err
+		}
 		updated, err := q.UpdatePage(ctx, db.UpdatePageParams{
 			Org: org, ID: id, Title: title, ParentID: parentText(parent), Position: int32(position),
 			UpdatedAt: pgtype.Timestamptz{Time: r.now(), Valid: true},
+			Scope:     string(doc.Scope), Team: doc.Team, Owner: doc.Owner.String(),
+			Assignee: optionalGRN(doc.Assignee), Status: optionalText(string(doc.Status)), Due: d,
 		})
 		if err != nil {
 			return err
 		}
-		out, err = fromRow(updated)
+		if in.Attendees != nil {
+			if err := storeAttendees(ctx, q, doc); err != nil {
+				return err
+			}
+		}
+		if in.Scope != nil || in.Team != nil || (in.Parent != nil && *in.Parent != "") {
+			if err := q.SetSubtreeScope(ctx, db.SetSubtreeScopeParams{
+				Org: org, ID: id, Scope: string(doc.Scope), Team: doc.Team,
+			}); err != nil {
+				return err
+			}
+		}
+		out, err = load(ctx, q, updated)
 		return err
 	})
 	return out, translate(err, "update")

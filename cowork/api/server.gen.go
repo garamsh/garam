@@ -74,21 +74,87 @@ func (e ChannelCreateKind) Valid() bool {
 	}
 }
 
+// Defines values for DocumentKind.
+const (
+	DocumentKindConversation DocumentKind = "conversation"
+	DocumentKindMeeting      DocumentKind = "meeting"
+	DocumentKindNote         DocumentKind = "note"
+	DocumentKindTask         DocumentKind = "task"
+)
+
+// Valid indicates whether the value is a known member of the DocumentKind enum.
+func (e DocumentKind) Valid() bool {
+	switch e {
+	case DocumentKindConversation:
+		return true
+	case DocumentKindMeeting:
+		return true
+	case DocumentKindNote:
+		return true
+	case DocumentKindTask:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DocumentScope.
+const (
+	Mine         DocumentScope = "mine"
+	Organisation DocumentScope = "organisation"
+	Team         DocumentScope = "team"
+)
+
+// Valid indicates whether the value is a known member of the DocumentScope enum.
+func (e DocumentScope) Valid() bool {
+	switch e {
+	case Mine:
+		return true
+	case Organisation:
+		return true
+	case Team:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DocumentStatus.
+const (
+	DocumentStatusDoing DocumentStatus = "doing"
+	DocumentStatusDone  DocumentStatus = "done"
+	DocumentStatusTodo  DocumentStatus = "todo"
+)
+
+// Valid indicates whether the value is a known member of the DocumentStatus enum.
+func (e DocumentStatus) Valid() bool {
+	switch e {
+	case DocumentStatusDoing:
+		return true
+	case DocumentStatusDone:
+		return true
+	case DocumentStatusTodo:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TaskStatus.
 const (
-	Doing TaskStatus = "doing"
-	Done  TaskStatus = "done"
-	Todo  TaskStatus = "todo"
+	TaskStatusDoing TaskStatus = "doing"
+	TaskStatusDone  TaskStatus = "done"
+	TaskStatusTodo  TaskStatus = "todo"
 )
 
 // Valid indicates whether the value is a known member of the TaskStatus enum.
 func (e TaskStatus) Valid() bool {
 	switch e {
-	case Doing:
+	case TaskStatusDoing:
 		return true
-	case Done:
+	case TaskStatusDone:
 		return true
-	case Todo:
+	case TaskStatusTodo:
 		return true
 	default:
 		return false
@@ -196,6 +262,18 @@ type ChannelList struct {
 	Channels []Channel `json:"channels"`
 }
 
+// DocumentKind What a document is for (ADR-0215). A kind never changes.
+type DocumentKind string
+
+// DocumentScope Where a document is placed. It places and restricts nobody: the
+// policy service's decision comes first, and a `mine` document's
+// reader list, its owner and attendees, narrows it. A document
+// beneath another takes its parent's scope and team.
+type DocumentScope string
+
+// DocumentStatus Where a task stands. Empty for a document that is not a task.
+type DocumentStatus string
+
 // Error defines model for Error.
 type Error struct {
 	// Kind errorx kind, e.g. `not_found`, `permission_denied`.
@@ -260,32 +338,82 @@ type MessagePost struct {
 	Thread *string `json:"thread,omitempty"`
 }
 
-// Page defines model for Page.
+// Page A page, which is a document (ADR-0215).
 type Page struct {
+	// Assignee A task's assignee, a person's or a bot's GRN; empty for none and for a document that is not a task.
+	Assignee string `json:"assignee"`
+
+	// Attendees The GRNs of who a meeting or conversation is with, in the
+	// order they were named. A `mine` document's reader list is
+	// its owner and these.
+	Attendees []string  `json:"attendees"`
 	CreatedAt time.Time `json:"createdAt"`
 
 	// CreatedBy The GRN of whoever created it.
 	CreatedBy string `json:"createdBy"`
 
+	// Due A task's due date as YYYY-MM-DD, empty for none and for a document that is not a task.
+	Due string `json:"due"`
+
 	// Grn The name the platform's permission checks know the page by.
 	Grn string `json:"grn"`
 	Id  string `json:"id"`
-	Org string `json:"org"`
+
+	// Kind What a document is for (ADR-0215). A kind never changes.
+	Kind DocumentKind `json:"kind"`
+	Org  string       `json:"org"`
+
+	// Owner The GRN of the person or bot the document is its own to.
+	Owner string `json:"owner"`
 
 	// Parent The ID of the page this one sits under, empty at the top of the tree.
 	Parent string `json:"parent"`
 
 	// Position The page's place among its siblings, from zero.
-	Position  int       `json:"position"`
+	Position int `json:"position"`
+
+	// Scope Where a document is placed. It places and restricts nobody: the
+	// policy service's decision comes first, and a `mine` document's
+	// reader list, its owner and attendees, narrows it. A document
+	// beneath another takes its parent's scope and team.
+	Scope DocumentScope `json:"scope"`
+
+	// Status Where a task stands. Empty for a document that is not a task.
+	Status DocumentStatus `json:"status"`
+
+	// Team The team of a `team` scope, empty for any other.
+	Team      string    `json:"team"`
 	Title     string    `json:"title"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // PageCreate defines model for PageCreate.
 type PageCreate struct {
+	// Assignee A task's alone.
+	Assignee  *string   `json:"assignee,omitempty"`
+	Attendees *[]string `json:"attendees,omitempty"`
+
+	// Due A task's alone, as YYYY-MM-DD.
+	Due *string `json:"due,omitempty"`
+
+	// Kind Left out, a note.
+	Kind *DocumentKind `json:"kind,omitempty"`
+
+	// Owner A person's or a bot's GRN. Left out, the caller.
+	Owner *string `json:"owner,omitempty"`
+
 	// Parent The page to create it under. Left out, the top of the tree.
 	Parent *string `json:"parent,omitempty"`
-	Title  string  `json:"title"`
+
+	// Scope Left out, the organisation; under a parent, the parent's, and naming another is refused.
+	Scope *DocumentScope `json:"scope,omitempty"`
+
+	// Status A task's alone; todo where it is left out.
+	Status *DocumentStatus `json:"status,omitempty"`
+
+	// Team Required by the `team` scope, refused by any other.
+	Team  *string `json:"team,omitempty"`
+	Title string  `json:"title"`
 }
 
 // PageList defines model for PageList.
@@ -295,9 +423,26 @@ type PageList struct {
 
 // PageUpdate defines model for PageUpdate.
 type PageUpdate struct {
+	// Assignee A task's alone; empty takes it off.
+	Assignee *string `json:"assignee,omitempty"`
+
+	// Attendees Replaces the list.
+	Attendees *[]string `json:"attendees,omitempty"`
+
+	// Due A task's alone; empty takes it off.
+	Due      *string `json:"due,omitempty"`
+	Owner    *string `json:"owner,omitempty"`
 	Parent   *string `json:"parent,omitempty"`
 	Position *int    `json:"position,omitempty"`
-	Title    *string `json:"title,omitempty"`
+
+	// Scope Only on a document at the top of the tree, and with the
+	// team it belongs to; it is set on every document beneath it.
+	Scope *DocumentScope `json:"scope,omitempty"`
+
+	// Status Where a task stands. Empty for a document that is not a task.
+	Status *DocumentStatus `json:"status,omitempty"`
+	Team   *string         `json:"team,omitempty"`
+	Title  *string         `json:"title,omitempty"`
 }
 
 // Task defines model for Task.

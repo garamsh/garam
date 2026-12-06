@@ -11,8 +11,9 @@ import (
 const maxChecksPerAsk = 50
 
 // List answers the pages the caller may read, of a tree the caller may
-// read. A page it may not read is left out, and so are the pages
-// beneath it, which the tree would otherwise show without their place.
+// read: the platform allows it and the caller is on its reader list. A
+// page it may not read is left out, and so are the pages beneath it,
+// which the tree would otherwise show without their place.
 func (s *service) List(ctx context.Context, caller platform.Caller, org string) ([]Page, error) {
 	if err := platform.Require(ctx, s.platform, caller, org, platform.Check{Action: platform.ActionPageRead}); err != nil {
 		return nil, err
@@ -42,7 +43,7 @@ func (s *service) List(ctx context.Context, caller platform.Caller, org string) 
 	}
 	visible := func(p Page) bool {
 		for {
-			if !readable[p.ID] {
+			if !readable[p.ID] || !listed(byID, p, caller) {
 				return false
 			}
 			if p.Parent == "" {
@@ -68,5 +69,58 @@ func (s *service) Get(ctx context.Context, caller platform.Caller, org, id strin
 	if err := platform.Require(ctx, s.platform, caller, org, platform.OnPage(platform.ActionPageRead, id)); err != nil {
 		return Page{}, err
 	}
-	return s.repo.Get(ctx, org, id)
+	return s.listedDocument(ctx, caller, org, id)
+}
+
+// root answers the top of the tree p sits in. A document beneath
+// another takes its parent's scope, team and reader list, so the list
+// that restricts it is the root's (ADR-0215 §4). A parent the map does
+// not hold ends the walk.
+func root(byID map[string]Page, p Page) Page {
+	for p.Parent != "" {
+		above, ok := byID[p.Parent]
+		if !ok {
+			break
+		}
+		p = above
+	}
+	return p
+}
+
+// listed reports whether the caller is on the reader list of p, which
+// is the root's.
+func listed(byID map[string]Page, p Page, caller platform.Caller) bool {
+	return root(byID, p).onList(caller.GRN)
+}
+
+// listedDocument answers the page the caller is on the reader list of,
+// and ErrNotOnList for one it is not. The platform's decision is the
+// caller's to have asked first: this narrows it and grants nothing.
+func (s *service) listedDocument(ctx context.Context, caller platform.Caller, org, id string) (Page, error) {
+	p, err := s.repo.Get(ctx, org, id)
+	if err != nil {
+		return Page{}, err
+	}
+	if p.Scope != ScopeMine {
+		return p, nil
+	}
+	top := p
+	for top.Parent != "" {
+		if top, err = s.repo.Get(ctx, org, top.Parent); err != nil {
+			return Page{}, err
+		}
+	}
+	if !top.onList(caller.GRN) {
+		return Page{}, ErrNotOnList
+	}
+	return p, nil
+}
+
+// readableDocument is the page named by id read as listedDocument
+// reads it, after asking the platform to read it as well.
+func (s *service) readableDocument(ctx context.Context, caller platform.Caller, org, id string) (Page, error) {
+	if err := platform.Require(ctx, s.platform, caller, org, platform.OnPage(platform.ActionPageRead, id)); err != nil {
+		return Page{}, err
+	}
+	return s.listedDocument(ctx, caller, org, id)
 }

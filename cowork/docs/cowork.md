@@ -44,7 +44,8 @@ either.
   `cowork migrate` applies `migrations/`; `cowork probe <url>` is the
   healthcheck. It carries no client command: those are garam's
   (§The client CLI).
-- **The page tree** (`internal/page`, `api/openapi.yaml`). A page sits
+- **The page tree** (`internal/page`, `api/openapi.yaml`), whose pages
+  are documents (§Documents). A page sits
   under at most one parent and is ordered among its siblings; deleting
   one deletes the pages beneath it and every page's content.
 - **Real-time editing** (`internal/collab`). Each page is a Yjs
@@ -218,20 +219,50 @@ bots.
 
 ## Documents
 
-**Unbuilt (#2238).**
+Built in part (#2238): the page tree below holds them, and what it
+does not yet hold is named at the end.
 
-- **A document is a page, extended**, keeping its identifier, content,
-  links and GRN. It has a kind (`note`, `meeting`, `task`,
+- **A document is a page, extended**, keeping its identifier,
+  content, links and GRN. It has a kind (`note`, `meeting`, `task`,
   `conversation`), a scope (`mine`, `team` with its team,
   `organisation`), an owner and attendees. A task has an assignee, a
   status (`todo`, `doing`, `done`) and a due date, and shows "Needs
   you" while a question on it is open.
+- **What a page made the old way is.** A create that names none of
+  these makes an organisation note owned by the caller, and a page
+  that existed before the fields became one owned by its creator
+  (`migrations/000008_documents.up.sql`). The kind never changes.
+  Fields that do not fit are refused: a team names the team scope and
+  no other does, and only a task has an assignee, a status and a due
+  date (`todo` where a task names none). An owner, attendee or
+  assignee is a person's or a bot's GRN; whether it belongs to the
+  organization is the platform's directory's to say, and cowork asks
+  it nothing here.
 - **Reading** is the policy service's allow under `cowork:page.read`
   or `cowork:page.write`, then, where the document has a reader list,
   a place on it, which only narrows. A `mine` document's list is its
   owner and attendees; a migrated private channel keeps its list.
   `team` restricts nobody: scope places a document and the list
-  restricts it. A document beneath another takes its scope, team and
+  restricts it. A caller the platform allows who is not on the list
+  is refused as permission denied, and the document is left out of the
+  tree it lists, with those beneath it. Get, update, delete, creating
+  beneath it and the sync socket's upgrade are all read that way.
+- **A document beneath another takes its scope, team and list.** It
+  is created with its parent's, and naming another is refused. Its
+  scope and team are not changed on their own, and changing a top
+  document's, or moving a document under a parent, sets them on every
+  document beneath. The list that restricts a document is the top of
+  its tree's.
+- **Where it is read.** `Page` in `api/openapi.yaml` carries the
+  fields, and `PageCreate` and `PageUpdate` set them. The MCP
+  `list_pages`, `read_page`, `create_page` and `update_page` take and
+  answer them (§MCP). The task API and its tools are unchanged and
+  keep their own tables until §Migration moves them.
+- **Not yet built.** The team is a name cowork does not check against
+  a team record (that record is #2238's members and teams), the list
+  of a migrated private channel has nowhere to be kept before the
+  migration, and the channel messages that link a page, the artifacts
+  of a page and the sync socket's re-check ask the platform and not the
   list.
 - Its posts, mentions, work records, search results, links and
   artifacts are read by the same rule.

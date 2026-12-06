@@ -243,7 +243,7 @@ func TestListen_DeliversEveryMessagePosted(t *testing.T) {
 	require.NoError(t, err)
 	defer leave()
 
-	agent := grn.New("acme", "agent", "helper")
+	agent := grn.New("acme", "bot", "helper")
 	bot := grn.New("acme", "bot", "scribe")
 	post(t, s, ada, other.ID, channel.PostInput{Body: "elsewhere"})
 	post(t, s, ada, general.ID, channel.PostInput{Body: "@helper look", Mentions: []grn.GRN{bob.GRN, agent, bot}})

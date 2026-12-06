@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { AskDialog } from "./AskDialog";
+import { message } from "./message";
 import type { Bot } from "./place";
 
 export function RestartDialog({
@@ -20,7 +21,7 @@ export function RestartDialog({
     setWorking(true);
     setFailure(undefined);
     restart().then(close, (error: unknown) => {
-      setFailure(error instanceof Error ? error.message : String(error));
+      setFailure(message(error));
       setWorking(false);
     });
   };

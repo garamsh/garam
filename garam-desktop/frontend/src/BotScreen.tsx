@@ -9,6 +9,7 @@ import { ChevronLeftIcon, EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Dot } from "./Dot";
+import { message } from "./message";
 import { PauseDialog } from "./PauseDialog";
 import type { Bot, Core, FinishedTask } from "./place";
 import { RestartDialog } from "./RestartDialog";
@@ -51,7 +52,7 @@ export function BotScreen({
   const start = () => {
     setFailure(undefined);
     core.start(name).then(changed, (error: unknown) => {
-      setFailure(error instanceof Error ? error.message : String(error));
+      setFailure(message(error));
     });
   };
   return (

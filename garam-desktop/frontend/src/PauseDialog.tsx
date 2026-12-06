@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { AskDialog } from "./AskDialog";
+import { message } from "./message";
 import type { Bot, StopAnswer, StopMode } from "./place";
 import type { Undoable } from "./Toast";
 
@@ -41,7 +42,7 @@ export function PauseDialog({
         });
       },
       (error: unknown) => {
-        setFailure(error instanceof Error ? error.message : String(error));
+        setFailure(message(error));
         setWorking(false);
       },
     );

@@ -180,9 +180,9 @@ func TestDelegatedAuthorityPolicy_TheMemberHalfIsTheServicesDecision(t *testing.
 
 	before := len(rp.asked.questions())
 	status, body := s.mint(t, s.member, "iam:bot.create", s.controller.String(), "req-1")
-	assert.Equal(t, http.StatusCreated, status, "a member's role carries agent.create: %s", body)
+	assert.Equal(t, http.StatusCreated, status, "a member's role carries bot.create: %s", body)
 	status, body = s.mint(t, s.member, "iam:bot.configure", agentGRN, "req-2")
-	assert.Equal(t, http.StatusForbidden, status, "a member's role does not carry agent.configure: %s", body)
+	assert.Equal(t, http.StatusForbidden, status, "a member's role does not carry bot.configure: %s", body)
 	status, body = s.mint(t, s.owner, "iam:bot.configure", agentGRN, "req-2")
 	assert.Equal(t, http.StatusCreated, status, "the owner's does: %s", body)
 
@@ -227,7 +227,7 @@ func TestDelegatedAuthorityPolicy_TheOperatorHalfIsTheServicesDecision(t *testin
 	t.Cleanup(dropGuardrail)
 
 	got := s.prove(t, s.hostedTLS, s.controller, s.controllerShown, "")
-	require.Equal(t, http.StatusOK, got.status, "the hosted operator holds agent.activate: %s", got.body)
+	require.Equal(t, http.StatusOK, got.status, "the hosted operator holds bot.activate: %s", got.body)
 	asked := rp.asked.questions()
 	require.Len(t, asked, 1)
 	assert.Equal(t, policydecision.Question{
@@ -274,7 +274,7 @@ func TestDelegatedAuthorityPolicy_TheOperatorHalfIsTheServicesDecision(t *testin
 	_, err = rp.client.CreatePolicy(ctx, &policyv1.CreatePolicyRequest{
 		Writer: writer, Org: s.acme.String(), Policy: policy, Name: "no-activation",
 		Body: &policyv1.PolicyBody{Body: &policyv1.PolicyBody_Guardrail{
-			Guardrail: `forbid (principal, action == Iam::Action::"agent.activate", resource);`}},
+			Guardrail: `forbid (principal, action == Iam::Action::"bot.activate", resource);`}},
 	})
 	require.NoError(t, err)
 	_, err = rp.client.ActivatePolicy(ctx, &policyv1.ActivatePolicyRequest{Writer: writer, Org: s.acme.String(), Policy: policy})

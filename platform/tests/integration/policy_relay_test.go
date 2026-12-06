@@ -38,8 +38,8 @@ import (
 // nothing.
 
 const (
-	relayGuardrail = `forbid (principal, action == Iam::Action::"agent.activate", resource);`
-	relayPermit    = `permit (principal, action == Iam::Action::"agent.read", resource in Iam::Org::"grn:root/iam/org/acme");`
+	relayGuardrail = `forbid (principal, action == Iam::Action::"bot.activate", resource);`
+	relayPermit    = `permit (principal, action == Iam::Action::"bot.read", resource in Iam::Org::"grn:root/iam/org/acme");`
 )
 
 // relayStack is the browser listener over the real policy service, with

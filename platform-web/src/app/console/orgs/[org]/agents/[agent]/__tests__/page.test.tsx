@@ -518,11 +518,11 @@ describe("stopping a bot on its PC", () => {
     await vi.waitFor(() => expect(revoked).toEqual(["build-07"]));
   });
 
-  it("keeps the item, inactive with the reason, where iam:agent.enroll is denied", async () => {
+  it("keeps the item, inactive with the reason, where iam:bot.enroll is denied", async () => {
     heldByPc("active");
     server.use(
       answerPermissionChecks((action) =>
-        action === "iam:agent.enroll" ? "deny" : "allow",
+        action === "iam:bot.enroll" ? "deny" : "allow",
       ),
     );
     const user = userEvent.setup();

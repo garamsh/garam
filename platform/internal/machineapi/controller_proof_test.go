@@ -146,7 +146,7 @@ func TestIntrospectController_RefusesMalformedInputUnread(t *testing.T) {
 		{"a controller that is not a GRN", "/operators/controller/introspection", v2, accepted, http.StatusBadRequest},
 		{"another organization's controller", "/operators/grn:globex%2Fiam%2Foperator%2Fcontroller/introspection",
 			v2, accepted, http.StatusNotFound},
-		{"an agent named as the controller", "/operators/grn:acme%2Fiam%2Fagent%2Fbot/introspection",
+		{"a bot named as the controller", "/operators/grn:acme%2Fiam%2Fbot%2Fbot/introspection",
 			v2, accepted, http.StatusNotFound},
 	}
 	for _, tt := range tests {

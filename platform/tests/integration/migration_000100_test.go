@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// beforeRename is the version 000098 applies over.
-const beforeRename = 97
+// beforeRename is the version 000100 applies over.
+const beforeRename = 99
 
 // renameSeed is what an organization holds of one agent at
 // beforeRename: the record, its execution and token, a grant naming
@@ -137,15 +137,15 @@ func renamed(t *testing.T, conn *pgx.Conn) []any {
 	return []any{agent, token, execution, operations, outbox}
 }
 
-// TestMigration000098_RenamesEveryAgentNameToItsBotOne applies 000098
+// TestMigration000100_RenamesEveryAgentNameToItsBotOne applies 000100
 // over an organization holding an agent, and a declared bot of the
 // same identifier in another organization, which does not stop it.
 // After it no column of the schema names an agent, the agent and what
 // hangs off it read as the bot, and a second run changes nothing.
 // An `iam/agent` GRN is refused from then on, beside its control.
-func TestMigration000098_RenamesEveryAgentNameToItsBotOne(t *testing.T) {
+func TestMigration000100_RenamesEveryAgentNameToItsBotOne(t *testing.T) {
 	ctx := context.Background()
-	m, conn := renameSchema(t, "migrate_000098_rename")
+	m, conn := renameSchema(t, "migrate_000100_rename")
 	require.NoError(t, declareBotIn(ctx, conn, "other", "a1"),
 		"another organization's bot of the same identifier")
 	require.NotEmpty(t, agentNames(t, conn), "the scan finds the agent names seeded")
@@ -156,7 +156,7 @@ func TestMigration000098_RenamesEveryAgentNameToItsBotOne(t *testing.T) {
 	want := []any{bot, bot, bot, []string{"iam:bot.create", "iam:bot-template.read"}, []string{"Iam::Bot " + bot}}
 	assert.Equal(t, want, renamed(t, conn))
 
-	up, err := os.ReadFile(filepath.Join(migrationsDir(t), "000098_agent_renamed_bot.up.sql"))
+	up, err := os.ReadFile(filepath.Join(migrationsDir(t), "000100_agent_renamed_bot.up.sql"))
 	require.NoError(t, err)
 	tx, err := conn.Begin(ctx)
 	require.NoError(t, err)
@@ -169,17 +169,17 @@ func TestMigration000098_RenamesEveryAgentNameToItsBotOne(t *testing.T) {
 	assert.NoError(t, insertAgent(ctx, conn, "grn:mig/iam/bot/a2"), "the control: its bot GRN is stored")
 }
 
-// TestMigration000098_AnIdentifierHeldTwiceRefusesTheRenameAndAfterIt
+// TestMigration000100_AnIdentifierHeldTwiceRefusesTheRenameAndAfterIt
 // holds both halves of ADR-0203 decision 4. Over an agent and a
 // declared bot of one identifier in one organization the migration
 // fails and the agent is as it was. After the migration, creating
 // either under an identifier the other holds is refused, each beside
 // a control of an identifier nobody holds.
-func TestMigration000098_AnIdentifierHeldTwiceRefusesTheRenameAndAfterIt(t *testing.T) {
+func TestMigration000100_AnIdentifierHeldTwiceRefusesTheRenameAndAfterIt(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("before", func(t *testing.T) {
-		m, conn := renameSchema(t, "migrate_000098_held")
+		m, conn := renameSchema(t, "migrate_000100_held")
 		require.NoError(t, declareBotIn(ctx, conn, "mig", "a1"))
 		require.Error(t, m.Up())
 		var agent string
@@ -188,7 +188,7 @@ func TestMigration000098_AnIdentifierHeldTwiceRefusesTheRenameAndAfterIt(t *test
 	})
 
 	t.Run("after", func(t *testing.T) {
-		m, conn := renameSchema(t, "migrate_000098_after")
+		m, conn := renameSchema(t, "migrate_000100_after")
 		require.NoError(t, m.Up())
 
 		assert.Error(t, declareBotIn(ctx, conn, "mig", "a1"), "a declaration of the agent's identifier")

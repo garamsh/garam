@@ -157,10 +157,12 @@ func TestBotsOfADaemonThatIsNotThereIsUnreachableNotUnsupported(t *testing.T) {
 }
 
 // withoutAvailability drops the condition, which carries the daemon's
-// clock; its own test reads it.
+// clock, and what the place says of the object, whose revision is the
+// daemon's; their own tests read them.
 func withoutAvailability(bots []place.Bot) []place.Bot {
 	for i := range bots {
 		bots[i].Available = nil
+		bots[i].Held = place.Held{}
 	}
 	return bots
 }

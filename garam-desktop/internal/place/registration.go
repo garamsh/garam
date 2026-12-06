@@ -50,7 +50,7 @@ func (c *Client) Register(ctx context.Context, controller, token string) (Regist
 		return Registration{}, errors.New("encode the registration")
 	}
 	path := v1alpha1.Prefix + "/registrations"
-	a, err := sendBody(ctx, http.MethodPost, path, nil, body)
+	a, err := sendBody(ctx, http.MethodPost, path, nil, nil, body)
 	if err != nil {
 		return Registration{}, err
 	}

@@ -52,7 +52,9 @@ nobody.**
      chart. A parent changes nothing about who is called or who reads.
    - Changing a team is `cowork:team.write` and reading one is
      `cowork:team.read`, both on the organization: owners and
-     administrators hold the first, every role the second.
+     administrators alone hold the first for now, every member the
+     second.
+   - A parent organises the Members page and nothing else.
    - Platform groups stay for permissions alone. A team grants no
      permission.
 3. **A document is a page, extended.** A page keeps its identifier,
@@ -72,7 +74,9 @@ nobody.**
    - A `mine` document's list is its owner and attendees. A
      conversation migrated from a private channel keeps that channel's
      list.
-   - `team` places a document under its team and restricts nobody.
+   - Scope places a document and the reader list restricts it:
+     `team` places a document under its team and restricts nobody.
+     The migration never widens a private channel.
    - A document beneath another takes its scope, team and list.
    - Posts, mentions, work records, search, links and artifacts of a
      document are read by the same rule.
@@ -90,6 +94,9 @@ nobody.**
      person's. No other member is called.
    - **A mention grants nothing.** One whose target may not read the
      document is recorded as refused, and nothing is sent.
+   - **A meeting's action item is a mention.** When the mentioned
+     member accepts it, cowork makes a task document linked to the
+     meeting and assigned to that member.
 6. **The inbox is the mentions a member received.** "To me" is the
    rows whose target is the caller, "To my teams" the rows of a team
    the caller leads, and "Done" those marked done. A person's mention
@@ -106,10 +113,11 @@ nobody.**
    | `queued` | recorded, and the message is not yet stored, `pending` or `claimed` |
    | `delivered` | the message is `completed` |
    | `picked up` | the bot's first tool call naming the mention |
-   | `refused` | with its reason: the target may not read, the platform refused the post, the attempts are `exhausted`, the message was swept undelivered, or cowork has no way to reach the bot |
+   | `refused` | with its reason: the target may not read, the platform refused the post, the attempts are `exhausted`, or the message was swept undelivered |
 
-   Cluster bots come first. Until the interface 11 chain lands, a bot
-   on a PC is refused as one there is no way to reach.
+   No bot is a special case. A bot with no mailbox reader, a bot on a
+   PC among them, keeps its receipt at `queued`, and its card shows
+   the bot's availability as the platform reports it.
 8. **The work record belongs to the mention** and shows on its
    document. It is the bot's own report, written through MCP, tool
    names as reported, and cowork checks none of it. Only the mention's
@@ -135,6 +143,10 @@ nobody.**
     - Every existing page becomes an `organisation` note owned by its
       creator.
     - The migration calls nobody: a stored mention makes no row.
+    - **It carries every forbid over.** Each existing forbid on
+      `cowork:channel.*` or `cowork:task.*` gets the matching forbid
+      on `cowork:page.*` for the migrated content, so no forbid stops
+      covering anything.
     - The old tables are written no more, and are kept one release.
       Then the old routes and tools go. Nothing is deleted before.
 
@@ -156,14 +168,17 @@ page links to the console, and cowork builds nothing for them.
   kinds of their own.
 - No task-assignment notice is posted: assigning calls nobody. A call
   is a mention.
-- **An organization's policy that names `cowork:channel.*` or
-  `cowork:task.*` stops covering what was migrated**, which is read
-  under `cowork:page.*`. This can widen what a forbid narrowed, and
-  the migration's pull request is verified on its own as a change to a
-  security boundary.
+- **The migration's pull request is a change to a security boundary**
+  and is verified on its own, with its own review: what was migrated
+  is read under `cowork:page.*`, and the forbids it carries over
+  (decision 10) are what keeps a forbid on `cowork:channel.*` or
+  `cowork:task.*` covering it.
 - A bot's JWT is bound to no key and cowork introspects none, so a
   stolen one, and a withdrawn bot's, is taken until it expires, at
   most an hour.
+- **cowork needs a platform token for delivery.** The
+  machine-listener token is unbuilt, so cowork cannot post. Issuing it
+  is its own task, done before delivery.
 - Later pull requests owe what the code does not give: the platform
   issues cowork a machine-listener token, the deployment names cowork
   in `GARAM_APP_DEPLOYMENTS`, and cowork verifies a bot's JWT.

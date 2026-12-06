@@ -208,8 +208,9 @@ bots.
   groups stay for permissions, and a team grants none.
 - A member may be in several teams or none; one in none is listed
   under "No team" and is mentioned by name.
-- `cowork:team.write`, held by owners and administrators, changes a
-  team; `cowork:team.read`, held by every role, reads it.
+- `cowork:team.write`, held by owners and administrators alone for
+  now, changes a team; `cowork:team.read`, held by every member, reads
+  it. A parent organises the Members page and nothing else.
 - **The Members page** is the organisation chart the parents make. A
   team's page shows its lead and members and one link to the console,
   where permissions, usage limits and A2A are. cowork builds none of
@@ -229,8 +230,9 @@ bots.
   or `cowork:page.write`, then, where the document has a reader list,
   a place on it, which only narrows. A `mine` document's list is its
   owner and attendees; a migrated private channel keeps its list.
-  `team` restricts nobody. A document beneath another takes its scope,
-  team and list.
+  `team` restricts nobody: scope places a document and the list
+  restricts it. A document beneath another takes its scope, team and
+  list.
 - Its posts, mentions, work records, search results, links and
   artifacts are read by the same rule.
 
@@ -247,6 +249,9 @@ bots.
 - **`@team` calls the team's lead alone.**
 - A mention grants nothing: where the target may not read the
   document, the row is refused and nothing is sent.
+- **A meeting's action item is a mention.** When the mentioned member
+  accepts it, cowork makes a task document linked to the meeting and
+  assigned to that member.
 - **The inbox** is the received mentions: "To me", "To my teams" (rows
   of a team the caller leads) and "Done". A person's mention goes
   there alone, with no email and no push.
@@ -277,8 +282,12 @@ the bot's mailbox. Today cowork keeps the mentions and delivers none.
   `claimed`; `delivered` once `completed`; `picked up` at the bot's
   first tool call naming the mention; `refused` with its reason (the
   target may not read, the post refused, the attempts `exhausted`, the
-  message swept undelivered, or no way to reach the bot). A bot on a
-  PC is refused so until the interface 11 chain lands.
+  message swept undelivered). No bot is a special case: one with no
+  mailbox reader, a PC bot among them, stays `queued`, and its card
+  shows the bot's availability as the platform reports it.
+- **A platform token is owed first.** The machine-listener token is
+  unbuilt, so cowork cannot post; issuing it is its own task, done
+  before delivery.
 - **Stopping one organization's cowork** is the deployment revoking
   its installation. The platform then refuses every `cowork:` action
   on that organization, so the workspace stops for everyone in it.
@@ -324,6 +333,12 @@ once (ADR-0215 decision 10).
   document references. A page becomes an `organisation` note owned by
   its creator.
 - No stored mention calls anybody.
+- **Every forbid is carried over.** Each existing forbid on
+  `cowork:channel.*` or `cowork:task.*` gets the matching forbid on
+  `cowork:page.*` for the migrated content, so none stops covering
+  anything. The migration's pull request is a change to a security
+  boundary and is verified on its own, with its own review.
+- A private channel's list is kept, so the migration never widens it.
 - The old tables are written no more and kept one release; then the
   old routes and tools go.
 
@@ -617,8 +632,3 @@ builds from `garam-cli/` for the client commands.
 - **What a bot may do.** cowork's actions admit a bot as principal;
   whether any bot is permitted them without a policy of its
   organization is not verified.
-- **Which bots cannot be reached.** `postMessage` stores a message to
-  a bot that never polls, so what tells cowork a bot has no mailbox
-  reader is not decided.
-- **A task from a meeting.** The mockup makes a task document when the
-  member accepts an action item. No decision covers it.

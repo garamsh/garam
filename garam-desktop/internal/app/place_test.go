@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam-bot/api/daemon/v1alpha1/reference"
 
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
@@ -106,4 +107,45 @@ func TestBots_AnswersWhichSideOfAnUnsupportedReleaseIsBehind(t *testing.T) {
 			assert.Equal(t, daemonOlder, got.DaemonOlder)
 		})
 	}
+}
+
+// serveReference serves garam-bot's reference daemon on a socket the
+// client reaches, as the place's own would be.
+func serveReference(t *testing.T) *reference.Server {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "app-")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	socket := filepath.Join(dir, "api.sock")
+	listener, err := v1alpha1.Listen(socket, -1)
+	require.NoError(t, err)
+	daemon := reference.New(reference.Options{Admitted: []int{os.Getuid()}})
+	server := &http.Server{Handler: daemon.Handler(), ConnContext: v1alpha1.ConnContext}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+	t.Setenv(v1alpha1.SocketEnv, socket)
+	return daemon
+}
+
+func TestBotForms_CreateChangeAndDeleteABotThroughTheService(t *testing.T) {
+	serveReference(t)
+	service := app.NewPlaceService(place.New(nil))
+	form := place.Settings{
+		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
+		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
+	}
+
+	require.NoError(t, service.CreateBot(t.Context(), "mira", form))
+	require.ErrorIs(t, service.CreateBot(t.Context(), "mira", form), place.ErrExists)
+	form.Definition.Role = "Engineer"
+	_, err := service.UpdateBot(t.Context(), "mira", form)
+	require.NoError(t, err)
+	read, err := service.Settings(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, "Engineer", read.Settings.Definition.Role)
+	deleted, err := service.DeleteAfterTask(t.Context(), "mira")
+
+	require.NoError(t, err)
+	assert.True(t, deleted.Deleted)
+	assert.Empty(t, listing(t).Bots)
 }

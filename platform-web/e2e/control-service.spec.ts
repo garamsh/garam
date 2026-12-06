@@ -475,7 +475,7 @@ test.describe("control service, as contract tests against the agreed Operator wi
     const agentGrn = formatGrn(
       signedIn.orgSlug,
       "iam",
-      "agent",
+      "bot",
       signedIn.agentIdentifier,
     );
     const base = `/garam/v1/orgs/${signedIn.orgSlug}`;
@@ -593,12 +593,7 @@ test.describe("control service, as contract tests against the agreed Operator wi
     const execution = received.find((r) =>
       r.url.pathname.endsWith("/execution"),
     )!;
-    await expectBound(
-      execution,
-      signedIn,
-      "iam:bot.execution-read",
-      agentGrn,
-    );
+    await expectBound(execution, signedIn, "iam:bot.execution-read", agentGrn);
 
     reported = true;
     await page.reload();

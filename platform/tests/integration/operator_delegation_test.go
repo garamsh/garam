@@ -116,7 +116,7 @@ func newDelegationFixture(t *testing.T) *delegationFixture {
 		placements: &placements{at: map[grn.GRN]operator.Assignment{}},
 		clock:      &clock{now: time.Now().UTC()},
 		org:        orgRootGRN("acme"), actor: actor, hosted: hosted, controller: controller, other: other,
-		agent: scopedGRN("acme", "agent", "0a1b2c3d4e5f6071"),
+		agent: scopedGRN("acme", "bot", "0a1b2c3d4e5f6071"),
 	}
 	f.placements.move(f.agent, operator.Assignment{Assignee: controller, Epoch: "1"})
 	delegations := operatorpg.New(p)

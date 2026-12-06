@@ -207,7 +207,10 @@ async fn the_rename_leaves_no_agent_name_a_second_run_changes_nothing_and_versio
         assert!(!after.contains(agent), "{agent} left in:\n{after}");
     }
     // The renamed agent keeps the sequence it was written at.
-    assert!(after.contains("Iam::Bot grn:acme/iam/bot/bot 7 "), "{after}");
+    assert!(
+        after.contains("Iam::Bot grn:acme/iam/bot/bot 7 "),
+        "{after}"
+    );
 
     let rename = MIGRATIONS
         .migrations
@@ -248,7 +251,10 @@ async fn a_bot_holding_an_agents_identifier_refuses_the_rename_and_changes_nothi
     let before = dump(&pool).await;
 
     let refused = MIGRATIONS.run(&pool).await.unwrap_err().to_string();
-    assert!(refused.contains("and a bot hold one identifier"), "{refused}");
+    assert!(
+        refused.contains("and a bot hold one identifier"),
+        "{refused}"
+    );
     assert_eq!(dump(&pool).await, before);
 
     // The control: with the bot gone, the same store migrates.

@@ -51,7 +51,7 @@ func TestRecoverAuthority_TargetsAnAgentOfTheOrganization(t *testing.T) {
 
 	_, err = f.mint(operator.OperationAgentRecover, f.controller, "rec-1")
 	assert.Error(t, err, "a controller is not an agent")
-	_, err = f.mint(operator.OperationAgentRecover, scopedGRN("globex", "agent", "0a1b2c3d4e5f6071"), "rec-2")
+	_, err = f.mint(operator.OperationAgentRecover, scopedGRN("globex", "bot", "0a1b2c3d4e5f6071"), "rec-2")
 	assert.Error(t, err, "another organization's agent")
 	_, err = f.mint(operator.OperationAgentRecover, f.agent, "rec-3")
 	assert.NoError(t, err, "control: this organization's agent")

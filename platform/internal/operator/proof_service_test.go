@@ -213,7 +213,7 @@ func TestParseController_AnswersOnlyAnOperatorOfTheCallersOrganization(t *testin
 	for raw, kind := range map[string]errorx.Kind{
 		"not a grn":                     errorx.KindInvalidArgument,
 		"grn:globex/iam/operator/other": errorx.KindNotFound,
-		"grn:acme/iam/bot/bot":        errorx.KindNotFound,
+		"grn:acme/iam/bot/bot":          errorx.KindNotFound,
 	} {
 		_, err := operator.ParseController(hosted, raw)
 		assert.Equal(t, kind, errorx.KindOf(err), raw)

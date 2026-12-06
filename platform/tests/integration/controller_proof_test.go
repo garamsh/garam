@@ -308,7 +308,7 @@ func TestControllerProof_BindsAnAgentToItsCurrentAssignment(t *testing.T) {
 	elsewhere, _ := s.provision(t, s.operatorTLS(t, s.other))
 	got = s.prove(t, s.hostedTLS, s.controller, s.controllerShown, elsewhere)
 	assert.Equal(t, http.StatusForbidden, got.status, "an agent assigned to another controller: %s", got.body)
-	got = s.prove(t, s.hostedTLS, s.controller, s.controllerShown, scopedGRN("acme", "agent", "nobody").String())
+	got = s.prove(t, s.hostedTLS, s.controller, s.controllerShown, scopedGRN("acme", "bot", "nobody").String())
 	assert.Equal(t, http.StatusNotFound, got.status, "an agent the organization does not have: %s", got.body)
 	// globex's agent is real and placed, on globex's controller: what
 	// refuses it is the organization, decided before its placement is

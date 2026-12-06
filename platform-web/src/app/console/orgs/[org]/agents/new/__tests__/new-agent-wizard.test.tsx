@@ -116,10 +116,7 @@ describe("new agent wizard", () => {
   });
 
   it("names the last step for what it shows where the grant cannot read the agent back", async () => {
-    const read = await createWith([
-      "iam:bot.create",
-      "iam:bot-template.read",
-    ]);
+    const read = await createWith(["iam:bot.create", "iam:bot-template.read"]);
 
     expect(currentStep()).toHaveTextContent("Created");
     expect(currentStep()).not.toHaveTextContent("Verify");

@@ -121,6 +121,27 @@ func agentNames(t *testing.T, conn *pgx.Conn) map[string]int {
 	return found
 }
 
+// agentDefinitions lists the constraints and functions of the
+// connection's schema whose definition still names an agent: the
+// `agent` service type as a literal, an `iam:agent` action, the
+// `Iam::Agent` type or an `iam/agent` GRN.
+func agentDefinitions(t *testing.T, conn *pgx.Conn) []string {
+	t.Helper()
+	rows, err := conn.Query(context.Background(), `
+		SELECT c.conrelid::regclass || '.' || c.conname FROM pg_constraint c
+		WHERE c.connamespace = current_schema()::regnamespace
+		  AND pg_get_constraintdef(c.oid) ~ $1
+		UNION ALL
+		SELECT p.proname FROM pg_proc p
+		WHERE p.pronamespace = current_schema()::regnamespace AND p.prokind = 'f'
+		  AND pg_get_functiondef(p.oid) ~ $1
+		ORDER BY 1`, `'agent'|iam:agent|Iam::Agent|/iam/agent/`)
+	require.NoError(t, err)
+	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	return names
+}
+
 // renamed is what the seeded agent reads as after the rename.
 func renamed(t *testing.T, conn *pgx.Conn) []any {
 	t.Helper()
@@ -149,9 +170,11 @@ func TestMigration000100_RenamesEveryAgentNameToItsBotOne(t *testing.T) {
 	require.NoError(t, declareBotIn(ctx, conn, "other", "a1"),
 		"another organization's bot of the same identifier")
 	require.NotEmpty(t, agentNames(t, conn), "the scan finds the agent names seeded")
+	require.NotEmpty(t, agentDefinitions(t, conn), "the scan finds the checks and functions naming an agent")
 
 	require.NoError(t, m.Up())
 	assert.Empty(t, agentNames(t, conn))
+	assert.Empty(t, agentDefinitions(t, conn))
 	bot := "grn:mig/iam/bot/a1"
 	want := []any{bot, bot, bot, []string{"iam:bot.create", "iam:bot-template.read"}, []string{"Iam::Bot " + bot}}
 	assert.Equal(t, want, renamed(t, conn))

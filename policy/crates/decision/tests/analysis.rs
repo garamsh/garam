@@ -199,10 +199,7 @@ async fn the_exception_to_isolation_is_a_send_between_agents_and_nothing_else() 
             ));
         }
     }
-    assert_eq!(
-        beyond,
-        [r#"Iam::Bot Iam::Action::"message.send" Iam::Bot"#]
-    );
+    assert_eq!(beyond, [r#"Iam::Bot Iam::Action::"message.send" Iam::Bot"#]);
 }
 
 /// The control: the same question of the form ADR-0137 rejected is

@@ -123,16 +123,30 @@ without actions can report a dismissal as a click.
   client suite against the suite's scripted daemon, and list Bots from
   garam-bot's reference daemon, which they serve in the test's process.
   It reads, watches, claims, deletes, stops, starts and restarts, posts
-  and reads a registration and lists them. It creates a Bot or a
-  WorkspaceClass and replaces one at the revision it read; nothing in
-  `internal/app/` binds either, so no screen writes an object. It lists
-  WorkspaceClasses, and each Bot and class it answers carries its owner,
-  origin and revision. A Bot also carries its activity, whether a stop
-  after the current task is pending and its `Available` condition. A
-  stop waits for the current task unless the caller asks for now.
-  `internal/app/`'s `PlaceService`
-  binds the list, the stop, the start and the restart. Where the daemon
-  is too old to stop after a task, the bound stop answers that as a
+  and reads a registration and lists them. It creates a Bot or a WorkspaceClass and replaces one at the
+  revision it read. It reads one Bot whole, since a list's Bot carries
+  no spec, and it lists WorkspaceClasses; each Bot
+  and class it answers carries its owner, origin and revision. A Bot
+  also carries its activity, whether a stop after the current task is
+  pending and its `Available` condition. A stop waits for the current
+  task unless the caller asks for now.
+
+  A bot the app makes is the place's own object (owner `cluster`,
+  origin `api`), written from the form's two parts: the definition
+  (role, instructions, harness) and the work environment (internet,
+  files lifetime, size), with the image and runtime shown and not
+  written (IMG-1). A name any Bot of the place holds, the app's or
+  garam's, is refused. The `standard` WorkspaceClass is created when
+  the place holds none, and one it holds, from a file or from the app,
+  is left as it is. A change stops the Bot after its current task,
+  replaces it at the revision it then has (the pending stop moved it),
+  and starts it again; a Bot that was stopped stays so. A delete stops
+  the Bot after its task and deletes it once stopped; a start before
+  then undoes it, and an app that quits first leaves the Bot stopped.
+  Neither touches a Bot read from a file or owned by another.
+  `internal/app/`'s `PlaceService` binds the list, the whole read, the
+  create, the change, the delete, the stop, the start and the restart.
+  Where the daemon is too old to stop after a task, the bound stop answers that as a
   value, which the page reads.
 - **The whole account:** `garam-desktop/internal/account/`, built: the
   client of garam's public API through `lib/platform-sdk-go/`, signed

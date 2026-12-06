@@ -123,10 +123,14 @@ without actions can report a dismissal as a click.
   client suite against the suite's scripted daemon, and list Bots from
   garam-bot's reference daemon, which they serve in the test's process.
   It reads, watches, claims, deletes, stops, starts and restarts, posts
-  and reads a registration and lists them; it writes no object. A Bot it
-  answers carries its activity, whether a stop after the current task is
-  pending and its `Available` condition. A stop waits for the current
-  task unless the caller asks for now. `internal/app/`'s `PlaceService`
+  and reads a registration and lists them. It creates a Bot or a
+  WorkspaceClass and replaces one at the revision it read; nothing in
+  `internal/app/` binds either, so no screen writes an object. It lists
+  WorkspaceClasses, and each Bot and class it answers carries its owner,
+  origin and revision. A Bot also carries its activity, whether a stop
+  after the current task is pending and its `Available` condition. A
+  stop waits for the current task unless the caller asks for now.
+  `internal/app/`'s `PlaceService`
   binds the list, the stop, the start and the restart. Where the daemon
   is too old to stop after a task, the bound stop answers that as a
   value, which the page reads.

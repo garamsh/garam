@@ -68,6 +68,9 @@ offers the sign-in. Signed in, the top bar holds an account menu that
 shows the person's nickname and organizations, which the core reads
 from the public API, and signs out.
 
+A bound call that panics rejects in the page rather than ending the
+app, and the page puts it in its own words; the core logs the panic.
+
 Its tokens and stylesheet are `lib/design/`'s, built by Tailwind's Vite
 plugin, and it follows the desktop's colour scheme.
 

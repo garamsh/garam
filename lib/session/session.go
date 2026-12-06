@@ -78,8 +78,14 @@ type Session struct {
 	SlowDown time.Duration
 }
 
-// New is app's session with endpoint kept in the file at path.
+// New is app's session with endpoint kept in the file at path, calling
+// through h, or http.DefaultClient where h is nil.
 func New(app App, endpoint, path string, h *http.Client) *Session {
+	// A nil *http.Client the API client accepts as a doer would panic
+	// on its first call.
+	if h == nil {
+		h = http.DefaultClient
+	}
 	return &Session{App: app, Endpoint: endpoint, Store: Store{Path: path}, HTTP: h, Now: time.Now, SlowDown: slowDownStep}
 }
 

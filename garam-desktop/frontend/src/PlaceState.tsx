@@ -2,6 +2,7 @@ import { Button } from "@garam/design/ui/button";
 import { type ReactNode, useState } from "react";
 
 import { Disclosure } from "./Disclosure";
+import { message } from "./message";
 import type { Core, DaemonStart } from "./place";
 
 const START = "sudo systemctl start garam-bot-daemon.service";
@@ -29,7 +30,7 @@ export function ServiceDown({ core, detail, retry }: Again & { core: Core }) {
           setStart(answer);
           if (answer.outcome === "started") retry();
         },
-        (error: unknown) => setFailure(String(error)),
+        (error: unknown) => setFailure(message(error)),
       )
       .finally(() => setStarting(false));
   };

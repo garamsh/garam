@@ -55,9 +55,17 @@ func (c *Client) Exchange(ctx context.Context,
 		return identity.Token{}, statusError(response)
 	}
 	var refused struct {
-		Error string `json:"error"`
+		Error  string `json:"error"`
+		Reason string `json:"reason"`
 	}
 	if json.Unmarshal(body, &refused) == nil && refused.Error == "invalid_client" {
+		// garam tells a withdrawn key apart from every other
+		// invalid_client with a reason (interface 4,
+		// `OAuthError.reason`); a refusal that names none may be an
+		// untimely or replayed assertion, which a retry repairs.
+		if refused.Reason == "client_revoked" {
+			return identity.Token{}, identity.ErrClientRevoked
+		}
 		return identity.Token{}, identity.ErrInvalidClient
 	}
 	return identity.Token{}, errorx.Wrap(identity.ErrRefused,

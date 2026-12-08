@@ -92,6 +92,7 @@ type bindings struct {
 	held    bottoken.Binding
 	refuse  []error
 	written []bottoken.Binding
+	deleted []string
 }
 
 func (b *bindings) Binding(context.Context,
@@ -109,6 +110,11 @@ func (b *bindings) PutBinding(_ context.Context, _ string,
 		b.held.Revision += "x"
 		return err
 	}
+	return nil
+}
+
+func (b *bindings) DeleteBinding(_ context.Context, name string) error {
+	b.deleted = append(b.deleted, name)
 	return nil
 }
 

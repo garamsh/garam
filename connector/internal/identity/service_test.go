@@ -42,6 +42,12 @@ const (
 	down
 	// badGrant answers an exchange 400 invalid_grant.
 	badGrant
+	// invalidClient answers an exchange 400 invalid_client with no
+	// reason, as an untimely or replayed assertion earns.
+	invalidClient
+	// revoked answers an exchange 400 invalid_client with the reason
+	// garam gives a record whose key it withdrew.
+	revoked
 )
 
 // harness is a connector identity over interface 4's reference server,
@@ -101,6 +107,14 @@ func newHarness(t *testing.T) *harness {
 			case badGrant:
 				w.WriteHeader(http.StatusBadRequest)
 				_, err := w.Write([]byte(`{"error":"invalid_grant"}`))
+				assert.NoError(t, err)
+			case invalidClient:
+				w.WriteHeader(http.StatusBadRequest)
+				_, err := w.Write([]byte(`{"error":"invalid_client"}`))
+				assert.NoError(t, err)
+			case revoked:
+				w.WriteHeader(http.StatusBadRequest)
+				_, err := w.Write([]byte(`{"error":"invalid_client","reason":"client_revoked"}`))
 				assert.NoError(t, err)
 			default:
 				served.ServeHTTP(w, r)
@@ -213,6 +227,36 @@ func TestRegister_BindsTheRecordAndKeepsItAcrossARestart(t *testing.T) {
 	token, err := h.start().Token(ctx)
 	require.NoError(t, err)
 	assert.NotEmpty(t, token)
+}
+
+// TestToken_ClearsTheRecordOnlyOnGaramsRevokedReason holds the signal
+// garam's token endpoint tells apart (garam#2227): an invalid_client
+// with no reason may be an untimely or replayed assertion, which a
+// retry repairs, while one garam marks `client_revoked` is a record
+// whose key it withdrew, which the connector must forget.
+func TestToken_ClearsTheRecordOnlyOnGaramsRevokedReason(t *testing.T) {
+	for name, tc := range map[string]struct {
+		fault fault
+		want  error
+		kept  bool
+	}{
+		"an untimely or replayed assertion": {fault: invalidClient, want: identity.ErrInvalidClient, kept: true},
+		"a key garam withdrew":              {fault: revoked, want: identity.ErrClientRevoked},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			service := h.start()
+			_, err := service.Register(context.Background(), h.mint())
+			require.NoError(t, err)
+
+			h.fail("/oauth/token", tc.fault)
+			_, err = service.Token(context.Background())
+
+			require.ErrorIs(t, err, tc.want)
+			_, _, registered := service.Registration()
+			assert.Equal(t, tc.kept, registered)
+		})
+	}
 }
 
 func TestRegister_WaitsOutA429AndSendsTheSameToken(t *testing.T) {

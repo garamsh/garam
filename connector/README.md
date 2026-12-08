@@ -88,5 +88,12 @@ package manager keeps a config file, and the connector's key and
 record. To forget this computer's identity as well:
 
 - `sudo rm -r /var/lib/garam-connector`
+- Drop the daemon's `garam` binding, so the desktop app stops showing
+  this computer as connected, from an account the daemon admits
+  (`garam-bot-users`):
+  `curl --unix-socket /run/garam-bot-daemon/api.sock -X DELETE http://localhost/daemon/v1alpha1/bindings/garam`
+  The daemon refuses it while an object of the connector's is still
+  there (BIND-4), so remove those first, as
+  `docs/architecture/clusters.md` says.
 - `sudo userdel garam-connector`
 - `sudo systemctl restart garam-bot-daemon`

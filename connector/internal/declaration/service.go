@@ -102,6 +102,13 @@ type service struct {
 	// written holds the Stamp the place answered to each Bot this
 	// Service wrote. Only Step touches it.
 	written map[target]string
+	// ensured is set once the binding was kept for the registration
+	// held now, so an idle place does not read it on every pass.
+	ensured bool
+	// dropped is set once the binding and this connector's objects were
+	// removed for a registration that is gone, so an unregistered
+	// connector does not remove them on every pass.
+	dropped bool
 }
 
 // NewService returns a Service over cfg. Step and Run are not safe for
@@ -156,21 +163,33 @@ func (s *service) Run(ctx context.Context) error {
 func (s *service) Step(ctx context.Context) error {
 	record, registration, ok := s.cfg.Identity.Registration()
 	if !ok {
-		return identity.ErrNotRegistered
+		return s.dropOnce(ctx)
 	}
+	s.dropped = false
 	switch {
 	case s.view == nil || s.view.record != record.GRN:
 		s.reset(record.GRN, registration)
+		s.ensured = false
 	case s.view.registration != registration:
 		// The same record again: only the full set is read again.
 		s.view.registration = registration
 		s.view.cursor, s.view.full = "", nil
+		s.ensured = false
 	}
 	v := s.view
 	page, err := s.poll(ctx, v)
 	// An answer read for a replaced registration is dropped.
 	if _, now, _ := s.cfg.Identity.Registration(); now != registration {
 		return nil
+	}
+	// A record whose key garam withdrew takes this connector's binding
+	// and objects with it, so the desktop app offers Connect again.
+	if errors.Is(err, identity.ErrClientRevoked) {
+		dropErr := s.drop(ctx, record.GRN)
+		if dropErr == nil {
+			s.dropped = true
+		}
+		return errors.Join(err, dropErr)
 	}
 	if errors.Is(err, ErrCursorExpired) {
 		s.cfg.Log.Info("the cursor expired; reading the full set")
@@ -192,6 +211,53 @@ func (s *service) Step(ctx context.Context) error {
 		return nil
 	}
 	return s.reconcile(ctx, v)
+}
+
+// dropOnce removes this connector's binding and objects once per time
+// the identity is not registered, so a place whose record garam no
+// longer holds stops answering the desktop app as connected. A
+// connector that never registered removes a stale binding left by one
+// before it.
+func (s *service) dropOnce(ctx context.Context) error {
+	if s.dropped {
+		return identity.ErrNotRegistered
+	}
+	if err := s.drop(ctx, s.record); err != nil {
+		return errors.Join(identity.ErrNotRegistered, err)
+	}
+	s.dropped = true
+	return identity.ErrNotRegistered
+}
+
+// drop deletes the objects record wrote, then the daemon's `garam`
+// binding: BIND-4 refuses the binding while an object still names it.
+// Another record's objects are left (DECL-14), as are the daemon's own
+// files, which no write of this connector's removes.
+func (s *service) drop(ctx context.Context, record string) error {
+	if s.cfg.Binder == nil {
+		return nil
+	}
+	listed, err := s.cfg.Place.Objects(ctx)
+	if err != nil {
+		return errorx.Wrap(err, "list the place's objects")
+	}
+	var errs []error
+	for _, object := range listed {
+		if object.Owner != string(declared.OwnerGaram) || object.FromFile {
+			continue
+		}
+		if object.Marker == nil || object.Marker.Record != record {
+			continue
+		}
+		if err := s.cfg.Place.Delete(ctx, string(declared.OwnerGaram),
+			object.Kind, object.Name, object.Revision); err != nil {
+			errs = append(errs, errorx.Wrap(err, "delete an object"))
+		}
+	}
+	if err := s.cfg.Binder.Delete(ctx); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
 }
 
 // reset forgets what was received. Another record's objects stay in
@@ -297,10 +363,16 @@ func (s *service) reconcile(ctx context.Context, v *view) error {
 	if !waiting {
 		clear(v.deleted)
 	}
-	if len(v.live) > 0 && s.cfg.Binder != nil {
+	// The binding is kept once the connector is registered, before
+	// any object is written and whether or not one is declared: the
+	// app reads it to know this PC is connected, and the daemon keeps
+	// it across a restart (DMN-4). One keep is enough until the
+	// registration changes.
+	if s.cfg.Binder != nil && !s.ensured {
 		if err := s.cfg.Binder.Ensure(ctx); err != nil {
 			return errorx.Wrap(err, "keep the garam binding")
 		}
+		s.ensured = true
 	}
 	outcomes := Outcomes{Record: v.record, ByID: map[string]Outcome{}}
 	previous, before := s.Outcomes(), s.appliedBots()

@@ -179,10 +179,13 @@ func listen(t *testing.T, handler http.Handler) {
 	t.Setenv(v1alpha1.SocketEnv, socket)
 }
 
-// daemon serves the reference daemon, telling the time by now.
-func daemon(t *testing.T, now func() time.Time) {
+// daemon serves the reference daemon, telling the time by now, and
+// returns it so a test can restart it.
+func daemon(t *testing.T, now func() time.Time) *reference.Server {
 	t.Helper()
-	listen(t, reference.New(reference.Options{Admitted: []int{os.Getuid()}, Now: now}).Handler())
+	server := reference.New(reference.Options{Admitted: []int{os.Getuid()}, Now: now})
+	listen(t, server.Handler())
+	return server
 }
 
 // report is the connector reporting the registration id (REG-5).
@@ -201,6 +204,45 @@ func report(t *testing.T, id string, r v1alpha1.Report) {
 	require.NoError(t, err)
 	_ = resp.Body.Close()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
+}
+
+// bind puts the daemon's `garam` binding, as the connector keeps it
+// once it is registered.
+func bind(t *testing.T) {
+	t.Helper()
+	body, err := json.Marshal(map[string]string{"name": "garam",
+		"botTokenUrl": "https://127.0.0.1:8445/token", "trust": "pem"})
+	require.NoError(t, err)
+	request, err := http.NewRequest(http.MethodPut,
+		"http://daemon"+v1alpha1.Prefix+"/bindings/garam", bytes.NewReader(body))
+	require.NoError(t, err)
+	request.Header.Set("Content-Type", "application/json")
+	call(t, request)
+}
+
+// unbind removes the daemon's `garam` binding, as the connector does
+// once garam withdraws its record's key.
+func unbind(t *testing.T) {
+	t.Helper()
+	request, err := http.NewRequest(http.MethodDelete,
+		"http://daemon"+v1alpha1.Prefix+"/bindings/garam", nil)
+	require.NoError(t, err)
+	call(t, request)
+}
+
+// call makes request of the daemon's socket and checks it answered.
+func call(t *testing.T, request *http.Request) {
+	t.Helper()
+	socket := os.Getenv(v1alpha1.SocketEnv)
+	client := &http.Client{Transport: &http.Transport{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+		},
+	}}
+	resp, err := client.Do(request)
+	require.NoError(t, err)
+	_ = resp.Body.Close()
+	require.Less(t, resp.StatusCode, 300)
 }
 
 func connector(t *testing.T, f *api) *registration.Connector {
@@ -289,8 +331,8 @@ func TestProgressOfARegistrationTheDaemonDroppedSaysSo(t *testing.T) {
 	assert.ErrorIs(t, err, place.ErrNoRegistration)
 }
 
-func TestConnectedHoldsOnlyWhileTheDaemonKeepsTheRegistration(t *testing.T) {
-	daemon(t, nil)
+func TestConnectedFollowsTheDaemonsGaramBindingAcrossARestart(t *testing.T) {
+	server := daemon(t, nil)
 	c := connector(t, &api{orgs: []string{"acme"}, role: "owner"})
 	connected := func() bool {
 		t.Helper()
@@ -298,19 +340,22 @@ func TestConnectedHoldsOnlyWhileTheDaemonKeepsTheRegistration(t *testing.T) {
 		require.NoError(t, err)
 		return got
 	}
-	assert.False(t, connected(), "nothing posted")
+	assert.False(t, connected(), "nothing is bound")
 
-	got, err := c.Connect(t.Context(), "acme", "desk")
-	require.NoError(t, err)
-	assert.False(t, connected(), "pending")
-	_, err = place.New(nil).Claim(t.Context(), got.Registration.ID)
-	require.NoError(t, err)
-	report(t, got.Registration.ID, v1alpha1.Report{State: v1alpha1.RegistrationRegistered, Message: "registered"})
+	// The connector keeps the binding once it is registered, whether or
+	// not a Bot is declared.
+	bind(t)
 	assert.True(t, connected())
 
-	// A restarted daemon holds no registration.
-	daemon(t, nil)
-	assert.False(t, connected())
+	// A restarted daemon drops its registrations and keeps its
+	// bindings (DMN-4), so the PC is still connected.
+	server.Restart()
+	assert.True(t, connected())
+
+	// The connector drops the binding once garam withdraws its
+	// record's key, so the app offers Connect again.
+	unbind(t)
+	assert.False(t, connected(), "a binding the daemon no longer holds")
 }
 
 func TestOrgs(t *testing.T) {

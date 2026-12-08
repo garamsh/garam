@@ -231,13 +231,14 @@ dashboard's empty state opens for a signed-in person.
 
 ## Packaging
 
-A `.deb`, an `.rpm` and an AppImage for x86-64, built by
-`make -C garam-desktop package` from one `production` build of the
-core. CI runs it on a pull request that selects the app, installs the
-`.deb` on the runner and the `.rpm` in a Fedora container, and uploads
-nothing. The files are not signed. They carry the name
-`garam-desktop`, the license `LicenseRef-Proprietary`, since the
-repository holds no license, and the site's icon.
+A `.deb`, an `.rpm`, an Arch package and an AppImage for x86-64,
+built by `make -C garam-desktop package` from one `production` build
+of the core. CI runs it on a pull request that selects the app,
+installs the `.deb` on the runner, the `.rpm` in a Fedora container and
+the Arch package in an Arch container, and uploads nothing. The files
+are not signed. They carry the name `garam-desktop`, the license
+`LicenseRef-Proprietary`, since the repository holds no license, and
+the site's icon.
 
 **Distribution waits for the owner's decision.** Nothing is publicly
 distributed until the owner says so (2026-11-29,
@@ -246,12 +247,14 @@ and this repository is public. So no workflow attaches a package to a
 release or keeps one as an artifact, and ADR-0202 §8's publication on a
 `v*` tag is not built.
 
-- The `.deb` and `.rpm` depend on GTK 4, WebKitGTK 6.0 and libsoup 3.
+- The `.deb`, the `.rpm` and the Arch package depend on GTK 4,
+  WebKitGTK 6.0 and libsoup 3.
 - They recommend the daemon's package, `garam-bot-daemon`, and
   garam's connector's, `garam-connector`, and depend on neither, so the
   app installs alone
   ([ADR-0212](./adr/0212-the-desktop-packages-recommend-the-daemons-and-the-connectors-packages-and-do-not-depend-on-them.md)).
-  The connector's package is `connector/README.md`'s.
+  Arch has no recommends, so the two are optdepends there. The
+  connector's package is `connector/README.md`'s.
 - Updates come from the package source or the AppImage's update
   information, which names the repository's latest release and its
   `.zsync` file; a pre-release is not the latest. Flatpak, Snap and
@@ -279,12 +282,12 @@ account's places and bots are is the platform's.
   connector.** The page's tests put stubs in the core's place.
 - **When a person paused a Bot,** which the daemon does not answer; the
   page shows when its `Available` condition last changed.
-- **Where the `.deb` and `.rpm` repository is hosted,** so how an
-  installed app is updated.
+- **Where the `.deb`, the `.rpm` and the Arch package are hosted,** so
+  how an installed app is updated.
 - **That an installed app or the AppImage starts.** CI installs the
-  `.deb` and the `.rpm` and reads the AppImage without running any; the
-  `.rpm`'s dependency names are Fedora's, and no other RPM distribution
-  is tried.
+  `.deb`, the `.rpm` and the Arch package and reads the AppImage without
+  running any; the `.rpm`'s dependency names are Fedora's, the Arch
+  package's are Arch's, and no other RPM distribution is tried.
 - **How the app reads a server's release,** which no endpoint answers.
 - **That Wails v3 builds on the distributions' WebKitGTK.** It built in
   an `ubuntu:24.04` container against GTK 4 and against GTK 3 (build tag

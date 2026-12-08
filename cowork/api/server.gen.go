@@ -367,7 +367,7 @@ type Page struct {
 	Grn string `json:"grn"`
 
 	// Id Example: k3v7q2m9x4ab
-	Id  string `json:"id"`
+	Id string `json:"id"`
 
 	// Kind What a document is for (ADR-0215). A kind never changes.
 	Kind DocumentKind `json:"kind"`

@@ -9,14 +9,13 @@ require (
 	github.com/aws/smithy-go v1.28.7
 	github.com/coder/websocket v1.8.14
 	github.com/dop251/goja v0.0.0-20261027145915-d535508610d2
-	github.com/garamsh/garam/lib/cowork-sdk-go v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/errorx v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/grn v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/policy-sdk-go v0.0.0-00010101000000-000000000000
 	github.com/golang-migrate/migrate/v4 v4.20.1
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
-	github.com/oapi-codegen/runtime v1.9.1
+	github.com/oapi-codegen/runtime v1.8.0
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
 	google.golang.org/grpc v1.85.0
@@ -64,7 +63,6 @@ require (
 )
 
 replace (
-	github.com/garamsh/garam/lib/cowork-sdk-go => ../lib/cowork-sdk-go
 	github.com/garamsh/garam/lib/errorx => ../lib/errorx
 	github.com/garamsh/garam/lib/grn => ../lib/grn
 	github.com/garamsh/garam/lib/policy-sdk-go => ../lib/policy-sdk-go

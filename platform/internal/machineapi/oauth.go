@@ -344,7 +344,7 @@ func writeOAuthError(w http.ResponseWriter, err error) {
 		recorder.RecordCause(err)
 	}
 	// A refusal that carries a reason names it: the code alone would
-	// make a record garam no longer holds read as any other failed
+	// make a record whose key garam withdrew read as any other failed
 	// authentication (OAuthError.reason).
 	if carried, ok := errorx.ReasonOf(err); ok {
 		body.Reason = &carried.Code

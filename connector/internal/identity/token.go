@@ -84,8 +84,8 @@ func (t *tokens) invalidate(token string) {
 }
 
 // Token answers the access token to present now. A garam that tells the
-// record gone or its key withdrawn (client_revoked) clears the record
-// held, so the connector stops acting as one garam no longer knows; an
+// record's key withdrawn (client_revoked) clears the record held, so
+// the connector stops acting as one garam no longer knows; an
 // invalid_client that names nothing more is left alone, since garam
 // answers it to an untimely or replayed assertion too.
 func (s *service) Token(ctx context.Context) (string, error) {
@@ -100,7 +100,7 @@ func (s *service) Token(ctx context.Context) (string, error) {
 	return token, err
 }
 
-// forget clears the record garam no longer holds, so the connector
+// forget clears the record whose key garam withdrew, so the connector
 // stops acting as one garam does not know. The daemon's binding is the
 // declaration service's to drop.
 func (s *service) forget(ctx context.Context) {

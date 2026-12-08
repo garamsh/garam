@@ -206,7 +206,7 @@ dashboard's empty state opens for a signed-in person.
   Bot is declared, and the daemon keeps it across a restart (DMN-4), so
   the app reads this PC as connected after the app or the daemon
   restarts. The connector drops the binding, with the objects it wrote,
-  once garam no longer holds its record, so the app offers Connect
+  once garam withdraws its record's key, so the app offers Connect
   again; a binding the daemon's own configuration defines (BIND-3)
   answers as one the connector holds.
 - Its tests run garam-bot's reference daemon in the test's process,
@@ -283,6 +283,11 @@ account's places and bots are is the platform's.
   binding.** The package's removal reaches no daemon, so
   `connector/README.md` §Uninstall says how to drop it by hand; a
   binding left behind makes the app read the PC as connected.
+- **That deleting an instance stops the app reading this PC as
+  connected.** garam answers a record it holds no trace of as any other
+  `invalid_client`, so the connector keeps its registration and the
+  daemon its `garam` binding; only a key garam withdrew is the signal it
+  acts on.
 - **That signing in and connecting work against a running garam and its
   connector.** The page's tests put stubs in the core's place.
 - **When a person paused a Bot,** which the daemon does not answer; the

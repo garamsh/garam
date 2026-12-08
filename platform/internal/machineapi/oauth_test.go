@@ -193,7 +193,7 @@ func TestExchangeClientAssertion_TranslatesTheDomainsRefusals(t *testing.T) {
 		reason string
 	}{
 		{"an assertion that authenticates nothing", operator.ErrClientInvalid, http.StatusBadRequest, "invalid_client", ""},
-		{"a record garam no longer holds", app.ErrClientRevoked, http.StatusBadRequest, "invalid_client", app.ReasonClientRevoked},
+		{"a key garam withdrew on a record it holds", app.ErrClientRevoked, http.StatusBadRequest, "invalid_client", app.ReasonClientRevoked},
 		{"an audience outside the organization", operator.ErrAudienceInvalid, http.StatusBadRequest, "invalid_request", ""},
 		{"the profile unconfigured", operator.ErrAssertionProfileUnavailable, http.StatusServiceUnavailable, "temporarily_unavailable", ""},
 		{"a store that cannot be read", errorx.New(errorx.KindUnavailable, "postgres down"), http.StatusServiceUnavailable, "temporarily_unavailable", ""},

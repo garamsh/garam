@@ -182,8 +182,8 @@ func (s *service) Step(ctx context.Context) error {
 	if _, now, _ := s.cfg.Identity.Registration(); now != registration {
 		return nil
 	}
-	// A record garam no longer holds takes this connector's binding and
-	// objects with it, so the desktop app offers Connect again.
+	// A record whose key garam withdrew takes this connector's binding
+	// and objects with it, so the desktop app offers Connect again.
 	if errors.Is(err, identity.ErrClientRevoked) {
 		dropErr := s.drop(ctx, record.GRN)
 		if dropErr == nil {

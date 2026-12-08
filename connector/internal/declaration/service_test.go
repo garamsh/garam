@@ -58,8 +58,8 @@ type harness struct {
 	// faults are the statuses the next declarations reads answer.
 	faults []int
 	reads  int
-	// revoked is set to answer the exchange as garam does a record it
-	// no longer holds: invalid_client marked `client_revoked`.
+	// revoked is set to answer the exchange as garam does a record
+	// whose key it withdrew: invalid_client marked `client_revoked`.
 	revoked bool
 }
 
@@ -116,8 +116,8 @@ func newHarness(t *testing.T) *harness {
 	return h
 }
 
-// revoke makes the exchange answer as garam does a record it no longer
-// holds: invalid_client marked `client_revoked`.
+// revoke makes the exchange answer as garam does a record whose key it
+// withdrew: invalid_client marked `client_revoked`.
 func (h *harness) revoke() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -125,8 +125,8 @@ func (h *harness) revoke() {
 }
 
 // serveRevoked answers the exchange through served, marking an
-// invalid_client with the reason garam gives a record it no longer
-// holds, which the reference server does not carry.
+// invalid_client with the reason garam gives a record whose key it
+// withdrew, which the reference server does not carry.
 func serveRevoked(w http.ResponseWriter, r *http.Request, served http.Handler) {
 	recorder := httptest.NewRecorder()
 	served.ServeHTTP(recorder, r)
@@ -295,10 +295,10 @@ func TestStep_KeepsTheBindingWhereNoBotIsDeclared(t *testing.T) {
 	assert.Equal(t, string(h.root), held.Trust)
 }
 
-// A record garam no longer holds takes the daemon's `garam` binding and
-// this connector's objects with it, so the desktop app offers Connect
-// again (garam#2227).
-func TestStep_DropsTheBindingWhereTheRecordIsGone(t *testing.T) {
+// A record whose key garam withdrew takes the daemon's `garam` binding
+// and this connector's objects with it, so the desktop app offers
+// Connect again (garam#2227).
+func TestStep_DropsTheBindingWhereTheKeyIsWithdrawn(t *testing.T) {
 	h := newHarness(t)
 	wait := time.Duration(0)
 	bindings := bottokendaemonapi.New(h.socket)
@@ -315,8 +315,9 @@ func TestStep_DropsTheBindingWhereTheRecordIsGone(t *testing.T) {
 	require.True(t, held, "the binding is kept while the record is live")
 	require.Contains(t, h.objects(), "a")
 
-	// garam forgets the record: its key no longer authenticates, and
-	// the exchange is refused as a record garam no longer holds.
+	// garam withdraws the record's key: it no longer authenticates,
+	// and the exchange is refused as a record whose key garam
+	// withdrew.
 	h.fix("revoke-keys", reference.FixtureRequest{Cluster: reference.GRN(grn)})
 	h.revoke()
 
@@ -354,7 +355,7 @@ func TestStep_DropsOnlyTheRevokedRecordsObjects(t *testing.T) {
 	require.Contains(t, h.objects(), "older")
 	require.Contains(t, h.objects(), "newer")
 
-	// garam forgets the second record: only its object goes.
+	// garam withdraws the second record's key: only its object goes.
 	h.fix("revoke-keys", reference.FixtureRequest{Cluster: reference.GRN(second)})
 	h.revoke()
 	require.ErrorIs(t, s.Step(context.Background()), identity.ErrClientRevoked)

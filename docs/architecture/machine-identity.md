@@ -142,8 +142,8 @@ for the exchange's wire and refusals, and §machineBearer for the alias.
   `platform/internal/operator` `ParseClientAssertion` and
   `ClientAssertion.Verify`; the key is looked up by `kid` within the
   `client_id`'s registration alone. Every authentication failure is one
-  `invalid_client`, apart from an instance's record garam no longer
-  holds or whose key it withdrew, which is told apart with `reason`
+  `invalid_client`, apart from an instance's key garam withdrew on a
+  record it still holds, which is told apart with `reason`
   `client_revoked` (`machine.yaml` `OAuthError.reason`).
 - **One assertion yields one token on every replica and across
   restarts.** `platform/migrations/000043`'s `operator_assertions`

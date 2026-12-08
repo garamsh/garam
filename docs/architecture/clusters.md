@@ -151,11 +151,11 @@ instance, first met here.
   in its state directory, exchanges tokens and rotates the key every
   30 days. A new registration replaces the identity held once garam
   answers it; a failed one leaves it. An exchange garam refuses as a
-  record it no longer holds or whose key it withdrew (`invalid_client`
-  with `reason` `client_revoked`, `machine.yaml`) clears the identity,
-  and the declaration service drops the daemon's binding and that
-  record's objects with it, so the desktop app offers Connect again. It
-  stores which registration it
+  record whose key it withdrew (`invalid_client` with `reason`
+  `client_revoked`, `machine.yaml`) clears the identity, and the
+  declaration service drops the daemon's binding and that record's
+  objects with it, so the desktop app offers Connect again. It stores
+  which registration it
   claimed and how that ended, so after a restart it reports that one
   alone. It refuses a state directory that group or others can enter.
   It reports the place over interface 4 on a change and at least every
@@ -181,8 +181,8 @@ instance, first met here.
   Once it is registered it keeps the daemon's `garam` controller
   binding, before it writes any object and whether or not a Bot is
   declared, without which the daemon admits none of them; a record
-  garam no longer holds takes the binding and the objects the connector
-  wrote with it, so the desktop app offers Connect again.
+  whose key garam withdrew takes the binding and the objects the
+  connector wrote with it, so the desktop app offers Connect again.
 - **A new registration as the same record reads the full set again. As
   another record, the connector forgets the old one's declarations and
   leaves its objects in the daemon**, logging one warning for each

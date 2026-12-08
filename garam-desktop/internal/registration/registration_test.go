@@ -221,7 +221,7 @@ func bind(t *testing.T) {
 }
 
 // unbind removes the daemon's `garam` binding, as the connector does
-// once garam no longer holds its record.
+// once garam withdraws its record's key.
 func unbind(t *testing.T) {
 	t.Helper()
 	request, err := http.NewRequest(http.MethodDelete,
@@ -352,8 +352,8 @@ func TestConnectedFollowsTheDaemonsGaramBindingAcrossARestart(t *testing.T) {
 	server.Restart()
 	assert.True(t, connected())
 
-	// The connector drops the binding once garam no longer holds its
-	// record, so the app offers Connect again.
+	// The connector drops the binding once garam withdraws its
+	// record's key, so the app offers Connect again.
 	unbind(t)
 	assert.False(t, connected(), "a binding the daemon no longer holds")
 }

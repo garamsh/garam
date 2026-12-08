@@ -46,7 +46,7 @@ const (
 	// reason, as an untimely or replayed assertion earns.
 	invalidClient
 	// revoked answers an exchange 400 invalid_client with the reason
-	// garam gives a record it no longer holds.
+	// garam gives a record whose key it withdrew.
 	revoked
 )
 
@@ -232,8 +232,8 @@ func TestRegister_BindsTheRecordAndKeepsItAcrossARestart(t *testing.T) {
 // TestToken_ClearsTheRecordOnlyOnGaramsRevokedReason holds the signal
 // garam's token endpoint tells apart (garam#2227): an invalid_client
 // with no reason may be an untimely or replayed assertion, which a
-// retry repairs, while one garam marks `client_revoked` is a record it
-// no longer holds, which the connector must forget.
+// retry repairs, while one garam marks `client_revoked` is a record
+// whose key it withdrew, which the connector must forget.
 func TestToken_ClearsTheRecordOnlyOnGaramsRevokedReason(t *testing.T) {
 	for name, tc := range map[string]struct {
 		fault fault
@@ -241,7 +241,7 @@ func TestToken_ClearsTheRecordOnlyOnGaramsRevokedReason(t *testing.T) {
 		kept  bool
 	}{
 		"an untimely or replayed assertion": {fault: invalidClient, want: identity.ErrInvalidClient, kept: true},
-		"a record garam no longer holds":    {fault: revoked, want: identity.ErrClientRevoked},
+		"a key garam withdrew":              {fault: revoked, want: identity.ErrClientRevoked},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t)

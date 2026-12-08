@@ -10,17 +10,17 @@ import (
 )
 
 // ReasonClientRevoked is the reason an instance exchange's
-// `invalid_client` carries where the assertion authenticated as a
-// record garam no longer holds, or whose key garam withdrew
-// (api/machine.yaml `OAuthError.reason`). It tells a registration a
-// connector must replace from one it may retry: an untimely or
-// replayed assertion, and a key garam does not hold, are
-// `invalid_client` with no reason.
+// `invalid_client` carries where the assertion verified against a key
+// garam withdrew, on a record it still holds (api/machine.yaml
+// `OAuthError.reason`). It tells a registration a connector must
+// replace from one it may retry: an untimely or replayed assertion, a
+// key garam does not hold, a key past its rollover, and a record garam
+// holds none of are `invalid_client` with no reason.
 const ReasonClientRevoked = "client_revoked"
 
 // ErrClientRevoked refuses an assertion whose signature verified
-// against a key the record no longer holds live: the record is gone or
-// its key was withdrawn, and re-connecting is the repair.
+// against a key garam withdrew on a record it still holds: the key
+// authenticates nothing, and re-connecting is the repair.
 var ErrClientRevoked = errorx.NewWithReason(errorx.KindUnauthenticated,
 	errorx.Reason{Code: ReasonClientRevoked}, "client authentication failed")
 
@@ -43,9 +43,9 @@ func (s *service) ExchangeAssertion(ctx context.Context, source string, client g
 	}
 	key, err := s.credentials.VerificationKey(ctx, client, parsed.KID())
 	if errors.Is(err, operator.ErrClientInvalid) {
-		// The key is not live. It may be withdrawn, or its record
-		// gone, which a connector must tell from an assertion it may
-		// retry.
+		// The live read found no key. The record may still hold
+		// one withdrawn or past its rollover, so read every key it
+		// held and let the verified signature tell which.
 		key, err = s.assertionKey(ctx, client, parsed.KID())
 	}
 	if err != nil {
@@ -55,11 +55,16 @@ func (s *service) ExchangeAssertion(ctx context.Context, source string, client g
 	if err != nil {
 		return nil, err
 	}
-	// The signature verified, so the assertion is this record's: a key
-	// it no longer holds live is a record gone or withdrawn, which
-	// re-connecting repairs and a retry does not.
+	// The signature verified, so the assertion is this record's. A key
+	// garam withdrew is told apart as a registration to replace, which
+	// re-connecting repairs and a retry does not; a key past its
+	// rollover, which no withdrawal set, authenticates nothing and is
+	// `invalid_client` like any other (machine.yaml).
 	if key.State == KeyStateRevoked {
-		return nil, ErrClientRevoked
+		if key.RevokedAt != nil {
+			return nil, ErrClientRevoked
+		}
+		return nil, operator.ErrClientInvalid
 	}
 	// Counted once the key verified, so a stranger knowing the GRN
 	// cannot spend the instance's budget.
@@ -78,13 +83,15 @@ func (s *service) ExchangeAssertion(ctx context.Context, source string, client g
 }
 
 // assertionKey answers the key client held under kid, live or
-// withdrawn, or operator.ErrClientInvalid where it holds none. A record
-// garam no longer holds is ErrClientRevoked: the assertion can
-// name a key, but there is no record to authenticate against.
+// withdrawn, or operator.ErrClientInvalid where it holds none. A
+// record garam no longer holds is indistinguishable from one it never
+// held, so both answer operator.ErrClientInvalid: only a key the
+// record still holds, which the signature verified against, can be
+// told apart as withdrawn.
 func (s *service) assertionKey(ctx context.Context, client grn.GRN, kid string) (Key, error) {
 	keys, err := s.credentials.ListKeys(ctx, client)
 	if errors.Is(err, ErrInstanceNotFound) {
-		return Key{}, ErrClientRevoked
+		return Key{}, operator.ErrClientInvalid
 	}
 	if err != nil {
 		return Key{}, err

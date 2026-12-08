@@ -59,8 +59,8 @@ func (c *Client) Exchange(ctx context.Context,
 		Reason string `json:"reason"`
 	}
 	if json.Unmarshal(body, &refused) == nil && refused.Error == "invalid_client" {
-		// garam tells the record gone or its key withdrawn apart from
-		// every other invalid_client with a reason (interface 4,
+		// garam tells a withdrawn key apart from every other
+		// invalid_client with a reason (interface 4,
 		// `OAuthError.reason`); a refusal that names none may be an
 		// untimely or replayed assertion, which a retry repairs.
 		if refused.Reason == "client_revoked" {

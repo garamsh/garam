@@ -988,7 +988,7 @@ type OAuthError struct {
 	Error            OAuthErrorError `json:"error"`
 	ErrorDescription *string         `json:"error_description,omitempty"`
 
-	// Reason Which refusal this is, where `error` alone does not say, set only on a route whose contract lists its reasons and absent everywhere else. The token exchange sets `client_revoked` on an `invalid_client` that named a record garam no longer holds or whose key it withdrew, which no retry of the same client repairs; every other `invalid_client` carries none. Branch on it only on that route; a new reason is a new contract value.
+	// Reason Which refusal this is, where `error` alone does not say, set only on a route whose contract lists its reasons and absent everywhere else. The token exchange sets `client_revoked` on an `invalid_client` whose instance assertion was signed by a key garam withdrew on a record it still holds, which no retry of the same client repairs; every other `invalid_client` carries none. Branch on it only on that route; a new reason is a new contract value.
 	Reason *string `json:"reason,omitempty"`
 }
 

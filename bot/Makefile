@@ -585,7 +585,8 @@ proto:
 
 # `buf breaking` over the .proto files under api/, the published interfaces, against the newest released bot/api tag, or
 # against PROTO_BASE where it is set. A shallow checkout holds no tag, so the
-# bot/api tags are fetched then, and until one exists there is nothing to
+# bot/api tags are fetched then (git fetch fails on a pattern that matches
+# none, so the remote is asked first), and until one exists there is nothing to
 # compare: bot/ joined garam with no released tag of its own, so this reports
 # that and leaves the check to the first tag (ADR-0218). The base is unpacked
 # rather than read through buf's git input, which a linked worktree's .git file
@@ -600,7 +601,8 @@ proto-breaking:
 	@base="$(PROTO_BASE)"; \
 	if [ -z "$$base" ]; then base=$$($(newest_api_tag)); fi; \
 	if [ -z "$$base" ]; then \
-		git fetch --quiet --depth=1 origin 'refs/tags/bot/api/v*:refs/tags/bot/api/v*' || exit $$?; \
+		remote=$$(git ls-remote --tags origin 'refs/tags/bot/api/v*') || exit $$?; \
+		if [ -n "$$remote" ]; then git fetch --quiet --depth=1 origin 'refs/tags/bot/api/v*:refs/tags/bot/api/v*' || exit $$?; fi; \
 		base=$$($(newest_api_tag)); \
 	fi; \
 	if [ -z "$$base" ]; then echo "$@: no bot/api/v* tag to compare against yet; nothing is compared"; exit 0; fi; \

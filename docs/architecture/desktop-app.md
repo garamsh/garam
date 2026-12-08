@@ -293,7 +293,8 @@ account's places and bots are is the platform's.
   an `ubuntu:24.04` container against GTK 4 and against GTK 3 (build tag
   `gtk3`); the CI runner is the same release. Debian 12 and the RPM
   distributions are unmeasured, and the packages the default build
-  needs decide which releases the `.deb` and the `.rpm` can name.
+  needs decide which releases the `.deb`, the `.rpm` and the Arch
+  package can name.
 - **That a notification appears on a desktop and its click opens the
   Bot.** The tests stop at the core's sender.
 - **That `pkexec` starts the unit from the app on an installed PC.** The

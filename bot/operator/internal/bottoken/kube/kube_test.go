@@ -20,7 +20,7 @@ import (
 	"testing"
 	"time"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 	"github.com/stretchr/testify/assert"
@@ -40,8 +40,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 	"sigs.k8s.io/yaml"
 
-	"github.com/garamsh/garam-bot/operator/internal/bottoken"
-	"github.com/garamsh/garam-bot/operator/internal/bottoken/kube"
+	"github.com/garamsh/garam/bot/operator/internal/bottoken"
+	"github.com/garamsh/garam/bot/operator/internal/bottoken/kube"
 )
 
 // The ServiceAccount tokens, the issuer's keys, the Pods and the trust ConfigMap are the API server's, so the

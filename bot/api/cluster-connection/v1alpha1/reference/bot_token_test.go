@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/api/cluster-connection/v1alpha1/reference"
+	"github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1/reference"
 )
 
 // botCall is one bot-token exchange, as the connector sends it.

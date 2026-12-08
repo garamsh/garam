@@ -15,9 +15,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	agent "github.com/garamsh/garam-bot/api/agent/v1alpha1"
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1/agentfake"
-	"github.com/garamsh/garam-bot/internal/bot"
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1/agentfake"
+	"github.com/garamsh/garam/bot/internal/bot"
 )
 
 // fakeMailbox hands out the messages posted to it, and records what the driver does with them.

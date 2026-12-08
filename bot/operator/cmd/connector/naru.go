@@ -14,8 +14,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 
-	"github.com/garamsh/garam-bot/pkg/naruworkspace"
-	"github.com/garamsh/garam-bot/pkg/naruworkspace/secret"
+	"github.com/garamsh/garam/bot/pkg/naruworkspace"
+	"github.com/garamsh/garam/bot/pkg/naruworkspace/secret"
 )
 
 // naruOptions configure interface 3's naru Machine provider, which the connector runs where a naru

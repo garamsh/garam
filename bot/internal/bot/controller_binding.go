@@ -11,7 +11,7 @@ import (
 
 	"k8s.io/apimachinery/pkg/util/validation"
 
-	daemon "github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
 // controllerBinding is what a part takes of the binding the assignment carries (interface 9's

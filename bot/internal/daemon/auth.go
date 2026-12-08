@@ -17,7 +17,7 @@ import (
 	"github.com/go-jose/go-jose/v4/jwt"
 	"golang.org/x/time/rate"
 
-	hosting "github.com/garamsh/garam-bot/api/hosting/v1alpha1"
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 )
 
 // placeAuth is what a server of the host child checks a request with: its place credential, its

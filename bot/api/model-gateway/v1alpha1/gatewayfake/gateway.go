@@ -20,7 +20,7 @@ import (
 
 	"golang.org/x/time/rate"
 
-	v1alpha1 "github.com/garamsh/garam-bot/api/model-gateway/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
 )
 
 // Config is what a Gateway serves under.

@@ -9,9 +9,9 @@ import (
 	"net/http"
 	"slices"
 
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 
-	"github.com/garamsh/garam-bot/operator/internal/ownaudience"
+	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
 )
 
 // maxTokensBody bounds the session tokens call's body: a subject of MaxSubjectBytes for each of the

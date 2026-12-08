@@ -9,7 +9,7 @@ import (
 
 	"github.com/garamsh/naru/lib/machineapi"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // volumeName is the one volume of a workspace's Machine, mounted at v1alpha1.DataPath.

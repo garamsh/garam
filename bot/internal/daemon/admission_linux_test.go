@@ -19,8 +19,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/unix"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	"github.com/garamsh/garam-bot/internal/daemon"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/daemon"
 )
 
 // admissionPlace is a socket and an admission directory, neither admitting anyone yet.

@@ -15,7 +15,7 @@ section: utils
 maintainer: garam
 vendor: garam
 description: The garam-bot daemon, which runs a PC's bots in containers
-homepage: https://github.com/garamsh/garam-bot
+homepage: https://github.com/garamsh/garam/bot
 contents:
   - src: dist/packages/garam-bot
     dst: /usr/bin/garam-bot

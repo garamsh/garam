@@ -6,8 +6,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	declaration "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 )
 
 func (s *service) Versions() v1alpha1.Versions {

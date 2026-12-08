@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/api/cluster-connection/v1alpha1/reference"
-	"github.com/garamsh/garam-bot/operator/internal/clusteridentity"
+	"github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1/reference"
+	"github.com/garamsh/garam/bot/operator/internal/clusteridentity"
 )
 
 // refuseKeys has garam withdraw every key of the record, as iam:cluster.reissue does, and returns the

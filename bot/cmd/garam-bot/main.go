@@ -19,8 +19,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/garamsh/garam-bot/internal/bot"
-	"github.com/garamsh/garam-bot/internal/workspace/shell"
+	"github.com/garamsh/garam/bot/internal/bot"
+	"github.com/garamsh/garam/bot/internal/workspace/shell"
 )
 
 // version is the binary's build version, which the package build sets from the package version

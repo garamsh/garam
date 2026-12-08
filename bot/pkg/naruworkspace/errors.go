@@ -7,7 +7,7 @@ import (
 
 	"github.com/garamsh/naru/lib/machineapi"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // translate turns a Machine API refusal into interface 3's sentinel for it, by README §Mapping

@@ -9,9 +9,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1/conformance"
-	"github.com/garamsh/garam-bot/pkg/containerworkspace"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/conformance"
+	"github.com/garamsh/garam/bot/pkg/containerworkspace"
 )
 
 var resources = v1alpha1.Resources{CPU: 1, MemoryBytes: 64 << 20, DiskBytes: 64 << 20}

@@ -27,8 +27,8 @@ import (
 	"github.com/go-jose/go-jose/v4/jwt"
 	"github.com/stretchr/testify/require"
 
-	daemon "github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	v1alpha1 "github.com/garamsh/garam-bot/api/hosting/v1alpha1"
+	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 )
 
 // The environment a run is given.

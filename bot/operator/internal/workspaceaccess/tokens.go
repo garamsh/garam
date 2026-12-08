@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
 
 // maxTokenLife bounds a session token's life (TOK-1).

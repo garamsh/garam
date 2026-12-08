@@ -15,7 +15,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 func isNotFound(err error) bool { return apierrors.IsNotFound(err) }

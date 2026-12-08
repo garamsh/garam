@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	apiextv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
@@ -21,8 +21,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 	"sigs.k8s.io/yaml"
 
-	"github.com/garamsh/garam-bot/operator/internal/declaration"
-	"github.com/garamsh/garam-bot/operator/internal/declaration/kube"
+	"github.com/garamsh/garam/bot/operator/internal/declaration"
+	"github.com/garamsh/garam/bot/operator/internal/declaration/kube"
 )
 
 // The adapter's writes are server-side apply, JSON patches under preconditions and managed fields,

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // file is a path under the data volume the cases write.

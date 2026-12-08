@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1/conformance"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/conformance"
 )
 
 // image is the digest reference the suite passes; machineapifake runs no image.

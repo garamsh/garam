@@ -26,12 +26,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/api/bot-token/v1alpha1/reference"
-	daemonapi "github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1/workspacefake"
-	"github.com/garamsh/garam-bot/internal/bot"
-	"github.com/garamsh/garam-bot/internal/daemon"
+	"github.com/garamsh/garam/bot/api/bot-token/v1alpha1/reference"
+	daemonapi "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
+	"github.com/garamsh/garam/bot/internal/bot"
+	"github.com/garamsh/garam/bot/internal/daemon"
 )
 
 // placeConnector stands in for a controller's connector at the daemon's place, in front of interface

@@ -12,8 +12,8 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 
-	"github.com/garamsh/garam-bot/api/declaration/v1alpha1"
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
 
 // Why a service has no token in the workspace, as the status names it.

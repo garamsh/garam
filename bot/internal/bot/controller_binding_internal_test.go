@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	daemon "github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
 func TestParseControllerBinding_RefusesABindingItCannotSendACredentialTo(t *testing.T) {

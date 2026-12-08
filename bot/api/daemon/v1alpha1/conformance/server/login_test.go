@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
 // since040 skips a test of release 0.4.0 against a daemon that serves an earlier one, and one against

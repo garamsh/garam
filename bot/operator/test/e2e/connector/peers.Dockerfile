@@ -11,6 +11,6 @@ COPY go.mod go.mod
 COPY go.sum go.sum
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -o /usr/local/bin/cluster-connection-reference github.com/garamsh/garam-bot/api/cluster-connection/v1alpha1/reference/cmd/cluster-connection-reference \
+RUN CGO_ENABLED=0 go build -o /usr/local/bin/cluster-connection-reference github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1/reference/cmd/cluster-connection-reference \
  && CGO_ENABLED=0 go build -o /usr/local/bin/stubgateway ./test/e2e/connector/stubgateway
 WORKDIR /

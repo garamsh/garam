@@ -27,7 +27,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/garam-bot ./cmd/ga
 FROM debian:13-slim@sha256:62bd423aeee912639ca8ee681c2b762cb3e25137e0a92b20be455898a9f034ad AS workspace
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="garam-bot-workspace" \
-      org.opencontainers.image.source="https://github.com/garamsh/garam-bot" \
+      org.opencontainers.image.source="https://github.com/garamsh/garam/bot" \
       org.opencontainers.image.revision="${REVISION}"
 
 # The unprivileged UID exec children drop to (ADR 0008). useradd comes

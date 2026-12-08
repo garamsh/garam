@@ -13,9 +13,9 @@ import (
 	"sync"
 	"time"
 
-	agent "github.com/garamsh/garam-bot/api/agent/v1alpha1"
-	"github.com/garamsh/garam-bot/api/declaration/v1alpha1"
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
 
 // sessionID is the one session the bot's process opens (ADR 0043 decision 7).

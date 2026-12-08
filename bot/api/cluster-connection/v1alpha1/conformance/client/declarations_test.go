@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	"github.com/garamsh/garam-bot/api/cluster-connection/v1alpha1/reference"
+	"github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1/reference"
 )
 
 // marked requires o to be garam-owned, marked as the record's object for id at generation.

@@ -11,7 +11,7 @@ import (
 	"context"
 	"testing"
 
-	v1alpha1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 )
 
 // Namespace is the namespace the suite puts the objects it names in.

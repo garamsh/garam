@@ -27,7 +27,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
 // The environment a run is given.

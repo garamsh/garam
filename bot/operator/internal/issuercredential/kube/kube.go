@@ -10,7 +10,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 
-	"github.com/garamsh/garam-bot/operator/internal/issuercredential"
+	"github.com/garamsh/garam/bot/operator/internal/issuercredential"
 )
 
 // Pods reads Pods from the API server, as they are now. A Pod that has ended or is being deleted is

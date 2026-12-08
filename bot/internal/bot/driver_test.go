@@ -23,11 +23,11 @@ import (
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	agent "github.com/garamsh/garam-bot/api/agent/v1alpha1"
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1/agentfake"
-	"github.com/garamsh/garam-bot/api/declaration/v1alpha1"
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
-	"github.com/garamsh/garam-bot/internal/bot"
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1/agentfake"
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/bot"
 )
 
 // The driver is checked against agentfake, interface 2's reference adapter, served behind a place

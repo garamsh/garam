@@ -20,10 +20,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	agent "github.com/garamsh/garam-bot/api/agent/v1alpha1"
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1/workspacefake"
-	"github.com/garamsh/garam-bot/internal/daemon"
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
+	"github.com/garamsh/garam/bot/internal/daemon"
 )
 
 // adapterStub is workspacefake whose dialed port answers as a claude-code adapter does up to an

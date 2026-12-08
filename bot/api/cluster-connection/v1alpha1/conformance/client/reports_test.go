@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"

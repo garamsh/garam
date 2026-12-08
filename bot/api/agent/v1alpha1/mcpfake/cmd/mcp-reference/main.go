@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1/mcpfake"
-	toolproxy "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1/mcpfake"
+	toolproxy "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 )
 
 type options struct {

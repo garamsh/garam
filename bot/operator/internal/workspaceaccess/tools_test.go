@@ -15,10 +15,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 
-	"github.com/garamsh/garam-bot/operator/internal/certificate"
-	"github.com/garamsh/garam-bot/operator/internal/workspaceaccess"
+	"github.com/garamsh/garam/bot/operator/internal/certificate"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
 
 // The tools of the tests' catalog.

@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/internal/daemon"
+	"github.com/garamsh/garam/bot/internal/daemon"
 )
 
 // parentVar names the directory of the test below where this binary is run as the daemon that test

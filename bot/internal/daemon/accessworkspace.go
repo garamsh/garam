@@ -13,11 +13,11 @@ import (
 
 	"k8s.io/apimachinery/pkg/api/resource"
 
-	agent "github.com/garamsh/garam-bot/api/agent/v1alpha1"
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	declaration "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // The labels of a Bot's attachment's workspace, where the provider keeps labels.
@@ -153,7 +153,7 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 // ErrConflict forever. The data volume goes with the workspace, as it does where a Bot's egress
 // declaration moves it between the place's two providers (dropOtherRoute).
 //
-// TODO(https://github.com/garamsh/garam-bot/issues/1473): interface 3's next release gains the
+// TODO(https://garam-bot#1473): interface 3's next release gains the
 // operation ADR 0059 decision 10 anticipates, which remakes a workspace keeping its data volume;
 // this then deletes the workload alone and the Bot's home survives.
 func (s *accessServer) remakeForEgress(ctx context.Context, provider workspace.Provider, name workspace.Name, spec workspace.Spec) (bool, error) {

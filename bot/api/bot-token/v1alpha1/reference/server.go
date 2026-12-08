@@ -23,7 +23,7 @@ import (
 	"github.com/go-jose/go-jose/v4/jwt"
 	"golang.org/x/time/rate"
 
-	v1alpha1 "github.com/garamsh/garam-bot/api/bot-token/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/bot-token/v1alpha1"
 )
 
 // The files serve and the fixture subcommands share in the directory.

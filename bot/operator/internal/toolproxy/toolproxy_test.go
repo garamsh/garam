@@ -13,10 +13,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	interface8 "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
+	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 
-	"github.com/garamsh/garam-bot/operator/internal/issuercredential"
-	"github.com/garamsh/garam-bot/operator/internal/toolproxy"
+	"github.com/garamsh/garam/bot/operator/internal/issuercredential"
+	"github.com/garamsh/garam/bot/operator/internal/toolproxy"
 )
 
 // connectorUID is the connector's Pod's UID.

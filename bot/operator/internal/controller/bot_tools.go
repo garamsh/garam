@@ -8,15 +8,15 @@ import (
 	"sync"
 	"time"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/garamsh/garam-bot/operator/internal/toolcatalog"
-	"github.com/garamsh/garam-bot/operator/internal/toolsecret"
+	"github.com/garamsh/garam/bot/operator/internal/toolcatalog"
+	"github.com/garamsh/garam/bot/operator/internal/toolsecret"
 )
 
 // The annotations by which a secretRef tool's Secret opts in to its tool's server and to the Bots of

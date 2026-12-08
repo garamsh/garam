@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	garambot "github.com/garamsh/garam-bot/cmd/garam-bot"
+	garambot "github.com/garamsh/garam/bot/cmd/garam-bot"
 )
 
 // TestWorkspaceCommand_NonLoopbackAddrFailsStartup pins the fail-closed

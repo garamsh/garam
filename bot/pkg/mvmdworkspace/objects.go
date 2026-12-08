@@ -10,7 +10,7 @@ import (
 
 	mvmd "github.com/garamsh/mvmd/lib/runtimeapi/v1alpha2"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 const (

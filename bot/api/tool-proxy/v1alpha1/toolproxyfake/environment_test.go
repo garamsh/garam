@@ -14,8 +14,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	v1alpha1 "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
-	"github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1/conformance"
+	v1alpha1 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
+	"github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1/conformance"
 )
 
 // environmentProxied counts the connections an HTTP proxy named by the environment takes, at

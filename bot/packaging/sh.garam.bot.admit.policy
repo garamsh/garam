@@ -4,7 +4,7 @@
 <!-- The action under which pkexec runs "garam-bot admit" (ADR 0057). -->
 <policyconfig>
   <vendor>garam</vendor>
-  <vendor_url>https://github.com/garamsh/garam-bot</vendor_url>
+  <vendor_url>https://github.com/garamsh/garam/bot</vendor_url>
   <action id="sh.garam.bot.admit">
     <description>Admit a person to the garam bot daemon, or take that back</description>
     <message>Authentication is required to change who controls the bots on this computer</message>

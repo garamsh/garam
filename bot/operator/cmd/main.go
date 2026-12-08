@@ -33,10 +33,10 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
-	"github.com/garamsh/garam-bot/operator/internal/controller"
-	credentialkube "github.com/garamsh/garam-bot/operator/internal/issuercredential/kube"
-	"github.com/garamsh/garam-bot/operator/internal/ownaudience"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/operator/internal/controller"
+	credentialkube "github.com/garamsh/garam/bot/operator/internal/issuercredential/kube"
+	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
 	// +kubebuilder:scaffold:imports
 )
 

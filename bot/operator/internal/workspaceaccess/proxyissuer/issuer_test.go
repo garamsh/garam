@@ -16,13 +16,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	interface8 "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
+	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 
-	"github.com/garamsh/garam-bot/operator/internal/certificate"
-	"github.com/garamsh/garam-bot/operator/internal/toolcatalog"
-	"github.com/garamsh/garam-bot/operator/internal/workspaceaccess"
-	"github.com/garamsh/garam-bot/operator/internal/workspaceaccess/proxyissuer"
+	"github.com/garamsh/garam/bot/operator/internal/certificate"
+	"github.com/garamsh/garam/bot/operator/internal/toolcatalog"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess/proxyissuer"
 )
 
 const (

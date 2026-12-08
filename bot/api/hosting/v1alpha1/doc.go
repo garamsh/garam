@@ -14,7 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	daemon "github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states (VER-1).

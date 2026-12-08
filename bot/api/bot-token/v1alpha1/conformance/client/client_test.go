@@ -3,7 +3,7 @@ package client_test
 import (
 	"testing"
 
-	"github.com/garamsh/garam-bot/api/bot-token/v1alpha1/conformance/client"
+	"github.com/garamsh/garam/bot/api/bot-token/v1alpha1/conformance/client"
 )
 
 // The reference client passes the client suite: it is the suite's own control.

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // The prefixes of a workspace's name. A Bot that declares no permissions.egress has the isolated

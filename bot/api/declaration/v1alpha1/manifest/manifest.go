@@ -19,7 +19,7 @@ import (
 	sigsjson "sigs.k8s.io/json"
 	"sigs.k8s.io/yaml"
 
-	"github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 )
 
 // Object is one object of a declared kind: a *v1alpha1.Bot, *v1alpha1.Workspace,

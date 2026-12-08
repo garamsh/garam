@@ -10,7 +10,7 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 
-	gateway "github.com/garamsh/garam-bot/api/model-gateway/v1alpha1"
+	gateway "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
 )
 
 // TokenAudience is the audience of the model tokens the gateway issues, and the only one it takes

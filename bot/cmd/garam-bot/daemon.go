@@ -14,10 +14,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	"github.com/garamsh/garam-bot/internal/daemon"
-	"github.com/garamsh/garam-bot/internal/daemon/loginrun"
-	"github.com/garamsh/garam-bot/pkg/containerworkspace"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/daemon"
+	"github.com/garamsh/garam/bot/internal/daemon/loginrun"
+	"github.com/garamsh/garam/bot/pkg/containerworkspace"
 )
 
 // daemonConfig is what the daemon subcommand's flags set.

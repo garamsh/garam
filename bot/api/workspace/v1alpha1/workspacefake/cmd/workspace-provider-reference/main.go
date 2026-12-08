@@ -15,9 +15,9 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1/workspacefake"
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1/workspacewire"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacewire"
 )
 
 func main() {

@@ -14,9 +14,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1/conformance"
-	"github.com/garamsh/garam-bot/pkg/containerworkspace"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/conformance"
+	"github.com/garamsh/garam/bot/pkg/containerworkspace"
 )
 
 // networkPlace is apart from the suite's place, whose workspaces have no network.

@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/api/cluster-connection/v1alpha1/reference"
-	"github.com/garamsh/garam-bot/operator/internal/declaration"
+	"github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1/reference"
+	"github.com/garamsh/garam/bot/operator/internal/declaration"
 )
 
 // reportedObjects are a report's objects, by name.

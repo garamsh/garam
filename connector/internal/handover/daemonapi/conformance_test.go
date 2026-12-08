@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1/conformance/client"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/conformance/client"
 
 	"github.com/garamsh/garam/connector/internal/handover"
 	"github.com/garamsh/garam/connector/internal/handover/daemonapi"

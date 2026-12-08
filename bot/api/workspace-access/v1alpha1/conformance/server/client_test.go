@@ -31,7 +31,7 @@ import (
 	"github.com/go-jose/go-jose/v4/jwt"
 	"github.com/stretchr/testify/require"
 
-	v1alpha1 "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
 
 // The environment a run is given.

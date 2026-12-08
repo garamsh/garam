@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
 // StartTask is a Bot's host telling the daemon that a task began (ACT-1, ACT-8).

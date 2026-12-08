@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/garamsh/garam-bot/internal/claudeadapter/claudetest"
+	"github.com/garamsh/garam/bot/internal/claudeadapter/claudetest"
 )
 
 // fakeEnv makes the test binary act as the Claude Code executable: the adapter runs it as the

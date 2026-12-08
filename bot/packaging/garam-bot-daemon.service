@@ -1,6 +1,6 @@
 [Unit]
 Description=garam-bot daemon
-Documentation=https://github.com/garamsh/garam-bot/blob/dev/docs/operations/daemon-linux.md
+Documentation=https://github.com/garamsh/garam/bot/blob/dev/docs/operations/daemon-linux.md
 After=network-online.target docker.service
 Wants=network-online.target
 

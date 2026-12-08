@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
 const usage = `usage: daemon-reference --dir DIR <subcommand> [arguments]

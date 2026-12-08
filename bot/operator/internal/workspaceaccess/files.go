@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"net/http"
 
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // maxFilesBody bounds a write's body: 64 KiB of content in base64, and its paths and members.

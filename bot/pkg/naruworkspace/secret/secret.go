@@ -15,7 +15,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 
-	"github.com/garamsh/garam-bot/pkg/naruworkspace"
+	"github.com/garamsh/garam/bot/pkg/naruworkspace"
 )
 
 // The Secret's data keys.

@@ -27,11 +27,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/api/resource"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	declaration "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1/workspacefake"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
 )
 
 const testOrigin = "https://place.test"

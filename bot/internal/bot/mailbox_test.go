@@ -27,9 +27,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	agent "github.com/garamsh/garam-bot/api/agent/v1alpha1"
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1/agentfake"
-	"github.com/garamsh/garam-bot/internal/bot"
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1/agentfake"
+	"github.com/garamsh/garam/bot/internal/bot"
 )
 
 // The mailbox is checked against a fake of garam's machine listener: pollBotMailbox as its contract

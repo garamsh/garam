@@ -9,9 +9,9 @@ import (
 	"net/http"
 	"strings"
 
-	agent "github.com/garamsh/garam-bot/api/agent/v1alpha1"
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // dial opens one connection to interface 2's port in the workspace and splices it to the request's

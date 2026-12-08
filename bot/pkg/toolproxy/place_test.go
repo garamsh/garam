@@ -12,8 +12,8 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 
-	toolproxyapi "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
-	"github.com/garamsh/garam-bot/pkg/toolproxy"
+	toolproxyapi "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
 // clock is a clock a test moves.

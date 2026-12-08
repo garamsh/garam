@@ -9,7 +9,7 @@ import (
 
 	"github.com/garamsh/naru/lib/machineapi"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // Create puts the Machine name with spec's Machine spec, running. naru compares the spec it was

@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/api/internal/openapicheck"
+	"github.com/garamsh/garam/bot/api/internal/openapicheck"
 )
 
 // recorder is a Reporter that keeps what it is told instead of failing the test.

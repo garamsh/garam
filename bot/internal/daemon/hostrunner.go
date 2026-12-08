@@ -18,8 +18,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
 
 const (

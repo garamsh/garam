@@ -11,9 +11,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam-bot/operator/internal/certificate"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/operator/internal/certificate"
 )
 
 func TestAcquire_AnswersAProvidersErrorAsInterface7MapsIt(t *testing.T) {

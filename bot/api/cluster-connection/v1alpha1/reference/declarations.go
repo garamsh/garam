@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/declaration/v1alpha1"
-	"github.com/garamsh/garam-bot/api/declaration/v1alpha1/manifest"
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 )
 
 const (

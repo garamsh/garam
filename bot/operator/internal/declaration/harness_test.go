@@ -20,15 +20,15 @@ import (
 	"testing"
 	"time"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 
-	"github.com/garamsh/garam-bot/api/cluster-connection/v1alpha1/reference"
-	"github.com/garamsh/garam-bot/operator/internal/clusteridentity"
-	"github.com/garamsh/garam-bot/operator/internal/declaration"
+	"github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1/reference"
+	"github.com/garamsh/garam/bot/operator/internal/clusteridentity"
+	"github.com/garamsh/garam/bot/operator/internal/declaration"
 )
 
 const (

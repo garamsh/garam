@@ -25,8 +25,8 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"golang.org/x/time/rate"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	hosting "github.com/garamsh/garam-bot/api/hosting/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 )
 
 // HostingAudience is the audience a place credential names for interface 9's server.

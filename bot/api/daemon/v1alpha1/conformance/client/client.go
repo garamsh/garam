@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
 // ErrUnsupported is what a client's error wraps when the daemon serves no release the client speaks

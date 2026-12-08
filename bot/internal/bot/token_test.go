@@ -19,7 +19,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/internal/bot"
+	"github.com/garamsh/garam/bot/internal/bot"
 )
 
 // eventually is how long a test waits for the source, and tick how often it looks.

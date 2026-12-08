@@ -19,7 +19,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 
-	"github.com/garamsh/garam-bot/operator/internal/replicaserving"
+	"github.com/garamsh/garam/bot/operator/internal/replicaserving"
 )
 
 // SigningKeyData is the key of the Secret's data the signing key is held under, a PKCS #8 PEM block.

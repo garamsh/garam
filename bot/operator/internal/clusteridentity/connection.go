@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/garamsh/garam-bot/operator/internal/machinetoken"
+	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
 )
 
 // connection is an established identity. The key lives here and in the KeyStore, and nowhere else.

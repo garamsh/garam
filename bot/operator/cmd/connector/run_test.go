@@ -24,8 +24,8 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
-	"github.com/garamsh/garam-bot/operator/internal/bottoken"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	"github.com/garamsh/garam/bot/operator/internal/bottoken"
 )
 
 // The connector's run, assembled as the binary runs it, against envtest's API server serving interface

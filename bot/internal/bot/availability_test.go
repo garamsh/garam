@@ -10,10 +10,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	agent "github.com/garamsh/garam-bot/api/agent/v1alpha1"
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1/agentfake"
-	"github.com/garamsh/garam-bot/api/workspace-access/v1alpha1/reference"
-	"github.com/garamsh/garam-bot/internal/bot"
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1/agentfake"
+	"github.com/garamsh/garam/bot/api/workspace-access/v1alpha1/reference"
+	"github.com/garamsh/garam/bot/internal/bot"
 )
 
 // withSession is a running status of a bot with a workspace whose session is session.

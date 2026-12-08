@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	garambot "github.com/garamsh/garam-bot/cmd/garam-bot"
-	"github.com/garamsh/garam-bot/internal/bot"
+	garambot "github.com/garamsh/garam/bot/cmd/garam-bot"
+	"github.com/garamsh/garam/bot/internal/bot"
 )
 
 // hostOfSeveral writes the status of a host of mira and ada, mira running and available, and returns its path.

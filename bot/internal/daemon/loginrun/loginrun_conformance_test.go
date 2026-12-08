@@ -18,7 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/internal/daemon"
+	"github.com/garamsh/garam/bot/internal/daemon"
 )
 
 // standInLogin is a stand-in for `claude setup-token` in a real terminal: it prints the address as a

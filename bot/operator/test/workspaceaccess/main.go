@@ -40,11 +40,11 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1/workspacefake"
-	issued "github.com/garamsh/garam-bot/operator/internal/certificate"
-	"github.com/garamsh/garam-bot/operator/internal/workspaceaccess"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
+	issued "github.com/garamsh/garam/bot/operator/internal/certificate"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
 
 // The files serve and the fixture subcommands share in the directory.

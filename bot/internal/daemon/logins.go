@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	declaration "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 )
 
 // LoginHarness is one harness whose login the place keeps (LOGIN-1): a check of the place's store, the

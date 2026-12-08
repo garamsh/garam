@@ -34,7 +34,7 @@ import (
 	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/client"
 
-	"github.com/garamsh/garam-bot/internal/daemon"
+	"github.com/garamsh/garam/bot/internal/daemon"
 )
 
 const (

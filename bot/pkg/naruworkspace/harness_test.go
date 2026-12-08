@@ -25,7 +25,7 @@ import (
 	"github.com/garamsh/naru/lib/machineapi"
 	"github.com/garamsh/naru/lib/machineapi/machineapifake"
 
-	"github.com/garamsh/garam-bot/pkg/naruworkspace"
+	"github.com/garamsh/garam/bot/pkg/naruworkspace"
 )
 
 // zone is the zone the fake's stable names are under.

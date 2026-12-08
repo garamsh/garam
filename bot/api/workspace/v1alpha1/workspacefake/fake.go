@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // Provider is an in-memory v1alpha1.Provider for one caller.

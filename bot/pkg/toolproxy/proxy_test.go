@@ -27,8 +27,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	toolproxyapi "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
-	"github.com/garamsh/garam-bot/pkg/toolproxy"
+	toolproxyapi "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
 // The marks a test looks for in what the proxy logs and answers.

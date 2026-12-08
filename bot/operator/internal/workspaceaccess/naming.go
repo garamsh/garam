@@ -5,8 +5,8 @@ import (
 	"encoding/hex"
 	"slices"
 
-	agent "github.com/garamsh/garam-bot/api/agent/v1alpha1"
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // The labels each workspace carries where its provider keeps labels (ADR 0099 decision 5), which the

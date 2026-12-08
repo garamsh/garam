@@ -15,7 +15,7 @@ import (
 
 	mvmd "github.com/garamsh/mvmd/lib/runtimeapi/v1alpha2"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // writeChunk bounds one message of a file write, under gRPC's default of 4 MiB.

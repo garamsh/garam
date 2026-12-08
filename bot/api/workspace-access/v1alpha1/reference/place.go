@@ -11,7 +11,7 @@ import (
 
 	"golang.org/x/time/rate"
 
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // The place's limits (LIMIT-1, LIMIT-2) and the server's dial cap (DIAL-3).

@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/internal/daemon"
+	"github.com/garamsh/garam/bot/internal/daemon"
 )
 
 // aToken is a token of the shape `claude setup-token` prints: `sk-ant-oat01-` and 95 more.

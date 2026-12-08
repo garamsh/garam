@@ -10,8 +10,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/declaration/v1alpha1"
-	"github.com/garamsh/garam-bot/api/declaration/v1alpha1/manifest"
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 )
 
 // Service runs one Bot, or hosts several of one namespace, each in a part of its own (ADR 0047).

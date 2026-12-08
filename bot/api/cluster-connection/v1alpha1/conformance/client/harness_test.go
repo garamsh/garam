@@ -23,7 +23,7 @@ import (
 	"testing"
 	"time"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/stretchr/testify/require"
 	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -31,8 +31,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
 
-	"github.com/garamsh/garam-bot/api/cluster-connection/v1alpha1/conformance/internal/suite"
-	"github.com/garamsh/garam-bot/api/cluster-connection/v1alpha1/reference"
+	"github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1/conformance/internal/suite"
+	"github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1/reference"
 )
 
 // The routes of README.md, relative to the base URL, and the reference server's tokenUrl.

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/garamsh/garam-bot/internal/memory"
+	"github.com/garamsh/garam/bot/internal/memory"
 )
 
 // batchMessages is how many completed visible messages make one mid episode.

@@ -19,7 +19,7 @@ import (
 
 	"github.com/go-jose/go-jose/v4"
 
-	v1alpha1 "github.com/garamsh/garam-bot/api/bot-token/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/bot-token/v1alpha1"
 )
 
 // step is one scripted answer of the connector to a request that has passed its proof and nonce: a

@@ -8,7 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/garamsh/garam-bot/internal/daemon"
+	"github.com/garamsh/garam/bot/internal/daemon"
 )
 
 // newAdmitCommand returns the "garam-bot admit" subcommand, which writes or removes a person's file

@@ -26,10 +26,10 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/clientcmd"
 
-	credentialkube "github.com/garamsh/garam-bot/operator/internal/issuercredential/kube"
-	"github.com/garamsh/garam-bot/operator/internal/modelgateway"
-	"github.com/garamsh/garam-bot/operator/internal/replicaserving"
-	servingkube "github.com/garamsh/garam-bot/operator/internal/replicaserving/kube"
+	credentialkube "github.com/garamsh/garam/bot/operator/internal/issuercredential/kube"
+	"github.com/garamsh/garam/bot/operator/internal/modelgateway"
+	"github.com/garamsh/garam/bot/operator/internal/replicaserving"
+	servingkube "github.com/garamsh/garam/bot/operator/internal/replicaserving/kube"
 )
 
 // keyReread is how often the provider key file is read again, as the kubelet replaces a mounted

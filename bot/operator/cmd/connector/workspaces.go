@@ -20,15 +20,15 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 
-	interface8 "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam-bot/operator/internal/ownaudience"
-	servingkube "github.com/garamsh/garam-bot/operator/internal/replicaserving/kube"
-	"github.com/garamsh/garam-bot/operator/internal/workspaceaccess"
-	"github.com/garamsh/garam-bot/operator/internal/workspaceaccess/gatewayissuer"
-	workspacekube "github.com/garamsh/garam-bot/operator/internal/workspaceaccess/kube"
-	"github.com/garamsh/garam-bot/operator/internal/workspaceaccess/proxyissuer"
-	"github.com/garamsh/garam-bot/pkg/podworkspace"
+	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
+	servingkube "github.com/garamsh/garam/bot/operator/internal/replicaserving/kube"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess/gatewayissuer"
+	workspacekube "github.com/garamsh/garam/bot/operator/internal/workspaceaccess/kube"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess/proxyissuer"
+	"github.com/garamsh/garam/bot/pkg/podworkspace"
 )
 
 // workspaceOptions configure interface 7 and the providers it runs (ADR 0099). With namespace empty it

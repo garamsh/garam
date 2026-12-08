@@ -9,7 +9,7 @@ import (
 
 	"github.com/garamsh/naru/lib/machineapi"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // Exec runs req.Command in the running Machine. The Machine API takes no input, so a non-empty

@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
 
 // caller is who a request was authenticated as (CRED-2, BOT-1, PIN-1).

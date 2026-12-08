@@ -10,9 +10,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/client-go/tools/clientcmd"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1/conformance"
-	"github.com/garamsh/garam-bot/pkg/podworkspace"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/conformance"
+	"github.com/garamsh/garam/bot/pkg/podworkspace"
 )
 
 // TestConformance runs interface 3's suite against a real cluster, as the namespaced ServiceAccount

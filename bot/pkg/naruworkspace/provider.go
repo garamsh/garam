@@ -17,7 +17,7 @@ import (
 
 	"github.com/garamsh/naru/lib/machineapi"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // requestTimeout bounds one Machine API call. An exec runs up to 600 seconds, and orch answers it

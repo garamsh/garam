@@ -4,8 +4,8 @@ import (
 	"context"
 	"net"
 
-	"github.com/garamsh/garam-bot/api/declaration/v1alpha1"
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
 
 // AdapterPlace is what the driver reaches its adapter through. Workspace is one.

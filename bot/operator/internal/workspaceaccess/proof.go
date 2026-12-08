@@ -14,7 +14,7 @@ import (
 
 	"github.com/go-jose/go-jose/v4"
 
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
 
 // maxProof bounds a proof read, as a DPoP proof of ES256 is well under a KiB.

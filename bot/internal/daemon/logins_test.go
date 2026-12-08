@@ -11,9 +11,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	hosting "github.com/garamsh/garam-bot/api/hosting/v1alpha1"
-	"github.com/garamsh/garam-bot/internal/daemon"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/daemon"
 )
 
 // fakeHarness is a harness's own login, as a test drives it (LOGIN-2, LOGIN-4). Its store holds no

@@ -3,7 +3,7 @@ package declaration
 import (
 	"time"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 )
 
 // ClaimName is the name of a namespace's claim, the Lease naming the release that acts in it (CLAIM-1).

@@ -22,10 +22,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1"
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1/conformance"
-	"github.com/garamsh/garam-bot/internal/claudeadapter"
-	"github.com/garamsh/garam-bot/internal/claudeadapter/claudetest"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1/conformance"
+	"github.com/garamsh/garam/bot/internal/claudeadapter"
+	"github.com/garamsh/garam/bot/internal/claudeadapter/claudetest"
 )
 
 func TestMain(m *testing.M) {

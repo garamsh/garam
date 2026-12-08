@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // Bot names a Bot by its namespace and name, which are also its ServiceAccount's.

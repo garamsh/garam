@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // The bounds the specification sets.

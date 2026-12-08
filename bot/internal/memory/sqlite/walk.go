@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/garamsh/garam-bot/internal/memory"
+	"github.com/garamsh/garam/bot/internal/memory"
 )
 
 // damping is the probability that the walk follows an edge rather than

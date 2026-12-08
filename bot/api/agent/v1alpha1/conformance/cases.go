@@ -18,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1"
-	gateway "github.com/garamsh/garam-bot/api/model-gateway/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	gateway "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
 )
 
 // Cases returns every case of the suite.

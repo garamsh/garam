@@ -5,7 +5,7 @@ import (
 	"math"
 	"net/netip"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // maxChunk is the most data one message carries (WIRE-5).

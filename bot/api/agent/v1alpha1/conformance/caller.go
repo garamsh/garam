@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
 
 // Conn is how a caller reaches an adapter: what interface 3's Dial and the token file give it.

@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"sigs.k8s.io/yaml"
 
-	"github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 )
 
 type definition struct {

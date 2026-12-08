@@ -22,7 +22,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
 
 // HoldText is the input that keeps a task running until it is stopped.

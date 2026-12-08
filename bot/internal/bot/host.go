@@ -16,8 +16,8 @@ import (
 
 	"k8s.io/apimachinery/pkg/util/validation"
 
-	"github.com/garamsh/garam-bot/api/declaration/v1alpha1"
-	"github.com/garamsh/garam-bot/api/declaration/v1alpha1/manifest"
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 )
 
 // BotsInterval is how often a host of several reads its Bots' directory again (ADR 0047 decision 1).

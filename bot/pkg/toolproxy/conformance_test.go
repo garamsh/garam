@@ -13,8 +13,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1/conformance"
-	"github.com/garamsh/garam-bot/pkg/toolproxy"
+	"github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1/conformance"
+	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
 // connector is the one issuer the proxy under test serves.

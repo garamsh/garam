@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
 
 // ReferenceCaller is the smallest caller that keeps interface 2's obligations on one: the suite's

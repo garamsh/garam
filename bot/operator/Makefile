@@ -428,7 +428,7 @@ CHART = deploy/charts/garam-connector
 
 .PHONY: chart-crds
 chart-crds: ## Copy interface 1's CRDs from the pinned api module into the connector chart.
-	cp "$$(go list -m -f '{{.Dir}}' github.com/garamsh/garam-bot/api)"/declaration/v1alpha1/crds/*.yaml $(CHART)/crds/
+	cp "$$(go list -m -f '{{.Dir}}' github.com/garamsh/garam/bot/api)"/declaration/v1alpha1/crds/*.yaml $(CHART)/crds/
 	chmod 644 $(CHART)/crds/*.yaml
 
 # Renders the connector chart with the pinned helm, checks what it renders, and installs it into

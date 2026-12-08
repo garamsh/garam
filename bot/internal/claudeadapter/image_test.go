@@ -16,9 +16,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1"
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1/conformance"
-	"github.com/garamsh/garam-bot/internal/claudeadapter/claudetest"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1/conformance"
+	"github.com/garamsh/garam/bot/internal/claudeadapter/claudetest"
 )
 
 // The files of the container, where a workspace's caller would write them (CRED-1). The directory

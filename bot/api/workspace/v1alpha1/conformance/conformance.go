@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // Subject is an implementation under test, with what the suite needs to drive it.

@@ -16,7 +16,7 @@ import (
 
 	"golang.org/x/time/rate"
 
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // control serves the fixture's subcommands that change or read the place, on a loopback listener of

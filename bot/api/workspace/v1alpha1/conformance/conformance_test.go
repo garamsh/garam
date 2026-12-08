@@ -3,9 +3,9 @@ package conformance_test
 import (
 	"testing"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1/conformance"
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1/workspacefake"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/conformance"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
 )
 
 // image is the digest reference the suite passes the reference implementation, which runs none.

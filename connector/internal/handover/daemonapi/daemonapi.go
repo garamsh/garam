@@ -17,7 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 
 	"github.com/garamsh/garam/connector/internal/handover"
 	"github.com/garamsh/garam/connector/internal/identity"

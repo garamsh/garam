@@ -8,7 +8,7 @@ import (
 
 	"github.com/garamsh/naru/lib/machineapi"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // TestPhase_FollowsTheMappingTable holds README §Mapping onto naru's Machine API's phase table, row by

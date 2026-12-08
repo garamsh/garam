@@ -22,7 +22,7 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 
-	bottoken "github.com/garamsh/garam-bot/api/bot-token/v1alpha1"
+	bottoken "github.com/garamsh/garam/bot/api/bot-token/v1alpha1"
 )
 
 // The protocol's names (api/bot-token/v1alpha1/README.md).

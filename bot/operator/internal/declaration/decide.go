@@ -6,7 +6,7 @@ import (
 	"maps"
 	"slices"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 )
 
 // view is the cluster as one pass read it.

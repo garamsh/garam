@@ -16,11 +16,11 @@ import (
 	"strings"
 	"time"
 
-	gateway "github.com/garamsh/garam-bot/api/model-gateway/v1alpha1"
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
+	gateway "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 
-	"github.com/garamsh/garam-bot/operator/internal/workspaceaccess"
-	"github.com/garamsh/garam-bot/operator/internal/workspaceaccess/issuertrust"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess/issuertrust"
 )
 
 const (

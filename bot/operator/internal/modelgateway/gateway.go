@@ -17,10 +17,10 @@ import (
 	"strings"
 	"time"
 
-	gateway "github.com/garamsh/garam-bot/api/model-gateway/v1alpha1"
+	gateway "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
 
-	"github.com/garamsh/garam-bot/operator/internal/issuercredential"
-	"github.com/garamsh/garam-bot/operator/internal/replicaserving"
+	"github.com/garamsh/garam/bot/operator/internal/issuercredential"
+	"github.com/garamsh/garam/bot/operator/internal/replicaserving"
 )
 
 // Config is what a Gateway serves under.

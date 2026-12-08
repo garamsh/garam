@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	declared "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
 	"github.com/garamsh/garam/connector/internal/report"

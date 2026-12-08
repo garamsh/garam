@@ -12,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
 // scanned is what the last scan of each directory read, by file name. A nil map has the next scan

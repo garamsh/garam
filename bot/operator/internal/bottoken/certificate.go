@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
-	"github.com/garamsh/garam-bot/operator/internal/certificate"
+	"github.com/garamsh/garam/bot/operator/internal/certificate"
 )
 
 // serving is the certificate answered to every handshake. Its key exists only in this process.

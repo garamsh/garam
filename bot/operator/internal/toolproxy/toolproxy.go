@@ -10,9 +10,9 @@ import (
 
 	"github.com/go-jose/go-jose/v4"
 
-	proxy "github.com/garamsh/garam-bot/pkg/toolproxy"
+	proxy "github.com/garamsh/garam/bot/pkg/toolproxy"
 
-	"github.com/garamsh/garam-bot/operator/internal/issuercredential"
+	"github.com/garamsh/garam/bot/operator/internal/issuercredential"
 )
 
 // Keys is pkg/toolproxy's Keys over the API server's ServiceAccount token keys. pkg/toolproxy compares no

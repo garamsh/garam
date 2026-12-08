@@ -22,12 +22,12 @@ import (
 	"testing"
 	"time"
 
-	daemon "github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	daemonreference "github.com/garamsh/garam-bot/api/daemon/v1alpha1/reference"
+	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	daemonreference "github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/api/cluster-connection/v1alpha1/reference"
+	"github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1/reference"
 
 	"github.com/garamsh/garam/connector"
 )

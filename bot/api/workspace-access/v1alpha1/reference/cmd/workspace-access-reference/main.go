@@ -8,7 +8,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/garamsh/garam-bot/api/workspace-access/v1alpha1/reference"
+	"github.com/garamsh/garam/bot/api/workspace-access/v1alpha1/reference"
 )
 
 func main() {

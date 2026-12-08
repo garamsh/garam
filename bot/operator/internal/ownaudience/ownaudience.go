@@ -6,8 +6,8 @@ package ownaudience
 import (
 	"slices"
 
-	modelgateway "github.com/garamsh/garam-bot/api/model-gateway/v1alpha1"
-	interface8 "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
+	modelgateway "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
+	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 )
 
 // Of are the audiences the place's own services accept, but the API server's ServiceAccount issuer,

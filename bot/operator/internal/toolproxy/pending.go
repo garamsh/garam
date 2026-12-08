@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	interface8 "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
+	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 )
 
 // Serving says whether the proxy may serve no pair now, while its successor is not yet trusted, as

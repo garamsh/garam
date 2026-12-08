@@ -29,7 +29,7 @@ RUN cargo build --release --locked -p ch && cp target/release/ch /ch
 FROM node:26-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="garam-bot-claude-code" \
-      org.opencontainers.image.source="https://github.com/garamsh/garam-bot" \
+      org.opencontainers.image.source="https://github.com/garamsh/garam/bot" \
       org.opencontainers.image.revision="${REVISION}"
 
 # The CLI as Anthropic publishes it, at one version and unmodified: its own authentication and

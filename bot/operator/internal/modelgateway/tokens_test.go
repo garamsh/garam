@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	gateway "github.com/garamsh/garam-bot/api/model-gateway/v1alpha1"
+	gateway "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
 )
 
 // writer is the bot the tests issue tokens for.

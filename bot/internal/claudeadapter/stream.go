@@ -5,7 +5,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
 
 // streamLine is one line of `claude -p --output-format stream-json --verbose`, of which the

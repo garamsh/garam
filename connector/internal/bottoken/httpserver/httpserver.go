@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	v1alpha1 "github.com/garamsh/garam-bot/api/bot-token/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/bot-token/v1alpha1"
 
 	"github.com/garamsh/garam/connector/internal/bottoken"
 )

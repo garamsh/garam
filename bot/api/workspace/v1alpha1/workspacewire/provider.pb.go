@@ -2074,7 +2074,7 @@ const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"\x04Dial\x12%.garam.workspace.v1alpha1.DialRequest\x1a&.garam.workspace.v1alpha1.DialResponse(\x010\x01\x12a\n" +
 	"\bSnapshot\x12).garam.workspace.v1alpha1.SnapshotRequest\x1a*.garam.workspace.v1alpha1.SnapshotResponse\x12j\n" +
 	"\vGetSnapshot\x12,.garam.workspace.v1alpha1.GetSnapshotRequest\x1a-.garam.workspace.v1alpha1.GetSnapshotResponse\x12s\n" +
-	"\x0eDeleteSnapshot\x12/.garam.workspace.v1alpha1.DeleteSnapshotRequest\x1a0.garam.workspace.v1alpha1.DeleteSnapshotResponseBQZOgithub.com/garamsh/garam-bot/api/workspace/v1alpha1/workspacewire;workspacewireb\x06proto3"
+	"\x0eDeleteSnapshot\x12/.garam.workspace.v1alpha1.DeleteSnapshotRequest\x1a0.garam.workspace.v1alpha1.DeleteSnapshotResponseBQZOgithub.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacewire;workspacewireb\x06proto3"
 
 var (
 	file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescOnce sync.Once

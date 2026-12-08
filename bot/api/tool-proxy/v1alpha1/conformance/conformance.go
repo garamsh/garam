@@ -28,7 +28,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	v1alpha1 "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 )
 
 // Tool is one tool the place declares for a bot (DECL-1). Secret set is the secretRef mode, Federated

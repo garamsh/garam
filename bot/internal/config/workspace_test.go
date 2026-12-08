@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/internal/config"
+	"github.com/garamsh/garam/bot/internal/config"
 )
 
 // workspaceFlags returns the flag set the workspace subcommand resolves

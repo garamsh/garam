@@ -4,10 +4,10 @@ import (
 	"context"
 	"testing"
 
-	tokenclient "github.com/garamsh/garam-bot/api/bot-token/v1alpha1/conformance/client"
-	accessclient "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1/conformance/client"
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam-bot/internal/bot"
+	tokenclient "github.com/garamsh/garam/bot/api/bot-token/v1alpha1/conformance/client"
+	accessclient "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1/conformance/client"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/bot"
 )
 
 // tokenClient is the bot's token source as interface 6's client suite drives it.

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"sync"
 
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // errStillReading answers a read of a workspace whose earlier read has not returned.

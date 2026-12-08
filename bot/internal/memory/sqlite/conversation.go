@@ -15,7 +15,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/garamsh/garam-bot/internal/memory"
+	"github.com/garamsh/garam/bot/internal/memory"
 )
 
 const conversationSchema = `

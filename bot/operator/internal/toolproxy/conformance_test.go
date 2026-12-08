@@ -22,15 +22,15 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/kubernetes/fake"
 
-	interface8 "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
-	"github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1/conformance"
-	proxy "github.com/garamsh/garam-bot/pkg/toolproxy"
+	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
+	"github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1/conformance"
+	proxy "github.com/garamsh/garam/bot/pkg/toolproxy"
 
-	"github.com/garamsh/garam-bot/operator/internal/issuercredential"
-	credentialkube "github.com/garamsh/garam-bot/operator/internal/issuercredential/kube"
-	"github.com/garamsh/garam-bot/operator/internal/toolproxy"
-	toolkube "github.com/garamsh/garam-bot/operator/internal/toolproxy/kube"
-	"github.com/garamsh/garam-bot/operator/internal/toolsecret"
+	"github.com/garamsh/garam/bot/operator/internal/issuercredential"
+	credentialkube "github.com/garamsh/garam/bot/operator/internal/issuercredential/kube"
+	"github.com/garamsh/garam/bot/operator/internal/toolproxy"
+	toolkube "github.com/garamsh/garam/bot/operator/internal/toolproxy/kube"
+	"github.com/garamsh/garam/bot/operator/internal/toolsecret"
 )
 
 const (

@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"sync"
 
-	v1alpha1 "github.com/garamsh/garam-bot/api/model-gateway/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
 )
 
 // Bounds on what an answer's usage is read from. A whole answer past maxWhole, or a stream event past

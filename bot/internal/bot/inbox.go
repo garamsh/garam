@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	agent "github.com/garamsh/garam-bot/api/agent/v1alpha1"
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
 
 // taskID is the form TASK-1 gives a task's identifier, which an inbox file's name is.

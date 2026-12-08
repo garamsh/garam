@@ -16,8 +16,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1"
-	"github.com/garamsh/garam-bot/internal/claudeadapter"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/claudeadapter"
 )
 
 func main() {

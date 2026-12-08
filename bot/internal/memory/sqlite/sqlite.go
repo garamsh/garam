@@ -8,7 +8,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"github.com/garamsh/garam-bot/internal/memory"
+	"github.com/garamsh/garam/bot/internal/memory"
 )
 
 // ErrAddressedStore requires an explicit migration before source-linked recall.

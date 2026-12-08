@@ -19,11 +19,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1/reference"
-	"github.com/garamsh/garam-bot/api/declaration/v1alpha1/manifest"
-	hosting "github.com/garamsh/garam-bot/api/hosting/v1alpha1"
-	"github.com/garamsh/garam-bot/internal/daemon"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/daemon"
 )
 
 // daemonFixtureVerb makes this test binary the fixture conformance.md's server suite of interface 12

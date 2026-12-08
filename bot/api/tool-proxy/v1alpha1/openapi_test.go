@@ -3,9 +3,9 @@ package v1alpha1_test
 import (
 	"testing"
 
-	"github.com/garamsh/garam-bot/api/internal/openapicheck"
+	"github.com/garamsh/garam/bot/api/internal/openapicheck"
 
-	v1alpha1 "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 )
 
 func TestOpenAPI_MatchesTheGoTypes(t *testing.T) {

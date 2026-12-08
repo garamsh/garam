@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
@@ -12,8 +12,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/garamsh/garam-bot/operator/internal/toolcatalog"
-	"github.com/garamsh/garam-bot/operator/internal/toolsecret"
+	"github.com/garamsh/garam/bot/operator/internal/toolcatalog"
+	"github.com/garamsh/garam/bot/operator/internal/toolsecret"
 )
 
 var _ = Describe("Tool sweep", func() {

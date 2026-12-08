@@ -19,7 +19,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/workspacefile ./cm
 FROM scratch
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="garam-bot-workspacefile" \
-      org.opencontainers.image.source="https://github.com/garamsh/garam-bot" \
+      org.opencontainers.image.source="https://github.com/garamsh/garam/bot" \
       org.opencontainers.image.revision="${REVISION}"
 
 COPY --from=build /out/workspacefile /workspacefile

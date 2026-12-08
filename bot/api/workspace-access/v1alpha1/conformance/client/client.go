@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // Place is what a client has at its execution place, and the clock it keeps time by.

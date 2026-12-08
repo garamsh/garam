@@ -12,9 +12,9 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 
-	proxy "github.com/garamsh/garam-bot/pkg/toolproxy"
+	proxy "github.com/garamsh/garam/bot/pkg/toolproxy"
 
-	"github.com/garamsh/garam-bot/operator/internal/toolsecret"
+	"github.com/garamsh/garam/bot/operator/internal/toolsecret"
 )
 
 // ToolSecrets reads the tool Secret of a Bot in Namespace, the tool credentials' namespace, by its name,

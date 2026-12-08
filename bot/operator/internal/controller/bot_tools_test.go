@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/go-logr/logr"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -17,9 +17,9 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	"github.com/garamsh/garam-bot/operator/internal/ownaudience"
-	"github.com/garamsh/garam-bot/operator/internal/toolcatalog"
-	"github.com/garamsh/garam-bot/operator/internal/toolsecret"
+	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
+	"github.com/garamsh/garam/bot/operator/internal/toolcatalog"
+	"github.com/garamsh/garam/bot/operator/internal/toolsecret"
 )
 
 const (

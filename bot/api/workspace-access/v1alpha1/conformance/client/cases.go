@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	agent "github.com/garamsh/garam-bot/api/agent/v1alpha1"
-	v1alpha1 "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // The token files a client writes (interface 2's MODEL-1, MODEL-2 and TOOL-1).

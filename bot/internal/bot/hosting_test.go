@@ -14,8 +14,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/api/hosting/v1alpha1/reference"
-	"github.com/garamsh/garam-bot/internal/bot"
+	"github.com/garamsh/garam/bot/api/hosting/v1alpha1/reference"
+	"github.com/garamsh/garam/bot/internal/bot"
 )
 
 // hostingFixture runs one of interface 9's reference subcommands in dir, and decodes what it prints

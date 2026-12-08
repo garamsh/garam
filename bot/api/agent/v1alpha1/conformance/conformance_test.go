@@ -8,12 +8,12 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1"
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1/agentfake"
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1/conformance"
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1/mcpfake"
-	gateway "github.com/garamsh/garam-bot/api/model-gateway/v1alpha1"
-	"github.com/garamsh/garam-bot/api/model-gateway/v1alpha1/gatewayfake"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1/agentfake"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1/conformance"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1/mcpfake"
+	gateway "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
+	"github.com/garamsh/garam/bot/api/model-gateway/v1alpha1/gatewayfake"
 )
 
 const token = "conformance-token-0123456789abcdef"

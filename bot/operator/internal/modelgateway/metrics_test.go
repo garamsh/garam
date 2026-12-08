@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	gateway "github.com/garamsh/garam-bot/api/model-gateway/v1alpha1"
+	gateway "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
 )
 
 func TestBoundedModel_TakesAProviderNameAlone(t *testing.T) {

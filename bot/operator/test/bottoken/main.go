@@ -40,7 +40,7 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 
-	"github.com/garamsh/garam-bot/operator/internal/bottoken"
+	"github.com/garamsh/garam/bot/operator/internal/bottoken"
 )
 
 // The files serve and the fixture subcommands share in the directory.

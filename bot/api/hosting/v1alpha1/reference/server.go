@@ -19,7 +19,7 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 
-	v1alpha1 "github.com/garamsh/garam-bot/api/hosting/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 )
 
 const (

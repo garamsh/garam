@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode"
 
-	agent "github.com/garamsh/garam-bot/api/agent/v1alpha1"
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
 
 // TaskReporter is told of a Bot's tasks, a task being one message handled: one TaskStarted as the

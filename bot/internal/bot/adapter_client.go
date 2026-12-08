@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	agent "github.com/garamsh/garam-bot/api/agent/v1alpha1"
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
 
 // The adapter client's bounds: at most two connections, below DIAL-3's four dials of an instance, each

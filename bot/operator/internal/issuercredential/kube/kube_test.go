@@ -11,8 +11,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes/fake"
 
-	"github.com/garamsh/garam-bot/operator/internal/issuercredential"
-	"github.com/garamsh/garam-bot/operator/internal/issuercredential/kube"
+	"github.com/garamsh/garam/bot/operator/internal/issuercredential"
+	"github.com/garamsh/garam/bot/operator/internal/issuercredential/kube"
 )
 
 const namespace = "garam-system"

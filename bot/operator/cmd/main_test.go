@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
@@ -20,8 +20,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 	"sigs.k8s.io/yaml"
 
-	"github.com/garamsh/garam-bot/operator/internal/controller"
-	"github.com/garamsh/garam-bot/operator/internal/ownaudience"
+	"github.com/garamsh/garam/bot/operator/internal/controller"
+	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
 )
 
 // TestServedKinds_FindsTheReconciledKindsTheAPIServerServes runs discovery against an API server that

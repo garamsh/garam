@@ -23,10 +23,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/api/model-gateway/v1alpha1/gatewayfake"
+	"github.com/garamsh/garam/bot/api/model-gateway/v1alpha1/gatewayfake"
 
-	"github.com/garamsh/garam-bot/operator/internal/certificate"
-	"github.com/garamsh/garam-bot/operator/internal/replicaserving"
+	"github.com/garamsh/garam/bot/operator/internal/certificate"
+	"github.com/garamsh/garam/bot/operator/internal/replicaserving"
 )
 
 // serveTLS serves handler through replicaserving.Serve on a certificate for 127.0.0.1, and answers its

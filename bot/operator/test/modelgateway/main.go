@@ -41,15 +41,15 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/client-go/kubernetes/fake"
 
-	gateway "github.com/garamsh/garam-bot/api/model-gateway/v1alpha1"
-	"github.com/garamsh/garam-bot/api/model-gateway/v1alpha1/gatewayfake"
+	gateway "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
+	"github.com/garamsh/garam/bot/api/model-gateway/v1alpha1/gatewayfake"
 
-	"github.com/garamsh/garam-bot/operator/internal/certificate"
+	"github.com/garamsh/garam/bot/operator/internal/certificate"
 
-	"github.com/garamsh/garam-bot/operator/internal/issuercredential"
-	"github.com/garamsh/garam-bot/operator/internal/modelgateway"
-	"github.com/garamsh/garam-bot/operator/internal/replicaserving"
-	servingkube "github.com/garamsh/garam-bot/operator/internal/replicaserving/kube"
+	"github.com/garamsh/garam/bot/operator/internal/issuercredential"
+	"github.com/garamsh/garam/bot/operator/internal/modelgateway"
+	"github.com/garamsh/garam/bot/operator/internal/replicaserving"
+	servingkube "github.com/garamsh/garam/bot/operator/internal/replicaserving/kube"
 )
 
 // The files serve writes in its directory for the suite and the fixture.

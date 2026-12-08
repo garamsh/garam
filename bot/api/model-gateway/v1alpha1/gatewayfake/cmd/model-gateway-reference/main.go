@@ -28,8 +28,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	v1alpha1 "github.com/garamsh/garam-bot/api/model-gateway/v1alpha1"
-	"github.com/garamsh/garam-bot/api/model-gateway/v1alpha1/gatewayfake"
+	v1alpha1 "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
+	"github.com/garamsh/garam/bot/api/model-gateway/v1alpha1/gatewayfake"
 )
 
 // The files serve writes in its directory for the suite and the fixture.

@@ -11,9 +11,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	daemon "github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	"github.com/garamsh/garam-bot/api/declaration/v1alpha1"
-	hosting "github.com/garamsh/garam-bot/api/hosting/v1alpha1"
+	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 )
 
 // The configurations a host of an assignment refuses at start.

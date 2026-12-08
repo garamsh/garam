@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
 // reply is one scripted answer of the suite's daemon.

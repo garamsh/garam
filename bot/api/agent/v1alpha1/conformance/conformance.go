@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1"
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1/mcpfake"
-	gateway "github.com/garamsh/garam-bot/api/model-gateway/v1alpha1"
-	"github.com/garamsh/garam-bot/api/model-gateway/v1alpha1/gatewayfake"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1/mcpfake"
+	gateway "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
+	"github.com/garamsh/garam/bot/api/model-gateway/v1alpha1/gatewayfake"
 )
 
 // Subject is an adapter under test.

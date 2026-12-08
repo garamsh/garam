@@ -17,12 +17,12 @@ import (
 	"strings"
 	"time"
 
-	interface8 "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
+	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 
-	"github.com/garamsh/garam-bot/operator/internal/toolcatalog"
-	"github.com/garamsh/garam-bot/operator/internal/workspaceaccess"
-	"github.com/garamsh/garam-bot/operator/internal/workspaceaccess/issuertrust"
+	"github.com/garamsh/garam/bot/operator/internal/toolcatalog"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess/issuertrust"
 )
 
 const (

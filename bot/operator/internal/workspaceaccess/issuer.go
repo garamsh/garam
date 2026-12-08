@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
 
 // ModelIssuer obtains a Bot's model token from its place's model gateway (TOK-1), and answers the roots

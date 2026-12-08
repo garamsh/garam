@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // Snapshot is refused: an engine's local volume cannot be snapshotted (SNAP-3).

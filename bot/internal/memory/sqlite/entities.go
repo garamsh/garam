@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/garamsh/garam-bot/internal/memory"
+	"github.com/garamsh/garam/bot/internal/memory"
 )
 
 // word is one token: letters and digits, joined inside by hyphens or

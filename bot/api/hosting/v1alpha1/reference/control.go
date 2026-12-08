@@ -16,9 +16,9 @@ import (
 	"net/http"
 	"time"
 
-	daemon "github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	declaration "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
-	v1alpha1 "github.com/garamsh/garam-bot/api/hosting/v1alpha1"
+	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 )
 
 // Reasons the place writes for a bot a host does not report on (REP-3).

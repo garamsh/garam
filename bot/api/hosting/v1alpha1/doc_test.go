@@ -7,8 +7,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	daemon "github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	v1alpha1 "github.com/garamsh/garam-bot/api/hosting/v1alpha1"
+	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 )
 
 func TestCheckReport_REP1(t *testing.T) {

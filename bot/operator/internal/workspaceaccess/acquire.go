@@ -7,9 +7,9 @@ import (
 	"net/http"
 	"strings"
 
-	interface8 "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // target is the workspace a caller's attachment names, and where it is made.

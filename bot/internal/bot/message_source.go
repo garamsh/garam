@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	agent "github.com/garamsh/garam-bot/api/agent/v1alpha1"
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
 
 // Message is one message the bot is given: its identifier, stable across the source's deliveries of it,

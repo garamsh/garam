@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	toolproxy "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
+	toolproxy "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 )
 
 // maxExchangeAnswer bounds an issuer's answer read.

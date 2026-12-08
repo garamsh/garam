@@ -7,13 +7,13 @@ import (
 	"errors"
 	"fmt"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/go-jose/go-jose/v4"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 
-	"github.com/garamsh/garam-bot/operator/internal/bottoken"
+	"github.com/garamsh/garam/bot/operator/internal/bottoken"
 )
 
 // The API server's ServiceAccount issuer discovery, which every ServiceAccount may read through the

@@ -24,13 +24,13 @@ import (
 	"k8s.io/client-go/rest"
 	k8stesting "k8s.io/client-go/testing"
 
-	modelgateway "github.com/garamsh/garam-bot/api/model-gateway/v1alpha1"
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam-bot/operator/internal/bottoken"
-	"github.com/garamsh/garam-bot/operator/internal/ownaudience"
-	servingkube "github.com/garamsh/garam-bot/operator/internal/replicaserving/kube"
-	"github.com/garamsh/garam-bot/operator/internal/toolcatalog"
-	"github.com/garamsh/garam-bot/operator/internal/workspaceaccess"
+	modelgateway "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/operator/internal/bottoken"
+	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
+	servingkube "github.com/garamsh/garam/bot/operator/internal/replicaserving/kube"
+	"github.com/garamsh/garam/bot/operator/internal/toolcatalog"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
 
 const (

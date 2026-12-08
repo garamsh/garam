@@ -12,7 +12,7 @@ import (
 	"github.com/go-jose/go-jose/v4/jwt"
 	"golang.org/x/sync/singleflight"
 
-	toolproxy "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
+	toolproxy "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 )
 
 const (

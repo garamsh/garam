@@ -12,8 +12,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/fake"
 
-	"github.com/garamsh/garam-bot/pkg/naruworkspace"
-	"github.com/garamsh/garam-bot/pkg/naruworkspace/secret"
+	"github.com/garamsh/garam/bot/pkg/naruworkspace"
+	"github.com/garamsh/garam/bot/pkg/naruworkspace/secret"
 )
 
 func emptySecret() *corev1.Secret {

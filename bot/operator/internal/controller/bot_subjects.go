@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/utils/ptr"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
-	"github.com/garamsh/garam-bot/operator/internal/ownaudience"
+	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
 )
 
 // The Bot's subjects, each its own ServiceAccount token for a federated tool's audience, which the

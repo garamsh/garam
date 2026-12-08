@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"sync"
 
-	gateway "github.com/garamsh/garam-bot/api/model-gateway/v1alpha1"
+	gateway "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
 )
 
 // Usage is the record of one forwarded call (USE-1): the bot, the model asked for, the upstream's

@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
 // NewHandler serves svc as interface 12 to the peers whose uids admitted lists at each request, read by

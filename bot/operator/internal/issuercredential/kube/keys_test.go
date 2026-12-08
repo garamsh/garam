@@ -16,7 +16,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 
-	"github.com/garamsh/garam-bot/operator/internal/issuercredential/kube"
+	"github.com/garamsh/garam/bot/operator/internal/issuercredential/kube"
 )
 
 // The adapter runs over a client of an API server that answers the two discovery documents.

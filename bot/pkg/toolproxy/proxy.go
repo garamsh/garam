@@ -23,7 +23,7 @@ import (
 	"syscall"
 	"time"
 
-	toolproxy "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
+	toolproxy "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 )
 
 // maxIssueBody bounds the issue surface's body: a subject and the identity beside it.

@@ -24,10 +24,10 @@ import (
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	bottoken "github.com/garamsh/garam-bot/api/bot-token/v1alpha1"
-	"github.com/garamsh/garam-bot/api/declaration/v1alpha1"
-	hosting "github.com/garamsh/garam-bot/api/hosting/v1alpha1"
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
+	bottoken "github.com/garamsh/garam/bot/api/bot-token/v1alpha1"
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
 
 // hostingStandIn is a TLS server that records each request and answers what answer says, 204 where it

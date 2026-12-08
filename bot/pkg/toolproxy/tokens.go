@@ -8,7 +8,7 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 
-	toolproxy "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
+	toolproxy "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 )
 
 // tokenAudience is the audience of the tool tokens a proxy issues, which no other party takes

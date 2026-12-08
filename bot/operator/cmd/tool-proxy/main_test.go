@@ -25,11 +25,11 @@ import (
 	"k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/rest"
 
-	interface8 "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
+	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 
-	"github.com/garamsh/garam-bot/operator/internal/certificate"
-	"github.com/garamsh/garam-bot/operator/internal/toolproxy"
-	toolkube "github.com/garamsh/garam-bot/operator/internal/toolproxy/kube"
+	"github.com/garamsh/garam/bot/operator/internal/certificate"
+	"github.com/garamsh/garam/bot/operator/internal/toolproxy"
+	toolkube "github.com/garamsh/garam/bot/operator/internal/toolproxy/kube"
 )
 
 func parsed(t *testing.T, args ...string) options {

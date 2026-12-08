@@ -27,14 +27,14 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 
-	interface8 "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
-	proxy "github.com/garamsh/garam-bot/pkg/toolproxy"
+	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
+	proxy "github.com/garamsh/garam/bot/pkg/toolproxy"
 
-	credentialkube "github.com/garamsh/garam-bot/operator/internal/issuercredential/kube"
-	"github.com/garamsh/garam-bot/operator/internal/replicaserving"
-	servingkube "github.com/garamsh/garam-bot/operator/internal/replicaserving/kube"
-	"github.com/garamsh/garam-bot/operator/internal/toolproxy"
-	toolkube "github.com/garamsh/garam-bot/operator/internal/toolproxy/kube"
+	credentialkube "github.com/garamsh/garam/bot/operator/internal/issuercredential/kube"
+	"github.com/garamsh/garam/bot/operator/internal/replicaserving"
+	servingkube "github.com/garamsh/garam/bot/operator/internal/replicaserving/kube"
+	"github.com/garamsh/garam/bot/operator/internal/toolproxy"
+	toolkube "github.com/garamsh/garam/bot/operator/internal/toolproxy/kube"
 )
 
 type options struct {

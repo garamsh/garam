@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
@@ -24,7 +24,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 	"sigs.k8s.io/yaml"
 
-	"github.com/garamsh/garam-bot/api/cluster-connection/v1alpha1/conformance/internal/suite"
+	"github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1/conformance/internal/suite"
 )
 
 const prefix = "client/"

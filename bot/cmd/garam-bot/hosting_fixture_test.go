@@ -29,10 +29,10 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"k8s.io/apimachinery/pkg/api/meta"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	declaration "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
-	"github.com/garamsh/garam-bot/api/hosting/v1alpha1/reference"
-	"github.com/garamsh/garam-bot/internal/daemon"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/api/hosting/v1alpha1/reference"
+	"github.com/garamsh/garam/bot/internal/daemon"
 )
 
 // hostingFixtureVerb makes this test binary the fixture conformance.md's server suite of interface 9

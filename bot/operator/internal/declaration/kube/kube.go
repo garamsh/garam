@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	coordinationv1 "k8s.io/api/coordination/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -23,7 +23,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/garamsh/garam-bot/operator/internal/declaration"
+	"github.com/garamsh/garam/bot/operator/internal/declaration"
 )
 
 // FieldManager is the one field manager every write is made under (ADR 0089 decision 2).

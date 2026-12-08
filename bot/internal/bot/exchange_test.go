@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/internal/bot"
+	"github.com/garamsh/garam/bot/internal/bot"
 )
 
 // endpoint stands in for the controller's token endpoint, which htu names and the place has reached

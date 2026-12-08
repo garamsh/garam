@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	hosting "github.com/garamsh/garam-bot/api/hosting/v1alpha1"
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 )
 
 const (

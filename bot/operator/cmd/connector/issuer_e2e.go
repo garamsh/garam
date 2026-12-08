@@ -5,8 +5,8 @@ package main
 import (
 	"context"
 
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
-	"github.com/garamsh/garam-bot/operator/internal/workspaceaccess"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
 
 // stubModelIssuer is the Pod place's model issuer in the end-to-end suite's connector image, where no

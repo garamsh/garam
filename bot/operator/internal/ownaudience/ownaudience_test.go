@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/garamsh/garam-bot/operator/internal/ownaudience"
+	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
 )
 
 // apiAudience stands for an audience the API server accepts besides its URL.

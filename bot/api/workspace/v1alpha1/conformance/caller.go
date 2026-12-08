@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // Caller is the code that reads a provider's answers, as far as interface 3 binds it: a caller

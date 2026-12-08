@@ -15,8 +15,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 	"sigs.k8s.io/yaml"
 
-	"github.com/garamsh/garam-bot/api/declaration/v1alpha1/conformance"
-	"github.com/garamsh/garam-bot/api/declaration/v1alpha1/manifest"
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/conformance"
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 )
 
 // fileForm admits a manifest as garam-bot reads one from a file.

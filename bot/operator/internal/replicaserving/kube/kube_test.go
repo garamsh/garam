@@ -21,8 +21,8 @@ import (
 	"k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
 
-	"github.com/garamsh/garam-bot/operator/internal/replicaserving"
-	"github.com/garamsh/garam-bot/operator/internal/replicaserving/kube"
+	"github.com/garamsh/garam/bot/operator/internal/replicaserving"
+	"github.com/garamsh/garam/bot/operator/internal/replicaserving/kube"
 )
 
 const (

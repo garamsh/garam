@@ -10,9 +10,9 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/garamsh/garam-bot/internal/workspace"
-	"github.com/garamsh/garam-bot/internal/workspace/files"
-	"github.com/garamsh/garam-bot/internal/workspace/shell"
+	"github.com/garamsh/garam/bot/internal/workspace"
+	"github.com/garamsh/garam/bot/internal/workspace/files"
+	"github.com/garamsh/garam/bot/internal/workspace/shell"
 )
 
 // ServeOptions is what serving the data plane needs, declared here

@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/internal/bot"
+	"github.com/garamsh/garam/bot/internal/bot"
 )
 
 // botFile is a Bot of the host's namespace with name and generation.

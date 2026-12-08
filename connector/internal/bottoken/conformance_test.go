@@ -19,7 +19,7 @@ import (
 )
 
 // suite is interface 6's server conformance suite.
-const suite = "github.com/garamsh/garam-bot/api/bot-token/v1alpha1/" +
+const suite = "github.com/garamsh/garam/bot/api/bot-token/v1alpha1/" +
 	"conformance/server"
 
 // envFixture, where set, makes this test binary the suite's fixture

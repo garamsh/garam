@@ -31,7 +31,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
 
 // Harness is the name Info answers: what a Bot's spec.agent.harness names.

@@ -4,8 +4,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	hosting "github.com/garamsh/garam-bot/api/hosting/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 )
 
 // activity is a Bot's tasks as its host tells them (ACT-1, TASK-4). It is held in memory alone

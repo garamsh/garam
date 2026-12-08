@@ -8,7 +8,7 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"k8s.io/client-go/kubernetes"
 
-	"github.com/garamsh/garam-bot/operator/internal/issuercredential"
+	"github.com/garamsh/garam/bot/operator/internal/issuercredential"
 )
 
 // The API server's ServiceAccount issuer discovery, which every ServiceAccount may read through the

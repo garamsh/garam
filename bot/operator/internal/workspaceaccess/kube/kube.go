@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"log/slog"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -17,10 +17,10 @@ import (
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/garamsh/garam-bot/operator/internal/toolcatalog"
-	"github.com/garamsh/garam-bot/operator/internal/workspaceaccess"
-	"github.com/garamsh/garam-bot/operator/internal/workspaceaccess/issuertrust"
-	"github.com/garamsh/garam-bot/operator/internal/workspaceaccess/proxyissuer"
+	"github.com/garamsh/garam/bot/operator/internal/toolcatalog"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess/issuertrust"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess/proxyissuer"
 )
 
 // RuntimeContainer is the container of a Bot's Pod its process runs in, whose ID names the workload

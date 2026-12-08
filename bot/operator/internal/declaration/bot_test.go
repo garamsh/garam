@@ -3,12 +3,12 @@ package declaration_test
 import (
 	"testing"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	"github.com/garamsh/garam-bot/operator/internal/declaration"
+	"github.com/garamsh/garam/bot/operator/internal/declaration"
 )
 
 const botMira = "bot-mira"

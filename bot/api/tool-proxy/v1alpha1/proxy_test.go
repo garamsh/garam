@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	v1alpha1 "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 )
 
 func TestParseTokenRequest_TakesOneObjectOfItsMembers(t *testing.T) {

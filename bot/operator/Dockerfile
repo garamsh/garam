@@ -37,7 +37,7 @@ FROM gcr.io/distroless/static:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb3
 # The Makefile's docker targets pass the commit checked out; nothing checks it against the tree.
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="garam-bot-operator" \
-      org.opencontainers.image.source="https://github.com/garamsh/garam-bot" \
+      org.opencontainers.image.source="https://github.com/garamsh/garam/bot" \
       org.opencontainers.image.revision="${REVISION}"
 WORKDIR /
 COPY --from=builder /workspace/manager .

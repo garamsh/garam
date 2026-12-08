@@ -28,11 +28,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	agent "github.com/garamsh/garam-bot/api/agent/v1alpha1"
-	access "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
-	"github.com/garamsh/garam-bot/api/workspace-access/v1alpha1/reference"
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam-bot/internal/bot"
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace-access/v1alpha1/reference"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/bot"
 )
 
 // The client of interface 7 is checked against the reference server, which stands in for the place's

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
 // scene is a client against the suite's daemon and a clock the suite moves.

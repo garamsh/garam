@@ -3,10 +3,10 @@ package v1alpha1_test
 import (
 	"testing"
 
-	"github.com/garamsh/garam-bot/api/internal/openapicheck"
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/internal/openapicheck"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 
-	v1alpha1 "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
 
 func TestOpenAPI_MatchesTheGoTypes(t *testing.T) {

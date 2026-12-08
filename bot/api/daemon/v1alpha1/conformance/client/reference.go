@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
 // ReferenceClient is the suite's own client of interface 12: the smallest code that passes the client

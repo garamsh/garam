@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
 // LoginHarness is the one harness the reference place keeps a login for (LOGIN-1).

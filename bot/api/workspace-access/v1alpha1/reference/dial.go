@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	v1alpha1 "github.com/garamsh/garam-bot/api/workspace-access/v1alpha1"
-	workspace "github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // dial opens one connection to the workspace's interface 2 port, which in the reference echoes what

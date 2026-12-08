@@ -8,7 +8,7 @@ import (
 
 	mvmd "github.com/garamsh/mvmd/lib/runtimeapi/v1alpha2"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // snapshot returns the disk snapshot of this place's name, or nil.

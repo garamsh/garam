@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	botv1 "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	coordinationv1 "k8s.io/api/coordination/v1"
@@ -24,9 +24,9 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 
-	"github.com/garamsh/garam-bot/api/cluster-connection/v1alpha1/reference"
-	"github.com/garamsh/garam-bot/operator/internal/clusteridentity"
-	"github.com/garamsh/garam-bot/operator/internal/declaration"
+	"github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1/reference"
+	"github.com/garamsh/garam/bot/operator/internal/clusteridentity"
+	"github.com/garamsh/garam/bot/operator/internal/declaration"
 )
 
 const reportPath = "/cluster-connection/v1alpha1/clusters/self/reports"

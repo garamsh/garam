@@ -3,7 +3,7 @@ package conformance
 import (
 	"context"
 
-	"github.com/garamsh/garam-bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // ReferenceCaller is the smallest caller that keeps interface 3's obligations on one: the suite's

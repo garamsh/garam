@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	agent "github.com/garamsh/garam-bot/api/agent/v1alpha1"
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"golang.org/x/net/http/httpproxy"
 )
 

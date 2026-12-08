@@ -10,7 +10,7 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 
-	v1alpha1 "github.com/garamsh/garam-bot/api/tool-proxy/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 )
 
 // Credentials issues and checks the place's credentials naming an issuer, as a cluster's projected

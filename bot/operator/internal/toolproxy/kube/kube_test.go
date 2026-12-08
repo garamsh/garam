@@ -16,10 +16,10 @@ import (
 	"k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
 
-	proxy "github.com/garamsh/garam-bot/pkg/toolproxy"
+	proxy "github.com/garamsh/garam/bot/pkg/toolproxy"
 
-	"github.com/garamsh/garam-bot/operator/internal/toolproxy/kube"
-	"github.com/garamsh/garam-bot/operator/internal/toolsecret"
+	"github.com/garamsh/garam/bot/operator/internal/toolproxy/kube"
+	"github.com/garamsh/garam/bot/operator/internal/toolsecret"
 )
 
 // The test's tools and credential.

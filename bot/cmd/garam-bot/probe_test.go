@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	garambot "github.com/garamsh/garam-bot/cmd/garam-bot"
-	"github.com/garamsh/garam-bot/internal/bot"
+	garambot "github.com/garamsh/garam/bot/cmd/garam-bot"
+	"github.com/garamsh/garam/bot/internal/bot"
 )
 
 func probe(t *testing.T, args ...string) (string, error) {

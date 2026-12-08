@@ -25,14 +25,26 @@ const (
 // defaultListen is where bot tokens are served, on loopback alone.
 const defaultListen = "127.0.0.1:8445"
 
+// The garam deployment this package is built for: the machine endpoint
+// connector.env names, and the server root the package ships for it
+// (garam#2235 decision 2). The shipped root is the default CA for that
+// endpoint alone; GARAM_CONNECTOR_SERVER_CA_FILE overrides it, and a
+// deployment other than this one names its own root or trusts the
+// system's.
+const (
+	defaultServerURL    = "https://machine.garam.sh:8443"
+	defaultServerCAFile = "/etc/garam/server-root.crt"
+)
+
 // HostConfig is what cmd/host runs under.
 type HostConfig struct {
 	// ServerURL is garam's cluster-connection base URL: https, with
 	// no trailing slash, kept as spelled, port included, because garam
 	// compares what is signed for it exactly.
 	ServerURL string
-	// CAFile holds the one root garam's certificate chains to. Empty
-	// trusts the system's roots.
+	// CAFile holds the roots garam's certificate chains to, a bundle a
+	// rotation may fill with more than one certificate (ADR-0199).
+	// Empty trusts the system's roots.
 	CAFile string
 	// StateDir holds the connector's key and record.
 	StateDir string
@@ -77,6 +89,12 @@ func LoadHost(getenv func(string) string) (HostConfig, error) {
 	}
 	if !filepath.IsAbs(cfg.StateDir) {
 		return HostConfig{}, invalid(EnvStateDir + " must be an absolute path")
+	}
+	// The shipped root is the default CA for the default machine
+	// endpoint alone; GARAM_CONNECTOR_SERVER_CA_FILE overrides it, and
+	// another deployment trusts the system's roots or names its own.
+	if cfg.CAFile == "" && cfg.ServerURL == defaultServerURL {
+		cfg.CAFile = defaultServerCAFile
 	}
 	return cfg, nil
 }

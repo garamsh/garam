@@ -24,6 +24,7 @@ for file in \
 	/usr/bin/garam-connector \
 	"$unit" \
 	/etc/garam/connector.env \
+	/etc/garam/server-root.crt \
 	/usr/lib/sysusers.d/garam-connector.conf
 do
 	[ -e "$file" ] || fail "$file is not installed"
@@ -40,6 +41,9 @@ getent group garam-bot-users | cut -d: -f4 | tr ',' '\n' | grep -qx garam-connec
 mode /etc/garam/connector.env "644 root:root"
 grep -qx 'GARAM_CONNECTOR_SERVER_URL=https://machine.garam.sh:8443' /etc/garam/connector.env ||
 	fail "connector.env names another server"
+mode /etc/garam/server-root.crt "644 root:root"
+grep -q 'BEGIN CERTIFICATE' /etc/garam/server-root.crt ||
+	fail "the server root is not a certificate"
 
 systemd-analyze verify "$unit" || fail "$unit does not verify"
 

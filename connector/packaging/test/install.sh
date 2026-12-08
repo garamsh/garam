@@ -37,6 +37,9 @@ getent group garam-bot-users | cut -d: -f4 | tr ',' '\n' | grep -qx garam-connec
 mode /etc/garam/connector.env "644 root:root"
 grep -qx 'GARAM_CONNECTOR_SERVER_URL=https://machine.garam.sh:8443' /etc/garam/connector.env ||
 	fail "connector.env names another server"
+mode /etc/garam/server-root.crt "644 root:root"
+grep -q 'BEGIN CERTIFICATE' /etc/garam/server-root.crt ||
+	fail "the server root is not a certificate"
 
 systemctl enable --now "$unit"
 # Longer than a failed start takes to show.

@@ -31,6 +31,14 @@ contents:
     type: config|noreplace
     file_info:
       mode: 0644
+  # garam's server root, the connector's default CA for the default
+  # machine endpoint alone (garam#2235 decision 2). It is replaced on an
+  # upgrade, not kept as a config file, so a rotation ships the new
+  # bundle (connector/README.md).
+  - src: packaging/server-root.crt
+    dst: /etc/garam/server-root.crt
+    file_info:
+      mode: 0644
   - src: packaging/sysusers/garam-connector.conf
     dst: /usr/lib/sysusers.d/garam-connector.conf
     file_info:

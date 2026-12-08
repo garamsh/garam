@@ -35,14 +35,27 @@ socket group, `garam-bot-users`. The unit's settings are in
 ## Server root
 
 `machine.garam.sh` presents a certificate that chains to garam's own
-server root, not to a system root, and no package carries that root.
+server root, not to a system root. This package ships that root as
+`/etc/garam/server-root.crt`, and the connector uses it as the default
+CA for the default endpoint, `https://machine.garam.sh:8443`, alone.
 
-1. Get the root, a PEM certificate, from whoever runs the deployment:
-   it is the file `GARAM_MACHINE_SERVER_ROOT_FILE` names there.
-2. Put it in place:
-   `sudo install -m 0644 <file> /etc/garam/server-root.crt`
-3. Remove the `#` before `GARAM_CONNECTOR_SERVER_CA_FILE` in
-   `/etc/garam/connector.env`.
+- **Where it comes from.** It is the certificate at
+  `kubernetes/components/garam-connector/garam-root.yaml` in
+  `garamsh/aurora`, the ConfigMap `garam-server-root-ca`, key `ca.crt`.
+  The key is held where garam cannot reach it.
+- **Its expiry and fingerprint.** It expires 2027-11-23T12:53:40Z, and
+  its SHA-256 fingerprint is
+  `20:4C:AF:02:15:2A:0F:1A:52:FC:B9:EF:1C:5C:B2:8C:27:6A:B5:36:8B:4C:6F:82:FA:D8:EC:AA:CA:EE:81:29`.
+- **How to rotate it.** Copy the new certificate from aurora into
+  `connector/packaging/server-root.crt` in a pull request. The file is
+  a bundle: it may hold the old and the new certificate together, and
+  the connector accepts a chain to any of them (ADR-0199), so a
+  rotation ships both before the old one expires.
+- **The default fits the garam.sh deployment alone.** For another
+  deployment, set `GARAM_CONNECTOR_SERVER_URL` and
+  `GARAM_CONNECTOR_SERVER_CA_FILE` in `/etc/garam/connector.env` to its
+  endpoint and root. Off the default endpoint the installed root is
+  not used, and the system's roots are trusted.
 
 ## Start order
 
@@ -62,9 +75,11 @@ server root, not to a system root, and no package carries that root.
 - Fedora: `sudo dnf remove garam-connector`
 - Arch: `sudo pacman -R garam-connector`
 
-Removal stops and disables the service and keeps the account, its
-group memberships, `/etc/garam/server-root.crt` and the connector's key
-and record. To forget this computer's identity as well:
+Removal stops and disables the service and removes the package's
+files, `/etc/garam/server-root.crt` among them. It keeps the account,
+its group memberships, an edited `/etc/garam/connector.env` where the
+package manager keeps a config file, and the connector's key and
+record. To forget this computer's identity as well:
 
 - `sudo rm -r /var/lib/garam-connector`
 - `sudo userdel garam-connector`

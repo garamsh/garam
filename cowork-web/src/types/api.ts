@@ -445,6 +445,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description What a document is for (ADR-0215). A kind never changes.
+         * @enum {string}
+         */
+        DocumentKind: "note" | "meeting" | "task" | "conversation";
+        /**
+         * @description Where a document is placed. It places and restricts nobody: the
+         *     policy service's decision comes first, and a `mine` document's
+         *     reader list, its owner and attendees, narrows it. A document
+         *     beneath another takes its parent's scope and team.
+         * @enum {string}
+         */
+        DocumentScope: "mine" | "team" | "organisation";
+        /**
+         * @description Where a task stands. Empty for a document that is not a task.
+         * @enum {string}
+         */
+        DocumentStatus: "todo" | "doing" | "done";
+        /** @description A page, which is a document (ADR-0215). */
         Page: {
             /** @example k3v7q2m9x4ab */
             id: string;
@@ -465,6 +484,23 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            kind: components["schemas"]["DocumentKind"];
+            scope: components["schemas"]["DocumentScope"];
+            /** @description The team of a `team` scope, empty for any other. */
+            team: string;
+            /** @description The GRN of the person or bot the document is its own to. */
+            owner: string;
+            /**
+             * @description The GRNs of who a meeting or conversation is with, in the
+             *     order they were named. A `mine` document's reader list is
+             *     its owner and these.
+             */
+            attendees: string[];
+            /** @description A task's assignee, a person's or a bot's GRN; empty for none and for a document that is not a task. */
+            assignee: string;
+            status: components["schemas"]["DocumentStatus"];
+            /** @description A task's due date as YYYY-MM-DD, empty for none and for a document that is not a task. */
+            due: string;
         };
         PageList: {
             pages: components["schemas"]["Page"][];
@@ -473,11 +509,40 @@ export interface components {
             title: string;
             /** @description The page to create it under. Left out, the top of the tree. */
             parent?: string;
+            /** @description Left out, a note. */
+            kind?: components["schemas"]["DocumentKind"];
+            /** @description Left out, the organisation; under a parent, the parent's, and naming another is refused. */
+            scope?: components["schemas"]["DocumentScope"];
+            /** @description Required by the `team` scope, refused by any other. */
+            team?: string;
+            /** @description A person's or a bot's GRN. Left out, the caller. */
+            owner?: string;
+            attendees?: string[];
+            /** @description A task's alone. */
+            assignee?: string;
+            /** @description A task's alone; todo where it is left out. */
+            status?: components["schemas"]["DocumentStatus"];
+            /** @description A task's alone, as YYYY-MM-DD. */
+            due?: string;
         };
         PageUpdate: {
             title?: string;
             parent?: string;
             position?: number;
+            /**
+             * @description Only on a document at the top of the tree, and with the
+             *     team it belongs to; it is set on every document beneath it.
+             */
+            scope?: components["schemas"]["DocumentScope"];
+            team?: string;
+            owner?: string;
+            /** @description Replaces the list. */
+            attendees?: string[];
+            /** @description A task's alone; empty takes it off. */
+            assignee?: string;
+            status?: components["schemas"]["DocumentStatus"];
+            /** @description A task's alone; empty takes it off. */
+            due?: string;
         };
         Channel: {
             id: string;

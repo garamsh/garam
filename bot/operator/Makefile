@@ -1,0 +1,715 @@
+# Image URL to use all building/pushing image targets
+IMG ?= controller:latest
+# YEAR defines the year value used for substituting the YEAR placeholder in the boilerplate header.
+YEAR ?= $(shell date +%Y)
+
+# Get the currently used golang install path (in GOPATH/bin, unless GOBIN is set)
+ifeq (,$(shell go env GOBIN))
+GOBIN=$(shell go env GOPATH)/bin
+else
+GOBIN=$(shell go env GOBIN)
+endif
+
+# CONTAINER_TOOL defines the container tool to be used for building images.
+# Be aware that the target commands are only tested with Docker which is
+# scaffolded by default. However, you might want to replace it to use other
+# tools. (i.e. podman)
+CONTAINER_TOOL ?= docker
+
+# Setting SHELL to bash allows bash commands to be executed by recipes.
+# Options are set to exit when a recipe line exits non-zero or a piped command fails.
+SHELL = /usr/bin/env bash -o pipefail
+.SHELLFLAGS = -ec
+
+# Every `go` invocation below builds with at least the toolchain this module
+# targets. Left unset, `go install` picks the oldest toolchain satisfying the
+# tool's own go directive, which can be older than go.mod targets — golangci-lint
+# built that way then refuses to run against this module. Reading the floor from
+# go.mod keeps the version written in one place, and `+auto` still lets a tool
+# that needs a newer Go fetch one.
+export GOTOOLCHAIN := go$(shell sed -n 's/^go //p' go.mod)+auto
+
+.PHONY: all
+all: build
+
+##@ General
+
+# The help target prints out all targets with their descriptions organized
+# beneath their categories. The categories are represented by '##@' and the
+# target descriptions by '##'. The awk command is responsible for reading the
+# entire set of makefiles included in this invocation, looking for lines of the
+# file as xyz: ## something, and then pretty-format the target and help. Then,
+# if there's a line with ##@ something, that gets pretty-printed as a category.
+# More info on the usage of ANSI control characters for terminal formatting:
+# https://en.wikipedia.org/wiki/ANSI_escape_code#SGR_parameters
+# More info on the awk command:
+# http://linuxcommand.org/lc3_adv_awk.php
+
+.PHONY: help
+help: ## Display this help.
+	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n"} /^[a-zA-Z_0-9-]+:.*?##/ { printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2 } /^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5) } ' $(MAKEFILE_LIST)
+
+##@ Development
+
+.PHONY: manifests
+manifests: controller-gen ## Generate WebhookConfiguration, ClusterRole and CustomResourceDefinition objects.
+	"$(CONTROLLER_GEN)" rbac:roleName=manager-role crd webhook paths="./..." output:crd:artifacts:config=config/crd/bases
+
+.PHONY: generate
+generate: controller-gen ## Generate code containing DeepCopy, DeepCopyInto, and DeepCopyObject method implementations.
+	"$(CONTROLLER_GEN)" object paths="./..."
+
+.PHONY: fmt
+fmt: ## Run go fmt against code.
+	go fmt ./...
+
+.PHONY: vet
+vet: ## Run go vet against code.
+	go vet ./...
+
+.PHONY: test
+test: manifests generate fmt vet setup-envtest ## Run tests.
+	KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" go test $$(go list ./... | grep -v /e2e) -coverprofile cover.out
+
+# TODO(user): To use a different vendor for e2e tests, modify the setup under 'tests/e2e'.
+# The default setup installs Kind into $(LOCALBIN) and builds/loads the Manager Docker image locally.
+# kubectl kuberc is disabled by default for test isolation; enable with:
+# - KUBECTL_KUBERC=true
+# CertManager is installed by default; skip with:
+# - CERT_MANAGER_INSTALL_SKIP=true
+KIND_CLUSTER ?= garam-bot-operator-test-e2e
+
+# The kubeconfig this run owns, and the destination of every command the suite
+# makes: `go test` below carries it, and kubectl, kustomize and the sub-makes
+# `make deploy` and `make undeploy` all inherit it from there. Given no
+# --kubeconfig, kind writes $KUBECONFIG or ~/.kube/config and rewrites its
+# current-context on every create and delete, so a run reading that file takes
+# its destination from whatever another process last left in it — which is how a
+# run aimed at Kind reached a production cluster (#111). Under dist/ because a
+# target writes it and nothing tracks it.
+KUBECONFIG_E2E := $(abspath dist/kubeconfig-$(KIND_CLUSTER))
+
+.PHONY: setup-test-e2e
+setup-test-e2e: kind ## Set up a Kind cluster for e2e tests if it does not exist
+	@mkdir -p dist
+	@case "$$("$(KIND)" get clusters)" in \
+		*"$(KIND_CLUSTER)"*) \
+			echo "Kind cluster '$(KIND_CLUSTER)' already exists. Writing its kubeconfig to $(KUBECONFIG_E2E)."; \
+			"$(KIND)" export kubeconfig --name $(KIND_CLUSTER) --kubeconfig "$(KUBECONFIG_E2E)" ;; \
+		*) \
+			echo "Creating Kind cluster '$(KIND_CLUSTER)' with kubeconfig $(KUBECONFIG_E2E)..."; \
+			"$(KIND)" create cluster --name $(KIND_CLUSTER) --kubeconfig "$(KUBECONFIG_E2E)" ;; \
+	esac
+
+# conformance.md's suites, run from the api module's cluster-connection/v1alpha1/conformance/ behind
+# -tags=conformance, so `make test` leaves them out. They are packages of that module, so each target
+# builds and tests them from ../api. Each ends by counting its tests that passed,
+# failed and skipped, and the suite names every pending one, because a run whose tests all skipped
+# exits zero as one that ran them does.
+CONFORMANCE_MODULE = ../api
+CONFORMANCE_DIR = ./cluster-connection/v1alpha1/conformance
+CONFORMANCE_REFERENCE ?= $(LOCALBIN)/cluster-connection-reference
+
+# The server suite against the reference server, started on a root it generates for the run. Its
+# registration bound is raised so the suite's own registrations stay under it, and
+# throttle-spends-nothing still meets it. The fixture socket lives in a mktemp directory, so TMPDIR
+# must leave its path under the 108 bytes a Unix socket path allows.
+.PHONY: conformance-server
+conformance-server: ## Run conformance.md's server suite against the reference server.
+	cd $(CONFORMANCE_MODULE) && go build -o "$(CONFORMANCE_REFERENCE)" ./cluster-connection/v1alpha1/reference/cmd/cluster-connection-reference
+	@dir=$$(mktemp -d); status=0; \
+	"$(CONFORMANCE_REFERENCE)" --dir "$$dir" serve --registration-limit 200 >"$$dir/ready" 2>"$$dir/server.log" & pid=$$!; \
+	trap 'kill $$pid 2>/dev/null; rm -r -- "$${dir:?}"' EXIT; \
+	for _ in $$(seq 100); do [ -s "$$dir/ready" ] && break; sleep 0.1; done; \
+	[ -s "$$dir/ready" ] || { cat "$$dir/server.log" >&2; exit 1; }; \
+	cd $(CONFORMANCE_MODULE) || exit 1; \
+	CONFORMANCE_BASE_URL="$$(cat "$$dir/url")" CONFORMANCE_TRUST_FILE="$$dir/ca.pem" \
+	CONFORMANCE_FIXTURE="$(CONFORMANCE_REFERENCE) --dir $$dir" \
+		go test -tags=conformance $(CONFORMANCE_DIR)/server/ -v -count=1 -timeout 20m 2>&1 | tee "$$dir/log" || status=$$?; \
+	echo "conformance-server: every test of conformance.md's server suite, against the reference server:" \
+		"$$(grep -c '^    --- PASS' "$$dir/log") passed, $$(grep -c '^    --- FAIL' "$$dir/log") failed," \
+		"$$(grep -c '^    --- SKIP' "$$dir/log") skipped"; \
+	exit $$status
+
+# The client suite against cmd/connector, every placeholder of conformance.md's command line given,
+# and the identity Secret the connector chart creates empty (ADR 0091). Its tests run in parallel, so
+# client/reports/at-least-every-5m's real five minutes overlap the rest. It starts envtest and one
+# connector per test, so it is a heavy job.
+CONFORMANCE_CONNECTOR ?= $(LOCALBIN)/connector
+CONFORMANCE_CLIENT ?= $(CONFORMANCE_CONNECTOR) --garam-url={base-url} --garam-root-file={trust-file} \
+	--registration-token-file={token-file} --release-namespace={release-namespace} --release-name={release-name} \
+	--watch-namespaces={watch-namespaces} --rotation-period={rotation-period} --report-only={report-only} \
+	--bot-token-address={listen-address}
+.PHONY: conformance-client
+conformance-client: setup-envtest ## Run conformance.md's client suite against cmd/connector.
+	go build -o "$(CONFORMANCE_CONNECTOR)" ./cmd/connector
+	@log=$$(mktemp); status=0; \
+	cd $(CONFORMANCE_MODULE) || exit 1; \
+	KUBEBUILDER_ASSETS="$$("$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" \
+	CONFORMANCE_CLIENT='$(CONFORMANCE_CLIENT)' CONFORMANCE_CLIENT_SECRETS=garam-connector-identity \
+		go test -tags=conformance $(CONFORMANCE_DIR)/client/ -v -count=1 -parallel 12 -timeout 20m 2>&1 | tee "$$log" || status=$$?; \
+	echo "conformance-client: every test of conformance.md's client suite, against cmd/connector:" \
+		"$$(grep -c '^    --- PASS' "$$log") passed, $$(grep -c '^    --- FAIL' "$$log") failed," \
+		"$$(grep -c '^    --- SKIP' "$$log") skipped"; \
+	rm -f "$$log"; exit $$status
+
+# Interface 7's server suite (api/workspace-access/v1alpha1/conformance.md) against the connector's
+# internal/workspaceaccess, served by test/workspaceaccess over stand-ins for the API server, the
+# watched namespaces and a provider. The harness is built under the e2e tag, which its test hooks
+# need, and no release carries it. The skips are the cases its fixture answers cannotModel.
+WORKSPACE_ACCESS_HARNESS ?= $(LOCALBIN)/workspaceaccess-harness
+.PHONY: conformance-workspace-access
+conformance-workspace-access: ## Run interface 7's server suite against the connector's workspace access service.
+	go build -tags e2e -o "$(WORKSPACE_ACCESS_HARNESS)" ./test/workspaceaccess
+	@dir=$$(mktemp -d); status=0; \
+	"$(WORKSPACE_ACCESS_HARNESS)" --dir "$$dir" serve >"$$dir/ready" 2>"$$dir/server.log" & pid=$$!; \
+	trap 'kill $$pid 2>/dev/null; rm -r -- "$${dir:?}"' EXIT; \
+	for _ in $$(seq 100); do [ -s "$$dir/ready" ] && break; sleep 0.1; done; \
+	[ -s "$$dir/ready" ] || { cat "$$dir/server.log" >&2; exit 1; }; \
+	cd $(CONFORMANCE_MODULE) || exit 1; \
+	CONFORMANCE_BASE_URL="$$(cat "$$dir/url")" CONFORMANCE_TRUST_FILE="$$dir/ca.pem" \
+	CONFORMANCE_FIXTURE="$(WORKSPACE_ACCESS_HARNESS) --dir $$dir" \
+		go test -tags=conformance ./workspace-access/v1alpha1/conformance/server/ -v -count=1 2>&1 | tee "$$dir/log" || status=$$?; \
+	passed=$$(grep -c '^    --- PASS' "$$dir/log"); \
+	echo "conformance-workspace-access: interface 7's server suite, against internal/workspaceaccess:" \
+		"$$passed passed, $$(grep -c '^    --- FAIL' "$$dir/log") failed, $$(grep -c '^    --- SKIP' "$$dir/log") skipped"; \
+	test "$$passed" -gt 0 || exit 1; \
+	exit $$status
+
+# Interface 5's server suite (api/model-gateway/v1alpha1/conformance.md) against the cluster's model
+# gateway, internal/modelgateway, served by test/modelgateway over stand-ins for the API server's keys
+# and Secrets, with gatewayfake's provider as its upstream. It runs once per profile (PRO-1, PRO-2):
+# the place profile with the base URL below a path of its own, and the model profile at the root
+# (T-2). A third run is the place profile with the issue surface apart, on a listener of its own, as
+# the chart serves it (T-2). The harness is built under the e2e tag, and no release carries it.
+MODEL_GATEWAY_HARNESS ?= $(LOCALBIN)/modelgateway-harness
+model_gateway_base_place = /gateway
+model_gateway_base_model =
+model_gateway_base_apart = /gateway
+model_gateway_profile_place = place
+model_gateway_profile_model = model
+model_gateway_profile_apart = place
+model_gateway_serve_apart = --issue-apart
+.PHONY: conformance-model-gateway conformance-model-gateway-place conformance-model-gateway-model conformance-model-gateway-apart
+conformance-model-gateway: conformance-model-gateway-place conformance-model-gateway-model conformance-model-gateway-apart ## Run interface 5's server suite against the cluster's model gateway, in each profile, and with the issue surface apart.
+conformance-model-gateway-place conformance-model-gateway-model conformance-model-gateway-apart: conformance-model-gateway-%:
+	go build -tags e2e -o "$(MODEL_GATEWAY_HARNESS)" ./test/modelgateway
+	@dir=$$(mktemp -d); status=0; \
+	"$(MODEL_GATEWAY_HARNESS)" --dir "$$dir" serve --base-path "$(model_gateway_base_$*)" $(model_gateway_serve_$*) >"$$dir/ready" 2>"$$dir/server.log" & pid=$$!; \
+	trap 'kill $$pid 2>/dev/null; rm -r -- "$${dir:?}"' EXIT; \
+	for _ in $$(seq 100); do [ -s "$$dir/ready" ] && break; sleep 0.1; done; \
+	[ -s "$$dir/ready" ] || { cat "$$dir/server.log" >&2; exit 1; }; \
+	cd $(CONFORMANCE_MODULE) || exit 1; \
+	CONFORMANCE_PROFILE=$(model_gateway_profile_$*) CONFORMANCE_BASE_URL="$$(cat "$$dir/url")" CONFORMANCE_TRUST_FILE="$$dir/ca.pem" \
+	CONFORMANCE_ISSUE_BASE_URL="$$(cat "$$dir/issue-url" 2>/dev/null)" CONFORMANCE_FIXTURE="$(MODEL_GATEWAY_HARNESS) --dir $$dir" \
+		go test -tags=conformance ./model-gateway/v1alpha1/conformance/server/ -v -count=1 2>&1 | tee "$$dir/log" || status=$$?; \
+	passed=$$(grep -c '^    --- PASS' "$$dir/log"); \
+	echo "conformance-model-gateway: interface 5's server suite, against internal/modelgateway, run $*, profile $(model_gateway_profile_$*), base path '$(model_gateway_base_$*)':" \
+		"$$passed passed, $$(grep -c '^    --- FAIL' "$$dir/log") failed, $$(grep -c '^    --- SKIP' "$$dir/log") skipped"; \
+	test "$$passed" -gt 0 || exit 1; \
+	exit $$status
+
+# Interface 6's server suite (api/bot-token/v1alpha1/conformance.md) against the connector's
+# internal/bottoken, served by test/bottoken over stand-ins for the API server's keys and Pods, the
+# applied Bots and garam. The harness is built under the e2e tag, and no release carries it. The skips
+# are the cases its fixture answers cannotModel.
+BOT_TOKEN_HARNESS ?= $(LOCALBIN)/bottoken-harness
+.PHONY: conformance-bot-token
+conformance-bot-token: ## Run interface 6's server suite against the connector's bot token service.
+	go build -tags e2e -o "$(BOT_TOKEN_HARNESS)" ./test/bottoken
+	@dir=$$(mktemp -d); status=0; \
+	"$(BOT_TOKEN_HARNESS)" --dir "$$dir" serve >"$$dir/ready" 2>"$$dir/server.log" & pid=$$!; \
+	trap 'kill $$pid 2>/dev/null; rm -r -- "$${dir:?}"' EXIT; \
+	for _ in $$(seq 100); do [ -s "$$dir/ready" ] && break; sleep 0.1; done; \
+	[ -s "$$dir/ready" ] || { cat "$$dir/server.log" >&2; exit 1; }; \
+	cd $(CONFORMANCE_MODULE) || exit 1; \
+	CONFORMANCE_BASE_URL="$$(cat "$$dir/url")" CONFORMANCE_TRUST_FILE="$$dir/ca.pem" \
+	CONFORMANCE_FIXTURE="$(BOT_TOKEN_HARNESS) --dir $$dir" \
+		go test -tags=conformance ./bot-token/v1alpha1/conformance/server/ -v -count=1 2>&1 | tee "$$dir/log" || status=$$?; \
+	passed=$$(grep -c '^    --- PASS' "$$dir/log"); \
+	echo "conformance-bot-token: interface 6's server suite, against internal/bottoken:" \
+		"$$passed passed, $$(grep -c '^    --- FAIL' "$$dir/log") failed, $$(grep -c '^    --- SKIP' "$$dir/log") skipped"; \
+	test "$$passed" -gt 0 || exit 1; \
+	exit $$status
+
+# How long `go test` may run the Kind suite, every phase included. Without it
+# go test's default of 10 minutes applies, and AfterSuite was killed past it
+# with all nine specs passed (#276). Sized from the slowest phases measured on
+# the dev host, each a Ginkgo-reported duration:
+#   BeforeSuite  458.6 s  (#275; 342.4 s on #276's run)
+#   9 specs       70.0 s  (#276's run; the slowest single spec 26.0 s)
+#   AfterSuite  >=71.4 s  (#275: 600 - 458.6 - 70.0, still uninstalling
+#                          cert-manager when the default fired; 44.5 s on
+#                          #276's run)
+# The slowest run therefore needed more than 600 s. 30 minutes is three times
+# that, so every phase may take three times its slowest measure before the
+# timeout, rather than a slow host, ends the run.
+E2E_TIMEOUT ?= 30m
+
+.PHONY: test-e2e
+test-e2e: setup-test-e2e manifests generate fmt vet ## Run the e2e tests. Expected an isolated environment using Kind.
+	KUBECONFIG="$(KUBECONFIG_E2E)" KIND=$(KIND) KIND_CLUSTER=$(KIND_CLUSTER) go test -tags=e2e -timeout $(E2E_TIMEOUT) ./test/e2e/ -v -ginkgo.v
+	$(MAKE) cleanup-test-e2e
+
+# The connector chart on a kind cluster of its own, against the cluster-connection reference server:
+# #1256's criteria (connected, a garam-owned and a cluster-owned Bot, a tombstone and a conflict, the
+# Bots kept running with the connector scaled to zero) and a Bot's whole path through interface 7 and the
+# claude-code adapter (test/e2e/connector, docs/architecture/connector.md §End-to-end suite). It builds
+# every image, pushes them to a registry beside the cluster, and removes the cluster and its containers
+# when it ends; E2E_KEEP=1 keeps them. The suite refuses to start where the load average is above 12 or a
+# qemu-system process runs. The two conformance suites of interface 2 follow it, so one target reports all
+# of the criteria that run here (the seventh is Conformance); the sixth, Rights, is chart-check's.
+.PHONY: test-connector-e2e
+test-connector-e2e: kind helm ## Run the connector chart on a kind cluster against the reference server, then interface 2's conformance suites.
+	go test -tags=e2e -count=1 -timeout $(E2E_TIMEOUT) ./test/e2e/connector/ -v -ginkgo.v
+	$(MAKE) conformance-server conformance-client
+
+.PHONY: cleanup-test-e2e
+cleanup-test-e2e: kind ## Tear down the Kind cluster used for e2e tests
+	@"$(KIND)" delete cluster --name $(KIND_CLUSTER) --kubeconfig "$(KUBECONFIG_E2E)"
+	@rm -f "$(KUBECONFIG_E2E)"
+
+# Every golangci-lint invocation below analyses against a cache scoped to this
+# checkout. The default location is per-user, and each entry carries the
+# absolute path the file was first seen at, so a second checkout holding
+# identical content inherits results keyed to the first's paths -- which the
+# `generated` and `nolint` exclusions then cannot open, and issues they would
+# have filtered are reported instead (#71). `lint-coverage` overrides this with
+# the temporary cache its probe needs.
+export GOLANGCI_LINT_CACHE = $(LOCALBIN)/golangci-lint-cache
+
+.PHONY: lint
+lint: lint-coverage golangci-lint ## Run golangci-lint linter
+	"$(GOLANGCI_LINT)" run
+
+# `0 issues.` reads the same whether the linter opened every file or none, and
+# here it has already been the second: until #36 nothing behind `//go:build e2e`
+# was ever read. This target plants a misspelling in every tracked Go file, in a
+# copy of the tree, and requires the linter to report each one back — a file the
+# config stops reaching fails the check instead of going quiet. Generated output
+# is left out because `exclusions.generated` filters its findings by design.
+# Each file is tested on its own because `grep -L` exits 1 where no file carries
+# the generated header, as in a tree with no generated Go file.
+# The flags lift the truncation that would keep 3 of the 14 identical findings,
+# and run only the linter carrying the plant: reach is decided by the build
+# tags, paths and exclusions, which all still apply, and a full analysis costs
+# 17s against 0.2s for the same answer.
+# That flag also overrides the `enable` list, so the plant says something about
+# `make lint` only while that list still names misspell: requiring it is what
+# fails a list emptied to nothing, which otherwise leaves this line and
+# `0 issues.` reading exactly as they do on a healthy run (#50). The second
+# `sed` stops the read at the disabled half of `linters`, which a lost blank
+# line would otherwise let answer for the enabled half. The count is of how many
+# linters run, not of which — dropping one of the other 19 leaves both numbers
+# right.
+.PHONY: lint-coverage
+lint-coverage: golangci-lint ## Report the linters make lint runs and the tracked Go files it reaches, and fail when either covers nothing.
+	@rules=$$("$(GOLANGCI_LINT)" linters | sed -n '/^Enabled by your configuration/,/^$$/p' | sed -n '/^Disabled/q; s/^\([^: ]*\): .*/\1/p'); \
+	enabled=$$(printf '%s\n' "$$rules" | grep -c . || true); \
+	printf '%s\n' "$$rules" | grep -qx misspell || { echo "lint coverage: misspell is not among the $$enabled linters golangci-lint reports enabled, so the plant below says nothing about what \`make lint\` runs" >&2; exit 1; }; \
+	tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	total=$$(git ls-files '*.go' | wc -l); \
+	expected=$$(git ls-files '*.go' | while read -r f; do grep -q '^// Code generated .* DO NOT EDIT\.$$' "$$f" || echo "$$f"; done); \
+	[ -n "$$expected" ] || { echo "lint coverage: no tracked Go file to probe" >&2; exit 1; }; \
+	git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$$tmp"; \
+	for f in $$expected; do printf '\n// lint coverage probe: recieve\n' >>"$$tmp/$$f"; done; \
+	( cd "$$tmp" && GOLANGCI_LINT_CACHE="$$tmp/cache" "$(GOLANGCI_LINT)" run --enable-only misspell --max-same-issues=0 --max-issues-per-linter=0 >probe.out ) || true; \
+	reached=0; missing=; \
+	for f in $$expected; do \
+		if grep -qE "(^|/)$$f:[0-9]+:[0-9]+: .*\(misspell\)$$" "$$tmp/probe.out"; \
+		then reached=$$((reached+1)); else missing="$$missing $$f"; fi; \
+	done; \
+	[ -z "$$missing" ] || { echo "lint coverage: the linter reported nothing planted in:$$missing" >&2; exit 1; }; \
+	echo "lint coverage: $$enabled linters enabled, $$reached of $$total tracked Go files reported a planted violation ($$((total-reached)) generated, not expected to)"
+
+.PHONY: lint-fix
+lint-fix: golangci-lint ## Run golangci-lint linter and perform fixes
+	"$(GOLANGCI_LINT)" run --fix
+
+.PHONY: lint-config
+lint-config: golangci-lint ## Verify golangci-lint linter configuration
+	"$(GOLANGCI_LINT)" config verify
+
+##@ Checks
+
+# A `uses:` line states one fact twice: the SHA GitHub resolves and the version
+# comment a human reads. Dependabot (`.github/dependabot.yml`) rewrites the two
+# together only while they already agree (dependabot-core#7912), and rewrites the
+# comment only while the version is the line's last word — `updated_version_comment`
+# in dependabot-core's github_actions file updater returns early on a comment
+# carrying anything after the version. Such a pin still resolves and still passes
+# every other check while nothing moves its comment again, so both halves are
+# required here: the version last, and the tag it names resolving to the SHA
+# beside it. The second alone would catch the appended note only after the next
+# bump, if ever.
+# `git ls-remote`, not the REST API: no token, no API rate limit, and it is the
+# transport a contributor already needs to push. A pin it cannot resolve fails —
+# "could not ask" is not "agrees", and a run that skipped every pin would read
+# exactly like one that compared them, which is what the two zero counts below
+# refuse.
+# The version pattern admits no glob character, and that is load-bearing:
+# `git ls-remote https://github.com/actions/checkout 'refs/tags/v*'` answers with
+# 72 refs, one of them the pinned SHA, so `# v*` passes any check that searches
+# the answer instead of reading the ref it named. Reading the peeled `^{}` value
+# first is the same guard for an annotated tag, whose unpeeled SHA is in the
+# answer and is not what GitHub runs.
+# The files it reads: the operator's own YAML, and its workflows, which sit at
+# the repository's root as .github/workflows/operator-*.yml.
+PIN_FILES = '*.yml' '*.yaml' ':(top,glob).github/workflows/operator-*.yml'
+.PHONY: verify-pins
+verify-pins: ## Report every SHA-pinned action and fail when its version comment is not the line's last word or does not resolve to its SHA.
+	@shape='^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]+([^@[:space:]]+)@([0-9a-f]{40})[[:space:]]+#[[:space:]]*(v?[0-9][A-Za-z0-9._+-]*)$$'; \
+	entries=$$(git grep -nE '^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]' -- $(PIN_FILES) || true); \
+	total=$$(printf '%s' "$$entries" | grep -c . || true); \
+	[ "$$total" -gt 0 ] || { echo "pin check: no \`uses:\` line in the operator's tracked YAML files, so nothing was checked" >&2; exit 1; }; \
+	pins=; malformed=; \
+	while IFS= read -r entry; do \
+		site=$$(printf '%s' "$$entry" | cut -d: -f1,2); \
+		line=$$(printf '%s' "$$entry" | cut -d: -f3- | sed 's/[[:space:]]*$$//'); \
+		if [[ "$$line" =~ $$shape ]]; then \
+			action="$${BASH_REMATCH[2]}"; rest="$${action#*/}"; \
+			pins=$$(printf '%s\n%s/%s %s %s' "$$pins" "$${action%%/*}" "$${rest%%/*}" "$${BASH_REMATCH[4]}" "$${BASH_REMATCH[3]}"); \
+		else \
+			malformed=$$(printf '%s\n  %s: %s' "$$malformed" "$$site" "$$line"); \
+		fi; \
+	done <<<"$$entries"; \
+	[ -z "$$malformed" ] || { printf 'pin check: not `<action>@<40-hex SHA> # <version>` with the version last, which is the only form Dependabot keeps rewriting:%s\n' "$$malformed" >&2; exit 1; }; \
+	files=$$(printf '%s\n' "$$entries" | cut -d: -f1 | sort -u | grep -c .); \
+	resolved=0; \
+	while read -r repo tag sha; do \
+		[ -n "$$repo" ] || continue; \
+		refs=$$(git ls-remote "https://github.com/$$repo" "refs/tags/$$tag" "refs/tags/$$tag^{}") || { echo "pin check: could not reach https://github.com/$$repo to resolve $$tag" >&2; exit 1; }; \
+		actual=$$(printf '%s\n' "$$refs" | awk -v t="refs/tags/$$tag^{}" '$$2==t{print $$1}'); \
+		[ -n "$$actual" ] || actual=$$(printf '%s\n' "$$refs" | awk -v t="refs/tags/$$tag" '$$2==t{print $$1}'); \
+		[ -n "$$actual" ] || { echo "pin check: $$repo has no tag $$tag, so the comment claiming it names nothing" >&2; exit 1; }; \
+		[ "$$actual" = "$$sha" ] || { echo "pin check: $$repo $$tag is $$actual, but the line commented $$tag pins $$sha" >&2; exit 1; }; \
+		resolved=$$((resolved+1)); \
+	done <<<"$$(printf '%s\n' "$$pins" | sort -u | grep -v '^$$' || true)"; \
+	[ "$$resolved" -gt 0 ] || { echo "pin check: $$total \`uses:\` lines and not one pin to resolve, so nothing was compared" >&2; exit 1; }; \
+	echo "pin check: $$total action pins across $$files tracked YAML files, $$resolved distinct tags resolved, every version comment names the SHA beside it"
+
+# go.mod's `go 1.26.0` admits `go mod tidy -diff` (added in Go 1.23): it prints
+# what `go mod tidy` would change in go.mod and go.sum and exits non-zero, and
+# writes neither, so the check leaves the tree as it found it whether it passes
+# or fails. A non-zero exit with no diff is tidy failing to run (a module it
+# could not fetch, say), which is reported as unchecked rather than as untidy.
+# The status is taken with `||` because the recipe shell runs with -e.
+.PHONY: verify-tidy
+verify-tidy: ## Fail when go.mod or go.sum is not what `go mod tidy` writes, naming the fix.
+	@status=0; diff=$$(go mod tidy -diff) || status=$$?; \
+	if [ "$$status" -eq 0 ]; then echo "tidy check: go mod tidy -diff changes nothing in go.mod or go.sum"; exit 0; fi; \
+	if [ -z "$$diff" ]; then echo "tidy check: go mod tidy -diff exited $$status without a diff, so tidiness was not checked" >&2; exit 1; fi; \
+	printf '%s\n' "$$diff" >&2; \
+	echo "tidy check: go.mod or go.sum is not tidy. Run \`go mod tidy\` and commit what it changes." >&2; exit 1
+
+# Both images build from the repository root through the one .dockerignore, which
+# ignores everything and re-includes what the build needs. A file Go source embeds
+# and the ignore file leaves out stops `go build` inside the image build only:
+# make ci and the e2e suites build outside Docker, which is how #301 reached dev.
+# This checks every //go:embed file of every package against the ignore file, read
+# with the matcher BuildKit applies, without building an image.
+.PHONY: verify-build-context
+verify-build-context: ## Fail when .dockerignore leaves out a file Go source embeds, which an image build would then miss.
+	go run ./hack/buildcontext
+
+# The single name for the whole check set. CI invokes this target, not the
+# commands inside it. `lint` runs before `fmt` so unformatted code fails the
+# check instead of being rewritten and passing. `verify-tidy` runs first: it is
+# quick, and an untidy module is a fault in the change, not in the code the rest
+# of the set reads. `verify-pins` runs last because
+# it is the one step that needs the network, and a contributor who cannot reach
+# github.com cannot push what the rest of the set just cleared either.
+.PHONY: ci
+ci: verify-tidy lint-config lint fmt test build verify-build-context chart-check conformance-bot-token conformance-workspace-access conformance-model-gateway verify-pins ## Run the whole check set — module tidiness, lint, format, test, build, the image build context, the connector chart, interface 6's and 7's server suites against the connector, interface 5's against the model gateway, the action pins.
+
+# The connector chart. Its crds/ are interface 1's CRDs, copied from the api module go.mod pins, so
+# `helm install --skip-crds` leaves them out; chart-check fails where the copies differ.
+CHART = deploy/charts/garam-connector
+
+.PHONY: chart-crds
+chart-crds: ## Copy interface 1's CRDs from the pinned api module into the connector chart.
+	cp "$$(go list -m -f '{{.Dir}}' github.com/garamsh/garam-bot/api)"/declaration/v1alpha1/crds/*.yaml $(CHART)/crds/
+	chmod 644 $(CHART)/crds/*.yaml
+
+# Renders the connector chart with the pinned helm, checks what it renders, and installs it into
+# envtest's API server (test/chart).
+.PHONY: chart-check
+chart-check: helm setup-envtest ## Render and install the connector chart, and check its rights, inbound paths, Pods and claims.
+	HELM="$(HELM)" KUBEBUILDER_ASSETS="$$("$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" \
+		go test -tags chart -count=1 ./test/chart/
+
+##@ Build
+
+.PHONY: build
+build: manifests generate fmt vet ## Build the manager, connector, model gateway and tool proxy binaries.
+	go build -o bin/manager cmd/main.go
+	go build -o bin/connector ./cmd/connector
+	go build -o bin/model-gateway ./cmd/model-gateway
+	go build -o bin/tool-proxy ./cmd/tool-proxy
+
+.PHONY: run
+run: manifests generate fmt vet ## Run a controller from your host.
+	go run ./cmd/main.go
+
+# If you wish to build the manager image targeting other platforms you can use the --platform flag.
+# (i.e. docker build --platform linux/arm64). However, you must enable docker buildKit for it.
+# More info: https://docs.docker.com/develop/develop-images/build_enhancements/
+# Departs from the scaffold, and a regeneration restores the scaffold's form: it
+# passes the checked-out commit as REVISION, which Dockerfile writes into the
+# image's revision label.
+.PHONY: docker-build
+docker-build: ## Build docker image with the manager.
+	$(CONTAINER_TOOL) build --build-arg REVISION=$$(git rev-parse HEAD) -t ${IMG} .
+
+# The connector's image, from build/connector.Dockerfile, built as the manager's is.
+CONNECTOR_IMG ?= connector:latest
+
+.PHONY: docker-build-connector
+docker-build-connector: ## Build docker image with the connector.
+	$(CONTAINER_TOOL) build --build-arg REVISION=$$(git rev-parse HEAD) -f build/connector.Dockerfile -t ${CONNECTOR_IMG} .
+
+# The model gateway's image, from build/model-gateway.Dockerfile, built as the connector's is.
+MODEL_GATEWAY_IMG ?= model-gateway:latest
+
+.PHONY: docker-build-model-gateway
+docker-build-model-gateway: ## Build docker image with the model gateway.
+	$(CONTAINER_TOOL) build --build-arg REVISION=$$(git rev-parse HEAD) -f build/model-gateway.Dockerfile -t ${MODEL_GATEWAY_IMG} .
+
+# The tool proxy's image, from build/tool-proxy.Dockerfile, built as the model gateway's is.
+TOOL_PROXY_IMG ?= tool-proxy:latest
+
+.PHONY: docker-build-tool-proxy
+docker-build-tool-proxy: ## Build docker image with the tool proxy.
+	$(CONTAINER_TOOL) build --build-arg REVISION=$$(git rev-parse HEAD) -f build/tool-proxy.Dockerfile -t ${TOOL_PROXY_IMG} .
+
+# The four images this project publishes, built for publishing and pushed by nothing
+# here (delivery.md, ADR 0051): the manager's from Dockerfile, the connector's from
+# build/connector.Dockerfile, the model gateway's from build/model-gateway.Dockerfile
+# and the tool proxy's from build/tool-proxy.Dockerfile, each one linux/amd64
+# manifest, tagged locally garam-bot/operator-<image>:<REVISION> and labelled with
+# REVISION. The release workflow and the manual procedure for a
+# development image both build through this target, then tag and push what it built.
+#
+# The default driver writes each image into the local image store, where `docker
+# push` finds it. BUILDX_NO_DEFAULT_ATTESTATIONS turns off the provenance and SBOM
+# attestations buildx attaches by default, which are carried in an index over the
+# image, so the digest a deployment pins names the image itself. It is set in the
+# environment rather than as `--provenance=false --sbom=false` because a builder
+# that does not know it ignores it, where the flags fail the build — the reasoning
+# garam-bot@b3c05c2:Makefile records for its own target.
+REVISION ?= $(shell git rev-parse HEAD 2>/dev/null)
+IMAGE_PLATFORM = linux/amd64
+
+.PHONY: build-images
+build-images: ## Build the manager's, the connector's, the model gateway's and the tool proxy's images to publish, one linux/amd64 manifest each, and push nothing.
+	@test -n "$(REVISION)" || { echo "build-images: REVISION is empty; pass one: make build-images REVISION=<commit>"; exit 1; }
+	BUILDX_NO_DEFAULT_ATTESTATIONS=1 $(CONTAINER_TOOL) build --platform=$(IMAGE_PLATFORM) --build-arg REVISION="$(REVISION)" -t garam-bot/operator-manager:$(REVISION) .
+	BUILDX_NO_DEFAULT_ATTESTATIONS=1 $(CONTAINER_TOOL) build --platform=$(IMAGE_PLATFORM) --build-arg REVISION="$(REVISION)" -f build/connector.Dockerfile -t garam-bot/operator-connector:$(REVISION) .
+	BUILDX_NO_DEFAULT_ATTESTATIONS=1 $(CONTAINER_TOOL) build --platform=$(IMAGE_PLATFORM) --build-arg REVISION="$(REVISION)" -f build/model-gateway.Dockerfile -t garam-bot/operator-model-gateway:$(REVISION) .
+	BUILDX_NO_DEFAULT_ATTESTATIONS=1 $(CONTAINER_TOOL) build --platform=$(IMAGE_PLATFORM) --build-arg REVISION="$(REVISION)" -f build/tool-proxy.Dockerfile -t garam-bot/operator-tool-proxy:$(REVISION) .
+
+# Refuses IMAGE_REF where ADR 0078's tag rule forbids its push: under
+# garam-bot/operator-<image>, a release version tag (0.1.0-dev.N, 0.1.0-rc.N or 0.1.0, ADR 0081)
+# outside operator-release.yml's run for that version, and any tag but those or the 12-hex commit
+# hash (#401). Every target that pushes runs it
+# first, and so does operator-release.yml. It stops mistakes, not a determined pusher, since a
+# local shell can export GITHUB_WORKFLOW_REF; IAM stops the rest.
+.PHONY: verify-image-ref
+verify-image-ref: ## Refuse an IMAGE_REF under garam-bot/operator-<image> unless it is the 12-hex commit hash, or a release version (0.1.0-dev.N, 0.1.0-rc.N, 0.1.0) in its release run.
+	go run ./hack/imageref "$(IMAGE_REF)"
+
+# Departs from the scaffold, and a regeneration restores the scaffold's form: it
+# runs verify-image-ref on IMG before pushing.
+.PHONY: docker-push
+docker-push: ## Push docker image with the manager.
+	$(MAKE) verify-image-ref IMAGE_REF='$(IMG)'
+	$(CONTAINER_TOOL) push ${IMG}
+
+# PLATFORMS defines the target platforms for the manager image be built to provide support to multiple
+# architectures. (i.e. make docker-buildx IMG=myregistry/mypoperator:0.0.1). To use this option you need to:
+# - be able to use docker buildx. More info: https://docs.docker.com/build/buildx/
+# - have enabled BuildKit. More info: https://docs.docker.com/develop/develop-images/build_enhancements/
+# - be able to push the image to your registry (i.e. if you do not set a valid value via IMG=<myregistry/image:<tag>> then the export will fail)
+# To adequately provide solutions that are compatible with multiple platforms, you should consider using this option.
+PLATFORMS ?= linux/arm64,linux/amd64,linux/s390x,linux/ppc64le
+
+# Departs from the scaffold, and a regeneration restores the scaffold's form: the
+# push line has no `-` prefix, so a failed push fails the target, and it removes
+# Dockerfile.cross on that path; Dockerfile.cross is written after `buildx use`, so
+# a missing builder leaves none behind. `buildx create` keeps its prefix because it
+# fails when the builder exists, and `buildx use` fails when it does not. The build
+# passes the checked-out commit as REVISION, which Dockerfile writes into the
+# image's revision label. It runs verify-image-ref on IMG before building anything.
+.PHONY: docker-buildx
+docker-buildx: ## Build and push docker image for the manager for cross-platform support
+	$(MAKE) verify-image-ref IMAGE_REF='$(IMG)'
+	- $(CONTAINER_TOOL) buildx create --name garam-bot-operator-builder
+	$(CONTAINER_TOOL) buildx use garam-bot-operator-builder
+	# copy existing Dockerfile and insert --platform=${BUILDPLATFORM} into Dockerfile.cross, and preserve the original Dockerfile
+	sed -e '1 s/\(^FROM\)/FROM --platform=\$$\{BUILDPLATFORM\}/; t' -e ' 1,// s//FROM --platform=\$$\{BUILDPLATFORM\}/' Dockerfile > Dockerfile.cross
+	$(CONTAINER_TOOL) buildx build --push --platform=$(PLATFORMS) --build-arg REVISION=$$(git rev-parse HEAD) --tag ${IMG} -f Dockerfile.cross . || { rm Dockerfile.cross; exit 1; }
+	- $(CONTAINER_TOOL) buildx rm garam-bot-operator-builder
+	rm Dockerfile.cross
+
+# `kustomize edit set image` writes to the kustomization it runs in, and
+# config/manager/kustomization.yaml is a tracked manifest: a target that edited it
+# would hand the next one a dirty tree. This overlay carries the override instead,
+# and it is build output — rebuilt from scratch on every run, so nothing stale
+# survives a change to IMG.
+IMAGE_OVERLAY := dist/image-overlay
+
+.PHONY: image-overlay
+image-overlay: kustomize ## Write the kustomize overlay that points the manager image at IMG.
+	rm -rf $(IMAGE_OVERLAY)
+	mkdir -p $(IMAGE_OVERLAY)
+	cd $(IMAGE_OVERLAY) && "$(KUSTOMIZE)" create --resources ../../config/default
+	cd $(IMAGE_OVERLAY) && "$(KUSTOMIZE)" edit set image controller=${IMG}
+
+.PHONY: build-installer
+build-installer: manifests generate kustomize image-overlay ## Generate a consolidated YAML with CRDs and deployment.
+	mkdir -p dist
+	"$(KUSTOMIZE)" build $(IMAGE_OVERLAY) > dist/install.yaml
+
+##@ Deployment
+
+ifndef ignore-not-found
+  ignore-not-found = false
+endif
+
+.PHONY: install
+install: manifests kustomize ## Install CRDs into the K8s cluster specified in ~/.kube/config.
+	@out="$$( "$(KUSTOMIZE)" build config/crd 2>/dev/null || true )"; \
+	if [ -n "$$out" ]; then echo "$$out" | "$(KUBECTL)" apply -f -; else echo "No CRDs to install; skipping."; fi
+
+# A second `make uninstall` meets the CRDs the first one deleted, so absence is
+# not a failure here. Only NotFound is ignored, and ignore-not-found on the
+# command line still overrides this default.
+.PHONY: uninstall
+uninstall: ignore-not-found = true
+uninstall: manifests kustomize ## Uninstall CRDs from the K8s cluster specified in ~/.kube/config. Call with ignore-not-found=false to fail when a CRD is already absent.
+	@out="$$( "$(KUSTOMIZE)" build config/crd 2>/dev/null || true )"; \
+	if [ -n "$$out" ]; then echo "$$out" | "$(KUBECTL)" delete --ignore-not-found=$(ignore-not-found) -f -; else echo "No CRDs to delete; skipping."; fi
+
+.PHONY: deploy
+deploy: manifests kustomize image-overlay ## Deploy controller to the K8s cluster specified in ~/.kube/config.
+	"$(KUSTOMIZE)" build $(IMAGE_OVERLAY) | "$(KUBECTL)" apply -f -
+
+# A second `make undeploy` meets the objects the first one deleted, so absence is
+# not a failure here. Only NotFound is ignored, so a delete the cluster refuses
+# still fails the target; a run that finds part of the set already gone also exits
+# 0, and its output names what it deleted rather than what was missing.
+.PHONY: undeploy
+undeploy: ignore-not-found = true
+undeploy: kustomize ## Undeploy controller from the K8s cluster specified in ~/.kube/config. Call with ignore-not-found=false to fail when an object is already absent.
+	"$(KUSTOMIZE)" build config/default | "$(KUBECTL)" delete --ignore-not-found=$(ignore-not-found) -f -
+
+##@ Dependencies
+
+## Location to install dependencies to
+LOCALBIN ?= $(shell pwd)/bin
+$(LOCALBIN):
+	mkdir -p "$(LOCALBIN)"
+
+## Tool Binaries
+# kubectl is not pinned the way the tools below are: k8s.io/kubernetes carries
+# replace directives, which `go install <pkg>@<version>` refuses. A pin here
+# would not reach the suite either — `test/e2e` and `test/utils` run `kubectl`
+# directly, past this variable — so the version a run gets is whatever is on
+# PATH, which Kubernetes supports only within one minor of the cluster kind
+# creates.
+KUBECTL ?= kubectl
+KIND ?= $(LOCALBIN)/kind
+KUSTOMIZE ?= $(LOCALBIN)/kustomize
+CONTROLLER_GEN ?= $(LOCALBIN)/controller-gen
+ENVTEST ?= $(LOCALBIN)/setup-envtest
+GOLANGCI_LINT = $(LOCALBIN)/golangci-lint
+HELM ?= $(LOCALBIN)/helm
+
+## Tool Versions
+# The PM moves the three pins below and reviews them when the Kubernetes
+# libraries move. No bot proposes a bump: `.github/dependabot.yml` configures
+# github-actions, docker and gomod, none of them reads a Makefile variable, and
+# none of these tools is a dependency of this module.
+KIND_VERSION ?= v0.33.0
+KUSTOMIZE_VERSION ?= v5.8.1
+CONTROLLER_TOOLS_VERSION ?= v0.21.0
+
+#ENVTEST_VERSION is the controller-runtime version to use for setup-envtest, derived from go.mod
+ENVTEST_VERSION ?= $(shell v='$(call gomodver,sigs.k8s.io/controller-runtime)'; \
+  [ -n "$$v" ] || { echo "Set ENVTEST_VERSION manually (controller-runtime replace has no tag)" >&2; exit 1; }; \
+  printf '%s\n' "$$v")
+
+#ENVTEST_K8S_VERSION is the version of Kubernetes to use for setting up ENVTEST binaries (i.e. 1.31)
+ENVTEST_K8S_VERSION ?= $(shell v='$(call gomodver,k8s.io/api)'; \
+  [ -n "$$v" ] || { echo "Set ENVTEST_K8S_VERSION manually (k8s.io/api replace has no tag)" >&2; exit 1; }; \
+  printf '%s\n' "$$v" | sed -E 's/^v?[0-9]+\.([0-9]+).*/1.\1/')
+
+# The golangci-lint pin lives in the root's tools.mk, shared with the root
+# Makefile's lint, so the two cannot name different versions.
+include ../tools.mk
+
+# The PM moves this pin too. chart-check renders and installs the connector chart with it.
+HELM_VERSION ?= v4.3.1
+
+.PHONY: helm
+helm: $(HELM) ## Download helm locally if necessary.
+$(HELM): $(LOCALBIN)
+	$(call go-install-tool,$(HELM),helm.sh/helm/v4/cmd/helm,$(HELM_VERSION))
+
+.PHONY: kind
+kind: $(KIND) ## Download kind locally if necessary.
+$(KIND): $(LOCALBIN)
+	$(call go-install-tool,$(KIND),sigs.k8s.io/kind,$(KIND_VERSION))
+
+.PHONY: kustomize
+kustomize: $(KUSTOMIZE) ## Download kustomize locally if necessary.
+$(KUSTOMIZE): $(LOCALBIN)
+	$(call go-install-tool,$(KUSTOMIZE),sigs.k8s.io/kustomize/kustomize/v5,$(KUSTOMIZE_VERSION))
+
+.PHONY: controller-gen
+controller-gen: $(CONTROLLER_GEN) ## Download controller-gen locally if necessary.
+$(CONTROLLER_GEN): $(LOCALBIN)
+	$(call go-install-tool,$(CONTROLLER_GEN),sigs.k8s.io/controller-tools/cmd/controller-gen,$(CONTROLLER_TOOLS_VERSION))
+
+.PHONY: setup-envtest
+setup-envtest: envtest ## Download the binaries required for ENVTEST in the local bin directory.
+	@echo "Setting up envtest binaries for Kubernetes version $(ENVTEST_K8S_VERSION)..."
+	@"$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path || { \
+		echo "Error: Failed to set up envtest binaries for version $(ENVTEST_K8S_VERSION)."; \
+		exit 1; \
+	}
+
+.PHONY: envtest
+envtest: $(ENVTEST) ## Download setup-envtest locally if necessary.
+$(ENVTEST): $(LOCALBIN)
+	$(call go-install-tool,$(ENVTEST),sigs.k8s.io/controller-runtime/tools/setup-envtest,$(ENVTEST_VERSION))
+
+.PHONY: golangci-lint
+golangci-lint: $(GOLANGCI_LINT) ## Download golangci-lint locally if necessary.
+$(GOLANGCI_LINT): $(LOCALBIN)
+	$(call go-install-tool,$(GOLANGCI_LINT),github.com/golangci/golangci-lint/v2/cmd/golangci-lint,$(GOLANGCI_LINT_VERSION))
+	@test -f .custom-gcl.yml && { \
+		echo "Building custom golangci-lint with plugins..." && \
+		$(GOLANGCI_LINT) custom --destination $(LOCALBIN) --name golangci-lint-custom && \
+		mv -f $(LOCALBIN)/golangci-lint-custom $(GOLANGCI_LINT); \
+	} || true
+
+# go-install-tool will 'go install' any package with custom target and name of binary, if it doesn't exist
+# $1 - target path with name of binary
+# $2 - package url which can be installed
+# $3 - specific version of package
+define go-install-tool
+@[ -f "$(1)-$(3)" ] && [ "$$(readlink -- "$(1)" 2>/dev/null)" = "$(1)-$(3)" ] || { \
+set -e; \
+package=$(2)@$(3) ;\
+echo "Downloading $${package}" ;\
+rm -f "$(1)" ;\
+GOBIN="$(LOCALBIN)" go install $${package} ;\
+mv "$(LOCALBIN)/$$(basename "$(1)")" "$(1)-$(3)" ;\
+} ;\
+ln -sf "$$(realpath "$(1)-$(3)")" "$(1)"
+endef
+
+define gomodver
+$(shell go list -m -f '{{if .Replace}}{{.Replace.Version}}{{else}}{{.Version}}{{end}}' $(1) 2>/dev/null)
+endef

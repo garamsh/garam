@@ -1,0 +1,53 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.idea/
+.vscode/
+
+# Secrets
+.env
+.env.*
+!.env.example
+deploy/local/tls/
+
+# Logs
+*.log
+
+# Go (github/gitignore Go.gitignore)
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.*
+*.coverprofile
+profile.cov
+go.work
+go.work.sum
+
+# Environment data (docs/architecture/environment.md)
+data/
+
+# Binaries a direct build writes at the repository root, each under its package's
+# name: cmd/garam-bot. Only this name; a binary built under any other name is
+# not covered.
+/garam-bot
+
+# The golangci-lint cache make lint keeps per checkout
+/.cache/
+
+# Python (experiment harnesses under research/)
+__pycache__/
+*.pyc
+.embed_cache*.json
+.chat_cache.json
+
+# Agent worktrees created by the harness; never part of the repository.
+.claude/worktrees/
+
+# Kubeconfigs the cluster test targets write
+/dist/

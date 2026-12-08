@@ -1,0 +1,11 @@
+pre-commit:
+  commands:
+    lint:
+      run: make lint
+    format:
+      run: make format
+
+pre-push:
+  commands:
+    test:
+      run: make test

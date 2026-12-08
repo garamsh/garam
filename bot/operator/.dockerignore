@@ -1,0 +1,14 @@
+# More info: https://docs.docker.com/engine/reference/builder/#dockerignore-file
+# Ignore everything by default and re-include only needed files
+**
+
+# Re-include Go source files (but not *_test.go)
+!**/*.go
+**/*_test.go
+
+# Re-include any file Go source embeds here: make verify-build-context checks
+# every //go:embed file against this list. No package embeds one now.
+
+# Re-include Go module files
+!go.mod
+!go.sum

@@ -1,0 +1,56 @@
+name: Operator e2e tests
+
+# Runs only on the `dev` -> `main` promotion pull request, beside `Checks`. An author
+# runs `make test-e2e` before a change reaches `dev`; CI runs it once per promotion
+# rather than once per merge. No `push` trigger, for the reason `operator-checks.yml`
+# gives (operator ADR 0028).
+on:
+  pull_request:
+    branches: [main]
+    # The operator's e2e tests, on the promotion when it carries a change to
+    # operator/, to the api module the operator requires, or to this file.
+    paths:
+      - "operator/**"
+      - "api/**"
+      - ".github/workflows/operator-test-e2e.yml"
+
+permissions: {}
+
+# A newer push to the same pull request supersedes the run in progress, so
+# only the latest head is checked. The release workflows keep none, for the
+# reason operator-release.yml gives.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: operator
+
+jobs:
+  test-e2e:
+    permissions:
+      contents: read
+    name: operator e2e
+    runs-on: ubuntu-24.04
+    steps:
+      # Dependabot moves the action pins below, rewriting the version comment with
+      # the SHA (`.github/dependabot.yml`) — but only while the two already agree,
+      # and only while the version is the last word on the line. `make verify-pins`
+      # fails when either stops holding.
+      - name: Clone the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: operator/go.mod
+
+      # `make test-e2e` installs kind itself, at the version the Makefile pins, so
+      # this job holds no kind version of its own. helm/kind-action would put that
+      # version and the cluster back here, where a contributor's command cannot
+      # reach either.
+      - name: Run the e2e tests
+        run: make test-e2e

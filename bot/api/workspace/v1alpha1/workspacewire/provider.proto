@@ -7,7 +7,7 @@ package garam.workspace.v1alpha1;
 
 import "google/protobuf/duration.proto";
 
-option go_package = "github.com/garamsh/garam-bot/api/workspace/v1alpha1/workspacewire;workspacewire";
+option go_package = "github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacewire;workspacewire";
 
 // Provider is one RPC per method of the Go Provider, and Info.
 service Provider {

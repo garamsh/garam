@@ -117,4 +117,6 @@ garam is read at
   moves (#2159, #2160, #2161), and an `/agents…` alias route of
   decision 5 keeps the old field names, since the caller it exists for
   reads them. `agent-enrollment.v1` stays, as the token prefixes do:
-  it is an opaque wire value under decision 6.
+  it is an opaque wire value under decision 6. The migrations of
+  decision 1 are one-way: neither carries a down file, as 000095 has
+  none, since an `agent` name is what the rewrite exists to end.

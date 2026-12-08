@@ -1,0 +1,16 @@
+DROP TABLE document_attendees;
+DROP INDEX pages_by_assignee;
+DROP INDEX pages_by_scope;
+ALTER TABLE pages
+    DROP CONSTRAINT pages_task_fields,
+    DROP CONSTRAINT pages_task_status,
+    DROP CONSTRAINT pages_team,
+    DROP CONSTRAINT pages_scope,
+    DROP CONSTRAINT pages_kind,
+    DROP COLUMN due,
+    DROP COLUMN status,
+    DROP COLUMN assignee,
+    DROP COLUMN owner,
+    DROP COLUMN team,
+    DROP COLUMN scope,
+    DROP COLUMN kind;

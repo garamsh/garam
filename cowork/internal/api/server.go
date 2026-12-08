@@ -17,6 +17,7 @@ import (
 	"github.com/garamsh/garam/cowork/internal/platform"
 	"github.com/garamsh/garam/cowork/internal/task"
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/grn"
 )
 
 // Server implements the generated apigen.ServerInterface and the sync
@@ -62,7 +63,7 @@ func (s *Server) bearerCaller(r *http.Request) (platform.Caller, error) {
 }
 
 func pageToAPI(p page.Page) apigen.Page {
-	return apigen.Page{
+	out := apigen.Page{
 		Id:        p.ID,
 		Grn:       p.GRN().String(),
 		Org:       p.Org,
@@ -72,7 +73,27 @@ func pageToAPI(p page.Page) apigen.Page {
 		CreatedBy: p.CreatedBy.String(),
 		CreatedAt: p.CreatedAt,
 		UpdatedAt: p.UpdatedAt,
+		Kind:      apigen.DocumentKind(p.Kind),
+		Scope:     apigen.DocumentScope(p.Scope),
+		Team:      p.Team,
+		Owner:     p.Owner.String(),
+		Attendees: grnStrings(p.Attendees),
 	}
+	// A document that is not a task has none of the task's fields, and
+	// they are left out rather than sent empty (ADR-0215 §3).
+	if !p.Assignee.IsZero() {
+		assignee := p.Assignee.String()
+		out.Assignee = &assignee
+	}
+	if p.Status != "" {
+		status := apigen.DocumentStatus(p.Status)
+		out.Status = &status
+	}
+	if p.Due != "" {
+		due := p.Due
+		out.Due = &due
+	}
+	return out
 }
 
 func decodeJSON(r *http.Request, into any) error {
@@ -115,9 +136,21 @@ func (s *Server) CreatePage(w http.ResponseWriter, r *http.Request, org apigen.O
 		writeError(w, r, err)
 		return
 	}
-	in := page.CreateInput{Title: body.Title}
-	if body.Parent != nil {
-		in.Parent = *body.Parent
+	in := page.CreateInput{
+		Title: body.Title, Parent: deref(body.Parent), Team: deref(body.Team), Due: deref(body.Due),
+		Kind: page.Kind(deref(body.Kind)), Scope: page.Scope(deref(body.Scope)), Status: page.Status(deref(body.Status)),
+	}
+	if in.Owner, err = parseGRNField(deref(body.Owner), "owner"); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	if in.Assignee, err = parseGRNField(deref(body.Assignee), "assignee"); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	if in.Attendees, err = parseGRNs(deref(body.Attendees)); err != nil {
+		writeError(w, r, err)
+		return
 	}
 	p, err := s.pages.Create(r.Context(), c, org, in)
 	if err != nil {
@@ -154,7 +187,39 @@ func (s *Server) UpdatePage(w http.ResponseWriter, r *http.Request, org apigen.O
 		writeError(w, r, err)
 		return
 	}
-	p, err := s.pages.Update(r.Context(), c, org, id, page.UpdateInput{Title: body.Title, Parent: body.Parent, Position: body.Position})
+	in := page.UpdateInput{Title: body.Title, Parent: body.Parent, Position: body.Position, Team: body.Team, Due: body.Due}
+	if body.Scope != nil {
+		scope := page.Scope(*body.Scope)
+		in.Scope = &scope
+	}
+	if body.Status != nil {
+		status := page.Status(*body.Status)
+		in.Status = &status
+	}
+	for _, f := range []struct {
+		name string
+		from *string
+		to   **grn.GRN
+	}{{"owner", body.Owner, &in.Owner}, {"assignee", body.Assignee, &in.Assignee}} {
+		if f.from == nil {
+			continue
+		}
+		g, err := parseGRNField(*f.from, f.name)
+		if err != nil {
+			writeError(w, r, err)
+			return
+		}
+		*f.to = &g
+	}
+	if body.Attendees != nil {
+		attendees, err := parseGRNs(*body.Attendees)
+		if err != nil {
+			writeError(w, r, err)
+			return
+		}
+		in.Attendees = &attendees
+	}
+	p, err := s.pages.Update(r.Context(), c, org, id, in)
 	if err != nil {
 		writeError(w, r, err)
 		return

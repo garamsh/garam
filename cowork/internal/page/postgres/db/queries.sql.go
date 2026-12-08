@@ -63,6 +63,20 @@ func (q *Queries) CountSiblings(ctx context.Context, arg CountSiblingsParams) (i
 	return count, err
 }
 
+const deleteAttendees = `-- name: DeleteAttendees :exec
+DELETE FROM document_attendees WHERE org = $1 AND document_id = $2
+`
+
+type DeleteAttendeesParams struct {
+	Org string
+	ID  string
+}
+
+func (q *Queries) DeleteAttendees(ctx context.Context, arg DeleteAttendeesParams) error {
+	_, err := q.db.Exec(ctx, deleteAttendees, arg.Org, arg.ID)
+	return err
+}
+
 const deletePage = `-- name: DeletePage :execrows
 DELETE FROM pages WHERE org = $1 AND id = $2
 `
@@ -80,8 +94,37 @@ func (q *Queries) DeletePage(ctx context.Context, arg DeletePageParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const getAttendees = `-- name: GetAttendees :many
+SELECT attendee FROM document_attendees WHERE org = $1 AND document_id = $2 ORDER BY position
+`
+
+type GetAttendeesParams struct {
+	Org string
+	ID  string
+}
+
+func (q *Queries) GetAttendees(ctx context.Context, arg GetAttendeesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, getAttendees, arg.Org, arg.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var attendee string
+		if err := rows.Scan(&attendee); err != nil {
+			return nil, err
+		}
+		items = append(items, attendee)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getPage = `-- name: GetPage :one
-SELECT org, id, parent_id, title, position, created_by, created_at, updated_at FROM pages WHERE org = $1 AND id = $2
+SELECT org, id, parent_id, title, position, created_by, created_at, updated_at, kind, scope, team, owner, assignee, status, due FROM pages WHERE org = $1 AND id = $2
 `
 
 type GetPageParams struct {
@@ -101,14 +144,44 @@ func (q *Queries) GetPage(ctx context.Context, arg GetPageParams) (Page, error) 
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Kind,
+		&i.Scope,
+		&i.Team,
+		&i.Owner,
+		&i.Assignee,
+		&i.Status,
+		&i.Due,
 	)
 	return i, err
 }
 
+const insertAttendee = `-- name: InsertAttendee :exec
+INSERT INTO document_attendees (org, document_id, attendee, position) VALUES ($1, $2, $3, $4)
+`
+
+type InsertAttendeeParams struct {
+	Org      string
+	ID       string
+	Attendee string
+	Position int32
+}
+
+func (q *Queries) InsertAttendee(ctx context.Context, arg InsertAttendeeParams) error {
+	_, err := q.db.Exec(ctx, insertAttendee,
+		arg.Org,
+		arg.ID,
+		arg.Attendee,
+		arg.Position,
+	)
+	return err
+}
+
 const insertPage = `-- name: InsertPage :one
-INSERT INTO pages (org, id, parent_id, title, position, created_by, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
-RETURNING org, id, parent_id, title, position, created_by, created_at, updated_at
+INSERT INTO pages (org, id, parent_id, title, position, created_by, created_at, updated_at,
+                   kind, scope, team, owner, assignee, status, due)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $7,
+        $8, $9, $10, $11, $12, $13, $14)
+RETURNING org, id, parent_id, title, position, created_by, created_at, updated_at, kind, scope, team, owner, assignee, status, due
 `
 
 type InsertPageParams struct {
@@ -119,6 +192,13 @@ type InsertPageParams struct {
 	Position  int32
 	CreatedBy string
 	CreatedAt pgtype.Timestamptz
+	Kind      string
+	Scope     string
+	Team      string
+	Owner     string
+	Assignee  pgtype.Text
+	Status    pgtype.Text
+	Due       pgtype.Date
 }
 
 func (q *Queries) InsertPage(ctx context.Context, arg InsertPageParams) (Page, error) {
@@ -130,6 +210,13 @@ func (q *Queries) InsertPage(ctx context.Context, arg InsertPageParams) (Page, e
 		arg.Position,
 		arg.CreatedBy,
 		arg.CreatedAt,
+		arg.Kind,
+		arg.Scope,
+		arg.Team,
+		arg.Owner,
+		arg.Assignee,
+		arg.Status,
+		arg.Due,
 	)
 	var i Page
 	err := row.Scan(
@@ -141,12 +228,48 @@ func (q *Queries) InsertPage(ctx context.Context, arg InsertPageParams) (Page, e
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Kind,
+		&i.Scope,
+		&i.Team,
+		&i.Owner,
+		&i.Assignee,
+		&i.Status,
+		&i.Due,
 	)
 	return i, err
 }
 
+const listAttendees = `-- name: ListAttendees :many
+SELECT document_id, attendee FROM document_attendees WHERE org = $1 ORDER BY document_id, position
+`
+
+type ListAttendeesRow struct {
+	DocumentID string
+	Attendee   string
+}
+
+func (q *Queries) ListAttendees(ctx context.Context, org string) ([]ListAttendeesRow, error) {
+	rows, err := q.db.Query(ctx, listAttendees, org)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAttendeesRow
+	for rows.Next() {
+		var i ListAttendeesRow
+		if err := rows.Scan(&i.DocumentID, &i.Attendee); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPages = `-- name: ListPages :many
-SELECT org, id, parent_id, title, position, created_by, created_at, updated_at FROM pages WHERE org = $1 ORDER BY parent_id NULLS FIRST, position
+SELECT org, id, parent_id, title, position, created_by, created_at, updated_at, kind, scope, team, owner, assignee, status, due FROM pages WHERE org = $1 ORDER BY parent_id NULLS FIRST, position
 `
 
 func (q *Queries) ListPages(ctx context.Context, org string) ([]Page, error) {
@@ -167,6 +290,13 @@ func (q *Queries) ListPages(ctx context.Context, org string) ([]Page, error) {
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Kind,
+			&i.Scope,
+			&i.Team,
+			&i.Owner,
+			&i.Assignee,
+			&i.Status,
+			&i.Due,
 		); err != nil {
 			return nil, err
 		}
@@ -235,6 +365,35 @@ func (q *Queries) SetPosition(ctx context.Context, arg SetPositionParams) error 
 	return err
 }
 
+const setSubtreeScope = `-- name: SetSubtreeScope :exec
+WITH RECURSIVE down (id) AS (
+    SELECT p.id FROM pages p WHERE p.org = $3 AND p.id = $4
+    UNION ALL
+    SELECT p.id FROM pages p JOIN down ON p.org = $3 AND p.parent_id = down.id
+)
+UPDATE pages SET scope = $1, team = $2
+WHERE pages.org = $3 AND pages.id IN (SELECT down.id FROM down) AND pages.id <> $4
+`
+
+type SetSubtreeScopeParams struct {
+	Scope string
+	Team  string
+	Org   string
+	ID    string
+}
+
+// Gives every page beneath the page the scope and team of the page, as
+// a page beneath another takes its parent's (ADR-0215 §4).
+func (q *Queries) SetSubtreeScope(ctx context.Context, arg SetSubtreeScopeParams) error {
+	_, err := q.db.Exec(ctx, setSubtreeScope,
+		arg.Scope,
+		arg.Team,
+		arg.Org,
+		arg.ID,
+	)
+	return err
+}
+
 const subtreeIDs = `-- name: SubtreeIDs :many
 WITH RECURSIVE down (id) AS (
     SELECT p.id FROM pages p WHERE p.org = $1 AND p.id = $2
@@ -271,28 +430,42 @@ func (q *Queries) SubtreeIDs(ctx context.Context, arg SubtreeIDsParams) ([]strin
 }
 
 const updatePage = `-- name: UpdatePage :one
-UPDATE pages SET title = $3, parent_id = $4, position = $5, updated_at = $6
-WHERE org = $1 AND id = $2
-RETURNING org, id, parent_id, title, position, created_by, created_at, updated_at
+UPDATE pages SET title = $1, parent_id = $2, position = $3, updated_at = $4,
+    scope = $5, team = $6, owner = $7, assignee = $8,
+    status = $9, due = $10
+WHERE org = $11 AND id = $12
+RETURNING org, id, parent_id, title, position, created_by, created_at, updated_at, kind, scope, team, owner, assignee, status, due
 `
 
 type UpdatePageParams struct {
-	Org       string
-	ID        string
 	Title     string
 	ParentID  pgtype.Text
 	Position  int32
 	UpdatedAt pgtype.Timestamptz
+	Scope     string
+	Team      string
+	Owner     string
+	Assignee  pgtype.Text
+	Status    pgtype.Text
+	Due       pgtype.Date
+	Org       string
+	ID        string
 }
 
 func (q *Queries) UpdatePage(ctx context.Context, arg UpdatePageParams) (Page, error) {
 	row := q.db.QueryRow(ctx, updatePage,
-		arg.Org,
-		arg.ID,
 		arg.Title,
 		arg.ParentID,
 		arg.Position,
 		arg.UpdatedAt,
+		arg.Scope,
+		arg.Team,
+		arg.Owner,
+		arg.Assignee,
+		arg.Status,
+		arg.Due,
+		arg.Org,
+		arg.ID,
 	)
 	var i Page
 	err := row.Scan(
@@ -304,6 +477,13 @@ func (q *Queries) UpdatePage(ctx context.Context, arg UpdatePageParams) (Page, e
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Kind,
+		&i.Scope,
+		&i.Team,
+		&i.Owner,
+		&i.Assignee,
+		&i.Status,
+		&i.Due,
 	)
 	return i, err
 }

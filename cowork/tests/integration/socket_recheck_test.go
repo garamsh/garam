@@ -182,3 +182,21 @@ func TestSocket_AnUnreachablePlatformClosesNothing(t *testing.T) {
 	assert.Equal(t, closeSignedOut, page.closeCode(t))
 	assert.Equal(t, closeSignedOut, channel.closeCode(t))
 }
+
+// TestSocket_RemovalFromADocumentsListClosesItsSyncSocket takes bob off
+// a `mine` document's owner-and-attendees list with bob's sync socket
+// open: the re-check asks the reader list the upgrade did, so the
+// connection closes as refused. Ada, the document's owner, is the
+// control.
+func TestSocket_RemovalFromADocumentsListClosesItsSyncSocket(t *testing.T) {
+	s := newStack(t)
+	doc := s.document(t, "ada", http.MethodPost, "/orgs/acme/pages",
+		`{"title":"sync","kind":"meeting","scope":"mine","attendees":["`+userGRN("bob")+`"]}`, http.StatusCreated)
+	ada := s.openPage(t, "ada", doc.ID)
+	bob := s.openPage(t, "bob", doc.ID)
+
+	s.document(t, "ada", http.MethodPatch, "/orgs/acme/pages/"+doc.ID, `{"attendees":[]}`, http.StatusOK)
+
+	assert.Equal(t, closeNoAccess, bob.closeCode(t))
+	assert.Empty(t, ada.closed, "the owner's socket stays open")
+}

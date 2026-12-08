@@ -14,6 +14,7 @@ import (
 	"github.com/garamsh/garam/cowork/internal/platform"
 	"github.com/garamsh/garam/cowork/internal/policyfeed"
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/grn"
 )
 
 // The shapes the tools take and answer. Each field's description is
@@ -31,10 +32,18 @@ type (
 		Query string `json:"query" jsonschema:"words to find in page titles and messages; \"quoted phrases\" and -exclusions work in messages"`
 	}
 	createPageIn struct {
-		Org    string         `json:"org" jsonschema:"the workspace, as list_workspaces names it"`
-		Title  string         `json:"title" jsonschema:"the page's title"`
-		Parent string         `json:"parent,omitempty" jsonschema:"the id of the page to create it under; the top of the tree if empty"`
-		Blocks []collab.Block `json:"blocks,omitempty" jsonschema:"the page's content, in order"`
+		Org       string         `json:"org" jsonschema:"the workspace, as list_workspaces names it"`
+		Title     string         `json:"title" jsonschema:"the page's title"`
+		Parent    string         `json:"parent,omitempty" jsonschema:"the id of the page to create it under; the top of the tree if empty"`
+		Blocks    []collab.Block `json:"blocks,omitempty" jsonschema:"the page's content, in order"`
+		Kind      string         `json:"kind,omitempty" jsonschema:"note, meeting, task or conversation; note if empty"`
+		Scope     string         `json:"scope,omitempty" jsonschema:"mine, team or organisation; organisation if empty, and its parent's under one"`
+		Team      string         `json:"team,omitempty" jsonschema:"the team of a team scope"`
+		Owner     string         `json:"owner,omitempty" jsonschema:"the document's owner, a person's or a bot's GRN; me for the caller"`
+		Attendees []string       `json:"attendees,omitempty" jsonschema:"GRNs of who a meeting or conversation is with; me for the caller"`
+		Assignee  string         `json:"assignee,omitempty" jsonschema:"a task's assignee, a GRN; me for the caller"`
+		Status    string         `json:"status,omitempty" jsonschema:"a task's status: todo, doing or done; todo if empty"`
+		Due       string         `json:"due,omitempty" jsonschema:"a task's due date, as YYYY-MM-DD"`
 	}
 	editIn struct {
 		Kind  collab.EditKind `json:"kind" jsonschema:"append, insert, replace or delete"`
@@ -46,6 +55,14 @@ type (
 		Page  string   `json:"page" jsonschema:"the page's id"`
 		Title *string  `json:"title,omitempty" jsonschema:"a new title"`
 		Edits []editIn `json:"edits,omitempty" jsonschema:"changes to the page's blocks, made in order; an index counts the blocks as the edits before it left them"`
+		// The rest places and describes the document.
+		Scope     *string   `json:"scope,omitempty" jsonschema:"mine, team or organisation; only on a page at the top of the tree"`
+		Team      *string   `json:"team,omitempty" jsonschema:"the team of a team scope"`
+		Owner     *string   `json:"owner,omitempty" jsonschema:"a new owner, a person's or a bot's GRN; me for the caller"`
+		Attendees *[]string `json:"attendees,omitempty" jsonschema:"GRNs of who it is with, replacing the list; me for the caller"`
+		Assignee  *string   `json:"assignee,omitempty" jsonschema:"a task's assignee, a GRN; me for the caller; empty for no one"`
+		Status    *string   `json:"status,omitempty" jsonschema:"a task's status: todo, doing or done"`
+		Due       *string   `json:"due,omitempty" jsonschema:"a task's due date as YYYY-MM-DD; empty for none"`
 	}
 	channelIn struct {
 		Org     string `json:"org" jsonschema:"the workspace, as list_workspaces names it"`
@@ -68,9 +85,17 @@ type (
 		Workspaces []workspace `json:"workspaces"`
 	}
 	pageRef struct {
-		ID     string `json:"id"`
-		Title  string `json:"title"`
-		Parent string `json:"parent,omitempty"`
+		ID        string   `json:"id"`
+		Title     string   `json:"title"`
+		Parent    string   `json:"parent,omitempty"`
+		Kind      string   `json:"kind"`
+		Scope     string   `json:"scope"`
+		Team      string   `json:"team,omitempty"`
+		Owner     string   `json:"owner"`
+		Attendees []string `json:"attendees,omitempty"`
+		Assignee  string   `json:"assignee,omitempty"`
+		Status    string   `json:"status,omitempty"`
+		Due       string   `json:"due,omitempty"`
 	}
 	pagesOut struct {
 		Pages []pageRef `json:"pages"`
@@ -107,7 +132,32 @@ type (
 	}
 )
 
-func toPageRef(p page.Page) pageRef { return pageRef{ID: p.ID, Title: p.Title, Parent: p.Parent} }
+func toPageRef(p page.Page) pageRef {
+	ref := pageRef{
+		ID: p.ID, Title: p.Title, Parent: p.Parent, Kind: string(p.Kind), Scope: string(p.Scope),
+		Team: p.Team, Owner: p.Owner.String(), Status: string(p.Status), Due: p.Due,
+	}
+	for _, a := range p.Attendees {
+		ref.Attendees = append(ref.Attendees, a.String())
+	}
+	if !p.Assignee.IsZero() {
+		ref.Assignee = p.Assignee.String()
+	}
+	return ref
+}
+
+// members reads GRNs as a tool is given them, "me" being the caller.
+func members(c platform.Caller, in []string) ([]grn.GRN, error) {
+	out := make([]grn.GRN, len(in))
+	for i, s := range in {
+		g, err := grnOf(c, s, "attendee")
+		if err != nil {
+			return nil, err
+		}
+		out[i] = g
+	}
+	return out, nil
+}
 
 func toMessage(m channel.Message) message {
 	return message{
@@ -177,15 +227,15 @@ func (t *Tools) register() {
 	tool(t, "list_workspaces", "List workspaces",
 		"The workspaces (organizations) you belong to. Every other tool takes one as org.", true, t.listWorkspaces)
 	tool(t, "list_pages", "List pages",
-		"Every page in the workspace you may read, as a tree: each names the page it sits under.", true, t.listPages)
+		"Every page in the workspace you may read, as a tree: each names the page it sits under, its kind (note, meeting, task, conversation) and scope (mine, team, organisation), its owner and attendees, and for a task its assignee, status and due date.", true, t.listPages)
 	tool(t, "search", "Search",
 		"Pages whose title holds the query, and messages that match it, in the channels you may read.", true, t.search)
 	tool(t, "read_page", "Read a page",
 		"A page's content, as Markdown and as its numbered blocks. update_page's edits name a block by its number.", true, t.readPage)
 	tool(t, "create_page", "Create a page",
-		"A new page, with its content if blocks are given. A block is a paragraph, heading (attrs.level 1-3), bulletList, orderedList, taskList (items, each with checked), blockquote, codeBlock (attrs.language) or horizontalRule.", false, t.createPage)
+		"A new page, a note unless a kind is given, with its content if blocks are given. A block is a paragraph, heading (attrs.level 1-3), bulletList, orderedList, taskList (items, each with checked), blockquote, codeBlock (attrs.language) or horizontalRule.", false, t.createPage)
 	tool(t, "update_page", "Update a page",
-		"Renames a page and changes its blocks, in order. Everyone with the page open sees each edit as it is made.", false, t.updatePage)
+		"Renames a page, places and describes it (scope, team, owner, attendees, a task's assignee, status and due date), and changes its blocks, in order. Everyone with the page open sees each edit as it is made.", false, t.updatePage)
 	tool(t, "list_channels", "List channels",
 		"The channels and direct messages you may read in the workspace.", true, t.listChannels)
 	tool(t, "read_messages", "Read messages",
@@ -281,7 +331,22 @@ func (t *Tools) readPage(ctx context.Context, c platform.Caller, in pageIn) (pag
 }
 
 func (t *Tools) createPage(ctx context.Context, c platform.Caller, in createPageIn) (pageOut, error) {
-	p, err := t.pages.Create(ctx, c, in.Org, page.CreateInput{Title: in.Title, Parent: in.Parent})
+	attendees, err := members(c, in.Attendees)
+	if err != nil {
+		return pageOut{}, err
+	}
+	assignee, err := assigneeOf(c, in.Assignee)
+	if err != nil {
+		return pageOut{}, err
+	}
+	owner, err := grnOf(c, in.Owner, "owner")
+	if err != nil {
+		return pageOut{}, err
+	}
+	p, err := t.pages.Create(ctx, c, in.Org, page.CreateInput{
+		Title: in.Title, Parent: in.Parent, Kind: page.Kind(in.Kind), Scope: page.Scope(in.Scope), Team: in.Team,
+		Owner: owner, Attendees: attendees, Assignee: assignee, Status: page.Status(in.Status), Due: in.Due,
+	})
 	if err != nil {
 		return pageOut{}, err
 	}
@@ -302,6 +367,43 @@ func (t *Tools) createPage(ctx context.Context, c platform.Caller, in createPage
 	return pageOf(p, blocks), nil
 }
 
+// describing is the document fields an update_page call sets.
+func describing(c platform.Caller, in updatePageIn) (page.UpdateInput, error) {
+	var out page.UpdateInput
+	if in.Scope != nil {
+		scope := page.Scope(*in.Scope)
+		out.Scope = &scope
+	}
+	out.Team = in.Team
+	if in.Owner != nil {
+		owner, err := grnOf(c, *in.Owner, "owner")
+		if err != nil {
+			return out, err
+		}
+		out.Owner = &owner
+	}
+	if in.Attendees != nil {
+		attendees, err := members(c, *in.Attendees)
+		if err != nil {
+			return out, err
+		}
+		out.Attendees = &attendees
+	}
+	if in.Assignee != nil {
+		assignee, err := assigneeOf(c, *in.Assignee)
+		if err != nil {
+			return out, err
+		}
+		out.Assignee = &assignee
+	}
+	if in.Status != nil {
+		status := page.Status(*in.Status)
+		out.Status = &status
+	}
+	out.Due = in.Due
+	return out, nil
+}
+
 func (t *Tools) updatePage(ctx context.Context, c platform.Caller, in updatePageIn) (pageOut, error) {
 	p, room, err := t.room(ctx, c, in.Org, in.Page, true)
 	if err != nil {
@@ -318,8 +420,13 @@ func (t *Tools) updatePage(ctx context.Context, c platform.Caller, in updatePage
 		}
 		edits[i] = edit
 	}
-	if in.Title != nil {
-		if p, err = t.pages.Update(ctx, c, in.Org, in.Page, page.UpdateInput{Title: in.Title}); err != nil {
+	described, err := describing(c, in)
+	if err != nil {
+		return pageOut{}, err
+	}
+	if described != (page.UpdateInput{}) || in.Title != nil {
+		described.Title = in.Title
+		if p, err = t.pages.Update(ctx, c, in.Org, in.Page, described); err != nil {
 			return pageOut{}, err
 		}
 	}

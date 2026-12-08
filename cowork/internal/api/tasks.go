@@ -31,13 +31,17 @@ func nonNil(ss []string) []string {
 
 // parseAssignee reads an assignee a request names: the zero GRN for an
 // empty one, which is no one.
-func parseAssignee(s string) (grn.GRN, error) {
+func parseAssignee(s string) (grn.GRN, error) { return parseGRNField(s, "assignee") }
+
+// parseGRNField reads the GRN a request field names, the zero GRN for
+// an empty one.
+func parseGRNField(s, field string) (grn.GRN, error) {
 	if s == "" {
 		return grn.GRN{}, nil
 	}
 	g, err := grn.Parse(s)
 	if err != nil {
-		return grn.GRN{}, errorx.Wrap(err, "assignee", errorx.KindInvalidArgument)
+		return grn.GRN{}, errorx.Wrap(err, field, errorx.KindInvalidArgument)
 	}
 	return g, nil
 }

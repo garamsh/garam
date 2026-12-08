@@ -20,7 +20,7 @@ var coworkOperations = []apiOperation{
 		ID: "listPages", Method: "GET", Path: "/orgs/{org}/pages",
 		Words: []string{"cowork", "pages"}, Verb: "list", Short: "List the pages of an organization the caller may read.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"id", "grn", "org", "parent", "title", "position", "createdBy", "createdAt", "updatedAt"},
+		Columns: []string{"id", "grn", "org", "parent", "title", "position", "createdBy", "createdAt", "updatedAt", "kind", "scope", "team", "owner", "assignee", "status", "due"},
 		Rows:    "pages",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListPagesRequest(server, path[0])
@@ -30,7 +30,7 @@ var coworkOperations = []apiOperation{
 		ID: "getPage", Method: "GET", Path: "/orgs/{org}/pages/{page}",
 		Words: []string{"cowork", "pages"}, Verb: "get", Short: "Read a page. Requires `cowork:page.read` on it.",
 		Args: []string{"page"}, FromOrg: true,
-		Columns: []string{"id", "grn", "org", "parent", "title", "position", "createdBy", "createdAt", "updatedAt"},
+		Columns: []string{"id", "grn", "org", "parent", "title", "position", "createdBy", "createdAt", "updatedAt", "kind", "scope", "team", "owner", "assignee", "status", "due"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetPageRequest(server, path[0], path[1])
 		},
@@ -43,9 +43,16 @@ var coworkOperations = []apiOperation{
 			{Name: "title", In: "body", Kind: "string", Required: false, Help: ""},
 			{Name: "parent", In: "body", Kind: "string", Required: false, Help: ""},
 			{Name: "position", In: "body", Kind: "integer", Required: false, Help: ""},
+			{Name: "scope", In: "body", Kind: "string", Required: false, Help: "Where a document is placed."},
+			{Name: "team", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "owner", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "attendees", In: "body", Kind: "strings", Required: false, Help: "Replaces the list."},
+			{Name: "assignee", In: "body", Kind: "string", Required: false, Help: "A task's alone; empty takes it off."},
+			{Name: "status", In: "body", Kind: "string", Required: false, Help: "Where a task stands, `todo`, `doing` or `done`."},
+			{Name: "due", In: "body", Kind: "string", Required: false, Help: "A task's alone; empty takes it off."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "grn", "org", "parent", "title", "position", "createdBy", "createdAt", "updatedAt"},
+		Columns:  []string{"id", "grn", "org", "parent", "title", "position", "createdBy", "createdAt", "updatedAt", "kind", "scope", "team", "owner", "assignee", "status", "due"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewUpdatePageRequestWithBody(server, path[0], path[1], contentType, body)
 		},

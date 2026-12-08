@@ -1,6 +1,7 @@
 package page
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 
@@ -23,7 +24,9 @@ func newID() string {
 	return string(b)
 }
 
-// Create adds a page the caller writes, under a parent it writes.
+// Create adds a page the caller writes, under a parent it writes and
+// may read. The caller is its owner unless it names another, and the
+// page is an organisation note unless it says otherwise.
 func (s *service) Create(ctx context.Context, caller platform.Caller, org string, in CreateInput) (Page, error) {
 	if len(in.Title) > maxTitle {
 		return Page{}, ErrTitleTooLong
@@ -38,11 +41,36 @@ func (s *service) Create(ctx context.Context, caller platform.Caller, org string
 	if err := platform.Require(ctx, s.platform, caller, org, checks...); err != nil {
 		return Page{}, err
 	}
-	return s.repo.Create(ctx, Page{
+	doc := Page{
 		ID:        newID(),
 		Org:       org,
 		Parent:    in.Parent,
 		Title:     in.Title,
 		CreatedBy: caller.GRN,
-	})
+		Kind:      cmp.Or(in.Kind, KindNote),
+		Scope:     cmp.Or(in.Scope, ScopeOrganisation),
+		Team:      in.Team,
+		Owner:     cmp.Or(in.Owner, caller.GRN),
+		Attendees: distinctGRNs(in.Attendees),
+		Assignee:  in.Assignee,
+		Status:    in.Status,
+		Due:       in.Due,
+	}
+	if doc.Kind == KindTask {
+		doc.Status = cmp.Or(doc.Status, StatusTodo)
+	}
+	if in.Parent != "" {
+		parent, err := s.readableDocument(ctx, caller, org, in.Parent)
+		if err != nil {
+			return Page{}, err
+		}
+		if (in.Scope != "" && in.Scope != parent.Scope) || (in.Team != "" && in.Team != parent.Team) {
+			return Page{}, ErrScopeFromParent
+		}
+		doc = doc.Under(parent)
+	}
+	if err := doc.check(); err != nil {
+		return Page{}, err
+	}
+	return s.repo.Create(ctx, doc)
 }

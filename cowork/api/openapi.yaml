@@ -17,6 +17,13 @@ info:
     the platform or the policy service cannot be reached: cowork
     refuses rather than decide alone.
 
+    A page is a document (ADR-0215): it has a kind, a scope with its
+    team, an owner and attendees, and a task's assignee, status and
+    due date. The policy service's decision comes first. A `mine`
+    document then narrows it to its owner and attendees, and a caller
+    the platform allows who is not one of them is refused as
+    permission denied, and left out of lists.
+
     A page's content is not here. It is a Yjs document, edited over a
     WebSocket at `GET /orgs/{org}/pages/{page}/sync` in y-websocket's
     protocol, which OpenAPI does not describe. Its upgrade is answered
@@ -858,9 +865,26 @@ components:
         type: integer
         minimum: 1
   schemas:
+    DocumentKind:
+      type: string
+      enum: [note, meeting, task, conversation]
+      description: What a document is for (ADR-0215). A kind never changes.
+    DocumentScope:
+      type: string
+      enum: [mine, team, organisation]
+      description: |
+        Where a document is placed. It places and restricts nobody: the
+        policy service's decision comes first, and a `mine` document's
+        reader list, its owner and attendees, narrows it. A document
+        beneath another takes its parent's scope and team.
+    DocumentStatus:
+      type: string
+      enum: [todo, doing, done]
+      description: Where a task stands, `todo`, `doing` or `done`.
     Page:
       type: object
-      required: [id, grn, org, parent, title, position, createdBy, createdAt, updatedAt]
+      description: A page, which is a document (ADR-0215).
+      required: [id, grn, org, parent, title, position, createdBy, createdAt, updatedAt, kind, scope, team, owner, attendees]
       properties:
         id:
           type: string
@@ -888,6 +912,33 @@ components:
         updatedAt:
           type: string
           format: date-time
+        kind:
+          $ref: '#/components/schemas/DocumentKind'
+        scope:
+          $ref: '#/components/schemas/DocumentScope'
+        team:
+          type: string
+          description: The team of a `team` scope, empty for any other.
+        owner:
+          type: string
+          description: The GRN of the person or bot the document is its own to.
+        attendees:
+          type: array
+          items:
+            type: string
+          description: |
+            The GRNs of who a meeting or conversation is with, in the
+            order they were named. A `mine` document's reader list is
+            its owner and these.
+        assignee:
+          type: string
+          description: A task's assignee, a person's or a bot's GRN. Present only for a task that has one.
+        status:
+          $ref: '#/components/schemas/DocumentStatus'
+          description: Present only for a task.
+        due:
+          type: string
+          description: A task's due date as YYYY-MM-DD. Present only for a task that has one.
     PageList:
       type: object
       required: [pages]
@@ -906,6 +957,31 @@ components:
         parent:
           type: string
           description: The page to create it under. Left out, the top of the tree.
+        kind:
+          $ref: '#/components/schemas/DocumentKind'
+          description: Left out, a note.
+        scope:
+          $ref: '#/components/schemas/DocumentScope'
+          description: Left out, the organisation; under a parent, the parent's, and naming another is refused.
+        team:
+          type: string
+          description: Required by the `team` scope, refused by any other.
+        owner:
+          type: string
+          description: A person's or a bot's GRN. Left out, the caller.
+        attendees:
+          type: array
+          items:
+            type: string
+        assignee:
+          type: string
+          description: A task's alone.
+        status:
+          $ref: '#/components/schemas/DocumentStatus'
+          description: A task's alone; todo where it is left out.
+        due:
+          type: string
+          description: A task's alone, as YYYY-MM-DD.
     PageUpdate:
       type: object
       properties:
@@ -917,6 +993,28 @@ components:
         position:
           type: integer
           minimum: 0
+        scope:
+          $ref: '#/components/schemas/DocumentScope'
+          description: |
+            Only on a document at the top of the tree, and with the
+            team it belongs to; it is set on every document beneath it.
+        team:
+          type: string
+        owner:
+          type: string
+        attendees:
+          type: array
+          items:
+            type: string
+          description: Replaces the list.
+        assignee:
+          type: string
+          description: A task's alone; empty takes it off.
+        status:
+          $ref: '#/components/schemas/DocumentStatus'
+        due:
+          type: string
+          description: A task's alone; empty takes it off.
     Channel:
       type: object
       required: [id, grn, org, kind, name, createdBy, createdAt, members]

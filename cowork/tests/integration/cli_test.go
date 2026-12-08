@@ -251,3 +251,40 @@ func TestCLI_WorksTasks(t *testing.T) {
 	_, code = garam(t, "", "cowork", "tasks", "update", created.ID, "--status", "blocked")
 	assert.Equal(t, exitInvalid, code)
 }
+
+// TestCLI_ANoteRoundTripsWithoutTheTasksFields has the generated cowork
+// commands create a note and read it back as JSON, and read a task
+// beside it: a note's page carries no status, assignee or due, and a
+// task's carries its status (ADR-0215 §3). The task is the control, so
+// the note's absence is the document's and not a field the client
+// always drops.
+func TestCLI_ANoteRoundTripsWithoutTheTasksFields(t *testing.T) {
+	s := newStack(t)
+	s.signIn(t, "ada")
+
+	out, code := garam(t, "", "cowork", "pages", "create", "--title", "Notes", "-o", "json")
+	require.Equal(t, 0, code, out)
+	var created struct {
+		Page struct {
+			ID string `json:"id"`
+		} `json:"page"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(out), &created))
+
+	out, code = garam(t, "", "cowork", "pages", "get", created.Page.ID, "-o", "json")
+	require.Equal(t, 0, code, out)
+	var note map[string]any
+	require.NoError(t, json.Unmarshal([]byte(out), &note))
+	assert.Equal(t, "note", note["kind"])
+	assert.NotContains(t, note, "status")
+	assert.NotContains(t, note, "assignee")
+	assert.NotContains(t, note, "due")
+
+	task := s.document(t, "ada", http.MethodPost, "/orgs/acme/pages",
+		`{"title":"Ship","kind":"task"}`, http.StatusCreated)
+	out, code = garam(t, "", "cowork", "pages", "get", task.ID, "-o", "json")
+	require.Equal(t, 0, code, out)
+	var got map[string]any
+	require.NoError(t, json.Unmarshal([]byte(out), &got))
+	assert.Equal(t, "todo", got["status"])
+}

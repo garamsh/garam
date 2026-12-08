@@ -133,9 +133,28 @@ func (r *Repository) Update(_ context.Context, org, id string, in page.UpdateInp
 		r.renumber(slices.Insert(joined, at, p))
 		p = r.pages[key(org, id)]
 	}
+	scoped := in.Scope != nil || in.Team != nil
+	p = p.Described(in)
+	if in.Parent != nil && parent != "" {
+		p = p.Under(r.pages[key(org, parent)])
+		scoped = true
+	}
 	p.UpdatedAt = r.now()
 	r.pages[key(org, id)] = p
+	if scoped {
+		r.place(org, id, p)
+	}
 	return p, nil
+}
+
+// place gives every page beneath id the scope and team of p, as a page
+// beneath another takes its parent's.
+func (r *Repository) place(org, id string, p page.Page) {
+	for _, child := range r.siblings(org, id) {
+		child = child.Under(p)
+		r.pages[key(org, child.ID)] = child
+		r.place(org, child.ID, child)
+	}
 }
 
 // Delete implements page.Repository.

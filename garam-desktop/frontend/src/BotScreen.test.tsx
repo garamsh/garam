@@ -63,6 +63,7 @@ function fake(first: Bot, { tooOld = false } = {}) {
       outcome: "started" as const,
       detail: "",
     })),
+    admit: vi.fn(async () => ({ outcome: "admitted" as const, detail: "" })),
     onOpenBot: () => () => {},
     copy: vi.fn(async () => {}),
     stop: vi.fn(async (_: string, mode: StopMode) => {

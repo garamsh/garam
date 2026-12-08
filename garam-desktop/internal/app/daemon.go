@@ -3,13 +3,19 @@ package app
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 )
 
 // daemonUnit is the daemon's system unit, as garam-bot's packages
 // install it (garam-bot docs/operations/daemon-linux.md).
 const daemonUnit = "garam-bot-daemon.service"
+
+// daemonCommand is the daemon's own program, which the package's
+// polkit action lets pkexec run to admit a person (garam-bot ADR 0057).
+const daemonCommand = "garam-bot"
 
 // pkexec's exit codes for a dialog the person dismissed and for an
 // authorization it could not obtain (pkexec(1)).
@@ -29,6 +35,41 @@ type ExecRunner struct{}
 // Run implements Runner.
 func (ExecRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
 	return exec.CommandContext(ctx, name, args...).CombinedOutput()
+}
+
+// ask is what one pkexec run came to, before a caller names it for its
+// own outcome.
+type ask int
+
+const (
+	// askRan is a program pkexec ran and that succeeded.
+	askRan ask = iota
+	// askNoPkexec is a PC without pkexec, so nothing was asked.
+	askNoPkexec
+	// askRefused is a password not given or not accepted.
+	askRefused
+	// askFailed is a run that was allowed and did not work.
+	askFailed
+)
+
+// classify says what one pkexec run came to, and what the programs
+// said where it failed.
+func classify(output []byte, err error) (ask, string) {
+	switch {
+	case err == nil:
+		return askRan, ""
+	case errors.Is(err, exec.ErrNotFound):
+		return askNoPkexec, ""
+	}
+	var exit interface{ ExitCode() int }
+	if errors.As(err, &exit) && (exit.ExitCode() == pkexecDismissed || exit.ExitCode() == pkexecNotAuthorized) {
+		return askRefused, ""
+	}
+	detail := strings.TrimSpace(string(output))
+	if detail == "" {
+		detail = err.Error()
+	}
+	return askFailed, detail
 }
 
 // StartOutcome says what asking for the daemon's start came to.
@@ -52,8 +93,29 @@ type DaemonStart struct {
 	Detail string `json:"detail"`
 }
 
+// AdmitOutcome says what asking for this account's admission came to.
+type AdmitOutcome string
+
+// The outcomes of an admit.
+const (
+	Admitted AdmitOutcome = "admitted"
+	// AdmitNoPkexec is a PC without pkexec, so nothing was asked.
+	AdmitNoPkexec AdmitOutcome = "noPkexec"
+	// AdmitRefused is a password not given or not accepted.
+	AdmitRefused AdmitOutcome = "refused"
+	// AdmitFailed is an admit that was allowed and did not work.
+	AdmitFailed AdmitOutcome = "failed"
+)
+
+// DaemonAdmit is the answer of an admit.
+type DaemonAdmit struct {
+	Outcome AdmitOutcome `json:"outcome"`
+	// Detail is what the programs said, where Outcome is failed.
+	Detail string `json:"detail"`
+}
+
 // DaemonService starts the PC's daemon, which its client cannot reach
-// while it is down.
+// while it is down, and admits this account to it.
 type DaemonService struct {
 	runner Runner
 }
@@ -67,18 +129,34 @@ func NewDaemonService(runner Runner) *DaemonService {
 // which asks the person for their password.
 func (s *DaemonService) Start(ctx context.Context) DaemonStart {
 	output, err := s.runner.Run(ctx, "pkexec", "systemctl", "start", daemonUnit)
-	var exit interface{ ExitCode() int }
-	switch {
-	case err == nil:
+	result, detail := classify(output, err)
+	switch result {
+	case askRan:
 		return DaemonStart{Outcome: Started}
-	case errors.Is(err, exec.ErrNotFound):
+	case askNoPkexec:
 		return DaemonStart{Outcome: NoPkexec}
-	case errors.As(err, &exit) && (exit.ExitCode() == pkexecDismissed || exit.ExitCode() == pkexecNotAuthorized):
+	case askRefused:
 		return DaemonStart{Outcome: Refused}
+	default:
+		return DaemonStart{Outcome: StartFailed, Detail: detail}
 	}
-	detail := strings.TrimSpace(string(output))
-	if detail == "" {
-		detail = err.Error()
+}
+
+// Admit asks the system to admit this account to the daemon, through
+// pkexec, which asks the person for their password once. The daemon
+// then lets the account reach its socket by an ACL entry, with no
+// restart and no new login session (garam-bot ADR 0057).
+func (s *DaemonService) Admit(ctx context.Context) DaemonAdmit {
+	output, err := s.runner.Run(ctx, "pkexec", daemonCommand, "admit", strconv.Itoa(os.Getuid()))
+	result, detail := classify(output, err)
+	switch result {
+	case askRan:
+		return DaemonAdmit{Outcome: Admitted}
+	case askNoPkexec:
+		return DaemonAdmit{Outcome: AdmitNoPkexec}
+	case askRefused:
+		return DaemonAdmit{Outcome: AdmitRefused}
+	default:
+		return DaemonAdmit{Outcome: AdmitFailed, Detail: detail}
 	}
-	return DaemonStart{Outcome: StartFailed, Detail: detail}
 }

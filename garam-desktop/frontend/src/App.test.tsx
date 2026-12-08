@@ -48,6 +48,7 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   ...stubAccount,
   listBots: async () => ({ state: "read", bots: await listBots() }),
   startService: async () => ({ outcome: "started", detail: "" }),
+  admit: async () => ({ outcome: "admitted", detail: "" }),
   onOpenBot: () => () => {},
   copy: async () => {},
   stop: async () => ({ afterCurrentUnsupported: false }),

@@ -241,4 +241,12 @@ replace (
 	github.com/garamsh/garam/lib/errorx => ../lib/errorx
 	github.com/garamsh/garam/lib/grn => ../lib/grn
 	github.com/garamsh/garam/lib/policy-sdk-go => ../lib/policy-sdk-go
+
+	// actionlint 1.7.12, the newest release, compiles only against
+	// go.yaml.in/yaml/v4's pre-4.0.0 API, while oapi-codegen 2.9.0
+	// raises kin-openapi to v0.153.0, which needs v4.0.0. Hold both at
+	// the last versions the linter compiles against until actionlint
+	// supports v4.0.0; the generated output is the same either way.
+	github.com/getkin/kin-openapi => github.com/getkin/kin-openapi v0.152.0
+	go.yaml.in/yaml/v4 => go.yaml.in/yaml/v4 v4.0.0-rc.3
 )

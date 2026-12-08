@@ -83,16 +83,18 @@ func (t *tokens) invalidate(token string) {
 	}
 }
 
-// Token answers the access token to present now. A garam that refuses
-// the record's key (invalid_client) clears the record held, so the
-// connector stops acting as one garam no longer knows.
+// Token answers the access token to present now. A garam that tells the
+// record gone or its key withdrawn (client_revoked) clears the record
+// held, so the connector stops acting as one garam no longer knows; an
+// invalid_client that names nothing more is left alone, since garam
+// answers it to an untimely or replayed assertion too.
 func (s *service) Token(ctx context.Context) (string, error) {
 	_, held := s.current()
 	if held == nil {
 		return "", ErrNotRegistered
 	}
 	token, err := held.get(ctx)
-	if errors.Is(err, ErrInvalidClient) {
+	if errors.Is(err, ErrClientRevoked) {
 		s.forget(ctx)
 	}
 	return token, err

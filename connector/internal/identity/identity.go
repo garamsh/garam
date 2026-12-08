@@ -105,9 +105,16 @@ var (
 	ErrRefused = errorx.New(errorx.KindPermissionDenied,
 		"identity: garam refused the request")
 	// ErrInvalidClient is an exchange refused as invalid_client: the
-	// key authenticates no record.
+	// key authenticates no record, or the assertion is untimely or
+	// replayed. garam answers one code for all of them, so this alone
+	// does not say the record is gone.
 	ErrInvalidClient = errorx.New(errorx.KindUnauthenticated,
 		"identity: garam refused the key (invalid_client)")
+	// ErrClientRevoked is an invalid_client garam told apart: the
+	// record is gone or its key withdrawn, and the connector must
+	// register again (interface 4, `OAuthError.reason`).
+	ErrClientRevoked = errorx.New(errorx.KindUnauthenticated,
+		"identity: garam no longer holds the record")
 	// ErrUnauthorized is a 401 to a request carrying a token.
 	ErrUnauthorized = errorx.New(errorx.KindUnauthenticated,
 		"identity: garam refused the access token")

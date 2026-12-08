@@ -184,8 +184,8 @@ func (s *service) Step(ctx context.Context) error {
 	}
 	// A record garam no longer holds takes this connector's binding and
 	// objects with it, so the desktop app offers Connect again.
-	if errors.Is(err, identity.ErrInvalidClient) {
-		dropErr := s.drop(ctx)
+	if errors.Is(err, identity.ErrClientRevoked) {
+		dropErr := s.drop(ctx, record.GRN)
 		if dropErr == nil {
 			s.dropped = true
 		}
@@ -222,16 +222,18 @@ func (s *service) dropOnce(ctx context.Context) error {
 	if s.dropped {
 		return identity.ErrNotRegistered
 	}
-	if err := s.drop(ctx); err != nil {
+	if err := s.drop(ctx, s.record); err != nil {
 		return errors.Join(identity.ErrNotRegistered, err)
 	}
 	s.dropped = true
 	return identity.ErrNotRegistered
 }
 
-// drop deletes this connector's objects, then the daemon's `garam`
+// drop deletes the objects record wrote, then the daemon's `garam`
 // binding: BIND-4 refuses the binding while an object still names it.
-func (s *service) drop(ctx context.Context) error {
+// Another record's objects are left (DECL-14), as are the daemon's own
+// files, which no write of this connector's removes.
+func (s *service) drop(ctx context.Context, record string) error {
 	if s.cfg.Binder == nil {
 		return nil
 	}
@@ -241,7 +243,10 @@ func (s *service) drop(ctx context.Context) error {
 	}
 	var errs []error
 	for _, object := range listed {
-		if object.Owner != string(declared.OwnerGaram) {
+		if object.Owner != string(declared.OwnerGaram) || object.FromFile {
+			continue
+		}
+		if object.Marker == nil || object.Marker.Record != record {
 			continue
 		}
 		if err := s.cfg.Place.Delete(ctx, string(declared.OwnerGaram),

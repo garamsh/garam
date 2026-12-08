@@ -102,6 +102,9 @@ type credentials struct {
 	recorded []*app.Token
 	// bindErr is what BindKey answers.
 	bindErr error
+	// revoked is set to answer a withdrawn key, which no live read
+	// returns.
+	revoked bool
 }
 
 func (c *credentials) SpendRegistrationToken(_ context.Context, hash string) (grn.GRN, error) {
@@ -118,10 +121,24 @@ func (c *credentials) BindKey(_ context.Context, g grn.GRN, key app.PublicKey) e
 }
 
 func (c *credentials) VerificationKey(_ context.Context, g grn.GRN, kidValue string) (app.Key, error) {
-	if g != self || kidValue != kid(c.t, current) {
+	if g != self || kidValue != kid(c.t, current) || c.revoked {
 		return app.Key{}, operator.ErrClientInvalid
 	}
 	return app.Key{ID: 7, Instance: self, KID: kidValue, Public: &current.PublicKey, State: app.KeyStateActive}, nil
+}
+
+// ListKeys answers every key the record held, a withdrawn one
+// included, which is what tells a revoked record from an unknown one.
+func (c *credentials) ListKeys(_ context.Context, g grn.GRN) ([]app.Key, error) {
+	if g != self {
+		return nil, app.ErrInstanceNotFound
+	}
+	state := app.KeyStateActive
+	if c.revoked {
+		state = app.KeyStateRevoked
+	}
+	return []app.Key{{ID: 7, Instance: self, KID: kid(c.t, current),
+		Public: &current.PublicKey, State: state}}, nil
 }
 
 func (c *credentials) Rotate(_ context.Context, _ grn.GRN, authorizedBy int64, successor app.PublicKey, signed []operator.VerifiedAssertion) (app.Rotation, error) {
@@ -327,6 +344,26 @@ func TestExchangeAssertion_AnswersAnInstanceAndNoOtherIdentity(t *testing.T) {
 	_, err = svc.ExchangeAssertion(context.Background(), "192.0.2.1", grn.New("acme", "operator", "one"), assertion)
 	assert.ErrorIs(t, err, operator.ErrClientInvalid)
 	assert.Len(t, store.recorded, 1)
+}
+
+// TestExchangeAssertion_TellsARevokedRecordFromAnUnknownOne holds the
+// signal a connector reads to replace a registration rather than retry
+// it: a key the record held and garam withdrew is
+// *app.ErrClientRevoked, while an assertion naming another record
+// or an unknown key is plain *operator.ErrClientInvalid.
+func TestExchangeAssertion_TellsARevokedRecordFromAnUnknownOne(t *testing.T) {
+	svc, store := newService(t)
+	assertion := sign(t, current, kid(t, current), "JWT", requestClaims(tokenURL, nil))
+
+	// The record's own key, withdrawn: told apart.
+	store.revoked = true
+	_, err := svc.ExchangeAssertion(context.Background(), "192.0.2.1", self, assertion)
+	require.ErrorIs(t, err, app.ErrClientRevoked)
+
+	// Another identity, whose key is unknown, is not.
+	_, err = svc.ExchangeAssertion(context.Background(), "192.0.2.1", grn.New("acme", "operator", "one"), assertion)
+	require.ErrorIs(t, err, operator.ErrClientInvalid)
+	assert.NotErrorIs(t, err, app.ErrClientRevoked)
 }
 
 // TestRegister_RefusesARecordDeletedBeforeItsKeyIsBound holds that a

@@ -35,6 +35,9 @@ import (
 
 const declarations = "/cluster-connection/v1alpha1/clusters/self/declarations"
 
+// exchange is where the reference server answers the token exchange.
+const exchange = "/oauth/token"
+
 // harness is the connector's declarations over both reference servers.
 type harness struct {
 	t      *testing.T
@@ -55,6 +58,9 @@ type harness struct {
 	// faults are the statuses the next declarations reads answer.
 	faults []int
 	reads  int
+	// revoked is set to answer the exchange as garam does a record it
+	// no longer holds: invalid_client marked `client_revoked`.
+	revoked bool
 }
 
 func newHarness(t *testing.T) *harness {
@@ -76,8 +82,13 @@ func newHarness(t *testing.T) *harness {
 					status, h.faults = h.faults[0], h.faults[1:]
 				}
 			}
+			revoked := h.revoked
 			h.mu.Unlock()
 			if status == 0 {
+				if revoked && r.URL.Path == exchange {
+					serveRevoked(w, r, served)
+					return
+				}
 				served.ServeHTTP(w, r)
 				return
 			}
@@ -103,6 +114,31 @@ func newHarness(t *testing.T) *harness {
 	h.namespace, err = h.daemon.Namespace(context.Background())
 	require.NoError(t, err)
 	return h
+}
+
+// revoke makes the exchange answer as garam does a record it no longer
+// holds: invalid_client marked `client_revoked`.
+func (h *harness) revoke() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.revoked = true
+}
+
+// serveRevoked answers the exchange through served, marking an
+// invalid_client with the reason garam gives a record it no longer
+// holds, which the reference server does not carry.
+func serveRevoked(w http.ResponseWriter, r *http.Request, served http.Handler) {
+	recorder := httptest.NewRecorder()
+	served.ServeHTTP(recorder, r)
+	body := recorder.Body.Bytes()
+	if bytes.Contains(body, []byte(`"invalid_client"`)) {
+		body = []byte(`{"error":"invalid_client","reason":"client_revoked"}`)
+	}
+	for name, values := range recorder.Header() {
+		w.Header()[name] = values
+	}
+	w.WriteHeader(recorder.Code)
+	_, _ = w.Write(body)
 }
 
 func (h *harness) startDaemon() {
@@ -279,18 +315,75 @@ func TestStep_DropsTheBindingWhereTheRecordIsGone(t *testing.T) {
 	require.True(t, held, "the binding is kept while the record is live")
 	require.Contains(t, h.objects(), "a")
 
-	// garam forgets the record: its key no longer authenticates.
+	// garam forgets the record: its key no longer authenticates, and
+	// the exchange is refused as a record garam no longer holds.
 	h.fix("revoke-keys", reference.FixtureRequest{Cluster: reference.GRN(grn)})
+	h.revoke()
 
 	err = s.Step(context.Background())
 
-	require.ErrorIs(t, err, identity.ErrInvalidClient)
+	require.ErrorIs(t, err, identity.ErrClientRevoked)
 	_, held, err = bindings.Binding(context.Background(), bottoken.BindingName)
 	require.NoError(t, err)
 	assert.False(t, held, "the binding follows the record")
 	assert.NotContains(t, h.objects(), "a", "the connector's objects go with it")
 	_, _, registered := h.held.Registration()
 	assert.False(t, registered, "the connector forgets the record")
+}
+
+// The drop removes the revoked record's objects and no other's
+// (DECL-14): an object the connector wrote under an earlier record is
+// left, as docs/architecture/clusters.md says.
+func TestStep_DropsOnlyTheRevokedRecordsObjects(t *testing.T) {
+	h := newHarness(t)
+	wait := time.Duration(0)
+	bindings := bottokendaemonapi.New(h.socket)
+	s := declaration.NewService(declaration.Config{
+		Feed: h.client, Identity: h.held, Place: h.daemon, Wait: &wait,
+		Binder: bottoken.NewBinder(bindings, h.url+"/token", string(h.root),
+			slog.New(slog.NewTextHandler(h.log, nil)))})
+	first := h.register("")
+	h.declare(first, "", "older", "reviewer")
+	h.step(s)
+
+	// The same connector registers as another record: the first
+	// record's object is left (DECL-14).
+	second := h.register("")
+	h.declare(second, "", "newer", "reviewer")
+	h.step(s)
+	require.Contains(t, h.objects(), "older")
+	require.Contains(t, h.objects(), "newer")
+
+	// garam forgets the second record: only its object goes.
+	h.fix("revoke-keys", reference.FixtureRequest{Cluster: reference.GRN(second)})
+	h.revoke()
+	require.ErrorIs(t, s.Step(context.Background()), identity.ErrClientRevoked)
+
+	objects := h.objects()
+	assert.NotContains(t, objects, "newer")
+	assert.Contains(t, objects, "older", "another record's object is left")
+}
+
+// An unregistered connector removes a stale binding left by one before
+// it, which is the uninstall path (connector/README.md §Uninstall).
+func TestStep_DropsAStaleBindingWhereNoneIsRegistered(t *testing.T) {
+	h := newHarness(t)
+	wait := time.Duration(0)
+	bindings := bottokendaemonapi.New(h.socket)
+	s := declaration.NewService(declaration.Config{
+		Feed: h.client, Identity: h.held, Place: h.daemon, Wait: &wait,
+		Binder: bottoken.NewBinder(bindings, h.url+"/token", string(h.root),
+			slog.New(slog.NewTextHandler(h.log, nil)))})
+	h.bind()
+	_, held, err := bindings.Binding(context.Background(), bottoken.BindingName)
+	require.NoError(t, err)
+	require.True(t, held)
+
+	require.ErrorIs(t, s.Step(context.Background()), identity.ErrNotRegistered)
+
+	_, held, err = bindings.Binding(context.Background(), bottoken.BindingName)
+	require.NoError(t, err)
+	assert.False(t, held, "a stale binding is removed")
 }
 
 func TestStep_CarriesDeclarationsIntoTheDaemon(t *testing.T) {

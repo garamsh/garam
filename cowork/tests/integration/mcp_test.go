@@ -75,6 +75,7 @@ type mcpPage struct {
 	Page struct {
 		ID    string `json:"id"`
 		Title string `json:"title"`
+		Owner string `json:"owner"`
 	} `json:"page"`
 	Markdown string         `json:"markdown"`
 	Blocks   []collab.Block `json:"blocks"`
@@ -148,6 +149,22 @@ func TestMCP_WritesAndReadsPagesAsTheCaller(t *testing.T) {
 	}
 	ada.ok("list_pages", map[string]any{"org": "acme"}, &listed)
 	assert.Len(t, listed.Pages, 1)
+}
+
+// TestMCP_SetsADocumentsOwner creates a page owned by bob through
+// create_page and moves it to ada through update_page: owner is a field
+// the tools set, as the HTTP API does, and "me" is the caller.
+func TestMCP_SetsADocumentsOwner(t *testing.T) {
+	s := newStack(t)
+	ada := s.agent(t, "ada")
+
+	var created mcpPage
+	ada.ok("create_page", map[string]any{"org": "acme", "title": "Bob's notes", "owner": userGRN("bob")}, &created)
+	assert.Equal(t, userGRN("bob"), created.Page.Owner)
+
+	var updated mcpPage
+	ada.ok("update_page", map[string]any{"org": "acme", "page": created.Page.ID, "owner": "me"}, &updated)
+	assert.Equal(t, userGRN("ada"), updated.Page.Owner)
 }
 
 // TestMCP_AnEditReachesAnOpenEditorLive shows bob, editing a page in

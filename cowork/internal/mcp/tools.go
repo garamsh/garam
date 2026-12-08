@@ -39,6 +39,7 @@ type (
 		Kind      string         `json:"kind,omitempty" jsonschema:"note, meeting, task or conversation; note if empty"`
 		Scope     string         `json:"scope,omitempty" jsonschema:"mine, team or organisation; organisation if empty, and its parent's under one"`
 		Team      string         `json:"team,omitempty" jsonschema:"the team of a team scope"`
+		Owner     string         `json:"owner,omitempty" jsonschema:"the document's owner, a person's or a bot's GRN; me for the caller"`
 		Attendees []string       `json:"attendees,omitempty" jsonschema:"GRNs of who a meeting or conversation is with; me for the caller"`
 		Assignee  string         `json:"assignee,omitempty" jsonschema:"a task's assignee, a GRN; me for the caller"`
 		Status    string         `json:"status,omitempty" jsonschema:"a task's status: todo, doing or done; todo if empty"`
@@ -57,6 +58,7 @@ type (
 		// The rest places and describes the document.
 		Scope     *string   `json:"scope,omitempty" jsonschema:"mine, team or organisation; only on a page at the top of the tree"`
 		Team      *string   `json:"team,omitempty" jsonschema:"the team of a team scope"`
+		Owner     *string   `json:"owner,omitempty" jsonschema:"a new owner, a person's or a bot's GRN; me for the caller"`
 		Attendees *[]string `json:"attendees,omitempty" jsonschema:"GRNs of who it is with, replacing the list; me for the caller"`
 		Assignee  *string   `json:"assignee,omitempty" jsonschema:"a task's assignee, a GRN; me for the caller; empty for no one"`
 		Status    *string   `json:"status,omitempty" jsonschema:"a task's status: todo, doing or done"`
@@ -148,7 +150,7 @@ func toPageRef(p page.Page) pageRef {
 func members(c platform.Caller, in []string) ([]grn.GRN, error) {
 	out := make([]grn.GRN, len(in))
 	for i, s := range in {
-		g, err := assigneeOf(c, s)
+		g, err := grnOf(c, s, "attendee")
 		if err != nil {
 			return nil, err
 		}
@@ -233,7 +235,7 @@ func (t *Tools) register() {
 	tool(t, "create_page", "Create a page",
 		"A new page, a note unless a kind is given, with its content if blocks are given. A block is a paragraph, heading (attrs.level 1-3), bulletList, orderedList, taskList (items, each with checked), blockquote, codeBlock (attrs.language) or horizontalRule.", false, t.createPage)
 	tool(t, "update_page", "Update a page",
-		"Renames a page, places and describes it (scope, team, attendees, a task's assignee, status and due date), and changes its blocks, in order. Everyone with the page open sees each edit as it is made.", false, t.updatePage)
+		"Renames a page, places and describes it (scope, team, owner, attendees, a task's assignee, status and due date), and changes its blocks, in order. Everyone with the page open sees each edit as it is made.", false, t.updatePage)
 	tool(t, "list_channels", "List channels",
 		"The channels and direct messages you may read in the workspace.", true, t.listChannels)
 	tool(t, "read_messages", "Read messages",
@@ -337,9 +339,13 @@ func (t *Tools) createPage(ctx context.Context, c platform.Caller, in createPage
 	if err != nil {
 		return pageOut{}, err
 	}
+	owner, err := grnOf(c, in.Owner, "owner")
+	if err != nil {
+		return pageOut{}, err
+	}
 	p, err := t.pages.Create(ctx, c, in.Org, page.CreateInput{
 		Title: in.Title, Parent: in.Parent, Kind: page.Kind(in.Kind), Scope: page.Scope(in.Scope), Team: in.Team,
-		Attendees: attendees, Assignee: assignee, Status: page.Status(in.Status), Due: in.Due,
+		Owner: owner, Attendees: attendees, Assignee: assignee, Status: page.Status(in.Status), Due: in.Due,
 	})
 	if err != nil {
 		return pageOut{}, err
@@ -369,6 +375,13 @@ func describing(c platform.Caller, in updatePageIn) (page.UpdateInput, error) {
 		out.Scope = &scope
 	}
 	out.Team = in.Team
+	if in.Owner != nil {
+		owner, err := grnOf(c, *in.Owner, "owner")
+		if err != nil {
+			return out, err
+		}
+		out.Owner = &owner
+	}
 	if in.Attendees != nil {
 		attendees, err := members(c, *in.Attendees)
 		if err != nil {

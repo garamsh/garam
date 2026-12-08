@@ -93,9 +93,10 @@ func toComment(c task.Comment) comment {
 	return comment{ID: c.ID, Author: c.Author.String(), Body: c.Body, At: c.CreatedAt.UTC().Format(timeLayout)}
 }
 
-// assigneeOf reads an assignee a tool names: me is the caller, and an
-// empty one is no one.
-func assigneeOf(c platform.Caller, s string) (grn.GRN, error) {
+// grnOf reads a member a tool names: me is the caller, empty is the
+// zero GRN, and a bad one is refused as field names it. An owner, an
+// attendee and an assignee are all read this way.
+func grnOf(c platform.Caller, s, field string) (grn.GRN, error) {
 	switch s {
 	case "":
 		return grn.GRN{}, nil
@@ -104,9 +105,15 @@ func assigneeOf(c platform.Caller, s string) (grn.GRN, error) {
 	}
 	g, err := grn.Parse(s)
 	if err != nil {
-		return grn.GRN{}, errorx.Wrap(err, "assignee", errorx.KindInvalidArgument)
+		return grn.GRN{}, errorx.Wrap(err, field, errorx.KindInvalidArgument)
 	}
 	return g, nil
+}
+
+// assigneeOf reads an assignee a tool names: me is the caller, and an
+// empty one is no one.
+func assigneeOf(c platform.Caller, s string) (grn.GRN, error) {
+	return grnOf(c, s, "assignee")
 }
 
 func (t *Tools) registerTasks() {

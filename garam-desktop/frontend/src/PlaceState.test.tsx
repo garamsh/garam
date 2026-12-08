@@ -10,6 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { stubAccount } from "./stubAccount";
 import type { Core, DaemonStart, Listing } from "./place";
+import { NotAdmitted } from "./PlaceState";
 
 afterEach(cleanup);
 
@@ -20,6 +21,7 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     ...stubAccount,
     listBots: async () => listing,
     startService: async () => ({ outcome: "started", detail: "" }),
+    admit: async () => ({ outcome: "admitted", detail: "" }),
     onOpenBot: () => () => {},
     copy: async () => {},
     stop: async () => ({ afterCurrentUnsupported: false }),
@@ -87,20 +89,106 @@ test.each<[DaemonStart, string]>([
   );
 });
 
-test("gives the commands that admit the account", async () => {
-  const copy = vi.fn(async () => {});
+test("asks once to allow the account and reads the place again", async () => {
+  const listBots = vi
+    .fn<() => Promise<Listing>>()
+    .mockResolvedValueOnce({
+      state: "notAdmitted",
+      detail: "permission denied",
+      user: "mira",
+    })
+    .mockResolvedValue({ state: "read", bots: [] });
+  const admit = vi.fn<Core["admit"]>(async () => ({
+    outcome: "admitted",
+    detail: "",
+  }));
+  render(
+    <App
+      core={coreOf(
+        { state: "notAdmitted", detail: "permission denied", user: "mira" },
+        { listBots, admit },
+      )}
+    />,
+  );
+
+  expect(await screen.findByText("No bots on this PC yet")).toBeDefined();
+  expect(admit).toHaveBeenCalledTimes(1);
+});
+
+test("says why the account was not allowed and offers it again", async () => {
+  const admit = vi
+    .fn<Core["admit"]>()
+    .mockResolvedValueOnce({ outcome: "refused", detail: "" })
+    .mockResolvedValue({ outcome: "admitted", detail: "" });
+  render(
+    <App
+      core={coreOf(
+        { state: "notAdmitted", detail: "", user: "mira" },
+        { admit },
+      )}
+    />,
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "The password was not accepted.",
+  );
+  expect(admit).toHaveBeenCalledTimes(1);
+
+  await press("Try again");
+
+  expect(admit).toHaveBeenCalledTimes(2);
+});
+
+test("says what a failed admit reported", async () => {
+  const admit = async () => ({
+    outcome: "failed" as const,
+    detail: 'garam-bot: unknown command "admit"',
+  });
+  render(
+    <App
+      core={coreOf(
+        { state: "notAdmitted", detail: "", user: "mira" },
+        { admit },
+      )}
+    />,
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    'The account was not allowed: garam-bot: unknown command "admit".',
+  );
+});
+
+test("asks once for the run, not again when the screen returns", async () => {
+  const asked = { current: false };
+  const admit = vi.fn<Core["admit"]>(async () => ({
+    outcome: "refused",
+    detail: "",
+  }));
   const core = coreOf(
-    { state: "notAdmitted", detail: "permission denied", user: "mira" },
-    { copy },
+    { state: "notAdmitted", detail: "", user: "mira" },
+    { admit },
+  );
+  const view = () => (
+    <NotAdmitted
+      core={core}
+      user="mira"
+      detail=""
+      busy={false}
+      retry={() => {}}
+      asked={asked}
+    />
   );
 
-  expect(await show(core)).toBe("Your account can’t see this PC’s bots");
-  expect(screen.getByText(/log out and in/)).toBeDefined();
-  await press("Copy");
+  const first = render(view());
+  await screen.findByRole("alert");
+  expect(admit).toHaveBeenCalledTimes(1);
 
-  expect(copy).toHaveBeenCalledWith(
-    "sudo usermod -aG garam-bot-users mira\nsudo systemctl restart garam-bot-daemon.service",
-  );
+  first.unmount();
+  render(view());
+  await screen.findByRole("button", { name: "Allow this account" });
+
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(admit).toHaveBeenCalledTimes(1);
 });
 
 test("says where a command could not be copied", async () => {
@@ -108,9 +196,13 @@ test("says where a command could not be copied", async () => {
     throw new Error("no clipboard");
   };
   await show(
-    coreOf({ state: "notAdmitted", detail: "", user: "mira" }, { copy }),
+    coreOf(DOWN, {
+      startService: async () => ({ outcome: "refused", detail: "" }),
+      copy,
+    }),
   );
 
+  await press("Start the service");
   await press("Copy");
 
   expect(screen.getByRole("button", { name: "Couldn’t copy" })).toBeDefined();

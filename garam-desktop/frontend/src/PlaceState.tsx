@@ -1,9 +1,9 @@
 import { Button } from "@garam/design/ui/button";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { Disclosure } from "./Disclosure";
 import { message } from "./message";
-import type { Core, DaemonStart } from "./place";
+import type { Core, DaemonAdmit, DaemonStart } from "./place";
 
 const START = "sudo systemctl start garam-bot-daemon.service";
 
@@ -77,26 +77,79 @@ function whyNot({ outcome, detail }: DaemonStart): string | undefined {
   }
 }
 
-// The daemon does not admit this account.
+// The daemon does not admit this account. The app asks once to allow
+// it, then reads the place again; a refusal or a failure is shown with
+// a retry, and the app does not ask again on its own.
 export function NotAdmitted({
   core,
   user,
   detail,
   retry,
-  busy,
-}: Again & { core: Core; user: string }) {
+  asked,
+}: Again & { core: Core; user: string; asked: { current: boolean } }) {
+  const [allowing, setAllowing] = useState(false);
+  const [admit, setAdmit] = useState<DaemonAdmit>();
+  const [failure, setFailure] = useState<string>();
+  const allow = () => {
+    setAllowing(true);
+    setAdmit(undefined);
+    setFailure(undefined);
+    core
+      .admit()
+      .then(
+        (answer) => {
+          setAdmit(answer);
+          if (answer.outcome === "admitted") retry();
+        },
+        (error: unknown) => setFailure(message(error)),
+      )
+      .finally(() => setAllowing(false));
+  };
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    allow();
+    // The ask is the page's, once for the run: a later render, or a
+    // screen the person returns to, does not ask again.
+  }, [asked, allow]);
+  const reason = failure ?? (admit && whyNotAllowed(admit));
   return (
     <Screen
       title="Your account can’t see this PC’s bots"
-      body="The garam bot service admits members of the garam-bot-users group. Add yourself, restart the service, then log out and in."
+      body={`This PC’s bots are shared with the accounts its service allows. Allow ${user}, with your password.`}
     >
-      <Command
-        core={core}
-        text={`sudo usermod -aG garam-bot-users ${user}\nsudo systemctl restart garam-bot-daemon.service`}
-      />
-      <CheckAgain retry={retry} busy={busy} detail={detail} />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button onClick={allow} disabled={allowing}>
+          {allowing ? "Allowing…" : reason ? "Try again" : "Allow this account"}
+        </Button>
+        <Disclosure label="What happened?">{detail}</Disclosure>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Asks for your password once.
+      </p>
+      {reason && (
+        <p role="alert" className="text-sm text-danger">
+          {reason}
+        </p>
+      )}
     </Screen>
   );
+}
+
+// Why the account was not allowed, absent for an admit that worked.
+function whyNotAllowed({ outcome, detail }: DaemonAdmit): string | undefined {
+  switch (outcome) {
+    case "admitted":
+      return undefined;
+    case "noPkexec":
+      return "This PC can’t ask for your password here.";
+    case "refused":
+      return "The password was not accepted.";
+    case "failed":
+      return `The account was not allowed: ${detail.replace(/\.$/, "")}.`;
+    default:
+      return outcome satisfies never;
+  }
 }
 
 // The daemon serves no release of its API that the app reads.

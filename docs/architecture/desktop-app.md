@@ -6,10 +6,10 @@ releases it requires, and how it is packaged.
 
 Built so far: the folder, its gate, its page with the dashboard, a
 Bot's screen and the states of a PC whose daemon cannot be read, the
-screens that sign in and connect this PC, the desktop notifications,
-the client of the PC's daemon, the account path's core, the
-registration of the PC in the core and the packages (#2128). Not
-built: the other screens.
+prompt that admits the person to the daemon, the screens that sign in
+and connect this PC, the desktop notifications, the client of the PC's
+daemon, the account path's core, the registration of the PC in the
+core and the packages (#2128). Not built: the other screens.
 Each section below says which of its parts exist.
 
 ## Contents
@@ -93,9 +93,13 @@ in place of the dashboard:
   `pkexec` is missing, refused or fails, the page gives the command to
   copy.
 - **Not admitted,** where the socket refuses the person or the daemon
-  answers `forbidden_peer`: the page gives the commands that add them
-  to `garam-bot-users` and restart the daemon, and says to log out and
-  in.
+  answers `forbidden_peer`: the page offers to allow the account, and
+  the core runs `pkexec garam-bot admit <uid>`, which asks for a
+  password once. On success the app reads the place again; where
+  `pkexec` is missing, refused or fails, the page gives the reason and
+  a retry, and asks no further on its own. Admitting needs no restart
+  and no new login session: the daemon reads who is admitted live and
+  lets each one reach its socket by an ACL entry (garam-bot ADR 0057).
 - **Unsupported,** where the daemon's releases are outside what the app
   requires: the page says whether the app or the daemon is the older
   one to update. The app updates neither itself.
@@ -230,8 +234,10 @@ dashboard's empty state opens for a signed-in person.
   major 0. Stopping a Bot after its current task requires 0.2 or
   later: an earlier daemon ignores the mode and stops at once, so the
   app reports it as unsupported and sends no stop. A 0.1 daemon is read
-  as holding no activity. The pin is in `garam-desktop/go.mod`, which
-  is authoritative for the `api` tag.
+  as holding no activity. Admitting the person needs the daemon's
+  `garam-bot admit` command; a daemon without it answers the command
+  with an error, which the page shows with a retry. The pin is in
+  `garam-desktop/go.mod`, which is authoritative for the `api` tag.
 - The public API of the garam release the app is tagged with. No
   version of the server is read at run time.
 
@@ -312,8 +318,9 @@ account's places and bots are is the platform's.
   package can name.
 - **That a notification appears on a desktop and its click opens the
   Bot.** The tests stop at the core's sender.
-- **That `pkexec` starts the unit from the app on an installed PC.** The
-  tests put a fake in the command runner's place.
+- **That `pkexec` starts the unit or admits the account from the app on
+  an installed PC.** The tests put a fake in the command runner's
+  place.
 - **That the window opens and the page reaches the core.** No test
   starts the web view; the Bot list is tested at the core's method and
   at the page's component, and the call between them is a name the page

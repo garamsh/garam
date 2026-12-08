@@ -52,6 +52,12 @@ export interface DaemonStart {
   detail: string;
 }
 
+// What asking for this account's admission to the daemon came to.
+export interface DaemonAdmit {
+  outcome: "admitted" | "noPkexec" | "refused" | "failed";
+  detail: string;
+}
+
 // When a stop takes effect.
 export type StopMode = "after-current" | "now";
 
@@ -78,6 +84,7 @@ export const core = {
   listBots: async () => (await Call.ByName(`${PLACE}.Bots`)) as Listing,
   startService: async () =>
     (await Call.ByName(`${DAEMON}.Start`)) as DaemonStart,
+  admit: async () => (await Call.ByName(`${DAEMON}.Admit`)) as DaemonAdmit,
   // Calls open with the Bot a clicked notification names, and answers
   // what ends that.
   onOpenBot: (open: (name: string) => void) =>

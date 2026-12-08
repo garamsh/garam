@@ -1,6 +1,6 @@
 import { Button } from "@garam/design/ui/button";
 import { Skeleton } from "@garam/design/ui/skeleton";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Person } from "./account";
 import { AccountMenu } from "./AccountMenu";
@@ -50,6 +50,9 @@ export function App({ core }: { core: Core }) {
   // Whether the daemon holds this PC's finished registration, absent
   // until the core answers.
   const [connected, setConnected] = useState<boolean>();
+  // Whether the page has already asked the system to admit this
+  // account, which it does at most once for the run.
+  const admitAsked = useRef(false);
 
   useEffect(() => {
     let current = true;
@@ -207,6 +210,7 @@ export function App({ core }: { core: Core }) {
           connection={connection}
           connected={connected}
           connect={() => setConnecting(true)}
+          admitAsked={admitAsked}
         />
       )}
       {connecting && (
@@ -232,6 +236,7 @@ function Content({
   connection: { at },
   connected,
   connect,
+  admitAsked,
 }: {
   state: State;
   retry: () => void;
@@ -243,12 +248,20 @@ function Content({
   connection: PcConnection;
   connected?: boolean;
   connect: () => void;
+  admitAsked: { current: boolean };
 }) {
   if (blocked) {
     const again = { retry, busy, detail: blocked.detail };
     if (blocked.state === "down") return <ServiceDown {...again} core={core} />;
     if (blocked.state === "notAdmitted")
-      return <NotAdmitted {...again} core={core} user={blocked.user} />;
+      return (
+        <NotAdmitted
+          {...again}
+          core={core}
+          user={blocked.user}
+          asked={admitAsked}
+        />
+      );
     return <Unsupported {...again} daemonOlder={blocked.daemonOlder} />;
   }
   if (!read) {

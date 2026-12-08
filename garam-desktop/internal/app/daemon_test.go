@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
 	"strconv"
 	"testing"
@@ -54,6 +55,36 @@ func TestStartDaemon_SaysWhyNothingStarted(t *testing.T) {
 			runner := &fakeRunner{output: []byte(c.output), err: c.err}
 
 			assert.Equal(t, c.want, app.NewDaemonService(runner).Start(t.Context()))
+		})
+	}
+}
+
+func TestAdmit_AsksPkexecForThisAccount(t *testing.T) {
+	runner := &fakeRunner{}
+
+	got := app.NewDaemonService(runner).Admit(t.Context())
+
+	assert.Equal(t, app.DaemonAdmit{Outcome: app.Admitted}, got)
+	assert.Equal(t, []string{"pkexec", "garam-bot", "admit", strconv.Itoa(os.Getuid())}, runner.ran)
+}
+
+func TestAdmit_SaysWhyTheAccountWasNotAllowed(t *testing.T) {
+	for name, c := range map[string]struct {
+		output string
+		err    error
+		want   app.DaemonAdmit
+	}{
+		"no pkexec":      {err: &exec.Error{Name: "pkexec", Err: exec.ErrNotFound}, want: app.DaemonAdmit{Outcome: app.AdmitNoPkexec}},
+		"dismissed":      {err: exitCode(126), want: app.DaemonAdmit{Outcome: app.AdmitRefused}},
+		"not authorized": {err: exitCode(127), want: app.DaemonAdmit{Outcome: app.AdmitRefused}},
+		"command missing": {output: "garam-bot: unknown command \"admit\"\n", err: exitCode(1),
+			want: app.DaemonAdmit{Outcome: app.AdmitFailed, Detail: "garam-bot: unknown command \"admit\""}},
+		"no output": {err: errors.New("killed"), want: app.DaemonAdmit{Outcome: app.AdmitFailed, Detail: "killed"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			runner := &fakeRunner{output: []byte(c.output), err: c.err}
+
+			assert.Equal(t, c.want, app.NewDaemonService(runner).Admit(t.Context()))
 		})
 	}
 }

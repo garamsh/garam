@@ -33,16 +33,20 @@ VALUES ('h1', 't' || repeat('0', 32), 'grn:mig/iam/agent/a1', 'grn:mig/iam/opera
 INSERT INTO operator_delegations (id, org_grn, operator_grn, request_id, operations, expires_at, granted_by, granted_at)
 VALUES ('g-1', 'grn:root/iam/org/mig', 'grn:mig/iam/operator/op1', 'r-1',
         '{iam:agent.create,iam:agent-template.read}', now() + interval '1 hour', 'grn:mig/iam/user/ada', now());
-INSERT INTO apps (grn, slug, name, visibility, instances, delivery)
-VALUES ('grn:root/iam/app/rename-app', 'rename-app', 'rename', 'private', 'many', 'pull');
+INSERT INTO apps (grn, slug, name, visibility, instances, delivery,
+                  requested_actions, fixed_policies, review_actions, review_bot_hosting)
+VALUES ('grn:root/iam/app/rename-app', 'rename-app', 'rename', 'private', 'many', 'pull',
+        '{iam:agent.create,iam:agent.read,iam:bot.read}', '{iam:agent.read,iam:message.send}',
+        '{iam:agent.activate,iam:agent-template.publish}', false);
 `
 
 // declareInstallation installs the app in an organization, and
 // declareInstance gives it the one instance a bot is declared in.
 const declareInstallation = `
-INSERT INTO installations (grn, org_grn, app_grn, scope, created_by, created_at)
+INSERT INTO installations (grn, org_grn, app_grn, scope, created_by, created_at, accepted_actions)
 VALUES ('grn:' || $1 || '/iam/installation/rename-app', 'grn:root/iam/org/' || $1,
-        'grn:root/iam/app/rename-app', 'organization', 'grn:' || $1 || '/iam/user/ada', now())
+        'grn:root/iam/app/rename-app', 'organization', 'grn:' || $1 || '/iam/user/ada', now(),
+        '{iam:agent.read,iam:message.send}')
 ON CONFLICT DO NOTHING;
 `
 
@@ -147,15 +151,24 @@ func renamed(t *testing.T, conn *pgx.Conn) []any {
 	t.Helper()
 	var agent, token, execution string
 	var operations, outbox []string
+	var requested, fixed, review, accepted []string
 	require.NoError(t, conn.QueryRow(context.Background(), `SELECT
 		(SELECT grn FROM agents WHERE org_grn = 'grn:root/iam/org/mig'),
 		(SELECT agent_grn FROM agent_tokens WHERE token_hash = 'h1'),
 		(SELECT agent_grn FROM agent_executions),
 		(SELECT operations FROM operator_delegations WHERE id = 'g-1'),
 		(SELECT array_agg(DISTINCT entity_type || ' ' || entity_id ORDER BY entity_type || ' ' || entity_id)
-		 FROM policy_outbox WHERE entity_id LIKE 'grn:mig/iam/%/a1')`).
-		Scan(&agent, &token, &execution, &operations, &outbox))
-	return []any{agent, token, execution, operations, outbox}
+		 FROM policy_outbox WHERE entity_id LIKE 'grn:mig/iam/%/a1'),
+		(SELECT array_agg(DISTINCT a ORDER BY a) FROM apps, unnest(requested_actions) AS a
+		 WHERE slug = 'rename-app'),
+		(SELECT array_agg(DISTINCT a ORDER BY a) FROM apps, unnest(fixed_policies) AS a
+		 WHERE slug = 'rename-app'),
+		(SELECT array_agg(DISTINCT a ORDER BY a) FROM apps, unnest(review_actions) AS a
+		 WHERE slug = 'rename-app'),
+		(SELECT array_agg(DISTINCT a ORDER BY a) FROM installations, unnest(accepted_actions) AS a
+		 WHERE org_grn = 'grn:root/iam/org/other')`).
+		Scan(&agent, &token, &execution, &operations, &outbox, &requested, &fixed, &review, &accepted))
+	return []any{agent, token, execution, operations, outbox, requested, fixed, review, accepted}
 }
 
 // TestMigration000100_RenamesEveryAgentNameToItsBotOne applies 000100
@@ -176,7 +189,13 @@ func TestMigration000100_RenamesEveryAgentNameToItsBotOne(t *testing.T) {
 	assert.Empty(t, agentNames(t, conn))
 	assert.Empty(t, agentDefinitions(t, conn))
 	bot := "grn:mig/iam/bot/a1"
-	want := []any{bot, bot, bot, []string{"iam:bot.create", "iam:bot-template.read"}, []string{"Iam::Bot " + bot}}
+	want := []any{bot, bot, bot,
+		[]string{"iam:bot.create", "iam:bot-template.read"},
+		[]string{"Iam::Bot " + bot},
+		[]string{"iam:bot.create", "iam:bot.read"},
+		[]string{"iam:bot.read", "iam:message.send"},
+		[]string{"iam:bot-template.publish", "iam:bot.activate"},
+		[]string{"iam:bot.read", "iam:message.send"}}
 	assert.Equal(t, want, renamed(t, conn))
 
 	up, err := os.ReadFile(filepath.Join(migrationsDir(t), "000100_agent_renamed_bot.up.sql"))

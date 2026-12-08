@@ -147,11 +147,31 @@ BEGIN
 END
 $$;
 
+-- `requested_actions`, `fixed_policies` and `accepted_actions` hold
+-- action names as `operations` does, and `review_actions` holds the
+-- actions an undecided submission asks for.
 UPDATE apps
 SET issuer_audiences = ARRAY(SELECT pg_temp.bot_grn(a) FROM unnest(issuer_audiences) WITH ORDINALITY AS u (a, n) ORDER BY n),
-    requested_actions = ARRAY(SELECT DISTINCT pg_temp.bot_action(a) FROM unnest(requested_actions) AS a)
+    requested_actions = ARRAY(SELECT DISTINCT pg_temp.bot_action(a) FROM unnest(requested_actions) AS a),
+    fixed_policies = ARRAY(SELECT DISTINCT pg_temp.bot_action(a) FROM unnest(fixed_policies) AS a)
 WHERE EXISTS (SELECT 1 FROM unnest(issuer_audiences) AS a WHERE a ~ '^grn:[^/]*/iam/agent/')
-   OR EXISTS (SELECT 1 FROM unnest(requested_actions) AS a WHERE a ~ '^iam:agent');
+   OR EXISTS (SELECT 1 FROM unnest(requested_actions) AS a WHERE a ~ '^iam:agent')
+   OR EXISTS (SELECT 1 FROM unnest(fixed_policies) AS a WHERE a ~ '^iam:agent');
+
+-- A submission in flight holds action names too. It is NULL where no
+-- submission is open, and the review-whole check pairs it with
+-- review_bot_hosting, so a row it is NULL on keeps its NULL rather
+-- than gaining an empty array.
+UPDATE apps
+SET review_actions = ARRAY(SELECT DISTINCT pg_temp.bot_action(a) FROM unnest(review_actions) AS a)
+WHERE review_actions IS NOT NULL
+  AND EXISTS (SELECT 1 FROM unnest(review_actions) AS a WHERE a ~ '^iam:agent');
+
+-- An installation holds the actions its owner accepted, each as a
+-- permit.
+UPDATE installations
+SET accepted_actions = ARRAY(SELECT DISTINCT pg_temp.bot_action(a) FROM unnest(accepted_actions) AS a)
+WHERE EXISTS (SELECT 1 FROM unnest(accepted_actions) AS a WHERE a ~ '^iam:agent');
 
 -- `iam:agent.read` and `iam:bot.read` become one name, so an array
 -- holding both keeps one.

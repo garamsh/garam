@@ -1,17 +1,15 @@
-name: Operator e2e tests
+name: operator e2e tests
 
-# Runs only on the `dev` -> `main` promotion pull request, beside `Checks`. An author
-# runs `make test-e2e` before a change reaches `dev`; CI runs it once per promotion
-# rather than once per merge. No `push` trigger, for the reason `operator-checks.yml`
-# gives (operator ADR 0028).
+# The operator's e2e suite, under bot/operator (ADR-0218), run on every
+# pull request that touches operator/, api/ or this file, beside
+# operator-checks.yml. garam-bot ran it once per promotion (operator
+# ADR 0028); here it runs per pull request, as the other bot checks do.
 on:
   pull_request:
-    branches: [main]
-    # The operator's e2e tests, on the promotion when it carries a change to
-    # operator/, to the api module the operator requires, or to this file.
+    branches: [main, dev, "goal/**"]
     paths:
-      - "operator/**"
-      - "api/**"
+      - "bot/operator/**"
+      - "bot/api/**"
       - ".github/workflows/operator-test-e2e.yml"
 
 permissions: {}
@@ -25,7 +23,7 @@ concurrency:
 
 defaults:
   run:
-    working-directory: operator
+    working-directory: bot/operator
 
 jobs:
   test-e2e:
@@ -46,7 +44,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: operator/go.mod
+          go-version-file: bot/operator/go.mod
 
       # `make test-e2e` installs kind itself, at the version the Makefile pins, so
       # this job holds no kind version of its own. helm/kind-action would put that

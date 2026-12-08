@@ -1,18 +1,17 @@
-name: Operator checks
+name: operator checks
 
-# Runs only on the `dev` -> `main` promotion pull request: work lands on `dev`
-# unchecked by CI, and its author's local `make ci` is the gate there. No `push`
-# trigger, because the promotion merges without squashing and that merge is the tree
-# this run already checked (operator ADR 0028).
+# The operator's checks, under bot/operator (ADR-0218). Unlike
+# garam-bot's operator-checks.yml, which ran only on the dev -> main
+# promotion (operator ADR 0028), this runs on every pull request that
+# touches operator/, api/ or this file, because bot/ is one domain
+# with its own checks and garam's ci.yml never selects it
+# (tooling/ci/affected.sh).
 on:
   pull_request:
-    branches: [main]
-    # The operator's checks, on the promotion when it carries a change to
-    # operator/, to the api module the operator requires, or to this file.
-    # ci.yml checks the root and api modules on the same pull request.
+    branches: [main, dev, "goal/**"]
     paths:
-      - "operator/**"
-      - "api/**"
+      - "bot/operator/**"
+      - "bot/api/**"
       - ".github/workflows/operator-checks.yml"
 
 permissions: {}
@@ -26,7 +25,7 @@ concurrency:
 
 defaults:
   run:
-    working-directory: operator
+    working-directory: bot/operator
 
 jobs:
   checks:
@@ -47,7 +46,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: operator/go.mod
+          go-version-file: bot/operator/go.mod
 
       - name: Run the check set
         run: make ci

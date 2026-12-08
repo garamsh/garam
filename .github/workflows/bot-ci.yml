@@ -1,21 +1,30 @@
-name: CI
+name: bot-ci
 
-# The root and api modules' checks. A change to operator/ alone is the
-# operator's, which operator-checks.yml runs; a change to api/ runs both,
-# because the operator requires api.
+# The checks of the modules under bot/ (ADR-0218), run when a change
+# touches bot/ alone. garam's own ci.yml covers the rest of the tree
+# and never selects bot/ (tooling/ci/affected.sh excludes it), so the
+# two domains do not run each other's jobs.
+#
+# A change to operator/ alone is the operator's, which
+# operator-checks.yml runs; a change to api/ runs both, because the
+# operator requires api.
 on:
   pull_request:
-    branches: [main]
-    paths-ignore:
-      - "operator/**"
-      - ".github/workflows/operator-*.yml"
-  push:
-    branches: [main]
-    paths-ignore:
-      - "operator/**"
-      - ".github/workflows/operator-*.yml"
+    branches: [main, dev, "goal/**"]
+    paths:
+      - "bot/**"
+      - ".github/workflows/bot-ci.yml"
 
 permissions: read-all
+
+defaults:
+  run:
+    working-directory: bot
+
+# A push that supersedes a head cancels the run reading the old one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 # Every job names its runner image rather than taking `ubuntu-latest`, because
 # what the privileged job and the user-namespace cases in `make ci` observe is
@@ -23,13 +32,6 @@ permissions: read-all
 # under the image's AppArmor and the container runtime's seccomp. A label that
 # moves on GitHub's schedule would move that with no change here, and the next
 # result would read as a verdict on whatever pull request was open (#1069).
-#
-# `ubuntu-24.04` is what `ubuntu-latest` resolved to before this choice: run
-# 37996679960, which passed `v0.7.0`, ran on it. `ubuntu-26.04` gave the same
-# result on every job, the privileged family case for case (the pull request
-# closing #1069 cites both runs), so moving is a change to these lines and
-# nothing else. It is due when GitHub announces the deprecation of
-# `ubuntu-24.04`, and is measured again before it lands.
 jobs:
   ci:
     runs-on: ubuntu-24.04
@@ -39,7 +41,7 @@ jobs:
         with:
           # go.mod's go directive owns the toolchain version; a second
           # copy here is the shape #633 records.
-          go-version-file: go.mod
+          go-version-file: bot/go.mod
       - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
         with:
           setup_only: true
@@ -85,17 +87,6 @@ jobs:
   # those cases skips and `go test` still prints ok — which is how deleting
   # the drop left the suite green (#604). A step cannot ask for a capability,
   # so the job runs in a container that holds one.
-  #
-  # What the tests run under is not what this container holds, and that is
-  # deliberate: `make test-privileged` narrows itself to the capability set the
-  # deployment grants the workspace before any case executes, reading that set
-  # from deploy/local/docker-compose.yml rather than from a copy here (#620).
-  # This file therefore names no capability the deployment owns — only the one
-  # the runtime does not grant by default and the narrowing cannot add back.
-  # The container's set is a superset on purpose: setpriv only ever drops, and
-  # keeping checkout at the runner's normal privilege is what lets the whole
-  # job be reproduced locally, which matters while #603 keeps the host from
-  # running any of it.
   privileged:
     needs: toolchain
     runs-on: ubuntu-24.04
@@ -117,7 +108,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          go-version-file: bot/go.mod
       # Build-only smoke check of the platform images (ADR 0017);
       # nothing is pushed.
       - run: make build-images REVISION="$GITHUB_SHA"

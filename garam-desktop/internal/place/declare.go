@@ -9,8 +9,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	declared "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"k8s.io/apimachinery/pkg/api/resource"
 
 	"github.com/garamsh/garam/lib/errorx"

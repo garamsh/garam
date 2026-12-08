@@ -1,0 +1,47 @@
+# Build the manager binary
+# The digest is the multi-platform index, not one platform's manifest, so TARGETARCH
+# below still selects the base.
+# Two movers reach this line. Dependabot proposes a newer tag or a republished digest
+# under the same tag, rewriting tag and digest together (`.github/dependabot.yml`);
+# `kubebuilder alpha update` brings a newer scaffold's tag as a conflict here.
+# go.mod's go directive is 1.27.4 (the api module it requires is), so the builder is that release.
+FROM mirror.gcr.io/library/golang:1.27.4-alpine3.24@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS builder
+ARG TARGETOS
+ARG TARGETARCH
+
+WORKDIR /workspace
+# Copy the Go Modules manifests
+COPY go.mod go.sum ./
+COPY api/go.mod api/go.sum ./api/
+COPY operator/go.mod operator/go.sum ./operator/
+# cache deps before building and copying source so that we don't need to re-download as much
+# and so that source changes don't invalidate our downloaded layer
+RUN go -C operator mod download
+
+# Copy the Go source (relies on .dockerignore to filter)
+COPY . .
+
+# Build
+# the GOARCH has no default value to allow the binary to be built according to the host where the command
+# was called. For example, if we call make docker-build in a local env which has the Apple Silicon M1 SO
+# the docker BUILDPLATFORM arg will be linux/arm64 when for Apple x86 it will be linux/amd64. Therefore,
+# by leaving it empty we can ensure that the container and binary shipped on it will have the same platform.
+RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} go -C operator build -a -o /workspace/manager ./cmd/main.go
+
+# Use distroless as minimal base image to package the manager binary
+# Refer to https://github.com/GoogleContainerTools/distroless for more details
+# The digest is the multi-platform index, not one platform's manifest, so the build's
+# target platform still selects the base.
+# Dependabot moves it (`.github/dependabot.yml`): the tag carries no version, so every
+# move is a republished digest under `nonroot`. A newer scaffold leaves this line alone.
+FROM gcr.io/distroless/static:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
+# The Makefile's docker targets pass the commit checked out; nothing checks it against the tree.
+ARG REVISION=unknown
+LABEL org.opencontainers.image.title="garam-bot-operator" \
+      org.opencontainers.image.source="https://github.com/garamsh/garam/bot" \
+      org.opencontainers.image.revision="${REVISION}"
+WORKDIR /
+COPY --from=builder /workspace/manager .
+USER 65532:65532
+
+ENTRYPOINT ["/manager"]

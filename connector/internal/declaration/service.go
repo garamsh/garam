@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	declared "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 
 	"github.com/garamsh/garam/connector/internal/identity"
 	"github.com/garamsh/garam/lib/errorx"

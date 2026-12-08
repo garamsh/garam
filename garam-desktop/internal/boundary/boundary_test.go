@@ -55,7 +55,7 @@ func TestPaths_ShareNoCode(t *testing.T) {
 		pkg       string
 		forbidden []string
 	}{
-		{account, []string{place, "github.com/garamsh/garam-bot"}},
+		{account, []string{place, "github.com/garamsh/garam/bot"}},
 		{place, []string{account, "github.com/garamsh/garam/lib/session", "github.com/garamsh/garam/lib/platform-sdk-go"}},
 	} {
 		read(t, filepath.Base(c.pkg))

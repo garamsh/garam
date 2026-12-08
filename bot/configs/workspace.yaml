@@ -1,0 +1,9 @@
+# Example workspace config. The workspace is the computer (ADR 0010):
+# it serves the filesystem (Read/Write/List) and runs caller-influenced
+# processes (Exec) in the workspace directory. It does not host tools.
+# The workspace listener is unauthenticated in this phase and serves
+# loopback binds only; a non-loopback addr fails startup.
+addr: "127.0.0.1:8081"
+workspace: data/workspace
+# exec-uid: 1001      # default; UID exec children run as (single-account mode: the workspace's own UID)
+# exec-timeout: 30s   # default; per-call ceiling for Exec commands

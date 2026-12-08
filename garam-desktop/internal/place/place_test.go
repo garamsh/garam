@@ -13,9 +13,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1/conformance/client"
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1/reference"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/conformance/client"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
 
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )

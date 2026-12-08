@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	daemonreference "github.com/garamsh/garam-bot/api/daemon/v1alpha1/reference"
+	daemonreference "github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 	"github.com/stretchr/testify/assert"

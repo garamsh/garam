@@ -1,0 +1,31 @@
+# The build context is an allow-list: everything is excluded, and only what
+# the images' `go build` reads is admitted: the root module's packages, and the
+# api module for build/mcp-reference.Dockerfile. A deny-list admits every new
+# file at the root until someone remembers to exclude it, which is how a
+# credential reached the build stage in #594 and how the compiled tool
+# binaries reached it in #597.
+#
+# The re-includes are directories rather than globs on purpose: a `*.go`
+# allow-list would drop an embedded asset and break the build.
+*
+!go.mod
+!go.sum
+!cmd
+!internal
+!pkg
+!api
+
+# The operator module's images (operator/Dockerfile and operator/build/) build from this
+# same context, since the module requires this one and api by replace. Its Go source
+# only: a test file is not built into an image.
+!operator/go.mod
+!operator/go.sum
+!operator/cmd
+!operator/internal
+operator/**/*_test.go
+
+# Final deny, placed after the re-includes because the last matching pattern
+# wins: a credential stays out of the context whatever a later re-include
+# admits (#594).
+.env
+.env.*

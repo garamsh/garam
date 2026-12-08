@@ -1,6 +1,6 @@
 // Package place is the desktop app's client of interface 12, the PC
 // daemon's local API: HTTP/1.1 and JSON on a Unix socket, written
-// against github.com/garamsh/garam-bot/api and held to its client
+// against github.com/garamsh/garam/bot/api and held to its client
 // suite (ADR-0202 decision 4). It imports nothing of garam's account
 // path and holds no token of a bot.
 package place
@@ -21,8 +21,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
-	declared "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/garamsh/garam/lib/errorx"

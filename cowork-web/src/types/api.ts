@@ -459,7 +459,7 @@ export interface components {
          */
         DocumentScope: "mine" | "team" | "organisation";
         /**
-         * @description Where a task stands. Empty for a document that is not a task.
+         * @description Where a task stands, `todo`, `doing` or `done`.
          * @enum {string}
          */
         DocumentStatus: "todo" | "doing" | "done";
@@ -496,11 +496,12 @@ export interface components {
              *     its owner and these.
              */
             attendees: string[];
-            /** @description A task's assignee, a person's or a bot's GRN; empty for none and for a document that is not a task. */
-            assignee: string;
-            status: components["schemas"]["DocumentStatus"];
-            /** @description A task's due date as YYYY-MM-DD, empty for none and for a document that is not a task. */
-            due: string;
+            /** @description A task's assignee, a person's or a bot's GRN. Present only for a task that has one. */
+            assignee?: string;
+            /** @description Present only for a task. */
+            status?: components["schemas"]["DocumentStatus"];
+            /** @description A task's due date as YYYY-MM-DD. Present only for a task that has one. */
+            due?: string;
         };
         PageList: {
             pages: components["schemas"]["Page"][];

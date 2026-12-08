@@ -63,11 +63,7 @@ func (s *Server) bearerCaller(r *http.Request) (platform.Caller, error) {
 }
 
 func pageToAPI(p page.Page) apigen.Page {
-	assignee := ""
-	if !p.Assignee.IsZero() {
-		assignee = p.Assignee.String()
-	}
-	return apigen.Page{
+	out := apigen.Page{
 		Id:        p.ID,
 		Grn:       p.GRN().String(),
 		Org:       p.Org,
@@ -82,10 +78,22 @@ func pageToAPI(p page.Page) apigen.Page {
 		Team:      p.Team,
 		Owner:     p.Owner.String(),
 		Attendees: grnStrings(p.Attendees),
-		Assignee:  assignee,
-		Status:    apigen.DocumentStatus(p.Status),
-		Due:       p.Due,
 	}
+	// A document that is not a task has none of the task's fields, and
+	// they are left out rather than sent empty (ADR-0215 §3).
+	if !p.Assignee.IsZero() {
+		assignee := p.Assignee.String()
+		out.Assignee = &assignee
+	}
+	if p.Status != "" {
+		status := apigen.DocumentStatus(p.Status)
+		out.Status = &status
+	}
+	if p.Due != "" {
+		due := p.Due
+		out.Due = &due
+	}
+	return out
 }
 
 func decodeJSON(r *http.Request, into any) error {

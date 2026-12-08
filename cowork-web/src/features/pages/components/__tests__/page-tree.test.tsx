@@ -20,14 +20,11 @@ const page = (
   createdBy: "grn:root/iam/user/ada",
   createdAt: "2026-10-27T00:00:00Z",
   updatedAt: "2026-10-27T00:00:00Z",
-  kind: "task",
+  kind: "note",
   scope: "organisation",
   team: "",
   owner: "grn:root/iam/user/ada",
   attendees: [],
-  assignee: "",
-  status: "todo",
-  due: "",
 });
 
 describe("PageTree", () => {

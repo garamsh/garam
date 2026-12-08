@@ -274,7 +274,7 @@ type DocumentKind string
 // beneath another takes its parent's scope and team.
 type DocumentScope string
 
-// DocumentStatus Where a task stands. Empty for a document that is not a task.
+// DocumentStatus Where a task stands, `todo`, `doing` or `done`.
 type DocumentStatus string
 
 // Error defines model for Error.
@@ -343,8 +343,8 @@ type MessagePost struct {
 
 // Page A page, which is a document (ADR-0215).
 type Page struct {
-	// Assignee A task's assignee, a person's or a bot's GRN; empty for none and for a document that is not a task.
-	Assignee string `json:"assignee"`
+	// Assignee A task's assignee, a person's or a bot's GRN. Present only for a task that has one.
+	Assignee *string `json:"assignee,omitempty"`
 
 	// Attendees The GRNs of who a meeting or conversation is with, in the
 	// order they were named. A `mine` document's reader list is
@@ -355,8 +355,8 @@ type Page struct {
 	// CreatedBy The GRN of whoever created it.
 	CreatedBy string `json:"createdBy"`
 
-	// Due A task's due date as YYYY-MM-DD, empty for none and for a document that is not a task.
-	Due string `json:"due"`
+	// Due A task's due date as YYYY-MM-DD. Present only for a task that has one.
+	Due *string `json:"due,omitempty"`
 
 	// Grn The name the platform's permission checks know the page by.
 	Grn string `json:"grn"`
@@ -381,8 +381,8 @@ type Page struct {
 	// beneath another takes its parent's scope and team.
 	Scope DocumentScope `json:"scope"`
 
-	// Status Where a task stands. Empty for a document that is not a task.
-	Status DocumentStatus `json:"status"`
+	// Status Present only for a task.
+	Status *DocumentStatus `json:"status,omitempty"`
 
 	// Team The team of a `team` scope, empty for any other.
 	Team      string    `json:"team"`
@@ -442,7 +442,7 @@ type PageUpdate struct {
 	// team it belongs to; it is set on every document beneath it.
 	Scope *DocumentScope `json:"scope,omitempty"`
 
-	// Status Where a task stands. Empty for a document that is not a task.
+	// Status Where a task stands, `todo`, `doing` or `done`.
 	Status *DocumentStatus `json:"status,omitempty"`
 	Team   *string         `json:"team,omitempty"`
 	Title  *string         `json:"title,omitempty"`

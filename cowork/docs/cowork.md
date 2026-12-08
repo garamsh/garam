@@ -254,7 +254,10 @@ does not yet hold is named at the end.
   document beneath. The list that restricts a document is the top of
   its tree's.
 - **Where it is read.** `Page` in `api/openapi.yaml` carries the
-  fields, and `PageCreate` and `PageUpdate` set them. The MCP
+  fields, and `PageCreate` and `PageUpdate` set them. A page that is
+  not a task carries no `assignee`, `status` or `due`, and a task's
+  `assignee` and `due` are absent when it names none: the answer
+  leaves them out rather than sending them empty. The MCP
   `list_pages`, `read_page`, `create_page` and `update_page` take and
   answer them (§MCP). The task API and its tools are unchanged and
   keep their own tables until §Migration moves them.

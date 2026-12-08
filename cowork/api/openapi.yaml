@@ -880,11 +880,11 @@ components:
     DocumentStatus:
       type: string
       enum: [todo, doing, done]
-      description: Where a task stands. Empty for a document that is not a task.
+      description: Where a task stands, `todo`, `doing` or `done`.
     Page:
       type: object
       description: A page, which is a document (ADR-0215).
-      required: [id, grn, org, parent, title, position, createdBy, createdAt, updatedAt, kind, scope, team, owner, attendees, assignee, status, due]
+      required: [id, grn, org, parent, title, position, createdBy, createdAt, updatedAt, kind, scope, team, owner, attendees]
       properties:
         id:
           type: string
@@ -932,12 +932,13 @@ components:
             its owner and these.
         assignee:
           type: string
-          description: A task's assignee, a person's or a bot's GRN; empty for none and for a document that is not a task.
+          description: A task's assignee, a person's or a bot's GRN. Present only for a task that has one.
         status:
           $ref: '#/components/schemas/DocumentStatus'
+          description: Present only for a task.
         due:
           type: string
-          description: A task's due date as YYYY-MM-DD, empty for none and for a document that is not a task.
+          description: A task's due date as YYYY-MM-DD. Present only for a task that has one.
     PageList:
       type: object
       required: [pages]

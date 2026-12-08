@@ -48,7 +48,7 @@ var coworkOperations = []apiOperation{
 			{Name: "owner", In: "body", Kind: "string", Required: false, Help: ""},
 			{Name: "attendees", In: "body", Kind: "strings", Required: false, Help: "Replaces the list."},
 			{Name: "assignee", In: "body", Kind: "string", Required: false, Help: "A task's alone; empty takes it off."},
-			{Name: "status", In: "body", Kind: "string", Required: false, Help: "Where a task stands."},
+			{Name: "status", In: "body", Kind: "string", Required: false, Help: "Where a task stands, `todo`, `doing` or `done`."},
 			{Name: "due", In: "body", Kind: "string", Required: false, Help: "A task's alone; empty takes it off."},
 		},
 		BodyType: "application/json",

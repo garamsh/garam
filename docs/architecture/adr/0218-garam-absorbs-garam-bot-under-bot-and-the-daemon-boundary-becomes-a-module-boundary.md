@@ -85,10 +85,10 @@ decision 4 and ADR-0196 decision 1's released-tag requirement.
   Its CODEOWNERS, issue templates and pull request template are
   replaced by the root ones, whose owners and fields govern a `bot/`
   change as they do any other. Its `dependabot.yml` is replaced by
-  nothing yet: the root `.github/dependabot.yml` names no `bot/`
-  directory, so the three Go modules, the docker directories and the
-  actions it listed under `bot/` get no bump proposals until the PM
-  adds them (`.github/` is the PM's).
+  entries in the root `.github/dependabot.yml`: a docker entry for
+  `bot/build`, `bot/operator` and `bot/operator/build`, and a gomod
+  entry for `bot/`, `bot/api` and `bot/operator`. The actions under
+  `.github/workflows/` are read by the root github-actions entry.
 - `bot/` checks run in `bot-ci.yml`, which also calls the operator's
   workflows, so `bot-ci / bot-ok` is the one check that can be
   required for `bot/`. A change to `bot/api` also selects the garam

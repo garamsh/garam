@@ -10,15 +10,75 @@ import (
 	"time"
 
 	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+	declared "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
 )
 
 // unknown is how an open enumeration's value this client does not
 // know is read (VER-5).
 const unknown = "unknown"
 
+// Fault is what is wrong with a Bot that needs the person.
+type Fault string
+
+// The faults. NoFault is a Bot that is paused or needs nothing.
+const (
+	NoFault      Fault = ""
+	Unresponsive Fault = "unresponsive"
+	FailedStart  Fault = "failed"
+)
+
+// ReasonBotInvalid is the Available reason of a Bot whose object is not
+// valid, one of the two a FailedStart is read from.
+const ReasonBotInvalid = "BotInvalid"
+
+// faultOf reads a Bot's fault. A pause the person set outranks it.
+func faultOf(stopped bool, available *Availability) Fault {
+	if stopped || available == nil || available.Status == "True" {
+		return NoFault
+	}
+	switch available.Reason {
+	case "Unresponsive":
+		return Unresponsive
+	case "Failed", ReasonBotInvalid:
+		return FailedStart
+	}
+	return NoFault
+}
+
+// Held is what the place says of an object it holds (OBJ-1).
+type Held struct {
+	// Owner is cluster for the place's own object, and otherwise the
+	// controller binding that writes it.
+	Owner string `json:"owner"`
+	// Origin is api, file or unknown. A file's object is read-only.
+	Origin v1alpha1.Origin `json:"origin"`
+	// Revision is what a Replace names.
+	Revision string `json:"revision"`
+}
+
+// heldOf reads an entry's Held, with an origin it does not know read as
+// unknown (VER-5).
+func heldOf(e v1alpha1.Entry) Held {
+	origin := e.Origin
+	switch origin {
+	case v1alpha1.OriginAPI, v1alpha1.OriginFile:
+	default:
+		origin = unknown
+	}
+	return Held{Owner: e.Owner, Origin: origin, Revision: e.Revision}
+}
+
+// WorkspaceClass is one WorkspaceClass of the place.
+type WorkspaceClass struct {
+	Name string `json:"name"`
+	Held
+	Spec declared.WorkspaceClassSpec `json:"spec"`
+}
+
 // Bot is one Bot of the place, as far as a list shows it.
 type Bot struct {
-	Name    string `json:"name"`
+	Name string `json:"name"`
+	Held
 	Role    string `json:"role"`
 	Stopped bool   `json:"stopped"`
 	// Stopping says a stop after the current task is pending.
@@ -28,6 +88,8 @@ type Bot struct {
 	// Available is the daemon's Available condition (DMN-2), nil where
 	// the entry carries none.
 	Available *Availability `json:"available,omitempty"`
+	// Fault is read from Stopped and Available.
+	Fault Fault `json:"fault"`
 }
 
 // Availability says whether a Bot can take a message, and why not.
@@ -113,11 +175,13 @@ func botOf(e v1alpha1.Entry) (Bot, bool) {
 	}
 	return Bot{
 		Name:      object.Metadata.Name,
+		Held:      heldOf(e),
 		Role:      object.Spec.Persona.Role,
 		Stopped:   e.Stopped,
 		Stopping:  e.Stopping,
 		Activity:  activityOf(e.Activity),
 		Available: available,
+		Fault:     faultOf(e.Stopped, available),
 	}, true
 }
 
@@ -142,10 +206,38 @@ func activityOf(a *v1alpha1.Activity) v1alpha1.Activity {
 
 // Bots reads the place's Bots once, after discovery.
 func (c *Client) Bots(ctx context.Context) ([]Bot, error) {
+	objects, err := c.list(ctx, v1alpha1.KindBot)
+	if err != nil {
+		return nil, err
+	}
+	return botsOf(objects), nil
+}
+
+// WorkspaceClasses reads the place's WorkspaceClasses once, after
+// discovery, by name.
+func (c *Client) WorkspaceClasses(ctx context.Context) ([]WorkspaceClass, error) {
+	objects, err := c.list(ctx, v1alpha1.KindWorkspaceClass)
+	if err != nil {
+		return nil, err
+	}
+	classes := []WorkspaceClass{}
+	for _, e := range objects {
+		var class declared.WorkspaceClass
+		if json.Unmarshal(e.Object, &class) != nil || class.Kind != v1alpha1.KindWorkspaceClass {
+			continue
+		}
+		classes = append(classes, WorkspaceClass{Name: class.Name, Held: heldOf(e), Spec: class.Spec})
+	}
+	sort.Slice(classes, func(i, j int) bool { return classes[i].Name < classes[j].Name })
+	return classes, nil
+}
+
+// list reads the place's objects of kind, by "<kind>/<name>".
+func (c *Client) list(ctx context.Context, kind string) (map[string]v1alpha1.Entry, error) {
 	if err := c.Check(ctx); err != nil {
 		return nil, err
 	}
-	path := v1alpha1.Prefix + "/objects/" + v1alpha1.KindBot
+	path := v1alpha1.Prefix + "/objects/" + kind
 	a, err := send(ctx, http.MethodGet, path, nil)
 	if err != nil {
 		return nil, err
@@ -163,7 +255,7 @@ func (c *Client) Bots(ctx context.Context) ([]Bot, error) {
 			objects[key] = e
 		}
 	}
-	return botsOf(objects), nil
+	return objects, nil
 }
 
 // Watch reads the place and follows its changes until ctx ends. It

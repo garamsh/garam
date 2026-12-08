@@ -4,11 +4,13 @@ What the Linux desktop app, `garam-desktop/`, is responsible for: the
 two paths it reaches the PC and the account by, what it holds, the
 releases it requires, and how it is packaged.
 
-Built so far: the folder, its gate, its page with the dashboard, the
-client of the PC's daemon, the account path's core, the registration of
-the PC in the core and the packages (#2128). Not built: the screens
-that sign in and register, and the other screens. Each section below
-says which of its parts exist.
+Built so far: the folder, its gate, its page with the dashboard, a
+Bot's screen and the states of a PC whose daemon cannot be read, the
+screens that sign in and connect this PC, the desktop notifications,
+the client of the PC's daemon, the account path's core, the
+registration of the PC in the core and the packages (#2128). Not
+built: the other screens.
+Each section below says which of its parts exist.
 
 ## Contents
 - What it is
@@ -35,15 +37,41 @@ The core is `cmd/garam-desktop/`, which creates one window and binds
 Vite into `frontend/dist/`, which `frontend/embed.go` embeds; only the
 `.gitkeep` there is tracked, so the core compiles before the page is
 built. The page calls a bound method by its name and holds no token,
-socket path or address. It is a shell (a top bar whose navigation is
+socket path or daemon address; the one address it reads is garam's own
+in a browser, to open it there. It is a shell
+(a top bar whose navigation is
 the brand's link home, over one content column) holding the dashboard
 of the PC's Bots: one sentence on how they are doing, the ones that
-need the person (not responding, or failed to start), the others, and a
-placeholder for the account's other places. Each Bot shows one state,
-which `frontend/src/state.ts` picks from its stop flags, its activity
-and the daemon's `Available` condition. The page asks for the list
-again 5 seconds after each answer and offers no stop or start. Its
-tokens and stylesheet are `lib/design/`'s, built by Tailwind's Vite
+need the person (not responding, or failed to start) and the others.
+Each Bot shows one state, which `frontend/src/state.ts` picks from its
+stop flags, its activity and the daemon's `Available` condition. The
+page asks for the list again 5 seconds after each answer.
+
+A row opens the Bot's screen: its state, its current task, and the
+tasks it finished in the daemon's last 24 hours with their outcomes and
+links, which open in the system's browser. A link whose title or address
+stands in the task's summary is made of those words; another follows
+the summary. A row changes nothing; the stop, start and restart are on
+this screen, the start as a button on a paused Bot's state and the
+others in a menu. Pause and restart ask in a dialog first. A pause waits
+for the current task unless the person chooses now, and the dashboard
+then offers an undo, which is a start. The daemon's API has no restart:
+the core stops the Bot at once, waits the 5 seconds in which the daemon
+takes a stopped Bot from its host, and starts it. If the app ends in
+that wait, the Bot stays stopped.
+
+A person who is signed out, on a PC with no Bot to show, is asked to
+sign in. The page shows the grant's code and opens the page that
+approves it in the system's browser; cancelling ends the wait in the
+core. Where the PC already has Bots, the dashboard stays and the top bar
+offers the sign-in. Signed in, the top bar holds an account menu that
+shows the person's nickname and organizations, which the core reads
+from the public API, and signs out.
+
+A bound call that panics rejects in the page rather than ending the
+app, and the page puts it in its own words; the core logs the panic.
+
+Its tokens and stylesheet are `lib/design/`'s, built by Tailwind's Vite
 plugin, and it follows the desktop's colour scheme.
 
 `garam-desktop` and `garam-desktop/frontend` are two modules in
@@ -52,6 +80,38 @@ embeds the page's build. The core links WebKitGTK: Wails v3.1.0 builds
 against GTK 4, WebKitGTK 6.0 and libsoup 3 by default, which
 `make -C garam-desktop system-deps` installs on a runner and names
 elsewhere.
+
+## When the daemon cannot be read
+
+The bound list answers a state, and the page shows one screen for each
+in place of the dashboard:
+
+- **Down,** where the socket does not answer: the work is not lost, and
+  a button starts the daemon's unit. The core runs
+  `pkexec systemctl start garam-bot-daemon.service`, which asks the
+  person for a password; the app holds no privilege of its own. Where
+  `pkexec` is missing, refused or fails, the page gives the command to
+  copy.
+- **Not admitted,** where the socket refuses the person or the daemon
+  answers `forbidden_peer`: the page gives the commands that add them
+  to `garam-bot-users` and restart the daemon, and says to log out and
+  in.
+- **Unsupported,** where the daemon's releases are outside what the app
+  requires: the page says whether the app or the daemon is the older
+  one to update. The app updates neither itself.
+
+## Notifications
+
+While the app runs, the core reads the list every 5 seconds and sends a
+desktop notification when a Bot stops responding or fails to start, and
+for nothing else. It sends one per change: a fault that lasts is not
+repeated, and what the first read finds is not announced. Which of the
+two a Bot has is decided in `internal/place/` and carried to the page,
+so the screen and the notification agree. Clicking one raises the
+window on that Bot's screen. They go through Wails' notification
+service, over D-Bus on Linux; where that service does not start, the
+app runs without notifications and logs why. A notification server
+without actions can report a dismissal as a click.
 
 ## The two paths
 
@@ -62,12 +122,32 @@ elsewhere.
   unsupported, never as a daemon that is down. Its tests run garam-bot's
   client suite against the suite's scripted daemon, and list Bots from
   garam-bot's reference daemon, which they serve in the test's process.
-  It reads, watches, claims, deletes, stops and starts, and posts and
-  reads a registration; it writes no object. A Bot it answers carries
-  its activity, whether a stop after the current task is pending and its
-  `Available` condition. A stop waits for the current task unless the
-  caller asks for now. `internal/app/`'s `PlaceService` binds the list,
-  the stop and the start; the page calls the list alone.
+  It reads, watches, claims, deletes, stops, starts and restarts, posts
+  and reads a registration and lists them. It creates a Bot or a WorkspaceClass and replaces one at the
+  revision it read. It reads one Bot whole, since a list's Bot carries
+  no spec, and it lists WorkspaceClasses; each Bot
+  and class it answers carries its owner, origin and revision. A Bot
+  also carries its activity, whether a stop after the current task is
+  pending and its `Available` condition. A stop waits for the current
+  task unless the caller asks for now.
+
+  A bot the app makes is the place's own object (owner `cluster`,
+  origin `api`), written from the form's two parts: the definition
+  (role, instructions, harness) and the work environment (internet,
+  files lifetime, size), with the image and runtime shown and not
+  written (IMG-1). A name any Bot of the place holds, the app's or
+  garam's, is refused. The `standard` WorkspaceClass is created when
+  the place holds none, and one it holds, from a file or from the app,
+  is left as it is. A change stops the Bot after its current task,
+  replaces it at the revision it then has (the pending stop moved it),
+  and starts it again; a Bot that was stopped stays so. A delete stops
+  the Bot after its task and deletes it once stopped; a start before
+  then undoes it, and an app that quits first leaves the Bot stopped.
+  Neither touches a Bot read from a file or owned by another.
+  `internal/app/`'s `PlaceService` binds the list, the whole read, the
+  create, the change, the delete, the stop, the start and the restart.
+  Where the daemon is too old to stop after a task, the bound stop answers that as a
+  value, which the page reads.
 - **The whole account:** `garam-desktop/internal/account/`, built: the
   client of garam's public API through `lib/platform-sdk-go/`, signed
   in by the device grant (ADR-0120) with a session of its own. The
@@ -93,23 +173,36 @@ elsewhere.
 ## Registering the PC
 
 `internal/registration/` is built and bound by `internal/app/`'s
-`RegistrationService`; no page calls it yet.
+`RegistrationService`. The page calls it from the dialog that the
+dashboard's empty state opens for a signed-in person.
 
 - It lists the organizations the person may host bots in: those where
   `checkPermissions` allows every step still to take. The steps are
   installing the `garam-bot-connector` app, granting its installation
   bot hosting and creating an instance of it (ADR-0192). A person with
-  no organization, and one who may in none, are each refused by name.
+  no organization, and one who may in none, are each refused by name,
+  which the bound call answers as a state the page puts into words.
 - To connect, it checks the daemon's release first, so a daemon that is
   down or unsupported creates nothing. It then installs and grants what
   the organization lacks, creates an instance of kind `pc` named by the
-  person or else by the host name, and posts the one-time token to the
-  daemon as controller `garam`. The token is held in memory for that
-  call alone, and neither the page nor an error carries it.
+  person or else by the host name, which the dialog starts with, and
+  posts the one-time token to the daemon as controller `garam`. The
+  token is held in memory for that call alone, and neither the page nor
+  an error carries it.
 - It reads the registration's progress as the daemon holds it:
   `Pending`, `Claimed`, `Registered`, `Failed`, `Expired`, or `unknown`
   for a state a later daemon adds, with the connector's message. A
   registration the daemon no longer holds is reported as such.
+- The page asks for the progress again 2 seconds after each answer,
+  with the dialog open or closed, until it is `Registered`, `Failed` or
+  `Expired`. A read that fails is shown and asked again. `Failed` and
+  `Expired` offer a new connection. The progress the page follows lasts
+  as long as the window's page and ends at sign-out.
+- Where the dashboard holds no Bot, the core lists the daemon's
+  registrations, and one of controller `garam` that reached `Registered`
+  takes the place of the connect button with a sentence that the PC is
+  connected. The daemon keeps registrations in memory (REG-6), so after
+  it restarts the button is back, with a line against connecting twice.
 - Its tests run garam-bot's reference daemon in the test's process,
   playing the connector's claim and report over the socket, against a
   fake of the API's routes. None runs with garam's connector or stack.
@@ -119,7 +212,8 @@ elsewhere.
 - It holds the person's session, in
   `~/.config/garam/desktop/credentials`, and nothing of the daemon's
   state beyond the process's memory.
-- The page holds no credential and no address: the core holds both.
+- The page holds no credential and calls no address: the core holds
+  both. It reads garam's browser address only to have it opened.
 - It holds no bot's token or connector's key, calls no workspace, bot
   process, model gateway or remote place, and calls no API the console
   and the CLI do not.
@@ -153,9 +247,11 @@ release or keeps one as an artifact, and ADR-0202 §8's publication on a
 `v*` tag is not built.
 
 - The `.deb` and `.rpm` depend on GTK 4, WebKitGTK 6.0 and libsoup 3.
-- They do not yet depend on the daemon's package or on garam's
-  connector's package (ADR-0202 §8): neither is built (garam-bot#1231,
-  garam#2134), and each dependency is added when its package is.
+- They recommend the daemon's package, `garam-bot-daemon`, and
+  garam's connector's, `garam-connector`, and depend on neither, so the
+  app installs alone
+  ([ADR-0212](./adr/0212-the-desktop-packages-recommend-the-daemons-and-the-connectors-packages-and-do-not-depend-on-them.md)).
+  The connector's package is `connector/README.md`'s.
 - Updates come from the package source or the AppImage's update
   information, which names the repository's latest release and its
   `.zsync` file; a pre-release is not the latest. Flatpak, Snap and
@@ -174,6 +270,13 @@ account's places and bots are is the platform's.
   created, because the token did not reach the daemon or the connector
   reported `Failed`: its record stays in the organization, and
   connecting again creates another.
+- **Whether this PC is already connected, after the daemon restarted**
+  (#2227). Interface 12 keeps no record of a finished registration
+  across a restart, and the app keeps none of its own, so a connected PC
+  with no Bot is then offered the connection again, and taking it
+  creates another instance.
+- **That signing in and connecting work against a running garam and its
+  connector.** The page's tests put stubs in the core's place.
 - **When a person paused a Bot,** which the daemon does not answer; the
   page shows when its `Available` condition last changed.
 - **Where the `.deb` and `.rpm` repository is hosted,** so how an
@@ -188,6 +291,10 @@ account's places and bots are is the platform's.
   `gtk3`); the CI runner is the same release. Debian 12 and the RPM
   distributions are unmeasured, and the packages the default build
   needs decide which releases the `.deb` and the `.rpm` can name.
+- **That a notification appears on a desktop and its click opens the
+  Bot.** The tests stop at the core's sender.
+- **That `pkexec` starts the unit from the app on an installed PC.** The
+  tests put a fake in the command runner's place.
 - **That the window opens and the page reaches the core.** No test
   starts the web view; the Bot list is tested at the core's method and
   at the page's component, and the call between them is a name the page
@@ -200,6 +307,8 @@ account's places and bots are is the platform's.
 - [ADR-0202](./adr/0202-the-desktop-app-is-a-wails-application-in-garam-desktop-with-a-go-core-and-two-clients-that-never-meet.md)
   — the toolkit, the folder, the two paths, what the app must not
   hold, the releases it requires and the Linux packages
+- [ADR-0212](./adr/0212-the-desktop-packages-recommend-the-daemons-and-the-connectors-packages-and-do-not-depend-on-them.md)
+  — what the Linux packages recommend rather than depend on
 - [ADR-0120](./adr/0120-a-person-signs-the-cli-in-by-the-device-grant-and-holds-a-server-side-session-as-a-bearer.md)
   — the device grant and the session the app signs in with
 - [ADR-0132](./adr/0132-a-root-folder-is-an-executable-unit-named-service-surface-and-code-libraries-sit-under-lib.md)

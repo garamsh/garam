@@ -62,6 +62,8 @@ type Config struct {
 type Client struct {
 	cfg  Config
 	http *http.Client
+	// held sends long polls, which carry their own deadline.
+	held *http.Client
 }
 
 var _ identity.Garam = (*Client)(nil)
@@ -84,13 +86,16 @@ func New(cfg Config) (*Client, error) {
 		}
 		transport.TLSClientConfig.RootCAs = roots
 	}
-	return &Client{cfg: cfg, http: &http.Client{
+	bounded := &http.Client{
 		Transport: transport,
 		Timeout:   requestTimeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
-	}}, nil
+	}
+	held := *bounded
+	held.Timeout = 0
+	return &Client{cfg: cfg, http: bounded, held: &held}, nil
 }
 
 // Register presents the token with key's public half (REG-1).
@@ -180,11 +185,17 @@ func (c *Client) postJSON(ctx context.Context, path, bearer string,
 
 // do sends request and reads its answer.
 func (c *Client) do(request *http.Request) (*http.Response, []byte, error) {
-	response, err := c.http.Do(request)
+	return c.read(c.http, request, maxAnswer)
+}
+
+// read sends request by client and reads at most limit of its answer.
+func (c *Client) read(client *http.Client, request *http.Request,
+	limit int64) (*http.Response, []byte, error) {
+	response, err := client.Do(request)
 	if err != nil {
 		return nil, nil, unanswered(err)
 	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer))
+	body, err := io.ReadAll(io.LimitReader(response.Body, limit))
 	closeErr := response.Body.Close()
 	if err != nil || closeErr != nil {
 		return nil, nil, unanswered(errorx.New(errorx.KindUnavailable,

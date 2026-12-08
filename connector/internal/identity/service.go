@@ -41,6 +41,9 @@ type Service interface {
 	// RecordClaim stores claim in place of the one held. A Register
 	// that succeeds sets its GRN in the write that stores the record.
 	RecordClaim(ctx context.Context, claim Claim) error
+	// Registration answers the record bound, false where none is, and
+	// a count that changes with each Register that succeeds.
+	Registration() (Record, uint64, bool)
 	// Token answers the access token to present now.
 	Token(ctx context.Context) (string, error)
 	// Invalidate drops token where it is the one held, so the next
@@ -73,10 +76,12 @@ type service struct {
 	// backoff is the wait after the last unanswered rotation.
 	backoff time.Duration
 
-	// mu guards state and tokens, and is never held across a write.
-	mu     sync.Mutex
-	state  State
-	tokens *tokens
+	// mu guards state, tokens and registrations, and is never held
+	// across a write.
+	mu            sync.Mutex
+	state         State
+	tokens        *tokens
+	registrations uint64
 }
 
 // NewService loads the stored State and answers the Service over it.
@@ -100,7 +105,7 @@ func NewService(ctx context.Context, cfg Config) (Service, error) {
 		return nil, errorx.Wrap(err, "load the connector's identity")
 	}
 	s := &service{cfg: cfg}
-	s.set(state)
+	s.set(state, 0)
 	return s, nil
 }
 
@@ -111,10 +116,12 @@ func (s *service) current() (State, *tokens) {
 }
 
 // set replaces the state held, and the token source with it where the
-// signing key changed.
-func (s *service) set(state State) {
+// signing key changed. It counts registrations in the same step, so
+// Registration never answers a new record with the old count.
+func (s *service) set(state State, registrations uint64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.registrations += registrations
 	old := s.state.Binding
 	s.state = state
 	switch binding := state.Binding; {
@@ -123,6 +130,15 @@ func (s *service) set(state State) {
 	case old == nil || old.Key != binding.Key:
 		s.tokens = s.newTokens(Signer{Record: binding.Record, Key: binding.Key})
 	}
+}
+
+func (s *service) Registration() (Record, uint64, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.state.Binding == nil {
+		return Record{}, s.registrations, false
+	}
+	return s.state.Binding.Record, s.registrations, true
 }
 
 func (s *service) LastClaim() Claim {
@@ -140,10 +156,16 @@ func (s *service) RecordClaim(ctx context.Context, claim Claim) error {
 
 // save stores state, then holds it.
 func (s *service) save(ctx context.Context, state State) error {
+	return s.store(ctx, state, 0)
+}
+
+// store is save, counting the registrations that state carries.
+func (s *service) store(ctx context.Context, state State,
+	registrations uint64) error {
 	if err := s.cfg.Store.Save(ctx, state); err != nil {
 		return errorx.Wrap(err, "store the connector's identity")
 	}
-	s.set(state)
+	s.set(state, registrations)
 	return nil
 }
 

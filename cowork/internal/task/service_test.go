@@ -90,7 +90,7 @@ func newService(deny map[string]bool, hidden map[string]bool) task.Service {
 // a task with no status starts todo.
 func TestCreate_TakesItsFieldsAndStartsTodo(t *testing.T) {
 	s := newService(nil, nil)
-	agent := grn.New("acme", "agent", "triage")
+	agent := grn.New("acme", "bot", "triage")
 	tk, err := s.Create(ctx, ada, "acme", task.CreateInput{
 		Title: " Ship it ", Assignee: agent, Due: "2026-11-02", Pages: []string{"p1", "p1"}, Messages: []string{"m1"},
 	})

@@ -57,6 +57,7 @@ export function clock(time: string): string {
 export function stateOf({
   stopped,
   stopping,
+  fault,
   activity: { current },
   available,
 }: Bot): BotState {
@@ -64,26 +65,26 @@ export function stateOf({
     return {
       kind: "paused",
       sentence: available
-        ? `Since ${clock(available.since)}`
+        ? `since ${clock(available.since)}`
         : "Taking no work",
     };
   }
   const reason = available?.status === "True" ? undefined : available?.reason;
-  if (reason === "Unresponsive") {
+  if (fault === "unresponsive") {
     const during = current ? `, during ${current.summary}` : "";
     return {
       kind: "unresponsive",
-      sentence: `Stopped responding at ${clock(available!.since)}${during}`,
+      sentence: `No word from it since ${clock(available!.since)}${during}`,
       since: available!.since,
     };
   }
-  if (reason === "Failed" || reason === "BotInvalid") {
+  if (fault === "failed") {
     return {
       kind: "failed",
       sentence:
         reason === "BotInvalid"
           ? "Its setup is not valid"
-          : `Did not start at ${clock(available!.since)}`,
+          : `since ${clock(available!.since)}`,
       since: available!.since,
     };
   }
@@ -91,8 +92,8 @@ export function stateOf({
     return {
       kind: "pausing",
       sentence: current
-        ? `After it finishes ${current.summary}`
-        : "After its current task",
+        ? `after the current task (${current.summary})`
+        : "after its current task",
       since: current?.startedAt,
     };
   }
@@ -110,17 +111,25 @@ export function stateOf({
     return { kind: "ready", sentence: "Waiting for new messages" };
   }
   if (reason === "Starting") {
-    return { kind: "starting", sentence: "Getting ready to work" };
+    return { kind: "starting", sentence: "Not taking messages yet" };
   }
   if (reason === "Stopped") {
-    return { kind: "notRunning", sentence: "Nothing is running it" };
+    return { kind: "notRunning", sentence: `since ${clock(available.since)}` };
   }
   return {
     kind: "notReady",
-    sentence: BLOCKERS[available.reason] ?? "Cannot take a message",
+    sentence: BLOCKERS[available.reason] ?? `since ${clock(available.since)}`,
   };
 }
 
 export function needsYou(kind: Kind): boolean {
   return kind === "unresponsive" || kind === "failed";
+}
+
+// age reads as "4 min", "3 h" or "2 d".
+export function age(since: string, now: number): string {
+  const minutes = Math.max(0, Math.floor((now - Date.parse(since)) / 60_000));
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? `${hours} h` : `${Math.floor(hours / 24)} d`;
 }

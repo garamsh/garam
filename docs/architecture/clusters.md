@@ -58,6 +58,11 @@ instance, first met here.
   (`deploy/charts/garam/README.md` is authoritative for the value).
   A listener with no token endpoint configured serves no
   registration, since it would have no `tokenUrl` to answer.
+- **`tokenUrl` is the one a caller outside the cluster reaches**
+  ([ADR-0214](./adr/0214-the-token-endpoint-is-also-accepted-and-answered-under-the-machine-issuer.md)): `<GARAM_MACHINE_ISSUER>/oauth/token` where
+  the issuer's host differs from the configured token URL's, and the
+  configured URL otherwise. The exchange and a rotation are accepted
+  under either name.
 - **A registration binds the public half of an RSA key of 3072 to 4096
   bits** (REG-1, REG-2). REG-1 sets the floor, and the cap is garam's,
   the operator's key bound (`operator.MaxKeyBits`). A JWK naming a
@@ -148,10 +153,45 @@ instance, first met here.
   answers it; a failed one leaves it. It stores which registration it
   claimed and how that ended, so after a restart it reports that one
   alone. It refuses a state directory that group or others can enter.
-  It reads no declaration, sends no
-  report to garam, serves no interface 6 and is not packaged. Its
-  settings are `connector/config.go`'s, which is authoritative for
+  It reports the place over interface 4 on a change and at least every
+  60 seconds: the daemon's own objects, and the record's own alone, with
+  each declaration's outcome and the orphaned ids. A daemon that stops
+  answering is reported with the objects last read, each Bot's
+  `Available` False with reason `NotReady`; before the daemon first
+  answers, no report is sent. The daemon's activity has no member in the
+  report. It is packaged as a `.deb` and an
+  `.rpm` that nothing publishes, with a systemd service under its own
+  account in the daemon's socket group; `connector/README.md` is
+  authoritative for building, installing and removing them
+  ([ADR-0212](./adr/0212-the-desktop-packages-recommend-the-daemons-and-the-connectors-packages-and-do-not-depend-on-them.md)).
+  Its settings are `connector/config.go`'s, which is authoritative for
   their names and what each accepts.
+- **The host connector carries the record's declarations into the
+  daemon**, in `connector/internal/declaration`. It long-polls interface
+  4's declarations and writes each as the daemon's object, owned by
+  `garam` under interface 12's marker; a tombstone deletes the object.
+  It keeps no cursor, so a restart reads the full set again and writes
+  each declared Bot again, and an object that set no longer names is
+  held back as orphaned, not deleted, until garam sends its tombstone.
+  Before it writes objects it keeps the daemon's `garam` controller
+  binding, without which the daemon admits none of them.
+- **A new registration as the same record reads the full set again. As
+  another record, the connector forgets the old one's declarations and
+  leaves its objects in the daemon**, logging one warning for each
+  object. A person removes one with
+  `DELETE /daemon/v1alpha1/objects/<kind>/<name>?owner=garam` on the
+  daemon's socket.
+- **The host connector serves bot tokens to the daemon's host**, in
+  `connector/internal/bottoken`
+  ([ADR-0213](./adr/0213-the-host-connector-serves-bot-tokens-on-one-loopback-address-under-a-root-it-makes-per-start-for-the-audience-garam-connector.md)):
+  garam-bot's interface 6 over TLS 1.3 on a loopback address, under a
+  root made at each start, which the `garam` binding carries. For a Bot
+  it applied that `garam` owns, that is not stopped and that was not
+  written or made again since, it exchanges the client's proof and its
+  own token for the bot's DPoP-bound token (ADR-0189, ADR-0191) and
+  keeps neither. At garam-bot
+  `a94ae92bd324421254cc5000705d02dc2f64cced` the daemon's host child
+  does not yet ask it for one.
 
 ## Rationale
 

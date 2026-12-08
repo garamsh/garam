@@ -12,6 +12,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -20,12 +22,48 @@ import (
 	"time"
 
 	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+	declared "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // ErrUnsupported is what Check's error wraps when the daemon serves no
 // release of the API this client speaks (VER-3). A daemon that cannot
 // be reached is not unsupported, and its error does not wrap this one.
 var ErrUnsupported = errors.New("the daemon serves no release of the local API this client speaks")
+
+// ErrDaemonOlder is what an ErrUnsupported also wraps when the daemon,
+// not this client, is the side that is behind.
+var ErrDaemonOlder = errors.New("the daemon is older than this client")
+
+// ErrUnreachable is what a call's error wraps when the daemon's socket
+// does not answer.
+var ErrUnreachable = errors.New("reach the daemon")
+
+// ErrNotAdmitted is what a call's error wraps when this account may not
+// use the daemon: the socket refuses it, or the daemon does (T-4).
+var ErrNotAdmitted = errors.New("this account is not admitted to the daemon")
+
+// The refusals of a write a caller acts on (T-8).
+var (
+	// ErrExists is a create of an object the place already holds.
+	ErrExists = errorx.New(errorx.KindAlreadyExists,
+		"the place already holds the object")
+	// ErrChanged is a replace of a revision the object no longer has,
+	// or of an object that is gone (OBJ-7).
+	ErrChanged = errorx.New(errorx.KindAborted,
+		"the object changed since it was read")
+	// ErrReadOnly is a write of an object read from a file (OBJ-6).
+	ErrReadOnly = errorx.New(errorx.KindFailedPrecondition,
+		"the object is read from a file")
+	// ErrNotFound is a read of an object the place does not hold.
+	ErrNotFound = errorx.New(errorx.KindNotFound,
+		"the place holds no such object")
+	// ErrOwnerConflict is a write of another owner's object (OBJ-5).
+	ErrOwnerConflict = errorx.New(errorx.KindFailedPrecondition,
+		"the object has another owner")
+)
 
 // The backoff of T-9: from one second, doubling to thirty.
 const (
@@ -56,12 +94,13 @@ type Client struct {
 // the clock where sleep is nil.
 func New(sleep Sleep) *Client {
 	if sleep == nil {
-		sleep = clockSleep
+		sleep = ClockSleep
 	}
 	return &Client{sleep: sleep}
 }
 
-func clockSleep(ctx context.Context, d time.Duration) error {
+// ClockSleep is the Sleep of the clock.
+func ClockSleep(ctx context.Context, d time.Duration) error {
 	timer := time.NewTimer(d)
 	defer timer.Stop()
 	select {
@@ -81,14 +120,15 @@ type answer struct {
 
 // send makes one request without a body.
 func send(ctx context.Context, method, path string, query url.Values) (answer, error) {
-	return sendBody(ctx, method, path, query, nil)
+	return sendBody(ctx, method, path, query, nil, nil)
 }
 
 // sendBody makes one request to the socket T-2 names. Each request has
 // a connection of its own, closed with its answer, so the transport
 // never repeats a request on a connection the daemon closed (CLI-6). A
 // nil body sends none.
-func sendBody(ctx context.Context, method, path string, query url.Values, body []byte) (answer, error) {
+func sendBody(ctx context.Context, method, path string, query url.Values, header http.Header,
+	body []byte) (answer, error) {
 	socket := v1alpha1.SocketPath()
 	transport := &http.Transport{
 		DisableKeepAlives: true,
@@ -109,17 +149,22 @@ func sendBody(ctx context.Context, method, path string, query url.Values, body [
 	if err != nil {
 		return answer{}, err
 	}
+	maps.Copy(request.Header, header)
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
 	response, err := (&http.Client{Transport: transport}).Do(request)
 	if err != nil {
-		return answer{}, fmt.Errorf("reach the daemon at %s: %w", socket, err)
+		cause := ErrUnreachable
+		if errors.Is(err, fs.ErrPermission) {
+			cause = ErrNotAdmitted
+		}
+		return answer{}, fmt.Errorf("%w at %s: %w", cause, socket, err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	read, err := io.ReadAll(io.LimitReader(response.Body, v1alpha1.MaxBody))
 	if err != nil {
-		return answer{}, fmt.Errorf("read the daemon's answer: %w", err)
+		return answer{}, fmt.Errorf("%w: read its answer: %w", ErrUnreachable, err)
 	}
 	a := answer{status: response.StatusCode, body: read}
 	if seconds, err := strconv.Atoi(response.Header.Get("Retry-After")); err == nil && seconds > 0 {
@@ -132,7 +177,23 @@ func sendBody(ctx context.Context, method, path string, query url.Values, body [
 func (a answer) failure(method, path string) error {
 	var body v1alpha1.Error
 	_ = json.Unmarshal(a.body, &body)
-	return fmt.Errorf("%s %s: %d %s: %s", method, path, a.status, body.Error, body.Message)
+	err := fmt.Errorf("%s %s: %d %s: %s", method, path, a.status, body.Error, body.Message)
+	var cause error
+	switch body.Error {
+	case v1alpha1.ErrForbiddenPeer:
+		cause = ErrNotAdmitted
+	case v1alpha1.ErrPreconditionFailed:
+		cause = ErrChanged
+	case v1alpha1.ErrReadOnly:
+		cause = ErrReadOnly
+	case v1alpha1.ErrOwnerConflict:
+		cause = ErrOwnerConflict
+	case v1alpha1.ErrNotFound:
+		cause = ErrNotFound
+	default:
+		return err
+	}
+	return fmt.Errorf("%w: %w", cause, err)
 }
 
 // Check reads discovery, which every other call reads first, and
@@ -161,8 +222,14 @@ func (c *Client) requires(ctx context.Context, wanted string) error {
 		}
 		served = append(served, v.Version+" "+v.SpecRelease)
 	}
-	return fmt.Errorf("%w: it serves [%s], and this client speaks %s %s", ErrUnsupported,
+	unsupported := fmt.Errorf("%w: it serves [%s], and this client speaks %s %s", ErrUnsupported,
 		strings.Join(served, ", "), v1alpha1.Version, wanted)
+	for _, v := range versions.Versions {
+		if v.Version == v1alpha1.Version && older(v.SpecRelease, wanted) {
+			return fmt.Errorf("%w: %w", ErrDaemonOlder, unsupported)
+		}
+	}
+	return unsupported
 }
 
 // covers says whether release has every feature of wanted: the same
@@ -171,6 +238,13 @@ func covers(release, wanted string) bool {
 	major, minor, ok := majorMinor(release)
 	wantMajor, wantMinor, wantOK := majorMinor(wanted)
 	return ok && wantOK && major == wantMajor && minor >= wantMinor
+}
+
+// older says whether release comes before wanted.
+func older(release, wanted string) bool {
+	major, minor, ok := majorMinor(release)
+	wantMajor, wantMinor, wantOK := majorMinor(wanted)
+	return ok && wantOK && (major < wantMajor || major == wantMajor && minor < wantMinor)
 }
 
 func majorMinor(release string) (major, minor int, ok bool) {
@@ -247,7 +321,7 @@ func (c *Client) setStopped(ctx context.Context, wanted, name, verb string, quer
 	if err := c.requires(ctx, wanted); err != nil {
 		return Bot{}, err
 	}
-	path := v1alpha1.Prefix + "/objects/" + v1alpha1.KindBot + "/" + url.PathEscape(name) + "/" + verb
+	path := objectPath(v1alpha1.KindBot, name) + "/" + verb
 	a, err := send(ctx, http.MethodPost, path, query)
 	if err != nil {
 		return Bot{}, err
@@ -266,13 +340,83 @@ func (c *Client) setStopped(ctx context.Context, wanted, name, verb string, quer
 	return bot, nil
 }
 
+// Declaration is one object to write, in interface 1's file form. OfBot
+// and OfWorkspaceClass make it, so its kind is always its body's. It
+// carries no owner marker of its own: an object without one is the
+// place's, owner cluster (OWN-1).
+type Declaration struct {
+	kind, name string
+	object     any
+}
+
+// OfBot is the declaration of bot.
+func OfBot(bot declared.Bot) Declaration {
+	bot.TypeMeta = typeOf(v1alpha1.KindBot)
+	return Declaration{kind: v1alpha1.KindBot, name: bot.Name, object: bot}
+}
+
+// OfWorkspaceClass is the declaration of class.
+func OfWorkspaceClass(class declared.WorkspaceClass) Declaration {
+	class.TypeMeta = typeOf(v1alpha1.KindWorkspaceClass)
+	return Declaration{kind: v1alpha1.KindWorkspaceClass, name: class.Name, object: class}
+}
+
+func typeOf(kind string) metav1.TypeMeta {
+	return metav1.TypeMeta{APIVersion: declared.GroupVersion.String(), Kind: kind}
+}
+
+// Create writes an object the place does not hold, and answers what the
+// place then holds of it. One it holds is ErrExists.
+func (c *Client) Create(ctx context.Context, d Declaration) (Held, error) {
+	held, err := c.put(ctx, d, http.Header{"If-None-Match": {"*"}})
+	if errors.Is(err, ErrChanged) {
+		return Held{}, fmt.Errorf("%w: %v", ErrExists, err)
+	}
+	return held, err
+}
+
+// Replace writes d in place of the whole object at revision, and
+// answers what the place then holds of it. An object at another
+// revision, or gone, is ErrChanged. A Bot's pending stop changes its
+// revision (ACT-7).
+func (c *Client) Replace(ctx context.Context, d Declaration, revision string) (Held, error) {
+	return c.put(ctx, d, http.Header{"If-Match": {`"` + revision + `"`}})
+}
+
+func (c *Client) put(ctx context.Context, d Declaration, condition http.Header) (Held, error) {
+	if err := c.Check(ctx); err != nil {
+		return Held{}, err
+	}
+	body, err := json.Marshal(d.object)
+	if err != nil {
+		return Held{}, errorx.Wrap(err, "write the declaration", errorx.KindInternal)
+	}
+	path := objectPath(d.kind, d.name)
+	a, err := sendBody(ctx, http.MethodPut, path, nil, condition, body)
+	if err != nil {
+		return Held{}, err
+	}
+	if a.status != http.StatusOK && a.status != http.StatusCreated {
+		return Held{}, a.failure(http.MethodPut, path)
+	}
+	var entry v1alpha1.Entry
+	if err := json.Unmarshal(a.body, &entry); err != nil {
+		return Held{}, fmt.Errorf("read the write's answer: %w", err)
+	}
+	return heldOf(entry), nil
+}
+
+func objectPath(kind, name string) string {
+	return v1alpha1.Prefix + "/objects/" + url.PathEscape(kind) + "/" + url.PathEscape(name)
+}
+
 // Delete deletes the object kind/name as the controller of the
 // binding owner (CLI-5).
 func (c *Client) Delete(ctx context.Context, owner, kind, name string) error {
 	if err := c.Check(ctx); err != nil {
 		return err
 	}
-	path := v1alpha1.Prefix + "/objects/" + url.PathEscape(kind) + "/" + url.PathEscape(name)
+	path := objectPath(kind, name)
 	a, err := send(ctx, http.MethodDelete, path, url.Values{"owner": {owner}})
 	if err != nil {
 		return err

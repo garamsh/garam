@@ -6,6 +6,9 @@ package app
 
 import (
 	"context"
+	"errors"
+	"os/user"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
@@ -20,17 +23,129 @@ func NewPlaceService(client *place.Client) *PlaceService {
 	return &PlaceService{client: client}
 }
 
-// Bots lists the Bots of the place, sorted by name.
-func (s *PlaceService) Bots(ctx context.Context) ([]place.Bot, error) {
-	return s.client.Bots(ctx)
+// listWait is how long the daemon has to answer a list before its
+// socket counts as not answering.
+const listWait = 5 * time.Second
+
+// ListingState says what reading the place came to.
+type ListingState string
+
+// The states of a Listing.
+const (
+	ListingRead        ListingState = "read"
+	ListingDown        ListingState = "down"
+	ListingNotAdmitted ListingState = "notAdmitted"
+	ListingUnsupported ListingState = "unsupported"
+)
+
+// Listing is the place's Bots, or why there is no list of them.
+type Listing struct {
+	State ListingState `json:"state"`
+	// Bots are set where State is read, sorted by name.
+	Bots []place.Bot `json:"bots"`
+	// Detail is the core's error, where State is not read.
+	Detail string `json:"detail"`
+	// User is the account to admit, where State is notAdmitted.
+	User string `json:"user"`
+	// DaemonOlder says the daemon, not the app, is behind, where State
+	// is unsupported.
+	DaemonOlder bool `json:"daemonOlder"`
+}
+
+// Bots lists the Bots of the place. A daemon that is down, refuses this
+// account or serves no release the app speaks is an answer, which the
+// page reads; any other failure is an error.
+func (s *PlaceService) Bots(ctx context.Context) (Listing, error) {
+	ctx, cancel := context.WithTimeout(ctx, listWait)
+	defer cancel()
+	bots, err := s.client.Bots(ctx)
+	if err == nil {
+		return Listing{State: ListingRead, Bots: bots}, nil
+	}
+	listing := Listing{Bots: []place.Bot{}, Detail: err.Error()}
+	switch {
+	case errors.Is(err, place.ErrNotAdmitted):
+		account, userErr := user.Current()
+		if userErr != nil {
+			return Listing{}, errors.Join(err, userErr)
+		}
+		listing.State, listing.User = ListingNotAdmitted, account.Username
+	case errors.Is(err, place.ErrUnreachable):
+		listing.State = ListingDown
+	case errors.Is(err, place.ErrUnsupported):
+		listing.State = ListingUnsupported
+		listing.DaemonOlder = errors.Is(err, place.ErrDaemonOlder)
+	default:
+		return Listing{}, err
+	}
+	return listing, nil
+}
+
+// StopAnswer is what a stop that failed in no other way came to.
+type StopAnswer struct {
+	// AfterCurrentUnsupported says the daemon is too old to wait for
+	// the current task, so the Bot was not asked to stop.
+	AfterCurrentUnsupported bool `json:"afterCurrentUnsupported"`
 }
 
 // Stop stops the Bot name: after its current task, unless mode is now.
-func (s *PlaceService) Stop(ctx context.Context, name string, mode place.StopMode) (place.Bot, error) {
-	return s.client.Stop(ctx, name, mode)
+func (s *PlaceService) Stop(ctx context.Context, name string, mode place.StopMode) (StopAnswer, error) {
+	_, err := s.client.Stop(ctx, name, mode)
+	if mode != place.StopNow && errors.Is(err, place.ErrUnsupported) {
+		return StopAnswer{AfterCurrentUnsupported: true}, nil
+	}
+	return StopAnswer{}, err
 }
 
 // Start starts the Bot name, cancelling a pending stop.
-func (s *PlaceService) Start(ctx context.Context, name string) (place.Bot, error) {
-	return s.client.Start(ctx, name)
+func (s *PlaceService) Start(ctx context.Context, name string) error {
+	_, err := s.client.Start(ctx, name)
+	return err
+}
+
+// Restart stops the Bot name at once and starts it again.
+func (s *PlaceService) Restart(ctx context.Context, name string) error {
+	return s.client.Restart(ctx, name)
+}
+
+// Settings reads the Bot name whole, which a form needs before it
+// changes one: a list's Bot carries no spec.
+func (s *PlaceService) Settings(ctx context.Context, name string) (place.Described, error) {
+	return s.client.Describe(ctx, name)
+}
+
+// CreateBot writes a new Bot of this PC's own from the form. A name any
+// Bot of the place holds is refused with place.ErrExists.
+func (s *PlaceService) CreateBot(ctx context.Context, name string, form place.Settings) error {
+	_, err := s.client.CreateBot(ctx, name, form)
+	return err
+}
+
+// UpdateBot changes the Bot name to the form after its current task.
+func (s *PlaceService) UpdateBot(ctx context.Context, name string, form place.Settings) (StopAnswer, error) {
+	err := s.client.UpdateBot(ctx, name, form)
+	if errors.Is(err, place.ErrUnsupported) {
+		return StopAnswer{AfterCurrentUnsupported: true}, nil
+	}
+	return StopAnswer{}, err
+}
+
+// DeleteAnswer is what a delete that failed in no other way came to.
+type DeleteAnswer struct {
+	// Deleted says the Bot is gone. False with no error is an undo: the
+	// Bot was started again while it waited.
+	Deleted bool `json:"deleted"`
+	// AfterCurrentUnsupported says the daemon is too old to wait for
+	// the current task, so the Bot was left as it was.
+	AfterCurrentUnsupported bool `json:"afterCurrentUnsupported"`
+}
+
+// DeleteAfterTask deletes the Bot name once its current task has ended,
+// and returns then. Start undoes it until it has been deleted.
+func (s *PlaceService) DeleteAfterTask(ctx context.Context, name string) (DeleteAnswer, error) {
+	outcome, err := s.client.DeleteAfterTask(ctx, name)
+	if errors.Is(err, place.ErrUnsupported) {
+		return DeleteAnswer{AfterCurrentUnsupported: true}, nil
+	}
+	return DeleteAnswer{Deleted: outcome == place.Deleted}, err
 }

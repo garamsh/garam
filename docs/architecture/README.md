@@ -505,11 +505,11 @@ Responsibility documents:
 - [workspace.md](./workspace.md) — the workspace a bot runs in,
   its WorkspaceClass and BotPool resources, the declaration paths,
   and how a workspace reaches models; not yet built
-- [cowork.md](../../cowork/docs/cowork.md) — where people and agents
-  co-edit pages, message each other and keep the record of their work,
-  through tools an AI can use: its binary, its ports and what it asks
-  of the platform; the server's pages and real-time editing are built,
-  the rest is not
+- [cowork.md](../../cowork/docs/cowork.md) — where members, people
+  and bots, write documents together and call each other by mention:
+  teams, documents, mentions, delivery, its binary, ports and what it
+  asks of the platform; pages, messaging, tasks, artifacts and MCP are
+  built, ADR-0215's model is not
 - [ui-words.md](./ui-words.md) — the words the web applications show
   for what the code calls by other names; built in part
 - [web-app.md](./web-app.md) — what the application a person uses garam
@@ -972,7 +972,8 @@ ADRs:
   credential issuance/exchange and separate target enrollment, keeping
   token transport, fencing and existing cohorts. 0101 is unchanged. The
   Operator shared-secret cohort and its removal gate are superseded by
-  0117, and the certificate path's removal gate by 0118.
+  0117, and the certificate path's removal gate by 0118; its one
+  accepted `aud` is superseded in part by 0214.
 - [0103](./adr/0103-the-console-has-one-design-system-and-asks-the-server-what-a-caller-may-do.md)
   — the console is built on one design system: principles, oklch
   tokens in light and dark, Pretendard Variable and Geist Mono, a
@@ -1151,7 +1152,7 @@ ADRs:
   — a cowork channel's participant list only narrows: reading or
   posting needs the platform's allow and, for a private channel or a
   direct message, a place on the list; supersedes 0127 in part, on
-  keeping a list
+  keeping a list; superseded in part by 0215
 - [0129](./adr/0129-cowork-acts-in-each-organization-as-a-principal-the-platform-issues-with-it-proving-one-deployment-key.md)
   — each organization has one cowork principal,
   `grn:<org>/iam/service/cowork`, written with the organization;
@@ -1807,7 +1808,9 @@ ADRs:
   module; it holds no bot's token; it requires interface 12
   `v1alpha1` 0.1, superseded in part by 0211, and the garam release of
   its own tag; `.deb`, `.rpm`
-  and AppImage, no updater of its own; accepted, partly built (#2128)
+  and AppImage, no updater of its own; its packages' dependency on the
+  daemon's and the connector's superseded by 0212; accepted, partly
+  built (#2128)
 - [0203](./adr/0203-the-agent-to-bot-rename-rewrites-stored-grns-and-keeps-old-names-only-where-another-repository-reads-them.md)
   — stored `iam/agent` GRNs and policy text are rewritten to `bot`, not
   aliased; actions are renamed, `iam:agent.read` merging into
@@ -1856,3 +1859,23 @@ ADRs:
   — the desktop app requires interface 12 `v1alpha1` 0.1 or later
   within major 0, and 0.2 to stop a bot after its current task;
   supersedes ADR-0202 decision 7's interface 12 bullet; accepted, built
+- [0212](./adr/0212-the-desktop-packages-recommend-the-daemons-and-the-connectors-packages-and-do-not-depend-on-them.md)
+  — the desktop app's `.deb` and `.rpm` recommend the daemon's and the
+  connector's packages and depend on neither, as the connector's
+  recommends the daemon's; supersedes that sentence of ADR-0202
+  decision 8; accepted, built (#2207)
+- [0213](./adr/0213-the-host-connector-serves-bot-tokens-on-one-loopback-address-under-a-root-it-makes-per-start-for-the-audience-garam-connector.md)
+  — the host connector serves interface 6 on one loopback address under
+  a root it makes per start, for the audience `garam-connector`;
+  accepted, built (#2207)
+- [0214](./adr/0214-the-token-endpoint-is-also-accepted-and-answered-under-the-machine-issuer.md)
+  — the token endpoint also takes `aud`, DPoP `htu` and a rotation's
+  `aud` under the machine issuer, and a registration answers the
+  issuer's token URL where its host differs from the configured one's;
+  supersedes ADR-0102's one accepted `aud`; accepted, built (#2226)
+- [0215](./adr/0215-cowork-is-members-documents-and-mentions-and-a-mention-is-the-only-call.md)
+  — cowork is members, documents and mentions: teams with one lead,
+  pages extended into documents, the mention as the only call with a
+  receipt and a work record, a bot's token on `/mcp`, and channels and
+  tasks migrated; accepted, not yet built; supersedes 0127 and 0128 in
+  part

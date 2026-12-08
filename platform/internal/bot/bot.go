@@ -40,10 +40,6 @@ const (
 	BotTokensPerInstance = 600
 )
 
-// agentServiceType is the GRN type ADR-0179 renames to BotServiceType;
-// an agent record's identifier is held in the space a declaration's is.
-const agentServiceType = "agent"
-
 var (
 	// ErrBotNotPlaced answers a bot no live Bot declaration places on
 	// the exchanging record (AUTH-5): one never declared, declared as
@@ -54,8 +50,8 @@ var (
 	// no instance: malformed, unknown, expired, or exchanged
 	// under a key since withdrawn.
 	ErrActorTokenRefused = errorx.New(errorx.KindUnauthenticated, "the actor token authenticates no instance")
-	// ErrAudienceRefused answers an audience other than garam's, the
-	// token endpoint's URL.
+	// ErrAudienceRefused answers an audience other than garam's, a name
+	// of the token endpoint.
 	ErrAudienceRefused = errorx.New(errorx.KindInvalidArgument, "a bot's token is for garam's audience alone")
 	// ErrDeclarationIDHeldByAgent answers a declaration whose identifier
 	// names an agent record of the organization: declared bots and the
@@ -70,12 +66,6 @@ var (
 // BotGRN is the GRN of the bot declaration id places in organization.
 func BotGRN(organization, id string) grn.GRN {
 	return grn.New(organization, BotServiceType, id)
-}
-
-// AgentGRN is the GRN an agent record of organization under id holds
-// until ADR-0179's migration moves it to BotGRN.
-func AgentGRN(organization, id string) grn.GRN {
-	return grn.New(organization, agentServiceType, id)
 }
 
 // BotToken is a bot's token as issued: its value, shown once, and what
@@ -135,9 +125,9 @@ type BotExchange struct {
 // is written, so a withdrawn key or a deleted record refuses it with
 // ErrActorTokenRefused. A record whose installation hosts no bots is
 // ErrNotHosting, and a bot no live Bot declaration places on that
-// record ErrBotNotPlaced. The audience is garam's, the token
-// endpoint's URL, or none; another is ErrAudienceRefused. A scope is
-// refused, none being defined yet. The token is bound to the key
+// record ErrBotNotPlaced. The audience is garam's, a name of the token
+// endpoint (ADR-0214), or none; another is ErrAudienceRefused. A scope
+// is refused, none being defined yet. The token is bound to the key
 // KeyThumbprint names, and an exchange naming none, or carrying no
 // proof to spend, is refused.
 func (s *service) MintBotToken(ctx context.Context, exchange BotExchange) (*BotToken, error) {
@@ -147,7 +137,7 @@ func (s *service) MintBotToken(ctx context.Context, exchange BotExchange) (*BotT
 	if !app.WellFormed(exchange.ActorToken, app.TokenPrefix) {
 		return nil, ErrActorTokenRefused
 	}
-	if exchange.Audience != nil && (s.cfg.TokenEndpoint == "" || *exchange.Audience != s.cfg.TokenEndpoint) {
+	if exchange.Audience != nil && !s.cfg.TokenEndpoint.Accepts(*exchange.Audience) {
 		return nil, ErrAudienceRefused
 	}
 	if strings.TrimSpace(exchange.Scope) != "" {

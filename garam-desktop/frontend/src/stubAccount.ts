@@ -1,0 +1,29 @@
+import type { Core } from "./place";
+
+// A signed-in account that connects nothing, for a test to override.
+export const stubAccount: Pick<
+  Core,
+  | "signedIn"
+  | "startSignIn"
+  | "finishSignIn"
+  | "signOut"
+  | "me"
+  | "web"
+  | "orgs"
+  | "defaultName"
+  | "connect"
+  | "connected"
+  | "progress"
+> = {
+  signedIn: async () => true,
+  startSignIn: async () => ({ url: "", userCode: "", expiresIn: 600 }),
+  finishSignIn: async () => {},
+  signOut: async () => {},
+  me: async () => ({ name: "sam", orgs: [] }),
+  web: async () => "https://garam.example",
+  orgs: async () => ({ state: "allowed", orgs: [] }),
+  defaultName: async () => "",
+  connect: () => new Promise(() => {}),
+  connected: async () => false,
+  progress: () => new Promise(() => {}),
+};

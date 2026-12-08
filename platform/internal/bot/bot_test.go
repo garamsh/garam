@@ -82,7 +82,7 @@ func newBotService() (bot.Service, *botTokens) {
 func newHostedBotService() (bot.Service, *botTokens, *hosting) {
 	store := &botTokens{placed: map[string]bool{"decl-a": true}}
 	hosts := &hosting{hosts: map[grn.GRN]bool{selfInstallation: true}}
-	return bot.NewService(store, nil, nil, store, bot.Config{TokenEndpoint: tokenURL, Decisions: hosts}), store, hosts
+	return bot.NewService(store, nil, nil, store, bot.Config{TokenEndpoint: operator.NewTokenEndpoint(tokenURL, ""), Decisions: hosts}), store, hosts
 }
 
 var placedBot = bot.BotGRN(self.Organization, "decl-a").String()
@@ -166,7 +166,7 @@ func TestMintBotToken_RefusesWhatAUTH5Refuses(t *testing.T) {
 		reachesStore  bool
 	}{
 		{"a bot of another organization", bot.BotGRN("other", "decl-a").String(), false},
-		{"an agent record's GRN", bot.AgentGRN(self.Organization, "decl-a").String(), false},
+		{"an iam/agent GRN the rename retired", grn.New(self.Organization, "agent", "decl-a").String(), false},
 		{"the record itself", self.String(), false},
 		{"a value that is no GRN", "decl-a", false},
 		{"a bot no live declaration places here", bot.BotGRN(self.Organization, "decl-gone").String(), true},

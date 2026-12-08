@@ -78,19 +78,22 @@ async function approve(
 }
 
 describe("the places list's PCs", () => {
-  it("lists a PC with its bot and epoch, a join request waiting, and an app instance", async () => {
+  it("lists a PC, a join request waiting and an app instance, each with one state and no identifier", async () => {
     await renderHosts();
 
     const places = screen.getByRole("table", { name: "Places" });
-    const pc = within(places)
-      .getAllByText(buildHost.grn.split("/").at(-1)!)[0]
-      .closest("tr");
-    expect(pc).toHaveTextContent(buildHost.hostName);
-    expect(pc).toHaveTextContent("Active");
-    expect(pc).toHaveTextContent("Runs 9f2ac1b40d8e7a35, epoch 2");
+    const pc = within(places).getByText(buildHost.hostName).closest("tr");
+    expect(pc).toHaveTextContent("Joined· last activated");
     expect(
-      within(places).getByText(pendingApproval.hostName).closest("tr"),
-    ).toHaveTextContent("Waiting for the PC");
+      within(pc!).getByRole("link", { name: "Runs 1 bot" }),
+    ).toHaveAttribute("href", "/console/orgs/acme/agents/9f2ac1b40d8e7a35");
+    expect(places).not.toHaveTextContent("9f2ac1b40d8e7a35");
+    expect(places).not.toHaveTextContent("epoch");
+    const join = within(places)
+      .getByText(pendingApproval.hostName)
+      .closest("tr");
+    expect(join).toHaveTextContent("Waiting for the PC· expires");
+    expect(join).toHaveTextContent("Runs 0 bots");
     expect(
       within(places).getByRole("link", { name: fieldBot.name }),
     ).toHaveAttribute(
@@ -231,10 +234,10 @@ describe("the places list's PCs", () => {
     await vi.waitFor(() => expect(withdrawn).toEqual([pendingApproval.id]));
   });
 
-  it("keeps adding and cancelling on the page, inactive, where the server denies iam:agent.enroll", async () => {
+  it("keeps adding and cancelling on the page, inactive, where the server denies iam:bot.enroll", async () => {
     server.use(
       answerPermissionChecks((action) =>
-        action === "iam:agent.enroll" ? "deny" : "allow",
+        action === "iam:bot.enroll" ? "deny" : "allow",
       ),
     );
 

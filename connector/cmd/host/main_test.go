@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
 	"io"
@@ -14,6 +16,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -79,7 +83,8 @@ func mintToken(t *testing.T, server *reference.Server) string {
 
 // startDaemon serves interface 12's reference daemon on a socket, and
 // answers a client of it for what the desktop app does.
-func startDaemon(t *testing.T) (socket string, app *http.Client) {
+func startDaemon(t *testing.T) (socket string, app *http.Client,
+	stop func()) {
 	t.Helper()
 	// A socket's path is short, which t.TempDir's is not.
 	dir, err := os.MkdirTemp("", "d")
@@ -95,13 +100,14 @@ func startDaemon(t *testing.T) (socket string, app *http.Client) {
 	go func() {
 		served <- daemonreference.Serve(ctx, listener, server.Handler())
 	}()
-	t.Cleanup(func() { cancel(); <-served })
+	stop = sync.OnceFunc(func() { cancel(); <-served })
+	t.Cleanup(stop)
 	app = &http.Client{Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
 		},
 	}}
-	return socket, app
+	return socket, app, stop
 }
 
 // hand gives the daemon a token, as the desktop app does (REG-1).
@@ -151,14 +157,65 @@ func binding(t *testing.T, file []byte) string {
 	return string(read.Binding)
 }
 
+// freeAddress is a loopback address nothing listens on.
+func freeAddress(t *testing.T) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	address := listener.Addr().String()
+	require.NoError(t, listener.Close())
+	return address
+}
+
+// declare declares a Bot at garam on the record identity holds.
+func declare(t *testing.T, server *reference.Server, identity []byte) {
+	t.Helper()
+	var read struct {
+		Binding struct {
+			GRN string `json:"grn"`
+		} `json:"binding"`
+	}
+	require.NoError(t, json.Unmarshal(identity, &read))
+	body, err := json.Marshal(map[string]any{
+		"cluster": read.Binding.GRN,
+		"object": map[string]any{
+			"apiVersion": "bot.garam.sh/v1alpha1", "kind": "Bot",
+			"metadata": map[string]any{
+				"namespace": "default", "name": "mira"},
+			"spec": map[string]any{
+				"persona": map[string]any{"role": "dev"},
+				"agent":   map[string]any{"harness": "claude-code"}}}})
+	require.NoError(t, err)
+	recorder := httptest.NewRecorder()
+	server.Fixture().ServeHTTP(recorder, httptest.NewRequest(
+		http.MethodPost, "/declare", bytes.NewReader(body)))
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+}
+
+// held reads the daemon's path into answer, where it holds it.
+func held(app *http.Client, path string, answer any) bool {
+	response, err := app.Get("http://localhost/daemon/v1alpha1" + path)
+	if err != nil {
+		return false
+	}
+	read, err := io.ReadAll(response.Body)
+	if response.Body.Close() != nil || err != nil ||
+		response.StatusCode != http.StatusOK {
+		return false
+	}
+	return answer == nil || json.Unmarshal(read, answer) == nil
+}
+
 func TestHost_RegistersTheTokenTheDaemonHolds(t *testing.T) {
 	garam, url, caFile := startGaram(t)
-	socket, app := startDaemon(t)
+	socket, app, _ := startDaemon(t)
 	state := filepath.Join(t.TempDir(), "state")
 	t.Setenv(connector.EnvServerURL, url)
 	t.Setenv(connector.EnvCAFile, caFile)
 	t.Setenv(connector.EnvStateDir, state)
 	t.Setenv(daemon.SocketEnv, socket)
+	listen := freeAddress(t)
+	t.Setenv(connector.EnvListen, listen)
 	log := &lockedBuffer{}
 	ctx, cancel := context.WithCancel(context.Background())
 	stopped := make(chan error, 1)
@@ -186,6 +243,22 @@ func TestHost_RegistersTheTokenTheDaemonHolds(t *testing.T) {
 	assert.NotContains(t, log.String(), token)
 	assert.NotContains(t, log.String(), "PRIVATE KEY")
 
+	// A Bot declared on the record reaches the daemon, which holds the
+	// binding that names the connector's bot token server.
+	declare(t, garam, kept)
+	require.Eventually(t, func() bool {
+		return held(app, "/objects/Bot/mira", nil)
+	}, time.Minute, 100*time.Millisecond)
+	var bound daemon.Binding
+	require.True(t, held(app, "/bindings/garam", &bound))
+	assert.Equal(t, "https://"+listen, bound.BotTokenURL)
+	roots := x509.NewCertPool()
+	require.True(t, roots.AppendCertsFromPEM([]byte(bound.Trust)))
+	conn, err := tls.Dial("tcp", listen,
+		&tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS13})
+	require.NoError(t, err)
+	require.NoError(t, conn.Close())
+
 	// A spent token is reported Failed, and the identity held stays.
 	refused := settled(t, app, hand(t, app, token))
 	assert.Equal(t, daemon.RegistrationFailed, refused.State)
@@ -193,4 +266,150 @@ func TestHost_RegistersTheTokenTheDaemonHolds(t *testing.T) {
 	after, err := os.ReadFile(identity)
 	require.NoError(t, err)
 	assert.JSONEq(t, binding(t, kept), binding(t, after))
+}
+
+// putBot puts a cluster-owned Bot into the daemon (OBJ-5).
+func putBot(t *testing.T, app *http.Client, name string) {
+	t.Helper()
+	request, err := http.NewRequest(http.MethodPut,
+		"http://localhost/daemon/v1alpha1/objects/Bot/"+name,
+		strings.NewReader(`{"apiVersion":"bot.garam.sh/v1alpha1",`+
+			`"kind":"Bot","metadata":{"name":"`+name+`"},"spec":{`+
+			`"persona":{"role":"Lead"},"agent":{"harness":"claude-code"}}}`))
+	require.NoError(t, err)
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("If-None-Match", "*")
+	response, err := app.Do(request)
+	require.NoError(t, err)
+	require.NoError(t, response.Body.Close())
+	require.Equal(t, http.StatusCreated, response.StatusCode)
+}
+
+// reported waits until the report garam keeps of record shows the Bot
+// name with reason, and answers it.
+func reported(t *testing.T, server *reference.Server,
+	record, name, reason string) reference.Report {
+	t.Helper()
+	var got reference.Report
+	require.Eventually(t, func() bool {
+		recorder := httptest.NewRecorder()
+		server.Fixture().ServeHTTP(recorder, httptest.NewRequest(
+			http.MethodPost, "/latest-report",
+			strings.NewReader(`{"cluster":"`+record+`"}`)))
+		var latest reference.LatestReport
+		if json.Unmarshal(recorder.Body.Bytes(), &latest) != nil ||
+			latest.Report == nil {
+			return false
+		}
+		got = *latest.Report
+		for _, object := range got.Objects {
+			var status struct {
+				Conditions []struct{ Type, Reason string } `json:"conditions"`
+			}
+			if object.Name != name ||
+				json.Unmarshal(object.Status, &status) != nil {
+				continue
+			}
+			for _, condition := range status.Conditions {
+				if condition.Type == "Available" && condition.Reason == reason {
+					return true
+				}
+			}
+		}
+		return false
+	}, 15*time.Second, 100*time.Millisecond)
+	return got
+}
+
+func TestHost_ReportsThePlaceToGaram(t *testing.T) {
+	garam, url, caFile := startGaram(t)
+	socket, app, stopDaemon := startDaemon(t)
+	t.Setenv(connector.EnvServerURL, url)
+	t.Setenv(connector.EnvCAFile, caFile)
+	t.Setenv(connector.EnvStateDir, filepath.Join(t.TempDir(), "state"))
+	t.Setenv(daemon.SocketEnv, socket)
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan error, 1)
+	go func() { stopped <- run(ctx, slog.New(slog.DiscardHandler)) }()
+	t.Cleanup(func() {
+		cancel()
+		assert.NoError(t, <-stopped)
+	})
+	register := func() string {
+		got := settled(t, app, hand(t, app, mintToken(t, garam)))
+		require.Equal(t, daemon.RegistrationRegistered, got.State, got.Message)
+		return strings.TrimPrefix(got.Message, "registered as ")
+	}
+	putBot(t, app, "lead")
+	record := register()
+
+	first := reported(t, garam, record, "lead", "Starting")
+
+	assert.Equal(t, "apply", first.Connector.Mode)
+	assert.Equal(t, []string{"default"}, first.Connector.Namespaces)
+	require.NotNil(t, first.Connector.ContactInterval)
+	assert.Equal(t, 60, *first.Connector.ContactInterval)
+	require.Len(t, first.Objects, 1)
+	assert.Equal(t, "cluster", first.Objects[0].Owner)
+	assert.NotEmpty(t, first.Objects[0].Spec)
+
+	// A change is reported (REP-4).
+	putBot(t, app, "second")
+	reported(t, garam, record, "second", "Starting")
+
+	// A new registration is reported to at once.
+	again := register()
+	require.NotEqual(t, record, again)
+	reported(t, garam, again, "lead", "Starting")
+
+	stopDaemon()
+	silent := reported(t, garam, again, "lead", "NotReady")
+	assert.Len(t, silent.Objects, 2)
+}
+
+func TestHost_ReportsADeclarationsOutcome(t *testing.T) {
+	garam, url, caFile := startGaram(t)
+	socket, app, _ := startDaemon(t)
+	t.Setenv(connector.EnvServerURL, url)
+	t.Setenv(connector.EnvCAFile, caFile)
+	t.Setenv(connector.EnvStateDir, filepath.Join(t.TempDir(), "state"))
+	t.Setenv(daemon.SocketEnv, socket)
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan error, 1)
+	go func() { stopped <- run(ctx, slog.New(slog.DiscardHandler)) }()
+	t.Cleanup(func() {
+		cancel()
+		assert.NoError(t, <-stopped)
+	})
+	got := settled(t, app, hand(t, app, mintToken(t, garam)))
+	require.Equal(t, daemon.RegistrationRegistered, got.State, got.Message)
+	record := strings.TrimPrefix(got.Message, "registered as ")
+
+	// A namespace the daemon does not hold has an outcome with no
+	// binding in place.
+	body, err := json.Marshal(map[string]any{"cluster": record,
+		"object": map[string]any{
+			"apiVersion": "bot.garam.sh/v1alpha1", "kind": "Bot",
+			"metadata": map[string]any{
+				"namespace": "elsewhere", "name": "x"},
+			"spec": map[string]any{
+				"persona": map[string]any{"role": "Lead"},
+				"agent":   map[string]any{"harness": "claude-code"}}}})
+	require.NoError(t, err)
+	recorder := httptest.NewRecorder()
+	garam.Fixture().ServeHTTP(recorder, httptest.NewRequest(
+		http.MethodPost, "/declare", bytes.NewReader(body)))
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	// A change of the daemon's has the report sent at once.
+	attempts := 0
+	require.Eventually(t, func() bool {
+		attempts++
+		putBot(t, app, "lead-"+strconv.Itoa(attempts))
+		recorder := httptest.NewRecorder()
+		garam.Fixture().ServeHTTP(recorder, httptest.NewRequest(
+			http.MethodPost, "/latest-report",
+			strings.NewReader(`{"cluster":"`+record+`"}`)))
+		return strings.Contains(recorder.Body.String(),
+			"namespaceNotWatched")
+	}, 30*time.Second, time.Second)
 }

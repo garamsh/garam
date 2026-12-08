@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/connector/internal/declaration"
 	"github.com/garamsh/garam/connector/internal/handover"
 	"github.com/garamsh/garam/connector/internal/handover/daemonapi"
 	"github.com/garamsh/garam/lib/errorx"
@@ -100,6 +101,44 @@ func TestReport_ReadsTheDaemonsStatus(t *testing.T) {
 			if c.kind != errorx.KindUnknown {
 				assert.True(t, errorx.IsKind(err, c.kind), err)
 			}
+		})
+	}
+}
+
+func TestPut_ReadsARefusalByItsCode(t *testing.T) {
+	cases := map[string]struct {
+		status int
+		want   error
+	}{
+		"unknown_binding":     {409, declaration.ErrUnbound},
+		"owner_conflict":      {409, declaration.ErrHeld},
+		"read_only":           {409, declaration.ErrHeld},
+		"invalid_object":      {422, declaration.ErrInvalidObject},
+		"namespace_mismatch":  {422, declaration.ErrNamespace},
+		"precondition_failed": {412, declaration.ErrChanged},
+	}
+	for code, c := range cases {
+		t.Run(code, func(t *testing.T) {
+			socket := serve(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodGet {
+					_, err := io.WriteString(w, `{"versions":[`+
+						`{"version":"v1alpha1","specRelease":"0.2.0"}]}`)
+					assert.NoError(t, err)
+					return
+				}
+				w.WriteHeader(c.status)
+				_, err := io.WriteString(w,
+					`{"error":"`+code+`","message":"m"}`)
+				assert.NoError(t, err)
+			})
+			client := daemonapi.New(socket)
+
+			_, err := client.Put(context.Background(), "Bot", "a", "",
+				[]byte(`{}`))
+			assert.ErrorIs(t, err, c.want)
+			err = client.Delete(context.Background(), "garam", "Bot", "a",
+				"1")
+			assert.ErrorIs(t, err, c.want)
 		})
 	}
 }

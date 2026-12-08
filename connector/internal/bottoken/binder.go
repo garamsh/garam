@@ -70,3 +70,14 @@ func (b *Binder) readOnly() {
 			"the daemon's configuration", "binding", BindingName)
 	})
 }
+
+// Delete removes the daemon's `garam` binding, so a place the connector
+// is no longer registered at stops answering the desktop app as
+// connected. BIND-4 refuses it while an object still names the binding,
+// so the connector's objects go first.
+func (b *Binder) Delete(ctx context.Context) error {
+	if err := b.bindings.DeleteBinding(ctx, BindingName); err != nil {
+		return errorx.Wrap(err, "delete the garam binding")
+	}
+	return nil
+}

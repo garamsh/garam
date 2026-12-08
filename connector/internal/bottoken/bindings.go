@@ -41,4 +41,7 @@ type Bindings interface {
 	// PutBinding creates the binding where its Revision is empty, and
 	// otherwise replaces that revision of it.
 	PutBinding(ctx context.Context, name string, binding Binding) error
+	// DeleteBinding removes the binding of that name (BIND-4). A
+	// binding the daemon does not hold is already gone.
+	DeleteBinding(ctx context.Context, name string) error
 }

@@ -259,6 +259,40 @@ func TestStep_KeepsTheBindingWhereNoBotIsDeclared(t *testing.T) {
 	assert.Equal(t, string(h.root), held.Trust)
 }
 
+// A record garam no longer holds takes the daemon's `garam` binding and
+// this connector's objects with it, so the desktop app offers Connect
+// again (garam#2227).
+func TestStep_DropsTheBindingWhereTheRecordIsGone(t *testing.T) {
+	h := newHarness(t)
+	wait := time.Duration(0)
+	bindings := bottokendaemonapi.New(h.socket)
+	s := declaration.NewService(declaration.Config{
+		Feed: h.client, Identity: h.held, Place: h.daemon, Wait: &wait,
+		Binder: bottoken.NewBinder(bindings, h.url+"/token", string(h.root),
+			slog.New(slog.NewTextHandler(h.log, nil)))})
+	grn := h.register("")
+	h.declare(grn, "", "a", "reviewer")
+
+	h.step(s)
+	_, held, err := bindings.Binding(context.Background(), bottoken.BindingName)
+	require.NoError(t, err)
+	require.True(t, held, "the binding is kept while the record is live")
+	require.Contains(t, h.objects(), "a")
+
+	// garam forgets the record: its key no longer authenticates.
+	h.fix("revoke-keys", reference.FixtureRequest{Cluster: reference.GRN(grn)})
+
+	err = s.Step(context.Background())
+
+	require.ErrorIs(t, err, identity.ErrInvalidClient)
+	_, held, err = bindings.Binding(context.Background(), bottoken.BindingName)
+	require.NoError(t, err)
+	assert.False(t, held, "the binding follows the record")
+	assert.NotContains(t, h.objects(), "a", "the connector's objects go with it")
+	_, _, registered := h.held.Registration()
+	assert.False(t, registered, "the connector forgets the record")
+}
+
 func TestStep_CarriesDeclarationsIntoTheDaemon(t *testing.T) {
 	h := newHarness(t)
 	s := h.service()

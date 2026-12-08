@@ -80,9 +80,12 @@ func (c *Client) Registration(ctx context.Context, id string) (Registration, err
 }
 
 // HasBinding says whether the daemon holds the controller binding
-// name (BIND-1). A connector keeps one once it is registered, and the
-// daemon keeps it across a restart (DMN-4), where a registration is
-// dropped (REG-6), so it answers whether this PC is connected.
+// name (BIND-1), whether the connector wrote it or the daemon's
+// configuration defines it (BIND-3): either way the place is bound to
+// a controller, so the app offers no Connect. A connector keeps one
+// once it is registered, and the daemon keeps it across a restart
+// (DMN-4), where a registration is dropped (REG-6), so it answers
+// whether this PC is connected.
 func (c *Client) HasBinding(ctx context.Context, name string) (bool, error) {
 	if err := c.Check(ctx); err != nil {
 		return false, err

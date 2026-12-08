@@ -146,6 +146,21 @@ func (c *Client) PutBinding(ctx context.Context, name string,
 	return nil
 }
 
+// DeleteBinding removes the controller binding of that name (BIND-4). A
+// binding the daemon does not hold is removed already, so 404 is no
+// error.
+func (c *Client) DeleteBinding(ctx context.Context, name string) error {
+	status, _, err := c.send(ctx, http.MethodDelete,
+		"/bindings/"+url.PathEscape(name), nil, nil)
+	switch {
+	case err != nil:
+		return err
+	case status == http.StatusNoContent || status == http.StatusNotFound:
+		return nil
+	}
+	return answered(status)
+}
+
 func (c *Client) place(ctx context.Context) (v1alpha1.Place, error) {
 	var place v1alpha1.Place
 	found, err := c.get(ctx, "/place", &place)

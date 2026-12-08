@@ -83,12 +83,36 @@ func (t *tokens) invalidate(token string) {
 	}
 }
 
+// Token answers the access token to present now. A garam that refuses
+// the record's key (invalid_client) clears the record held, so the
+// connector stops acting as one garam no longer knows.
 func (s *service) Token(ctx context.Context) (string, error) {
 	_, held := s.current()
 	if held == nil {
 		return "", ErrNotRegistered
 	}
-	return held.get(ctx)
+	token, err := held.get(ctx)
+	if errors.Is(err, ErrInvalidClient) {
+		s.forget(ctx)
+	}
+	return token, err
+}
+
+// forget clears the record garam no longer holds, so the connector
+// stops acting as one garam does not know. The daemon's binding is the
+// declaration service's to drop.
+func (s *service) forget(ctx context.Context) {
+	s.writing.Lock()
+	defer s.writing.Unlock()
+	state, _ := s.current()
+	if state.Binding == nil {
+		return
+	}
+	state.Binding = nil
+	if err := s.save(ctx, state); err != nil {
+		s.cfg.Log.Error("garam refused the record, but its loss was not "+
+			"stored", "error", err)
+	}
 }
 
 func (s *service) Invalidate(token string) {

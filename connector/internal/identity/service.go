@@ -44,7 +44,8 @@ type Service interface {
 	// Registration answers the record bound, false where none is, and
 	// a count that changes with each Register that succeeds.
 	Registration() (Record, uint64, bool)
-	// Token answers the access token to present now.
+	// Token answers the access token to present now. A garam that
+	// refuses the record's key clears the registration held.
 	Token(ctx context.Context) (string, error)
 	// Invalidate drops token where it is the one held, so the next
 	// Token exchanges again (AUTH-3).

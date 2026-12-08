@@ -175,7 +175,9 @@ instance, first met here.
   held back as orphaned, not deleted, until garam sends its tombstone.
   Once it is registered it keeps the daemon's `garam` controller
   binding, before it writes any object and whether or not a Bot is
-  declared, without which the daemon admits none of them.
+  declared, without which the daemon admits none of them; a record
+  garam no longer holds takes the binding and the objects the connector
+  wrote with it, so the desktop app offers Connect again.
 - **A new registration as the same record reads the full set again. As
   another record, the connector forgets the old one's declarations and
   leaves its objects in the daemon**, logging one warning for each

@@ -213,16 +213,32 @@ func bind(t *testing.T) {
 	body, err := json.Marshal(map[string]string{"name": "garam",
 		"botTokenUrl": "https://127.0.0.1:8445/token", "trust": "pem"})
 	require.NoError(t, err)
+	request, err := http.NewRequest(http.MethodPut,
+		"http://daemon"+v1alpha1.Prefix+"/bindings/garam", bytes.NewReader(body))
+	require.NoError(t, err)
+	request.Header.Set("Content-Type", "application/json")
+	call(t, request)
+}
+
+// unbind removes the daemon's `garam` binding, as the connector does
+// once garam no longer holds its record.
+func unbind(t *testing.T) {
+	t.Helper()
+	request, err := http.NewRequest(http.MethodDelete,
+		"http://daemon"+v1alpha1.Prefix+"/bindings/garam", nil)
+	require.NoError(t, err)
+	call(t, request)
+}
+
+// call makes request of the daemon's socket and checks it answered.
+func call(t *testing.T, request *http.Request) {
+	t.Helper()
 	socket := os.Getenv(v1alpha1.SocketEnv)
 	client := &http.Client{Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
 		},
 	}}
-	request, err := http.NewRequest(http.MethodPut,
-		"http://daemon"+v1alpha1.Prefix+"/bindings/garam", bytes.NewReader(body))
-	require.NoError(t, err)
-	request.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(request)
 	require.NoError(t, err)
 	_ = resp.Body.Close()
@@ -335,6 +351,11 @@ func TestConnectedFollowsTheDaemonsGaramBindingAcrossARestart(t *testing.T) {
 	// bindings (DMN-4), so the PC is still connected.
 	server.Restart()
 	assert.True(t, connected())
+
+	// The connector drops the binding once garam no longer holds its
+	// record, so the app offers Connect again.
+	unbind(t)
+	assert.False(t, connected(), "a binding the daemon no longer holds")
 }
 
 func TestOrgs(t *testing.T) {

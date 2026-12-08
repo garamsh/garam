@@ -18,8 +18,13 @@ import (
 	"github.com/moby/patternmatcher/ignorefile"
 )
 
-// ignoreFile is the ignore file both images' builds read, at the root of their shared context.
+// ignoreFile is the ignore file the images' builds read, at the root of their context. The context is
+// bot/, the parent of this module, because the module requires its parent and bot/api by replace
+// directives that point out of it.
 const ignoreFile = ".dockerignore"
+
+// contextPrefix is this module's path under the build context's root.
+const contextPrefix = "operator/"
 
 // pkg is what `go list -json` reports of a package that this check reads.
 type pkg struct {
@@ -35,13 +40,13 @@ type embedded struct {
 }
 
 func main() {
-	os.Exit(run(".", os.Stdout, os.Stderr))
+	os.Exit(run(".", filepath.Join("..", ignoreFile), contextPrefix, os.Stdout, os.Stderr))
 }
 
 // run checks every file the packages under root embed against root's ignore file, and answers the
 // exit code: 0 when each is in the build context, or none is embedded, and 1 otherwise.
-func run(root string, out, errOut io.Writer) int {
-	files, packages, err := embeddedFiles(root)
+func run(root, ignorePath, prefix string, out, errOut io.Writer) int {
+	files, packages, err := embeddedFiles(root, prefix)
 	if err != nil {
 		_, _ = fmt.Fprintf(errOut, "build context: %v\n", err)
 		return 1
@@ -50,7 +55,7 @@ func run(root string, out, errOut io.Writer) int {
 		_, _ = fmt.Fprintln(out, "build context: no package embeds a file, so the build context can leave none out")
 		return 0
 	}
-	raw, err := os.ReadFile(filepath.Join(root, ignoreFile))
+	raw, err := os.ReadFile(ignorePath)
 	if err != nil {
 		_, _ = fmt.Fprintf(errOut, "build context: %v\n", err)
 		return 1
@@ -80,7 +85,7 @@ func run(root string, out, errOut io.Writer) int {
 
 // embeddedFiles is every file a package under root embeds, not counting test files, which never
 // enter an image, and how many packages embed one.
-func embeddedFiles(root string) ([]embedded, int, error) {
+func embeddedFiles(root, prefix string) ([]embedded, int, error) {
 	cmd := exec.Command("go", "list", "-json", "./...")
 	cmd.Dir = root
 	var stderr bytes.Buffer
@@ -111,7 +116,7 @@ func embeddedFiles(root string) ([]embedded, int, error) {
 			if err != nil {
 				return nil, 0, err
 			}
-			files = append(files, embedded{path: filepath.ToSlash(rel), by: p.ImportPath})
+			files = append(files, embedded{path: prefix + filepath.ToSlash(rel), by: p.ImportPath})
 		}
 	}
 	return files, packages, nil

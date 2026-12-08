@@ -39,7 +39,7 @@ func TestRun_PassesAModuleThatEmbedsNothing(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, ignoreFile), []byte("**\n!**/*.go\n"), 0o600))
 
 	var out, errOut bytes.Buffer
-	assert.Equal(t, 0, run(root, &out, &errOut), errOut.String())
+	assert.Equal(t, 0, run(root, filepath.Join(root, ignoreFile), "", &out, &errOut), errOut.String())
 	assert.Contains(t, out.String(), "no package embeds a file")
 	assert.Empty(t, errOut.String())
 }

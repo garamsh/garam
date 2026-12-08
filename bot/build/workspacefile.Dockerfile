@@ -10,6 +10,7 @@ WORKDIR /src
 
 # Layer caching: resolve dependencies before copying source.
 COPY go.mod go.sum ./
+COPY api/go.mod api/go.sum ./api/
 RUN go mod download
 
 COPY . .

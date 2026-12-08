@@ -125,7 +125,7 @@ func (v *View) reset(state v1alpha1.State) {
 	for _, entry := range state.Objects {
 		var read unstructured.Unstructured
 		if json.Unmarshal(entry.Object, &read.Object) == nil {
-			objects[read.GetKind()+"/"+read.GetName()] = entry
+			objects[read.GetKind()+"/"+read.GetName()] = normaliseEntry(entry)
 		}
 	}
 	v.mu.Lock()
@@ -150,7 +150,7 @@ func (v *View) apply(changes []v1alpha1.Change) {
 			case change.Deleted:
 				delete(v.objects, change.Key)
 			case json.Unmarshal(change.Value, &entry) == nil:
-				v.objects[change.Key] = entry
+				v.objects[change.Key] = normaliseEntry(entry)
 			}
 		}
 	}
@@ -169,4 +169,15 @@ func normalise(place v1alpha1.Place) v1alpha1.Place {
 		place.Host.State = unknown
 	}
 	return place
+}
+
+// normaliseEntry reads an open enumeration's unknown value as unknown
+// (VER-5).
+func normaliseEntry(entry v1alpha1.Entry) v1alpha1.Entry {
+	switch entry.AuthKind {
+	case "", v1alpha1.AuthKindSubscription, v1alpha1.AuthKindAPIKey:
+	default:
+		entry.AuthKind = unknown
+	}
+	return entry
 }

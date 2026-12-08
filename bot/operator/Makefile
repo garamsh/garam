@@ -459,28 +459,28 @@ run: manifests generate fmt vet ## Run a controller from your host.
 # image's revision label.
 .PHONY: docker-build
 docker-build: ## Build docker image with the manager.
-	$(CONTAINER_TOOL) build --build-arg REVISION=$$(git rev-parse HEAD) -t ${IMG} .
+	$(CONTAINER_TOOL) build --build-arg REVISION=$$(git rev-parse HEAD) -f Dockerfile -t ${IMG} ..
 
 # The connector's image, from build/connector.Dockerfile, built as the manager's is.
 CONNECTOR_IMG ?= connector:latest
 
 .PHONY: docker-build-connector
 docker-build-connector: ## Build docker image with the connector.
-	$(CONTAINER_TOOL) build --build-arg REVISION=$$(git rev-parse HEAD) -f build/connector.Dockerfile -t ${CONNECTOR_IMG} .
+	$(CONTAINER_TOOL) build --build-arg REVISION=$$(git rev-parse HEAD) -f build/connector.Dockerfile -t ${CONNECTOR_IMG} ..
 
 # The model gateway's image, from build/model-gateway.Dockerfile, built as the connector's is.
 MODEL_GATEWAY_IMG ?= model-gateway:latest
 
 .PHONY: docker-build-model-gateway
 docker-build-model-gateway: ## Build docker image with the model gateway.
-	$(CONTAINER_TOOL) build --build-arg REVISION=$$(git rev-parse HEAD) -f build/model-gateway.Dockerfile -t ${MODEL_GATEWAY_IMG} .
+	$(CONTAINER_TOOL) build --build-arg REVISION=$$(git rev-parse HEAD) -f build/model-gateway.Dockerfile -t ${MODEL_GATEWAY_IMG} ..
 
 # The tool proxy's image, from build/tool-proxy.Dockerfile, built as the model gateway's is.
 TOOL_PROXY_IMG ?= tool-proxy:latest
 
 .PHONY: docker-build-tool-proxy
 docker-build-tool-proxy: ## Build docker image with the tool proxy.
-	$(CONTAINER_TOOL) build --build-arg REVISION=$$(git rev-parse HEAD) -f build/tool-proxy.Dockerfile -t ${TOOL_PROXY_IMG} .
+	$(CONTAINER_TOOL) build --build-arg REVISION=$$(git rev-parse HEAD) -f build/tool-proxy.Dockerfile -t ${TOOL_PROXY_IMG} ..
 
 # The four images this project publishes, built for publishing and pushed by nothing
 # here (delivery.md, ADR 0051): the manager's from Dockerfile, the connector's from
@@ -503,10 +503,10 @@ IMAGE_PLATFORM = linux/amd64
 .PHONY: build-images
 build-images: ## Build the manager's, the connector's, the model gateway's and the tool proxy's images to publish, one linux/amd64 manifest each, and push nothing.
 	@test -n "$(REVISION)" || { echo "build-images: REVISION is empty; pass one: make build-images REVISION=<commit>"; exit 1; }
-	BUILDX_NO_DEFAULT_ATTESTATIONS=1 $(CONTAINER_TOOL) build --platform=$(IMAGE_PLATFORM) --build-arg REVISION="$(REVISION)" -t garam-bot/operator-manager:$(REVISION) .
-	BUILDX_NO_DEFAULT_ATTESTATIONS=1 $(CONTAINER_TOOL) build --platform=$(IMAGE_PLATFORM) --build-arg REVISION="$(REVISION)" -f build/connector.Dockerfile -t garam-bot/operator-connector:$(REVISION) .
-	BUILDX_NO_DEFAULT_ATTESTATIONS=1 $(CONTAINER_TOOL) build --platform=$(IMAGE_PLATFORM) --build-arg REVISION="$(REVISION)" -f build/model-gateway.Dockerfile -t garam-bot/operator-model-gateway:$(REVISION) .
-	BUILDX_NO_DEFAULT_ATTESTATIONS=1 $(CONTAINER_TOOL) build --platform=$(IMAGE_PLATFORM) --build-arg REVISION="$(REVISION)" -f build/tool-proxy.Dockerfile -t garam-bot/operator-tool-proxy:$(REVISION) .
+	BUILDX_NO_DEFAULT_ATTESTATIONS=1 $(CONTAINER_TOOL) build --platform=$(IMAGE_PLATFORM) --build-arg REVISION="$(REVISION)" -f Dockerfile -t garam-bot/operator-manager:$(REVISION) ..
+	BUILDX_NO_DEFAULT_ATTESTATIONS=1 $(CONTAINER_TOOL) build --platform=$(IMAGE_PLATFORM) --build-arg REVISION="$(REVISION)" -f build/connector.Dockerfile -t garam-bot/operator-connector:$(REVISION) ..
+	BUILDX_NO_DEFAULT_ATTESTATIONS=1 $(CONTAINER_TOOL) build --platform=$(IMAGE_PLATFORM) --build-arg REVISION="$(REVISION)" -f build/model-gateway.Dockerfile -t garam-bot/operator-model-gateway:$(REVISION) ..
+	BUILDX_NO_DEFAULT_ATTESTATIONS=1 $(CONTAINER_TOOL) build --platform=$(IMAGE_PLATFORM) --build-arg REVISION="$(REVISION)" -f build/tool-proxy.Dockerfile -t garam-bot/operator-tool-proxy:$(REVISION) ..
 
 # Refuses IMAGE_REF where ADR 0078's tag rule forbids its push: under
 # garam-bot/operator-<image>, a release version tag (0.1.0-dev.N, 0.1.0-rc.N or 0.1.0, ADR 0081)
@@ -547,7 +547,7 @@ docker-buildx: ## Build and push docker image for the manager for cross-platform
 	$(CONTAINER_TOOL) buildx use garam-bot-operator-builder
 	# copy existing Dockerfile and insert --platform=${BUILDPLATFORM} into Dockerfile.cross, and preserve the original Dockerfile
 	sed -e '1 s/\(^FROM\)/FROM --platform=\$$\{BUILDPLATFORM\}/; t' -e ' 1,// s//FROM --platform=\$$\{BUILDPLATFORM\}/' Dockerfile > Dockerfile.cross
-	$(CONTAINER_TOOL) buildx build --push --platform=$(PLATFORMS) --build-arg REVISION=$$(git rev-parse HEAD) --tag ${IMG} -f Dockerfile.cross . || { rm Dockerfile.cross; exit 1; }
+	$(CONTAINER_TOOL) buildx build --push --platform=$(PLATFORMS) --build-arg REVISION=$$(git rev-parse HEAD) --tag ${IMG} -f Dockerfile.cross .. || { rm Dockerfile.cross; exit 1; }
 	- $(CONTAINER_TOOL) buildx rm garam-bot-operator-builder
 	rm Dockerfile.cross
 

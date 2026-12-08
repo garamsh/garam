@@ -11,14 +11,15 @@ ARG TARGETARCH
 ARG GOTAGS=
 
 WORKDIR /workspace
-COPY go.mod go.mod
-COPY go.sum go.sum
-RUN go mod download
+COPY go.mod go.sum ./
+COPY api/go.mod api/go.sum ./api/
+COPY operator/go.mod operator/go.sum ./operator/
+RUN go -C operator mod download
 
-# .dockerignore at the repository root filters the source.
+# bot/.dockerignore filters the source: the context is bot/, which the module requires by replace.
 COPY . .
 
-RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} go build -a -tags "${GOTAGS}" -o connector ./cmd/connector
+RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} go -C operator build -a -tags "${GOTAGS}" -o /workspace/connector ./cmd/connector
 
 FROM gcr.io/distroless/static:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 # The Makefile's docker target passes the commit checked out; nothing checks it against the tree.

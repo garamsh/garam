@@ -18,7 +18,7 @@ func TestRun_PrintsTheVersionOfAReleaseTag(t *testing.T) {
 	for tag, version := range map[string]string{
 		"bot/operator/v0.1.0-dev.5": "0.1.0-dev.5",
 		"bot/operator/v0.1.0-rc.2":  "0.1.0-rc.2",
-		launch:                  "0.1.0",
+		launch:                      "0.1.0",
 	} {
 		var out, errOut bytes.Buffer
 		assert.Equal(t, 0, run([]string{tag}, &out, &errOut), tag)
@@ -29,7 +29,8 @@ func TestRun_PrintsTheVersionOfAReleaseTag(t *testing.T) {
 
 func TestRun_RefusesWhatTheSchemeDoesNotName(t *testing.T) {
 	for _, tag := range []string{
-		"bot/operator/v0.2.0", "bot/operator/v1.0.0", "bot/operator/v0.1.0-dev.0", "bot/operator/v0.1.0-dev.01", "bot/operator/v0.1.0-rc",
+		"bot/operator/v0.2.0", "bot/operator/v1.0.0", "bot/operator/v0.1.0-dev.0", "bot/operator/v0.1.0-dev.01",
+		"bot/operator/v0.1.0-rc",
 		"bot/operator/v0.1.0-beta.1", "bot/operator/v0.1.0-dev.1-x", "v0.1.0-dev.1", "0.1.0-dev.1", "main", "",
 	} {
 		var out, errOut bytes.Buffer

@@ -115,7 +115,7 @@ func knowsEveryEnum(bot v1alpha1.Bot) bool {
 		if a.Ref != nil && !slices.Contains([]v1alpha1.Access{"", v1alpha1.AccessExclusive, v1alpha1.AccessSharedRead}, a.Ref.Access) {
 			return false
 		}
-		if a.Template != nil && !slices.Contains([]v1alpha1.Lifetime{v1alpha1.LifetimeSession, v1alpha1.LifetimeBot}, a.Template.Lifetime) {
+		if a.Template != nil && !slices.Contains([]v1alpha1.Lifetime{v1alpha1.LifetimeSession, v1alpha1.LifetimeBot, v1alpha1.LifetimeTask}, a.Template.Lifetime) {
 			return false
 		}
 	}

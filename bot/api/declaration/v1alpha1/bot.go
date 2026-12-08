@@ -14,7 +14,7 @@ import (
 // +kubebuilder:printcolumn:name="Placement",type=string,JSONPath=`.spec.placement`
 // +kubebuilder:printcolumn:name="Running",type=string,JSONPath=`.status.conditions[?(@.type=="Running")].status`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
-// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.6.0"
+// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.7.0"
 type Bot struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
@@ -126,7 +126,7 @@ const (
 )
 
 // Lifetime is how long a workspace made from a template lives.
-// +kubebuilder:validation:Enum=Session;Bot
+// +kubebuilder:validation:Enum=Session;Bot;Task
 type Lifetime string
 
 const (
@@ -134,6 +134,9 @@ const (
 	LifetimeSession Lifetime = "Session"
 	// LifetimeBot keeps one workspace for as long as the Bot exists.
 	LifetimeBot Lifetime = "Bot"
+	// LifetimeTask makes a new workspace, with a new data volume, for each task and deletes it
+	// once the task ends. Added in release 0.7.0.
+	LifetimeTask Lifetime = "Task"
 )
 
 // Placement is where the bot's process runs.

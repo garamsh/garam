@@ -285,7 +285,7 @@ func ignoresAnUnknownLifetime(t *testing.T, r Readers) {
 	if got := attached(r, template("Forever")); len(got["mira"]) > 0 {
 		t.Fatalf("VER-2: a template of a lifetime the reader does not know is attached: %v", got)
 	}
-	for _, known := range []v1alpha1.Lifetime{v1alpha1.LifetimeSession, v1alpha1.LifetimeBot} {
+	for _, known := range []v1alpha1.Lifetime{v1alpha1.LifetimeSession, v1alpha1.LifetimeBot, v1alpha1.LifetimeTask} {
 		if got := attached(r, template(known)); !has(got, "mira", "scratch") {
 			t.Fatalf("VER-2: a template of lifetime %s is not attached: %v", known, got)
 		}

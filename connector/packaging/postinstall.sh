@@ -1,15 +1,10 @@
 #!/bin/sh
 set -eu
 
-# garam-bot-users is the daemon's package's group too; whichever is
-# installed first makes it.
-for group in garam-connector garam-bot-users; do
-	getent group "$group" >/dev/null || groupadd --system "$group"
-done
-getent passwd garam-connector >/dev/null ||
-	useradd --system --gid garam-connector --home-dir /var/lib/garam-connector --no-create-home \
-		--shell /usr/sbin/nologin garam-connector
-usermod --append --groups garam-bot-users garam-connector
+# The account and its groups are systemd-sysusers'; garam-bot-users is
+# the daemon's package's group too, and whichever is installed first
+# makes it.
+systemd-sysusers /usr/lib/sysusers.d/garam-connector.conf
 
 if [ -d /run/systemd/system ]; then
 	systemctl daemon-reload

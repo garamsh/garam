@@ -8,11 +8,15 @@ uploads or publishes them.
 
 ## Build
 
-- `make -C connector package` writes a `.deb` and an `.rpm` to
-  `connector/packaging/out/`, for the architecture Go builds for.
-- `make -C connector test-packages` builds them and installs each in a
-  Debian and a Fedora container booted with systemd. It needs Docker,
-  runs privileged containers and installs no daemon.
+- `make -C connector package` writes a `.deb`, an `.rpm` and an Arch
+  package to `connector/packaging/out/`, for the architecture Go builds
+  for.
+- `make -C connector test-packages` builds them and installs the `.deb`
+  and the `.rpm` in a Debian and a Fedora container booted with systemd.
+  It needs Docker, runs privileged containers and installs no daemon.
+- `make -C connector test-package-arch` installs the Arch package in an
+  unprivileged container that runs no systemd and checks the files, the
+  account and the unit, without starting the service.
 
 ## Install
 
@@ -22,6 +26,7 @@ uploads or publishes them.
 2. Install this package:
    - Debian: `sudo apt install ./connector/packaging/out/*.deb`
    - Fedora: `sudo dnf install ./connector/packaging/out/*.rpm`
+   - Arch: `sudo pacman -U ./connector/packaging/out/*.pkg.tar.zst`
 
 It makes the account `garam-connector` and adds it to the daemon's
 socket group, `garam-bot-users`. The unit's settings are in
@@ -55,6 +60,7 @@ server root, not to a system root, and no package carries that root.
 - Debian: `sudo apt remove garam-connector`, or `apt purge` to drop
   `/etc/garam/connector.env` as well.
 - Fedora: `sudo dnf remove garam-connector`
+- Arch: `sudo pacman -R garam-connector`
 
 Removal stops and disables the service and keeps the account, its
 group memberships, `/etc/garam/server-root.crt` and the connector's key

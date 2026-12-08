@@ -1,4 +1,4 @@
-# The .deb and .rpm of garam's host connector, built by
+# The .deb, .rpm and Arch package of garam's host connector, built by
 # `make -C connector package`, which sets VERSION and ARCH and builds
 # the binary under packaging/out/. They are installed from the machine
 # that built them and uploaded nowhere (connector/README.md).
@@ -6,6 +6,11 @@ name: garam-connector
 arch: ${ARCH}
 platform: linux
 version: ${VERSION}
+# The version carries the commit count after `+`, which nfpm reads as
+# metadata under the default schema and the deb and rpm write back;
+# Arch has no metadata component and would drop it. Keeping the string
+# as given, every format names the same version.
+version_schema: none
 section: utils
 maintainer: garam
 vendor: garam
@@ -26,6 +31,10 @@ contents:
     type: config|noreplace
     file_info:
       mode: 0644
+  - src: packaging/sysusers/garam-connector.conf
+    dst: /usr/lib/sysusers.d/garam-connector.conf
+    file_info:
+      mode: 0644
 scripts:
   postinstall: packaging/postinstall.sh
   preremove: packaging/preremove.sh
@@ -36,14 +45,27 @@ overrides:
   deb:
     depends:
       - systemd
-      - passwd
       - ca-certificates
     recommends:
       - garam-bot-daemon
   rpm:
     depends:
       - systemd
-      - shadow-utils
       - ca-certificates
     recommends:
       - garam-bot-daemon
+  archlinux:
+    depends:
+      - systemd
+      - ca-certificates
+    recommends:
+      - garam-bot-daemon
+    # pacman's pre_remove receives no argument, where the base script
+    # reads dpkg's and rpm's, and an upgrade runs post_upgrade rather
+    # than post_install. The base post_install and post_remove are
+    # format-agnostic and serve Arch too.
+    scripts:
+      preremove: packaging/archlinux/preremove.sh
+    archlinux:
+      scripts:
+        postupgrade: packaging/archlinux/postupgrade.sh

@@ -1,0 +1,179 @@
+# The .deb, the .rpm and the Arch package of `garam`, built by
+# `make package` at the repository root (ADR-0217), which stages the
+# files the three parts install under packaging/out/ and builds
+# garam-bot's daemon from the module `GARAM_BOT_VERSION` pins. It
+# carries the desktop app, garam's host connector and garam-bot's
+# daemon together; the three separate packages stay for headless
+# installs, and the bundle replaces them. Nothing uploads what it
+# builds.
+name: garam
+arch: amd64
+platform: linux
+version: ${VERSION}
+# Arch builds pkgver as <version>-<pkgrel> and carries the prerelease
+# only when an epoch is set, so without one 0.1.0-rc.1 and 0.1.0 both
+# become 0.1.0-1 and pacman cannot order the release after its
+# candidates. Epoch 0 is the deb and rpm default, so their ordering is
+# unchanged (ADR-0216).
+epoch: 0
+section: utils
+maintainer: garam
+vendor: garam
+description: The garam desktop app with its host connector and the garam-bot daemon
+homepage: https://garam.sh
+license: LicenseRef-Proprietary
+contents:
+  # The desktop app.
+  - src: packaging/out/files/usr/bin/garam-desktop
+    dst: /usr/bin/garam-desktop
+    file_info:
+      mode: 0755
+  - src: garam-desktop/packaging/garam-desktop.desktop
+    dst: /usr/share/applications/garam-desktop.desktop
+    file_info:
+      mode: 0644
+  - src: packaging/out/files/usr/share/icons/hicolor/scalable/apps/garam-desktop.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/garam-desktop.svg
+    file_info:
+      mode: 0644
+  # garam's host connector.
+  - src: packaging/out/files/usr/bin/garam-connector
+    dst: /usr/bin/garam-connector
+    file_info:
+      mode: 0755
+  - src: connector/packaging/garam-connector.service
+    dst: /usr/lib/systemd/system/garam-connector.service
+    file_info:
+      mode: 0644
+  - src: connector/packaging/connector.env
+    dst: /etc/garam/connector.env
+    type: config|noreplace
+    file_info:
+      mode: 0644
+  - src: connector/packaging/sysusers/garam-connector.conf
+    dst: /usr/lib/sysusers.d/garam-connector.conf
+    file_info:
+      mode: 0644
+  # garam's server root, the connector's default CA for the default
+  # machine endpoint (garam#2235 decision 2, #2250).
+  - src: connector/packaging/server-root.crt
+    dst: /etc/garam/server-root.crt
+    file_info:
+      mode: 0644
+  # garam-bot's daemon, whose files `make package` takes from the pinned
+  # module's packaging/ (ADR-0217 decision 4).
+  - src: packaging/out/files/usr/bin/garam-bot
+    dst: /usr/bin/garam-bot
+    file_info:
+      mode: 0755
+  - src: packaging/out/garam-bot/daemon-start.sh
+    dst: /usr/lib/garam-bot/daemon-start
+    file_info:
+      mode: 0755
+  - src: packaging/out/garam-bot/garam-bot-daemon.service
+    dst: /usr/lib/systemd/system/garam-bot-daemon.service
+    file_info:
+      mode: 0644
+  - src: packaging/out/garam-bot/daemon.env
+    dst: /etc/garam-bot/daemon.env
+    type: config|noreplace
+    file_info:
+      mode: 0644
+  - src: packaging/out/garam-bot/workspaceclass.yaml
+    dst: /etc/garam-bot/declarations/workspaceclass-standard.yaml
+    type: config|noreplace
+    file_info:
+      mode: 0644
+  - src: packaging/out/garam-bot/sh.garam.bot.admit.policy
+    dst: /usr/share/polkit-1/actions/sh.garam.bot.admit.policy
+    file_info:
+      mode: 0644
+  - src: packaging/out/garam-bot/sysusers/garam-bot.conf
+    dst: /usr/lib/sysusers.d/garam-bot.conf
+    file_info:
+      mode: 0644
+  - src: packaging/out/garam-bot/tmpfiles/garam-bot.conf
+    dst: /usr/lib/tmpfiles.d/garam-bot.conf
+    file_info:
+      mode: 0644
+scripts:
+  postinstall: packaging/postinstall.sh
+  preremove: packaging/preremove.sh
+  postremove: packaging/postremove.sh
+# Depends: the union of the three packages': systemd and the account
+# tools for the daemon and the connector, and the libraries the app
+# links. Recommends: the engine a bot's workspace runs in and pkexec,
+# which only a desktop admits a person through. Replaces and Conflicts:
+# the three packages it carries, so installing the bundle removes any of
+# them already present — deb `Replaces`/`Conflicts`, rpm `Obsoletes` and
+# Arch `replaces` — and the bundle and one of them are alternatives and
+# not a layering (ADR-0217 decision 3).
+overrides:
+  deb:
+    depends:
+      - systemd
+      - passwd
+      - ca-certificates
+      - libgtk-4-1
+      - libwebkitgtk-6.0-4
+      - libsoup-3.0-0
+    recommends:
+      - docker.io | docker-ce
+      - pkexec
+    replaces:
+      - garam-desktop
+      - garam-connector
+      - garam-bot-daemon
+    conflicts:
+      - garam-desktop
+      - garam-connector
+      - garam-bot-daemon
+  rpm:
+    depends:
+      - systemd
+      - shadow-utils
+      - ca-certificates
+      - gtk4
+      - webkitgtk6.0
+      - libsoup3
+    recommends:
+      - (moby-engine or docker-ce)
+      - polkit
+    replaces:
+      - garam-desktop
+      - garam-connector
+      - garam-bot-daemon
+    conflicts:
+      - garam-desktop
+      - garam-connector
+      - garam-bot-daemon
+  archlinux:
+    depends:
+      - systemd
+      - shadow
+      - ca-certificates
+      - gtk4
+      - webkitgtk-6.0
+      - libsoup3
+    recommends:
+      - "docker: run a bot's workspace in a container"
+      - "polkit: let a desktop admit a person through pkexec"
+    replaces:
+      - garam-desktop
+      - garam-connector
+      - garam-bot-daemon
+    conflicts:
+      - garam-desktop
+      - garam-connector
+      - garam-bot-daemon
+    # pacman's pre_remove receives no argument, where the base script
+    # reads dpkg's and rpm's, and an upgrade runs post_upgrade rather
+    # than post_install. The base post_install and post_remove are
+    # format-agnostic and serve Arch too.
+    scripts:
+      postinstall: packaging/archlinux/postinstall.sh
+      preremove: packaging/archlinux/preremove.sh
+      postremove: packaging/archlinux/postremove.sh
+    archlinux:
+      scripts:
+        postupgrade: packaging/archlinux/postupgrade.sh

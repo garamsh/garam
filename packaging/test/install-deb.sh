@@ -1,0 +1,64 @@
+#!/bin/sh
+# Installs the bundle's .deb over the three stand-in packages it
+# replaces, and then fresh, in a container that runs no systemd, and
+# checks what it installs. `make test-packages` runs it; it changes the
+# machine it runs on. The container is unprivileged: a privileged
+# container, or systemd inside one, crashed this host (sauce,
+# 2026-12-08), and neither is needed to install with dpkg and apt and
+# read what they wrote.
+set -eu
+
+bundle=$1
+separate=/separate
+
+fail() {
+	echo "install test: $*" >&2
+	exit 1
+}
+
+mode() {
+	got=$(stat -c '%a %U:%G' "$1")
+	[ "$got" = "$2" ] || fail "$1 is [$got], want [$2]"
+}
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -q
+
+# The three separate packages, installed first.
+dpkg -i "$separate"/garam-desktop_*.deb "$separate"/garam-connector_*.deb \
+	"$separate"/garam-bot-daemon_*.deb
+for pkg in garam-desktop garam-connector garam-bot-daemon; do
+	dpkg -s "$pkg" >/dev/null 2>&1 || fail "$pkg did not install"
+done
+
+# The bundle replaces them (ADR-0217): Replaces and Conflicts on deb.
+apt-get install -y -q --no-install-recommends "$bundle"
+dpkg -s garam >/dev/null 2>&1 || fail "garam did not install"
+for pkg in garam-desktop garam-connector garam-bot-daemon; do
+	dpkg -s "$pkg" >/dev/null 2>&1 && fail "$pkg is still installed"
+done
+
+for file in \
+	/usr/bin/garam-desktop \
+	/usr/bin/garam-connector \
+	/usr/bin/garam-bot \
+	/usr/lib/systemd/system/garam-connector.service \
+	/usr/lib/systemd/system/garam-bot-daemon.service \
+	/etc/garam/connector.env \
+	/etc/garam/server-root.crt \
+	/etc/garam-bot/daemon.env
+do
+	[ -e "$file" ] || fail "$file is not installed"
+done
+mode /etc/garam/server-root.crt "644 root:root"
+grep -q 'BEGIN CERTIFICATE' /etc/garam/server-root.crt ||
+	fail "the server root is not a certificate"
+getent passwd garam-connector >/dev/null || fail "no account garam-connector"
+getent passwd garam-bot >/dev/null || fail "no account garam-bot"
+
+# The bundle also installs where none of them is present.
+dpkg -r garam
+apt-get install -y -q --no-install-recommends "$bundle"
+dpkg -s garam >/dev/null 2>&1 || fail "the fresh install did not take"
+
+echo "install test: $bundle passed"

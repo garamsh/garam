@@ -3,6 +3,12 @@
 How to build, install, start and remove the host connector's package,
 `garam-connector`, on a computer that runs `garam-bot daemon`.
 
+The one install for a PC that runs bots is the `garam` package, which
+carries this connector, the desktop app and the daemon together
+(`packaging/README.md`, ADR-0217); it needs none of the steps below.
+This file is the connector's own package, which a headless install
+uses.
+
 The packages are installed from the machine that built them. Nothing
 uploads or publishes them.
 

@@ -1,0 +1,21 @@
+# A stand-in for one of the three separate packages the bundle replaces
+# (ADR-0217): it ships one file the bundle also ships, so installing the
+# bundle over it exercises the bundle's `replaces` and `conflicts` on
+# deb and rpm. `make separate-packages` builds three of these; nothing
+# else uses them.
+name: ${NAME}
+arch: amd64
+platform: linux
+version: ${VERSION}
+section: utils
+maintainer: garam
+vendor: garam
+description: A stand-in for ${NAME}, which the garam bundle replaces
+homepage: https://garam.sh
+license: LicenseRef-Proprietary
+contents:
+  - src: packaging/out/separate/dummy
+    dst: ${BIN}
+    expand: true
+    file_info:
+      mode: 0755

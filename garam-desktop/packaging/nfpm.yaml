@@ -5,6 +5,11 @@ name: garam-desktop
 arch: amd64
 platform: linux
 version: ${VERSION}
+# Arch builds pkgver as <version>-<pkgrel> and carries the prerelease only
+# when an epoch is set, so without one 0.1.0-rc.1 and 0.1.0 both become
+# 0.1.0-1 and pacman cannot order the release after its candidates. Epoch 0
+# is the deb and rpm default, so their ordering is unchanged.
+epoch: 0
 section: utils
 maintainer: garam
 vendor: garam

@@ -173,8 +173,9 @@ instance, first met here.
   It keeps no cursor, so a restart reads the full set again and writes
   each declared Bot again, and an object that set no longer names is
   held back as orphaned, not deleted, until garam sends its tombstone.
-  Before it writes objects it keeps the daemon's `garam` controller
-  binding, without which the daemon admits none of them.
+  Once it is registered it keeps the daemon's `garam` controller
+  binding, before it writes any object and whether or not a Bot is
+  declared, without which the daemon admits none of them.
 - **A new registration as the same record reads the full set again. As
   another record, the connector forgets the old one's declarations and
   leaves its objects in the daemon**, logging one warning for each

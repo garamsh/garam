@@ -297,7 +297,11 @@ func (s *service) reconcile(ctx context.Context, v *view) error {
 	if !waiting {
 		clear(v.deleted)
 	}
-	if len(v.live) > 0 && s.cfg.Binder != nil {
+	// The binding is kept once the connector is registered, before
+	// any object is written and whether or not one is declared: the
+	// app reads it to know this PC is connected, and the daemon keeps
+	// it across a restart (DMN-4).
+	if s.cfg.Binder != nil {
 		if err := s.cfg.Binder.Ensure(ctx); err != nil {
 			return errorx.Wrap(err, "keep the garam binding")
 		}

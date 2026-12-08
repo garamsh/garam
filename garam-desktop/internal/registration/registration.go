@@ -77,10 +77,12 @@ func (c *Connector) Connect(ctx context.Context, org, name string) (Connection, 
 	return Connection{Place: created.Place, Registration: held}, nil
 }
 
-// Connected says whether the daemon knows this PC to be connected.
-// False also covers a PC connected before the daemon last started.
+// Connected says whether the daemon holds this PC's controller
+// binding. The daemon keeps a binding across a restart where a
+// registration is dropped (REG-6), so this answers after the app or the
+// daemon restarts.
 func (c *Connector) Connected(ctx context.Context) (bool, error) {
-	return c.place.Registered(ctx, controller)
+	return c.place.HasBinding(ctx, controller)
 }
 
 // Progress reads how far the registration id has come, as the daemon

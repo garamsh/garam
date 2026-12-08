@@ -24,6 +24,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/connector/internal/bottoken"
+	bottokendaemonapi "github.com/garamsh/garam/connector/internal/bottoken/daemonapi"
 	"github.com/garamsh/garam/connector/internal/declaration"
 	"github.com/garamsh/garam/connector/internal/handover/daemonapi"
 	"github.com/garamsh/garam/connector/internal/identity"
@@ -44,6 +46,8 @@ type harness struct {
 	url    string
 	root   []byte
 	log    *bytes.Buffer
+	// socket is the daemon's, for a client of its bindings.
+	socket string
 	// namespace is the daemon's.
 	namespace string
 
@@ -118,6 +122,7 @@ func (h *harness) startDaemon() {
 		served <- daemonreference.Serve(ctx, listener, server.Handler())
 	}()
 	h.t.Cleanup(func() { cancel(); <-served })
+	h.socket = socket
 	h.daemon = daemonapi.New(socket)
 	h.app = &http.Client{Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -230,6 +235,28 @@ func results(s declaration.Service) map[string]declaration.Result {
 		out[id] = outcome.Result
 	}
 	return out
+}
+
+// A registered connector keeps the daemon's `garam` binding even where
+// no Bot is declared, so the desktop app reads this PC as connected
+// (garam#2227).
+func TestStep_KeepsTheBindingWhereNoBotIsDeclared(t *testing.T) {
+	h := newHarness(t)
+	h.register("")
+	wait := time.Duration(0)
+	bindings := bottokendaemonapi.New(h.socket)
+	s := declaration.NewService(declaration.Config{
+		Feed: h.client, Identity: h.held, Place: h.daemon, Wait: &wait,
+		Binder: bottoken.NewBinder(bindings, h.url+"/token", string(h.root),
+			slog.New(slog.NewTextHandler(h.log, nil)))})
+
+	require.NoError(t, s.Step(context.Background()))
+
+	held, ok, err := bindings.Binding(context.Background(), bottoken.BindingName)
+	require.NoError(t, err)
+	require.True(t, ok, "the connector is registered, so the daemon holds its binding")
+	assert.Equal(t, h.url+"/token", held.BotTokenURL)
+	assert.Equal(t, string(h.root), held.Trust)
 }
 
 func TestStep_CarriesDeclarationsIntoTheDaemon(t *testing.T) {

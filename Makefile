@@ -22,7 +22,7 @@ VERBS := ci install format lint test build gen check-gen stack-up suites integra
 
 .PHONY: $(VERBS) affected e2e web-e2e cowork-web-e2e db-up db-down db-prune backend-up
 .PHONY: template-diff search image-build web-image-e2e site-image-e2e cowork-image-e2e cowork-web-image-e2e policy-image-e2e codehub-e2e test-image test-image-e2e test-image-push test-image-pin
-.PHONY: bundle-deps package test-package-arch
+.PHONY: bundle-deps package test-package-arch separate-packages test-packages
 
 $(VERBS):
 	@test -n '$(call modules-with,$@)' || { echo '$@: no module defines it — tooling/ci/modules or a module Makefile is misread'; exit 1; }
@@ -151,15 +151,19 @@ test-image-pin:
 # The one install (ADR-0217): `make package` builds the `garam` package
 # carrying the desktop app, garam's host connector and garam-bot's
 # daemon together, into packaging/out/dist/. The three separate
-# packages stay for headless installs and conflict with it. It is no
-# part of `ci`: the bundle-package job of .github/workflows/ci.yml runs
-# it and test-package-arch in one invocation so the build runs once.
-# Nothing uploads what it builds.
+# packages stay for headless installs, and the bundle replaces them. It
+# is no part of `ci`: the bundle-package job of .github/workflows/ci.yml
+# runs it and test-package-arch in one invocation so the build runs
+# once. Nothing uploads what it builds.
 #
 # The daemon's files are a pinned module build: the module
 # GARAM_BOT_VERSION names is fetched, cmd/garam-bot is built from it,
 # and its packaging/ is staged beside the binary. A garam-bot release
 # artifact is the alternative, and garam-bot publishes none.
+#
+# No bot proposes a bump of GARAM_BOT_VERSION, nfpm or the Arch test
+# image and no scheduled review is named, so they are the PM's to move
+# (garam-desktop/Makefile).
 VERSION ?= 0.0.0-dev
 BUNDLE_OUT := packaging/out
 BUNDLE_DIST := $(BUNDLE_OUT)/dist
@@ -183,6 +187,7 @@ bundle-deps:
 	fi
 
 package: bundle-deps
+	chmod -R u+w $(BUNDLE_OUT) 2>/dev/null || true
 	rm -rf $(BUNDLE_OUT)
 	mkdir -p $(BUNDLE_DIST) $(BUNDLE_FILES)/usr/bin \
 		$(BUNDLE_FILES)/usr/share/applications \
@@ -196,7 +201,7 @@ package: bundle-deps
 	test -n "$$dir" || { echo 'package: github.com/garamsh/garam-bot@$(GARAM_BOT_VERSION) did not resolve'; exit 1; }; \
 	(cd "$$dir" && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/bin/garam-bot ./cmd/garam-bot); \
 	mkdir -p $(BUNDLE_DAEMON); \
-	cp -r "$$dir/packaging/." $(BUNDLE_DAEMON)/
+	cp -r "$$dir/packaging/." $(BUNDLE_DAEMON)/ && chmod -R u+w $(BUNDLE_DAEMON)
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager deb --target '$(BUNDLE_DIST)/garam_$(VERSION)_amd64.deb'
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager rpm --target '$(BUNDLE_DIST)/garam-$(VERSION).x86_64.rpm'
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager archlinux --target '$(BUNDLE_DIST)/garam-$(VERSION)-x86_64.pkg.tar.zst'
@@ -219,3 +224,46 @@ test-package-arch: package
 	docker run --rm \
 		-v '$(CURDIR)/$(BUNDLE_DIST):/packages:ro' -v '$(CURDIR)/packaging/test:/test:ro' \
 		$(ARCH_TEST_IMAGE) /test/install-arch.sh "/packages/$$package"
+
+# The three separate packages the bundle replaces, as stand-ins that
+# ship one file the bundle also ships: `make test-packages` installs
+# them and then the bundle, on Debian and Fedora, so the bundle's
+# Replaces and Obsoletes are checked where the defect was (ADR-0217).
+SEPARATE := garam-desktop:/usr/bin/garam-desktop garam-connector:/usr/bin/garam-connector garam-bot-daemon:/usr/bin/garam-bot
+SEPARATE_DIR := $(BUNDLE_OUT)/separate
+
+separate-packages: package
+	rm -rf $(SEPARATE_DIR)
+	mkdir -p $(SEPARATE_DIR)
+	: > $(SEPARATE_DIR)/dummy
+	@for pair in $(SEPARATE); do \
+		name=$${pair%%:*}; bin=$${pair#*:}; \
+		for format in deb rpm; do \
+			NAME=$$name BIN=$$bin VERSION='$(VERSION)' \
+				$(NFPM) package --config packaging/test/separate/nfpm.yaml --packager $$format --target $(SEPARATE_DIR)/ || exit $$?; \
+		done; \
+	done
+	@ls -l $(SEPARATE_DIR)
+
+# Installs the bundle's .deb on Debian and .rpm on Fedora, in
+# unprivileged containers that run no systemd, over the three stand-in
+# packages and then fresh, and checks the replacement and the files. A
+# privileged container, or systemd inside one, crashed this host (sauce,
+# 2026-12-08); neither is needed to install with dpkg/apt and rpm/dnf
+# and read what they wrote. It is not part of `make ci` either.
+DEBIAN_TEST_IMAGE := debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+FEDORA_TEST_IMAGE := fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e
+
+test-packages: separate-packages
+	@deb=$$(cd $(BUNDLE_DIST) && ls *.deb); \
+	docker run --rm \
+		-v '$(CURDIR)/$(BUNDLE_DIST):/packages:ro' \
+		-v '$(CURDIR)/$(SEPARATE_DIR):/separate:ro' \
+		-v '$(CURDIR)/packaging/test:/test:ro' \
+		$(DEBIAN_TEST_IMAGE) /test/install-deb.sh "/packages/$$deb"
+	@rpm=$$(cd $(BUNDLE_DIST) && ls *.rpm); \
+	docker run --rm \
+		-v '$(CURDIR)/$(BUNDLE_DIST):/packages:ro' \
+		-v '$(CURDIR)/$(SEPARATE_DIR):/separate:ro' \
+		-v '$(CURDIR)/packaging/test:/test:ro' \
+		$(FEDORA_TEST_IMAGE) /test/install-rpm.sh "/packages/$$rpm"

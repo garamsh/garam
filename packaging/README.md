@@ -5,7 +5,7 @@ the repository root builds a `.deb`, an `.rpm` and an Arch package
 named `garam` that carry the desktop app, garam's host connector and
 garam-bot's daemon together. The three separate packages
 (`garam-desktop`, `garam-connector`, `garam-bot-daemon`) stay for
-headless installs and conflict with it.
+headless installs, and the bundle replaces them.
 
 ## Build
 
@@ -16,8 +16,12 @@ headless installs and conflict with it.
 - `make test-package-arch` builds them and installs the Arch package in
   an unprivileged Arch container that runs no systemd, checking the
   files, the accounts, the units and the removal.
-- Neither is part of `make ci`: `.github/workflows/ci.yml`'s
-  `bundle-package` job runs both on a pull request that selects the app
+- `make test-packages` builds three stand-ins for the separate
+  packages, installs them and then the bundle in unprivileged Debian
+  and Fedora containers that run no systemd, and checks that the bundle
+  replaces them and writes its files.
+- None of these is part of `make ci`: `.github/workflows/ci.yml`'s
+  `bundle-package` job runs them on a pull request that selects the app
   or the connector. Nothing uploads what they build.
 
 ## Install
@@ -25,6 +29,10 @@ headless installs and conflict with it.
 - Debian: `sudo apt install ./packaging/out/dist/*.deb`
 - Fedora: `sudo dnf install ./packaging/out/dist/*.rpm`
 - Arch: `sudo pacman -U ./packaging/out/dist/*.pkg.tar.zst`
+
+It replaces any of the three separate packages already installed, and
+carries the connector's default server root (`connector/README.md`
+§Server root), so a first install needs no certificate step.
 
 It makes the accounts and groups the connector and the daemon need,
 adds `garam-bot` to `docker`, admits the connector's account to the
@@ -34,11 +42,6 @@ command.
 
 ## Still owed
 
-- **The default endpoint's server root is not shipped.** No root for
-  `machine.garam.sh` is in this repository, so the bundle cannot carry
-  one as `connector.env`'s default; set
-  `GARAM_CONNECTOR_SERVER_CA_FILE` as `connector/README.md` §Server
-  root says until it can.
 - **The workspace images are not shipped as archives.** garam-bot's
   `make local-images` builds them but saves no archive, so a Bot has no
   workspace until `daemon.env` names them

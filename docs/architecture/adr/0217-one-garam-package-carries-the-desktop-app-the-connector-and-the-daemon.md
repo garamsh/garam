@@ -3,9 +3,10 @@
 > Status: accepted
 > Date: 2026-12-08
 
-Supersedes [ADR-0212](./0212-the-desktop-packages-recommend-the-daemons-and-the-connectors-packages-and-do-not-depend-on-them.md)
-for the bundle package this ADR introduces, and nothing of it for the
-three separate packages, which stay governed by ADR-0212.
+Introduces the bundle beside the three packages
+[ADR-0212](./0212-the-desktop-packages-recommend-the-daemons-and-the-connectors-packages-and-do-not-depend-on-them.md)
+governs, superseding none of ADR-0212's decisions: the three packages
+stay and its `Recommends` continues to govern them.
 Decision 1 of garam#2235, part of the local-bot goal (#2207). The
 daemon's package is garam-bot's (its `packaging/nfpm.yaml`,
 `packaging/` including `sysusers/` and `tmpfiles/`, merged in
@@ -15,9 +16,9 @@ garamsh/garam-bot#1462).
 
 The local bot is installed from three packages: the desktop app's, the
 host connector's and the daemon's, built by three targets in two
-repositories. A person runs the package manager three times, copies a
-server root, edits `daemon.env`, joins a group and restarts services
-before the app opens. ADR-0212 made the app's package *recommend* the
+repositories. A person runs the package manager three times, edits
+`daemon.env`, joins a group and restarts services before the app opens.
+ADR-0212 made the app's package *recommend* the
 other two so that an app alone installs and a computer with no bot is
 not made to carry one. That serves a person who wants the app alone; it
 does not serve the first install, which wants the whole PC side at once.
@@ -51,12 +52,14 @@ module).
    govern them, including the desktop package's `Recommends` and
    `optdepends`.
 3. **The bundle carries, and does not recommend or depend on, the other
-   three.** It holds their files, so a package manager has nothing left
-   to install for them, and it conflicts with all three, so the bundle
-   and one of them are alternatives and not a layering. It depends on
-   the system libraries and packages the three need (GTK 4, WebKitGTK
-   6.0, libsoup 3, systemd, shadow and the rest) and recommends the
-   engine the daemon's workspace runs in, as the daemon's package does.
+   three.** It holds their files (the connector's server root among
+   them), so a package manager has nothing left to install for them. It
+   replaces and conflicts with all three, so installing the bundle
+   removes any of them already present and the bundle and one of them
+   are alternatives and not a layering. It depends on the system
+   libraries and packages the three need (GTK 4, WebKitGTK 6.0,
+   libsoup 3, systemd, shadow and the rest) and recommends the engine
+   the daemon's workspace runs in, as the daemon's package does.
 4. **The daemon's built files come from a pinned module build.** The
    bundle's target fetches `github.com/garamsh/garam-bot` at the version
    `GARAM_BOT_VERSION` pins, builds `cmd/garam-bot`, and takes the
@@ -90,9 +93,9 @@ module).
   (Go, Node, WebKitGTK), the connector's Go build and the daemon's Go
   module build. It is no part of `make ci`, as the three package
   targets are not.
-- The bundle conflicts with the three separate packages, so installing
-  it removes any of them already present, and a package manager refuses
-  the two together. They are alternatives, not a layering.
+- The bundle replaces and conflicts with the three separate packages,
+  so installing it removes any of them already present on every package
+  manager, and they are alternatives rather than a layering.
 - ADR-0212's reason for the `Recommends` — an app installed alone must
   not be refused for a missing daemon — still holds for
   `garam-desktop`, which is untouched. It is only the bundle that

@@ -172,13 +172,16 @@ jobs:
           VERSION: 0.0.0-pr.${{ github.event.pull_request.number }}
         run: make -C garam-desktop package test-package-arch VERSION="$VERSION"
 
-  # Builds the one-install `garam` package and installs its Arch
-  # package, as a check (ADR-0217). It carries the desktop app, the
-  # connector and garam-bot's daemon, so it runs when either module is
-  # affected, and builds garam-bot's daemon from the pinned module. It
-  # uploads nothing. The Arch package is installed in an unprivileged
-  # Arch container by test-package-arch, in the same invocation so the
-  # build runs once.
+  # Builds the one-install `garam` package and installs it, as a check
+  # (ADR-0217). It carries the desktop app, the connector and
+  # garam-bot's daemon, so it runs when either module is affected, and
+  # builds garam-bot's daemon from the pinned module. It uploads
+  # nothing. The Arch package is installed in an unprivileged Arch
+  # container by test-package-arch, and the .deb and .rpm in
+  # unprivileged Debian and Fedora containers by test-packages — over
+  # the three separate packages and then fresh — in the same invocation
+  # so the build runs once. No container is privileged and none runs
+  # systemd.
   bundle-package:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.ci), 'garam-desktop') || contains(fromJSON(needs.changes.outputs.ci), 'connector')
@@ -201,7 +204,7 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
       - env:
           VERSION: 0.0.0-pr.${{ github.event.pull_request.number }}
-        run: make package test-package-arch VERSION="$VERSION"
+        run: make package test-package-arch test-packages VERSION="$VERSION"
 
   # The one check branch protection needs (#1661). It fails when a job
   # above failed or was cancelled, and when one was skipped although

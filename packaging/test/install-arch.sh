@@ -36,6 +36,7 @@ for file in \
 	/usr/bin/garam-connector \
 	"$connector_unit" \
 	/etc/garam/connector.env \
+	/etc/garam/server-root.crt \
 	/usr/lib/sysusers.d/garam-connector.conf \
 	/usr/bin/garam-bot \
 	/usr/lib/garam-bot/daemon-start \
@@ -72,6 +73,9 @@ connector_uid=$(id -u garam-connector)
 mode /etc/garam/connector.env "644 root:root"
 grep -qx 'GARAM_CONNECTOR_SERVER_URL=https://machine.garam.sh:8443' /etc/garam/connector.env ||
 	fail "connector.env names another server"
+mode /etc/garam/server-root.crt "644 root:root"
+grep -q 'BEGIN CERTIFICATE' /etc/garam/server-root.crt ||
+	fail "the server root is not a certificate"
 
 systemd-analyze verify "$connector_unit" || fail "$connector_unit does not verify"
 systemd-analyze verify "$daemon_unit" || fail "$daemon_unit does not verify"

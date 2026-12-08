@@ -1,8 +1,6 @@
 # ADR 0212: The desktop packages recommend the daemon's and the connector's packages and do not depend on them
 
-> Status: accepted; superseded in part by
-> [ADR-0217](./0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md)
-> for the bundle package that ADR introduces; every other decision stands
+> Status: accepted
 > Date: 2026-12-06
 
 Supersedes one sentence of

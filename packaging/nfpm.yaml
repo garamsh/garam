@@ -4,7 +4,8 @@
 # garam-bot's daemon from the module `GARAM_BOT_VERSION` pins. It
 # carries the desktop app, garam's host connector and garam-bot's
 # daemon together; the three separate packages stay for headless
-# installs and conflict with it. Nothing uploads what it builds.
+# installs, and the bundle replaces them. Nothing uploads what it
+# builds.
 name: garam
 arch: amd64
 platform: linux
@@ -53,6 +54,12 @@ contents:
     dst: /usr/lib/sysusers.d/garam-connector.conf
     file_info:
       mode: 0644
+  # garam's server root, the connector's default CA for the default
+  # machine endpoint (garam#2235 decision 2, #2250).
+  - src: connector/packaging/server-root.crt
+    dst: /etc/garam/server-root.crt
+    file_info:
+      mode: 0644
   # garam-bot's daemon, whose files `make package` takes from the pinned
   # module's packaging/ (ADR-0217 decision 4).
   - src: packaging/out/files/usr/bin/garam-bot
@@ -96,9 +103,11 @@ scripts:
 # Depends: the union of the three packages': systemd and the account
 # tools for the daemon and the connector, and the libraries the app
 # links. Recommends: the engine a bot's workspace runs in and pkexec,
-# which only a desktop admits a person through. Conflicts: the three
-# packages it carries, so the bundle and one of them are alternatives
-# and not a layering (ADR-0217 decision 3).
+# which only a desktop admits a person through. Replaces and Conflicts:
+# the three packages it carries, so installing the bundle removes any of
+# them already present — deb `Replaces`/`Conflicts`, rpm `Obsoletes` and
+# Arch `replaces` — and the bundle and one of them are alternatives and
+# not a layering (ADR-0217 decision 3).
 overrides:
   deb:
     depends:
@@ -111,6 +120,10 @@ overrides:
     recommends:
       - docker.io | docker-ce
       - pkexec
+    replaces:
+      - garam-desktop
+      - garam-connector
+      - garam-bot-daemon
     conflicts:
       - garam-desktop
       - garam-connector
@@ -126,6 +139,10 @@ overrides:
     recommends:
       - (moby-engine or docker-ce)
       - polkit
+    replaces:
+      - garam-desktop
+      - garam-connector
+      - garam-bot-daemon
     conflicts:
       - garam-desktop
       - garam-connector
@@ -141,6 +158,10 @@ overrides:
     recommends:
       - "docker: run a bot's workspace in a container"
       - "polkit: let a desktop admit a person through pkexec"
+    replaces:
+      - garam-desktop
+      - garam-connector
+      - garam-bot-daemon
     conflicts:
       - garam-desktop
       - garam-connector

@@ -46,10 +46,14 @@ func (a asked) Allowed(ctx context.Context, _ platform.Caller, _ string, checks 
 	return out, nil
 }
 
-// readablePages finds every page.
-type readablePages struct{ page.Service }
+// readablePages finds every page and counts each read.
+type readablePages struct {
+	page.Service
+	reads atomic.Int64
+}
 
-func (readablePages) Get(_ context.Context, _ platform.Caller, _, id string) (page.Page, error) {
+func (r *readablePages) Get(_ context.Context, _ platform.Caller, _, id string) (page.Page, error) {
+	r.reads.Add(1)
 	return page.Page{ID: id}, nil
 }
 
@@ -76,7 +80,7 @@ func openSync(t *testing.T) asked {
 // openSyncOn opens a page's sync connection against p and answers it.
 func openSyncOn(t *testing.T, p platform.Platform) *websocket.Conn {
 	t.Helper()
-	s := api.NewServer(readablePages{}, idleRoom{}, nil, nil, nil, p, nil, 5*time.Millisecond)
+	s := api.NewServer(&readablePages{}, idleRoom{}, nil, nil, nil, p, nil, 5*time.Millisecond)
 	mux := http.NewServeMux()
 	mux.HandleFunc(api.SyncPath, s.SyncPage)
 	srv := httptest.NewServer(mux)
@@ -129,16 +133,31 @@ func TestSyncPage_StatesItsWriteQuestionAsAProbe(t *testing.T) {
 	assert.True(t, checks[0].Probe, "it decides whether the connection is writable")
 }
 
-func TestSyncPage_RecheckStatesNothingOfItsReadAndAProbeOfItsWrite(t *testing.T) {
-	a := openSync(t)
-	next(t, a) // the upgrade's own question
-	checks := next(t, a)
+// TestSyncPage_RecheckProbesItsWriteAndReadsThroughThePageService
+// shows the re-check reading the page through the page service, whose
+// reader list narrows the platform's answer, and asking the platform
+// one question: whether the connection is still writable.
+func TestSyncPage_RecheckProbesItsWriteAndReadsThroughThePageService(t *testing.T) {
+	platformAsked := make(asked, 16)
+	pages := &readablePages{}
+	s := api.NewServer(pages, idleRoom{}, nil, nil, nil, platformAsked, nil, 5*time.Millisecond)
+	mux := http.NewServeMux()
+	mux.HandleFunc(api.SyncPath, s.SyncPage)
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	t.Cleanup(cancel)
+	conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http")+"/orgs/acme/pages/p1/sync", nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = conn.Close(websocket.StatusNormalClosure, "") })
 
-	require.Len(t, checks, 2, "the re-check asks the read, then the write")
-	require.Equal(t, platform.ActionPageRead, checks[0].Action)
-	require.Equal(t, platform.ActionPageWrite, checks[1].Action)
-	assert.False(t, checks[0].Probe, "the read is a request the person made")
-	assert.True(t, checks[1].Probe, "the write decides whether the connection is writable")
+	next(t, platformAsked) // the upgrade's own question
+	checks := next(t, platformAsked)
+
+	require.Len(t, checks, 1, "the re-check asks the write alone; the read is the page service's")
+	require.Equal(t, platform.ActionPageWrite, checks[0].Action)
+	assert.True(t, checks[0].Probe, "the write decides whether the connection is writable")
+	assert.GreaterOrEqual(t, pages.reads.Load(), int64(2), "the upgrade and the re-check each read the page")
 }
 
 // signedOut is the platform for a session that ends: it refuses the

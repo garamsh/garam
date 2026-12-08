@@ -70,19 +70,21 @@ func refuses(err error) bool {
 	return false
 }
 
-// pageRecheck is one sync connection's re-check, in one request to the
-// policy service: reading the page, and writing it as the connection
-// does.
+// pageRecheck is one sync connection's re-check: reading the page,
+// whose reader list narrows the platform's answer, and writing it as
+// the connection does. The upgrade asks the same two, so a caller
+// taken off a `mine` document's owner-and-attendees list, or denied
+// writing, loses the connection the same way.
 func (s *Server) pageRecheck(c platform.Caller, org, id string, writable bool) func(context.Context) error {
-	checks := []platform.Check{platform.OnPage(platform.ActionPageRead, id), platform.OnPage(platform.ActionPageWrite, id).AsProbe()}
 	return func(ctx context.Context) error {
-		allowed, err := s.platform.Allowed(ctx, c, org, checks)
-		switch {
-		case err != nil:
+		if _, err := s.pages.Get(ctx, c, org, id); err != nil {
 			return err
-		case !allowed[0]:
-			return platform.ErrNotAllowed
-		case allowed[1] != writable:
+		}
+		allowed, err := s.platform.Allowed(ctx, c, org, []platform.Check{platform.OnPage(platform.ActionPageWrite, id).AsProbe()})
+		if err != nil {
+			return err
+		}
+		if allowed[0] != writable {
 			return errWritableChanged
 		}
 		return nil

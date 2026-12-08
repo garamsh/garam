@@ -41,15 +41,15 @@ func TestValidate(t *testing.T) {
 		{"reserved owner and project", grn.New(grn.RootOwner, "org", "acme"), false},
 		{"randomHex identifier", grn.New(grn.RootOwner, "org", "9f2c4b81d0e7a35c"), false},
 		{"oidc subject identifier", grn.New(grn.RootOwner, "user", "117421510527410544321"), false},
-		{"hyphenated slug", grn.New("acme", "agent", "bot-1"), false},
-		{"identifier at the length bound", grn.New("acme", "agent", strings.Repeat("a", 64)), false},
+		{"hyphenated slug", grn.New("acme", "bot", "bot-1"), false},
+		{"identifier at the length bound", grn.New("acme", "bot", strings.Repeat("a", 64)), false},
 
-		{"identifier past the length bound", grn.New("acme", "agent", strings.Repeat("a", 65)), true},
-		{"identifier holds a question mark", grn.New("acme", "agent", "bot?1"), true},
-		{"identifier holds a hash", grn.New("acme", "agent", "bot#1"), true},
-		{"identifier holds an asterisk", grn.New("acme", "agent", "bot*"), true},
-		{"organization holds a colon", grn.New("ac:me", "agent", "bot-1"), true},
-		{"organization is uppercase", grn.New("ACME", "agent", "bot-1"), true},
+		{"identifier past the length bound", grn.New("acme", "bot", strings.Repeat("a", 65)), true},
+		{"identifier holds a question mark", grn.New("acme", "bot", "bot?1"), true},
+		{"identifier holds a hash", grn.New("acme", "bot", "bot#1"), true},
+		{"identifier holds an asterisk", grn.New("acme", "bot", "bot*"), true},
+		{"organization holds a colon", grn.New("ac:me", "bot", "bot-1"), true},
+		{"organization is uppercase", grn.New("ACME", "bot", "bot-1"), true},
 		{"ancestors are whole pairs", grn.GRN{Organization: "acme", Ancestors: "project/frontend", Service: "cowork", ServiceType: "channel", Identifier: "general"}, false},
 		{"locator is carried", grn.GRN{Organization: "acme", Service: "cowork", ServiceType: "page", Identifier: "home", Locator: "refs/heads/main:cmd/main.go"}, false},
 
@@ -58,9 +58,9 @@ func TestValidate(t *testing.T) {
 		{"locator holds a hash", grn.GRN{Organization: "acme", Service: "cowork", ServiceType: "page", Identifier: "home", Locator: "a#b"}, true},
 		{"type has no owning service", grn.New("acme", "widget", "x"), true},
 		{"service type holds a slash", grn.New("acme", "agent/x", "bot-1"), true},
-		{"identifier holds a slash", grn.New("acme", "agent", "bot/1"), true},
-		{"identifier holds a control character", grn.New("acme", "agent", "bot\n1"), true},
-		{"identifier is not ascii", grn.New("acme", "agent", "bot-é"), true},
+		{"identifier holds a slash", grn.New("acme", "bot", "bot/1"), true},
+		{"identifier holds a control character", grn.New("acme", "bot", "bot\n1"), true},
+		{"identifier is not ascii", grn.New("acme", "bot", "bot-é"), true},
 		{"empty org", grn.New("", "user", "i"), true},
 		{"empty type", grn.New("o", "", "i"), true},
 		{"empty id", grn.New("o", "user", ""), true},
@@ -86,7 +86,7 @@ func TestValidate_KeepsAGRNWholeInAURI(t *testing.T) {
 	accepted := map[string]grn.GRN{
 		"randomHex identifier":   grn.New(grn.RootOwner, "org", "9f2c4b81d0e7a35c"),
 		"nested under a project": {Organization: "acme", Ancestors: "project/frontend", Service: "cowork", ServiceType: "channel", Identifier: "general"},
-		"hyphenated slug":        grn.New("acme", "agent", "bot-1"),
+		"hyphenated slug":        grn.New("acme", "bot", "bot-1"),
 	}
 	for name, g := range accepted {
 		t.Run("accepts a "+name, func(t *testing.T) {
@@ -98,9 +98,9 @@ func TestValidate_KeepsAGRNWholeInAURI(t *testing.T) {
 	}
 
 	rejected := map[string]grn.GRN{
-		"question mark": grn.New("acme", "agent", "bot?1"),
-		"hash":          grn.New("acme", "agent", "bot#1"),
-		"colon":         grn.New("ac:me", "agent", "bot-1"),
+		"question mark": grn.New("acme", "bot", "bot?1"),
+		"hash":          grn.New("acme", "bot", "bot#1"),
+		"colon":         grn.New("ac:me", "bot", "bot-1"),
 	}
 	for name, g := range rejected {
 		t.Run("rejects a "+name, func(t *testing.T) {
@@ -219,6 +219,8 @@ func TestParse_TellsAnUndeclaredNameFromOneThatIsNoGRN(t *testing.T) {
 		{"service no manifest declares", "grn:acme/nosuch/thing/x", true, true},
 		{"type its service does not declare", "grn:acme/iam/widget/x", true, true},
 		{"type another service declares", "grn:acme/cowork/user/alice", true, true},
+		{"type the bot rename retired", "grn:acme/iam/agent/bot-1", true, true},
+		{"the type it was renamed to", "grn:acme/iam/bot/bot-1", false, false},
 		{"no prefix", "arn:acme/iam/user/alice", false, true},
 		{"half a pair", "grn:acme/iam/user", false, true},
 		{"five-segment form", "grn:acme:default:user:alice", false, true},
@@ -245,7 +247,7 @@ func TestGRN_ParentIsTheNameWithItsLastPairRemoved(t *testing.T) {
 		{"one pair", "grn:acme/iam/user/alice", ""},
 		{"organization", "grn:root/iam/org/acme", ""},
 		{"project-scoped cowork name", "grn:acme/cowork/project/frontend/channel/general", "grn:acme/iam/project/frontend"},
-		{"iam name under a project", "grn:acme/iam/project/frontend/agent/bot", "grn:acme/iam/project/frontend"},
+		{"iam name under a project", "grn:acme/iam/project/frontend/bot/b1", "grn:acme/iam/project/frontend"},
 		{"nested two deep", "grn:acme/cowork/project/frontend/channel/general/task/t1", "grn:acme/cowork/project/frontend/channel/general"},
 		{"locator dropped", "grn:acme/cowork/project/frontend/page/home#section-2", "grn:acme/iam/project/frontend"},
 	}
@@ -264,7 +266,7 @@ func TestGRN_ParentIsTheNameWithItsLastPairRemoved(t *testing.T) {
 func TestGRN_EveryParentIsAGRN(t *testing.T) {
 	for _, input := range []string{
 		"grn:acme/cowork/project/frontend/channel/general",
-		"grn:acme/iam/project/frontend/agent/bot",
+		"grn:acme/iam/project/frontend/bot/b1",
 		"grn:acme/cowork/project/frontend/channel/general/task/t1",
 		"grn:acme/cowork/project/frontend/page/home#section-2",
 	} {
@@ -281,7 +283,7 @@ func TestGRN_EveryParentIsAGRN(t *testing.T) {
 // grn-model.md §Types by owning service.
 func TestService_AgreesWithTheCatalogue(t *testing.T) {
 	want := map[string]string{
-		"user": "iam", "agent": "iam", "org": "iam", "group": "iam",
+		"user": "iam", "bot": "iam", "org": "iam", "group": "iam",
 		"project": "iam", "operator": "iam", "supervisor": "iam",
 		"policy": "iam", "installation": "iam",
 		"page": "cowork", "channel": "cowork", "task": "cowork",
@@ -291,6 +293,7 @@ func TestService_AgreesWithTheCatalogue(t *testing.T) {
 		assert.Equal(t, service, grn.New("acme", typ, "x").Service, typ)
 	}
 	assert.Empty(t, grn.New("acme", "widget", "x").Service)
+	assert.Empty(t, grn.New("acme", "agent", "x").Service, "the type the bot rename retired")
 }
 
 // TestNewIn_ATypeBelongsToTheServiceThatDeclaresIt reads the service

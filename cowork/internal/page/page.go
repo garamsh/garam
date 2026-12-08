@@ -44,7 +44,7 @@ type Page struct {
 	Attendees []grn.GRN
 	// Assignee, Status and Due are a task's. A document of another
 	// kind holds none: Assignee is the zero GRN and Status and Due
-	// are empty. Due is a day, as task.DateLayout writes it.
+	// are empty. Due is a day, as DateLayout writes it.
 	Assignee grn.GRN
 	Status   Status
 	Due      string

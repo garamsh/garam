@@ -8,11 +8,11 @@ documents together in real time and call each other by mention
 **Built: pages and real-time editing (#1663), messaging between
 people (#1664), MCP and the client CLI (#1665), tasks (#1666), and
 artifacts and the blob store (#1667).** ADR-0215's model is decided
-and unbuilt: §Members and teams, §Documents, §Mentions, §Delivery to
-bots, §Bots on MCP, §Work record and §Migration describe it, and
-§Messaging and §Tasks describe what it replaces. The server and the
-web app each build as an image, and nothing publishes or deploys
-either.
+and built in part: §Documents says what is built, and §Members and
+teams, §Mentions, §Delivery to bots, §Bots on MCP, §Work record and
+§Migration describe what is not; §Messaging and §Tasks describe what
+it replaces. The server and the web app each
+build as an image, and nothing publishes or deploys either.
 
 ## Contents
 - What is built
@@ -246,7 +246,8 @@ does not yet hold is named at the end.
   restricts it. A caller the platform allows who is not on the list
   is refused as permission denied, and the document is left out of the
   tree it lists, with those beneath it. Get, update, delete, creating
-  beneath it and the sync socket's upgrade are all read that way.
+  beneath it and the sync socket's upgrade and re-check are all read
+  that way.
 - **A document beneath another takes its scope, team and list.** It
   is created with its parent's, and naming another is refused. Its
   scope and team are not changed on their own, and changing a top
@@ -264,9 +265,8 @@ does not yet hold is named at the end.
 - **Not yet built.** The team is a name cowork does not check against
   a team record (that record is #2238's members and teams), the list
   of a migrated private channel has nowhere to be kept before the
-  migration, and the channel messages that link a page, the artifacts
-  of a page and the sync socket's re-check ask the platform and not the
-  list.
+  migration, and the channel messages that link a page and the
+  artifacts of a page ask the platform and not the list.
 - Its posts, mentions, work records, search results, links and
   artifacts are read by the same rule.
 
@@ -495,8 +495,8 @@ Built; §Migration replaces it.
   | `list_pages` | the page tree the caller may read | `cowork:page.read` |
   | `search` | page titles and messages | `cowork:page.read`, `cowork:channel.read` |
   | `read_page` | a page as Markdown and as numbered blocks | `cowork:page.read` |
-  | `create_page` | a page, with its blocks | `cowork:page.write` |
-  | `update_page` | a new title, and edits to blocks by index | `cowork:page.write` |
+  | `create_page` | a page of a kind and scope, with its owner, attendees and blocks | `cowork:page.write` |
+  | `update_page` | a page's title and place, its owner, attendees and blocks, and a task's fields | `cowork:page.write` |
   | `list_channels` | the channels and direct messages the caller may read | `cowork:channel.read` |
   | `read_messages` | a channel's messages | `cowork:channel.read` |
   | `post_message` | a message or a reply | `cowork:channel.post` |

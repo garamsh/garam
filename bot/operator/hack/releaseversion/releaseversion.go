@@ -21,14 +21,14 @@ func Valid(version string) bool {
 
 // tagPrefix is what a release tag carries before its version: the operator's tag namespace in a
 // repository whose other components tag v<version> of their own.
-const tagPrefix = "operator/v"
+const tagPrefix = "bot/operator/v"
 
-// FromTag answers the version a git tag names, which is the tag without its leading operator/v, or an
+// FromTag answers the version a git tag names, which is the tag without its leading bot/operator/v, or an
 // error naming why the tag is not a release.
 func FromTag(tag string) (string, error) {
 	version, ok := strings.CutPrefix(tag, tagPrefix)
 	if !ok || !Valid(version) {
-		return "", fmt.Errorf("tag %q is not operator/v0.1.0-dev.N, operator/v0.1.0-rc.N or operator/v0.1.0, "+
+		return "", fmt.Errorf("tag %q is not bot/operator/v0.1.0-dev.N, bot/operator/v0.1.0-rc.N or bot/operator/v0.1.0, "+
 			"where N counts from 1 and has no leading zero (ADR 0081)", tag)
 	}
 	return version, nil

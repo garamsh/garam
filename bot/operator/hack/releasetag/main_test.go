@@ -12,12 +12,12 @@ import (
 )
 
 // launch is the tag of the launch release.
-const launch = "operator/v0.1.0"
+const launch = "bot/operator/v0.1.0"
 
 func TestRun_PrintsTheVersionOfAReleaseTag(t *testing.T) {
 	for tag, version := range map[string]string{
-		"operator/v0.1.0-dev.5": "0.1.0-dev.5",
-		"operator/v0.1.0-rc.2":  "0.1.0-rc.2",
+		"bot/operator/v0.1.0-dev.5": "0.1.0-dev.5",
+		"bot/operator/v0.1.0-rc.2":  "0.1.0-rc.2",
 		launch:                  "0.1.0",
 	} {
 		var out, errOut bytes.Buffer
@@ -29,8 +29,8 @@ func TestRun_PrintsTheVersionOfAReleaseTag(t *testing.T) {
 
 func TestRun_RefusesWhatTheSchemeDoesNotName(t *testing.T) {
 	for _, tag := range []string{
-		"operator/v0.2.0", "operator/v1.0.0", "operator/v0.1.0-dev.0", "operator/v0.1.0-dev.01", "operator/v0.1.0-rc",
-		"operator/v0.1.0-beta.1", "operator/v0.1.0-dev.1-x", "v0.1.0-dev.1", "0.1.0-dev.1", "main", "",
+		"bot/operator/v0.2.0", "bot/operator/v1.0.0", "bot/operator/v0.1.0-dev.0", "bot/operator/v0.1.0-dev.01", "bot/operator/v0.1.0-rc",
+		"bot/operator/v0.1.0-beta.1", "bot/operator/v0.1.0-dev.1-x", "v0.1.0-dev.1", "0.1.0-dev.1", "main", "",
 	} {
 		var out, errOut bytes.Buffer
 		assert.Equal(t, 1, run([]string{tag}, &out, &errOut), "%q", tag)
@@ -49,7 +49,7 @@ type step struct {
 }
 
 func TestReleaseWorkflow_ChecksTheTagThroughThisCommandBeforeAnyCredential(t *testing.T) {
-	raw, err := os.ReadFile("../../../.github/workflows/operator-release.yml")
+	raw, err := os.ReadFile("../../../../.github/workflows/operator-release.yml")
 	require.NoError(t, err)
 	var workflow struct {
 		Jobs map[string]struct {

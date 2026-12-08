@@ -583,33 +583,35 @@ proto:
 # one that moved. A stub named here is not committed; committing it clears this.
 	@test -z "$$(git status --porcelain -- '*.pb.go')" || { git status --porcelain -- '*.pb.go'; exit 1; }
 
-# `buf breaking` over the .proto files under api/, the published interfaces, against the newest released api/ tag, or
+# `buf breaking` over the .proto files under api/, the published interfaces, against the newest released bot/api tag, or
 # against PROTO_BASE where it is set. A shallow checkout holds no tag, so the
-# api/ tags are fetched then, and no tag at all fails. The base is unpacked
+# bot/api tags are fetched then, and until one exists there is nothing to
+# compare: bot/ joined garam with no released tag of its own, so this reports
+# that and leaves the check to the first tag (ADR-0218). The base is unpacked
 # rather than read through buf's git input, which a linked worktree's .git file
 # is not. Each side is built to an image in its own tree, since `--path` takes no
 # path of the other. A base that holds none leaves nothing to compare, and says so.
-# buf is pinned at the version ci.yml's buf-action installs.
+# buf is pinned at the version bot-ci.yml's buf-action installs.
 BUF = github.com/bufbuild/buf/cmd/buf@v1.72.0
 PROTO_BASE ?=
-newest_api_tag = git tag --list 'api/v*' --sort=-v:refname | head -n 1
+newest_api_tag = git tag --list 'bot/api/v*' --sort=-v:refname | head -n 1
 
 proto-breaking:
 	@base="$(PROTO_BASE)"; \
 	if [ -z "$$base" ]; then base=$$($(newest_api_tag)); fi; \
 	if [ -z "$$base" ]; then \
-		git fetch --quiet --depth=1 origin 'refs/tags/api/v*:refs/tags/api/v*' || exit $$?; \
+		git fetch --quiet --depth=1 origin 'refs/tags/bot/api/v*:refs/tags/bot/api/v*' || exit $$?; \
 		base=$$($(newest_api_tag)); \
 	fi; \
-	test -n "$$base" || { echo "$@: no api/v* tag to compare against"; exit 1; }; \
-	files=$$(git ls-tree -r --name-only "$$base" -- api) || exit $$?; \
+	if [ -z "$$base" ]; then echo "$@: no bot/api/v* tag to compare against yet; nothing is compared"; exit 0; fi; \
+	files=$$(git ls-tree -r --name-only "$$base" -- bot/api) || exit $$?; \
 	protos=$$(printf '%s\n' "$$files" | grep -c '\.proto$$'); \
-	if [ "$$protos" -eq 0 ]; then echo "$@: $$base holds no .proto file under api/; nothing is compared"; exit 0; fi; \
+	if [ "$$protos" -eq 0 ]; then echo "$@: $$base holds no .proto file under bot/api; nothing is compared"; exit 0; fi; \
 	dir=$$(mktemp -d) || exit $$?; trap 'rm -r -- "$${dir:?}"' EXIT; \
 	git archive -o "$$dir/base.tar" "$$base" && mkdir "$$dir/base" && tar -xf "$$dir/base.tar" -C "$$dir/base" || exit $$?; \
 	echo "$@: comparing against the $$protos .proto files under api/ at $$base"; \
 	go run $(BUF) build --path api -o "$$dir/head.binpb" && \
-	(cd "$$dir/base" && go run $(BUF) build --path api -o "$$dir/base.binpb") && \
+	(cd "$$dir/base/bot" && go run $(BUF) build --path api -o "$$dir/base.binpb") && \
 	go run $(BUF) breaking "$$dir/head.binpb" --against "$$dir/base.binpb"
 
 # Interface 3's suite over the wire against the provider at ENDPOINT

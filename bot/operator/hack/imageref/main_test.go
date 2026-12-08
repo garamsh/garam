@@ -14,14 +14,14 @@ const (
 	manager   = registry + "garam-bot/operator-manager"
 	connector = registry + "garam-bot/operator-connector"
 	// workflows is the prefix GITHUB_WORKFLOW_REF carries for every workflow of this repository.
-	workflows = "garamsh/garam-bot/.github/workflows/"
+	workflows = "garamsh/garam/.github/workflows/"
 	// releaseRun is GITHUB_WORKFLOW_REF in operator-release.yml's run for the tag operator/v0.1.0-dev.5.
-	releaseRun = workflows + "operator-release.yml@refs/tags/operator/v0.1.0-dev.5"
+	releaseRun = workflows + "operator-release.yml@refs/tags/bot/operator/v0.1.0-dev.5"
 )
 
 // releaseRunFor is GITHUB_WORKFLOW_REF in operator-release.yml's run for the git tag operator/v<version>.
 func releaseRunFor(version string) string {
-	return workflows + "operator-release.yml@refs/tags/operator/v" + version
+	return workflows + "operator-release.yml@refs/tags/bot/operator/v" + version
 }
 
 func TestCheck_AcceptsEachReleaseFormOnlyInTheReleaseWorkflowsRunForThatVersion(t *testing.T) {
@@ -42,9 +42,9 @@ func TestCheck_AcceptsEachReleaseFormOnlyInTheReleaseWorkflowsRunForThatVersion(
 	refused := map[string]struct{ ref, workflowRef string }{
 		"outside GitHub Actions": {manager + ":0.1.0-dev.5", ""},
 		"another workflow": {
-			manager + ":0.1.0-dev.5", workflows + "operator-checks.yml@refs/tags/operator/v0.1.0-dev.5",
+			manager + ":0.1.0-dev.5", workflows + "operator-checks.yml@refs/tags/bot/operator/v0.1.0-dev.5",
 		},
-		"the runtime's release": {manager + ":0.1.0-dev.5", workflows + "release.yml@refs/tags/v0.1.0-dev.5"},
+		"the runtime's release": {manager + ":0.1.0-dev.5", workflows + "release.yml@refs/tags/bot/v0.1.0-dev.5"},
 		"a branch's run":        {manager + ":0.1.0-dev.5", workflows + "operator-release.yml@refs/heads/main"},
 		"another version's run": {manager + ":0.1.0-dev.6", releaseRun},
 		"a release's run":       {manager + ":0.1.0", releaseRun},

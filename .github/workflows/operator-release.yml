@@ -4,8 +4,8 @@ name: operator release
 # connector's to garam-bot/operator-connector, the model gateway's to
 # garam-bot/operator-model-gateway and the tool proxy's to
 # garam-bot/operator-tool-proxy (garam-bot ADR 0041), each tagged with the version
-# its git tag names without the operator/v, from an operator/v0.1.0-dev.N,
-# operator/v0.1.0-rc.N or operator/v0.1.0 tag on main (operator ADR 0051, ADR 0081,
+# its git tag names without the bot/operator/v, from a bot/operator/v0.1.0-dev.N,
+# bot/operator/v0.1.0-rc.N or bot/operator/v0.1.0 tag on main (operator ADR 0051, ADR 0081,
 # operator/docs/architecture/delivery.md). Modelled on the in-house agent's release
 # workflow (garamsh/garam-bot@b3c05c2:.github/workflows/release.yml), which garam's
 # shares (garamsh/garam@9a3f8a6:.github/workflows/release.yml, its ADR-0039).
@@ -16,14 +16,17 @@ name: operator release
 # `make verify-pins` checks the pair agrees.
 #
 # The trigger is the release tag and nothing else. A tag filter is a glob and
-# cannot spell those three forms, so `operator/v*` is as narrow as the trigger goes;
-# release.yml's `v*`, the runtime's release, does not match it, since a glob's `*`
-# stops at `/`. The push role,
+# cannot spell those three forms, so `bot/operator/v*` is as narrow as the trigger goes;
+# bot-release.yml's `bot/v*`, the runtime's release, does not match it, since a glob's
+# `*` stops at `/`. The push role,
 # arn:aws:iam::486152169996:role/github-actions-garam-bot-push (garamsh/aurora#866,
 # garam-bot ADR 0041), trusts the subject
 # `repo:garamsh@307152666/garam-bot@1311139677:ref:refs/tags/operator/v*` and the
 # runtime's `.../ref:refs/tags/v*` and nothing else, so a run on a branch or a pull
-# request gets no credential. What `operator/v*` admits and the scheme does not is refused by the
+# request gets no credential. The tag namespace moved to `bot/operator/v*` and
+# `bot/v*` when bot/ joined garam (ADR-0218); that role's subject is
+# garamsh/aurora's to move, and until it does this workflow runs prerequisite
+# steps but no AWS call succeeds. What `bot/operator/v*` admits and the scheme does not is refused by the
 # version step, before any AWS call: every repository is IMMUTABLE and a wrong
 # name is permanent.
 #
@@ -31,13 +34,13 @@ name: operator release
 # the tag; this workflow reads it.
 on:
   push:
-    tags: ["operator/v*"]
+    tags: ["bot/operator/v*"]
 
 permissions: read-all
 
 defaults:
   run:
-    working-directory: operator
+    working-directory: bot/operator
 
 # No concurrency group, and the absence is the guard rather than an omission. A
 # group cancels a queued run when a newer one arrives, whichever way
@@ -73,10 +76,10 @@ jobs:
       # The Go toolchain `make verify-image-ref` runs on, before the push below.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: operator/go.mod
+          go-version-file: bot/operator/go.mod
 
-      # A release is operator/v0.1.0-dev.N, operator/v0.1.0-rc.N or operator/v0.1.0
-      # (ADR 0081), and the image tag is that without the `operator/v`.
+      # A release is bot/operator/v0.1.0-dev.N, bot/operator/v0.1.0-rc.N or bot/operator/v0.1.0
+      # (ADR 0081), and the image tag is that without the `bot/operator/v`.
       # hack/releasetag holds the rule, so a test runs the same check over
       # accepted and refused names. This step stands before any
       # credential, so a tag the scheme does not name costs nothing. The tag name

@@ -5,13 +5,15 @@ name: release
 # them.
 #
 # The trigger is the release tag and nothing else: no branch, no pull request.
-# A tag filter is a glob and cannot spell `vX.Y.Z`, so `v*` is as narrow as the
-# trigger itself goes. The push role, github-actions-garam-bot-push (ADR 0041),
-# matches the subject
+# A tag filter is a glob, so `bot/v*` is as narrow as the trigger itself goes.
+# The push role, github-actions-garam-bot-push (ADR 0041), matches the subject
 # `repo:garamsh@307152666/garam-bot@1311139677:ref:refs/tags/v*` and the
 # operator's `.../ref:refs/tags/operator/v*` and nothing else, so a run on a
 # branch or a pull request receives no credential even if something else starts
-# one. What `v*`
+# one. The tag namespace moved to `bot/v*` and `bot/operator/v*` when bot/
+# joined garam (ADR-0218); that role's subject is garamsh/aurora's to move, and
+# until it does this workflow runs prerequisite steps but no AWS call
+# succeeds. What `bot/v*`
 # admits and the scheme does not is refused by the first step below, before any
 # AWS call: every repository pushed to here is IMMUTABLE and a wrong name is
 # permanent.
@@ -20,20 +22,24 @@ name: release
 # it.
 on:
   push:
-    tags: ["v*"]
+    tags: ["bot/v*"]
 
 permissions: read-all
 
+defaults:
+  run:
+    working-directory: bot
+
 # No concurrency group, and the absence is the guard rather than an omission. A
 # group cancels a queued run when a newer one arrives, whichever way
-# `cancel-in-progress` is set, so a `vX.Y.Z` tag could publish nothing; and a
+# `cancel-in-progress` is set, so a `bot/vX.Y.Z` tag could publish nothing; and a
 # run cancelled between the pushes leaves the version part-published, which no
 # re-push repairs because the name is already taken.
 
 jobs:
   publish:
-    # The same image ci.yml names, for its reason: the images are built here on
-    # the host ci.yml's `docker` job checks them on (#1069).
+    # The same image bot-ci.yml names, for its reason: the images are built here on
+    # the host bot-ci.yml's `docker` job checks them on (#1069).
     runs-on: ubuntu-24.04
     permissions:
       # A job's block replaces the workflow's rather than adding to it, so the
@@ -55,8 +61,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # deployment.md §Images and tags: a `v`-prefixed git tag publishes the
-      # image tagged without the `v`. This step stands before the credential
+      # deployment.md §Images and tags: a `bot/v`-prefixed git tag publishes the
+      # image tagged without the `bot/v`. This step stands before the credential
       # exists, so a tag the scheme does not name costs nothing at all. The tag
       # name reaches the shell through the environment rather than being
       # interpolated into the command text (ci.md §Security baseline).
@@ -64,11 +70,11 @@ jobs:
         env:
           REF_NAME: ${{ github.ref_name }}
         run: |
-          if ! printf '%s' "$REF_NAME" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
-            echo "tag $REF_NAME is not vX.Y.Z: nothing published" >&2
+          if ! printf '%s' "$REF_NAME" | grep -Eq '^bot/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+            echo "tag $REF_NAME is not bot/vX.Y.Z: nothing published" >&2
             exit 1
           fi
-          echo "version=${REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          echo "version=${REF_NAME#bot/v}" >> "$GITHUB_OUTPUT"
 
       # Every image is built before any is pushed, and one command builds them
       # all. That is the binding constraint of this workflow (#758, #770): the
@@ -84,13 +90,13 @@ jobs:
       # repository `<publishing repository>/<image>`, and the image name never
       # repeats the prefix (ADR 0020). Releases and development builds
       # share it and are told apart by tag. Release tags are semver (`0.1.0`,
-      # `0.1.1`, ...) — a `v`-prefixed git tag with the `v` stripped — and
+      # `0.1.1`, ...) — a `bot/v`-prefixed git tag with the `bot/v` stripped — and
       # only this workflow pushes one. Development tags are the commit short
       # SHA; those go in by hand, not through this workflow (deployment.md
       # §Images and tags).
       #
       # The name invoked is the one a contributor invokes and the `docker` job
-      # in ci.yml already invokes (ci.md §One entry point per task); the
+      # in bot-ci.yml already invokes (ci.md §One entry point per task); the
       # Makefile owns the commands behind it and pushes nothing.
       #
       # No buildx builder is set up, deliberately: `docker build` on the

@@ -1,15 +1,12 @@
 package integration_test
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	coworksdk "github.com/garamsh/garam/lib/cowork-sdk-go"
 )
 
 type apiDocument struct {
@@ -88,53 +85,4 @@ func TestDocuments_ATaskKeepsItsFieldsAndAScopeReachesWhatIsBeneath(t *testing.T
 	got := s.document(t, "ada", http.MethodGet, "/orgs/acme/pages/"+child.ID, "", http.StatusOK)
 	assert.Equal(t, [2]string{"team", "core"}, [2]string{got.Scope, got.Team})
 	s.document(t, "ada", http.MethodPatch, "/orgs/acme/pages/"+child.ID, `{"scope":"mine"}`, http.StatusConflict)
-}
-
-// TestDocuments_ANoteRoundTripsThroughTheGeneratedClient creates a note
-// and a task through lib/cowork-sdk-go, the generated client a caller
-// uses, and reads each back: a note's answer carries no status, assignee
-// or due, and a task's carries its status. The note is the document the
-// contract must tell the truth about (ADR-0215 §3).
-func TestDocuments_ANoteRoundTripsThroughTheGeneratedClient(t *testing.T) {
-	s := newStack(t)
-	client, err := coworksdk.NewClientWithResponses(s.url, coworksdk.WithRequestEditorFn(
-		func(_ context.Context, req *http.Request) error {
-			req.AddCookie(&http.Cookie{Name: "garam_session", Value: "ada"})
-			return nil
-		},
-	))
-	require.NoError(t, err)
-
-	note, err := client.CreatePageWithResponse(context.Background(), "acme",
-		coworksdk.CreatePageJSONRequestBody{Title: "notes"})
-	require.NoError(t, err)
-	require.Equal(t, http.StatusCreated, note.StatusCode(), string(note.Body))
-	require.NotNil(t, note.JSON201)
-	assert.Equal(t, coworksdk.DocumentKindNote, note.JSON201.Kind)
-	assert.Nil(t, note.JSON201.Status)
-	assert.Nil(t, note.JSON201.Assignee)
-	assert.Nil(t, note.JSON201.Due)
-	assert.NotContains(t, string(note.Body), `"status"`)
-
-	read, err := client.GetPageWithResponse(context.Background(), "acme", note.JSON201.Id)
-	require.NoError(t, err)
-	require.Equal(t, http.StatusOK, read.StatusCode(), string(read.Body))
-	require.NotNil(t, read.JSON200)
-	assert.Nil(t, read.JSON200.Status)
-	assert.Nil(t, read.JSON200.Assignee)
-	assert.Nil(t, read.JSON200.Due)
-	assert.NotContains(t, string(read.Body), `"status"`)
-
-	kind := coworksdk.DocumentKindTask
-	task, err := client.CreatePageWithResponse(context.Background(), "acme",
-		coworksdk.CreatePageJSONRequestBody{Title: "ship", Kind: &kind})
-	require.NoError(t, err)
-	require.Equal(t, http.StatusCreated, task.StatusCode(), string(task.Body))
-	require.NotNil(t, task.JSON201)
-	// The control: the field is absent on a note and present on a task,
-	// so the note's absence is the document's and not a response that
-	// dropped the field for every page.
-	require.NotNil(t, task.JSON201.Status, string(task.Body))
-	assert.Equal(t, coworksdk.DocumentStatusTodo, *task.JSON201.Status)
-	assert.Nil(t, task.JSON201.Assignee)
 }

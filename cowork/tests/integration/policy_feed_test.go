@@ -97,7 +97,7 @@ var sources = []source{
 		`UPDATE channels SET name = 'renamed' WHERE org = $1 AND id = $2`,
 		`DELETE FROM channels WHERE org = $1 AND id = $2`},
 	{"pages", "page",
-		`INSERT INTO pages (org, id, position, created_by, created_at, updated_at) VALUES ($1, $2, 0, 'u', now(), now())`,
+		`INSERT INTO pages (org, id, position, created_by, owner, created_at, updated_at) VALUES ($1, $2, 0, 'u', 'u', now(), now())`,
 		`UPDATE pages SET title = 'retitled' WHERE org = $1 AND id = $2`,
 		`DELETE FROM pages WHERE org = $1 AND id = $2`},
 	{"tasks", "task",
@@ -136,8 +136,8 @@ func TestPolicyFeed_EveryWriteToAWatchedTableMarksItsEntity(t *testing.T) {
 func TestPolicyFeed_ADeletedPageMarksThePagesItsForeignKeyTook(t *testing.T) {
 	r := newFeedRig(t)
 	r.exec(t, sources[1].insert, "acme", "parentpageaa")
-	r.exec(t, `INSERT INTO pages (org, id, parent_id, position, created_by, created_at, updated_at)
-		VALUES ('acme', 'childpageaaa', 'parentpageaa', 0, 'u', now(), now())`)
+	r.exec(t, `INSERT INTO pages (org, id, parent_id, position, created_by, owner, created_at, updated_at)
+		VALUES ('acme', 'childpageaaa', 'parentpageaa', 0, 'u', 'u', now(), now())`)
 	_, err := r.sw.Start(context.Background())
 	require.NoError(t, err)
 	r.deliver(t)

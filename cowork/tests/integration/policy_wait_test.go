@@ -45,8 +45,9 @@ func newWaitRig(t *testing.T, bound time.Duration, run bool, seed ...string) *wa
 	}
 	s := newStackWith(t, policyfeed.NewGate(feed.store, svc, bound))
 	for _, insert := range seed {
-		// The creator is a GRN, which a route that reads the row parses.
-		feed.exec(t, strings.Replace(insert, "'u'", "'grn:root/iam/user/ada'", 1), "acme", "abcdefghijkl")
+		// The creator and owner are GRNs, which a route that reads the
+		// row parses.
+		feed.exec(t, strings.ReplaceAll(insert, "'u'", "'grn:root/iam/user/ada'"), "acme", "abcdefghijkl")
 	}
 	_, err := feed.sw.Start(context.Background())
 	require.NoError(t, err)
@@ -223,8 +224,8 @@ func TestPolicyWait_APageDeleteAnswersAfterTheServiceDropsIt(t *testing.T) {
 // is marked: the answer comes after the service has dropped them all.
 func TestPolicyWait_APageDeleteAnswersAfterTheServiceDropsThePagesBeneathIt(t *testing.T) {
 	r := newWaitRig(t, policyfeed.Bound, true, sources[1].insert)
-	r.feed.exec(t, `INSERT INTO pages (org, id, parent_id, position, created_by, created_at, updated_at)
-		VALUES ('acme', 'childpageaaa', 'abcdefghijkl', 0, 'grn:root/iam/user/ada', now(), now())`)
+	r.feed.exec(t, `INSERT INTO pages (org, id, parent_id, position, created_by, owner, created_at, updated_at)
+		VALUES ('acme', 'childpageaaa', 'abcdefghijkl', 0, 'grn:root/iam/user/ada', 'grn:root/iam/user/ada', now(), now())`)
 	r.feed.deliver(t) // the service holds both pages before the delete
 	require.Empty(t, r.deletedPages())
 
@@ -243,8 +244,8 @@ func TestPolicyWait_APageDeleteAnswersAfterTheServiceDropsThePagesBeneathIt(t *t
 // raised both, and the answer names the child.
 func TestPolicyWait_APageDeleteWaitsOnThePageBeneathItToo(t *testing.T) {
 	r := newWaitRig(t, time.Second, false, sources[1].insert)
-	r.feed.exec(t, `INSERT INTO pages (org, id, parent_id, position, created_by, created_at, updated_at)
-		VALUES ('acme', 'childpageaaa', 'abcdefghijkl', 0, 'grn:root/iam/user/ada', now(), now())`)
+	r.feed.exec(t, `INSERT INTO pages (org, id, parent_id, position, created_by, owner, created_at, updated_at)
+		VALUES ('acme', 'childpageaaa', 'abcdefghijkl', 0, 'grn:root/iam/user/ada', 'grn:root/iam/user/ada', now(), now())`)
 	r.feed.deliver(t)
 	dropped := make(chan error, 1)
 	go func() {

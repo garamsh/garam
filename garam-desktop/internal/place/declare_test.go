@@ -1,0 +1,299 @@
+package place_test
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam-bot/api/daemon/v1alpha1"
+	declared "github.com/garamsh/garam-bot/api/declaration/v1alpha1"
+
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+)
+
+func settings(role string) place.Settings {
+	return place.Settings{
+		Definition: place.Definition{Role: role, Instructions: "Be brief.", Harness: "claude-code"},
+		Environment: place.Environment{
+			Internet: []string{"github.com"},
+			Files:    declared.LifetimeBot,
+			Size:     place.StandardClass,
+		},
+	}
+}
+
+// rawBot reads the Bot as the daemon holds it, to see fields a form
+// does not edit.
+func rawBot(t *testing.T, name string) declared.Bot {
+	t.Helper()
+	socket := v1alpha1.SocketPath()
+	client := &http.Client{Transport: &http.Transport{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+		},
+	}}
+	response, err := client.Get("http://daemon" + v1alpha1.Prefix + "/objects/Bot/" + name)
+	require.NoError(t, err)
+	defer func() { _ = response.Body.Close() }()
+	body, err := io.ReadAll(response.Body)
+	require.NoError(t, err)
+	var entry v1alpha1.Entry
+	require.NoError(t, json.Unmarshal(body, &entry))
+	var bot declared.Bot
+	require.NoError(t, json.Unmarshal(entry.Object, &bot))
+	return bot
+}
+
+func TestCreateBot_WritesTheFormAndTheStandardClassTheBotNames(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	classes, err := client.WorkspaceClasses(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, classes)
+
+	held, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.OwnerCluster, held.Owner)
+	described, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	want := settings("Game Lead")
+	want.Environment.Image, want.Environment.Runtime = place.StandardImage, place.RuntimeDocker
+	assert.Equal(t, want, described.Settings)
+	classes, err = client.WorkspaceClasses(t.Context())
+	require.NoError(t, err)
+	require.Len(t, classes, 1)
+	assert.Equal(t, place.StandardClass, classes[0].Name)
+	assert.Equal(t, v1alpha1.OriginAPI, classes[0].Origin)
+}
+
+func TestCreateBot_LeavesAClassThePlaceAlreadyHolds(t *testing.T) {
+	daemon := serve(t)
+	client := place.New(nil)
+	require.NoError(t, daemon.AddFile([]byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"WorkspaceClass",`+
+		`"metadata":{"name":"standard"},"spec":{"provider":"container","resources":`+
+		`{"cpu":"1","memory":"1Gi","disk":"1Gi"}}}`)))
+
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+
+	require.NoError(t, err)
+	classes, err := client.WorkspaceClasses(t.Context())
+	require.NoError(t, err)
+	require.Len(t, classes, 1)
+	assert.Equal(t, v1alpha1.OriginFile, classes[0].Origin)
+	assert.Equal(t, "1", classes[0].Spec.Resources.CPU.String())
+}
+
+func TestCreateBot_RefusesANameAnyBotHolds(t *testing.T) {
+	daemon := serve(t)
+	client := place.New(nil)
+	addBot(t, daemon, "kai", "Engineer")
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+
+	_, fromFile := client.CreateBot(t.Context(), "kai", settings("Designer"))
+	_, fromApp := client.CreateBot(t.Context(), "mira", settings("Designer"))
+
+	require.ErrorIs(t, fromFile, place.ErrExists)
+	require.ErrorIs(t, fromApp, place.ErrExists)
+	bots, err := client.Bots(t.Context())
+	require.NoError(t, err)
+	require.Len(t, bots, 2)
+	assert.Equal(t, "Engineer", bots[0].Role)
+	assert.Equal(t, "Game Lead", bots[1].Role)
+}
+
+func TestCreateBot_RefusesAnUnknownSizeAndWritesNothing(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	form := settings("Game Lead")
+	form.Environment.Size = "huge"
+
+	_, err := client.CreateBot(t.Context(), "mira", form)
+
+	require.ErrorIs(t, err, place.ErrNoClass)
+	bots, listErr := client.Bots(t.Context())
+	require.NoError(t, listErr)
+	assert.Empty(t, bots)
+}
+
+func TestUpdateBot_ReplacesTheFormAndKeepsWhatItDoesNotEdit(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	bot := rawBot(t, "mira")
+	bot.Spec.Permissions.Tools = []declared.ToolPermission{{Name: "garam"}}
+	described, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	_, err = client.Replace(t.Context(), place.OfBot(bot), described.Revision)
+	require.NoError(t, err)
+	next := settings("Engineer")
+	next.Environment.Internet = nil
+	next.Environment.Files = declared.LifetimeSession
+
+	require.NoError(t, client.UpdateBot(t.Context(), "mira", next))
+
+	got := rawBot(t, "mira")
+	assert.Equal(t, "Engineer", got.Spec.Persona.Role)
+	assert.Empty(t, got.Spec.Permissions.Egress)
+	assert.Equal(t, declared.LifetimeSession, got.Spec.Workspaces[0].Template.Lifetime)
+	assert.Equal(t, []declared.ToolPermission{{Name: "garam"}}, got.Spec.Permissions.Tools)
+	after, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.False(t, after.Stopped)
+	assert.False(t, after.Stopping)
+}
+
+func TestUpdateBot_WaitsForTheTaskInHandAndReplacesAtTheRevisionAPendingStopGave(t *testing.T) {
+	daemon := serve(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
+
+	require.NoError(t, client.UpdateBot(t.Context(), "mira", settings("Engineer")))
+
+	after, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, "Engineer", after.Settings.Definition.Role)
+	assert.False(t, after.Stopped)
+	assert.False(t, after.Stopping)
+	bots, err := client.Bots(t.Context())
+	require.NoError(t, err)
+	require.NotNil(t, bots[0].Activity.Current, "the task in hand was not cut off")
+}
+
+func TestUpdateBot_KeepsABotThatWasStoppedStopped(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	_, err = client.Stop(t.Context(), "mira", place.StopNow)
+	require.NoError(t, err)
+
+	require.NoError(t, client.UpdateBot(t.Context(), "mira", settings("Engineer")))
+
+	after, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, "Engineer", after.Settings.Definition.Role)
+	assert.True(t, after.Stopped)
+}
+
+func TestUpdateBot_RefusesABotReadFromAFileBeforeStoppingIt(t *testing.T) {
+	daemon := serve(t)
+	client := place.New(nil)
+	addBot(t, daemon, "kai", "Engineer")
+	before, err := client.Describe(t.Context(), "kai")
+	require.NoError(t, err)
+
+	err = client.UpdateBot(t.Context(), "kai", settings("Designer"))
+
+	require.ErrorIs(t, err, place.ErrReadOnly)
+	after, err := client.Describe(t.Context(), "kai")
+	require.NoError(t, err)
+	assert.Equal(t, before.Revision, after.Revision, "a stop and a start would have moved the revision")
+	assert.Equal(t, "Engineer", after.Settings.Definition.Role)
+}
+
+func TestUpdateBot_OfABotThePlaceDoesNotHoldIsNotFound(t *testing.T) {
+	serve(t)
+
+	err := place.New(nil).UpdateBot(t.Context(), "ghost", settings("Engineer"))
+
+	require.ErrorIs(t, err, place.ErrNotFound)
+}
+
+func TestDeleteAfterTask_DeletesAnIdleBotAtOnce(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+
+	outcome, err := client.DeleteAfterTask(t.Context(), "mira")
+
+	require.NoError(t, err)
+	assert.Equal(t, place.Deleted, outcome)
+	_, err = client.Describe(t.Context(), "mira")
+	require.ErrorIs(t, err, place.ErrNotFound)
+}
+
+func TestDeleteAfterTask_WaitsForTheTaskToEndAndNotLonger(t *testing.T) {
+	daemon := serve(t)
+	var waits int
+	client := place.New(func(_ context.Context, _ time.Duration) error {
+		waits++
+		if waits == 2 {
+			return daemon.EndTask("mira", v1alpha1.OutcomeDone, nil, 0)
+		}
+		return nil
+	})
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
+
+	outcome, err := client.DeleteAfterTask(t.Context(), "mira")
+
+	require.NoError(t, err)
+	assert.Equal(t, place.Deleted, outcome)
+	assert.Equal(t, 2, waits, "it deleted when the task ended, not at the first look")
+	_, err = client.Describe(t.Context(), "mira")
+	require.ErrorIs(t, err, place.ErrNotFound)
+}
+
+func TestDeleteAfterTask_IsUndoneByAStart(t *testing.T) {
+	daemon := serve(t)
+	var client *place.Client
+	client = place.New(func(ctx context.Context, _ time.Duration) error {
+		_, err := client.Start(ctx, "mira")
+		return err
+	})
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
+
+	outcome, err := client.DeleteAfterTask(t.Context(), "mira")
+
+	require.NoError(t, err)
+	assert.Equal(t, place.Undone, outcome)
+	kept, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.False(t, kept.Stopped)
+	assert.False(t, kept.Stopping)
+}
+
+func TestDeleteAfterTask_LeavesTheBotPausedWhereTheAppQuitsFirst(t *testing.T) {
+	daemon := serve(t)
+	client := place.New(func(context.Context, time.Duration) error { return context.Canceled })
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
+
+	_, err = client.DeleteAfterTask(t.Context(), "mira")
+
+	require.ErrorIs(t, err, context.Canceled)
+	kept, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.True(t, kept.Stopping)
+}
+
+func TestDeleteAfterTask_RefusesABotReadFromAFile(t *testing.T) {
+	daemon := serve(t)
+	addBot(t, daemon, "kai", "Engineer")
+	before, err := place.New(nil).Describe(t.Context(), "kai")
+	require.NoError(t, err)
+
+	_, err = place.New(nil).DeleteAfterTask(t.Context(), "kai")
+
+	require.ErrorIs(t, err, place.ErrReadOnly)
+	after, err := place.New(nil).Describe(t.Context(), "kai")
+	require.NoError(t, err)
+	assert.Equal(t, before.Revision, after.Revision)
+}

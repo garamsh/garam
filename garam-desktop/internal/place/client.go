@@ -57,6 +57,9 @@ var (
 	// ErrReadOnly is a write of an object read from a file (OBJ-6).
 	ErrReadOnly = errorx.New(errorx.KindFailedPrecondition,
 		"the object is read from a file")
+	// ErrNotFound is a read of an object the place does not hold.
+	ErrNotFound = errorx.New(errorx.KindNotFound,
+		"the place holds no such object")
 	// ErrOwnerConflict is a write of another owner's object (OBJ-5).
 	ErrOwnerConflict = errorx.New(errorx.KindFailedPrecondition,
 		"the object has another owner")
@@ -185,6 +188,8 @@ func (a answer) failure(method, path string) error {
 		cause = ErrReadOnly
 	case v1alpha1.ErrOwnerConflict:
 		cause = ErrOwnerConflict
+	case v1alpha1.ErrNotFound:
+		cause = ErrNotFound
 	default:
 		return err
 	}

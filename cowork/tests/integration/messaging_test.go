@@ -214,7 +214,7 @@ func TestMessaging_LinksPagesBothWays(t *testing.T) {
 	pageID := s.createPage(t, "spec")
 	hidden := s.createPage(t, "hidden")
 	c := s.createChannel(t, "ada", `{"kind":"public","name":"general"}`)
-	agent := "grn:acme/iam/agent/helper"
+	agent := "grn:acme/iam/bot/helper"
 
 	m := s.post(t, "ada", c.ID, `{"body":"see the spec","pages":["`+pageID+`"],"mentions":["`+userGRN("bob")+`","`+agent+`"]}`)
 	assert.Equal(t, []string{agent}, m.UndeliveredMentions)

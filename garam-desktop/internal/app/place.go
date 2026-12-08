@@ -107,3 +107,45 @@ func (s *PlaceService) Start(ctx context.Context, name string) error {
 func (s *PlaceService) Restart(ctx context.Context, name string) error {
 	return s.client.Restart(ctx, name)
 }
+
+// Settings reads the Bot name whole, which a form needs before it
+// changes one: a list's Bot carries no spec.
+func (s *PlaceService) Settings(ctx context.Context, name string) (place.Described, error) {
+	return s.client.Describe(ctx, name)
+}
+
+// CreateBot writes a new Bot of this PC's own from the form. A name any
+// Bot of the place holds is refused with place.ErrExists.
+func (s *PlaceService) CreateBot(ctx context.Context, name string, form place.Settings) error {
+	_, err := s.client.CreateBot(ctx, name, form)
+	return err
+}
+
+// UpdateBot changes the Bot name to the form after its current task.
+func (s *PlaceService) UpdateBot(ctx context.Context, name string, form place.Settings) (StopAnswer, error) {
+	err := s.client.UpdateBot(ctx, name, form)
+	if errors.Is(err, place.ErrUnsupported) {
+		return StopAnswer{AfterCurrentUnsupported: true}, nil
+	}
+	return StopAnswer{}, err
+}
+
+// DeleteAnswer is what a delete that failed in no other way came to.
+type DeleteAnswer struct {
+	// Deleted says the Bot is gone. False with no error is an undo: the
+	// Bot was started again while it waited.
+	Deleted bool `json:"deleted"`
+	// AfterCurrentUnsupported says the daemon is too old to wait for
+	// the current task, so the Bot was left as it was.
+	AfterCurrentUnsupported bool `json:"afterCurrentUnsupported"`
+}
+
+// DeleteAfterTask deletes the Bot name once its current task has ended,
+// and returns then. Start undoes it until it has been deleted.
+func (s *PlaceService) DeleteAfterTask(ctx context.Context, name string) (DeleteAnswer, error) {
+	outcome, err := s.client.DeleteAfterTask(ctx, name)
+	if errors.Is(err, place.ErrUnsupported) {
+		return DeleteAnswer{AfterCurrentUnsupported: true}, nil
+	}
+	return DeleteAnswer{Deleted: outcome == place.Deleted}, err
+}

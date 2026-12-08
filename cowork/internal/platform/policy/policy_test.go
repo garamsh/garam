@@ -99,18 +99,6 @@ func TestAllowed_AsksOneEvaluationsForTheBatchAndMapsEachAnswer(t *testing.T) {
 	}, got2, "no question beyond the batch's own")
 }
 
-func TestAllowed_AnAgentIsAskedAsAnAgent(t *testing.T) {
-	f := newFixture(t, map[string]bool{"cowork:page.read@" + orgID: true})
-	agent := platform.Caller{GRN: grn.New("acme", "agent", "bot")}
-
-	_, err := f.adapter.Allowed(context.Background(), agent, "acme", nil)
-
-	require.NoError(t, err)
-	subject := f.server.Asked()[0].Request.GetSubject()
-	assert.Equal(t, "Iam::Agent", subject.GetType())
-	assert.Equal(t, "grn:acme/iam/agent/bot", subject.GetId())
-}
-
 func TestAllowed_ABotIsAskedAsABot(t *testing.T) {
 	f := newFixture(t, map[string]bool{"cowork:page.read@" + orgID: true})
 	bot := platform.Caller{GRN: grn.New("acme", "bot", "helper")}

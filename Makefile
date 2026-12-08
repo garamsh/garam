@@ -22,6 +22,7 @@ VERBS := ci install format lint test build gen check-gen stack-up suites integra
 
 .PHONY: $(VERBS) affected e2e web-e2e cowork-web-e2e db-up db-down db-prune backend-up
 .PHONY: template-diff search image-build web-image-e2e site-image-e2e cowork-image-e2e cowork-web-image-e2e policy-image-e2e codehub-e2e test-image test-image-e2e test-image-push test-image-pin
+.PHONY: bundle-deps package test-package-arch
 
 $(VERBS):
 	@test -n '$(call modules-with,$@)' || { echo '$@: no module defines it — tooling/ci/modules or a module Makefile is misread'; exit 1; }
@@ -146,3 +147,75 @@ test-image-push:
 
 test-image-pin:
 	tooling/image-test-pin.sh '$(COMMIT)' '$(CONSUMER)'
+
+# The one install (ADR-0217): `make package` builds the `garam` package
+# carrying the desktop app, garam's host connector and garam-bot's
+# daemon together, into packaging/out/dist/. The three separate
+# packages stay for headless installs and conflict with it. It is no
+# part of `ci`: the bundle-package job of .github/workflows/ci.yml runs
+# it and test-package-arch in one invocation so the build runs once.
+# Nothing uploads what it builds.
+#
+# The daemon's files are a pinned module build: the module
+# GARAM_BOT_VERSION names is fetched, cmd/garam-bot is built from it,
+# and its packaging/ is staged beside the binary. A garam-bot release
+# artifact is the alternative, and garam-bot publishes none.
+VERSION ?= 0.0.0-dev
+BUNDLE_OUT := packaging/out
+BUNDLE_DIST := $(BUNDLE_OUT)/dist
+BUNDLE_FILES := $(BUNDLE_OUT)/files
+BUNDLE_DAEMON := $(BUNDLE_OUT)/garam-bot
+GARAM_BOT_VERSION ?= v0.13.1-0.20261208040755-140be99d8b58
+ARCH_TEST_IMAGE := archlinux:base@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
+NFPM := go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
+
+# What the bundle needs beyond the three modules' own builds: the
+# desktop's system libraries, and rpm and bsdtar to read the built
+# packages back.
+BUNDLE_PACKAGES := rpm file libarchive-tools
+
+bundle-deps:
+	@$(MAKE) --no-print-directory -C garam-desktop system-deps
+	@if test -n "$$CI"; then \
+		sudo apt-get install -y -qq $(BUNDLE_PACKAGES) && echo 'bundle-deps: installed $(BUNDLE_PACKAGES)'; \
+	else \
+		echo 'bundle-deps: needs $(BUNDLE_PACKAGES), not checked outside CI'; \
+	fi
+
+package: bundle-deps
+	rm -rf $(BUNDLE_OUT)
+	mkdir -p $(BUNDLE_DIST) $(BUNDLE_FILES)/usr/bin \
+		$(BUNDLE_FILES)/usr/share/applications \
+		$(BUNDLE_FILES)/usr/share/icons/hicolor/scalable/apps
+	@$(MAKE) --no-print-directory -C garam-desktop/frontend install build
+	cd garam-desktop && go build -tags production -trimpath -buildvcs=false -ldflags='-w -s' -o $(CURDIR)/$(BUNDLE_FILES)/usr/bin/garam-desktop ./cmd/garam-desktop
+	cp garam-desktop/packaging/garam-desktop.desktop $(BUNDLE_FILES)/usr/share/applications/garam-desktop.desktop
+	cp site-web/src/app/icon.svg $(BUNDLE_FILES)/usr/share/icons/hicolor/scalable/apps/garam-desktop.svg
+	cd connector && CGO_ENABLED=0 GOOS=linux go build -trimpath -buildvcs=false -ldflags='-w -s -X main.version=$(VERSION)' -o $(CURDIR)/$(BUNDLE_FILES)/usr/bin/garam-connector ./cmd/host
+	@dir=$$(go mod download -json github.com/garamsh/garam-bot@$(GARAM_BOT_VERSION) | awk -F'"' '/"Dir":/{print $$4}'); \
+	test -n "$$dir" || { echo 'package: github.com/garamsh/garam-bot@$(GARAM_BOT_VERSION) did not resolve'; exit 1; }; \
+	(cd "$$dir" && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/bin/garam-bot ./cmd/garam-bot); \
+	mkdir -p $(BUNDLE_DAEMON); \
+	cp -r "$$dir/packaging/." $(BUNDLE_DAEMON)/
+	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager deb --target '$(BUNDLE_DIST)/garam_$(VERSION)_amd64.deb'
+	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager rpm --target '$(BUNDLE_DIST)/garam-$(VERSION).x86_64.rpm'
+	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager archlinux --target '$(BUNDLE_DIST)/garam-$(VERSION)-x86_64.pkg.tar.zst'
+	@# Each artifact is read back: its metadata, and the files it holds.
+	dpkg-deb --info '$(BUNDLE_DIST)/garam_$(VERSION)_amd64.deb'
+	dpkg-deb --contents '$(BUNDLE_DIST)/garam_$(VERSION)_amd64.deb'
+	rpm -qp --info --requires --list '$(BUNDLE_DIST)/garam-$(VERSION).x86_64.rpm'
+	bsdtar -xOf '$(BUNDLE_DIST)/garam-$(VERSION)-x86_64.pkg.tar.zst' .PKGINFO
+	bsdtar -tf '$(BUNDLE_DIST)/garam-$(VERSION)-x86_64.pkg.tar.zst'
+	@echo 'package: $(VERSION)' && ls -l $(BUNDLE_DIST)
+
+# Installs the Arch package in an unprivileged container that runs no
+# systemd and runs packaging/test/install-arch.sh there. A privileged
+# Arch container, or systemd inside one, crashed this host (sauce,
+# 2026-12-08), and neither is needed to install with pacman and read
+# the files, the accounts, the units and the removal. It is not part of
+# `make ci` either.
+test-package-arch: package
+	@package=$$(cd $(BUNDLE_DIST) && ls *.pkg.tar.zst); \
+	docker run --rm \
+		-v '$(CURDIR)/$(BUNDLE_DIST):/packages:ro' -v '$(CURDIR)/packaging/test:/test:ro' \
+		$(ARCH_TEST_IMAGE) /test/install-arch.sh "/packages/$$package"

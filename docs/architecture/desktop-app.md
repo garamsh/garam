@@ -255,6 +255,11 @@ release or keeps one as an artifact, and ADR-0202 §8's publication on a
   ([ADR-0212](./adr/0212-the-desktop-packages-recommend-the-daemons-and-the-connectors-packages-and-do-not-depend-on-them.md)).
   Arch has no recommends, so the two are optdepends there. The
   connector's package is `connector/README.md`'s.
+- One package, `garam`, carries the app, the connector and the daemon
+  together, built by `make package` at the repository root from a
+  pinned garam-bot module build; the three separate packages stay for
+  headless installs
+  ([ADR-0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md)).
 - Updates come from the package source or the AppImage's update
   information, which names the repository's latest release and its
   `.zsync` file; a pre-release is not the latest. Flatpak, Snap and
@@ -313,6 +318,9 @@ account's places and bots are is the platform's.
   hold, the releases it requires and the Linux packages
 - [ADR-0212](./adr/0212-the-desktop-packages-recommend-the-daemons-and-the-connectors-packages-and-do-not-depend-on-them.md)
   — what the Linux packages recommend rather than depend on
+- [ADR-0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md)
+  — the one `garam` package that carries the app, the connector and the
+  daemon together
 - [ADR-0120](./adr/0120-a-person-signs-the-cli-in-by-the-device-grant-and-holds-a-server-side-session-as-a-bearer.md)
   — the device grant and the session the app signs in with
 - [ADR-0132](./adr/0132-a-root-folder-is-an-executable-unit-named-service-surface-and-code-libraries-sit-under-lib.md)

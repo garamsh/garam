@@ -1865,7 +1865,8 @@ ADRs:
   connector's packages and depend on neither, as the connector's
   recommends the daemon's; the Arch package names them as optdepends
   (0216); supersedes that sentence of ADR-0202
-  decision 8; accepted, built (#2207)
+  decision 8; superseded in part by 0217 for the bundle package it
+  introduces; accepted, built (#2207)
 - [0213](./adr/0213-the-host-connector-serves-bot-tokens-on-one-loopback-address-under-a-root-it-makes-per-start-for-the-audience-garam-connector.md)
   — the host connector serves interface 6 on one loopback address under
   a root it makes per start, for the audience `garam-connector`;
@@ -1887,3 +1888,9 @@ ADRs:
   with the daemon's and the connector's packages as optdepends and an
   epoch of 0 so a prerelease orders before its release; supersedes
   ADR-0202 decision 8's artifact list; accepted, built (#2246)
+- [0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md)
+  — one `garam` package carries the desktop app, the host connector and
+  garam-bot's daemon, built by one target from a pinned garam-bot module
+  build, and enables and starts both services on install; the three
+  separate packages stay for headless installs; supersedes ADR-0212 for
+  the bundle; accepted, built (#2235)

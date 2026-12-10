@@ -1,0 +1,124 @@
+package participant_test
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/store"
+)
+
+// bots keeps what was declared, refuses a held name, and fails with
+// fail where set.
+type bots struct {
+	held     map[string]bool
+	declared []participant.Declaration
+	fail     error
+}
+
+func (b *bots) Declare(_ context.Context, d participant.Declaration) error {
+	switch {
+	case b.fail != nil:
+		return b.fail
+	case b.held[d.Name]:
+		return participant.ErrTaken
+	}
+	b.held[d.Name] = true
+	b.declared = append(b.declared, d)
+	return nil
+}
+
+func serviceOver(t *testing.T, daemon *bots) participant.Service {
+	t.Helper()
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	s := participant.NewService(sqlite.New(db), daemon)
+	require.NoError(t, s.EnsureOwner(t.Context(), "Ada"))
+	require.NoError(t, s.EnsureOwner(t.Context(), "Ada"))
+	return s
+}
+
+func TestCreateBot_MakesTheIdentifier(t *testing.T) {
+	long := strings.Repeat("a", 62) + " b"
+	tests := []struct{ name, display, want string }{
+		{"words", " Mira  the Lead! ", "mira-the-lead"},
+		{"digit first", "7th", "bot-7th"},
+		{"no letter", "미라", "bot"},
+		{"the owner's", "Owner", "owner-2"},
+		{"too long", long, strings.Repeat("a", 62)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := serviceOver(t, &bots{held: map[string]bool{}})
+			got, err := s.CreateBot(t.Context(), participant.NewBot{Name: tt.display})
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got.ID)
+			assert.NoError(t, got.GRN().Validate())
+		})
+	}
+}
+
+func TestCreateBot_SuffixesAHeldIdentifierAndDeclaresTheSOUL(t *testing.T) {
+	daemon := &bots{held: map[string]bool{"mira-2": true}}
+	s := serviceOver(t, daemon)
+
+	first, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira", SOUL: "You lead."})
+	require.NoError(t, err)
+	second, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira"})
+	require.NoError(t, err)
+
+	assert.Equal(t, "mira", first.ID)
+	assert.Equal(t, "mira-3", second.ID)
+	assert.Equal(t, "You lead.\n\n"+participant.MemoryNote, daemon.declared[0].Instructions)
+	assert.Equal(t, participant.MemoryNote, daemon.declared[1].Instructions)
+	all, err := s.List(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []participant.Participant{
+		first, second, {ID: participant.OwnerID, Kind: participant.KindPerson, Name: "Ada"},
+	}, all)
+}
+
+func TestCreateBot_LeavesNoParticipantWithoutABot(t *testing.T) {
+	down := errors.New("down")
+	s := serviceOver(t, &bots{fail: down})
+
+	_, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira"})
+	assert.ErrorIs(t, err, down)
+	_, err = s.CreateBot(t.Context(), participant.NewBot{Name: "  "})
+	assert.ErrorIs(t, err, participant.ErrNoName)
+
+	all, err := s.List(t.Context())
+	require.NoError(t, err)
+	assert.Len(t, all, 1)
+}
+
+// stuck is a repository that cannot remove.
+type stuck struct {
+	participant.Repository
+	err error
+}
+
+func (s stuck) Remove(context.Context, string) error { return s.err }
+
+func TestCreateBot_StopsWhenAParticipantCannotBeRemoved(t *testing.T) {
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	locked := errors.New("locked")
+	daemon := &bots{held: map[string]bool{"mira": true}}
+	s := participant.NewService(stuck{sqlite.New(db), locked}, daemon)
+
+	_, err = s.CreateBot(t.Context(), participant.NewBot{Name: "Mira"})
+
+	assert.ErrorIs(t, err, locked)
+	assert.NotErrorIs(t, err, participant.ErrTaken)
+	assert.Empty(t, daemon.declared)
+}

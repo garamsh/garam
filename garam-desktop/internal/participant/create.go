@@ -1,0 +1,130 @@
+package participant
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// idMax is the most characters of an identifier, so that a bot's is
+// also its Bot object's name (ADR-0219 decision 4).
+const idMax = 63
+
+// suffixes bounds the search for a free identifier.
+const suffixes = 1000
+
+func (s *service) EnsureOwner(ctx context.Context, name string) error {
+	err := s.repository.Add(ctx, Participant{ID: OwnerID, Kind: KindPerson, Name: name})
+	if errors.Is(err, ErrTaken) {
+		return nil
+	}
+	return err
+}
+
+// CreateBot takes the first identifier made from the display name that
+// neither the hub nor the daemon holds.
+func (s *service) CreateBot(ctx context.Context, bot NewBot) (Participant, error) {
+	name := strings.TrimSpace(bot.Name)
+	if name == "" {
+		return Participant{}, ErrNoName
+	}
+	base := slug(name)
+	for n := 1; n <= suffixes; n++ {
+		p := Participant{ID: suffixed(base, n), Kind: KindBot, Name: name, Role: bot.Role, SOUL: bot.SOUL}
+		if p.ID == OwnerID {
+			continue
+		}
+		err := s.declare(ctx, p, bot)
+		switch {
+		case errors.Is(err, ErrTaken):
+		case err != nil:
+			return Participant{}, err
+		default:
+			return p, nil
+		}
+	}
+	return Participant{}, fmt.Errorf("no identifier is free for %q: %w", name, ErrTaken)
+}
+
+// declare keeps p, which holds its identifier, and then declares its
+// Bot. A Bot that was not declared leaves no participant, and one that
+// could not be removed ends the search.
+func (s *service) declare(ctx context.Context, p Participant, bot NewBot) error {
+	if err := s.repository.Add(ctx, p); err != nil {
+		return err
+	}
+	err := s.bots.Declare(ctx, Declaration{
+		Name:         p.ID,
+		Role:         p.Role,
+		Instructions: instructions(p.SOUL),
+		Harness:      bot.Harness,
+		Internet:     bot.Internet,
+		Size:         bot.Size,
+		SessionFiles: bot.SessionFiles,
+	})
+	if err == nil {
+		return nil
+	}
+	if removeErr := s.repository.Remove(context.WithoutCancel(ctx), p.ID); removeErr != nil {
+		// err is not wrapped: an ErrTaken left in the chain would
+		// move on to the next suffix and drop this failure.
+		return errorx.Wrap(removeErr, fmt.Sprintf("remove %q after its Bot was not declared (%v)", p.ID, err))
+	}
+	return err
+}
+
+func instructions(soul string) string {
+	if soul = strings.TrimSpace(soul); soul == "" {
+		return MemoryNote
+	}
+	return soul + "\n\n" + MemoryNote
+}
+
+// slug makes an identifier of a display name: lowercase ASCII letters,
+// digits and '-', starting with a letter. A name without one of those
+// is "bot".
+func slug(name string) string {
+	var b strings.Builder
+	gap := false
+	for _, r := range strings.ToLower(name) {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') {
+			gap = true
+			continue
+		}
+		if gap && b.Len() > 0 {
+			b.WriteByte('-')
+		}
+		gap = false
+		b.WriteRune(r)
+	}
+	id := b.String()
+	switch {
+	case id == "":
+		return "bot"
+	case id[0] >= '0' && id[0] <= '9':
+		id = "bot-" + id
+	}
+	return cut(id, idMax)
+}
+
+// suffixed is the nth candidate of base: base itself, then base-2.
+func suffixed(base string, n int) string {
+	if n == 1 {
+		return base
+	}
+	suffix := "-" + strconv.Itoa(n)
+	return cut(base, idMax-len(suffix)) + suffix
+}
+
+// cut shortens an identifier to limit characters, not ending in '-',
+// which a Bot's name may not.
+func cut(id string, limit int) string {
+	if len(id) > limit {
+		id = id[:limit]
+	}
+	return strings.TrimRight(id, "-")
+}

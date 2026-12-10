@@ -4,17 +4,25 @@
 package main
 
 import (
+	"cmp"
+	"context"
+	"database/sql"
 	"io/fs"
 	"log"
 	"os"
+	"os/user"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/garamsh/garam/garam-desktop/frontend"
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/participant/daemon"
+	"github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registration"
+	"github.com/garamsh/garam/garam-desktop/internal/store"
 )
 
 func main() {
@@ -26,10 +34,14 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	daemon := place.New(nil)
+	local := place.New(nil)
+	hub, participants, err := openHub(context.Background(), local)
+	if err != nil {
+		log.Fatal(err)
+	}
 	var window *application.WebviewWindow
 	var wails *application.App
-	botNotes := &botNotifications{list: daemon.Bots, open: func(bot string) {
+	botNotes := &botNotifications{list: local.Bots, open: func(bot string) {
 		window.Show()
 		window.UnMinimise()
 		window.Focus()
@@ -38,9 +50,10 @@ func main() {
 	wails = application.New(application.Options{
 		Name: "garam",
 		Services: []application.Service{
-			application.NewService(app.NewPlaceService(daemon)),
+			application.NewService(app.NewPlaceService(local)),
 			application.NewService(app.NewAccountService(signedIn)),
-			application.NewService(app.NewRegistrationService(registration.New(signedIn, daemon))),
+			application.NewService(app.NewRegistrationService(registration.New(signedIn, local))),
+			application.NewService(app.NewParticipantService(participants)),
 			application.NewService(app.NewDaemonService(app.ExecRunner{})),
 			application.NewService(botNotes),
 		},
@@ -52,7 +65,33 @@ func main() {
 		Title: "garam",
 		URL:   "/",
 	})
-	if err := wails.Run(); err != nil {
+	err = wails.Run()
+	if closeErr := hub.Close(); closeErr != nil {
+		log.Print(closeErr)
+	}
+	if err != nil {
 		log.Fatal(err)
 	}
+}
+
+// openHub opens the hub's database and its participants, with the
+// operating system's user as the owner.
+func openHub(ctx context.Context, local *place.Client) (*sql.DB, participant.Service, error) {
+	path, err := store.Path(os.Getenv, os.UserHomeDir)
+	if err != nil {
+		return nil, nil, err
+	}
+	current, err := user.Current()
+	if err != nil {
+		return nil, nil, err
+	}
+	db, err := store.Open(ctx, path)
+	if err != nil {
+		return nil, nil, err
+	}
+	participants := participant.NewService(sqlite.New(db), daemon.New(local))
+	if err := participants.EnsureOwner(ctx, cmp.Or(current.Name, current.Username)); err != nil {
+		return nil, nil, err
+	}
+	return db, participants, nil
 }

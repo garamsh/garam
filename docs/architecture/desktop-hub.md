@@ -4,11 +4,13 @@ The local hub of `garam-desktop/`: the records one person and their
 bots share on one computer, how a bot is woken and answers, and the
 check every message passes.
 
-**Nothing here is built.**
 [ADR 0219](./adr/0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)
 decides it for the first release (#2343) and holds the tables of
 packages, rules and records; its decision numbers are cited below.
-The app around it is [desktop-app.md](./desktop-app.md).
+**Built are the database, the participants and creating a bot**
+(#2359), with no screen of their own yet; the rest below is decided and
+not built.
+The app around them is [desktop-app.md](./desktop-app.md).
 
 ## Shape
 
@@ -18,6 +20,23 @@ The app around it is [desktop-app.md](./desktop-app.md).
   nothing while the app is closed.
 - Domain packages carry no Wails or daemon type, so another host can
   take them (decision 2).
+
+## What is built
+
+- `internal/store/` opens `$XDG_DATA_HOME/garam/desktop/hub.db`
+  (`~/.local/share` where that is unset or relative), the file 0600 in
+  a 0700 directory, and applies the migrations beyond its
+  `user_version`, refusing a database a newer app wrote.
+- `internal/participant/` holds the participant and creating a bot,
+  with its SQLite code in `sqlite/` and its daemon code in `daemon/`.
+  The app keeps the owner at start, and `internal/app/` binds creating
+  and listing to the page.
+- Creating a bot keeps the participant, which reserves its identifier,
+  and then declares the Bot, with the SOUL followed by the memory note.
+  A name the hub or the daemon holds gets the next suffix; a failed
+  declaration removes the participant. An app killed between the two
+  leaves a participant without a Bot, which nothing yet repairs.
+- `internal/boundary/` holds the import rules of decision 2.
 
 ## Participants
 

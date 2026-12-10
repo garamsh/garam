@@ -1,0 +1,54 @@
+package daemon_test
+
+import (
+	"net/http"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
+	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/participant/daemon"
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+)
+
+// serve starts the reference daemon on a socket the environment names,
+// in a directory short enough for a socket's path.
+func serve(t *testing.T) {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "hub-")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	socket := filepath.Join(dir, "api.sock")
+	listener, err := v1alpha1.Listen(socket, -1)
+	require.NoError(t, err)
+	api := reference.New(reference.Options{Admitted: []int{os.Getuid()}})
+	server := &http.Server{Handler: api.Handler(), ConnContext: v1alpha1.ConnContext}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+	t.Setenv(v1alpha1.SocketEnv, socket)
+}
+
+func TestDeclare_WritesTheBotAndRefusesAHeldName(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	bots := daemon.New(client)
+	declaration := participant.Declaration{
+		Name: "mira", Role: "Lead", Instructions: "You lead.", Harness: "claude-code",
+	}
+
+	require.NoError(t, bots.Declare(t.Context(), declaration))
+
+	got, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, place.Definition{Role: "Lead", Instructions: "You lead.", Harness: "claude-code"},
+		got.Settings.Definition)
+	assert.Equal(t, place.StandardClass, got.Settings.Environment.Size)
+	assert.Equal(t, declared.LifetimeBot, got.Settings.Environment.Files)
+	assert.ErrorIs(t, bots.Declare(t.Context(), declaration), participant.ErrTaken)
+}

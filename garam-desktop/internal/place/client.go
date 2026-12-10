@@ -65,6 +65,11 @@ var (
 		"the object has another owner")
 )
 
+// maxAnswer bounds an answer read. A message's result is up to
+// v1alpha1.MaxBody of text (MSG-5), and JSON spells one byte with up to
+// six.
+const maxAnswer = 7 * v1alpha1.MaxBody
+
 // The backoff of T-9: from one second, doubling to thirty.
 const (
 	firstBackoff = time.Second
@@ -162,7 +167,7 @@ func sendBody(ctx context.Context, method, path string, query url.Values, header
 		return answer{}, fmt.Errorf("%w at %s: %w", cause, socket, err)
 	}
 	defer func() { _ = response.Body.Close() }()
-	read, err := io.ReadAll(io.LimitReader(response.Body, v1alpha1.MaxBody))
+	read, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer))
 	if err != nil {
 		return answer{}, fmt.Errorf("%w: read its answer: %w", ErrUnreachable, err)
 	}
@@ -190,6 +195,10 @@ func (a answer) failure(method, path string) error {
 		cause = ErrOwnerConflict
 	case v1alpha1.ErrNotFound:
 		cause = ErrNotFound
+	case v1alpha1.ErrMessageHeld:
+		cause = ErrMessageHeld
+	case v1alpha1.ErrInvalidRequest, v1alpha1.ErrRequestTooLarge:
+		cause = ErrInvalid
 	default:
 		return err
 	}

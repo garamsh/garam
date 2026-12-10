@@ -36,6 +36,17 @@ The app around them is [desktop-app.md](./desktop-app.md).
   A name the hub or the daemon holds gets the next suffix; a failed
   declaration removes the participant. An app killed between the two
   leaves a participant without a Bot, which nothing yet repairs.
+- `internal/message/` holds the owner's chat to a bot, the task each
+  message becomes and the bot's reply, with its SQLite code in
+  `sqlite/` and its daemon code in `daemon/`. `internal/app/` binds
+  sending and reading a conversation to the page.
+- A courier moves each bot's one task on every two seconds while the app
+  runs, the first time at start. A task waits while the daemon is
+  unreachable or older than release 0.5.0; it fails where the daemon
+  holds no such Bot or task, or refuses the message. The result is kept
+  before it is taken, in the step that ends the task, so a reply is made
+  once. A task that ended with no result keeps no reply.
+- Nothing yet notifies a person of a reply (decision 11).
 - `internal/boundary/` holds the import rules of decision 2.
 
 ## Participants

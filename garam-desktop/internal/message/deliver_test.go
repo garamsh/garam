@@ -1,0 +1,242 @@
+package message_test
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/message/daemon"
+	"github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	participantdaemon "github.com/garamsh/garam/garam-desktop/internal/participant/daemon"
+	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/store"
+)
+
+// hub is the app over the reference daemon, with the bot mira.
+type hub struct {
+	api    *reference.Server
+	socket string
+	path   string
+	// lost drops the answer of that many gives, which the daemon took.
+	lost int
+	message.Service
+	close func()
+}
+
+// Give gives through the daemon, and answers as one whose answer was
+// lost on the way back while lost lasts.
+func (h *hub) Give(ctx context.Context, bot, id, content string) error {
+	err := daemon.New(place.New(nil)).Give(ctx, bot, id, content)
+	if h.lost > 0 {
+		h.lost--
+		return message.ErrUnreachable
+	}
+	return err
+}
+
+func (h *hub) Read(ctx context.Context, bot, id string) (message.Result, error) {
+	return daemon.New(place.New(nil)).Read(ctx, bot, id)
+}
+
+func (h *hub) Take(ctx context.Context, bot, id string) error {
+	return daemon.New(place.New(nil)).Take(ctx, bot, id)
+}
+
+// start opens the app over what an earlier start kept.
+func (h *hub) start(t *testing.T) {
+	t.Helper()
+	db, err := store.Open(t.Context(), h.path)
+	require.NoError(t, err)
+	h.close = func() { _ = db.Close() }
+	t.Cleanup(h.close)
+	participants := participant.NewService(participantsqlite.New(db), participantdaemon.New(place.New(nil)))
+	require.NoError(t, participants.EnsureOwner(t.Context(), "Ada"))
+	h.Service = message.NewService(sqlite.New(db), participants, h, time.Now)
+	all, err := participants.List(t.Context())
+	require.NoError(t, err)
+	if len(all) == 1 {
+		_, err = participants.CreateBot(t.Context(), participant.NewBot{Name: "mira", Role: "Lead", Harness: "claude-code"})
+		require.NoError(t, err)
+	}
+}
+
+// listen starts a reference daemon on a socket of its own.
+func listen(t *testing.T) (*reference.Server, string) {
+	t.Helper()
+	// A socket's path is short.
+	dir, err := os.MkdirTemp("", "msg-")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	socket := filepath.Join(dir, "api.sock")
+	listener, err := v1alpha1.Listen(socket, -1)
+	require.NoError(t, err)
+	api := reference.New(reference.Options{Admitted: []int{os.Getuid()}})
+	server := &http.Server{Handler: api.Handler(), ConnContext: v1alpha1.ConnContext}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+	return api, socket
+}
+
+func newHub(t *testing.T) *hub {
+	t.Helper()
+	h := &hub{path: filepath.Join(t.TempDir(), "hub.db")}
+	h.api, h.socket = listen(t)
+	t.Setenv(v1alpha1.SocketEnv, h.socket)
+	h.start(t)
+	return h
+}
+
+func (h *hub) send(t *testing.T, body string) message.Message {
+	t.Helper()
+	m, err := h.Send(t.Context(), "mira", body)
+	require.NoError(t, err)
+	return m
+}
+
+func (h *hub) deliver(t *testing.T) []message.Message {
+	t.Helper()
+	replies, err := h.Deliver(t.Context())
+	require.NoError(t, err)
+	return replies
+}
+
+// said is the conversation as sender, text and task state.
+func (h *hub) said(t *testing.T) [][3]string {
+	t.Helper()
+	all, err := h.Conversation(t.Context(), "mira")
+	require.NoError(t, err)
+	said := make([][3]string, 0, len(all))
+	for _, e := range all {
+		said = append(said, [3]string{e.Sender, e.Body, string(e.Task)})
+	}
+	return said
+}
+
+func (h *hub) waiting(t *testing.T, id string) bool {
+	t.Helper()
+	result, err := h.Read(t.Context(), "mira", id)
+	if errors.Is(err, message.ErrGone) {
+		return false
+	}
+	require.NoError(t, err)
+	return !result.Ended
+}
+
+func TestDeliver_GivesOneTaskAtATimeInOrder(t *testing.T) {
+	h := newHub(t)
+	first := h.send(t, "one")
+	second := h.send(t, "two")
+
+	h.deliver(t)
+	h.deliver(t)
+
+	assert.True(t, h.waiting(t, first.ID))
+	assert.False(t, h.waiting(t, second.ID))
+	assert.Equal(t, [][3]string{{"owner", "one", "given"}, {"owner", "two", "pending"}}, h.said(t))
+
+	require.NoError(t, h.api.FinishMessage("mira", first.ID, v1alpha1.OutcomeDone, "done one"))
+	replies := h.deliver(t)
+	h.deliver(t)
+
+	require.Len(t, replies, 1)
+	assert.Equal(t, first.ID, replies[0].RepliedTo)
+	assert.True(t, h.waiting(t, second.ID))
+	assert.Equal(t, [][3]string{
+		{"owner", "one", "done"}, {"owner", "two", "given"}, {"mira", "done one", ""},
+	}, h.said(t))
+	_, err := h.Read(t.Context(), "mira", first.ID)
+	assert.ErrorIs(t, err, message.ErrGone, "the result was taken")
+}
+
+func TestDeliver_WaitsWhileTheDaemonIsUnreachable(t *testing.T) {
+	h := newHub(t)
+	m := h.send(t, "one")
+	t.Setenv(v1alpha1.SocketEnv, h.socket+".gone")
+
+	h.deliver(t)
+
+	assert.Equal(t, [][3]string{{"owner", "one", "pending"}}, h.said(t))
+	t.Setenv(v1alpha1.SocketEnv, h.socket)
+	h.deliver(t)
+	assert.True(t, h.waiting(t, m.ID))
+}
+
+func TestDeliver_KeepsAResultOfWhileTheAppWasClosedOnce(t *testing.T) {
+	h := newHub(t)
+	m := h.send(t, "one")
+	h.deliver(t)
+	h.close()
+	require.NoError(t, h.api.FinishMessage("mira", m.ID, v1alpha1.OutcomeDone, "while you were out"))
+
+	h.start(t)
+	first := h.deliver(t)
+	h.close()
+	h.start(t)
+	again := h.deliver(t)
+
+	assert.Len(t, first, 1)
+	assert.Empty(t, again)
+	assert.Equal(t, [][3]string{{"owner", "one", "done"}, {"mira", "while you were out", ""}}, h.said(t))
+}
+
+func TestDeliver_ShowsAFailedTaskAsFailed(t *testing.T) {
+	for _, outcome := range []string{v1alpha1.OutcomeFailed, v1alpha1.OutcomeCancelled} {
+		t.Run(outcome, func(t *testing.T) {
+			h := newHub(t)
+			m := h.send(t, "one")
+			h.deliver(t)
+			require.NoError(t, h.api.FinishMessage("mira", m.ID, outcome, ""))
+
+			assert.Empty(t, h.deliver(t))
+			assert.Equal(t, [][3]string{{"owner", "one", "failed"}}, h.said(t))
+		})
+	}
+}
+
+func TestDeliver_TakesAGiveWhoseAnswerWasLostAsGiven(t *testing.T) {
+	h := newHub(t)
+	m := h.send(t, "one")
+	h.lost = 1
+	h.deliver(t)
+	assert.Equal(t, [][3]string{{"owner", "one", "pending"}}, h.said(t))
+
+	h.deliver(t)
+
+	assert.Equal(t, [][3]string{{"owner", "one", "given"}}, h.said(t))
+	assert.True(t, h.waiting(t, m.ID))
+}
+
+func TestDeliver_FailsATaskOfABotTheDaemonDoesNotHold(t *testing.T) {
+	h := newHub(t)
+	h.send(t, "one")
+	// Another daemon, which was never told of mira.
+	_, other := listen(t)
+	t.Setenv(v1alpha1.SocketEnv, other)
+
+	h.deliver(t)
+
+	assert.Equal(t, [][3]string{{"owner", "one", "failed"}}, h.said(t))
+}
+
+func TestSend_RefusesWhatIsNoMessageToABot(t *testing.T) {
+	h := newHub(t)
+	_, err := h.Send(t.Context(), "mira", "")
+	assert.ErrorIs(t, err, message.ErrBody)
+	_, err = h.Send(t.Context(), participant.OwnerID, "hello")
+	assert.ErrorIs(t, err, message.ErrNotABot)
+	_, err = h.Send(t.Context(), "nobody", "hello")
+	assert.ErrorIs(t, err, message.ErrNotABot)
+	assert.Empty(t, h.said(t))
+}

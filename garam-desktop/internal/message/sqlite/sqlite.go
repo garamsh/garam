@@ -1,0 +1,159 @@
+// Package sqlite keeps messages and tasks in the hub's database.
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+)
+
+// Repository is the message.Repository over the hub's database.
+type Repository struct {
+	db *sql.DB
+}
+
+var _ message.Repository = (*Repository)(nil)
+
+// New returns the repository over db, which store opened.
+func New(db *sql.DB) *Repository {
+	return &Repository{db: db}
+}
+
+const insert = "INSERT INTO messages (id, sender, recipient, body, replied_to, sent_at) " +
+	"VALUES (?, ?, ?, ?, NULLIF(?, ''), ?)"
+
+const columns = "m.id, m.sender, m.recipient, m.body, COALESCE(m.replied_to, ''), m.sent_at"
+
+// Add implements message.Repository.
+func (r *Repository) Add(ctx context.Context, m message.Message, bot string) error {
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, insert, values(m)...); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, "INSERT INTO tasks (message, bot, state) VALUES (?, ?, ?)",
+			m.ID, bot, message.TaskPending)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("keep the message: %w", err)
+	}
+	return nil
+}
+
+// Conversation implements message.Repository.
+func (r *Repository) Conversation(ctx context.Context, a, b string) (all []message.Entry, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT "+columns+", COALESCE(t.state, '') FROM messages m LEFT JOIN tasks t ON t.message = m.id "+
+			"WHERE (m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1) ORDER BY m.seq", a, b)
+	if err != nil {
+		return nil, fmt.Errorf("read the conversation: %w", err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var e message.Entry
+		if err := scan(rows, &e.Message, &e.Task); err != nil {
+			return nil, fmt.Errorf("read the conversation: %w", err)
+		}
+		all = append(all, e)
+	}
+	return all, rows.Err()
+}
+
+// Heads implements message.Repository.
+func (r *Repository) Heads(ctx context.Context) ([]message.Task, error) {
+	return r.tasks(ctx, "t.message = (SELECT n.message FROM tasks n JOIN messages o ON o.id = n.message "+
+		"WHERE n.bot = t.bot AND n.state IN ('pending', 'given') ORDER BY n.state = 'pending', o.seq LIMIT 1)")
+}
+
+// Untaken implements message.Repository.
+func (r *Repository) Untaken(ctx context.Context) ([]message.Task, error) {
+	return r.tasks(ctx, "t.state IN ('done', 'failed') AND t.taken = 0")
+}
+
+// tasks answers the tasks where holds, oldest first.
+func (r *Repository) tasks(ctx context.Context, where string) (all []message.Task, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT "+columns+", t.bot, t.state FROM tasks t JOIN messages m ON m.id = t.message "+
+			"WHERE "+where+" ORDER BY m.seq")
+	if err != nil {
+		return nil, fmt.Errorf("list the tasks: %w", err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var t message.Task
+		if err := scan(rows, &t.Message, &t.Bot, &t.State); err != nil {
+			return nil, fmt.Errorf("list the tasks: %w", err)
+		}
+		all = append(all, t)
+	}
+	return all, rows.Err()
+}
+
+// Given implements message.Repository.
+func (r *Repository) Given(ctx context.Context, id string) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE tasks SET state = 'given' WHERE message = ? AND state = 'pending'", id); err != nil {
+		return fmt.Errorf("record the given task: %w", err)
+	}
+	return nil
+}
+
+// Finish implements message.Repository.
+func (r *Repository) Finish(ctx context.Context, id string, state message.TaskState, reply *message.Message) (bool, error) {
+	var ended int64
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		result, err := tx.ExecContext(ctx,
+			"UPDATE tasks SET state = ? WHERE message = ? AND state IN ('pending', 'given')", state, id)
+		if err != nil {
+			return err
+		}
+		if ended, err = result.RowsAffected(); err != nil || ended == 0 || reply == nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, insert, values(*reply)...)
+		return err
+	})
+	if err != nil {
+		return false, fmt.Errorf("end the task: %w", err)
+	}
+	return ended > 0, nil
+}
+
+// Taken implements message.Repository.
+func (r *Repository) Taken(ctx context.Context, id string) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE tasks SET taken = 1 WHERE message = ?", id); err != nil {
+		return fmt.Errorf("record the taken task: %w", err)
+	}
+	return nil
+}
+
+// write runs change in one transaction.
+func (r *Repository) write(ctx context.Context, change func(*sql.Tx) error) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := change(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func values(m message.Message) []any {
+	return []any{m.ID, m.Sender, m.Recipient, m.Body, m.RepliedTo, m.SentAt.UnixMilli()}
+}
+
+// scan reads the columns of one message, and then more.
+func scan(rows *sql.Rows, m *message.Message, more ...any) error {
+	var sentAt int64
+	into := append([]any{&m.ID, &m.Sender, &m.Recipient, &m.Body, &m.RepliedTo, &sentAt}, more...)
+	if err := rows.Scan(into...); err != nil {
+		return err
+	}
+	m.SentAt = time.UnixMilli(sentAt).UTC()
+	return nil
+}

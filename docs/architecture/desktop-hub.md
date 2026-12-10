@@ -70,9 +70,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
 - The page's chat lists the participants as one list, creates a bot
   from a name and a SOUL, and shows a conversation, which it reads
   again 2 seconds after each answer. A bot it creates has the standard
-  size. The hub gives a bot created with no harness `claude-code`, and
-  one with no host `api.anthropic.com` as its only one; it reaches it
-  where the PC's daemon gives workspaces a network.
+  size. The hub gives a bot created with no role `assistant`, since the
+  daemon refuses a Bot without one and the page asks for none, one with
+  no harness `claude-code`, and one with no host `api.anthropic.com` as
+  its only one; it reaches it where the PC's daemon gives workspaces a
+  network.
 - The page's inbox shows what waits for the owner, the grant requests
   and the held messages, above the owner's mail, which opening marks
   read and a reply answers. A bot's conversation leads to that bot's

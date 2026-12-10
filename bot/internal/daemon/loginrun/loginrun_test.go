@@ -320,6 +320,8 @@ func TestContainerSpec_PinsTheSandbox(t *testing.T) {
 	}, true)
 	assert.Equal(t, "harness@sha256:0", config.Image)
 	assert.Equal(t, harnessUser, config.User)
+	assert.Equal(t, []string{"claude"}, []string(config.Entrypoint), "the command, not the image's adapter, runs")
+	assert.Equal(t, []string{"setup-token"}, []string(config.Cmd))
 	assert.True(t, config.Tty, "the sign-in needs a terminal")
 	assert.Equal(t, [2]uint{consoleHeight, consoleWidth}, host.ConsoleSize, "wider than anything the harness prints on a line")
 	assert.True(t, config.OpenStdin)

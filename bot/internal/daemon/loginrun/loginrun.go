@@ -761,10 +761,17 @@ func containerSpec(c spec, stdin bool) (*container.Config, *container.HostConfig
 	if c.network {
 		mode = container.NetworkMode("bridge")
 	}
+	// The command replaces the image's entrypoint: the harness's image starts its adapter, which
+	// would take the command as arguments and run none of it.
+	var entrypoint, args []string
+	if len(c.command) > 0 {
+		entrypoint, args = c.command[:1], c.command[1:]
+	}
 	config := &container.Config{
 		Image:      c.image,
 		User:       c.user,
-		Cmd:        c.command,
+		Entrypoint: entrypoint,
+		Cmd:        args,
 		Env:        c.env,
 		Tty:        c.tty,
 		OpenStdin:  stdin,

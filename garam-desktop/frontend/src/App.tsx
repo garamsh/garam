@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Person } from "./account";
 import { AccountMenu } from "./AccountMenu";
 import { BotScreen } from "./BotScreen";
+import { Chat } from "./Chat";
 import { ConnectDialog } from "./ConnectDialog";
 import { Dashboard } from "./Dashboard";
 import { message } from "./message";
@@ -29,10 +30,14 @@ interface State {
   busy: boolean;
 }
 
-// The window: the shell holding the dashboard of this PC's Bots, the
-// screen of the one opened from it, or the sign-in.
+// What the navigation leads to, in its words.
+const VIEWS = { pc: "This PC", chat: "Chat" } as const;
+
+// The window: the shell holding the dashboard of this PC's Bots or the
+// screen of the one opened from it, the chat, or the sign-in.
 export function App({ core }: { core: Core }) {
   const { listBots } = core;
+  const [view, setView] = useState<keyof typeof VIEWS>("pc");
   const [open, setOpen] = useState<string>();
   const [undo, setUndo] = useState<Undoable>();
   const [undoFailure, setUndoFailure] = useState<string>();
@@ -142,16 +147,24 @@ export function App({ core }: { core: Core }) {
     );
   };
 
-  // Signed out with no bot here, signing in is all there is to do.
+  // Signed out with no bot here, signing in is all this PC's page has
+  // to do. The chat needs no account.
   const signInOnly =
     open === undefined &&
     signedIn === false &&
     !state.blocked &&
     state.read?.bots.length === 0;
-  const onSignIn = signingIn || signInOnly;
+  const onSignIn = signingIn || (view === "pc" && signInOnly);
 
   const { onOpenBot } = core;
-  useEffect(() => onOpenBot(setOpen), [onOpenBot]);
+  useEffect(
+    () =>
+      onOpenBot((name) => {
+        setView("pc");
+        setOpen(name);
+      }),
+    [onOpenBot],
+  );
 
   // A pause leaves for the dashboard, where its row says what follows.
   const paused = (done: Undoable) => {
@@ -170,6 +183,20 @@ export function App({ core }: { core: Core }) {
 
   return (
     <Shell
+      nav={(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map((to) => (
+        <Button
+          key={to}
+          variant={view === to ? "secondary" : "ghost"}
+          size="sm"
+          aria-current={view === to ? "page" : undefined}
+          onClick={() => {
+            setSigningIn(false);
+            setView(to);
+          }}
+        >
+          {VIEWS[to]}
+        </Button>
+      ))}
       account={
         signedIn !== undefined &&
         (signedIn || !onSignIn) && (
@@ -198,6 +225,8 @@ export function App({ core }: { core: Core }) {
           done={signedInNow}
           back={signInOnly ? undefined : () => setSigningIn(false)}
         />
+      ) : view === "chat" ? (
+        <Chat core={core} />
       ) : (
         <Content
           state={state}

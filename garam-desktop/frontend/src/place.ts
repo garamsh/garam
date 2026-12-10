@@ -1,6 +1,7 @@
 import { Browser, Call, Clipboard, Events } from "@wailsio/runtime";
 
 import { accountCore } from "./account";
+import { hubCore } from "./hub";
 
 // The task a Bot has in hand.
 export interface CurrentTask {
@@ -81,6 +82,7 @@ const OPEN_BOT = "open-bot";
 // token: the core reaches the daemon.
 export const core = {
   ...accountCore,
+  ...hubCore,
   listBots: async () => (await Call.ByName(`${PLACE}.Bots`)) as Listing,
   startService: async () =>
     (await Call.ByName(`${DAEMON}.Start`)) as DaemonStart,

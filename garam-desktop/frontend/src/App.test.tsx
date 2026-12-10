@@ -10,6 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { App } from "./App";
 import { stubAccount } from "./stubAccount";
+import { stubHub } from "./stubHub";
 import type { Bot, Core } from "./place";
 
 afterEach(() => {
@@ -46,6 +47,7 @@ const working = (summary: string) => ({
 
 const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   ...stubAccount,
+  ...stubHub,
   listBots: async () => ({ state: "read", bots: await listBots() }),
   startService: async () => ({ outcome: "started", detail: "" }),
   admit: async () => ({ outcome: "admitted", detail: "" }),
@@ -221,7 +223,7 @@ test("shows the core's error and reads again on request", async () => {
   );
   expect(screen.queryByRole("list")).toBeNull();
   expect(screen.getByRole("navigation", { name: "Main" }).textContent).toBe(
-    "garam",
+    "garamThis PCChat",
   );
 
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -248,4 +250,16 @@ test("reads again by itself and keeps the last list where that fails", async () 
     "helperReady · Waiting for new messages",
   ]);
   expect(screen.getByText(/last checked at/)).toBeDefined();
+});
+
+test("opens the chat with no account, where this PC holds no bot", async () => {
+  render(
+    <App core={{ ...coreOf(async () => []), signedIn: async () => false }} />,
+  );
+
+  // The sign-in is up: this PC's page has nothing else to show.
+  await screen.findByRole("button", { name: /sign in/i });
+  fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+
+  expect(await screen.findByRole("button", { name: "New bot" })).toBeDefined();
 });

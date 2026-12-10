@@ -1,0 +1,172 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { Chat } from "./Chat";
+import type { Entry, HubCore, Participant } from "./hub";
+import { stubHub } from "./stubHub";
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const who = (id: string, kind: Participant["kind"], name: string) => ({
+  id,
+  kind,
+  name,
+  role: "",
+  soul: "",
+});
+
+const owner = who("owner", "person", "Sam");
+const ada = who("ada", "bot", "Ada");
+
+const entry = (over: Partial<Entry>): Entry => ({
+  id: "1",
+  sender: "owner",
+  recipient: "ada",
+  body: "Hello",
+  repliedTo: "",
+  sentAt: "2026-12-11T10:00:00Z",
+  task: "",
+  ...over,
+});
+
+const hubOf = (over: Partial<HubCore>): HubCore => ({
+  ...stubHub,
+  participants: async () => [ada, owner],
+  ...over,
+});
+
+test("lists everybody without saying which is a bot", async () => {
+  render(<Chat core={hubOf({})} />);
+
+  const list = await screen.findByRole("list", { name: "Participants" });
+
+  expect([...list.children].map((row) => row.textContent)).toEqual([
+    "Ada",
+    "SamYou",
+  ]);
+});
+
+test("creates a bot from a name and a SOUL and opens its chat", async () => {
+  const createBot = vi.fn(async () => ada);
+  render(<Chat core={hubOf({ createBot })} />);
+
+  fireEvent.click(screen.getByRole("button", { name: "New bot" }));
+  fireEvent.change(screen.getByLabelText("Name"), {
+    target: { value: "Ada" },
+  });
+  fireEvent.change(screen.getByLabelText("SOUL"), {
+    target: { value: "A reviewer." },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Create bot" }));
+
+  expect(await screen.findByRole("heading", { name: "Ada" })).toBeDefined();
+  expect(createBot).toHaveBeenCalledWith({
+    name: "Ada",
+    soul: "A reviewer.",
+    role: "",
+    harness: "claude-code",
+    internet: ["api.anthropic.com"],
+    size: "",
+    sessionFiles: false,
+  });
+});
+
+test("keeps the form and says why a bot was not created", async () => {
+  const createBot = async () => {
+    throw new Error("the daemon cannot be asked now");
+  };
+  render(<Chat core={hubOf({ createBot })} />);
+
+  fireEvent.click(screen.getByRole("button", { name: "New bot" }));
+  fireEvent.change(screen.getByLabelText("Name"), {
+    target: { value: "Ada" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Create bot" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t create the bot: the daemon cannot be asked now",
+  );
+  expect(screen.getByRole("button", { name: "Create bot" })).toBeDefined();
+});
+
+test("sends a message, waits and shows the reply as it arrives", async () => {
+  let said: Entry[] = [];
+  const send = vi.fn(async (_bot: string, body: string) => {
+    said = [entry({ body, task: "given" })];
+  });
+  render(<Chat core={hubOf({ send, conversation: async () => said })} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
+  const box = screen.getByLabelText("Message to Ada");
+
+  vi.useFakeTimers();
+  fireEvent.change(box, { target: { value: "Hello" } });
+  await act(async () => void fireEvent.keyDown(box, { key: "Enter" }));
+
+  expect(send).toHaveBeenCalledWith("ada", "Hello");
+  expect(screen.getByRole("status").textContent).toBe("Waiting for Ada…");
+
+  said = [
+    entry({ task: "done" }),
+    entry({
+      id: "2",
+      sender: "ada",
+      recipient: "owner",
+      body: "Hi Sam",
+      repliedTo: "1",
+    }),
+  ];
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+
+  expect(screen.getByText("Hi Sam")).toBeDefined();
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+test("says which message got no answer", async () => {
+  const conversation = async () => [entry({ task: "failed" })];
+  render(<Chat core={hubOf({ conversation })} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
+
+  expect(await screen.findByText("Ada couldn’t answer this.")).toBeDefined();
+});
+
+test("keeps the draft of a message that was not sent", async () => {
+  const send = async () => {
+    throw new Error("a message is empty or longer than the daemon takes");
+  };
+  render(<Chat core={hubOf({ send })} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
+  const box = screen.getByLabelText<HTMLTextAreaElement>("Message to Ada");
+
+  fireEvent.change(box, { target: { value: "Hello" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Couldn’t send:",
+  );
+  expect(box.value).toBe("Hello");
+});
+
+test("keeps what was typed while a message was being sent", async () => {
+  let sent = () => {};
+  const send = () => new Promise<void>((resolve) => (sent = resolve));
+  render(<Chat core={hubOf({ send })} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
+  const box = screen.getByLabelText<HTMLTextAreaElement>("Message to Ada");
+
+  fireEvent.change(box, { target: { value: "Hello" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  fireEvent.change(box, { target: { value: "And one more" } });
+  await act(async () => sent());
+
+  expect(box.value).toBe("And one more");
+});

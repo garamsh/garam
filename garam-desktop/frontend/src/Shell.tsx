@@ -13,21 +13,24 @@ function Home(props: {
 // Shell is the frame every screen sits in: the top bar with the brand
 // and the navigation, and the content column under it.
 export function Shell({
+  nav,
   account,
   children,
 }: {
+  nav?: ReactNode;
   account?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="flex h-screen flex-col">
       <header className="flex h-topbar shrink-0 items-center gap-4 border-b px-4">
-        <nav aria-label="Main">
+        <nav aria-label="Main" className="flex items-center gap-4">
           <BrandMark
             linkComponent={Home}
             wordmark="garam"
             className="text-xl"
           />
+          {nav}
         </nav>
         <div className="ml-auto">{account}</div>
       </header>

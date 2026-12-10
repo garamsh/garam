@@ -36,10 +36,20 @@ The app around them is [desktop-app.md](./desktop-app.md).
   A name the hub or the daemon holds gets the next suffix; a failed
   declaration removes the participant. An app killed between the two
   leaves a participant without a Bot, which nothing yet repairs.
-- `internal/message/` holds the owner's chat to a bot, the task each
-  message becomes and the bot's reply, with its SQLite code in
-  `sqlite/` and its daemon code in `daemon/`. `internal/app/` binds
-  sending and reading a conversation to the page.
+- `internal/message/` holds chat and mail from any participant to any
+  other, a group's going to its lead, each person's and bot's inbox,
+  held messages, grant requests, the task each chat to a bot becomes and
+  the bot's reply, with its SQLite code in `sqlite/` and its daemon code
+  in `daemon/`. `internal/app/` binds sending, conversations, the inbox,
+  held messages, grant requests and the settings to the page.
+- Every send is decided by `Check` and kept in the same step, one send
+  at a time. A refused message is kept; a held or refused mail counts
+  against the sender's hourly limit. Approving a held chat to a bot
+  asks `Check` for the wake again.
+- A task's result is not a send: no `Check` decides it, and it counts as
+  neither a mail nor the one reply to the message that woke the bot. To
+  a bot it is mail. A bot's task input ends with how many mails it has
+  not read, where there are any.
 - A courier moves each bot's one task on every two seconds while the app
   runs, the first time at start. A task waits while the daemon is
   unreachable or older than release 0.5.0; it fails where the daemon
@@ -60,8 +70,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
 - `internal/permission/` holds `Check`, the nine rules of decision 12,
   the standing grants and the settings of decision 13, with its SQLite
   code in `sqlite/`. It asks an interface for who takes part, and one
-  for what was already said, which nothing yet implements. Nothing yet
-  calls it, and no screen changes a grant, a setting or a group.
+  for what was already said, which `internal/message/sqlite/` answers.
+  A group's lead acting on itself gets nothing from leading it. A tool
+  call is decided through `internal/message/`, which no bot tool calls
+  yet, and no screen shows an inbox or changes a grant, a setting or a
+  group.
 - `internal/boundary/` holds the import rules of decision 2.
 
 ## Participants

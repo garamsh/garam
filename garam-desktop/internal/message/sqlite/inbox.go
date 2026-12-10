@@ -1,0 +1,166 @@
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+)
+
+// Message implements message.Repository.
+func (r *Repository) Message(ctx context.Context, id string) (message.Message, error) {
+	var m message.Message
+	err := scan(r.db.QueryRowContext(ctx, "SELECT "+columns+" FROM messages m WHERE m.id = ?", id), &m)
+	if errors.Is(err, sql.ErrNoRows) {
+		return message.Message{}, message.ErrUnknown
+	}
+	if err != nil {
+		return message.Message{}, fmt.Errorf("read the message: %w", err)
+	}
+	return m, nil
+}
+
+// Received implements message.Repository, and with MailsSince the
+// history permission reads.
+func (r *Repository) Received(ctx context.Context, recipient, id string) (string, bool, error) {
+	var sender string
+	var replied bool
+	err := r.db.QueryRowContext(ctx,
+		"SELECT m.sender, EXISTS (SELECT 1 FROM messages a WHERE a.replied_to = m.id AND a.sender = m.recipient "+
+			"AND a.recipient = m.sender AND a.state = 'sent' AND a.result = 0) "+
+			"FROM messages m WHERE m.id = ? AND m.recipient = ? AND m.state = 'sent'", id, recipient).
+		Scan(&sender, &replied)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("read the received message: %w", err)
+	}
+	return sender, replied, nil
+}
+
+// MailsSince counts the mails sender has sent after since, the held and
+// the refused ones too, so that neither piles up past the limit.
+func (r *Repository) MailsSince(ctx context.Context, sender string, since time.Time) (int, error) {
+	return r.count(ctx, "SELECT COUNT(*) FROM messages "+
+		"WHERE kind = 'mail' AND result = 0 AND sender = ? AND sent_at > ?", sender, since.UnixMilli())
+}
+
+// Inbox implements message.Repository.
+func (r *Repository) Inbox(ctx context.Context, recipient string) (all []message.Mail, err error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT "+columns+", m.read FROM messages m "+
+		"WHERE m.kind = 'mail' AND m.state = 'sent' AND m.recipient = ? ORDER BY m.seq", recipient)
+	if err != nil {
+		return nil, fmt.Errorf("read the inbox: %w", err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var mail message.Mail
+		if err := scan(rows, &mail.Message, &mail.Read); err != nil {
+			return nil, fmt.Errorf("read the inbox: %w", err)
+		}
+		all = append(all, mail)
+	}
+	return all, rows.Err()
+}
+
+// Unread implements message.Repository.
+func (r *Repository) Unread(ctx context.Context, recipient string) (int, error) {
+	return r.count(ctx, "SELECT COUNT(*) FROM messages "+
+		"WHERE kind = 'mail' AND state = 'sent' AND read = 0 AND recipient = ?", recipient)
+}
+
+// Read implements message.Repository.
+func (r *Repository) Read(ctx context.Context, recipient, id string) (bool, error) {
+	return r.changed(ctx, "UPDATE messages SET read = 1 "+
+		"WHERE id = ? AND recipient = ? AND kind = 'mail' AND state = 'sent'", id, recipient)
+}
+
+// Held implements message.Repository.
+func (r *Repository) Held(ctx context.Context) (all []message.Message, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT "+columns+" FROM messages m WHERE m.state = 'held' ORDER BY m.seq")
+	if err != nil {
+		return nil, fmt.Errorf("list the held messages: %w", err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var m message.Message
+		if err := scan(rows, &m); err != nil {
+			return nil, fmt.Errorf("list the held messages: %w", err)
+		}
+		all = append(all, m)
+	}
+	return all, rows.Err()
+}
+
+// Release implements message.Repository.
+func (r *Repository) Release(ctx context.Context, id, bot string) (bool, error) {
+	released := false
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		result, err := tx.ExecContext(ctx, "UPDATE messages SET state = 'sent' WHERE id = ? AND state = 'held'", id)
+		if err != nil {
+			return err
+		}
+		n, err := result.RowsAffected()
+		if err != nil || n == 0 {
+			return err
+		}
+		released = true
+		return addTask(ctx, tx, id, bot)
+	})
+	if err != nil {
+		return false, fmt.Errorf("send the held message: %w", err)
+	}
+	return released, nil
+}
+
+// Refuse implements message.Repository.
+func (r *Repository) Refuse(ctx context.Context, id string) (bool, error) {
+	return r.changed(ctx, "UPDATE messages SET state = 'refused' WHERE id = ? AND state = 'held'", id)
+}
+
+// Running implements message.Repository. A call can arrive before the
+// task is recorded as given, so the bot's head task answers.
+func (r *Repository) Running(ctx context.Context, bot string) (string, int, bool, error) {
+	var chain string
+	var depth int
+	err := r.db.QueryRowContext(ctx,
+		"SELECT m.chain, m.depth + 1 FROM tasks t JOIN messages m ON m.id = t.message "+
+			"WHERE t.bot = ? AND t.state IN ('pending', 'given') ORDER BY t.state = 'pending', m.seq LIMIT 1", bot).
+		Scan(&chain, &depth)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", 0, false, nil
+	}
+	if err != nil {
+		return "", 0, false, fmt.Errorf("read the running task: %w", err)
+	}
+	return chain, depth, true, nil
+}
+
+// Wakes implements message.Repository.
+func (r *Repository) Wakes(ctx context.Context, chain string) (int, error) {
+	return r.count(ctx,
+		"SELECT COUNT(*) FROM tasks t JOIN messages m ON m.id = t.message WHERE m.chain = ?", chain)
+}
+
+func (r *Repository) count(ctx context.Context, query string, args ...any) (int, error) {
+	var n int
+	if err := r.db.QueryRowContext(ctx, query, args...).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count the messages: %w", err)
+	}
+	return n, nil
+}
+
+// changed runs query and reports whether it changed a row.
+func (r *Repository) changed(ctx context.Context, query string, args ...any) (bool, error) {
+	result, err := r.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return false, fmt.Errorf("change the message: %w", err)
+	}
+	n, err := result.RowsAffected()
+	return n > 0, err
+}

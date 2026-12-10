@@ -3,23 +3,52 @@ package message
 import (
 	"context"
 	"crypto/rand"
-	"slices"
+	"fmt"
+	"math"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
 )
 
-// Participants is who a message may be sent to.
+// Participants is who can send and receive. A group's identifier
+// resolves to its lead.
 type Participants interface {
-	List(ctx context.Context) ([]participant.Participant, error)
+	Resolve(ctx context.Context, id string) (participant.Participant, error)
 }
 
 // Service is what the hub does with messages.
 type Service interface {
-	// Send keeps the owner's chat to the bot, which becomes a task.
-	Send(ctx context.Context, bot, body string) (Message, error)
+	// Send keeps d if the hub allows it, holding one that needs the
+	// owner's grant, and answers ErrDenied for one it refuses. A chat to
+	// a bot becomes its task.
+	Send(ctx context.Context, d Draft) (Message, error)
 	// Conversation answers the chat between the owner and the bot.
 	Conversation(ctx context.Context, bot string) ([]Entry, error)
+	// Inbox answers the mail the participant received, read and unread.
+	Inbox(ctx context.Context, participant string) ([]Mail, error)
+	// MarkRead marks one mail of the participant's inbox read.
+	MarkRead(ctx context.Context, participant, id string) error
+
+	// Held answers the messages waiting for the owner.
+	Held(ctx context.Context) ([]Message, error)
+	// Approve sends the held message id, once, or granting its sender
+	// that action to its recipient for good.
+	Approve(ctx context.Context, id string, forGood bool) error
+	// Refuse keeps the held message id from ever being sent.
+	Refuse(ctx context.Context, id string) error
+
+	// UseTool says whether bot may call tool. A call needing a grant
+	// answers ErrNeedsGrant and asks the owner for it.
+	UseTool(ctx context.Context, bot, tool string) error
+	// Requests answers the grant requests waiting for the owner.
+	Requests(ctx context.Context) ([]Request, error)
+	// Grant adds the grant the request id asks for.
+	Grant(ctx context.Context, id string) error
+	// Decline closes the request id without a grant.
+	Decline(ctx context.Context, id string) error
+
 	// Deliver moves every bot's task one step on and answers the replies
 	// it kept. A daemon that cannot be asked is no error: the tasks wait.
 	// Only one call may run at a time.
@@ -27,8 +56,14 @@ type Service interface {
 }
 
 type service struct {
+	// deciding holds from a check to the record of what it allowed:
+	// permission.Check reserves neither the one reply nor a place under a
+	// limit, so two sends at once could both pass.
+	deciding sync.Mutex
+
 	repository   Repository
 	participants Participants
+	permission   Permission
 	bots         Bots
 	now          func() time.Time
 }
@@ -36,38 +71,162 @@ type service struct {
 // NewService returns the Service over its parts, which tells the time
 // by now.
 func NewService(
-	repository Repository, participants Participants, bots Bots,
+	repository Repository, participants Participants, permission Permission, bots Bots,
 	now func() time.Time,
 ) Service {
-	return &service{repository: repository, participants: participants, bots: bots, now: now}
+	return &service{
+		repository: repository, participants: participants, permission: permission, bots: bots, now: now,
+	}
 }
 
-func (s *service) Send(ctx context.Context, bot, body string) (Message, error) {
-	if body == "" || !s.bots.Fits(body) {
-		return Message{}, ErrBody
-	}
-	all, err := s.participants.List(ctx)
+func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
+	action, err := action(d.Kind)
 	if err != nil {
 		return Message{}, err
 	}
-	if !slices.ContainsFunc(all, func(p participant.Participant) bool {
-		return p.ID == bot && p.Kind == participant.KindBot
-	}) {
-		return Message{}, ErrNotABot
+	if d.Body == "" || !s.bots.Fits(input(d.Body, math.MaxInt32)) {
+		return Message{}, ErrBody
 	}
-	m := s.message(participant.OwnerID, bot, body, "")
+	sender, err := s.participants.Resolve(ctx, d.Sender)
+	if err != nil {
+		return Message{}, fmt.Errorf("find the sender %q: %w", d.Sender, err)
+	}
+	if sender.ID != d.Sender {
+		return Message{}, ErrSender
+	}
+	recipient, err := s.participants.Resolve(ctx, d.Recipient)
+	if err != nil {
+		return Message{}, fmt.Errorf("find the recipient %q: %w", d.Recipient, err)
+	}
+
+	s.deciding.Lock()
+	defer s.deciding.Unlock()
+
+	m := s.message(d.Kind, sender.ID, recipient.ID, d.Body, d.RepliedTo)
+	if recipient.ID != d.Recipient {
+		m.Group = d.Recipient
+	}
+	if err := s.place(ctx, &m, sender); err != nil {
+		return Message{}, err
+	}
+	about, err := s.about(ctx, m)
+	if err != nil {
+		return Message{}, err
+	}
+	answer, err := s.permission.Check(ctx, sender.ID, action, recipient.ID, about)
+	if err != nil {
+		return Message{}, fmt.Errorf("check the %s to %q: %w", d.Kind, recipient.ID, err)
+	}
+	bot := ""
+	switch answer {
+	case permission.AnswerAllow:
+		bot = woken(m, recipient)
+	case permission.AnswerNeedsGrant:
+		m.State = StateHeld
+	default:
+		return Message{}, fmt.Errorf("send the %s to %q: %w", d.Kind, recipient.ID, ErrDenied)
+	}
 	return m, s.repository.Add(ctx, m, bot)
+}
+
+// place puts m in its wake chain. The owner's message starts one. What
+// a bot sends belongs to the chain of the task it runs, and else a reply
+// to that of the message it answers.
+func (s *service) place(ctx context.Context, m *Message, sender participant.Participant) error {
+	var replied Message
+	if m.RepliedTo != "" {
+		from, _, err := s.repository.Received(ctx, sender.ID, m.RepliedTo)
+		if err != nil {
+			return err
+		}
+		if from == "" {
+			return fmt.Errorf("reply to %q: %w", m.RepliedTo, ErrUnknown)
+		}
+		if replied, err = s.repository.Message(ctx, m.RepliedTo); err != nil {
+			return err
+		}
+	}
+	if sender.ID == participant.OwnerID {
+		return nil
+	}
+	if sender.Kind == participant.KindBot {
+		chain, depth, running, err := s.repository.Running(ctx, sender.ID)
+		if err != nil {
+			return err
+		}
+		if running {
+			m.Chain, m.Depth = chain, depth
+			return nil
+		}
+	}
+	if m.RepliedTo != "" {
+		m.Chain, m.Depth = replied.Chain, replied.Depth
+	}
+	return nil
+}
+
+// about is what permission is told of m: the message it replies to and
+// where its chain stands.
+func (s *service) about(ctx context.Context, m Message) (permission.About, error) {
+	wakes, err := s.repository.Wakes(ctx, m.Chain)
+	if err != nil {
+		return permission.About{}, err
+	}
+	return permission.About{
+		RepliedTo: m.RepliedTo,
+		Chain:     permission.Chain{Depth: m.Depth, Wakes: wakes},
+	}, nil
 }
 
 func (s *service) Conversation(ctx context.Context, bot string) ([]Entry, error) {
 	return s.repository.Conversation(ctx, participant.OwnerID, bot)
 }
 
-// message is a new Message. Its ID is random: the daemon never frees an
-// identifier, so one counted by a database that was lost would collide.
-func (s *service) message(sender, recipient, body, repliedTo string) Message {
-	return Message{
-		ID: rand.Text(), Sender: sender, Recipient: recipient, Body: body,
-		RepliedTo: repliedTo, SentAt: s.now().UTC(),
+func (s *service) Inbox(ctx context.Context, participant string) ([]Mail, error) {
+	return s.repository.Inbox(ctx, participant)
+}
+
+func (s *service) MarkRead(ctx context.Context, participant, id string) error {
+	marked, err := s.repository.Read(ctx, participant, id)
+	if err == nil && !marked {
+		err = ErrUnknown
 	}
+	return err
+}
+
+// message is a new Message, sent and starting its own chain. Its ID is
+// random: the daemon never frees an identifier, so one counted by a
+// database that was lost would collide.
+func (s *service) message(kind Kind, sender, recipient, body, repliedTo string) Message {
+	id := rand.Text()
+	return Message{
+		ID: id, Kind: kind, Sender: sender, Recipient: recipient, Body: body,
+		RepliedTo: repliedTo, SentAt: s.now().UTC(), State: StateSent, Chain: id,
+	}
+}
+
+func action(kind Kind) (permission.Action, error) {
+	switch kind {
+	case KindChat:
+		return permission.ActionChatSend, nil
+	case KindMail:
+		return permission.ActionMailSend, nil
+	}
+	return "", ErrKind
+}
+
+// woken is the bot m gives a task to, or empty: only chat wakes.
+func woken(m Message, recipient participant.Participant) string {
+	if m.Kind == KindChat && recipient.Kind == participant.KindBot {
+		return recipient.ID
+	}
+	return ""
+}
+
+// input is a task's input: the message, and how much mail is unread.
+func input(body string, unread int) string {
+	if unread == 0 {
+		return body
+	}
+	return fmt.Sprintf("%s\n\n(Unread mail in your inbox: %d)", body, unread)
 }

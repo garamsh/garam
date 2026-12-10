@@ -2,6 +2,7 @@ package permission_test
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -170,6 +171,7 @@ func TestCheck_Send(t *testing.T) {
 		{"5 a second reply", receivedFrom("cal", true), "bob", chat, "cal", reply, permission.AnswerNeedsGrant},
 		{"5 a reply to another", receivedFrom("pat", false), "bob", chat, "cal", reply, permission.AnswerNeedsGrant},
 		{"5 a message not received", nil, "bob", mail, "cal", reply, permission.AnswerNeedsGrant},
+		{"7 a lead on itself", nil, "ann", wake, "ann", permission.About{}, permission.AnswerNeedsGrant},
 		{"6 a hand-off", nil, "bob", wake, "cal", handOff, permission.AnswerAllow},
 		{"6 a hand-off of another's", nil, "pat", wake, "cal", handOff, permission.AnswerNeedsGrant},
 		{"6 a hand-off to another", nil, "bob", wake, "pat", handOff, permission.AnswerNeedsGrant},
@@ -212,6 +214,25 @@ func TestCheck_ToolCallAsksForTheConnectorsGrant(t *testing.T) {
 	assert.Equal(t, permission.AnswerAllow, check(t, restarted, "bob", permission.ActionToolCall, "mail-server", permission.About{}))
 	assert.Equal(t, permission.AnswerNeedsGrant, check(t, restarted, "bob", permission.ActionToolCall, "other", permission.About{}))
 	assert.Equal(t, permission.AnswerNeedsGrant, check(t, restarted, "ann", permission.ActionToolCall, "mail-server", permission.About{}))
+}
+
+// broken is a store that answers nothing.
+type broken struct{ permission.Repository }
+
+var errBroken = errors.New("the store is broken")
+
+func (broken) Settings(context.Context) (permission.Settings, error) {
+	return permission.Settings{}, errBroken
+}
+
+func TestCheck_AllowsNothingWhenTheStoreFails(t *testing.T) {
+	h := seeded(t, filepath.Join(t.TempDir(), "hub.db"))
+	checker := permission.NewService(broken{}, h.participants, h.history, time.Now)
+
+	answer, err := checker.Check(t.Context(), "ann", permission.ActionChatSend, "bob", permission.About{})
+
+	require.ErrorIs(t, err, errBroken)
+	assert.NotEqual(t, permission.AnswerAllow, answer)
 }
 
 func TestCheck_RefusesWhatItDoesNotKnow(t *testing.T) {

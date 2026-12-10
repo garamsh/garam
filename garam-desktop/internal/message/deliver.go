@@ -52,14 +52,13 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		case err == nil, errors.Is(err, ErrGiven):
 			return nil, s.repository.Given(ctx, id)
 		case errors.Is(err, ErrGone), errors.Is(err, ErrRefused):
-			_, err = s.repository.Finish(ctx, id, TaskFailed, nil)
+			return nil, s.fail(ctx, id, err)
 		}
 		return nil, err
 	}
 	result, err := s.bots.Read(ctx, task.Bot, id)
 	if errors.Is(err, ErrGone) {
-		_, err = s.repository.Finish(ctx, id, TaskFailed, nil)
-		return nil, err
+		return nil, s.fail(ctx, id, err)
 	}
 	if err != nil || !result.Ended {
 		return nil, err
@@ -79,6 +78,15 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		return nil, err
 	}
 	return reply, nil
+}
+
+// fail ends a task the daemon will not run, and answers its reason, so
+// that it is reported.
+func (s *service) fail(ctx context.Context, id string, reason error) error {
+	if _, err := s.repository.Finish(ctx, id, TaskFailed, nil); err != nil {
+		return errors.Join(reason, err)
+	}
+	return reason
 }
 
 func (s *service) take(ctx context.Context, task Task) error {

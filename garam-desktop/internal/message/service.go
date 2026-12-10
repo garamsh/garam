@@ -43,7 +43,7 @@ func NewService(
 }
 
 func (s *service) Send(ctx context.Context, bot, body string) (Message, error) {
-	if body == "" || len(body) > maxBody {
+	if body == "" || !s.bots.Fits(body) {
 		return Message{}, ErrBody
 	}
 	all, err := s.participants.List(ctx)

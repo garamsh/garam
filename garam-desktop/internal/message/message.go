@@ -9,10 +9,6 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// maxBody is the most one message holds, which is what the daemon takes
-// of one.
-const maxBody = 1 << 20
-
 // Message is one thing a participant said to another.
 type Message struct {
 	// ID is also the identifier of the message's task, where it has one.
@@ -63,9 +59,9 @@ type Result struct {
 }
 
 var (
-	// ErrBody is a message without text, or with more than the daemon
-	// takes.
-	ErrBody = errorx.New(errorx.KindInvalidArgument, "a message holds between 1 byte and 1 MiB of text")
+	// ErrBody is a message without text, or one whose request to the
+	// daemon, escapes included, is larger than the daemon reads.
+	ErrBody = errorx.New(errorx.KindInvalidArgument, "a message is empty or longer than the daemon takes")
 	// ErrNotABot is chat to a participant that is no bot.
 	ErrNotABot = errorx.New(errorx.KindNotFound, "no such bot")
 )

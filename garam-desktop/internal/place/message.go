@@ -26,10 +26,22 @@ var (
 		"the daemon refuses the request")
 )
 
+// MessageFits says whether the daemon reads the whole request that
+// gives content. Its limit is on the encoded body, where one byte of
+// text takes up to six.
+func MessageFits(content string) bool {
+	body, err := newMessage(content)
+	return err == nil && len(body) <= v1alpha1.MaxBody
+}
+
+func newMessage(content string) ([]byte, error) {
+	return json.Marshal(v1alpha1.NewMessage{Content: content})
+}
+
 // GiveMessage gives the Bot bot a message under id, its task's
 // identifier.
 func (c *Client) GiveMessage(ctx context.Context, bot, id, content string) error {
-	body, err := json.Marshal(v1alpha1.NewMessage{Content: content})
+	body, err := newMessage(content)
 	if err != nil {
 		return err
 	}

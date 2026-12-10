@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -44,6 +45,10 @@ func (h *hub) Give(ctx context.Context, bot, id, content string) error {
 		return message.ErrUnreachable
 	}
 	return err
+}
+
+func (h *hub) Fits(content string) bool {
+	return daemon.New(place.New(nil)).Fits(content)
 }
 
 func (h *hub) Read(ctx context.Context, bot, id string) (message.Result, error) {
@@ -225,9 +230,32 @@ func TestDeliver_FailsATaskOfABotTheDaemonDoesNotHold(t *testing.T) {
 	_, other := listen(t)
 	t.Setenv(v1alpha1.SocketEnv, other)
 
+	_, err := h.Deliver(t.Context())
+
+	require.ErrorIs(t, err, message.ErrGone)
+	assert.ErrorContains(t, err, "not_found")
+	assert.Equal(t, [][3]string{{"owner", "one", "failed"}}, h.said(t))
+	h.deliver(t)
+}
+
+func TestSend_TakesWhatTheDaemonReadsInOneRequest(t *testing.T) {
+	// What the request holds besides the text.
+	const wrapping = len(`{"content":""}`)
+	longest := strings.Repeat("a", v1alpha1.MaxBody-wrapping)
+	// Each is written as six bytes.
+	escaped := strings.Repeat("<", (v1alpha1.MaxBody-wrapping)/6+1)
+	h := newHub(t)
+
+	_, err := h.Send(t.Context(), "mira", longest+"a")
+	assert.ErrorIs(t, err, message.ErrBody)
+	_, err = h.Send(t.Context(), "mira", escaped)
+	assert.ErrorIs(t, err, message.ErrBody)
+	h.send(t, longest)
 	h.deliver(t)
 
-	assert.Equal(t, [][3]string{{"owner", "one", "failed"}}, h.said(t))
+	said := h.said(t)
+	require.Len(t, said, 1)
+	assert.Equal(t, "given", said[0][2])
 }
 
 func TestSend_RefusesWhatIsNoMessageToABot(t *testing.T) {

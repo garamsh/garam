@@ -24,6 +24,11 @@ func New(client *place.Client) *Bots {
 	return &Bots{client: client}
 }
 
+// Fits implements message.Bots.
+func (b *Bots) Fits(content string) bool {
+	return place.MessageFits(content)
+}
+
 // Give implements message.Bots.
 func (b *Bots) Give(ctx context.Context, bot, id, content string) error {
 	return translate(b.client.GiveMessage(ctx, bot, id, content))

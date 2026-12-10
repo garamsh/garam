@@ -4,6 +4,8 @@ import "context"
 
 // Bots is the bots' tasks at the daemon.
 type Bots interface {
+	// Fits says whether one Give carries content.
+	Fits(content string) bool
 	// Give gives bot the task id with the input content. It answers
 	// ErrGiven for an id given before, ErrGone for a bot the daemon does
 	// not hold, ErrRefused or ErrUnreachable.

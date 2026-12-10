@@ -54,6 +54,10 @@ type Service interface {
 	// it kept. A daemon that cannot be asked is no error: the tasks wait.
 	// Only one call may run at a time.
 	Deliver(ctx context.Context) ([]Message, error)
+	// Notify calls tell with each reply to a person that no call took
+	// yet. A reply is recorded as told before tell is called, so it is
+	// told once at most, and one tell fails on is not told again.
+	Notify(ctx context.Context, tell func(Message) error) error
 }
 
 type service struct {

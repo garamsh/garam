@@ -1,0 +1,85 @@
+# The desktop hub
+
+The local hub of `garam-desktop/`: the records one person and their
+bots share on one computer, how a bot is woken and answers, and the
+check every message passes.
+
+**Nothing here is built.**
+[ADR 0219](./adr/0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)
+decides it for the first release (#2343) and holds the tables of
+packages, rules and records; its decision numbers are cited below.
+The app around it is [desktop-app.md](./desktop-app.md).
+
+## Shape
+
+- Go packages in `garam-desktop/internal/`, run in the app's process,
+  over one SQLite database of the local user's (decision 1). The hub
+  listens on no network, but for a connector's sign-in, and does
+  nothing while the app is closed.
+- Domain packages carry no Wails or daemon type, so another host can
+  take them (decision 2).
+
+## Participants
+
+- People and bots are one type; only administration screens show which
+  (decision 3). The one person is the owner, the local
+  operating-system user.
+- Identifiers are immutable and compose into GRNs under the
+  organization `local` (decision 4).
+- A group has exactly one lead and acts through it: a request to the
+  group is a request to the lead (decision 5).
+
+## A bot
+
+- A bot is a participant and a Bot declared at the PC's daemon under
+  the same name. Its SOUL is the declared instructions; it writes its
+  own memory on its data volume (decision 6).
+- Its workers are its harness's helpers, with its authority and no
+  other (decision 7).
+
+## The daemon
+
+The hub is a client of interface 12 and needs from `bot/` a message to
+a Bot, a task's result, and the Bot's tool calls carried to the hub
+(decision 8). It gives a bot one task at a time (decision 9).
+
+## Chat, mail and permission
+
+- Chat wakes a bot as a task and notifies a person; mail piles up
+  (decisions 10 and 11).
+- Every message, wake and connector call passes `Check(principal,
+  action, resource, about)`, answering `allow`, `deny` or
+  `needs-grant`. A message or wake needing a grant is held; a connector
+  call is refused and the owner gets a grant request (decision 12).
+- The bot-to-bot switch, the mail limit and the wake chain's limits are
+  the owner's settings (decision 13).
+
+## Products
+
+A product has a manager: a person, a bot or a group. Processes form
+chains and branches; items move along them and may split into sub-items,
+and handing an item on wakes the next owner (decisions 14 and 15).
+
+## Connectors, automations and documents
+
+- A personal connector is a remote MCP server with its own OAuth, its
+  token in the Secret Service keyring; the hub calls it, so no token
+  reaches a workspace (decision 16). An organization's apps stay with
+  [bot ADR 0038](../../bot/docs/architecture/adr/0038-garam-brokers-external-apps-through-one-official-app-per-service-scopes-in-garam-iam-and-short-narrowed-tokens.md).
+- Automations are chat from the owner on a schedule (decision 17).
+- Documents are readable and writable by every participant, and their
+  HTML runs no script (decision 18).
+
+## Open questions
+
+- The interface 12 releases that carry decision 8, which `bot/`'s ADRs
+  decide.
+- Who registers the OAuth clients the app ships.
+- How the hub's records move to an organization.
+
+## Decisions this rests on
+
+- [ADR 0219](./adr/0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)
+  — the hub
+- [ADR 0202](./adr/0202-the-desktop-app-is-a-wails-application-in-garam-desktop-with-a-go-core-and-two-clients-that-never-meet.md)
+  — the app, superseded in part by 0219

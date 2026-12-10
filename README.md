@@ -241,24 +241,21 @@ cowork-web-image-e2e policy-image-e2e`.
 
 ## Test image
 
-Another repository's CI copies `garam`, `testprincipal` and the
-migrations of one commit out of the test image
-([ADR-0092](./docs/architecture/adr/0092-a-test-image-is-published-to-ghcr-from-dev-and-no-release-carries-it.md)),
-which an operator pushes to an ECR repository of its own under their
-own AWS credentials; no workflow publishes it
-([ADR-0093](./docs/architecture/adr/0093-an-operator-pushes-the-test-image-to-the-accounts-ecr.md)).
-From a clean checkout:
+The test image carries `garam`, `testprincipal` and the migrations of
+one commit for another repository's CI
+([ADR-0092](./docs/architecture/adr/0092-a-test-image-is-published-to-ghcr-from-dev-and-no-release-carries-it.md)).
+No registry holds it: the repository an operator pushed it to was
+deleted on 2026-12-09
+([ADR-0093](./docs/architecture/adr/0093-an-operator-pushes-the-test-image-to-the-accounts-ecr.md)
+§Errata). It still builds from a clean checkout:
 
 ```sh
 make test-image       # builds garam-test:<HEAD>
 make test-image-e2e   # builds it, then checks the paths, linking and label
-make test-image-push  # builds and checks it, then pushes it to ECR
-make test-image-pin COMMIT=<hash> CONSUMER=<name>  # moves pinned-<name>
 ```
 
-`platform/tests/testprincipal/README.md` §The test image is the
-consumer's contract: what it holds, how to pin it, and how long a
-version stays.
+`platform/tests/testprincipal/README.md` §The test image says what it
+holds.
 
 ## Development model
 

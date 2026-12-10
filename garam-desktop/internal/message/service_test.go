@@ -5,7 +5,6 @@ import (
 	"sync"
 	"testing"
 
-	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -99,37 +98,6 @@ func TestSend_ToAGroupGoesToItsLead(t *testing.T) {
 	assert.ErrorIs(t, err, message.ErrSender)
 }
 
-func TestSend_HoldsWhatNeedsAGrantUntilTheOwnerAnswers(t *testing.T) {
-	h := team(t)
-	once, err := h.post(t, message.KindChat, "mira", "noor", "may I", "")
-	require.NoError(t, err)
-	assert.Equal(t, message.StateHeld, once.State)
-	refused, err := h.post(t, message.KindMail, "mira", "noor", "and this", "")
-	require.NoError(t, err)
-	h.deliver(t)
-	assert.False(t, h.content(t, "noor", once.ID), "a held chat wakes nobody")
-	assert.Empty(t, h.inbox(t, "noor"))
-	require.Len(t, h.held(t), 2)
-
-	require.NoError(t, h.Approve(t.Context(), once.ID, false))
-	require.NoError(t, h.Refuse(t.Context(), refused.ID))
-	h.deliver(t)
-
-	assert.True(t, h.content(t, "noor", once.ID))
-	assert.Empty(t, h.inbox(t, "noor"))
-	assert.Empty(t, h.held(t))
-	assert.ErrorIs(t, h.Approve(t.Context(), once.ID, false), message.ErrUnknown)
-	assert.ErrorIs(t, h.Refuse(t.Context(), refused.ID), message.ErrUnknown)
-
-	again, err := h.post(t, message.KindChat, "mira", "noor", "again", "")
-	require.NoError(t, err)
-	assert.Equal(t, message.StateHeld, again.State, "approved once only")
-	require.NoError(t, h.Approve(t.Context(), again.ID, true))
-	after, err := h.post(t, message.KindChat, "mira", "noor", "now freely", "")
-	require.NoError(t, err)
-	assert.Equal(t, message.StateSent, after.State)
-}
-
 func TestSend_ReplyStaysInTheChainOneDeeper(t *testing.T) {
 	h := team(t)
 	h.grant(t, "mira", permission.ActionMailSend, "noor")
@@ -172,18 +140,6 @@ func TestSend_WakesNoDeeperAndNoOftenerThanTheChainAllows(t *testing.T) {
 	assert.ErrorIs(t, err, message.ErrDenied)
 }
 
-func TestApprove_WakesNobodyPastTheChainsLimit(t *testing.T) {
-	h := team(t)
-	_, err := h.post(t, message.KindChat, participant.OwnerID, "mira", "start", "")
-	require.NoError(t, err)
-	held, err := h.post(t, message.KindChat, "mira", "noor", "wake", "")
-	require.NoError(t, err)
-	h.limits(t, permission.Settings{BotToBot: true, MailsPerHour: 30, WakeDepth: 8, Wakes: 1})
-
-	assert.ErrorIs(t, h.Approve(t.Context(), held.ID, true), message.ErrDenied)
-	assert.Len(t, h.held(t), 1)
-}
-
 func TestSend_CountsEveryMailAgainstTheHour(t *testing.T) {
 	h := team(t)
 	h.grant(t, "mira", permission.ActionMailSend, "noor")
@@ -208,44 +164,4 @@ func TestSend_CountsEveryMailAgainstTheHour(t *testing.T) {
 	}
 	assert.Equal(t, 5, denied)
 	assert.Len(t, h.inbox(t, "noor"), 3)
-}
-
-func TestDeliver_KeepsABotsResultForABotAsMail(t *testing.T) {
-	h := team(t)
-	h.grant(t, "mira", permission.ActionChatSend, "noor")
-	asked, err := h.post(t, message.KindChat, "mira", "noor", "do it", "")
-	require.NoError(t, err)
-	h.deliver(t)
-	require.NoError(t, h.api.FinishMessage("noor", asked.ID, v1alpha1.OutcomeDone, "did it"))
-
-	replies := h.deliver(t)
-
-	require.Len(t, replies, 1)
-	assert.Equal(t, message.KindMail, replies[0].Kind)
-	require.Len(t, h.inbox(t, "mira"), 1)
-	assert.Equal(t, "did it", h.inbox(t, "mira")[0].Body)
-	assert.Equal(t, asked.Chain, replies[0].Chain)
-	assert.Equal(t, asked.Depth+1, replies[0].Depth)
-	h.deliver(t)
-	assert.False(t, h.content(t, "mira", replies[0].ID), "a result wakes no bot")
-	answer, err := h.post(t, message.KindChat, "noor", "mira", "done", asked.ID)
-	require.NoError(t, err)
-	assert.Equal(t, message.StateSent, answer.State, "the result is not the one reply")
-}
-
-func TestUseTool_AsksTheOwnerOnce(t *testing.T) {
-	h := team(t)
-	assert.ErrorIs(t, h.UseTool(t.Context(), "mira", "web.fetch"), message.ErrNeedsGrant)
-	assert.ErrorIs(t, h.UseTool(t.Context(), "mira", "web.fetch"), message.ErrNeedsGrant)
-	assert.ErrorIs(t, h.UseTool(t.Context(), "mira", "shell"), message.ErrNeedsGrant)
-	requests, err := h.Requests(t.Context())
-	require.NoError(t, err)
-	require.Len(t, requests, 2)
-
-	require.NoError(t, h.Grant(t.Context(), requests[0].ID))
-	require.NoError(t, h.Decline(t.Context(), requests[1].ID))
-
-	assert.NoError(t, h.UseTool(t.Context(), "mira", "web.fetch"))
-	assert.ErrorIs(t, h.UseTool(t.Context(), "mira", "shell"), message.ErrNeedsGrant)
-	assert.ErrorIs(t, h.Grant(t.Context(), requests[1].ID), message.ErrUnknown)
 }

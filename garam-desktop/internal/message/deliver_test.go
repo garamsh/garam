@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -283,4 +283,27 @@ func TestSend_RefusesWhatIsNoMessage(t *testing.T) {
 	_, err = h.Send(t.Context(), message.Draft{Sender: participant.OwnerID, Recipient: "mira", Body: "hello"})
 	assert.ErrorIs(t, err, message.ErrKind)
 	assert.Empty(t, h.said(t))
+}
+
+func TestDeliver_KeepsABotsResultForABotAsMail(t *testing.T) {
+	h := team(t)
+	h.grant(t, "mira", permission.ActionChatSend, "noor")
+	asked, err := h.post(t, message.KindChat, "mira", "noor", "do it", "")
+	require.NoError(t, err)
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("noor", asked.ID, v1alpha1.OutcomeDone, "did it"))
+
+	replies := h.deliver(t)
+
+	require.Len(t, replies, 1)
+	assert.Equal(t, message.KindMail, replies[0].Kind)
+	require.Len(t, h.inbox(t, "mira"), 1)
+	assert.Equal(t, "did it", h.inbox(t, "mira")[0].Body)
+	assert.Equal(t, asked.Chain, replies[0].Chain)
+	assert.Equal(t, asked.Depth+1, replies[0].Depth)
+	h.deliver(t)
+	assert.False(t, h.content(t, "mira", replies[0].ID), "a result wakes no bot")
+	answer, err := h.post(t, message.KindChat, "noor", "mira", "done", asked.ID)
+	require.NoError(t, err)
+	assert.Equal(t, message.StateSent, answer.State, "the result is not the one reply")
 }

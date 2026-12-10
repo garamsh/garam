@@ -10,6 +10,13 @@ type Service interface {
 	CreateBot(ctx context.Context, bot NewBot) (Participant, error)
 	// List answers every participant, ordered by ID.
 	List(ctx context.Context) ([]Participant, error)
+	// CreateGroup keeps a new group.
+	CreateGroup(ctx context.Context, group NewGroup) (Group, error)
+	// Resolve answers the participant id names, which is a group's
+	// lead. An id of neither is ErrUnknown.
+	Resolve(ctx context.Context, id string) (Participant, error)
+	// Leads reports whether lead leads a group member is in.
+	Leads(ctx context.Context, lead, member string) (bool, error)
 }
 
 type service struct {

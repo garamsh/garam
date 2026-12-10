@@ -54,6 +54,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   size, the `claude-code` harness and `api.anthropic.com` as its only
   host; it reaches it where the PC's daemon gives workspaces a network.
 - Nothing yet notifies a person of a reply (decision 11).
+- `internal/participant/` also holds groups: members and one lead, who
+  is one of them. An identifier is a group's or a participant's, never
+  both, and resolving a group's answers its lead.
+- `internal/permission/` holds `Check`, the nine rules of decision 12,
+  the standing grants and the settings of decision 13, with its SQLite
+  code in `sqlite/`. It asks an interface for who takes part, and one
+  for what was already said, which nothing yet implements. Nothing yet
+  calls it, and no screen changes a grant, a setting or a group.
 - `internal/boundary/` holds the import rules of decision 2.
 
 ## Participants

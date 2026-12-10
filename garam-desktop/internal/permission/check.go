@@ -10,9 +10,7 @@ import (
 func (s *service) Check(
 	ctx context.Context, principal string, action Action, resource string, about About,
 ) (Answer, error) {
-	switch action {
-	case ActionChatSend, ActionMailSend, ActionWake, ActionToolCall:
-	default:
+	if !action.valid() {
 		return "", ErrAction
 	}
 	from, err := s.participants.Resolve(ctx, principal)

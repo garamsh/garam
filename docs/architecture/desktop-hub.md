@@ -109,6 +109,22 @@ The app around them is [desktop-app.md](./desktop-app.md).
   sent, so a crash or restart sends none twice, and one whose send fails
   is not sent again. A schedule newly set or turned on is due only from
   then.
+- `internal/connectors/` holds the personal connectors the owner adds
+  by hand: an identifier made from the name as a bot's is, a name, a
+  server URL and a keyring reference, with its SQLite code in
+  `sqlite/` and its Secret Service code in `keyring/`. An optional
+  token is kept in the Secret Service keyring and nowhere else: not in
+  `hub.db`, a log, an error or what the page reads. A computer where no
+  Secret Service answers adds no connector, with or without a token,
+  and nothing falls back to a file. A token goes only to an `https`
+  server, and a URL holding a user or password is refused.
+- The bots given a connector are the `tool.call` grants on its
+  identifier, which `internal/permission/` now also takes back.
+  Removing a connector deletes its keyring entry, then every grant of
+  it, then the connector, so a removal that stops part way is finished
+  by removing again. `internal/app/` binds adding, listing, removing,
+  giving and taking back to the page, which has no screen for them yet;
+  the hub calls no connector's server yet.
 - `internal/boundary/` holds the import rules of decision 2.
 
 ## Participants

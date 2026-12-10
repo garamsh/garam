@@ -4,6 +4,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
@@ -40,6 +41,49 @@ func (r *Repository) Granted(ctx context.Context, g permission.Grant) (bool, err
 		return false, fmt.Errorf("read the grant of %s to %q: %w", g.Action, g.Principal, err)
 	}
 	return granted, nil
+}
+
+// RemoveGrant implements permission.Repository.
+func (r *Repository) RemoveGrant(ctx context.Context, g permission.Grant) error {
+	if _, err := r.db.ExecContext(ctx,
+		"DELETE FROM grants WHERE principal = ? AND action = ? AND resource = ?",
+		g.Principal, g.Action, g.Resource); err != nil {
+		return fmt.Errorf("remove the grant of %s to %q: %w", g.Action, g.Principal, err)
+	}
+	return nil
+}
+
+// RemoveGrantsOn implements permission.Repository.
+func (r *Repository) RemoveGrantsOn(ctx context.Context, action permission.Action, resource string) error {
+	if _, err := r.db.ExecContext(ctx,
+		"DELETE FROM grants WHERE action = ? AND resource = ?", action, resource); err != nil {
+		return fmt.Errorf("remove the grants of %s on %q: %w", action, resource, err)
+	}
+	return nil
+}
+
+// Principals implements permission.Repository.
+func (r *Repository) Principals(
+	ctx context.Context, action permission.Action, resource string,
+) (_ []string, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT principal FROM grants WHERE action = ? AND resource = ? ORDER BY principal", action, resource)
+	if err != nil {
+		return nil, fmt.Errorf("read the grants of %s on %q: %w", action, resource, err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	principals := []string{}
+	for rows.Next() {
+		var principal string
+		if err := rows.Scan(&principal); err != nil {
+			return nil, fmt.Errorf("read a grant of %s on %q: %w", action, resource, err)
+		}
+		principals = append(principals, principal)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read the grants of %s on %q: %w", action, resource, err)
+	}
+	return principals, nil
 }
 
 // Settings implements permission.Repository.

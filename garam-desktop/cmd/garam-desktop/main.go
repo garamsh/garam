@@ -20,6 +20,9 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	automationsqlite "github.com/garamsh/garam/garam-desktop/internal/automation/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/connectors"
+	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
+	connectorsqlite "github.com/garamsh/garam/garam-desktop/internal/connectors/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
@@ -65,6 +68,8 @@ func main() {
 			application.NewService(app.NewParticipantService(participants)),
 			application.NewService(app.NewMessageService(messages)),
 			application.NewService(app.NewSettingsService(permissions)),
+			application.NewService(app.NewConnectorService(
+				connectors.NewService(connectorsqlite.New(hub), keyring.Keyring{}, permissions))),
 			application.NewService(&delivery{messages: messages}),
 			application.NewService(&repair{participants: participants}),
 			application.NewService(app.NewAutomationService(automations)),

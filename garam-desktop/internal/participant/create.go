@@ -57,9 +57,9 @@ func (s *service) create(ctx context.Context, bot NewBot) (Participant, error) {
 	if len(bot.Internet) == 0 {
 		bot.Internet = []string{defaultHost}
 	}
-	base := slug(name, "bot")
+	base := Slug(name, "bot")
 	for n := 1; n <= suffixes; n++ {
-		p := Participant{ID: suffixed(base, n), Kind: KindBot, Name: name, Role: bot.Role, SOUL: bot.SOUL}
+		p := Participant{ID: Suffixed(base, n), Kind: KindBot, Name: name, Role: bot.Role, SOUL: bot.SOUL}
 		if p.ID == OwnerID {
 			continue
 		}
@@ -111,10 +111,10 @@ func instructions(soul string) string {
 	return soul + "\n\n" + MemoryNote
 }
 
-// slug makes an identifier of a display name: lowercase ASCII letters,
+// Slug makes an identifier of a display name: lowercase ASCII letters,
 // digits and '-', starting with a letter. A name without one of those
 // is fallback, which also starts one that would start with a digit.
-func slug(name, fallback string) string {
+func Slug(name, fallback string) string {
 	var b strings.Builder
 	gap := false
 	for _, r := range strings.ToLower(name) {
@@ -138,8 +138,8 @@ func slug(name, fallback string) string {
 	return cut(id, idMax)
 }
 
-// suffixed is the nth candidate of base: base itself, then base-2.
-func suffixed(base string, n int) string {
+// Suffixed is the nth candidate of base: base itself, then base-2.
+func Suffixed(base string, n int) string {
 	if n == 1 {
 		return base
 	}

@@ -15,6 +15,13 @@ type Service interface {
 	// Grant keeps a standing grant. A group in it, other than as a
 	// connector, is its lead.
 	Grant(ctx context.Context, g Grant) error
+	// Revoke takes a standing grant back, resolved as Grant resolves
+	// it. A grant not kept is no error.
+	Revoke(ctx context.Context, g Grant) error
+	// RevokeAll takes back every grant of action on resource.
+	RevokeAll(ctx context.Context, action Action, resource string) error
+	// Principals answers who holds a grant of action on resource.
+	Principals(ctx context.Context, action Action, resource string) ([]string, error)
 	// Settings answers the settings.
 	Settings(ctx context.Context) (Settings, error)
 	// SetSettings changes the settings.
@@ -35,23 +42,55 @@ func NewService(repository Repository, participants Participants, history Histor
 }
 
 func (s *service) Grant(ctx context.Context, g Grant) error {
+	g, err := s.resolve(ctx, g)
+	if err != nil {
+		return err
+	}
+	return s.repository.AddGrant(ctx, g)
+}
+
+func (s *service) Revoke(ctx context.Context, g Grant) error {
+	g, err := s.resolve(ctx, g)
+	if err != nil {
+		return err
+	}
+	return s.repository.RemoveGrant(ctx, g)
+}
+
+func (s *service) RevokeAll(ctx context.Context, action Action, resource string) error {
+	if !action.valid() {
+		return ErrAction
+	}
+	return s.repository.RemoveGrantsOn(ctx, action, resource)
+}
+
+func (s *service) Principals(ctx context.Context, action Action, resource string) ([]string, error) {
+	if !action.valid() {
+		return nil, ErrAction
+	}
+	return s.repository.Principals(ctx, action, resource)
+}
+
+// resolve names g's principal, and its recipient other than a
+// connector, by the participant a group resolves to.
+func (s *service) resolve(ctx context.Context, g Grant) (Grant, error) {
 	principal, err := s.participants.Resolve(ctx, g.Principal)
 	if err != nil {
-		return fmt.Errorf("grant to %q: %w", g.Principal, err)
+		return Grant{}, fmt.Errorf("grant to %q: %w", g.Principal, err)
 	}
 	g.Principal = principal.ID
 	switch g.Action {
 	case ActionChatSend, ActionMailSend, ActionWake:
 		recipient, err := s.participants.Resolve(ctx, g.Resource)
 		if err != nil {
-			return fmt.Errorf("grant on %q: %w", g.Resource, err)
+			return Grant{}, fmt.Errorf("grant on %q: %w", g.Resource, err)
 		}
 		g.Resource = recipient.ID
 	case ActionToolCall:
 	default:
-		return ErrAction
+		return Grant{}, ErrAction
 	}
-	return s.repository.AddGrant(ctx, g)
+	return g, nil
 }
 
 func (s *service) Settings(ctx context.Context) (Settings, error) {

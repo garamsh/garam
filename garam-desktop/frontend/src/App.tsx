@@ -8,6 +8,8 @@ import { BotScreen } from "./BotScreen";
 import { Chat } from "./Chat";
 import { ConnectDialog } from "./ConnectDialog";
 import { Dashboard } from "./Dashboard";
+import { HubSettings } from "./HubSettings";
+import { Inbox } from "./Inbox";
 import { message } from "./message";
 import type { Bot, Core, Listing } from "./place";
 import { NotAdmitted, ServiceDown, Unsupported } from "./PlaceState";
@@ -31,7 +33,12 @@ interface State {
 }
 
 // What the navigation leads to, in its words.
-const VIEWS = { pc: "This PC", chat: "Chat" } as const;
+const VIEWS = {
+  pc: "This PC",
+  chat: "Chat",
+  inbox: "Inbox",
+  settings: "Settings",
+} as const;
 
 // The window: the shell holding the dashboard of this PC's Bots or the
 // screen of the one opened from it, the chat, or the sign-in.
@@ -227,6 +234,10 @@ export function App({ core }: { core: Core }) {
         />
       ) : view === "chat" ? (
         <Chat core={core} />
+      ) : view === "inbox" ? (
+        <Inbox core={core} />
+      ) : view === "settings" ? (
+        <HubSettings core={core} />
       ) : (
         <Content
           state={state}

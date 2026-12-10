@@ -35,10 +35,46 @@ export interface Entry {
   task: "" | "pending" | "given" | "done" | "failed";
 }
 
+// One message as the hub keeps it.
+export interface Sent {
+  id: string;
+  sender: string;
+  recipient: string;
+  body: string;
+  sentAt: string;
+}
+
+// One mail of an inbox, read being whether its recipient has read it.
+export interface Mail extends Sent {
+  read: boolean;
+}
+
+// What a bot asks the owner to grant it: the action on the resource.
+export interface GrantRequest {
+  id: string;
+  principal: string;
+  action: string;
+  resource: string;
+}
+
+// Whether bots may message each other, and the limits on a sender's mail
+// and on a wake chain.
+export interface Settings {
+  botToBot: boolean;
+  mailsPerHour: number;
+  wakeDepth: number;
+  wakes: number;
+}
+
+// The owner's participant id, as the core fixes it.
+export const OWNER = "owner";
+
 const PARTICIPANTS =
   "github.com/garamsh/garam/garam-desktop/internal/app.ParticipantService";
 const MESSAGES =
   "github.com/garamsh/garam/garam-desktop/internal/app.MessageService";
+const SETTINGS =
+  "github.com/garamsh/garam/garam-desktop/internal/app.SettingsService";
 
 // What the page asks of the hub.
 export const hubCore = {
@@ -51,6 +87,38 @@ export const hubCore = {
     ((await Call.ByName(`${MESSAGES}.Conversation`, bot)) ?? []) as Entry[],
   send: async (bot: string, body: string) => {
     await Call.ByName(`${MESSAGES}.SendMessage`, bot, body);
+  },
+  // repliedTo is the mail this one answers, empty for none.
+  sendMail: async (recipient: string, body: string, repliedTo: string) => {
+    await Call.ByName(`${MESSAGES}.SendMail`, recipient, body, repliedTo);
+  },
+  // The participant's mail, oldest first.
+  inbox: async (participant: string) =>
+    ((await Call.ByName(`${MESSAGES}.Inbox`, participant)) ?? []) as Mail[],
+  // Marks one of the owner's mails read.
+  markRead: async (mail: string) => {
+    await Call.ByName(`${MESSAGES}.MarkRead`, mail);
+  },
+  heldMessages: async () =>
+    ((await Call.ByName(`${MESSAGES}.HeldMessages`)) ?? []) as Sent[],
+  // forGood also grants the sender what the message needed.
+  approveMessage: async (id: string, forGood: boolean) => {
+    await Call.ByName(`${MESSAGES}.ApproveMessage`, id, forGood);
+  },
+  refuseMessage: async (id: string) => {
+    await Call.ByName(`${MESSAGES}.RefuseMessage`, id);
+  },
+  grantRequests: async () =>
+    ((await Call.ByName(`${MESSAGES}.GrantRequests`)) ?? []) as GrantRequest[],
+  approveGrantRequest: async (id: string) => {
+    await Call.ByName(`${MESSAGES}.ApproveGrantRequest`, id);
+  },
+  refuseGrantRequest: async (id: string) => {
+    await Call.ByName(`${MESSAGES}.RefuseGrantRequest`, id);
+  },
+  settings: async () => (await Call.ByName(`${SETTINGS}.Settings`)) as Settings,
+  setSettings: async (settings: Settings) => {
+    await Call.ByName(`${SETTINGS}.SetSettings`, settings);
   },
 };
 

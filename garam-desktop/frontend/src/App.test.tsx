@@ -223,7 +223,7 @@ test("shows the core's error and reads again on request", async () => {
   );
   expect(screen.queryByRole("list")).toBeNull();
   expect(screen.getByRole("navigation", { name: "Main" }).textContent).toBe(
-    "garamThis PCChat",
+    "garamThis PCChatInboxSettings",
   );
 
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -262,4 +262,12 @@ test("opens the chat with no account, where this PC holds no bot", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Chat" }));
 
   expect(await screen.findByRole("button", { name: "New bot" })).toBeDefined();
+
+  fireEvent.click(screen.getByRole("button", { name: "Inbox" }));
+  expect(await screen.findByRole("heading", { name: "Inbox" })).toBeDefined();
+
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  expect(
+    await screen.findByLabelText("Bots may message each other"),
+  ).toBeDefined();
 });

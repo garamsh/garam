@@ -63,6 +63,13 @@ The app around them is [desktop-app.md](./desktop-app.md).
   again 2 seconds after each answer. A bot it creates has the standard
   size, the `claude-code` harness and `api.anthropic.com` as its only
   host; it reaches it where the PC's daemon gives workspaces a network.
+- The page's inbox shows what waits for the owner, the grant requests
+  and the held messages, above the owner's mail, which opening marks
+  read and a reply answers. A bot's conversation leads to that bot's
+  inbox, where the owner mails it and marks nothing read. A settings
+  screen changes the settings of decision 13. All of it reads the core
+  again 2 seconds after each answer, but the settings, read as the
+  screen opens.
 - Nothing yet notifies a person of a reply (decision 11).
 - `internal/participant/` also holds groups: members and one lead, who
   is one of them. An identifier is a group's or a participant's, never
@@ -73,8 +80,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   for what was already said, which `internal/message/sqlite/` answers.
   A group's lead acting on itself gets nothing from leading it. A tool
   call is decided through `internal/message/`, which no bot tool calls
-  yet, and no screen shows an inbox or changes a grant, a setting or a
-  group.
+  yet. The page lists no standing grant and no group, and revokes and
+  changes neither.
 - `internal/boundary/` holds the import rules of decision 2.
 
 ## Participants

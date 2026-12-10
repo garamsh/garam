@@ -1,0 +1,141 @@
+import { Button } from "@garam/design/ui/button";
+import { useState } from "react";
+
+import type { HubCore } from "./hub";
+import { message } from "./message";
+import type { Names } from "./names";
+import { usePolled } from "./usePolled";
+
+// What waits for the owner: the grant requests and the held messages.
+export function Waiting({ core, names }: { core: HubCore; names: Names }) {
+  const requests = usePolled(core.grantRequests);
+  const held = usePolled(core.heldMessages);
+  // The one answer being given: another waits for it.
+  const [busy, setBusy] = useState(false);
+  // Kept here, as what failed may be gone from the next read.
+  const [failure, setFailure] = useState<string>();
+
+  const answer = (what: string, call: () => Promise<void>) => {
+    setBusy(true);
+    setFailure(undefined);
+    call()
+      .catch((error) => setFailure(`Couldn’t ${what}: ${message(error)}`))
+      .finally(() => {
+        setBusy(false);
+        requests.refresh();
+        held.refresh();
+      });
+  };
+
+  const readFailure = requests.failure ?? held.failure;
+  const waiting = (requests.data?.length ?? 0) + (held.data?.length ?? 0);
+  return (
+    <section aria-label="Waiting for you" className="flex flex-col gap-3">
+      {readFailure && (
+        <p role="alert" className="text-xs text-danger">
+          Couldn’t read what waits for you: {readFailure}
+        </p>
+      )}
+      {failure && (
+        <p role="alert" className="text-xs text-danger">
+          {failure}
+        </p>
+      )}
+      {waiting > 0 && (
+        <h2 className="text-sm font-semibold">Waiting for you</h2>
+      )}
+      {requests.data?.map((request) => {
+        const who = names(request.principal);
+        return (
+          <article
+            key={request.id}
+            aria-label={`Grant request from ${who}`}
+            className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3"
+          >
+            <p className="text-sm break-words">
+              <strong>{who}</strong> asks for <code>{request.action}</code> on{" "}
+              <strong>{names(request.resource)}</strong>
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() =>
+                  answer("refuse the request", () =>
+                    core.refuseGrantRequest(request.id),
+                  )
+                }
+              >
+                Refuse
+              </Button>
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() =>
+                  answer("grant the request", () =>
+                    core.approveGrantRequest(request.id),
+                  )
+                }
+              >
+                Grant
+              </Button>
+            </div>
+          </article>
+        );
+      })}
+      {held.data?.map((one) => {
+        const from = names(one.sender);
+        return (
+          <article
+            key={one.id}
+            aria-label={`Held message from ${from}`}
+            className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3"
+          >
+            <p className="text-sm">
+              <strong>{from}</strong> to <strong>{names(one.recipient)}</strong>
+            </p>
+            <p className="text-sm break-words whitespace-pre-wrap">
+              {one.body}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() =>
+                  answer("refuse the message", () => core.refuseMessage(one.id))
+                }
+              >
+                Refuse
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() =>
+                  answer("approve the message", () =>
+                    core.approveMessage(one.id, true),
+                  )
+                }
+              >
+                Approve for good
+              </Button>
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() =>
+                  answer("approve the message", () =>
+                    core.approveMessage(one.id, false),
+                  )
+                }
+              >
+                Approve once
+              </Button>
+            </div>
+          </article>
+        );
+      })}
+    </section>
+  );
+}

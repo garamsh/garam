@@ -135,9 +135,14 @@ func TestSend_WakesNoDeeperAndNoOftenerThanTheChainAllows(t *testing.T) {
 	_, err = h.post(t, message.KindChat, "mira", "noor", "third wake", "")
 	assert.ErrorIs(t, err, message.ErrDenied)
 
-	h.limits(t, permission.Settings{BotToBot: true, MailsPerHour: 30, WakeDepth: 0, Wakes: 32})
+	// The owner's wake of mira is depth 1, so mira's of noor is 2.
+	h.limits(t, permission.Settings{BotToBot: true, MailsPerHour: 30, WakeDepth: 1, Wakes: 32})
 	_, err = h.post(t, message.KindChat, "mira", "noor", "too deep", "")
 	assert.ErrorIs(t, err, message.ErrDenied)
+
+	h.limits(t, permission.Settings{BotToBot: true, MailsPerHour: 30, WakeDepth: 2, Wakes: 32})
+	_, err = h.post(t, message.KindChat, "mira", "noor", "deep enough", "")
+	assert.NoError(t, err)
 }
 
 func TestSend_CountsEveryMailAgainstTheHour(t *testing.T) {

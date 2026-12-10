@@ -5,7 +5,7 @@
 # so these run as containers on the kind network, where it reaches them as it reaches the registry.
 # The base is the connector Dockerfile's builder, by the same digest, because the entry
 # point needs a shell to name the container's own address as the reference server's host.
-FROM mirror.gcr.io/library/golang:1.27.4-alpine3.24@sha256:0a5f7fe796599ff487605987432e7619ae45beeb2fba4c2ce0b907879932aebf
+FROM mirror.gcr.io/library/golang:1.27.5-alpine3.24@sha256:b06f2e2c1335c73a9a528db388690cf5190e2d93d1352bfe962ddd2cfc21b968
 WORKDIR /workspace
 COPY go.mod go.mod
 COPY go.sum go.sum

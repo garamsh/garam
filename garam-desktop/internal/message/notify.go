@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // Notify implements Service.
@@ -22,7 +24,7 @@ func (s *service) Notify(ctx context.Context, tell func(Message) error) error {
 			continue
 		}
 		if err := tell(reply); err != nil {
-			failed = append(failed, fmt.Errorf("tell of the reply %s: %w", reply.ID, err))
+			failed = append(failed, errorx.Wrap(err, fmt.Sprintf("tell of the reply %s", reply.ID)))
 		}
 	}
 	return errors.Join(failed...)

@@ -1,0 +1,261 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { Chat } from "./Chat";
+import type { GrantRequest, HubCore, Mail, Participant, Sent } from "./hub";
+import { HubSettings } from "./HubSettings";
+import { Inbox } from "./Inbox";
+import { stubHub } from "./stubHub";
+
+afterEach(cleanup);
+
+const who = (id: string, kind: Participant["kind"], name: string) => ({
+  id,
+  kind,
+  name,
+  role: "",
+  soul: "",
+});
+
+const hubOf = (over: Partial<HubCore>): HubCore => ({
+  ...stubHub,
+  participants: async () => [
+    who("owner", "person", "Sam"),
+    who("ada", "bot", "Ada"),
+    who("bo", "bot", "Bo"),
+  ],
+  ...over,
+});
+
+const mail = (over: Partial<Mail>): Mail => ({
+  id: "m1",
+  sender: "ada",
+  recipient: "owner",
+  body: "The report is ready",
+  sentAt: "2026-12-11T10:00:00Z",
+  read: false,
+  ...over,
+});
+
+const held: Sent = {
+  id: "h1",
+  sender: "ada",
+  recipient: "bo",
+  body: "<img src=x> Can you check this?",
+  sentAt: "2026-12-11T10:00:00Z",
+};
+
+const request: GrantRequest = {
+  id: "r1",
+  principal: "ada",
+  action: "tool.call",
+  resource: "calendar",
+};
+
+const refusal = async () => {
+  throw new Error("denied: over the wake chain's");
+};
+
+test("lists mail, marks one read as it opens and replies to it", async () => {
+  let all = [
+    mail({ id: "m0", body: "Earlier", read: true }),
+    mail({ id: "m1" }),
+  ];
+  const markRead = vi.fn(async () => {
+    all = all.map((one) => ({ ...one, read: true }));
+  });
+  const sendMail = vi.fn(async () => {});
+  render(
+    <Inbox core={hubOf({ inbox: async () => all, markRead, sendMail })} />,
+  );
+  const list = await screen.findByRole("list", { name: "Mail" });
+  expect(within(list).getAllByText("Unread")).toHaveLength(1);
+
+  fireEvent.click(
+    within(list).getByRole("button", { name: /The report is ready/ }),
+  );
+
+  expect(markRead).toHaveBeenCalledWith("m1");
+  await waitFor(() => expect(screen.queryByText("Unread")).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+  fireEvent.change(screen.getByLabelText("Reply to Ada"), {
+    target: { value: "Thanks" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send mail" }));
+  expect(await screen.findByText("Mail sent")).toBeDefined();
+  expect(sendMail).toHaveBeenCalledWith("ada", "Thanks", "m1");
+});
+
+test("says why a mail was not marked read", async () => {
+  render(
+    <Inbox
+      core={hubOf({ inbox: async () => [mail({})], markRead: refusal })}
+    />,
+  );
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: /The report is ready/ }),
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t mark the mail read: denied: over the wake chain's",
+  );
+});
+
+test("shows a bot's inbox from its conversation and mails it", async () => {
+  const inbox = vi.fn(async () => [
+    mail({ sender: "bo", recipient: "ada", body: "Lunch?" }),
+  ]);
+  const sendMail = vi.fn(async () => {});
+  const markRead = vi.fn(async () => {});
+  render(<Chat core={hubOf({ inbox, sendMail, markRead })} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Mail" }));
+
+  fireEvent.click(await screen.findByRole("button", { name: /Lunch\?/ }));
+  expect(inbox).toHaveBeenCalledWith("ada");
+  expect(markRead).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("Mail to Ada"), {
+    target: { value: "Read this later" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send mail" }));
+  expect(await screen.findByText("Mail sent")).toBeDefined();
+  expect(sendMail).toHaveBeenCalledWith("ada", "Read this later", "");
+});
+
+test("keeps the draft of a mail that was not sent and says why", async () => {
+  render(<Chat core={hubOf({ sendMail: refusal })} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
+  fireEvent.click(screen.getByRole("button", { name: "Mail" }));
+  const box = screen.getByLabelText<HTMLTextAreaElement>("Mail to Ada");
+
+  fireEvent.change(box, { target: { value: "Hello" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send mail" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t send the mail: denied: over the wake chain's",
+  );
+  expect(box.value).toBe("Hello");
+});
+
+test("shows a held message as text and approves or refuses it", async () => {
+  const approveMessage = vi.fn(async () => {});
+  const refuseMessage = vi.fn(async () => {});
+  const { container } = render(
+    <Inbox
+      core={hubOf({
+        heldMessages: async () => [held],
+        approveMessage,
+        refuseMessage,
+      })}
+    />,
+  );
+  const card = await screen.findByRole("article", {
+    name: "Held message from Ada",
+  });
+  expect(card.textContent).toContain("Ada to Bo");
+  expect(card.textContent).toContain(held.body);
+  expect(container.querySelector("img")).toBeNull();
+
+  for (const name of ["Approve once", "Approve for good", "Refuse"]) {
+    const button = within(card).getByRole<HTMLButtonElement>("button", {
+      name,
+    });
+    await waitFor(() => expect(button.disabled).toBe(false));
+    fireEvent.click(button);
+  }
+
+  expect(approveMessage.mock.calls).toEqual([
+    ["h1", false],
+    ["h1", true],
+  ]);
+  expect(refuseMessage).toHaveBeenCalledWith("h1");
+});
+
+test("says who asks for what and grants or refuses it", async () => {
+  const approveGrantRequest = vi.fn(async () => {});
+  const refuseGrantRequest = vi.fn(async () => {});
+  render(
+    <Inbox
+      core={hubOf({
+        grantRequests: async () => [request],
+        approveGrantRequest,
+        refuseGrantRequest,
+      })}
+    />,
+  );
+  const card = await screen.findByRole("article", {
+    name: "Grant request from Ada",
+  });
+  expect(card.textContent).toContain("Ada asks for tool.call on calendar");
+
+  for (const name of ["Grant", "Refuse"]) {
+    const button = within(card).getByRole<HTMLButtonElement>("button", {
+      name,
+    });
+    await waitFor(() => expect(button.disabled).toBe(false));
+    fireEvent.click(button);
+  }
+
+  expect(approveGrantRequest).toHaveBeenCalledWith("r1");
+  expect(refuseGrantRequest).toHaveBeenCalledWith("r1");
+});
+
+test("says why an approval failed", async () => {
+  render(
+    <Inbox
+      core={hubOf({
+        heldMessages: async () => [held],
+        approveMessage: refusal,
+      })}
+    />,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Approve once" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t approve the message: denied: over the wake chain's",
+  );
+});
+
+test("changes the bot-to-bot switch and the limits", async () => {
+  const setSettings = vi.fn(async () => {});
+  render(<HubSettings core={hubOf({ setSettings })} />);
+
+  fireEvent.click(await screen.findByLabelText("Bots may message each other"));
+  const change = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  change("Mails a sender may send in an hour", "5");
+  change("Deepest wake of a chain", "2");
+  change("Wakes a chain may hold", "");
+  const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save" });
+  expect(save.disabled).toBe(true);
+  change("Wakes a chain may hold", "0");
+  fireEvent.click(save);
+
+  expect(await screen.findByText("Saved")).toBeDefined();
+  expect(setSettings).toHaveBeenCalledWith({
+    botToBot: false,
+    mailsPerHour: 5,
+    wakeDepth: 2,
+    wakes: 0,
+  });
+});
+
+test("says why the settings were not kept", async () => {
+  render(<HubSettings core={hubOf({ setSettings: refusal })} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t save the settings: denied: over the wake chain's",
+  );
+});

@@ -2,9 +2,11 @@ import { Button } from "@garam/design/ui/button";
 import { ChevronRightIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { BotInbox } from "./BotInbox";
 import { Conversation } from "./Conversation";
 import type { HubCore, Participant } from "./hub";
 import { message } from "./message";
+import { nameOf } from "./names";
 import { NewBotForm } from "./NewBotForm";
 
 // The hub's participants, the conversation with the one opened and the
@@ -15,6 +17,7 @@ export function Chat({ core }: { core: HubCore }) {
   const [failure, setFailure] = useState<string>();
   const [open, setOpen] = useState<Participant>();
   const [creating, setCreating] = useState(false);
+  const [mailing, setMailing] = useState(false);
 
   const read = useCallback(() => {
     setFailure(undefined);
@@ -35,6 +38,17 @@ export function Chat({ core }: { core: HubCore }) {
       />
     );
   }
+  if (open && mailing) {
+    return (
+      <BotInbox
+        key={open.id}
+        core={core}
+        bot={open}
+        names={nameOf(all)}
+        back={() => setMailing(false)}
+      />
+    );
+  }
   if (open) {
     return (
       <Conversation
@@ -42,6 +56,7 @@ export function Chat({ core }: { core: HubCore }) {
         core={core}
         other={open}
         back={() => setOpen(undefined)}
+        mail={() => setMailing(true)}
       />
     );
   }

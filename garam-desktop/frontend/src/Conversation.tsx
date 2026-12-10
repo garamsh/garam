@@ -1,58 +1,29 @@
 import { Button } from "@garam/design/ui/button";
 import { Textarea } from "@garam/design/ui/textarea";
 import { ArrowLeftIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { Entry, HubCore, Participant } from "./hub";
+import type { HubCore, Participant } from "./hub";
 import { message } from "./message";
-
-// How long after one answer the conversation is read again, as often as
-// the core moves the replies on.
-const REFRESH_MS = 2_000;
+import { usePolled } from "./usePolled";
 
 export function Conversation({
   core,
   other,
   back,
+  mail,
 }: {
   core: HubCore;
   other: Participant;
   back: () => void;
+  mail: () => void;
 }) {
-  // Absent until the core answers.
-  const [entries, setEntries] = useState<Entry[]>();
-  const [readFailure, setReadFailure] = useState<string>();
+  const read = useCallback(() => core.conversation(other.id), [core, other.id]);
+  const { data: entries, failure: readFailure, refresh } = usePolled(read);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [sendFailure, setSendFailure] = useState<string>();
-  // Counted up to read at once.
-  const [sent, setSent] = useState(0);
   const end = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let current = true;
-    let next: ReturnType<typeof setTimeout>;
-    const read = () => {
-      core
-        .conversation(other.id)
-        .then(
-          (answer) => {
-            if (!current) return;
-            setEntries(answer);
-            setReadFailure(undefined);
-          },
-          (error) => current && setReadFailure(message(error)),
-        )
-        .finally(() => {
-          if (current) next = setTimeout(read, REFRESH_MS);
-        });
-    };
-    read();
-    return () => {
-      current = false;
-      clearTimeout(next);
-    };
-  }, [core, other.id, sent]);
 
   const count = entries?.length;
   useEffect(() => {
@@ -71,7 +42,7 @@ export function Conversation({
         // What was typed meanwhile stays.
         setDraft((now) => (now === draft ? "" : now));
         setSending(false);
-        setSent((n) => n + 1);
+        refresh();
       },
       (error) => {
         setSendFailure(`Couldn’t send: ${message(error)}`);
@@ -89,6 +60,9 @@ export function Conversation({
         <h1 className="min-w-0 truncate text-2xl font-bold tracking-tight">
           {other.name}
         </h1>
+        <Button variant="outline" size="sm" className="ml-auto" onClick={mail}>
+          Mail
+        </Button>
       </div>
       {readFailure && (
         <p role="alert" className="text-xs text-danger">

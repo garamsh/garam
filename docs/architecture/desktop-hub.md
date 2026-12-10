@@ -98,6 +98,17 @@ The app around them is [desktop-app.md](./desktop-app.md).
   call is decided through `internal/message/`, which no bot tool calls
   yet. The page lists no standing grant and no group, and revokes and
   changes neither.
+- `internal/automation/` holds the owner's automations, with its SQLite
+  code in `sqlite/`, and `internal/app/` binds creating, listing,
+  changing and removing them to the page, which no screen calls yet.
+  While the app runs it looks for due ones every 5 seconds and sends
+  each as the owner's chat to its bot. A schedule is every N minutes or
+  hours, daily at a time, or weekly on chosen days at a time, in the
+  computer's local time. Due times missed while the app was closed fire
+  once for each automation. A due time is recorded as fired before it is
+  sent, so a crash or restart sends none twice, and one whose send fails
+  is not sent again. A schedule newly set or turned on is due only from
+  then.
 - `internal/boundary/` holds the import rules of decision 2.
 
 ## Participants

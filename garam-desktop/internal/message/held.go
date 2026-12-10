@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // Held implements Service.
@@ -27,7 +28,7 @@ func (s *service) Approve(ctx context.Context, id string, forGood bool) error {
 	}
 	recipient, err := s.participants.Resolve(ctx, m.Recipient)
 	if err != nil {
-		return fmt.Errorf("find the recipient %q: %w", m.Recipient, err)
+		return errorx.Wrap(err, fmt.Sprintf("find the recipient %q", m.Recipient))
 	}
 	bot := woken(m, recipient)
 	if bot != "" {
@@ -39,11 +40,11 @@ func (s *service) Approve(ctx context.Context, id string, forGood bool) error {
 		}
 		answer, err := s.permission.Check(ctx, m.Sender, permission.ActionWake, bot, about)
 		if err != nil {
-			return fmt.Errorf("check the wake of %q: %w", bot, err)
+			return errorx.Wrap(err, fmt.Sprintf("check the wake of %q", bot))
 		}
 		// needs-grant is what the owner's approval answers.
 		if answer == permission.AnswerDeny {
-			return fmt.Errorf("wake %q: %w", bot, ErrDenied)
+			return errorx.Wrap(ErrDenied, fmt.Sprintf("wake %q", bot))
 		}
 	}
 	if forGood {
@@ -53,7 +54,7 @@ func (s *service) Approve(ctx context.Context, id string, forGood bool) error {
 		}
 		grant := permission.Grant{Principal: m.Sender, Action: action, Resource: m.Recipient}
 		if err := s.permission.Grant(ctx, grant); err != nil {
-			return fmt.Errorf("grant %s to %q: %w", action, m.Sender, err)
+			return errorx.Wrap(err, fmt.Sprintf("grant %s to %q", action, m.Sender))
 		}
 	}
 	released, err := s.repository.Release(ctx, id, bot)

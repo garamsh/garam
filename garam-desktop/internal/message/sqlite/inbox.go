@@ -4,10 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // Message implements message.Repository.
@@ -18,7 +18,7 @@ func (r *Repository) Message(ctx context.Context, id string) (message.Message, e
 		return message.Message{}, message.ErrUnknown
 	}
 	if err != nil {
-		return message.Message{}, fmt.Errorf("read the message: %w", err)
+		return message.Message{}, errorx.Wrap(err, "read the message")
 	}
 	return m, nil
 }
@@ -37,7 +37,7 @@ func (r *Repository) Received(ctx context.Context, recipient, id string) (string
 		return "", false, nil
 	}
 	if err != nil {
-		return "", false, fmt.Errorf("read the received message: %w", err)
+		return "", false, errorx.Wrap(err, "read the received message")
 	}
 	return sender, replied, nil
 }
@@ -54,13 +54,13 @@ func (r *Repository) Inbox(ctx context.Context, recipient string) (all []message
 	rows, err := r.db.QueryContext(ctx, "SELECT "+columns+", m.read FROM messages m "+
 		"WHERE m.kind = 'mail' AND m.state = 'sent' AND m.recipient = ? ORDER BY m.seq", recipient)
 	if err != nil {
-		return nil, fmt.Errorf("read the inbox: %w", err)
+		return nil, errorx.Wrap(err, "read the inbox")
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var mail message.Mail
 		if err := scan(rows, &mail.Message, &mail.Read); err != nil {
-			return nil, fmt.Errorf("read the inbox: %w", err)
+			return nil, errorx.Wrap(err, "read the inbox")
 		}
 		all = append(all, mail)
 	}
@@ -84,13 +84,13 @@ func (r *Repository) Held(ctx context.Context) (all []message.Message, err error
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT "+columns+" FROM messages m WHERE m.state = 'held' ORDER BY m.seq")
 	if err != nil {
-		return nil, fmt.Errorf("list the held messages: %w", err)
+		return nil, errorx.Wrap(err, "list the held messages")
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var m message.Message
 		if err := scan(rows, &m); err != nil {
-			return nil, fmt.Errorf("list the held messages: %w", err)
+			return nil, errorx.Wrap(err, "list the held messages")
 		}
 		all = append(all, m)
 	}
@@ -113,7 +113,7 @@ func (r *Repository) Release(ctx context.Context, id, bot string) (bool, error) 
 		return addTask(ctx, tx, id, bot)
 	})
 	if err != nil {
-		return false, fmt.Errorf("send the held message: %w", err)
+		return false, errorx.Wrap(err, "send the held message")
 	}
 	return released, nil
 }
@@ -136,7 +136,7 @@ func (r *Repository) Running(ctx context.Context, bot string) (string, int, bool
 		return "", 0, false, nil
 	}
 	if err != nil {
-		return "", 0, false, fmt.Errorf("read the running task: %w", err)
+		return "", 0, false, errorx.Wrap(err, "read the running task")
 	}
 	return chain, depth, true, nil
 }
@@ -150,7 +150,7 @@ func (r *Repository) Wakes(ctx context.Context, chain string) (int, error) {
 func (r *Repository) count(ctx context.Context, query string, args ...any) (int, error) {
 	var n int
 	if err := r.db.QueryRowContext(ctx, query, args...).Scan(&n); err != nil {
-		return 0, fmt.Errorf("count the messages: %w", err)
+		return 0, errorx.Wrap(err, "count the messages")
 	}
 	return n, nil
 }
@@ -159,7 +159,7 @@ func (r *Repository) count(ctx context.Context, query string, args ...any) (int,
 func (r *Repository) changed(ctx context.Context, query string, args ...any) (bool, error) {
 	result, err := r.db.ExecContext(ctx, query, args...)
 	if err != nil {
-		return false, fmt.Errorf("change the message: %w", err)
+		return false, errorx.Wrap(err, "change the message")
 	}
 	n, err := result.RowsAffected()
 	return n > 0, err

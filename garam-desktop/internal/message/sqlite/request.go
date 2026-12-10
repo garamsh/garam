@@ -4,10 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // Ask implements message.Repository.
@@ -17,7 +17,7 @@ func (r *Repository) Ask(ctx context.Context, q message.Request) error {
 			"VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
 		q.ID, q.Principal, q.Action, q.Resource, q.State, q.AskedAt.UnixMilli())
 	if err != nil {
-		return fmt.Errorf("keep the grant request: %w", err)
+		return errorx.Wrap(err, "keep the grant request")
 	}
 	return nil
 }
@@ -28,13 +28,13 @@ const requests = "SELECT id, principal, action, resource, state, asked_at FROM g
 func (r *Repository) Requests(ctx context.Context) (all []message.Request, err error) {
 	rows, err := r.db.QueryContext(ctx, requests+" ORDER BY asked_at, rowid")
 	if err != nil {
-		return nil, fmt.Errorf("list the grant requests: %w", err)
+		return nil, errorx.Wrap(err, "list the grant requests")
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		q, err := request(rows)
 		if err != nil {
-			return nil, fmt.Errorf("list the grant requests: %w", err)
+			return nil, errorx.Wrap(err, "list the grant requests")
 		}
 		all = append(all, q)
 	}
@@ -48,7 +48,7 @@ func (r *Repository) Request(ctx context.Context, id string) (message.Request, e
 		return message.Request{}, message.ErrUnknown
 	}
 	if err != nil {
-		return message.Request{}, fmt.Errorf("read the grant request: %w", err)
+		return message.Request{}, errorx.Wrap(err, "read the grant request")
 	}
 	return q, nil
 }
@@ -58,7 +58,7 @@ func (r *Repository) Answer(ctx context.Context, id string, state message.Reques
 	_, err := r.db.ExecContext(ctx,
 		"UPDATE grant_requests SET state = ? WHERE id = ? AND state = 'open'", state, id)
 	if err != nil {
-		return fmt.Errorf("answer the grant request: %w", err)
+		return errorx.Wrap(err, "answer the grant request")
 	}
 	return nil
 }

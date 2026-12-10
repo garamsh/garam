@@ -10,6 +10,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // Participants is who can send and receive. A group's identifier
@@ -89,14 +90,14 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	}
 	sender, err := s.participants.Resolve(ctx, d.Sender)
 	if err != nil {
-		return Message{}, fmt.Errorf("find the sender %q: %w", d.Sender, err)
+		return Message{}, errorx.Wrap(err, fmt.Sprintf("find the sender %q", d.Sender))
 	}
 	if sender.ID != d.Sender {
 		return Message{}, ErrSender
 	}
 	recipient, err := s.participants.Resolve(ctx, d.Recipient)
 	if err != nil {
-		return Message{}, fmt.Errorf("find the recipient %q: %w", d.Recipient, err)
+		return Message{}, errorx.Wrap(err, fmt.Sprintf("find the recipient %q", d.Recipient))
 	}
 
 	s.deciding.Lock()
@@ -115,7 +116,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	}
 	answer, err := s.permission.Check(ctx, sender.ID, action, recipient.ID, about)
 	if err != nil {
-		return Message{}, fmt.Errorf("check the %s to %q: %w", d.Kind, recipient.ID, err)
+		return Message{}, errorx.Wrap(err, fmt.Sprintf("check the %s to %q", d.Kind, recipient.ID))
 	}
 	bot := ""
 	switch answer {
@@ -124,7 +125,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	case permission.AnswerNeedsGrant:
 		m.State = StateHeld
 	default:
-		return Message{}, fmt.Errorf("send the %s to %q: %w", d.Kind, recipient.ID, ErrDenied)
+		return Message{}, errorx.Wrap(ErrDenied, fmt.Sprintf("send the %s to %q", d.Kind, recipient.ID))
 	}
 	return m, s.repository.Add(ctx, m, bot)
 }
@@ -140,7 +141,7 @@ func (s *service) place(ctx context.Context, m *Message, sender participant.Part
 			return err
 		}
 		if from == "" {
-			return fmt.Errorf("reply to %q: %w", m.RepliedTo, ErrUnknown)
+			return errorx.Wrap(ErrUnknown, fmt.Sprintf("reply to %q", m.RepliedTo))
 		}
 		if replied, err = s.repository.Message(ctx, m.RepliedTo); err != nil {
 			return err

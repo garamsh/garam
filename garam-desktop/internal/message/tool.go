@@ -6,13 +6,14 @@ import (
 	"fmt"
 
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // UseTool implements Service.
 func (s *service) UseTool(ctx context.Context, bot, tool string) error {
 	answer, err := s.permission.Check(ctx, bot, permission.ActionToolCall, tool, permission.About{})
 	if err != nil {
-		return fmt.Errorf("check the call of %q: %w", tool, err)
+		return errorx.Wrap(err, fmt.Sprintf("check the call of %q", tool))
 	}
 	switch answer {
 	case permission.AnswerAllow:
@@ -25,9 +26,9 @@ func (s *service) UseTool(ctx context.Context, bot, tool string) error {
 		if err != nil {
 			return err
 		}
-		return fmt.Errorf("call %q: %w", tool, ErrNeedsGrant)
+		return errorx.Wrap(ErrNeedsGrant, fmt.Sprintf("call %q", tool))
 	}
-	return fmt.Errorf("call %q: %w", tool, ErrDenied)
+	return errorx.Wrap(ErrDenied, fmt.Sprintf("call %q", tool))
 }
 
 // Requests implements Service.
@@ -46,7 +47,7 @@ func (s *service) Grant(ctx context.Context, id string) error {
 	}
 	grant := permission.Grant{Principal: r.Principal, Action: r.Action, Resource: r.Resource}
 	if err := s.permission.Grant(ctx, grant); err != nil {
-		return fmt.Errorf("grant %q to %q: %w", r.Resource, r.Principal, err)
+		return errorx.Wrap(err, fmt.Sprintf("grant %q to %q", r.Resource, r.Principal))
 	}
 	return s.repository.Answer(ctx, id, RequestGranted)
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // Deliver implements Service. One bot's failure does not hold up
@@ -94,7 +95,7 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 func (s *service) reply(ctx context.Context, task Task, text string) (Message, error) {
 	to, err := s.participants.Resolve(ctx, task.Message.Sender)
 	if err != nil {
-		return Message{}, fmt.Errorf("find the sender %q: %w", task.Message.Sender, err)
+		return Message{}, errorx.Wrap(err, fmt.Sprintf("find the sender %q", task.Message.Sender))
 	}
 	kind := KindChat
 	if to.Kind == participant.KindBot {

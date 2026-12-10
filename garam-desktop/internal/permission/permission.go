@@ -22,6 +22,15 @@ const (
 	ActionToolCall Action = "tool.call"
 )
 
+// valid reports whether a is one of the actions.
+func (a Action) valid() bool {
+	switch a {
+	case ActionChatSend, ActionMailSend, ActionWake, ActionToolCall:
+		return true
+	}
+	return false
+}
+
 // Answer is what a Checker decides.
 type Answer string
 

@@ -64,10 +64,10 @@ func (s *service) replace(ctx context.Context, d Declaration) error {
 	if err != nil {
 		return err
 	}
-	base, from := slug(p.Name, "bot"), d.Name
+	base, from := Slug(p.Name, "bot"), d.Name
 	var kept error
 	for n := 1; n <= suffixes; n++ {
-		p.ID = suffixed(base, n)
+		p.ID = Suffixed(base, n)
 		if p.ID == OwnerID || p.ID == d.Name {
 			continue
 		}

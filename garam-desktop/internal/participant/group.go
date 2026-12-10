@@ -58,9 +58,9 @@ func (s *service) CreateGroup(ctx context.Context, group NewGroup) (Group, error
 			return Group{}, fmt.Errorf("the member %q: %w", id, err)
 		}
 	}
-	base := slug(name, "group")
+	base := Slug(name, "group")
 	for n := 1; n <= suffixes; n++ {
-		g := Group{ID: suffixed(base, n), Name: name, Lead: group.Lead, Members: members}
+		g := Group{ID: Suffixed(base, n), Name: name, Lead: group.Lead, Members: members}
 		err := s.repository.AddGroup(ctx, g)
 		switch {
 		case errors.Is(err, ErrTaken):

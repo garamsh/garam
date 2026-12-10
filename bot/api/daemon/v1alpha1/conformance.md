@@ -61,7 +61,7 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/activity/keeps-24-hours` | ACT-5 |
 | `server/activity/keeps-200` | ACT-5 |
 | `server/activity/is-dropped-by-a-restart-which-completes-a-pending-stop` | ACT-6, STOP-10 |
-| `server/messages/gives-reads-and-takes-a-message` | MSG-1's 201 and 409, MSG-3, MSG-7 |
+| `server/messages/gives-reads-and-takes-a-message` | MSG-1's 201 and 409, MSG-3, MSG-7, its 409 after a take included |
 | `server/messages/refuses-a-message-it-cannot-take` | MSG-1's 404 and its identifier and content rules |
 | `server/messages/keeps-across-a-restart-and-drops-with-the-bot` | MSG-6, MSG-8 |
 | `server/workspaces/answers-the-places-workspaces` | WS-1, WS-2 |

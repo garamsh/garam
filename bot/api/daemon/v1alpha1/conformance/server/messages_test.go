@@ -74,8 +74,9 @@ func messagesGiveReadTake(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, taken.status, taken.raw)
 	gone := api(t, http.MethodGet, messagePath(bot, id), nil)
 	assert.Equal(t, http.StatusNotFound, gone.status, gone.raw)
-	free := give(t, bot, id, "again")
-	assert.Equal(t, http.StatusCreated, free.status, free.raw)
+	reused := give(t, bot, id, "again")
+	assert.Equal(t, http.StatusConflict, reused.status, reused.raw)
+	assert.Equal(t, v1alpha1.ErrMessageHeld, reused.code, reused.raw)
 }
 
 func messagesRefused(t *testing.T) {

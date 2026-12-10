@@ -18,8 +18,8 @@ var messageID = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$`)
 func (s *Server) FinishMessage(bot, id, outcome, result string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	m, ok := s.messages[bot][id]
-	if !ok || m.State != v1alpha1.MessageWaiting {
+	m := s.messages[bot][id]
+	if m == nil || m.State != v1alpha1.MessageWaiting {
 		return fmt.Errorf("%s has no waiting message %q", bot, id)
 	}
 	done := s.opts.Now().UTC().Truncate(time.Second)
@@ -54,7 +54,7 @@ func (s *Server) putMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, held := s.messages[bot][id]; held {
-		fail(w, http.StatusConflict, v1alpha1.ErrMessageHeld, "the Bot holds a message under that identifier")
+		fail(w, http.StatusConflict, v1alpha1.ErrMessageHeld, "the Bot was given a message under that identifier")
 		return
 	}
 	m := &v1alpha1.Message{ID: id, State: v1alpha1.MessageWaiting, GivenAt: s.opts.Now().UTC().Truncate(time.Second)}
@@ -67,11 +67,11 @@ func (s *Server) putMessage(w http.ResponseWriter, r *http.Request) {
 
 // messageLocked is the message the request names, answering 404 where there is none. s.mu is held.
 func (s *Server) messageLocked(w http.ResponseWriter, r *http.Request) (*v1alpha1.Message, bool) {
-	m, ok := s.messages[r.PathValue("name")][r.PathValue("id")]
-	if !ok {
+	m := s.messages[r.PathValue("name")][r.PathValue("id")]
+	if m == nil {
 		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "no such message")
 	}
-	return m, ok
+	return m, m != nil
 }
 
 func (s *Server) getMessage(w http.ResponseWriter, r *http.Request) {
@@ -93,6 +93,7 @@ func (s *Server) deleteMessage(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, v1alpha1.ErrMessageNotDone, "the message's task has not ended")
 		return
 	}
-	delete(s.messages[r.PathValue("name")], m.ID)
+	// The identifier stays, with no message under it: it is never given again (MSG-7).
+	s.messages[r.PathValue("name")][m.ID] = nil
 	w.WriteHeader(http.StatusNoContent)
 }

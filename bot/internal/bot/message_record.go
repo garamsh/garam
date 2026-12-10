@@ -16,14 +16,16 @@ import (
 // MaxResult is the most bytes of a task's result a record keeps.
 const MaxResult = 1 << 20
 
-// MessageRecord is a message a daemon gave a bot, kept until its client takes it. Its Outcome is empty
-// while the message waits for its task's end.
+// MessageRecord is a message a daemon gave a bot. Its Outcome is empty while the message waits for its
+// task's end. A record its client has taken keeps no result, and holds its identifier for as long as the
+// bot lasts (MSG-7).
 type MessageRecord struct {
 	ID      string        `json:"id"`
 	Outcome agent.Outcome `json:"outcome,omitempty"`
 	Result  string        `json:"result,omitempty"`
 	GivenAt time.Time     `json:"givenAt"`
 	DoneAt  *time.Time    `json:"doneAt,omitempty"`
+	Taken   bool          `json:"taken,omitempty"`
 }
 
 // The refusals of MessageRecords.
@@ -96,13 +98,35 @@ func (r *MessageRecords) Finish(id string, outcome agent.Outcome, result string,
 		result = result[:cut]
 	}
 	record.Outcome, record.Result, record.DoneAt = outcome, result, &doneAt
-	staged, err := r.stage(record)
-	if err == nil {
-		err = os.Rename(staged, r.path(id))
-	}
-	if err != nil {
-		_ = os.Remove(staged)
+	if err := r.replace(record); err != nil {
 		return fmt.Errorf("keep the result of the message %s: %w", id, err)
+	}
+	return nil
+}
+
+// Take marks the record of id taken and drops its result. The record stays, so that Create refuses the
+// identifier: a task that ran under it is not run again under it.
+func (r *MessageRecords) Take(id string) error {
+	record, err := r.Get(id)
+	if err != nil {
+		return err
+	}
+	record.Result, record.Taken = "", true
+	if err := r.replace(record); err != nil {
+		return fmt.Errorf("take the message %s: %w", id, err)
+	}
+	return nil
+}
+
+// replace writes record in place of the one held under its identifier.
+func (r *MessageRecords) replace(record MessageRecord) error {
+	staged, err := r.stage(record)
+	if err != nil {
+		return err
+	}
+	if err := os.Rename(staged, r.path(record.ID)); err != nil {
+		_ = os.Remove(staged)
+		return err
 	}
 	return nil
 }

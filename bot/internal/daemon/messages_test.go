@@ -14,7 +14,7 @@ import (
 	"github.com/garamsh/garam/bot/internal/daemon"
 )
 
-func TestAGivenMessageReachesTheInboxAndTakingItLeavesNothingToRun(t *testing.T) {
+func TestAGivenMessageReachesTheInboxAndTakingItLeavesNothingToRunAndItsIdentifierHeld(t *testing.T) {
 	f := newFixture(t)
 	svc := f.start(t)
 	putBot(t, svc, "mira", "", "Game Lead")
@@ -30,7 +30,15 @@ func TestAGivenMessageReachesTheInboxAndTakingItLeavesNothingToRun(t *testing.T)
 	records := botpkg.NewMessageRecords(filepath.Join(daemon.MessagesDir(f.opts.StateDir), "mira"))
 	require.NoError(t, records.Finish("task-1", agent.OutcomeCompleted, "hi", time.Now()))
 	require.NoError(t, svc.TakeMessage("mira", "task-1"))
-	assert.NoFileExists(t, inbox, "an unacknowledged message with no record would run again")
+	assert.NoFileExists(t, inbox, "a taken message is not left to run")
+
+	// The identifier ran a task, so a start keeps it held.
+	svc = f.start(t)
+	_, err = svc.Message("mira", "task-1")
+	assert.ErrorIs(t, err, daemon.ErrNotFound)
+	_, err = svc.GiveMessage("mira", "task-1", "again")
+	assert.ErrorIs(t, err, daemon.ErrMessageHeld)
+	assert.NoFileExists(t, inbox)
 }
 
 func TestAStartDropsARecordWhoseMessageNeverReachedTheInbox(t *testing.T) {

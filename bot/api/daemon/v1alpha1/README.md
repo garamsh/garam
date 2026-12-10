@@ -6,7 +6,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 
 ## Status and tier
 
-- **Version:** `v1alpha1`, pre-stable. `SpecRelease` is 0.4.0 (VER-1). 0.2.0 adds a Bot's activity (ACT-1 to ACT-8) and stopping after the current task (STOP-5 to STOP-10). 0.3.0 lets the admitted uids change while the daemon runs (T-4) and lets an admitted uid reach the socket by a POSIX ACL entry (T-3). 0.4.0 adds the place owner's login to a harness's own account, the sessions that sign it in, and each Bot's auth kind (LOGIN-1 to LOGIN-9, OBJ-9, ADR 0058).
+- **Version:** `v1alpha1`, pre-stable. `SpecRelease` is 0.4.0 (VER-1). 0.2.0 adds a Bot's activity (ACT-1 to ACT-8) and stopping after the current task (STOP-5 to STOP-10). 0.3.0 lets the admitted uids change while the daemon runs (T-4) and lets an admitted uid reach the socket by a POSIX ACL entry (T-3). 0.4.0 adds the place owner's login to a harness's own account, the sessions that sign it in, and each Bot's auth kind (LOGIN-1 to LOGIN-9, OBJ-9, ADR 0058). 0.5.0 adds messages: a client gives a Bot a message, reads how its task ended and takes it (MSG-1 to MSG-8, ADR 0060).
   - **0.4.0 correction, after `api/v0.19.0`.** LOGIN-2, LOGIN-4 and LOGIN-8 were corrected without a release, because the tagged text rested `loggedIn` on the harness's own check of its login, and that check (`claude auth status`) answers signed in for any token, a made-up one included. A login is `loggedIn` only on a verification the provider answered (LOGIN-2), and a token is written only after one (LOGIN-4). What a client sees differently: a `DELETE` of a session whose write has begun answers 200 with the session still `verifying`, and the session ends as the write does (LOGIN-8). No member changed, and no production server had served 0.4.0's logins.
 - **Implementations it must admit from the start:**
 
@@ -15,7 +15,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
   | Server | `garam-bot daemon` (goal 5.4) | An in-memory server in `reference/` beside this file, which serves a fixture place |
   | Client | The PC app (garam#2128), garam's host connector (garam#2134), the `garam-bot` CLI | `ReferenceClient` in `conformance/client/`, the client suite's own control |
 
-  The two references are built and pass their suites. The production server, `garam-bot daemon` (`internal/daemon/`), passes the server suite for release 0.4.0, the login cases included, running the harness's own login in its image and writing the token it prints to the place's store once an authenticated call of the harness with it succeeds; it starts its host child and serves it no workspace yet (goal 5.4). No production client is built. A controller's connector, garam's host connector included, is admitted for everything but a login, which the place owner's uids alone reach (T-5).
+  The two references are built and pass their suites. The production server, `garam-bot daemon` (`internal/daemon/`), passes the server suite for release 0.5.0, the login cases included, running the harness's own login in its image and writing the token it prints to the place's store once an authenticated call of the harness with it succeeds; it starts its host child and serves it no workspace yet (goal 5.4). No production client is built. A controller's connector, garam's host connector included, is admitted for everything but a login, which the place owner's uids alone reach (T-5).
 
 - **What `v1` needs:** two server implementations and two production client implementations that pass the suites.
 
@@ -85,7 +85,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 | 409 | `namespace_mismatch` | The object names a namespace other than the place's (OBJ-3) |
 | 409 | `login_in_progress` | A session of the harness's login is running (LOGIN-4) |
 | 409 | `login_not_waiting` | No session of the given `id` waits for a code (LOGIN-6) |
-| 409 | `message_held` | The Bot holds a message under that identifier (MSG-1). Since 0.5.0 |
+| 409 | `message_held` | The Bot was given a message under that identifier, taken or not (MSG-1, MSG-7). Since 0.5.0 |
 | 409 | `message_not_done` | The message's task has not ended (MSG-7). Since 0.5.0 |
 | 410 | `cursor_expired` | The cursor is from another start of the daemon or was purged (WATCH-5) |
 | 412 | `precondition_failed` | `If-Match` names a revision the resource no longer has (OBJ-7) |
@@ -100,7 +100,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 
   | Member | Type | What |
   |---|---|---|
-  | `versions` | list | Each version served: `{"version": "v1alpha1", "specRelease": "0.4.0"}` |
+  | `versions` | list | Each version served: `{"version": "v1alpha1", "specRelease": "0.5.0"}` |
   | `daemon.version` | string | The daemon's own build version, display text |
   | `declaration.versions` | list | Interface 1's versions the daemon reads, each with the `specRelease` it reads |
 
@@ -199,7 +199,7 @@ What each Bot is doing and has lately done, as its host tells the daemon.
 
 A client gives a Bot a message, reads how the task it became ended and what it answered, and takes it. No route lists a Bot's messages: a client keeps the identifiers it gave.
 
-- **MSG-1.** `PUT` gives the Bot a message under `id`, its task's identifier: 1 to 128 of `A-Z a-z 0-9 . _ -`, not starting with a dot. The body is `{"content": "<text>"}`, `content` not empty and at most 1 MiB; the body is bounded as T-7 says. The daemon answers 201 with the message, 404 `not_found` for a Bot that does not exist, and 409 `message_held` where the Bot holds a message under `id`. It MUST NOT change a held message.
+- **MSG-1.** `PUT` gives the Bot a message under `id`, its task's identifier: 1 to 128 of `A-Z a-z 0-9 . _ -`, not starting with a dot. The body is `{"content": "<text>"}`, `content` not empty and at most 1 MiB; the body is bounded as T-7 says. The daemon answers 201 with the message, 404 `not_found` for a Bot that does not exist, and 409 `message_held` where the Bot was given a message under `id` before, taken or not (MSG-7). It MUST NOT change a held message.
 - **MSG-2.** The daemon MUST have the Bot's host handle the message as one task whose input is `content`. A Bot that cannot take it now, a stopped Bot included, keeps it waiting until it can. The order in which waiting messages are taken is unspecified.
 - **MSG-3.** `GET` answers the message, 200, or 404 `not_found` where the Bot does not exist or holds none under `id`:
 
@@ -215,8 +215,8 @@ A client gives a Bot a message, reads how the task it became ended and what it a
 - **MSG-4.** A task that a stop or the host child's end cut short either ends `cancelled` or leaves its message waiting, to be handled again. A client reads a waiting message again on a change of the Bot's object (ACT-7), and at intervals.
 - **MSG-5.** `result` is the text the Bot's agent said in the task, in order, as its host reports it. It is absent where the agent said none, and the daemon MUST cut it to at most 1 MiB.
 - **MSG-6.** The daemon MUST keep a message and its result across its restarts until a client takes it, in DMN-4's directory.
-- **MSG-7.** `DELETE` takes a done message: 204, and the identifier is free again. It answers 409 `message_not_done` to a waiting message, and 404 `not_found` as `GET` does.
-- **MSG-8.** Deleting a Bot drops its messages.
+- **MSG-7.** `DELETE` takes a done message: 204, and the daemon holds the message no longer, so `GET` answers 404. A message identifier once given is never free again for that Bot: the daemon MUST answer a second `PUT` under it 409 `message_held`, across its restarts. `DELETE` answers 409 `message_not_done` to a waiting message, and 404 `not_found` as `GET` does.
+- **MSG-8.** Deleting a Bot drops its messages and their identifiers.
 
 ## Workspaces
 
@@ -388,7 +388,7 @@ What `garam-bot daemon` (goal 5.4) must do beyond serving the routes above. The 
   - otherwise the reported condition.
 - **DMN-7.** The daemon records a Bot's tasks (ACT-1) from what the host child tells it, and tells the host child of a pending stop (STOP-6). Interface 9 carries both (ADR 0047).
 - **DMN-3.** The daemon writes each Workspace object's `Ready` condition as ADR 0050 derives it, with its reasons (`Running`, `Pending`, `Asleep`, `ClassNotFound`, `ProviderUnavailable`, `Failed`).
-- **DMN-4.** The daemon keeps objects of origin `api`, stop flags, bindings of origin `api`, and messages with their results (MSG-6) across its restarts. It stores them in a directory that only its account may read. It keeps no secret value in the objects, flags and bindings: interface 1 names a secret only by reference (SEC-1). A message's content and result are text the daemon keeps as given.
+- **DMN-4.** The daemon keeps objects of origin `api`, stop flags, bindings of origin `api`, messages with their results (MSG-6) and the identifiers given (MSG-7) across its restarts. It stores them in a directory that only its account may read. It keeps no secret value in the objects, flags and bindings: interface 1 names a secret only by reference (SEC-1). A message's content and result are text the daemon keeps as given.
 - **DMN-5.** The daemon re-reads its declarations directory on a change to it, and at least every 60 seconds. It applies the same admission to the directory's objects as OBJ-3 does. A file that fails admission is left out, and the daemon logs it by name.
 - **DMN-6.** The daemon logs no request body and no `Authorization`-like value. It logs no registration token (REG-2), no login code, and no long-lived token, and it logs no harness output but the address of LOGIN-5 (LOGIN-7).
 - **DMN-8.** The daemon runs a login's sessions and its checks against the place's login store one at a time, and gives Bots the login as ADR 0058 says.

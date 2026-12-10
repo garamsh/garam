@@ -83,7 +83,7 @@ type Server struct {
 	bindings      map[string]v1alpha1.Binding
 	registrations map[string]*registration
 	logins        map[string]*login
-	// messages holds each Bot's messages by identifier, which a restart keeps (MSG-6).
+	// messages holds each Bot's messages by identifier, nil where taken, which a restart keeps (MSG-6).
 	messages map[string]map[string]*v1alpha1.Message
 	key      *ecdsa.PrivateKey
 	kid      string

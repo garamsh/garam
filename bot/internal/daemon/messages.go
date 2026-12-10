@@ -77,12 +77,11 @@ func (s *service) TakeMessage(name, id string) error {
 	if record.Outcome == "" {
 		return fmt.Errorf("%w: %s", ErrMessageNotDone, id)
 	}
-	// The inbox may still hold a message whose end its host has not acknowledged. Left there without a
-	// record, it would run again.
+	// The inbox may still hold a message whose end its host has not acknowledged.
 	if err := os.Remove(filepath.Join(InboxDir(s.opts.StateDir), name, id)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
-	if err := records.Remove(id); err != nil {
+	if err := records.Take(id); err != nil {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
 	return nil
@@ -96,7 +95,7 @@ func (s *service) recordsLocked(name string) (*bot.MessageRecords, error) {
 	return bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), name)), nil
 }
 
-// recordLocked is the record the Bot name holds under id. s.mu is held.
+// recordLocked is the record the Bot name holds under id, one its client has not taken. s.mu is held.
 func (s *service) recordLocked(name, id string) (*bot.MessageRecords, bot.MessageRecord, error) {
 	records, err := s.recordsLocked(name)
 	if err != nil {
@@ -107,7 +106,7 @@ func (s *service) recordLocked(name, id string) (*bot.MessageRecords, bot.Messag
 		return nil, bot.MessageRecord{}, notHeld
 	}
 	record, err := records.Get(id)
-	if errors.Is(err, bot.ErrNoMessage) {
+	if errors.Is(err, bot.ErrNoMessage) || record.Taken {
 		return nil, bot.MessageRecord{}, notHeld
 	}
 	return records, record, err

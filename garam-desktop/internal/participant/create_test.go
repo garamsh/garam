@@ -122,3 +122,18 @@ func TestCreateBot_StopsWhenAParticipantCannotBeRemoved(t *testing.T) {
 	assert.NotErrorIs(t, err, participant.ErrTaken)
 	assert.Empty(t, daemon.declared)
 }
+
+func TestCreateBot_FillsTheHarnessAndHostNotGiven(t *testing.T) {
+	daemon := &bots{held: map[string]bool{}}
+	s := serviceOver(t, daemon)
+
+	_, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira"})
+	require.NoError(t, err)
+	_, err = s.CreateBot(t.Context(), participant.NewBot{Name: "Noor", Harness: "codex", Internet: []string{"api.openai.com"}})
+	require.NoError(t, err)
+
+	assert.Equal(t, "claude-code", daemon.declared[0].Harness)
+	assert.Equal(t, []string{"api.anthropic.com"}, daemon.declared[0].Internet)
+	assert.Equal(t, "codex", daemon.declared[1].Harness)
+	assert.Equal(t, []string{"api.openai.com"}, daemon.declared[1].Internet)
+}

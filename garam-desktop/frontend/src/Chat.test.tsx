@@ -73,8 +73,6 @@ test("creates a bot from a name and a SOUL and opens its chat", async () => {
     name: "Ada",
     soul: "A reviewer.",
     role: "",
-    harness: "claude-code",
-    internet: ["api.anthropic.com"],
     size: "",
     sessionFiles: false,
   });

@@ -15,9 +15,6 @@ export interface NewBot {
   name: string;
   role: string;
   soul: string;
-  harness: string;
-  // The hosts the bot may reach.
-  internet: string[];
   // Empty is the standard size.
   size: string;
   sessionFiles: boolean;

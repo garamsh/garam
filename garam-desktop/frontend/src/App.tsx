@@ -230,7 +230,9 @@ export function App({ core }: { core: Core }) {
         <SignIn
           core={core}
           done={signedInNow}
-          back={signInOnly ? undefined : () => setSigningIn(false)}
+          back={
+            view === "pc" && signInOnly ? undefined : () => setSigningIn(false)
+          }
         />
       ) : view === "chat" ? (
         <Chat core={core} />

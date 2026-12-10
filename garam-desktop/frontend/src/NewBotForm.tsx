@@ -6,12 +6,9 @@ import { useState } from "react";
 import type { HubCore, NewBot, Participant } from "./hub";
 import { message } from "./message";
 
-// What the form asks nothing about. A bot of this PC reaches its model
-// with the user's own login, so the model's host is what it may reach.
+// What the form asks nothing about.
 const DEFAULTS: Omit<NewBot, "name" | "soul"> = {
   role: "",
-  harness: "claude-code",
-  internet: ["api.anthropic.com"],
   size: "",
   sessionFiles: false,
 };

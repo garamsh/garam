@@ -17,6 +17,14 @@ const idMax = 63
 // suffixes bounds the search for a free identifier.
 const suffixes = 1000
 
+// What a bot gets when it is given none. A bot of this PC reaches its
+// model with the user's own login, so the model's host is what it may
+// reach.
+const (
+	defaultHarness = "claude-code"
+	defaultHost    = "api.anthropic.com"
+)
+
 func (s *service) EnsureOwner(ctx context.Context, name string) error {
 	err := s.repository.Add(ctx, Participant{ID: OwnerID, Kind: KindPerson, Name: name})
 	if errors.Is(err, ErrTaken) {
@@ -31,6 +39,12 @@ func (s *service) CreateBot(ctx context.Context, bot NewBot) (Participant, error
 	name := strings.TrimSpace(bot.Name)
 	if name == "" {
 		return Participant{}, ErrNoName
+	}
+	if bot.Harness == "" {
+		bot.Harness = defaultHarness
+	}
+	if len(bot.Internet) == 0 {
+		bot.Internet = []string{defaultHost}
 	}
 	base := slug(name, "bot")
 	for n := 1; n <= suffixes; n++ {

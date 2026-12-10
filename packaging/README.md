@@ -13,6 +13,10 @@ headless installs, and the bundle replaces them.
   the desktop app (Go, Node and WebKitGTK), the connector's Go binary,
   and garam-bot's daemon from the module `GARAM_BOT_VERSION` pins,
   taking that module's `packaging/` for the daemon's files.
+- On Arch, `make package-arch` builds
+  `packaging/out/dist/garam-<ver>-x86_64.pkg.tar.zst` alone and reads it
+  back with `bsdtar`. `make package` also reads back the `.deb` and the
+  `.rpm`, which takes `dpkg-deb` and `rpm`.
 - `make test-package-arch` builds them and installs the Arch package in
   an unprivileged Arch container that runs no systemd, checking the
   files, the accounts, the units and the removal.

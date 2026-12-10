@@ -228,6 +228,11 @@ dashboard's empty state opens for a signed-in person.
   process, model gateway or remote place, and calls no API the console
   and the CLI do not.
 
+The local hub, not yet built, changes this: it keeps its own records
+in the person's data directory and its connectors' tokens in the
+keyring, and calls the connectors' servers itself.
+[desktop-hub.md](./desktop-hub.md) describes it.
+
 ## The releases it requires
 
 - Interface 12 `v1alpha1`, at a `SpecRelease` of 0.1 or later within
@@ -342,3 +347,5 @@ account's places and bots are is the platform's.
   — the device grant and the session the app signs in with
 - [ADR-0132](./adr/0132-a-root-folder-is-an-executable-unit-named-service-surface-and-code-libraries-sit-under-lib.md)
   — the folder is named `<service>-<surface>`
+- [ADR-0219](./adr/0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)
+  — the local hub, which supersedes decision 6 of ADR-0202 in part

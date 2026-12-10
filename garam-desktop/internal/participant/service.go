@@ -8,6 +8,8 @@ type Service interface {
 	EnsureOwner(ctx context.Context, name string) error
 	// CreateBot keeps a new bot and declares its Bot.
 	CreateBot(ctx context.Context, bot NewBot) (Participant, error)
+	// Repair declares the Bots that interrupted creations left out.
+	Repair(ctx context.Context) error
 	// List answers every participant, ordered by ID.
 	List(ctx context.Context) ([]Participant, error)
 	// CreateGroup keeps a new group.

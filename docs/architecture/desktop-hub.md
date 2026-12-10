@@ -32,10 +32,19 @@ The app around them is [desktop-app.md](./desktop-app.md).
   The app keeps the owner at start, and `internal/app/` binds creating
   and listing to the page.
 - Creating a bot keeps the participant, which reserves its identifier,
-  and then declares the Bot, with the SOUL followed by the memory note.
-  A name the hub or the daemon holds gets the next suffix; a failed
-  declaration removes the participant. An app killed between the two
-  leaves a participant without a Bot, which nothing yet repairs.
+  with the Bot it is to be, and then declares the Bot, with the SOUL
+  followed by the memory note. A name the hub or the daemon holds gets
+  the next suffix; a failed declaration removes the participant.
+- An app killed between the two is repaired at the next start by
+  declaring the Bot again from what the hub kept; the Bot's declaration
+  is forgotten once it is made. While the daemon cannot be reached the
+  participant stays and a later start tries again. Where a Bot of
+  another definition took the name, the bot is created again under the
+  next suffix and the participant without a Bot is removed. A creation
+  and the repair hold one lock on a file beside `hub.db`, across app
+  processes, so neither reads the other's half-made bot. A participant
+  an app without this left behind is not repaired: the hub cannot tell
+  it from a bot whose Bot the owner deleted.
 - `internal/message/` holds chat and mail from any participant to any
   other, a group's going to its lead, each person's and bot's inbox,
   held messages, grant requests, the task each chat to a bot becomes and

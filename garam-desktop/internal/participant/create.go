@@ -32,7 +32,7 @@ func (s *service) CreateBot(ctx context.Context, bot NewBot) (Participant, error
 	if name == "" {
 		return Participant{}, ErrNoName
 	}
-	base := slug(name)
+	base := slug(name, "bot")
 	for n := 1; n <= suffixes; n++ {
 		p := Participant{ID: suffixed(base, n), Kind: KindBot, Name: name, Role: bot.Role, SOUL: bot.SOUL}
 		if p.ID == OwnerID {
@@ -86,8 +86,8 @@ func instructions(soul string) string {
 
 // slug makes an identifier of a display name: lowercase ASCII letters,
 // digits and '-', starting with a letter. A name without one of those
-// is "bot".
-func slug(name string) string {
+// is fallback, which also starts one that would start with a digit.
+func slug(name, fallback string) string {
 	var b strings.Builder
 	gap := false
 	for _, r := range strings.ToLower(name) {
@@ -104,9 +104,9 @@ func slug(name string) string {
 	id := b.String()
 	switch {
 	case id == "":
-		return "bot"
+		return fallback
 	case id[0] >= '0' && id[0] <= '9':
-		id = "bot-" + id
+		id = fallback + "-" + id
 	}
 	return cut(id, idMax)
 }

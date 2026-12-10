@@ -51,4 +51,12 @@ func TestDeclare_WritesTheBotAndRefusesAHeldName(t *testing.T) {
 	assert.Equal(t, place.StandardClass, got.Settings.Environment.Size)
 	assert.Equal(t, declared.LifetimeBot, got.Settings.Environment.Files)
 	assert.ErrorIs(t, bots.Declare(t.Context(), declaration), participant.ErrTaken)
+
+	held, err := bots.Holds(t.Context(), declaration)
+	require.NoError(t, err)
+	assert.True(t, held)
+	declaration.Instructions = "Another's."
+	held, err = bots.Holds(t.Context(), declaration)
+	require.NoError(t, err)
+	assert.False(t, held)
 }

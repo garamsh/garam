@@ -21,6 +21,12 @@ type bots struct {
 	held     map[string]bool
 	declared []participant.Declaration
 	fail     error
+	// foreign is the names held by a Bot of another definition.
+	foreign map[string]bool
+}
+
+func (b *bots) Holds(_ context.Context, d participant.Declaration) (bool, error) {
+	return !b.foreign[d.Name], b.fail
 }
 
 func (b *bots) Declare(_ context.Context, d participant.Declaration) error {

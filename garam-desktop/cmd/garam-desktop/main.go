@@ -63,6 +63,7 @@ func main() {
 			application.NewService(app.NewMessageService(messages)),
 			application.NewService(app.NewSettingsService(permissions)),
 			application.NewService(&delivery{messages: messages}),
+			application.NewService(&repair{participants: participants}),
 			application.NewService(app.NewDaemonService(app.ExecRunner{})),
 			application.NewService(botNotes),
 		},

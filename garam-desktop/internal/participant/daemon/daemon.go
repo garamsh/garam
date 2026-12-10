@@ -24,10 +24,23 @@ func New(client *place.Client) *Bots {
 	return &Bots{client: client}
 }
 
+// Holds implements participant.Bots.
+func (b *Bots) Holds(ctx context.Context, d participant.Declaration) (bool, error) {
+	held, err := b.client.Describe(ctx, d.Name)
+	if err != nil {
+		return false, err
+	}
+	return held.Settings.Definition == definition(d), nil
+}
+
+func definition(d participant.Declaration) place.Definition {
+	return place.Definition{Role: d.Role, Instructions: d.Instructions, Harness: d.Harness}
+}
+
 // Declare implements participant.Bots.
 func (b *Bots) Declare(ctx context.Context, d participant.Declaration) error {
 	settings := place.Settings{
-		Definition: place.Definition{Role: d.Role, Instructions: d.Instructions, Harness: d.Harness},
+		Definition: definition(d),
 		Environment: place.Environment{
 			Internet: d.Internet,
 			Files:    declared.LifetimeBot,

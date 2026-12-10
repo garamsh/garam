@@ -4,10 +4,14 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"syscall"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // Repository is the participant.Repository over the hub's database.
@@ -24,7 +28,95 @@ func New(db *sql.DB) *Repository {
 
 // Add implements participant.Repository.
 func (r *Repository) Add(ctx context.Context, p participant.Participant) error {
-	result, err := r.db.ExecContext(ctx,
+	return add(ctx, r.db, p)
+}
+
+// AddBot implements participant.Repository.
+func (r *Repository) AddBot(ctx context.Context, p participant.Participant, d participant.Declaration) (err error) {
+	declaration, err := json.Marshal(d)
+	if err != nil {
+		return errorx.Wrap(err, fmt.Sprintf("keep the Bot of %q", p.ID))
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return errorx.Wrap(err, fmt.Sprintf("keep the participant %q", p.ID))
+	}
+	defer func() {
+		if rollbackErr := tx.Rollback(); !errors.Is(rollbackErr, sql.ErrTxDone) {
+			err = errors.Join(err, rollbackErr)
+		}
+	}()
+	if err := add(ctx, tx, p); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx,
+		"INSERT INTO pending_declarations (participant, declaration) VALUES (?, ?)", p.ID, declaration); err != nil {
+		return errorx.Wrap(err, fmt.Sprintf("keep the Bot of %q", p.ID))
+	}
+	if err := tx.Commit(); err != nil {
+		return errorx.Wrap(err, fmt.Sprintf("keep the participant %q", p.ID))
+	}
+	return nil
+}
+
+// Pending implements participant.Repository.
+func (r *Repository) Pending(ctx context.Context) (all []participant.Declaration, err error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT declaration FROM pending_declarations ORDER BY participant")
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the pending Bots")
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var (
+			declaration []byte
+			d           participant.Declaration
+		)
+		if err := rows.Scan(&declaration); err != nil {
+			return nil, errorx.Wrap(err, "list the pending Bots")
+		}
+		if err := json.Unmarshal(declaration, &d); err != nil {
+			return nil, errorx.Wrap(err, "read a pending Bot")
+		}
+		all = append(all, d)
+	}
+	return all, rows.Err()
+}
+
+// Declared implements participant.Repository.
+func (r *Repository) Declared(ctx context.Context, id string) error {
+	if _, err := r.db.ExecContext(ctx, "DELETE FROM pending_declarations WHERE participant = ?", id); err != nil {
+		return errorx.Wrap(err, fmt.Sprintf("forget the pending Bot of %q", id))
+	}
+	return nil
+}
+
+// Lock implements participant.Repository with an advisory lock on a
+// file beside the database, which the kernel drops with its process.
+func (r *Repository) Lock(ctx context.Context) (func() error, error) {
+	var (
+		seq        int
+		name, path string
+	)
+	if err := r.db.QueryRowContext(ctx, "PRAGMA database_list").Scan(&seq, &name, &path); err != nil {
+		return nil, errorx.Wrap(err, "find the database")
+	}
+	file, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, errorx.Wrap(err, "lock the participants")
+	}
+	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX); err != nil {
+		return nil, errors.Join(errorx.Wrap(err, "lock the participants"), file.Close())
+	}
+	return file.Close, nil
+}
+
+// execer is the database or a transaction of it.
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+func add(ctx context.Context, db execer, p participant.Participant) error {
+	result, err := db.ExecContext(ctx,
 		"INSERT INTO participants (id, kind, name, role, soul) SELECT ?, ?, ?, ?, ? "+
 			"WHERE NOT EXISTS (SELECT 1 FROM groups WHERE id = ?) ON CONFLICT (id) DO NOTHING",
 		p.ID, p.Kind, p.Name, p.Role, p.SOUL, p.ID)

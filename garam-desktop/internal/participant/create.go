@@ -35,7 +35,17 @@ func (s *service) EnsureOwner(ctx context.Context, name string) error {
 
 // CreateBot takes the first identifier made from the display name that
 // neither the hub nor the daemon holds.
-func (s *service) CreateBot(ctx context.Context, bot NewBot) (Participant, error) {
+func (s *service) CreateBot(ctx context.Context, bot NewBot) (_ Participant, err error) {
+	unlock, err := s.repository.Lock(ctx)
+	if err != nil {
+		return Participant{}, err
+	}
+	defer func() { err = errors.Join(err, unlock()) }()
+	return s.create(ctx, bot)
+}
+
+// create is CreateBot under the lock the caller holds.
+func (s *service) create(ctx context.Context, bot NewBot) (Participant, error) {
 	name := strings.TrimSpace(bot.Name)
 	if name == "" {
 		return Participant{}, ErrNoName
@@ -64,14 +74,11 @@ func (s *service) CreateBot(ctx context.Context, bot NewBot) (Participant, error
 	return Participant{}, fmt.Errorf("no identifier is free for %q: %w", name, ErrTaken)
 }
 
-// declare keeps p, which holds its identifier, and then declares its
-// Bot. A Bot that was not declared leaves no participant, and one that
-// could not be removed ends the search.
+// declare keeps p, which holds its identifier, with the Bot it is to
+// be, and then declares that Bot. A Bot that was not declared leaves no
+// participant, and one that could not be removed ends the search.
 func (s *service) declare(ctx context.Context, p Participant, bot NewBot) error {
-	if err := s.repository.Add(ctx, p); err != nil {
-		return err
-	}
-	err := s.bots.Declare(ctx, Declaration{
+	d := Declaration{
 		Name:         p.ID,
 		Role:         p.Role,
 		Instructions: instructions(p.SOUL),
@@ -79,9 +86,13 @@ func (s *service) declare(ctx context.Context, p Participant, bot NewBot) error 
 		Internet:     bot.Internet,
 		Size:         bot.Size,
 		SessionFiles: bot.SessionFiles,
-	})
+	}
+	if err := s.repository.AddBot(ctx, p, d); err != nil {
+		return err
+	}
+	err := s.bots.Declare(ctx, d)
 	if err == nil {
-		return nil
+		return s.repository.Declared(context.WithoutCancel(ctx), p.ID)
 	}
 	if removeErr := s.repository.Remove(context.WithoutCancel(ctx), p.ID); removeErr != nil {
 		// err is not wrapped: an ErrTaken left in the chain would

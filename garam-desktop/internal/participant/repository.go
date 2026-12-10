@@ -6,6 +6,15 @@ import "context"
 type Repository interface {
 	// Add keeps p. An ID a participant or a group holds is ErrTaken.
 	Add(ctx context.Context, p Participant) error
+	// AddBot is Add, keeping with p the Bot that is not yet declared.
+	AddBot(ctx context.Context, p Participant, d Declaration) error
+	// Pending answers the Bots kept and not declared, ordered by name.
+	Pending(ctx context.Context) ([]Declaration, error)
+	// Declared forgets the pending Bot of the participant id.
+	Declared(ctx context.Context, id string) error
+	// Lock waits until no creation or repair, of this process or
+	// another, holds the repository, and holds it until unlock.
+	Lock(ctx context.Context) (unlock func() error, err error)
 	// Remove forgets a participant that never came to exist.
 	Remove(ctx context.Context, id string) error
 	// List answers every participant, ordered by ID.

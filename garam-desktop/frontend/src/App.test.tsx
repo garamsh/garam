@@ -252,6 +252,21 @@ test("reads again by itself and keeps the last list where that fails", async () 
   expect(screen.getByText(/last checked at/)).toBeDefined();
 });
 
+test("goes back to the chat from its sign-in, and not from this PC's", async () => {
+  render(
+    <App core={{ ...coreOf(async () => []), signedIn: async () => false }} />,
+  );
+
+  await screen.findByRole("button", { name: /sign in/i });
+  expect(screen.queryByRole("button", { name: "Not now" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+  fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+
+  expect(await screen.findByRole("button", { name: "New bot" })).toBeDefined();
+});
+
 test("opens the chat with no account, where this PC holds no bot", async () => {
   render(
     <App core={{ ...coreOf(async () => []), signedIn: async () => false }} />,

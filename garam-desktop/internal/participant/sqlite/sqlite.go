@@ -9,10 +9,14 @@ import (
 	"fmt"
 	"os"
 	"syscall"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/errorx"
 )
+
+// lockRetry is how long a held lock is left before it is asked for again.
+const lockRetry = 20 * time.Millisecond
 
 // Repository is the participant.Repository over the hub's database.
 type Repository struct {
@@ -32,7 +36,22 @@ func (r *Repository) Add(ctx context.Context, p participant.Participant) error {
 }
 
 // AddBot implements participant.Repository.
-func (r *Repository) AddBot(ctx context.Context, p participant.Participant, d participant.Declaration) (err error) {
+func (r *Repository) AddBot(ctx context.Context, p participant.Participant, d participant.Declaration) error {
+	return r.keepBot(ctx, "", p, d)
+}
+
+// Redeclare implements participant.Repository.
+func (r *Repository) Redeclare(
+	ctx context.Context, from string, p participant.Participant, d participant.Declaration,
+) error {
+	return r.keepBot(ctx, from, p, d)
+}
+
+// keepBot adds p with its pending Bot, in place of the pending Bot of
+// from where one is named.
+func (r *Repository) keepBot(
+	ctx context.Context, from string, p participant.Participant, d participant.Declaration,
+) (err error) {
 	declaration, err := json.Marshal(d)
 	if err != nil {
 		return errorx.Wrap(err, fmt.Sprintf("keep the Bot of %q", p.ID))
@@ -52,6 +71,11 @@ func (r *Repository) AddBot(ctx context.Context, p participant.Participant, d pa
 	if _, err := tx.ExecContext(ctx,
 		"INSERT INTO pending_declarations (participant, declaration) VALUES (?, ?)", p.ID, declaration); err != nil {
 		return errorx.Wrap(err, fmt.Sprintf("keep the Bot of %q", p.ID))
+	}
+	if from != "" {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM pending_declarations WHERE participant = ?", from); err != nil {
+			return errorx.Wrap(err, fmt.Sprintf("forget the pending Bot of %q", from))
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return errorx.Wrap(err, fmt.Sprintf("keep the participant %q", p.ID))
@@ -91,7 +115,9 @@ func (r *Repository) Declared(ctx context.Context, id string) error {
 }
 
 // Lock implements participant.Repository with an advisory lock on a
-// file beside the database, which the kernel drops with its process.
+// file beside the database, which the kernel drops with its process. A
+// held lock is asked for again until ctx is done, since flock waits
+// without one.
 func (r *Repository) Lock(ctx context.Context) (func() error, error) {
 	var (
 		seq        int
@@ -104,10 +130,21 @@ func (r *Repository) Lock(ctx context.Context) (func() error, error) {
 	if err != nil {
 		return nil, errorx.Wrap(err, "lock the participants")
 	}
-	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX); err != nil {
+	for {
+		err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		if err == nil {
+			return file.Close, nil
+		}
+		if errors.Is(err, syscall.EWOULDBLOCK) {
+			select {
+			case <-ctx.Done():
+				err = ctx.Err()
+			case <-time.After(lockRetry):
+				continue
+			}
+		}
 		return nil, errors.Join(errorx.Wrap(err, "lock the participants"), file.Close())
 	}
-	return file.Close, nil
 }
 
 // execer is the database or a transaction of it.

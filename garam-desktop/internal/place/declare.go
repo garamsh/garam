@@ -196,10 +196,32 @@ func (c *Client) ensureClass(ctx context.Context, name string) error {
 	return nil
 }
 
+// annotationDeclaration holds the ID of the declaration that wrote a
+// Bot. An update keeps the object's metadata, so it outlives edits.
+const annotationDeclaration = "garam.sh/declaration"
+
+// CreateOption sets what a new Bot carries beside its settings.
+type CreateOption func(*declared.Bot)
+
+// DeclaredAs marks a new Bot as the one the declaration id wrote.
+func DeclaredAs(id string) CreateOption {
+	return func(bot *declared.Bot) {
+		if id != "" {
+			bot.Annotations = map[string]string{annotationDeclaration: id}
+		}
+	}
+}
+
+// DeclaredAs answers the ID of the declaration that wrote the Bot, and
+// "" for a Bot none did.
+func (d Described) DeclaredAs() string {
+	return d.object.Annotations[annotationDeclaration]
+}
+
 // CreateBot writes a new Bot of the place's own, named name, and makes
 // sure its class exists. A name any Bot of the place holds, whether the
 // app wrote it or garam did, is ErrExists, and nothing is written.
-func (c *Client) CreateBot(ctx context.Context, name string, s Settings) (Held, error) {
+func (c *Client) CreateBot(ctx context.Context, name string, s Settings, opts ...CreateOption) (Held, error) {
 	bots, err := c.Bots(ctx)
 	if err != nil {
 		return Held{}, err
@@ -214,6 +236,9 @@ func (c *Client) CreateBot(ctx context.Context, name string, s Settings) (Held, 
 	bot.Name = name
 	apply(&bot.Spec, s)
 	bot.Spec.Placement = declared.PlacementShared
+	for _, opt := range opts {
+		opt(&bot)
+	}
 	return c.Create(ctx, OfBot(bot))
 }
 

@@ -60,3 +60,26 @@ func TestDeclare_WritesTheBotAndRefusesAHeldName(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, held)
 }
+
+func TestHolds_KnowsItsOwnBotAfterAnEdit(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	bots := daemon.New(client)
+	declaration := participant.Declaration{
+		Name: "mira", ID: "d1", Role: "Lead", Instructions: "You lead.", Harness: "claude-code",
+	}
+	require.NoError(t, bots.Declare(t.Context(), declaration))
+	got, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	edited := got.Settings
+	edited.Definition.Instructions = "You follow."
+	require.NoError(t, client.UpdateBot(t.Context(), "mira", edited))
+
+	held, err := bots.Holds(t.Context(), declaration)
+	require.NoError(t, err)
+	assert.True(t, held)
+	declaration.ID = "d2"
+	held, err = bots.Holds(t.Context(), declaration)
+	require.NoError(t, err)
+	assert.False(t, held)
+}

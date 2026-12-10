@@ -59,7 +59,7 @@ type Chain struct {
 	// action or an automation's firing.
 	Depth int
 	// Wakes is how many wakes the chain holds.
-	Wakes int
+	Wakes int `json:"wakes"`
 }
 
 // Checker decides. It is what a later policy service replaces.
@@ -80,11 +80,11 @@ type Grant struct {
 // Settings are what the owner changes about the check.
 type Settings struct {
 	// BotToBot lets bots chat, mail and wake each other.
-	BotToBot bool
+	BotToBot bool `json:"botToBot"`
 	// MailsPerHour is how many mails a sender may send in an hour.
-	MailsPerHour int
+	MailsPerHour int `json:"mailsPerHour"`
 	// WakeDepth is the deepest wake of a chain.
-	WakeDepth int
+	WakeDepth int `json:"wakeDepth"`
 	// Wakes is how many wakes a chain may hold.
 	Wakes int
 }

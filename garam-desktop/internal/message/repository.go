@@ -1,13 +1,52 @@
 package message
 
-import "context"
+import (
+	"context"
 
-// Repository keeps messages and tasks.
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
+)
+
+// Repository keeps messages, tasks and grant requests.
 type Repository interface {
-	// Add keeps m, and a pending task of bot for it.
+	// Add keeps m, and a pending task of bot for it unless bot is empty.
 	Add(ctx context.Context, m Message, bot string) error
-	// Conversation answers what the two said to each other, in order.
+	// Message answers the message id, or ErrUnknown.
+	Message(ctx context.Context, id string) (Message, error)
+	// Received answers who sent recipient the message id, empty for one
+	// recipient did not receive, and whether recipient has replied.
+	Received(ctx context.Context, recipient, id string) (sender string, replied bool, err error)
+	// Conversation answers what the two chatted, in order.
 	Conversation(ctx context.Context, a, b string) ([]Entry, error)
+	// Inbox answers the mail recipient received, in order.
+	Inbox(ctx context.Context, recipient string) ([]Mail, error)
+	// Unread counts the mail recipient has not read.
+	Unread(ctx context.Context, recipient string) (int, error)
+	// Read marks the mail id read. It reports false for none of
+	// recipient's.
+	Read(ctx context.Context, recipient, id string) (bool, error)
+	// Held answers the held messages, in order.
+	Held(ctx context.Context) ([]Message, error)
+	// Release sends the held message id, with a pending task of bot for
+	// it unless bot is empty. It reports false for one that is not held.
+	Release(ctx context.Context, id, bot string) (bool, error)
+	// Refuse refuses the held message id. It reports false for one that
+	// is not held.
+	Refuse(ctx context.Context, id string) (bool, error)
+	// Running answers the wake chain of bot's task and that task's
+	// depth, and false for a bot with none.
+	Running(ctx context.Context, bot string) (chain string, depth int, running bool, err error)
+	// Wakes counts the wakes of chain.
+	Wakes(ctx context.Context, chain string) (int, error)
+
+	// Ask keeps r, unless one for the same grant is open.
+	Ask(ctx context.Context, r Request) error
+	// Requests answers the open grant requests, oldest first.
+	Requests(ctx context.Context) ([]Request, error)
+	// Request answers the open grant request id, or ErrUnknown.
+	Request(ctx context.Context, id string) (Request, error)
+	// Answer closes the open grant request id in state.
+	Answer(ctx context.Context, id string, state RequestState) error
+
 	// Heads answers each bot's one task that has not ended: the given
 	// one, or else the oldest pending one.
 	Heads(ctx context.Context) ([]Task, error)
@@ -21,4 +60,11 @@ type Repository interface {
 	Untaken(ctx context.Context) ([]Task, error)
 	// Taken records that the daemon holds the task id no longer.
 	Taken(ctx context.Context, id string) error
+}
+
+// Permission is the one check, and the grant the owner's approval adds.
+// permission.Service is it.
+type Permission interface {
+	permission.Checker
+	Grant(ctx context.Context, g permission.Grant) error
 }

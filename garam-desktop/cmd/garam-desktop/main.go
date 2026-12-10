@@ -24,6 +24,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/participant/daemon"
 	"github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
+	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registration"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
@@ -39,7 +41,7 @@ func main() {
 		log.Fatal(err)
 	}
 	local := place.New(nil)
-	hub, participants, messages, err := openHub(context.Background(), local)
+	hub, participants, permissions, messages, err := openHub(context.Background(), local)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -59,6 +61,7 @@ func main() {
 			application.NewService(app.NewRegistrationService(registration.New(signedIn, local))),
 			application.NewService(app.NewParticipantService(participants)),
 			application.NewService(app.NewMessageService(messages)),
+			application.NewService(app.NewSettingsService(permissions)),
 			application.NewService(&delivery{messages: messages}),
 			application.NewService(app.NewDaemonService(app.ExecRunner{})),
 			application.NewService(botNotes),
@@ -80,25 +83,29 @@ func main() {
 	}
 }
 
-// openHub opens the hub's database, its participants and its messages,
-// with the operating system's user as the owner.
-func openHub(ctx context.Context, local *place.Client) (*sql.DB, participant.Service, message.Service, error) {
+// openHub opens the hub's database, its participants, its permissions
+// and its messages, with the operating system's user as the owner.
+func openHub(ctx context.Context, local *place.Client) (
+	*sql.DB, participant.Service, permission.Service, message.Service, error,
+) {
 	path, err := store.Path(os.Getenv, os.UserHomeDir)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	current, err := user.Current()
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	db, err := store.Open(ctx, path)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	participants := participant.NewService(sqlite.New(db), daemon.New(local))
 	if err := participants.EnsureOwner(ctx, cmp.Or(current.Name, current.Username)); err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
-	messages := message.NewService(messagesqlite.New(db), participants, messagedaemon.New(local), time.Now)
-	return db, participants, messages, nil
+	kept := messagesqlite.New(db)
+	permissions := permission.NewService(permissionsqlite.New(db), participants, kept, time.Now)
+	messages := message.NewService(kept, participants, permissions, messagedaemon.New(local), time.Now)
+	return db, participants, permissions, messages, nil
 }

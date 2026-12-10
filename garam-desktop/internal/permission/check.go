@@ -122,6 +122,11 @@ func (s *service) handsOn(ctx context.Context, from, to string, handOff HandOff)
 }
 
 func (s *service) inGroup(ctx context.Context, from, to string) (bool, error) {
+	// A lead is a member of its own group, which allows it nothing to
+	// itself.
+	if from == to {
+		return false, nil
+	}
 	leads, err := s.participants.Leads(ctx, from, to)
 	if err != nil || leads {
 		return leads, err

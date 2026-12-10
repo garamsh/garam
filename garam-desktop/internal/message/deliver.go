@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // Deliver implements Service. One bot's failure does not hold up
@@ -45,7 +48,11 @@ func waits(task Task, err error) error {
 func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	id := task.Message.ID
 	if task.State == TaskPending {
-		err := s.bots.Give(ctx, task.Bot, id, task.Message.Body)
+		unread, err := s.repository.Unread(ctx, task.Bot)
+		if err != nil {
+			return nil, err
+		}
+		err = s.bots.Give(ctx, task.Bot, id, input(task.Message.Body, unread))
 		switch {
 		// A given identifier is one an earlier run gave and did not
 		// record.
@@ -69,7 +76,10 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	}
 	var reply *Message
 	if result.Text != "" {
-		m := s.message(task.Bot, task.Message.Sender, result.Text, id)
+		m, err := s.reply(ctx, task, result.Text)
+		if err != nil {
+			return nil, err
+		}
 		reply = &m
 	}
 	// The result is kept before it is taken, so none is lost.
@@ -78,6 +88,22 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		return nil, err
 	}
 	return reply, nil
+}
+
+// reply is a task's result in the conversation that started it. To a
+// bot it is mail, which wakes nobody.
+func (s *service) reply(ctx context.Context, task Task, text string) (Message, error) {
+	to, err := s.participants.Resolve(ctx, task.Message.Sender)
+	if err != nil {
+		return Message{}, errorx.Wrap(err, fmt.Sprintf("find the sender %q", task.Message.Sender))
+	}
+	kind := KindChat
+	if to.Kind == participant.KindBot {
+		kind = KindMail
+	}
+	m := s.message(kind, task.Bot, to.ID, text, task.Message.ID)
+	m.Chain, m.Depth, m.Result = task.Message.Chain, task.Message.Depth+1, true
+	return m, nil
 }
 
 // fail ends a task the daemon will not run, and answers its reason, so

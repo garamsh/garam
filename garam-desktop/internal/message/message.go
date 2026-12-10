@@ -1,24 +1,97 @@
-// Package message owns what participants say to each other: the owner's
-// chat to a bot, the task it becomes and the bot's reply (ADR-0219
-// decisions 8 to 11).
+// Package message owns what participants say to each other: chat and
+// mail, the inbox, the messages held for the owner, the grant requests,
+// the task a chat to a bot becomes, the wake chains and the bot's reply
+// (ADR-0219 decisions 8 to 13). What may be sent it asks permission.
 package message
 
 import (
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	"github.com/garamsh/garam/lib/errorx"
+)
+
+// Kind says whether a message wakes its recipient.
+type Kind string
+
+// The kinds of a message.
+const (
+	// KindChat wakes: a bot gets a task.
+	KindChat Kind = "chat"
+	// KindMail goes to the inbox and wakes nobody.
+	KindMail Kind = "mail"
+)
+
+// State says whether a message reached its recipient.
+type State string
+
+// The states of a message.
+const (
+	StateSent State = "sent"
+	// StateHeld waits for the owner to approve or refuse it.
+	StateHeld    State = "held"
+	StateRefused State = "refused"
 )
 
 // Message is one thing a participant said to another.
 type Message struct {
 	// ID is also the identifier of the message's task, where it has one.
 	ID        string `json:"id"`
+	Kind      Kind   `json:"kind"`
 	Sender    string `json:"sender"`
 	Recipient string `json:"recipient"`
-	Body      string `json:"body"`
+	// Group is the group the message was addressed to, its Recipient
+	// being the lead, or empty.
+	Group string `json:"group"`
+	Body  string `json:"body"`
 	// RepliedTo is the message this one answers, empty for none.
 	RepliedTo string    `json:"repliedTo"`
 	SentAt    time.Time `json:"sentAt"`
+	State     State     `json:"state"`
+	// Chain names the wake chain by the message that started it, and
+	// Depth is that of what sent this one: a wake it causes is one
+	// deeper.
+	Chain string `json:"-"`
+	Depth int    `json:"-"`
+	// Result marks a task's result, which is no reply and no send of its
+	// Sender's.
+	Result bool `json:"-"`
+}
+
+// Draft is a message to be sent. Recipient names a participant, or a
+// group, which is its lead.
+type Draft struct {
+	Kind      Kind
+	Sender    string
+	Recipient string
+	Body      string
+	RepliedTo string
+}
+
+// Mail is one mail of an inbox.
+type Mail struct {
+	Message
+	Read bool `json:"read"`
+}
+
+// RequestState says what the owner answered a grant request.
+type RequestState string
+
+// The states of a grant request.
+const (
+	RequestOpen    RequestState = "open"
+	RequestGranted RequestState = "granted"
+	RequestRefused RequestState = "refused"
+)
+
+// Request asks the owner for the grant a bot's tool call lacked.
+type Request struct {
+	ID        string            `json:"id"`
+	Principal string            `json:"principal"`
+	Action    permission.Action `json:"action"`
+	Resource  string            `json:"resource"`
+	State     RequestState      `json:"state"`
+	AskedAt   time.Time         `json:"askedAt"`
 }
 
 // TaskState says how far a bot's task has come.
@@ -62,8 +135,19 @@ var (
 	// ErrBody is a message without text, or one whose request to the
 	// daemon, escapes included, is larger than the daemon reads.
 	ErrBody = errorx.New(errorx.KindInvalidArgument, "a message is empty or longer than the daemon takes")
-	// ErrNotABot is chat to a participant that is no bot.
-	ErrNotABot = errorx.New(errorx.KindNotFound, "no such bot")
+	// ErrKind is a message that is neither chat nor mail.
+	ErrKind = errorx.New(errorx.KindInvalidArgument, "a message is chat or mail")
+	// ErrSender is a sender that is no participant but a group.
+	ErrSender = errorx.New(errorx.KindInvalidArgument, "a group sends nothing")
+	// ErrUnknown is a message, or a request, the hub does not hold as
+	// asked: none, not the participant's, or answered before.
+	ErrUnknown = errorx.New(errorx.KindNotFound, "no such message or request")
+	// ErrDenied is a send or a tool call the hub refuses.
+	ErrDenied = errorx.New(errorx.KindPermissionDenied,
+		"denied: over the mail limit or the wake chain's, or bots may not message each other")
+	// ErrNeedsGrant is a tool call the owner has not granted.
+	ErrNeedsGrant = errorx.New(errorx.KindPermissionDenied,
+		"needs-grant: the owner has been asked, so call again after the grant")
 )
 
 // The errors of Bots.

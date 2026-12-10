@@ -23,10 +23,12 @@ func New(db *sql.DB) *Repository {
 	return &Repository{db: db}
 }
 
-const insert = "INSERT INTO messages (id, sender, recipient, body, replied_to, sent_at) " +
-	"VALUES (?, ?, ?, ?, NULLIF(?, ''), ?)"
+const insert = "INSERT INTO messages " +
+	"(id, kind, sender, recipient, group_id, body, replied_to, sent_at, state, chain, depth, result) " +
+	"VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?)"
 
-const columns = "m.id, m.sender, m.recipient, m.body, COALESCE(m.replied_to, ''), m.sent_at"
+const columns = "m.id, m.kind, m.sender, m.recipient, m.group_id, m.body, COALESCE(m.replied_to, ''), " +
+	"m.sent_at, m.state, m.chain, m.depth, m.result"
 
 // Add implements message.Repository.
 func (r *Repository) Add(ctx context.Context, m message.Message, bot string) error {
@@ -34,9 +36,7 @@ func (r *Repository) Add(ctx context.Context, m message.Message, bot string) err
 		if _, err := tx.ExecContext(ctx, insert, values(m)...); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, "INSERT INTO tasks (message, bot, state) VALUES (?, ?, ?)",
-			m.ID, bot, message.TaskPending)
-		return err
+		return addTask(ctx, tx, m.ID, bot)
 	})
 	if err != nil {
 		return fmt.Errorf("keep the message: %w", err)
@@ -44,11 +44,23 @@ func (r *Repository) Add(ctx context.Context, m message.Message, bot string) err
 	return nil
 }
 
+// addTask gives bot a pending task for the message id, unless bot is
+// empty.
+func addTask(ctx context.Context, tx *sql.Tx, id, bot string) error {
+	if bot == "" {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx, "INSERT INTO tasks (message, bot, state) VALUES (?, ?, ?)",
+		id, bot, message.TaskPending)
+	return err
+}
+
 // Conversation implements message.Repository.
 func (r *Repository) Conversation(ctx context.Context, a, b string) (all []message.Entry, err error) {
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT "+columns+", COALESCE(t.state, '') FROM messages m LEFT JOIN tasks t ON t.message = m.id "+
-			"WHERE (m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1) ORDER BY m.seq", a, b)
+			"WHERE m.kind = 'chat' AND m.state = 'sent' AND "+
+			"((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) ORDER BY m.seq", a, b)
 	if err != nil {
 		return nil, fmt.Errorf("read the conversation: %w", err)
 	}
@@ -144,14 +156,20 @@ func (r *Repository) write(ctx context.Context, change func(*sql.Tx) error) erro
 }
 
 func values(m message.Message) []any {
-	return []any{m.ID, m.Sender, m.Recipient, m.Body, m.RepliedTo, m.SentAt.UnixMilli()}
+	return []any{
+		m.ID, m.Kind, m.Sender, m.Recipient, m.Group, m.Body, m.RepliedTo, m.SentAt.UnixMilli(),
+		m.State, m.Chain, m.Depth, m.Result,
+	}
 }
 
 // scan reads the columns of one message, and then more.
-func scan(rows *sql.Rows, m *message.Message, more ...any) error {
+func scan(row interface{ Scan(...any) error }, m *message.Message, more ...any) error {
 	var sentAt int64
-	into := append([]any{&m.ID, &m.Sender, &m.Recipient, &m.Body, &m.RepliedTo, &sentAt}, more...)
-	if err := rows.Scan(into...); err != nil {
+	into := append([]any{
+		&m.ID, &m.Kind, &m.Sender, &m.Recipient, &m.Group, &m.Body, &m.RepliedTo, &sentAt,
+		&m.State, &m.Chain, &m.Depth, &m.Result,
+	}, more...)
+	if err := row.Scan(into...); err != nil {
 		return err
 	}
 	m.SentAt = time.UnixMilli(sentAt).UTC()

@@ -5,10 +5,12 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
 
-// MessageService is the owner's chat with the bots.
+// MessageService is the owner's chat, mail, inbox and the sends and
+// tool calls waiting for the owner.
 type MessageService struct {
 	messages message.Service
 }
@@ -18,15 +20,70 @@ func NewMessageService(messages message.Service) *MessageService {
 	return &MessageService{messages: messages}
 }
 
-// SendMessage keeps the owner's message to the bot, which the courier
+// SendMessage keeps the owner's chat to the bot, which the courier
 // gives it as a task.
 func (s *MessageService) SendMessage(ctx context.Context, bot, body string) (message.Message, error) {
-	return s.messages.Send(ctx, bot, body)
+	return s.send(ctx, message.Draft{Kind: message.KindChat, Recipient: bot, Body: body})
+}
+
+// SendMail keeps the owner's mail to recipient, answering the message
+// repliedTo where that is one.
+func (s *MessageService) SendMail(
+	ctx context.Context, recipient, body, repliedTo string,
+) (message.Message, error) {
+	return s.send(ctx, message.Draft{
+		Kind: message.KindMail, Recipient: recipient, Body: body, RepliedTo: repliedTo,
+	})
+}
+
+func (s *MessageService) send(ctx context.Context, draft message.Draft) (message.Message, error) {
+	draft.Sender = participant.OwnerID
+	return s.messages.Send(ctx, draft)
 }
 
 // Conversation answers the chat between the owner and the bot.
 func (s *MessageService) Conversation(ctx context.Context, bot string) ([]message.Entry, error) {
 	return s.messages.Conversation(ctx, bot)
+}
+
+// Inbox answers the participant's mail, read and unread.
+func (s *MessageService) Inbox(ctx context.Context, participant string) ([]message.Mail, error) {
+	return s.messages.Inbox(ctx, participant)
+}
+
+// MarkRead marks one of the owner's mails read.
+func (s *MessageService) MarkRead(ctx context.Context, id string) error {
+	return s.messages.MarkRead(ctx, participant.OwnerID, id)
+}
+
+// HeldMessages answers the messages waiting for the owner.
+func (s *MessageService) HeldMessages(ctx context.Context) ([]message.Message, error) {
+	return s.messages.Held(ctx)
+}
+
+// ApproveMessage sends the held message, once or granting it for good.
+func (s *MessageService) ApproveMessage(ctx context.Context, id string, forGood bool) error {
+	return s.messages.Approve(ctx, id, forGood)
+}
+
+// RefuseMessage refuses the held message.
+func (s *MessageService) RefuseMessage(ctx context.Context, id string) error {
+	return s.messages.Refuse(ctx, id)
+}
+
+// GrantRequests answers the grant requests waiting for the owner.
+func (s *MessageService) GrantRequests(ctx context.Context) ([]message.Request, error) {
+	return s.messages.Requests(ctx)
+}
+
+// ApproveGrantRequest grants what the request asks for.
+func (s *MessageService) ApproveGrantRequest(ctx context.Context, id string) error {
+	return s.messages.Grant(ctx, id)
+}
+
+// RefuseGrantRequest closes the request without a grant.
+func (s *MessageService) RefuseGrantRequest(ctx context.Context, id string) error {
+	return s.messages.Decline(ctx, id)
 }
 
 // deliverEvery is how often the tasks are moved on, and deliverWait how

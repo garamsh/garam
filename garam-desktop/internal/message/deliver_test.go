@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -21,6 +21,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	participantdaemon "github.com/garamsh/garam/garam-desktop/internal/participant/daemon"
 	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
+	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 )
@@ -33,7 +35,9 @@ type hub struct {
 	// lost drops the answer of that many gives, which the daemon took.
 	lost int
 	message.Service
-	close func()
+	participants participant.Service
+	permissions  permission.Service
+	close        func()
 }
 
 // Give gives through the daemon, and answers as one whose answer was
@@ -68,7 +72,10 @@ func (h *hub) start(t *testing.T) {
 	t.Cleanup(h.close)
 	participants := participant.NewService(participantsqlite.New(db), participantdaemon.New(place.New(nil)))
 	require.NoError(t, participants.EnsureOwner(t.Context(), "Ada"))
-	h.Service = message.NewService(sqlite.New(db), participants, h, time.Now)
+	kept := sqlite.New(db)
+	h.participants = participants
+	h.permissions = permission.NewService(permissionsqlite.New(db), participants, kept, time.Now)
+	h.Service = message.NewService(kept, participants, h.permissions, h, time.Now)
 	all, err := participants.List(t.Context())
 	require.NoError(t, err)
 	if len(all) == 1 {
@@ -105,9 +112,17 @@ func newHub(t *testing.T) *hub {
 
 func (h *hub) send(t *testing.T, body string) message.Message {
 	t.Helper()
-	m, err := h.Send(t.Context(), "mira", body)
+	m, err := h.ask(t, "mira", body)
 	require.NoError(t, err)
 	return m
+}
+
+// ask is the owner's chat.
+func (h *hub) ask(t *testing.T, bot, body string) (message.Message, error) {
+	t.Helper()
+	return h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: bot, Body: body,
+	})
 }
 
 func (h *hub) deliver(t *testing.T) []message.Message {
@@ -239,16 +254,17 @@ func TestDeliver_FailsATaskOfABotTheDaemonDoesNotHold(t *testing.T) {
 }
 
 func TestSend_TakesWhatTheDaemonReadsInOneRequest(t *testing.T) {
-	// What the request holds besides the text.
-	const wrapping = len(`{"content":""}`)
+	// What the request holds besides the text, and the room kept for the
+	// line about unread mail.
+	const wrapping = len(`{"content":""}`) + len(`\n\n(Unread mail in your inbox: 2147483647)`)
 	longest := strings.Repeat("a", v1alpha1.MaxBody-wrapping)
 	// Each is written as six bytes.
 	escaped := strings.Repeat("<", (v1alpha1.MaxBody-wrapping)/6+1)
 	h := newHub(t)
 
-	_, err := h.Send(t.Context(), "mira", longest+"a")
+	_, err := h.ask(t, "mira", longest+"a")
 	assert.ErrorIs(t, err, message.ErrBody)
-	_, err = h.Send(t.Context(), "mira", escaped)
+	_, err = h.ask(t, "mira", escaped)
 	assert.ErrorIs(t, err, message.ErrBody)
 	h.send(t, longest)
 	h.deliver(t)
@@ -258,13 +274,36 @@ func TestSend_TakesWhatTheDaemonReadsInOneRequest(t *testing.T) {
 	assert.Equal(t, "given", said[0][2])
 }
 
-func TestSend_RefusesWhatIsNoMessageToABot(t *testing.T) {
+func TestSend_RefusesWhatIsNoMessage(t *testing.T) {
 	h := newHub(t)
-	_, err := h.Send(t.Context(), "mira", "")
+	_, err := h.ask(t, "mira", "")
 	assert.ErrorIs(t, err, message.ErrBody)
-	_, err = h.Send(t.Context(), participant.OwnerID, "hello")
-	assert.ErrorIs(t, err, message.ErrNotABot)
-	_, err = h.Send(t.Context(), "nobody", "hello")
-	assert.ErrorIs(t, err, message.ErrNotABot)
+	_, err = h.ask(t, "nobody", "hello")
+	assert.ErrorIs(t, err, participant.ErrUnknown)
+	_, err = h.Send(t.Context(), message.Draft{Sender: participant.OwnerID, Recipient: "mira", Body: "hello"})
+	assert.ErrorIs(t, err, message.ErrKind)
 	assert.Empty(t, h.said(t))
+}
+
+func TestDeliver_KeepsABotsResultForABotAsMail(t *testing.T) {
+	h := team(t)
+	h.grant(t, "mira", permission.ActionChatSend, "noor")
+	asked, err := h.post(t, message.KindChat, "mira", "noor", "do it", "")
+	require.NoError(t, err)
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("noor", asked.ID, v1alpha1.OutcomeDone, "did it"))
+
+	replies := h.deliver(t)
+
+	require.Len(t, replies, 1)
+	assert.Equal(t, message.KindMail, replies[0].Kind)
+	require.Len(t, h.inbox(t, "mira"), 1)
+	assert.Equal(t, "did it", h.inbox(t, "mira")[0].Body)
+	assert.Equal(t, asked.Chain, replies[0].Chain)
+	assert.Equal(t, asked.Depth+1, replies[0].Depth)
+	h.deliver(t)
+	assert.False(t, h.content(t, "mira", replies[0].ID), "a result wakes no bot")
+	answer, err := h.post(t, message.KindChat, "noor", "mira", "done", asked.ID)
+	require.NoError(t, err)
+	assert.Equal(t, message.StateSent, answer.State, "the result is not the one reply")
 }

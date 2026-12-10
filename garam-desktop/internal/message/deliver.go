@@ -1,0 +1,97 @@
+package message
+
+import (
+	"context"
+	"errors"
+	"fmt"
+)
+
+// Deliver implements Service. One bot's failure does not hold up
+// another's task.
+func (s *service) Deliver(ctx context.Context) ([]Message, error) {
+	heads, err := s.repository.Heads(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var replies []Message
+	var failed []error
+	for _, task := range heads {
+		reply, err := s.step(ctx, task)
+		if reply != nil {
+			replies = append(replies, *reply)
+		}
+		failed = append(failed, waits(task, err))
+	}
+	untaken, err := s.repository.Untaken(ctx)
+	if err != nil {
+		return replies, errors.Join(append(failed, err)...)
+	}
+	for _, task := range untaken {
+		failed = append(failed, waits(task, s.take(ctx, task)))
+	}
+	return replies, errors.Join(failed...)
+}
+
+// waits drops the error of a daemon that cannot be asked now.
+func waits(task Task, err error) error {
+	if err == nil || errors.Is(err, ErrUnreachable) {
+		return nil
+	}
+	return fmt.Errorf("deliver %s to %s: %w", task.Message.ID, task.Bot, err)
+}
+
+// step gives a pending task, or reads a given one and keeps the reply
+// of one that ended.
+func (s *service) step(ctx context.Context, task Task) (*Message, error) {
+	id := task.Message.ID
+	if task.State == TaskPending {
+		err := s.bots.Give(ctx, task.Bot, id, task.Message.Body)
+		switch {
+		// A given identifier is one an earlier run gave and did not
+		// record.
+		case err == nil, errors.Is(err, ErrGiven):
+			return nil, s.repository.Given(ctx, id)
+		case errors.Is(err, ErrGone), errors.Is(err, ErrRefused):
+			return nil, s.fail(ctx, id, err)
+		}
+		return nil, err
+	}
+	result, err := s.bots.Read(ctx, task.Bot, id)
+	if errors.Is(err, ErrGone) {
+		return nil, s.fail(ctx, id, err)
+	}
+	if err != nil || !result.Ended {
+		return nil, err
+	}
+	state := TaskDone
+	if result.Failed {
+		state = TaskFailed
+	}
+	var reply *Message
+	if result.Text != "" {
+		m := s.message(task.Bot, task.Message.Sender, result.Text, id)
+		reply = &m
+	}
+	// The result is kept before it is taken, so none is lost.
+	kept, err := s.repository.Finish(ctx, id, state, reply)
+	if err != nil || !kept {
+		return nil, err
+	}
+	return reply, nil
+}
+
+// fail ends a task the daemon will not run, and answers its reason, so
+// that it is reported.
+func (s *service) fail(ctx context.Context, id string, reason error) error {
+	if _, err := s.repository.Finish(ctx, id, TaskFailed, nil); err != nil {
+		return errors.Join(reason, err)
+	}
+	return reason
+}
+
+func (s *service) take(ctx context.Context, task Task) error {
+	if err := s.bots.Take(ctx, task.Bot, task.Message.ID); err != nil {
+		return err
+	}
+	return s.repository.Taken(ctx, task.Message.ID)
+}

@@ -1,0 +1,18 @@
+package message
+
+import "context"
+
+// Bots is the bots' tasks at the daemon.
+type Bots interface {
+	// Fits says whether one Give carries content.
+	Fits(content string) bool
+	// Give gives bot the task id with the input content. It answers
+	// ErrGiven for an id given before, ErrGone for a bot the daemon does
+	// not hold, ErrRefused or ErrUnreachable.
+	Give(ctx context.Context, bot, id, content string) error
+	// Read answers how the task id stands, or ErrGone or ErrUnreachable.
+	Read(ctx context.Context, bot, id string) (Result, error)
+	// Take has the daemon forget an ended task's result. A task it holds
+	// no longer is taken.
+	Take(ctx context.Context, bot, id string) error
+}

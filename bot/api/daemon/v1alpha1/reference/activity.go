@@ -11,9 +11,12 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
-// StartTask is a Bot's host telling the daemon that a task began (ACT-1, ACT-8), handling message where
-// it is not empty (CALL-2).
-func (s *Server) StartTask(name, summary, message string) error {
+// StartTask is a Bot's host telling the daemon that a task began (ACT-1, ACT-8).
+func (s *Server) StartTask(name, summary string) error { return s.StartMessageTask(name, summary, "") }
+
+// StartMessageTask is StartTask of a task that handles message, which the Bot's calls of its tools
+// name (CALL-2). A task of no message holds no call.
+func (s *Server) StartMessageTask(name, summary, message string) error {
 	if summary == "" || strings.ContainsAny(summary, "\r\n") || len([]rune(summary)) > v1alpha1.MaxSummary {
 		return errors.New("a summary is one line of 1 to 200 characters")
 	}

@@ -252,7 +252,7 @@ func (s *Server) control() http.Handler {
 	})
 	mux.HandleFunc("POST /task/start", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		done(w, s.StartTask(q.Get("bot"), q.Get("summary"), q.Get("message")))
+		done(w, s.StartMessageTask(q.Get("bot"), q.Get("summary"), q.Get("message")))
 	})
 	mux.HandleFunc("POST /task/end", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()

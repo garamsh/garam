@@ -26,8 +26,8 @@ The app around it is [desktop-app.md](./desktop-app.md).
   operating-system user.
 - Identifiers are immutable and compose into GRNs under the
   organization `local` (decision 4).
-- A group has exactly one lead, and a request to the group is a request
-  to the lead (decision 5).
+- A group has exactly one lead and acts through it: a request to the
+  group is a request to the lead (decision 5).
 
 ## A bot
 
@@ -47,16 +47,18 @@ a Bot, a task's result, and the Bot's tool calls carried to the hub
 
 - Chat wakes a bot as a task and notifies a person; mail piles up
   (decisions 10 and 11).
-- Every message and connector call passes `Check(principal, action,
-  resource)`, answering `allow`, `deny` or `needs-grant` (decision 12).
+- Every message, wake and connector call passes `Check(principal,
+  action, resource, about)`, answering `allow`, `deny` or
+  `needs-grant`. A message or wake needing a grant is held; a connector
+  call is refused and the owner gets a grant request (decision 12).
 - The bot-to-bot switch, the mail limit and the wake chain's limits are
   the owner's settings (decision 13).
 
 ## Products
 
-Processes form chains and branches; items move along them and may
-split into sub-items, and handing an item on wakes the next owner
-(decisions 14 and 15).
+A product has a manager: a person, a bot or a group. Processes form
+chains and branches; items move along them and may split into sub-items,
+and handing an item on wakes the next owner (decisions 14 and 15).
 
 ## Connectors, automations and documents
 

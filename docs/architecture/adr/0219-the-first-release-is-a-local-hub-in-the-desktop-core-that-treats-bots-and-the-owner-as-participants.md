@@ -20,7 +20,7 @@ What exists today does not carry it:
 - **Interface 12 sends a bot nothing and returns no answer.** No route
   of `bot/api/daemon/v1alpha1/` gives a Bot a message or reads a
   result, and a Bot's activity may not hold a message's body or
-  outcome. The inbox `garam-bot send` writes is under the daemon's
+  result. The inbox `garam-bot send` writes is under the daemon's
   state directory, which the desktop user cannot write.
 - **The daemon serves no tool.** It links no tool proxy, so a Bot that
   declares a tool waits (`bot/docs/architecture/runtime.md`). Interface
@@ -85,7 +85,8 @@ Everything below is unbuilt when this is written.
    `.../iam/group/<id>`, with `lib/grn`; the store's references hold
    the identifier alone, so joining an organization rewrites no row.
 5. **A group has members and exactly one lead,** each a person or a
-   bot. Chat or mail to a group is to its lead.
+   bot. A group acts through its lead: chat or mail to a group is to
+   its lead, and what a group owns or manages is its lead's.
 
 ### A bot
 
@@ -97,7 +98,9 @@ Everything below is unbuilt when this is written.
    bot writes those files on its data volume; the hub writes neither
    and reads them only once interface 12 serves a Bot's memory. Bot
    ADR 0059, when built, makes the declared SOUL `SOUL.md` in the
-   home.
+   home. This refines #2343 D7, which has both files on the data
+   volume: the SOUL reaches the bot through its declaration, since the
+   app cannot write that volume.
 7. **A worker is a helper the harness starts inside its bot's
    workspace.** It is no participant and has no authority but the
    bot's.
@@ -145,38 +148,55 @@ Rejected for decision 8:
 ### Permission
 
 12. **One function decides, and its callers know only the interface:**
-    `Check(ctx, principal, action, resource)` answers `allow`, `deny`
-    or `needs-grant`. The actions are `chat.send`, `mail.send` and
-    `tool.call`. The resource is a recipient or a connector, with the
-    message answered or the item handed on where there is one. For a
-    message the first rule that matches decides:
+    `Check(ctx, principal, action, resource, about)` answers `allow`,
+    `deny` or `needs-grant`. The actions are `chat.send`, `mail.send`,
+    `wake` and `tool.call`. The resource is a recipient or a connector,
+    and `about` the context: the message answered, or the item handed
+    on and its process. `wake` is the wake that handing on an item
+    causes, its resource the receiving participant. For `chat.send`,
+    `mail.send` and `wake` the first rule that matches decides:
 
     | # | Where | Answer |
     |---|---|---|
     | 1 | the principal is the owner | allow |
-    | 2 | mail over the sender's limit, or chat to a bot over its wake chain's | deny |
+    | 2 | mail over the sender's limit, or chat or a wake to a bot over its wake chain's | deny |
     | 3 | the recipient is the owner | allow |
     | 4 | both are bots and the bot-to-bot switch is off | deny |
-    | 5 | it answers a message the recipient sent the principal | allow |
+    | 5 | it is the principal's one reply to a message the recipient sent it | allow |
     | 6 | it hands an item from a process the principal owns to the next one, the recipient's | allow |
     | 7 | one of the two leads a group the other is in | allow |
     | 8 | a standing grant covers principal, action and recipient | allow |
     | 9 | otherwise | needs-grant |
 
+    Each message received permits one reply from each of its
+    recipients to its sender; a reply is itself a message and permits
+    one in turn, so a conversation goes on turn by turn. A task's
+    result (decision 11) is not counted as that reply. In rule 6, and
+    in decision 15, what a group owns is its lead's. A message or wake
+    that needs a grant is held, and the owner approves it once,
+    approves it for good, or refuses it. A grant for one action grants
+    no other.
+
     A `tool.call` of a connector is `allow` where the owner has given
-    the bot that connector and `needs-grant` otherwise. A message that
-    needs a grant is held, and the owner approves it once, approves it
-    for good, or refuses it. A grant for mail grants no chat.
+    the bot that connector and `needs-grant` otherwise. Such a call is
+    not held: it is refused at once with a `needs-grant` reason the bot
+    sees, the owner gets a grant request in the inbox, and after a
+    grant the bot may call again.
 13. **The switch is on by default. The limits are the owner's to
     change:** 30 mails a sender in an hour; a wake chain at most 8
-    deep and 32 wakes long. A chain starts at the owner's message or an
-    automation's firing, and every wake a bot causes in it counts.
+    deep and 32 wakes long. A chain starts at depth 0 with an owner's
+    message, an owner's handing on of an item or an automation's
+    firing. Each wake has the depth of what caused it plus 1: the
+    owner's action wakes at depth 1, and a task at depth n wakes at
+    n+1, so a wake that would be at depth 9 is denied. Every wake in
+    the chain counts towards the 32, the first included.
 
 ### Products
 
 14. **A process is owned by a participant or a group and names the
     processes after it:** none makes it final, one a chain, several a
-    branch. A product has processes and, optionally, a manager.
+    branch. A product has processes and one manager, which is required:
+    a person, a bot or a group, and a group acts through its lead.
 15. **An item is in one process and may have sub-items.** Its process's
     owner hands it to one next process, which moves it, or to several,
     which makes a sub-item in each. An item with sub-items waits until
@@ -211,8 +231,9 @@ Rejected for decision 8:
 | group | identifier, name, lead, members |
 | message | chat or mail, sender, recipient, group, body, replied-to, chain, held, pending, delivered or read |
 | chain | what started it, its wake count |
-| task | its message, bot, depth, state |
+| task | its message or item, bot, chain, depth, state |
 | grant | principal, action, resource |
+| grant request | principal, action, resource, state |
 | product | name, manager |
 | process | product, name, owner, next processes |
 | item | product, process, parent item, title, content, state |

@@ -99,3 +99,26 @@ func TestCreateBot_LeavesNoParticipantWithoutABot(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, all, 1)
 }
+
+// stuck is a repository that cannot remove.
+type stuck struct {
+	participant.Repository
+	err error
+}
+
+func (s stuck) Remove(context.Context, string) error { return s.err }
+
+func TestCreateBot_StopsWhenAParticipantCannotBeRemoved(t *testing.T) {
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	locked := errors.New("locked")
+	daemon := &bots{held: map[string]bool{"mira": true}}
+	s := participant.NewService(stuck{sqlite.New(db), locked}, daemon)
+
+	_, err = s.CreateBot(t.Context(), participant.NewBot{Name: "Mira"})
+
+	assert.ErrorIs(t, err, locked)
+	assert.NotErrorIs(t, err, participant.ErrTaken)
+	assert.Empty(t, daemon.declared)
+}

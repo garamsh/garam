@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // idMax is the most characters of an identifier, so that a bot's is
@@ -49,7 +51,8 @@ func (s *service) CreateBot(ctx context.Context, bot NewBot) (Participant, error
 }
 
 // declare keeps p, which holds its identifier, and then declares its
-// Bot. A Bot that was not declared leaves no participant.
+// Bot. A Bot that was not declared leaves no participant, and one that
+// could not be removed ends the search.
 func (s *service) declare(ctx context.Context, p Participant, bot NewBot) error {
 	if err := s.repository.Add(ctx, p); err != nil {
 		return err
@@ -63,10 +66,15 @@ func (s *service) declare(ctx context.Context, p Participant, bot NewBot) error 
 		Size:         bot.Size,
 		SessionFiles: bot.SessionFiles,
 	})
-	if err != nil {
-		return errors.Join(err, s.repository.Remove(context.WithoutCancel(ctx), p.ID))
+	if err == nil {
+		return nil
 	}
-	return nil
+	if removeErr := s.repository.Remove(context.WithoutCancel(ctx), p.ID); removeErr != nil {
+		// err is not wrapped: an ErrTaken left in the chain would
+		// move on to the next suffix and drop this failure.
+		return errorx.Wrap(removeErr, fmt.Sprintf("remove %q after its Bot was not declared (%v)", p.ID, err))
+	}
+	return err
 }
 
 func instructions(soul string) string {

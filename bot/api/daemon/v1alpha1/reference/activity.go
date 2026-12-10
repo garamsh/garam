@@ -11,8 +11,9 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
-// StartTask is a Bot's host telling the daemon that a task began (ACT-1, ACT-8).
-func (s *Server) StartTask(name, summary string) error {
+// StartTask is a Bot's host telling the daemon that a task began (ACT-1, ACT-8), handling message where
+// it is not empty (CALL-2).
+func (s *Server) StartTask(name, summary, message string) error {
 	if summary == "" || strings.ContainsAny(summary, "\r\n") || len([]rune(summary)) > v1alpha1.MaxSummary {
 		return errors.New("a summary is one line of 1 to 200 characters")
 	}
@@ -27,6 +28,7 @@ func (s *Server) StartTask(name, summary string) error {
 	s.endTaskLocked(name, v1alpha1.OutcomeCancelled, nil)
 	activity := s.activityLocked(name)
 	activity.Current = &v1alpha1.CurrentTask{Summary: summary, StartedAt: s.now()}
+	s.tools.messages[name] = message
 	s.activity[name] = &activity
 	s.changed(v1alpha1.ChangeObject, v1alpha1.KindBot+"/"+name)
 	return nil
@@ -71,6 +73,7 @@ func (s *Server) endTaskLocked(name, outcome string, links []v1alpha1.Link) {
 	if s.activityLocked(name).Current != nil {
 		s.finishLocked(name, outcome, links, s.now())
 	}
+	delete(s.tools.messages, name)
 }
 
 // finishLocked moves the current task into the finished ones, newest first (ACT-2, ACT-5). s.mu is held.

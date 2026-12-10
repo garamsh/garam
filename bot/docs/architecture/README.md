@@ -100,6 +100,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0058` — The place's Claude login is signed in through the daemon and read-only in its Bots
 - `0059` — A Bot's home is a volume of its own, holding its definition, memory and records, and each task works in a git worktree inside it
 - `0060` — A client gives a Bot a message and reads its task's result through the daemon's API
+- `0061` — A Bot's tool calls reach the daemon's owner client over interface 12, which serves the tools a Bot declares in garam mode
 
 ### Modules
 

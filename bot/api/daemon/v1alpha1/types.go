@@ -241,3 +241,42 @@ type Message struct {
 	GivenAt time.Time  `json:"givenAt"`
 	DoneAt  *time.Time `json:"doneAt,omitempty"`
 }
+
+// Tool is one MCP tool a Bot's garam-mode entry offers (TOOLS-1).
+type Tool struct {
+	Name        string          `json:"name"`
+	Title       string          `json:"title,omitempty"`
+	Description string          `json:"description,omitempty"`
+	InputSchema json.RawMessage `json:"inputSchema"`
+	Annotations json.RawMessage `json:"annotations,omitempty"`
+}
+
+// ToolList is the body of a tool list's PUT and its answer (TOOLS-1, TOOLS-3).
+type ToolList struct {
+	Tools []Tool `json:"tools"`
+}
+
+// ToolCall is one call a Bot's harness made, held for the client (CALL-1).
+type ToolCall struct {
+	ID string `json:"id"`
+	// Bot and Task are what the daemon knows of the call, never what the harness names (CALL-2).
+	Bot       string          `json:"bot"`
+	Task      string          `json:"task"`
+	Tool      string          `json:"tool"`
+	Name      string          `json:"name"`
+	Arguments json.RawMessage `json:"arguments"`
+	Deadline  time.Time       `json:"deadline"`
+}
+
+// ToolCalls is a poll's answer (CALL-3).
+type ToolCalls struct {
+	Calls []ToolCall `json:"calls"`
+}
+
+// ToolAnswer is a client's answer to a call, which the harness reads as MCP's CallToolResult (CALL-5).
+// A tool error the daemon answers takes the same shape (CALL-8).
+type ToolAnswer struct {
+	Content           []json.RawMessage `json:"content"`
+	StructuredContent json.RawMessage   `json:"structuredContent,omitempty"`
+	IsError           bool              `json:"isError,omitempty"`
+}

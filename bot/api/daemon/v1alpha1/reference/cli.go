@@ -28,9 +28,11 @@ const usage = `usage: daemon-reference --dir DIR <subcommand> [arguments]
   workspace put FILE
   workspace delete NAME
   restart
-  task start BOT SUMMARY
+  task start BOT SUMMARY [--message ID]
   task end BOT OUTCOME [--link URL] [--ago DURATION]
   message BOT ID OUTCOME RESULT
+  tool call BOT TOOL NAME ARGUMENTS
+  tool lapse
   credential AUDIENCE [--lifetime DURATION]
   login check HARNESS STATE
   login url HARNESS URL
@@ -82,6 +84,8 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		answer, err = task(ctx, *dir, rest)
 	case "message":
 		answer, err = message(ctx, *dir, rest)
+	case "tool":
+		answer, err = toolFixture(ctx, *dir, rest)
 	case "restart":
 		answer, err = noArguments(ctx, *dir, rest, "restart")
 	case "credential":
@@ -247,7 +251,8 @@ func (s *Server) control() http.Handler {
 		done(w, nil)
 	})
 	mux.HandleFunc("POST /task/start", func(w http.ResponseWriter, r *http.Request) {
-		done(w, s.StartTask(r.URL.Query().Get("bot"), r.URL.Query().Get("summary")))
+		q := r.URL.Query()
+		done(w, s.StartTask(q.Get("bot"), q.Get("summary"), q.Get("message")))
 	})
 	mux.HandleFunc("POST /task/end", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -278,6 +283,24 @@ func (s *Server) control() http.Handler {
 			return
 		}
 		answer(w, http.StatusOK, CodeAnswer{Code: code})
+	})
+	mux.HandleFunc("POST /tool/call", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		arguments, err := io.ReadAll(r.Body)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		result, err := s.CallTool(r.Context(), q.Get("bot"), q.Get("tool"), q.Get("name"), arguments)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		answer(w, http.StatusOK, result)
+	})
+	mux.HandleFunc("POST /tool/lapse", func(w http.ResponseWriter, _ *http.Request) {
+		s.LapseToolCalls()
+		done(w, nil)
 	})
 	mux.HandleFunc("POST /restart", func(w http.ResponseWriter, _ *http.Request) {
 		s.Restart()
@@ -357,11 +380,14 @@ func workspace(ctx context.Context, dir string, args []string) (any, error) {
 }
 
 func task(ctx context.Context, dir string, args []string) (any, error) {
-	const form = "task takes start BOT SUMMARY or end BOT OUTCOME [--link URL] [--ago DURATION]"
+	const form = "task takes start BOT SUMMARY [--message ID] or end BOT OUTCOME [--link URL] [--ago DURATION]"
 	var answer Done
 	switch {
-	case len(args) == 3 && args[0] == "start":
+	case (len(args) == 3 || len(args) == 5 && args[3] == "--message") && args[0] == "start":
 		query := url.Values{"bot": {args[1]}, "summary": {args[2]}}
+		if len(args) == 5 {
+			query.Set("message", args[4])
+		}
 		err := call(ctx, dir, http.MethodPost, "/task/start?"+query.Encode(), nil, &answer)
 		return answer, err
 	case len(args) >= 3 && args[0] == "end":
@@ -391,6 +417,24 @@ func message(ctx context.Context, dir string, args []string) (any, error) {
 	var answer Done
 	err := call(ctx, dir, http.MethodPost, "/message?"+query.Encode(), nil, &answer)
 	return answer, err
+}
+
+func toolFixture(ctx context.Context, dir string, args []string) (any, error) {
+	switch {
+	case len(args) == 5 && args[0] == "call":
+		if !json.Valid([]byte(args[4])) {
+			return nil, usageError("ARGUMENTS is a JSON object")
+		}
+		query := url.Values{"bot": {args[1]}, "tool": {args[2]}, "name": {args[3]}}
+		var answer ToolResult
+		err := call(ctx, dir, http.MethodPost, "/tool/call?"+query.Encode(), []byte(args[4]), &answer)
+		return answer, err
+	case len(args) == 1 && args[0] == "lapse":
+		var answer Done
+		err := call(ctx, dir, http.MethodPost, "/tool/lapse", nil, &answer)
+		return answer, err
+	}
+	return nil, usageError("tool takes call BOT TOOL NAME ARGUMENTS or lapse")
 }
 
 func noArguments(ctx context.Context, dir string, args []string, name string) (any, error) {

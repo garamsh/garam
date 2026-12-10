@@ -86,7 +86,7 @@ type Settings struct {
 	// WakeDepth is the deepest wake of a chain.
 	WakeDepth int `json:"wakeDepth"`
 	// Wakes is how many wakes a chain may hold.
-	Wakes int
+	Wakes int `json:"wakes"`
 }
 
 var (

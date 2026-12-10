@@ -7,7 +7,7 @@ package v1alpha1
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.4.0"
+const SpecRelease = "0.5.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
@@ -69,6 +69,8 @@ const (
 	ErrTemporarilyUnavailable = "temporarily_unavailable"
 	ErrLoginInProgress        = "login_in_progress"
 	ErrLoginNotWaiting        = "login_not_waiting"
+	ErrMessageHeld            = "message_held"
+	ErrMessageNotDone         = "message_not_done"
 	ErrLoginForbidden         = "login_forbidden"
 )
 
@@ -84,6 +86,13 @@ const (
 	OutcomeDone      = "done"
 	OutcomeFailed    = "failed"
 	OutcomeCancelled = "cancelled"
+)
+
+// A message's states (MSG-3), and the most bytes of a result (MSG-5).
+const (
+	MessageWaiting = "waiting"
+	MessageDone    = "done"
+	MaxResult      = 1 << 20
 )
 
 // The modes of a stop (STOP-5).

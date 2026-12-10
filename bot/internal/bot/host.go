@@ -83,6 +83,15 @@ func BotInboxDir(inboxDir, name string) (string, error) {
 	return filepath.Join(inboxDir, name), nil
 }
 
+// BotMessagesDir holds the message records of the hosted bot name, in the host's messagesDir.
+func BotMessagesDir(messagesDir, name string) (string, error) {
+	if err := validBotName(name); err != nil {
+		return "", err
+	}
+
+	return filepath.Join(messagesDir, name), nil
+}
+
 // validBotName refuses a name no Bot can hold, so none reaches a path outside the host's directories.
 func validBotName(name string) error {
 	if errs := validation.IsDNS1123Subdomain(name); len(errs) > 0 {
@@ -294,6 +303,9 @@ func (h *host) startLocked(ctx context.Context, sl *slot, bot *v1alpha1.Bot) {
 		if part.InboxDir, err = BotInboxDir(o.InboxDir, bot.Name); err == nil {
 			err = os.MkdirAll(part.InboxDir, 0o770)
 		}
+	}
+	if err == nil && o.MessagesDir != "" {
+		part.MessagesDir, err = BotMessagesDir(o.MessagesDir, bot.Name)
 	}
 	if err != nil {
 		h.markLocked(sl, string(ReasonFailed), err.Error())

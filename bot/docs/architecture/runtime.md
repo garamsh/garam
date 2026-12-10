@@ -99,6 +99,7 @@ ADR 0047. `--bots-dir` is built (garam-bot#1355), as are `--hosting-url`, interf
 
 - The daemon serves it interface 9 over TLS on loopback. The trust, the credential, the child's status and its termination message are files in `--host-dir`, and the credential is replaced in place before it expires.
 - Each Bot's inbox is under the daemon's state directory, so waiting messages outlive a restart.
+- A message a client gives through interface 12 has a record under the state directory's `messages/<name>/`, which the daemon makes before the inbox holds the message and the host child ends, with the outcome and the text of the task's `message` events, before it acknowledges the message (`--messages-dir`, ADR 0060). A message whose record is done is acknowledged without running again. The record is kept until the client takes it, and a start drops one whose message never reached its inbox.
 - **Who reaches the daemon.** Its own uid, each `--admit-uid`, and each uid that has a file in `--admit-dir`, named by the uid. The directory is read every second, so admitting and revoking need no restart; it names nobody unless it and its parent are directories only root or the daemon's account may change, and 500 uids at most. Each uid of the directory is let reach the socket by a POSIX ACL entry, which a session that is already running holds at once; a revoked peer is refused from its next request. `garam-bot admit` writes the files of the packaged `/etc/garam-bot/admit.d` (ADR 0057).
 - It runs whether or not the place holds a Bot. A child that ends is started again, as a new instance, after a delay that grows while it keeps ending soon. Its termination reason is each Bot's `Available` reason until the next start.
 - On stop the daemon sends SIGTERM, waits for the child and kills it after a grace period. On Linux the kernel also signals the child where the daemon is gone without stopping it.
@@ -162,6 +163,7 @@ ADR 0047. `--bots-dir` is built (garam-bot#1355), as are `--hosting-url`, interf
 - ADR 0046: why the process states its availability in the status file, and why liveness means running.
 - ADR 0057: why people are admitted to the daemon by a directory of uids and an ACL rather than a group.
 - ADR 0047: why one process hosts several Bots of one namespace in parts of their own, and why readiness means hosting while each bot's availability is reported.
+- ADR 0060: why a client reads a task's result from a record the daemon and its host child share.
 - ADR 0049: why the host records each task's result, and why `garam-bot a2a` serves a host's bots by A2A from their inboxes and results.
 
 ## Open questions

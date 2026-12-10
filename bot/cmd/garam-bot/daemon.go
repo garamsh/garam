@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"sync"
 	"syscall"
 	"time"
@@ -260,9 +259,10 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		Executable: executable,
 		Dir:        cfg.hostDir,
 		// Messages waiting for a Bot outlive a restart, so they are not among the runtime files.
-		InboxDir: filepath.Join(cfg.options.StateDir, "inbox"),
-		Output:   os.Stderr,
-		Logger:   cfg.options.Logger,
+		InboxDir:    daemon.InboxDir(cfg.options.StateDir),
+		MessagesDir: daemon.MessagesDir(cfg.options.StateDir),
+		Output:      os.Stderr,
+		Logger:      cfg.options.Logger,
 	})
 	if err != nil {
 		return errors.Join(err, listener.Close())

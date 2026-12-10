@@ -50,6 +50,11 @@ type DriverConfig struct {
 	Messages MessageSource
 	// Tasks is told of each message handled. Nil, no one is.
 	Tasks TaskReporter
+	// Records keeps the outcome and result of each message a daemon holds a record of. Nil, none is
+	// kept.
+	Records *MessageRecords
+	// Now is the clock a record's end is read from. Nil, it is time.Now.
+	Now func() time.Time
 	// Drain stops the driver taking messages while it is set. Nil, it never is. A Mailbox's last
 	// message done is not yet acknowledged while it is set (see Drain).
 	Drain *Drain
@@ -71,11 +76,13 @@ type Driver struct {
 	// next is the events cursor of the session, current the message taken and not yet done, and given
 	// whether the adapter has its task on the connection this serve opened. ended holds the end of each
 	// task the session's events showed, so a task that ended before it was given, or while another
-	// was current, is not waited on. refused counts the refusals of the current message's task.
+	// was current, is not waited on. said holds the text of each task's message events, where Records
+	// keeps it. refused counts the refusals of the current message's task.
 	next    uint64
 	current *Message
 	given   bool
 	ended   map[string]agent.Outcome
+	said    map[string][]string
 	refused int
 
 	mu     sync.Mutex
@@ -115,6 +122,9 @@ func NewDriver(cfg DriverConfig) (*Driver, error) {
 	if cfg.Drain == nil {
 		cfg.Drain = &Drain{}
 	}
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
 	if cfg.Sleep == nil {
 		cfg.Sleep = sleep
 	}
@@ -125,6 +135,7 @@ func NewDriver(cfg DriverConfig) (*Driver, error) {
 		cfg:    cfg,
 		client: newAdapterClient(&redialer{dial: cfg.Place.Dial, sleep: cfg.Sleep}, cfg.Place.AdapterTokens),
 		ended:  map[string]agent.Outcome{},
+		said:   map[string][]string{},
 	}, nil
 }
 
@@ -294,7 +305,7 @@ func (d *Driver) open(ctx context.Context, spec agent.SessionSpec) error {
 		return err
 	}
 	if status == http.StatusCreated {
-		d.next, d.ended = 0, map[string]agent.Outcome{}
+		d.next, d.ended, d.said = 0, map[string]agent.Outcome{}, map[string][]string{}
 		d.cfg.Logger.Info("session opened", "session", sessionID)
 	}
 	return nil
@@ -308,19 +319,20 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		if err != nil {
 			return err
 		}
+		if done, err := d.kept(ctx, m); err != nil || done {
+			return err
+		}
 		d.current, d.given, d.refused = &m, false, 0
 		d.cfg.Tasks.TaskStarted(summaryOf(m))
 		if !taskID.MatchString(m.ID) || len(m.Input) == 0 {
 			d.cfg.Logger.Warn("message is no task; rejected", "task", m.ID)
-			d.finish(ctx, OutcomeRejected)
-			return nil
+			return d.finish(ctx, OutcomeRejected)
 		}
 	}
 	if outcome, ok := d.ended[d.current.ID]; ok {
 		// The session ended the task before: given by an earlier process, or ended while another
 		// task was current.
-		d.finish(ctx, outcome)
-		return nil
+		return d.finish(ctx, outcome)
 	}
 	if !d.given {
 		if err := d.give(ctx); err != nil {
@@ -348,12 +360,15 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 	}
 	for _, event := range events {
 		d.cfg.Logger.Info("event", "task", event.Task, "type", event.Type)
+		if event.Type == agent.EventMessage && d.cfg.Records != nil {
+			d.said[event.Task] = append(d.said[event.Task], event.Text)
+		}
 		if event.Type == agent.EventTaskDone {
 			d.ended[event.Task] = event.Outcome
 		}
 	}
 	if outcome, ok := d.ended[d.current.ID]; ok && d.given {
-		d.finish(ctx, outcome)
+		return d.finish(ctx, outcome)
 	}
 	return nil
 }
@@ -373,8 +388,7 @@ func (d *Driver) give(ctx context.Context) error {
 		d.refused++
 		if d.refused >= maxAttempts {
 			d.cfg.Logger.Warn("task refused; message rejected", "task", d.current.ID, "code", refused.Code, "attempts", d.refused)
-			d.finish(ctx, OutcomeRejected)
-			return nil
+			return d.finish(ctx, OutcomeRejected)
 		}
 	}
 	if err != nil {
@@ -415,8 +429,11 @@ func (d *Driver) take(ctx context.Context) (Message, error) {
 }
 
 // finish records the current message's end and acknowledges it to the source.
-func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) {
+func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	m := *d.current
+	if err := d.keep(m.ID, outcome); err != nil {
+		return err
+	}
 	d.cfg.Logger.Info("task done", "task", m.ID, "outcome", outcome)
 	d.mu.Lock()
 	d.status.LastTask = &TaskStatus{ID: m.ID, Outcome: outcome}
@@ -436,7 +453,40 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) {
 		d.cfg.Logger.Error("message not acknowledged", "task", m.ID, "error", err)
 	}
 	d.cfg.Tasks.TaskEnded(taskOutcome(outcome), nil)
+	delete(d.said, m.ID)
 	d.current, d.given, d.refused = nil, false, 0
+	return nil
+}
+
+// keep records the end of id's task before its message is acknowledged. A failure leaves the message
+// current, to be finished again.
+func (d *Driver) keep(id string, outcome agent.Outcome) error {
+	if d.cfg.Records == nil {
+		return nil
+	}
+	if outcome == OutcomeRejected {
+		outcome = agent.OutcomeFailed
+	}
+	return d.cfg.Records.Finish(id, outcome, strings.Join(d.said[id], "\n\n"), d.cfg.Now().UTC())
+}
+
+// kept acknowledges a message whose record is already done, one an earlier process ended and did not
+// acknowledge, and answers whether it was one.
+func (d *Driver) kept(ctx context.Context, m Message) (bool, error) {
+	if d.cfg.Records == nil || !taskID.MatchString(m.ID) {
+		return false, nil
+	}
+	record, err := d.cfg.Records.Get(m.ID)
+	if errors.Is(err, ErrNoMessage) || (err == nil && record.Outcome == "") {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if err := d.cfg.Messages.Done(ctx, m, record.Outcome); err != nil {
+		d.cfg.Logger.Error("message not acknowledged", "task", m.ID, "error", err)
+	}
+	return true, nil
 }
 
 // releaseAtLeast answers whether release, a SpecRelease of the form major.minor.patch, is

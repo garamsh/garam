@@ -46,6 +46,12 @@ type Service interface {
 	StopAfterCurrent(name string) (v1alpha1.Entry, error)
 	// Activity is a Bot's activity (ACT-2).
 	Activity(name string) (v1alpha1.Activity, error)
+	// GiveMessage gives a Bot one message under id, its task's identifier (MSG-1).
+	GiveMessage(name, id, content string) (v1alpha1.Message, error)
+	// Message is one message of a Bot, with its task's end once it has one (MSG-3).
+	Message(name, id string) (v1alpha1.Message, error)
+	// TakeMessage drops a message whose task has ended (MSG-7).
+	TakeMessage(name, id string) error
 
 	// Assignment is what the host child runs (interface 9's ASSIGN-1), and a channel that closes on
 	// the next change of the place.
@@ -295,6 +301,9 @@ func (s *service) start() error {
 		if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; ok {
 			s.botUIDs[name] = uid
 		}
+	}
+	if err := s.sweepMessagesLocked(); err != nil {
+		return err
 	}
 	if kept.PlaceID == "" || dropped {
 		if err := s.saveLocked(); err != nil {

@@ -48,6 +48,9 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/objects/Bot/{name}/stop", map[string]http.HandlerFunc{http.MethodPost: h.stop})
 	route(p+"/objects/Bot/{name}/start", map[string]http.HandlerFunc{http.MethodPost: h.start})
 	route(p+"/objects/Bot/{name}/activity", map[string]http.HandlerFunc{http.MethodGet: h.activity})
+	route(p+"/objects/Bot/{name}/messages/{id}", map[string]http.HandlerFunc{
+		http.MethodGet: h.getMessage, http.MethodPut: h.putMessage, http.MethodDelete: h.deleteMessage,
+	})
 	route(p+"/workspaces", map[string]http.HandlerFunc{http.MethodGet: h.listWorkspaces})
 	route(p+"/workspaces/{name}", map[string]http.HandlerFunc{http.MethodGet: h.getWorkspace})
 	route(p+"/bindings", map[string]http.HandlerFunc{http.MethodGet: h.listBindings})
@@ -199,6 +202,8 @@ var refusals = []refusal{
 	{ErrNotKept, http.StatusServiceUnavailable, v1alpha1.ErrTemporarilyUnavailable},
 	{ErrLoginInProgress, http.StatusConflict, v1alpha1.ErrLoginInProgress},
 	{ErrLoginNotWaiting, http.StatusConflict, v1alpha1.ErrLoginNotWaiting},
+	{ErrMessageHeld, http.StatusConflict, v1alpha1.ErrMessageHeld},
+	{ErrMessageNotDone, http.StatusConflict, v1alpha1.ErrMessageNotDone},
 }
 
 // fail answers err with its status and code. A body past MaxBody is 413 (T-7), a failure of no
@@ -337,6 +342,40 @@ func (h *handler) entry(w http.ResponseWriter, r *http.Request, entry v1alpha1.E
 		return
 	}
 	answer(w, http.StatusOK, entry)
+}
+
+// putMessage gives a Bot one message (MSG-1).
+func (h *handler) putMessage(w http.ResponseWriter, r *http.Request) {
+	var given v1alpha1.NewMessage
+	if err := decode(r, &given); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	message, err := h.svc.GiveMessage(r.PathValue("name"), r.PathValue("id"), given.Content)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	answer(w, http.StatusCreated, message)
+}
+
+// getMessage answers one message and its task's end (MSG-3).
+func (h *handler) getMessage(w http.ResponseWriter, r *http.Request) {
+	message, err := h.svc.Message(r.PathValue("name"), r.PathValue("id"))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	answer(w, http.StatusOK, message)
+}
+
+// deleteMessage takes a message whose task has ended (MSG-7).
+func (h *handler) deleteMessage(w http.ResponseWriter, r *http.Request) {
+	if err := h.svc.TakeMessage(r.PathValue("name"), r.PathValue("id")); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *handler) activity(w http.ResponseWriter, r *http.Request) {

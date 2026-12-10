@@ -59,6 +59,9 @@ type Options struct {
 	// InboxDir is the directory of message files the bot's workspace is given tasks from, one task per
 	// file, until G4. Empty, its session is opened and given no task.
 	InboxDir string
+	// MessagesDir holds the records of the messages a daemon gave the bot, which the driver ends with
+	// each task's outcome and result. Empty, none is kept.
+	MessagesDir string
 	// MailboxURL, MailboxOrigin, GaramRootFile and BotGRN, given together, have a garam-owned bot's
 	// messages come from its garam mailbox: garam's machine listener as dialled, its origin, the root
 	// its certificate chains to, and the bot's GRN. They need CredentialFile, the bot's garam identity,
@@ -179,6 +182,10 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 			})
 		})
 		config := DriverConfig{Bot: bot, Place: space, Messages: messages, Sleep: o.Sleep, Logger: o.Logger, UserLogin: s.userLogin}
+		config.Now = o.Now
+		if o.MessagesDir != "" {
+			config.Records = NewMessageRecords(o.MessagesDir)
+		}
 		if o.TaskHooks != nil {
 			config.Tasks, config.Drain = o.TaskHooks(ref)
 		}

@@ -60,6 +60,8 @@ type HostRunnerOptions struct {
 	Dir string
 	// InboxDir holds each Bot's inbox, one directory per Bot.
 	InboxDir string
+	// MessagesDir holds each Bot's message records, one directory per Bot.
+	MessagesDir string
 	// Output takes what the child writes to its stdout and stderr.
 	Output io.Writer
 	// Logger receives the child's starts and ends; slog.Default() where nil.
@@ -204,6 +206,7 @@ func (r *hostRunner) runChild(ctx context.Context) error {
 		"--status-file", r.file("status.json"),
 		"--binding-credential-dir", r.file(bindingCredentials),
 		"--inbox-dir", r.opts.InboxDir,
+		"--messages-dir", r.opts.MessagesDir,
 		"--termination-log", r.file("termination-log")}
 	if r.access != nil {
 		args = append(args,

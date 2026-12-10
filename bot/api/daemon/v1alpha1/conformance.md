@@ -22,6 +22,7 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `restart` | Restarts the daemon, keeping what DMN-4 keeps. | `done` |
 | `task start BOT SUMMARY` | Tells the daemon, as `BOT`'s host does, that a task began (ACT-1). | `done` |
 | `task end BOT OUTCOME [--link URL] [--ago DURATION]` | Tells the daemon that `BOT`'s current task ended with `OUTCOME`, `DURATION` before now, now by default. | `done` |
+| `message BOT ID OUTCOME RESULT` | Ends the task of `BOT`'s waiting message `ID`, as `BOT`'s host does, with `OUTCOME` and `RESULT` (MSG-3, MSG-5). `RESULT` is every argument after `OUTCOME`, joined by single spaces. | `done` |
 | `credential AUDIENCE [--lifetime DURATION]` | Issues the place's credential for `AUDIENCE`, living `DURATION`, 10 minutes by default (CRED-2). | `credential` |
 | `login check HARNESS STATE` | Has the harness's check of its login find `STATE`, as the harness itself would report it, and the daemon take it (LOGIN-2). `unknown` is a check that failed. | `done` |
 | `login url HARNESS URL` | Has the harness's next login print `URL` as its address (LOGIN-5). | `done` |
@@ -60,6 +61,9 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/activity/keeps-24-hours` | ACT-5 |
 | `server/activity/keeps-200` | ACT-5 |
 | `server/activity/is-dropped-by-a-restart-which-completes-a-pending-stop` | ACT-6, STOP-10 |
+| `server/messages/gives-reads-and-takes-a-message` | MSG-1's 201 and 409, MSG-3, MSG-7, its 409 after a take included |
+| `server/messages/refuses-a-message-it-cannot-take` | MSG-1's 404 and its identifier and content rules |
+| `server/messages/keeps-across-a-restart-and-drops-with-the-bot` | MSG-6, MSG-8 |
 | `server/workspaces/answers-the-places-workspaces` | WS-1, WS-2 |
 | `server/bindings/put-creates-then-replaces` | BIND-1, BIND-2 |
 | `server/bindings/a-files-binding-is-read-only` | BIND-1, BIND-3 |

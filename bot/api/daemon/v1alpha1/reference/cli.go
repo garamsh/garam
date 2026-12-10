@@ -30,6 +30,7 @@ const usage = `usage: daemon-reference --dir DIR <subcommand> [arguments]
   restart
   task start BOT SUMMARY
   task end BOT OUTCOME [--link URL] [--ago DURATION]
+  message BOT ID OUTCOME RESULT
   credential AUDIENCE [--lifetime DURATION]
   login check HARNESS STATE
   login url HARNESS URL
@@ -79,6 +80,8 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		answer, err = workspace(ctx, *dir, rest)
 	case "task":
 		answer, err = task(ctx, *dir, rest)
+	case "message":
+		answer, err = message(ctx, *dir, rest)
 	case "restart":
 		answer, err = noArguments(ctx, *dir, rest, "restart")
 	case "credential":
@@ -258,6 +261,10 @@ func (s *Server) control() http.Handler {
 		}
 		done(w, err)
 	})
+	mux.HandleFunc("POST /message", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		done(w, s.FinishMessage(q.Get("bot"), q.Get("id"), q.Get("outcome"), q.Get("result")))
+	})
 	mux.HandleFunc("POST /login/check", func(w http.ResponseWriter, r *http.Request) {
 		done(w, s.CheckLogin(r.URL.Query().Get("harness"), r.URL.Query().Get("state")))
 	})
@@ -373,6 +380,17 @@ func task(ctx context.Context, dir string, args []string) (any, error) {
 		return answer, err
 	}
 	return nil, usageError(form)
+}
+
+func message(ctx context.Context, dir string, args []string) (any, error) {
+	if len(args) < 4 {
+		return nil, usageError("message takes BOT ID OUTCOME RESULT")
+	}
+	// A result of several words arrives as several arguments, since a fixture command is split on white space.
+	query := url.Values{"bot": {args[0]}, "id": {args[1]}, "outcome": {args[2]}, "result": {strings.Join(args[3:], " ")}}
+	var answer Done
+	err := call(ctx, dir, http.MethodPost, "/message?"+query.Encode(), nil, &answer)
+	return answer, err
 }
 
 func noArguments(ctx context.Context, dir string, args []string, name string) (any, error) {

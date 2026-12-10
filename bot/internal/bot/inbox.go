@@ -136,12 +136,17 @@ func (b *Inbox) setAside(name string) {
 	}
 }
 
+// ValidTaskID reports whether id is a task identifier PutMessage takes.
+func ValidTaskID(id string) bool {
+	return taskID.MatchString(id) && id[0] != '.'
+}
+
 // PutMessage gives the inbox of dir one message: id is its task's identifier, and content its input. The file
 // is written under a name starting with ".", which an Inbox skips, and linked to id only once whole, so
 // the Inbox never reads half a message. An id that is no task identifier, a message larger than
 // MaxMessage, and an id the inbox already holds are refused, and leave nothing behind.
 func PutMessage(dir, id string, content io.Reader) (err error) {
-	if !taskID.MatchString(id) || id[0] == '.' {
+	if !ValidTaskID(id) {
 		return fmt.Errorf("%q is not a task identifier: want 1 to 128 of A-Z a-z 0-9 . _ -, not starting with a dot", id)
 	}
 	body, err := io.ReadAll(io.LimitReader(content, MaxMessage+1))

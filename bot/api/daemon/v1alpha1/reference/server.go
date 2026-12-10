@@ -83,8 +83,10 @@ type Server struct {
 	bindings      map[string]v1alpha1.Binding
 	registrations map[string]*registration
 	logins        map[string]*login
-	key           *ecdsa.PrivateKey
-	kid           string
+	// messages holds each Bot's messages by identifier, nil where taken, which a restart keeps (MSG-6).
+	messages map[string]map[string]*v1alpha1.Message
+	key      *ecdsa.PrivateKey
+	kid      string
 }
 
 // changeKey is one resource of the watch feed.
@@ -126,6 +128,7 @@ func New(opts Options) *Server {
 		workspaces: map[string]v1alpha1.Workspace{},
 		bindings:   map[string]v1alpha1.Binding{},
 		logins:     map[string]*login{},
+		messages:   map[string]map[string]*v1alpha1.Message{},
 	}
 	checked := s.now()
 	s.logins[LoginHarness] = &login{Login: v1alpha1.Login{Harness: LoginHarness, State: v1alpha1.LoginMissing, CheckedAt: &checked}}
@@ -199,6 +202,9 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 	})
 	route(p+"/objects/Bot/{name}/stop", map[string]http.HandlerFunc{http.MethodPost: s.stopper(true)})
 	route(p+"/objects/Bot/{name}/activity", map[string]http.HandlerFunc{http.MethodGet: s.getActivity})
+	route(p+"/objects/Bot/{name}/messages/{id}", map[string]http.HandlerFunc{
+		http.MethodGet: s.getMessage, http.MethodPut: s.putMessage, http.MethodDelete: s.deleteMessage,
+	})
 	route(p+"/objects/Bot/{name}/start", map[string]http.HandlerFunc{http.MethodPost: s.stopper(false)})
 	route(p+"/workspaces", map[string]http.HandlerFunc{http.MethodGet: s.listWorkspaces})
 	route(p+"/workspaces/{name}", map[string]http.HandlerFunc{http.MethodGet: s.getWorkspace})
@@ -518,6 +524,7 @@ func (s *Server) deleteObject(w http.ResponseWriter, r *http.Request) {
 	if kind == v1alpha1.KindBot {
 		delete(s.stopped, name)
 		delete(s.stopping, name)
+		delete(s.messages, name)
 		delete(s.activity, name)
 	}
 	s.changed(v1alpha1.ChangeObject, kind+"/"+name)

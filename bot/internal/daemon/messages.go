@@ -1,0 +1,196 @@
+package daemon
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/bot"
+)
+
+// The directories of the state directory that hold the Bots' messages, one directory per Bot in each:
+// the inboxes the host child reads, and the records it and the daemon keep.
+const (
+	inboxName    = "inbox"
+	messagesName = "messages"
+)
+
+// InboxDir is where the state directory stateDir holds the Bots' inboxes.
+func InboxDir(stateDir string) string { return filepath.Join(stateDir, inboxName) }
+
+// MessagesDir is where the state directory stateDir holds the Bots' message records.
+func MessagesDir(stateDir string) string { return filepath.Join(stateDir, messagesName) }
+
+func (s *service) GiveMessage(name, id, content string) (v1alpha1.Message, error) {
+	switch {
+	case !bot.ValidTaskID(id):
+		return v1alpha1.Message{}, fmt.Errorf("%w: %q is not a message identifier", ErrInvalidRequest, id)
+	case content == "" || len(content) > bot.MaxMessage:
+		return v1alpha1.Message{}, fmt.Errorf("%w: content is 1 to %d bytes", ErrInvalidRequest, bot.MaxMessage)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	records, err := s.recordsLocked(name)
+	if err != nil {
+		return v1alpha1.Message{}, err
+	}
+	given := s.clock()
+	// The record comes first, so the host child never runs a message whose result it has nowhere to keep.
+	if err := records.Create(id, given); errors.Is(err, bot.ErrMessageHeld) {
+		return v1alpha1.Message{}, fmt.Errorf("%w: %s", ErrMessageHeld, id)
+	} else if err != nil {
+		return v1alpha1.Message{}, fmt.Errorf("%w: %v", ErrNotKept, err)
+	}
+	inbox := filepath.Join(InboxDir(s.opts.StateDir), name)
+	err = os.MkdirAll(inbox, 0o770)
+	if err == nil {
+		err = bot.PutMessage(inbox, id, strings.NewReader(content))
+	}
+	if err != nil {
+		return v1alpha1.Message{}, fmt.Errorf("%w: %v", ErrNotKept, errors.Join(err, records.Remove(id)))
+	}
+	return v1alpha1.Message{ID: id, State: v1alpha1.MessageWaiting, GivenAt: given}, nil
+}
+
+func (s *service) Message(name, id string) (v1alpha1.Message, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, record, err := s.recordLocked(name, id)
+	if err != nil {
+		return v1alpha1.Message{}, err
+	}
+	return message(record), nil
+}
+
+func (s *service) TakeMessage(name, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	records, record, err := s.recordLocked(name, id)
+	if err != nil {
+		return err
+	}
+	if record.Outcome == "" {
+		return fmt.Errorf("%w: %s", ErrMessageNotDone, id)
+	}
+	// The inbox may still hold a message whose end its host has not acknowledged.
+	if err := os.Remove(filepath.Join(InboxDir(s.opts.StateDir), name, id)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("%w: %v", ErrNotKept, err)
+	}
+	if err := records.Take(id); err != nil {
+		return fmt.Errorf("%w: %v", ErrNotKept, err)
+	}
+	return nil
+}
+
+// recordsLocked is the message records of the Bot name. s.mu is held.
+func (s *service) recordsLocked(name string) (*bot.MessageRecords, error) {
+	if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; !ok {
+		return nil, fmt.Errorf("%w: no object %s/%s", ErrNotFound, v1alpha1.KindBot, name)
+	}
+	return bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), name)), nil
+}
+
+// recordLocked is the record the Bot name holds under id, one its client has not taken. s.mu is held.
+func (s *service) recordLocked(name, id string) (*bot.MessageRecords, bot.MessageRecord, error) {
+	records, err := s.recordsLocked(name)
+	if err != nil {
+		return nil, bot.MessageRecord{}, err
+	}
+	notHeld := fmt.Errorf("%w: %s holds no message %q", ErrNotFound, name, id)
+	if !bot.ValidTaskID(id) {
+		return nil, bot.MessageRecord{}, notHeld
+	}
+	record, err := records.Get(id)
+	if errors.Is(err, bot.ErrNoMessage) || record.Taken {
+		return nil, bot.MessageRecord{}, notHeld
+	}
+	return records, record, err
+}
+
+// message is a record as the API answers it, its outcome in ACT-4's words.
+func message(r bot.MessageRecord) v1alpha1.Message {
+	m := v1alpha1.Message{ID: r.ID, State: v1alpha1.MessageWaiting, GivenAt: r.GivenAt}
+	if r.Outcome == "" {
+		return m
+	}
+	m.State, m.Result = v1alpha1.MessageDone, r.Result
+	switch r.Outcome {
+	case agent.OutcomeCompleted:
+		m.Outcome = v1alpha1.OutcomeDone
+	case agent.OutcomeStopped:
+		m.Outcome = v1alpha1.OutcomeCancelled
+	default:
+		m.Outcome = v1alpha1.OutcomeFailed
+	}
+	if r.DoneAt != nil {
+		done := r.DoneAt.Truncate(time.Second)
+		m.DoneAt = &done
+	}
+	return m
+}
+
+// dropMessagesLocked drops the messages and results of a Bot that no longer exists. The inbox's
+// directory stays, since a host part may still read it. s.mu is held.
+func (s *service) dropMessagesLocked(name string) {
+	if err := os.RemoveAll(filepath.Join(MessagesDir(s.opts.StateDir), name)); err != nil {
+		s.log.Error("a deleted Bot's messages are not dropped", "bot", name, "error", err)
+	}
+	inbox := filepath.Join(InboxDir(s.opts.StateDir), name)
+	entries, err := os.ReadDir(inbox)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		s.log.Error("a deleted Bot's inbox is not read", "bot", name, "error", err)
+	}
+	for _, e := range entries {
+		if err := os.Remove(filepath.Join(inbox, e.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
+			s.log.Error("a deleted Bot's message is not dropped", "bot", name, "error", err)
+		}
+	}
+}
+
+// sweepMessagesLocked drops what an earlier start left that no message can end: the messages of a Bot
+// the place no longer holds, and a record whose message never reached its inbox. It runs before any
+// host child does. s.mu is held.
+func (s *service) sweepMessagesLocked() error {
+	bots, err := os.ReadDir(MessagesDir(s.opts.StateDir))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read the messages: %w", err)
+	}
+	for _, dir := range bots {
+		name := dir.Name()
+		records, err := s.recordsLocked(name)
+		if err != nil {
+			s.dropMessagesLocked(name)
+			continue
+		}
+		files, err := os.ReadDir(filepath.Join(MessagesDir(s.opts.StateDir), name))
+		if err != nil {
+			return fmt.Errorf("read the messages of %s: %w", name, err)
+		}
+		for _, file := range files {
+			id, ok := strings.CutSuffix(file.Name(), ".json")
+			if !ok {
+				continue
+			}
+			record, err := records.Get(id)
+			if err != nil {
+				s.log.Warn("a message record is not read", "bot", name, "message", id, "error", err)
+				continue
+			}
+			_, err = os.Stat(filepath.Join(InboxDir(s.opts.StateDir), name, id))
+			if record.Outcome == "" && errors.Is(err, os.ErrNotExist) {
+				if err := records.Remove(id); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}

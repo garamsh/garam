@@ -19,10 +19,12 @@ import (
 	"syscall"
 	"time"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon"
 )
 
@@ -230,6 +232,10 @@ func (f *fixturePlace) control(ctx context.Context) http.Handler {
 		}
 		done(w, err)
 	})
+	mux.HandleFunc("POST /message", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		done(w, f.finishMessage(q.Get("bot"), q.Get("id"), q.Get("outcome"), q.Get("result")))
+	})
 	mux.HandleFunc("POST /login/check", func(w http.ResponseWriter, r *http.Request) {
 		harness, state := r.URL.Query().Get("harness"), r.URL.Query().Get("state")
 		f.login.setState(state)
@@ -353,6 +359,21 @@ func (f *fixturePlace) endTask(bot, outcome string, links []v1alpha1.Link, ago t
 	f.offset.Store(int64(-ago))
 	defer f.offset.Store(0)
 	return f.report(bot, id, hosting.Task{Summary: activity.Current.Summary, Outcome: outcome, Links: links})
+}
+
+// finishMessage is the host child ending the task of a Bot's message: its outcome and result recorded,
+// and the message taken from the inbox.
+func (f *fixturePlace) finishMessage(name, id, outcome, result string) error {
+	state := filepath.Join(f.dir, "state")
+	records := bot.NewMessageRecords(filepath.Join(daemon.MessagesDir(state), name))
+	ends := map[string]agent.Outcome{
+		v1alpha1.OutcomeDone: agent.OutcomeCompleted, v1alpha1.OutcomeFailed: agent.OutcomeFailed,
+		v1alpha1.OutcomeCancelled: agent.OutcomeStopped,
+	}
+	if err := records.Finish(id, ends[outcome], result, time.Now().UTC()); err != nil {
+		return err
+	}
+	return os.Remove(filepath.Join(daemon.InboxDir(state), name, id))
 }
 
 // report takes a task report as interface 9's server does: checked, then handed to the place.

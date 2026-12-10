@@ -1,0 +1,169 @@
+package bot
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"time"
+	"unicode/utf8"
+
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+)
+
+// MaxResult is the most bytes of a task's result a record keeps.
+const MaxResult = 1 << 20
+
+// MessageRecord is a message a daemon gave a bot. Its Outcome is empty while the message waits for its
+// task's end. A record its client has taken keeps no result, and holds its identifier for as long as the
+// bot lasts (MSG-7).
+type MessageRecord struct {
+	ID      string        `json:"id"`
+	Outcome agent.Outcome `json:"outcome,omitempty"`
+	Result  string        `json:"result,omitempty"`
+	GivenAt time.Time     `json:"givenAt"`
+	DoneAt  *time.Time    `json:"doneAt,omitempty"`
+	Taken   bool          `json:"taken,omitempty"`
+}
+
+// The refusals of MessageRecords.
+var (
+	ErrMessageHeld = errors.New("the message identifier is held")
+	ErrNoMessage   = errors.New("no message is held under that identifier")
+)
+
+// MessageRecords is one bot's message records, a file per message in a directory, so that the daemon
+// that creates them and the host that ends them share them. A caller passes identifiers PutMessage
+// takes.
+type MessageRecords struct{ dir string }
+
+// NewMessageRecords returns the records of dir, which need not exist until one is created.
+func NewMessageRecords(dir string) *MessageRecords {
+	return &MessageRecords{dir: dir}
+}
+
+// Create keeps a waiting record of id, and refuses an id a record is held under with ErrMessageHeld.
+func (r *MessageRecords) Create(id string, givenAt time.Time) error {
+	if err := os.MkdirAll(r.dir, 0o700); err != nil {
+		return fmt.Errorf("keep the message %s: %w", id, err)
+	}
+	staged, err := r.stage(MessageRecord{ID: id, GivenAt: givenAt})
+	if err != nil {
+		return fmt.Errorf("keep the message %s: %w", id, err)
+	}
+	defer func() { _ = os.Remove(staged) }()
+	err = os.Link(staged, r.path(id))
+	if errors.Is(err, fs.ErrExist) {
+		return ErrMessageHeld
+	}
+	if err != nil {
+		return fmt.Errorf("keep the message %s: %w", id, err)
+	}
+	return nil
+}
+
+// Get answers the record of id, or ErrNoMessage.
+func (r *MessageRecords) Get(id string) (MessageRecord, error) {
+	data, err := os.ReadFile(r.path(id))
+	if errors.Is(err, fs.ErrNotExist) {
+		return MessageRecord{}, ErrNoMessage
+	}
+	if err != nil {
+		return MessageRecord{}, fmt.Errorf("read the message %s: %w", id, err)
+	}
+	var record MessageRecord
+	if err := json.Unmarshal(data, &record); err != nil {
+		return MessageRecord{}, fmt.Errorf("read the message %s: %w", id, err)
+	}
+	return record, nil
+}
+
+// Finish records how the task of id ended, and its result cut to MaxResult bytes. An id with no
+// record, a message no daemon gave, is left without one, and a record already done is left as it is.
+func (r *MessageRecords) Finish(id string, outcome agent.Outcome, result string, doneAt time.Time) error {
+	record, err := r.Get(id)
+	if errors.Is(err, ErrNoMessage) {
+		return nil
+	}
+	if err != nil || record.Outcome != "" {
+		return err
+	}
+	if len(result) > MaxResult {
+		cut := MaxResult
+		for cut > 0 && !utf8.RuneStart(result[cut]) {
+			cut--
+		}
+		result = result[:cut]
+	}
+	record.Outcome, record.Result, record.DoneAt = outcome, result, &doneAt
+	if err := r.replace(record); err != nil {
+		return fmt.Errorf("keep the result of the message %s: %w", id, err)
+	}
+	return nil
+}
+
+// Take marks the record of id taken and drops its result. The record stays, so that Create refuses the
+// identifier: a task that ran under it is not run again under it.
+func (r *MessageRecords) Take(id string) error {
+	record, err := r.Get(id)
+	if err != nil {
+		return err
+	}
+	record.Result, record.Taken = "", true
+	if err := r.replace(record); err != nil {
+		return fmt.Errorf("take the message %s: %w", id, err)
+	}
+	return nil
+}
+
+// replace writes record in place of the one held under its identifier.
+func (r *MessageRecords) replace(record MessageRecord) error {
+	staged, err := r.stage(record)
+	if err != nil {
+		return err
+	}
+	if err := os.Rename(staged, r.path(record.ID)); err != nil {
+		_ = os.Remove(staged)
+		return err
+	}
+	return nil
+}
+
+// Remove drops the record of id, where one is held.
+func (r *MessageRecords) Remove(id string) error {
+	if err := os.Remove(r.path(id)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove the message %s: %w", id, err)
+	}
+	return nil
+}
+
+// path is the file of id's record. Its suffix keeps an id of "." or ".." a file's name.
+func (r *MessageRecords) path(id string) string {
+	return filepath.Join(r.dir, id+".json")
+}
+
+// stage writes record whole to a new file beside the records, and answers its path.
+func (r *MessageRecords) stage(record MessageRecord) (string, error) {
+	data, err := json.Marshal(record)
+	if err != nil {
+		return "", err
+	}
+	staged, err := os.CreateTemp(r.dir, ".record-")
+	if err != nil {
+		return "", err
+	}
+	_, err = staged.Write(data)
+	if err == nil {
+		err = staged.Sync()
+	}
+	if closeErr := staged.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		_ = os.Remove(staged.Name())
+		return "", err
+	}
+	return staged.Name(), nil
+}

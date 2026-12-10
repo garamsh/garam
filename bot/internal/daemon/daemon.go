@@ -76,6 +76,8 @@ var (
 	ErrTooManyRequests    = errors.New("too many requests")
 	ErrLoginInProgress    = errors.New("login in progress")
 	ErrLoginNotWaiting    = errors.New("login not waiting")
+	ErrMessageHeld        = errors.New("message held")
+	ErrMessageNotDone     = errors.New("message not done")
 	// ErrNotKept is a write the state directory did not take; the place is as it was before it.
 	ErrNotKept = errors.New("not kept")
 	// ErrNoHost is a credential asked for while no host child runs to name as its subject.

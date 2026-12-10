@@ -225,3 +225,19 @@ type Link struct {
 	URL   string `json:"url"`
 	Title string `json:"title,omitempty"`
 }
+
+// NewMessage is the body of a message's PUT (MSG-1).
+type NewMessage struct {
+	Content string `json:"content"`
+}
+
+// Message is one message of a Bot (MSG-3). Outcome, Result and DoneAt are of a done message alone.
+type Message struct {
+	ID    string `json:"id"`
+	State string `json:"state"`
+	// Outcome is one of ACT-4's.
+	Outcome string     `json:"outcome,omitempty"`
+	Result  string     `json:"result,omitempty"`
+	GivenAt time.Time  `json:"givenAt"`
+	DoneAt  *time.Time `json:"doneAt,omitempty"`
+}

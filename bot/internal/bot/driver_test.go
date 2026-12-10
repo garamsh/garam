@@ -327,6 +327,13 @@ func runDriverOn(t *testing.T, p *adapterPlace, b *v1alpha1.Bot, source bot.Mess
 		Bot: b, Place: p, Messages: source, Sleep: waits.sleep, Logger: slog.New(slog.NewTextHandler(out, nil)),
 	})
 	require.NoError(t, err)
+	runUntilCleanup(t, driver)
+	return driver
+}
+
+// runUntilCleanup runs driver until the test ends.
+func runUntilCleanup(t *testing.T, driver *bot.Driver) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() {
@@ -337,7 +344,6 @@ func runDriverOn(t *testing.T, p *adapterPlace, b *v1alpha1.Bot, source bot.Mess
 		cancel()
 		<-done
 	})
-	return driver
 }
 
 // backoffs are the waits of a second or more: the retries', not the inbox's polls.

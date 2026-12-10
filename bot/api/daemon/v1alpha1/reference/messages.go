@@ -1,0 +1,99 @@
+package reference
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"regexp"
+	"time"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+)
+
+// messageID is the identifier a message takes (MSG-1).
+var messageID = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$`)
+
+// FinishMessage ends the task of a Bot's waiting message with outcome and result, as the Bot's host does.
+func (s *Server) FinishMessage(bot, id, outcome, result string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m := s.messages[bot][id]
+	if m == nil || m.State != v1alpha1.MessageWaiting {
+		return fmt.Errorf("%s has no waiting message %q", bot, id)
+	}
+	done := s.opts.Now().UTC().Truncate(time.Second)
+	m.State, m.Outcome, m.Result, m.DoneAt = v1alpha1.MessageDone, outcome, result, &done
+	return nil
+}
+
+func (s *Server) putMessage(w http.ResponseWriter, r *http.Request) {
+	bot, id := r.PathValue("name"), r.PathValue("id")
+	data, err := io.ReadAll(r.Body)
+	if err != nil {
+		failWith(w, err)
+		return
+	}
+	var given v1alpha1.NewMessage
+	if err := json.Unmarshal(data, &given); err != nil {
+		failWith(w, err)
+		return
+	}
+	switch {
+	case !messageID.MatchString(id):
+		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "not a message identifier")
+		return
+	case given.Content == "" || len(given.Content) > v1alpha1.MaxBody:
+		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "content is empty or too long")
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.objects[v1alpha1.KindBot+"/"+bot]; !ok {
+		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "no such Bot")
+		return
+	}
+	if _, held := s.messages[bot][id]; held {
+		fail(w, http.StatusConflict, v1alpha1.ErrMessageHeld, "the Bot was given a message under that identifier")
+		return
+	}
+	m := &v1alpha1.Message{ID: id, State: v1alpha1.MessageWaiting, GivenAt: s.opts.Now().UTC().Truncate(time.Second)}
+	if s.messages[bot] == nil {
+		s.messages[bot] = map[string]*v1alpha1.Message{}
+	}
+	s.messages[bot][id] = m
+	answer(w, http.StatusCreated, m)
+}
+
+// messageLocked is the message the request names, answering 404 where there is none. s.mu is held.
+func (s *Server) messageLocked(w http.ResponseWriter, r *http.Request) (*v1alpha1.Message, bool) {
+	m := s.messages[r.PathValue("name")][r.PathValue("id")]
+	if m == nil {
+		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "no such message")
+	}
+	return m, m != nil
+}
+
+func (s *Server) getMessage(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if m, ok := s.messageLocked(w, r); ok {
+		answer(w, http.StatusOK, m)
+	}
+}
+
+func (s *Server) deleteMessage(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m, ok := s.messageLocked(w, r)
+	if !ok {
+		return
+	}
+	if m.State == v1alpha1.MessageWaiting {
+		fail(w, http.StatusConflict, v1alpha1.ErrMessageNotDone, "the message's task has not ended")
+		return
+	}
+	// The identifier stays, with no message under it: it is never given again (MSG-7).
+	s.messages[r.PathValue("name")][m.ID] = nil
+	w.WriteHeader(http.StatusNoContent)
+}

@@ -18,6 +18,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/frontend"
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/automation"
+	automationsqlite "github.com/garamsh/garam/garam-desktop/internal/automation/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
@@ -45,6 +47,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	automations := automation.NewService(automationsqlite.New(hub), participants, messages, time.Now)
 	var window *application.WebviewWindow
 	var wails *application.App
 	botNotes := &botNotifications{list: local.Bots, messages: messages, open: func(bot string) {
@@ -64,6 +67,8 @@ func main() {
 			application.NewService(app.NewSettingsService(permissions)),
 			application.NewService(&delivery{messages: messages}),
 			application.NewService(&repair{participants: participants}),
+			application.NewService(app.NewAutomationService(automations)),
+			application.NewService(&scheduler{automations: automations}),
 			application.NewService(app.NewDaemonService(app.ExecRunner{})),
 			application.NewService(botNotes),
 		},

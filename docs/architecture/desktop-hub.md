@@ -70,7 +70,13 @@ The app around them is [desktop-app.md](./desktop-app.md).
   screen changes the settings of decision 13. All of it reads the core
   again 2 seconds after each answer, but the settings, read as the
   screen opens.
-- Nothing yet notifies a person of a reply (decision 11).
+- A person is notified once for each reply kept for them, by the
+  system's notification service the app already tells a Bot's fault by.
+  The hub records the reply as told before it sends, so a restart tells
+  none twice, and one whose send fails is not sent again. A reply nobody
+  was told of, as one made at start from a result produced while the app
+  was closed, is told then. A desktop without a notification bus is told
+  nothing and records nothing.
 - `internal/participant/` also holds groups: members and one lead, who
   is one of them. An identifier is a group's or a participant's, never
   both, and resolving a group's answers its lead.

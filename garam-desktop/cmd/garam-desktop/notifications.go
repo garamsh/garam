@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"log"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
 	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
 
@@ -18,14 +20,15 @@ const openBotEvent = "open-bot"
 // botKey is the notification's data that holds the Bot's name.
 const botKey = "bot"
 
-// botNotifications runs the notifier for as long as the app runs. A
+// botNotifications runs the notifiers for as long as the app runs. A
 // desktop without a notification bus leaves the app running without
 // notifications, where Wails' service registered by itself would end
 // the start.
 type botNotifications struct {
-	list   func(context.Context) ([]place.Bot, error)
-	open   func(bot string)
-	system *notifications.NotificationService
+	list     func(context.Context) ([]place.Bot, error)
+	messages message.Service
+	open     func(bot string)
+	system   *notifications.NotificationService
 }
 
 // ServiceStartup implements application.ServiceStartup. ctx ends when
@@ -44,13 +47,16 @@ func (b *botNotifications) ServiceStartup(ctx context.Context, options applicati
 	})
 	send := func(n app.Notification) error {
 		return system.SendNotification(notifications.NotificationOptions{
-			ID:    n.Bot,
+			ID:    cmp.Or(n.ID, n.Bot),
 			Title: n.Title,
 			Body:  n.Body,
 			Data:  map[string]interface{}{botKey: n.Bot},
 		})
 	}
 	go app.NewNotifier(b.list, send, place.ClockSleep).Run(ctx, func(err error) {
+		log.Printf("notify: %v", err)
+	})
+	go app.NewReplyNotifier(b.messages, send, place.ClockSleep).Run(ctx, func(err error) {
 		log.Printf("notify: %v", err)
 	})
 	return nil

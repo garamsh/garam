@@ -60,6 +60,13 @@ type Repository interface {
 	Untaken(ctx context.Context) ([]Task, error)
 	// Taken records that the daemon holds the task id no longer.
 	Taken(ctx context.Context, id string) error
+
+	// Unnotified answers the replies to a person nobody was told of, in
+	// order.
+	Unnotified(ctx context.Context) ([]Message, error)
+	// Notified records that the person was told of the reply id. It
+	// reports false for one that was recorded before.
+	Notified(ctx context.Context, id string) (bool, error)
 }
 
 // Permission is the one check, and the grant the owner's approval adds.

@@ -12,6 +12,9 @@ const notifyEvery = 5 * time.Second
 
 // Notification is one thing to tell the person about one Bot.
 type Notification struct {
+	// ID is that of the reply told of, empty for a fault. A notification
+	// replaces an earlier one of the same ID, or of the same Bot's fault.
+	ID    string
 	Bot   string
 	Title string
 	Body  string

@@ -2,6 +2,7 @@ package participant
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"strconv"
@@ -80,6 +81,7 @@ func (s *service) create(ctx context.Context, bot NewBot) (Participant, error) {
 func (s *service) declare(ctx context.Context, p Participant, bot NewBot) error {
 	d := Declaration{
 		Name:         p.ID,
+		ID:           rand.Text(),
 		Role:         p.Role,
 		Instructions: instructions(p.SOUL),
 		Harness:      bot.Harness,

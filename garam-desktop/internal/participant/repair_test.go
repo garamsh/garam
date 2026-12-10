@@ -17,7 +17,7 @@ import (
 )
 
 var given = participant.Declaration{
-	Name: "mira", Role: "lead", Instructions: "You lead.\n\n" + participant.MemoryNote,
+	Name: "mira", ID: "d1", Role: "lead", Instructions: "You lead.\n\n" + participant.MemoryNote,
 	Harness: "codex", Internet: []string{"api.openai.com"}, Size: "large", SessionFiles: true,
 }
 
@@ -142,4 +142,54 @@ func TestRepair_CreatesNoBotTwiceWhenTheOldParticipantStays(t *testing.T) {
 
 	assert.Len(t, daemon.declared, 1)
 	assert.Equal(t, []string{"mira", "mira-2"}, ids(t, s))
+}
+
+// forgetful loses the first forgetting of a pending Bot, as an app
+// killed once the Bot was declared does.
+type forgetful struct {
+	participant.Repository
+	killed *bool
+}
+
+func (f forgetful) Declared(ctx context.Context, id string) error {
+	if !*f.killed {
+		*f.killed = true
+		return errors.New("killed")
+	}
+	return f.Repository.Declared(ctx, id)
+}
+
+func TestRepair_MakesOneBotAcrossRepeatedCrashes(t *testing.T) {
+	daemon := &bots{held: map[string]bool{"mira": true}, foreign: map[string]bool{"mira": true}}
+	s := participant.NewService(forgetful{sqlite.New(interrupted(t)), new(bool)}, daemon)
+
+	assert.Error(t, s.Repair(t.Context()))
+	require.NoError(t, s.Repair(t.Context()))
+	require.NoError(t, s.Repair(t.Context()))
+
+	assert.Len(t, daemon.declared, 1)
+	assert.Equal(t, []string{"mira-2"}, ids(t, s))
+}
+
+func TestRepair_PassesOverEveryNameAnotherHolds(t *testing.T) {
+	daemon := &bots{held: map[string]bool{"mira": true}, foreign: map[string]bool{"mira": true, "mira-2": true}}
+	daemon.held["mira-2"] = true
+	s := participant.NewService(sqlite.New(interrupted(t)), daemon)
+
+	require.NoError(t, s.Repair(t.Context()))
+
+	assert.Equal(t, []string{"mira-3"}, ids(t, s))
+	assert.Len(t, daemon.declared, 1)
+}
+
+func TestRepair_StopsWaitingForTheLockWithItsContext(t *testing.T) {
+	db := interrupted(t)
+	unlock, err := sqlite.New(db).Lock(t.Context())
+	require.NoError(t, err)
+	defer func() { require.NoError(t, unlock()) }()
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	s := participant.NewService(sqlite.New(db), &bots{held: map[string]bool{}})
+
+	assert.ErrorIs(t, s.Repair(ctx), context.DeadlineExceeded)
 }

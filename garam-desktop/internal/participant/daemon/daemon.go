@@ -30,7 +30,10 @@ func (b *Bots) Holds(ctx context.Context, d participant.Declaration) (bool, erro
 	if err != nil {
 		return false, err
 	}
-	return held.Settings.Definition == definition(d), nil
+	if d.ID == "" {
+		return held.Settings.Definition == definition(d), nil
+	}
+	return held.DeclaredAs() == d.ID, nil
 }
 
 func definition(d participant.Declaration) place.Definition {
@@ -53,7 +56,7 @@ func (b *Bots) Declare(ctx context.Context, d participant.Declaration) error {
 	if settings.Environment.Size == "" {
 		settings.Environment.Size = place.StandardClass
 	}
-	_, err := b.client.CreateBot(ctx, d.Name, settings)
+	_, err := b.client.CreateBot(ctx, d.Name, settings, place.DeclaredAs(d.ID))
 	if errors.Is(err, place.ErrExists) {
 		return fmt.Errorf("%w: %w", participant.ErrTaken, err)
 	}

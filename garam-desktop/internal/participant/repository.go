@@ -8,6 +8,9 @@ type Repository interface {
 	Add(ctx context.Context, p Participant) error
 	// AddBot is Add, keeping with p the Bot that is not yet declared.
 	AddBot(ctx context.Context, p Participant, d Declaration) error
+	// Redeclare is AddBot, forgetting with it the pending Bot of the
+	// participant from, so that one declaration is never pending twice.
+	Redeclare(ctx context.Context, from string, p Participant, d Declaration) error
 	// Pending answers the Bots kept and not declared, ordered by name.
 	Pending(ctx context.Context) ([]Declaration, error)
 	// Declared forgets the pending Bot of the participant id.

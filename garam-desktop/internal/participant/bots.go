@@ -5,7 +5,10 @@ import "context"
 // Declaration is the Bot a bot of the hub is declared as.
 type Declaration struct {
 	// Name is the participant's ID.
-	Name         string   `json:"name"`
+	Name string `json:"name"`
+	// ID marks the Bot this declaration writes, whatever its owner
+	// edits of it. A declaration kept by an earlier build has none.
+	ID           string   `json:"id,omitempty"`
 	Role         string   `json:"role"`
 	Instructions string   `json:"instructions"`
 	Harness      string   `json:"harness"`
@@ -19,6 +22,7 @@ type Bots interface {
 	// Declare writes a new Bot. A name already held is ErrTaken, and
 	// nothing is written.
 	Declare(ctx context.Context, d Declaration) error
-	// Holds reports whether the Bot named d.Name is defined as d is.
+	// Holds reports whether the Bot named d.Name is the one d wrote.
+	// Where d has no ID, it is one defined as d is.
 	Holds(ctx context.Context, d Declaration) (bool, error)
 }

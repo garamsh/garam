@@ -224,8 +224,13 @@ func TestDeliver_KeepsABotsResultForABotAsMail(t *testing.T) {
 	assert.Equal(t, message.KindMail, replies[0].Kind)
 	require.Len(t, h.inbox(t, "mira"), 1)
 	assert.Equal(t, "did it", h.inbox(t, "mira")[0].Body)
+	assert.Equal(t, asked.Chain, replies[0].Chain)
+	assert.Equal(t, asked.Depth+1, replies[0].Depth)
 	h.deliver(t)
 	assert.False(t, h.content(t, "mira", replies[0].ID), "a result wakes no bot")
+	answer, err := h.post(t, message.KindChat, "noor", "mira", "done", asked.ID)
+	require.NoError(t, err)
+	assert.Equal(t, message.StateSent, answer.State, "the result is not the one reply")
 }
 
 func TestUseTool_AsksTheOwnerOnce(t *testing.T) {

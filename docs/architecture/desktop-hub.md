@@ -7,8 +7,8 @@ check every message passes.
 [ADR 0219](./adr/0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)
 decides it for the first release (#2343) and holds the tables of
 packages, rules and records; its decision numbers are cited below.
-**Built are the database, the participants and creating a bot**
-(#2359), with no screen of their own yet; the rest below is decided and
+**Built are the database, the participants, creating a bot and the
+chat to it**, with their screens (#2361); the rest below is decided and
 not built.
 The app around them is [desktop-app.md](./desktop-app.md).
 
@@ -48,6 +48,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   refused when it is sent. The result is kept before it is taken, in the
   step that ends the task, so a reply is made once. A task that ended
   with no result keeps no reply.
+- The page's chat lists the participants as one list, creates a bot
+  from a name and a SOUL, and shows a conversation, which it reads
+  again 2 seconds after each answer. A bot it creates has the standard
+  size, the `claude-code` harness and `api.anthropic.com` as its only
+  host; it reaches it where the PC's daemon gives workspaces a network.
 - Nothing yet notifies a person of a reply (decision 11).
 - `internal/boundary/` holds the import rules of decision 2.
 

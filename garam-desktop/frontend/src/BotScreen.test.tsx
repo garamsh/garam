@@ -10,6 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { App } from "./App";
 import { stubAccount } from "./stubAccount";
+import { stubHub } from "./stubHub";
 import type { Bot, Core, StopMode } from "./place";
 
 // jsdom implements neither, and the menu calls both while opening.
@@ -58,6 +59,7 @@ function fake(first: Bot, { tooOld = false } = {}) {
   let bot = first;
   const core = {
     ...stubAccount,
+    ...stubHub,
     listBots: vi.fn(async () => ({ state: "read" as const, bots: [bot] })),
     startService: vi.fn(async () => ({
       outcome: "started" as const,

@@ -5,7 +5,8 @@ two paths it reaches the PC and the account by, what it holds, the
 releases it requires, and how it is packaged.
 
 Built so far: the folder, its gate, its page with the dashboard, a
-Bot's screen and the states of a PC whose daemon cannot be read, the
+Bot's screen, the chat's screens ([desktop-hub.md](./desktop-hub.md)
+§What is built) and the states of a PC whose daemon cannot be read, the
 prompt that admits the person to the daemon, the screens that sign in
 and connect this PC, the desktop notifications, the client of the PC's
 daemon, the account path's core, the registration of the PC in the
@@ -40,9 +41,10 @@ built. The page calls a bound method by its name and holds no token,
 socket path or daemon address; the one address it reads is garam's own
 in a browser, to open it there. It is a shell
 (a top bar whose navigation is
-the brand's link home, over one content column) holding the dashboard
-of the PC's Bots: one sentence on how they are doing, the ones that
-need the person (not responding, or failed to start) and the others.
+the brand's link home and the choice of this PC or the chat, over one
+content column). This PC holds the dashboard of its Bots: one sentence
+on how they are doing, the ones that need the person (not responding, or
+failed to start) and the others.
 Each Bot shows one state, which `frontend/src/state.ts` picks from its
 stop flags, its activity and the daemon's `Available` condition. The
 page asks for the list again 5 seconds after each answer.

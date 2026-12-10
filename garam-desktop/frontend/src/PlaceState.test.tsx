@@ -9,6 +9,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { App } from "./App";
 import { stubAccount } from "./stubAccount";
+import { stubHub } from "./stubHub";
 import type { Core, DaemonStart, Listing } from "./place";
 import { NotAdmitted } from "./PlaceState";
 
@@ -19,6 +20,7 @@ const DOWN: Listing = { state: "down", detail: "connect: no such file" };
 function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
   return {
     ...stubAccount,
+    ...stubHub,
     listBots: async () => listing,
     startService: async () => ({ outcome: "started", detail: "" }),
     admit: async () => ({ outcome: "admitted", detail: "" }),

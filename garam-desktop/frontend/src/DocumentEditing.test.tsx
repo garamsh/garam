@@ -298,31 +298,72 @@ test("suggestions stand inside the document, to accept or refuse there", async (
   await waitFor(() => expect(decide).toHaveBeenCalledWith("s1", false));
 });
 
-test("an insertion follows the text a concurrent edit moved, through every poll", async () => {
+// Waits for the page to read the suggestions once more, which it does
+// as it goes.
+const readAgain = async (read: { mock: { calls: unknown[] } }) => {
+  const reads = read.mock.calls.length;
+  await waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(reads), {
+    timeout: 5000,
+  });
+};
+
+test("a replacement follows the text a concurrent edit moved, and is hidden where the text no longer matches", async () => {
   const hub = liveHub("Ship it now.");
-  const read = vi.fn(async () => [
-    suggestion({ old: "", new: " really", place: { start: 7, end: 7 } }),
-  ]);
+  let place = { start: 8, end: 11 };
+  const read = vi.fn(async () => [suggestion({ place })]);
   await open(hubOf({ documentSuggestions: read }), hub.link);
   view("Edit");
 
   const editor = await editorOf();
   await screen.findByRole("button", { name: "Accept the suggestion from Ada" });
+  const marked = () => editor.dom.querySelector(".line-through")?.textContent;
+  expect(marked()).toBe("now");
+
+  // An edit that has not reached the hub: the place is still the old one.
   hub.bot((t) => t.insert(0, "# "));
-  hub.bot((t) => t.insert(1, "A"));
-  const beforeWidget = () => {
-    const widget = editor.dom.querySelector("ins")!.parentElement!;
-    const line = widget.closest(".cm-line")!.textContent!;
-    return line.slice(0, line.indexOf(widget.textContent!));
-  };
-  await waitFor(() => expect(beforeWidget()).toBe("#A Ship it"));
-  // Read again by the page, which draws from the same positions.
-  const reads = read.mock.calls.length;
-  await waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(reads), {
-    timeout: 5000,
-  });
-  expect(beforeWidget()).toBe("#A Ship it");
-}, 10000);
+  await waitFor(() =>
+    expect(editor.state.doc.toString()).toBe("# Ship it now."),
+  );
+  await readAgain(read);
+  expect(marked()).toBe("now");
+
+  // The hub has it now, and its place has moved with it.
+  place = { start: 10, end: 13 };
+  await readAgain(read);
+  await readAgain(read);
+  expect(marked()).toBe("now");
+
+  // A place that holds other text is not drawn.
+  place = { start: 0, end: 3 };
+  await screen.findByText(
+    "1 suggestion is not shown here. See Suggestions.",
+    {},
+    { timeout: 5000 },
+  );
+  expect(marked()).toBeUndefined();
+  expect(screen.queryByRole("button", { name: /^Accept/ })).toBeNull();
+}, 20000);
+
+test("an insertion is never drawn in the text", async () => {
+  const hub = liveHub("Ship it now.");
+  const decide = vi.fn(async () => suggestion({}));
+  await open(
+    hubOf({
+      documentSuggestions: async () => [
+        suggestion({ old: "", new: " really", place: { start: 7, end: 7 } }),
+      ],
+      decideDocumentSuggestion: decide,
+    }),
+    hub.link,
+  );
+  view("Edit");
+
+  const editor = await editorOf();
+  await screen.findByText("1 suggestion is not shown here. See Suggestions.");
+  expect(editor.dom.querySelector("ins")).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Accept/ })).toBeNull();
+  expect(decide).not.toHaveBeenCalled();
+});
 
 test("a suggestion whose place was deleted, or that another covers, is told as not shown", async () => {
   const hub = liveHub("Ship it now.");

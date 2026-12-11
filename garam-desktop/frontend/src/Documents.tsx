@@ -282,10 +282,6 @@ function DocumentView({
   }>();
   const [failure, setFailure] = useState<string>();
   const [removing, setRemoving] = useState(false);
-  // Counted up after each decision, which starts the live session
-  // again: the places of the suggestions left are then read against
-  // the text the decision made.
-  const [settled, setSettled] = useState(0);
   const [decideFailure, setDecideFailure] = useState<string>();
   const [view, setView] = useState<View>("read");
   // The copy open in the copies, or being written.
@@ -335,7 +331,6 @@ function DocumentView({
     (one: Suggestion, accept: boolean) => {
       core.decideDocumentSuggestion(one.id, accept).then(
         () => {
-          setSettled((n) => n + 1);
           suggestions.refresh();
           again();
         },
@@ -438,7 +433,6 @@ function DocumentView({
           {view === "edit" &&
             (level === DocumentLevel.LevelEdit ? (
               <LiveEditor
-                key={settled}
                 link={link}
                 id={id}
                 format={shown.document.format}

@@ -2,13 +2,13 @@ import { defaultKeymap } from "@codemirror/commands";
 import { html } from "@codemirror/lang-html";
 import { markdown } from "@codemirror/lang-markdown";
 import {
-  ChangeSet,
   type Extension,
   MapMode,
   RangeSetBuilder,
   StateEffect,
   StateField,
   type Text,
+  type Transaction,
 } from "@codemirror/state";
 import {
   Decoration,
@@ -95,26 +95,42 @@ class SuggestionWidget extends WidgetType {
   }
 }
 
-// Where a suggestion stands in the text now. The hub's place is in the
-// text the session joined at, so it is carried through every change
-// made since by anyone. Absent where the suggestion cannot be placed
-// with confidence: what it replaces is gone or changed, or it is an
-// insertion whose point was deleted around.
-function placeOf(
-  doc: Text,
-  since: ChangeSet,
-  s: Suggestion,
-): { start: number; end: number } | undefined {
+// Where a suggestion is drawn: the span of the text it replaces, found
+// where the hub says it stands and holding exactly what it replaces.
+// The hub's place is in its live text at the moment it answered, which
+// this page's text may differ from by edits not sent yet or not
+// received yet. So it is trusted only where it matches the text here
+// exactly. An insertion has no text to match, so it is never drawn.
+interface Anchor {
+  // What the hub said, to tell a place that moved from one that did not.
+  key: string;
+  start: number;
+  end: number;
+  old: string;
+}
+
+const keyOf = (s: Suggestion) => JSON.stringify([s.place, s.old, s.new]);
+
+function anchorFor(doc: Text, s: Suggestion): Anchor | undefined {
   const at = s.place;
-  if (!at || at.start > at.end) return undefined;
-  // A span with nothing named to check it by cannot be trusted.
-  if (at.end > at.start && !s.old) return undefined;
-  const start = since.mapPos(at.start, 1, MapMode.TrackDel);
-  const end = since.mapPos(at.end, -1, MapMode.TrackDel);
-  if (start === null || end === null || end < start) return undefined;
-  if (end > doc.length) return undefined;
-  if (doc.sliceString(start, end) !== s.old) return undefined;
-  return { start, end };
+  if (!at || !s.old || at.end - at.start !== s.old.length) return undefined;
+  if (at.end > doc.length || doc.sliceString(at.start, at.end) !== s.old)
+    return undefined;
+  return { key: keyOf(s), start: at.start, end: at.end, old: s.old };
+}
+
+// The anchors after a change: each moves with its text, and one whose
+// text was changed or deleted is dropped.
+function carried(doc: Text, anchors: Map<string, Anchor>, tr: Transaction) {
+  const kept = new Map<string, Anchor>();
+  for (const [id, a] of anchors) {
+    const start = tr.changes.mapPos(a.start, 1, MapMode.TrackDel);
+    const end = tr.changes.mapPos(a.end, -1, MapMode.TrackDel);
+    if (start === null || end === null) continue;
+    if (doc.sliceString(start, end) !== a.old) continue;
+    kept.set(id, { ...a, start, end });
+  }
+  return kept;
 }
 
 interface Marked {
@@ -124,51 +140,47 @@ interface Marked {
 }
 
 function mark(
-  doc: Text,
-  since: ChangeSet,
   all: InlineSuggestion[],
+  anchors: Map<string, Anchor>,
   actions: SuggestionActions,
 ): Marked {
-  const placed: { one: InlineSuggestion; start: number; end: number }[] = [];
+  const placed: { one: InlineSuggestion; at: Anchor }[] = [];
   const hidden: string[] = [];
   for (const one of all) {
-    const at = placeOf(doc, since, one.suggestion);
-    if (at) placed.push({ one, ...at });
+    const at = anchors.get(one.suggestion.id);
+    if (at) placed.push({ one, at });
     else hidden.push(one.suggestion.id);
   }
-  placed.sort((a, b) => a.start - b.start || a.end - b.end);
+  placed.sort((x, y) => x.at.start - y.at.start);
   const builder = new RangeSetBuilder<Decoration>();
   let last = 0;
-  for (const { one, start, end } of placed) {
+  for (const { one, at } of placed) {
     // Marks that overlap cannot both be drawn.
-    if (start < last) {
+    if (at.start < last) {
       hidden.push(one.suggestion.id);
       continue;
     }
-    if (end > start)
-      builder.add(
-        start,
-        end,
-        Decoration.mark({ class: "rounded-sm bg-danger/10 line-through" }),
-      );
     builder.add(
-      end,
-      end,
+      at.start,
+      at.end,
+      Decoration.mark({ class: "rounded-sm bg-danger/10 line-through" }),
+    );
+    builder.add(
+      at.end,
+      at.end,
       Decoration.widget({
         widget: new SuggestionWidget(one, actions),
         side: 1,
       }),
     );
-    last = end;
+    last = at.end;
   }
   return { decorations: builder.finish(), hidden };
 }
 
 interface Field {
-  // The text as the session joined it, as changes made since carry
-  // positions in it to positions now.
-  since: ChangeSet;
   suggestions: InlineSuggestion[];
+  anchors: Map<string, Anchor>;
   marked: Marked;
 }
 
@@ -176,28 +188,36 @@ interface Field {
 // from another editor, moves them with the text it was made to.
 function suggestionField(actions: SuggestionActions) {
   return StateField.define<Field>({
-    create: (state) => ({
-      since: ChangeSet.empty(state.doc.length),
+    create: () => ({
       suggestions: [],
+      anchors: new Map(),
       marked: { decorations: Decoration.none, hidden: [] },
     }),
     update(field, tr) {
-      let { since, suggestions } = field;
+      let { suggestions, anchors } = field;
       let changed = false;
       if (tr.docChanged) {
-        since = since.compose(tr.changes);
+        anchors = carried(tr.state.doc, anchors, tr);
         changed = true;
       }
       for (const effect of tr.effects)
         if (effect.is(setSuggestions)) {
           suggestions = effect.value;
+          const next = new Map<string, Anchor>();
+          for (const { suggestion: s } of suggestions) {
+            const held = anchors.get(s.id);
+            const at =
+              held?.key === keyOf(s) ? held : anchorFor(tr.state.doc, s);
+            if (at) next.set(s.id, at);
+          }
+          anchors = next;
           changed = true;
         }
       if (!changed) return field;
       return {
-        since,
         suggestions,
-        marked: mark(tr.state.doc, since, suggestions, actions),
+        anchors,
+        marked: mark(suggestions, anchors, actions),
       };
     },
     provide: (field) =>
@@ -251,10 +271,10 @@ export function DocumentText({
     let made: EditorView | undefined;
     const field = suggestionField({
       decide: (s, accept) => {
-        // Accepting is checked against the text as it is now, which
-        // others may have changed since the suggestion was drawn.
+        // Accepting is allowed only where the text it replaces still
+        // stands, which others may have changed since it was drawn.
         const f = made?.state.field(field);
-        if (accept && f && !placeOf(made!.state.doc, f.since, s)) {
+        if (accept && f && !f.anchors.has(s.id)) {
           setRefused(true);
           return;
         }
@@ -287,8 +307,7 @@ export function DocumentText({
   }, [text, format]);
 
   // What is drawn changes with the suggestions' content, not with the
-  // identity of the list that carries them. The places are the hub's,
-  // in the text as joined, and the editor carries them to now.
+  // identity of the list that carries them.
   const shown = suggestions
     .map(
       (s) =>

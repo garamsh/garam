@@ -49,6 +49,7 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
     admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
     onOpenBot: () => () => {},
+    onOpenChat: () => () => {},
     onOpenItem: () => () => {},
     copy: async () => {},
     stop: async () => ({ afterCurrentUnsupported: false }),

@@ -25,7 +25,20 @@ import { stubHub } from "./stubHub";
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  Reflect.deleteProperty(Element.prototype, "scrollIntoView");
 });
+
+// Records each element scrolled into view, which jsdom does not do.
+function recordScrolls() {
+  const scrolled: Element[] = [];
+  Object.defineProperty(Element.prototype, "scrollIntoView", {
+    configurable: true,
+    value(this: Element) {
+      scrolled.push(this);
+    },
+  });
+  return scrolled;
+}
 
 const who = (id: string, kind: Participant["kind"], name: string) => ({
   id,
@@ -222,4 +235,85 @@ test("shows a bot's chats with other bots, which the owner only reads", async ()
   expect(conversationBetween).toHaveBeenCalledWith("ada", "bo");
   expect(said.textContent).toBe("Ada saidCheck the reportBo saidDone");
   expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+test("opens the chat a click names at its message, and at the end once another arrives", async () => {
+  const scrolled = recordScrolls();
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let said = [
+    entry({ body: "Plan the launch" }),
+    entry({
+      id: "2",
+      sender: "ada",
+      recipient: "owner",
+      body: "Here is the plan",
+      repliedTo: "1",
+    }),
+    entry({ id: "3", body: "Thanks" }),
+  ];
+  render(
+    <Chat
+      core={hubOf({ conversation: async () => said })}
+      opened={{ participant: "ada", message: "2" }}
+    />,
+  );
+
+  const marked = (await screen.findByText("Here is the plan")).closest("li");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Ada");
+  expect(marked?.getAttribute("aria-current")).toBe("true");
+  expect(
+    screen.getByText("Thanks").closest("li")?.getAttribute("aria-current"),
+  ).toBeNull();
+  expect(scrolled.at(-1)).toBe(marked);
+
+  said = [
+    ...said,
+    entry({ id: "4", sender: "ada", recipient: "owner", body: "Done" }),
+  ];
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+
+  expect(screen.getByText("Done")).toBeDefined();
+  expect(scrolled.at(-1)?.previousElementSibling).toBe(
+    screen.getByRole("list", { name: "Conversation" }),
+  );
+});
+
+test("says so and lists everybody where a click names a bot not here", async () => {
+  render(
+    <Chat core={hubOf({})} opened={{ participant: "gone", message: "9" }} />,
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t open the chat with gone: no such bot is here.",
+  );
+  expect(screen.getByRole("list", { name: "Participants" })).toBeDefined();
+});
+
+test("opens a bot created after a click, not the clicked chat again", async () => {
+  const bo = who("bo", Kind.KindBot, "Bo");
+  let here = [ada, owner];
+  const createBot = vi.fn(async () => {
+    here = [ada, bo, owner];
+    return bo;
+  });
+  render(
+    <Chat
+      core={hubOf({ participants: async () => here, createBot })}
+      opened={{ participant: "ada", message: "1" }}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Back" }));
+  fireEvent.click(screen.getByRole("button", { name: "New bot" }));
+  fireEvent.change(screen.getByLabelText("Name"), {
+    target: { value: "Bo" },
+  });
+  fireEvent.change(screen.getByLabelText("SOUL"), {
+    target: { value: "You help." },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Create bot" }));
+
+  expect(await screen.findByLabelText("Message to Bo")).toBeDefined();
+  await act(() => Promise.resolve());
+  expect(createBot).toHaveBeenCalled();
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Bo");
 });

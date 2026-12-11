@@ -59,7 +59,7 @@ func TestReplyNotifierRun_NamesTheBotThatReplied(t *testing.T) {
 
 	assert.Empty(t, failed)
 	assert.Equal(t, []app.Notification{
-		{ID: "m1", Bot: "mira", Title: "mira replied", Body: "Open garam to read it."},
+		{ID: "m1", Chat: "mira", Title: "mira replied", Body: "Open garam to read it."},
 	}, sent)
 }
 
@@ -73,7 +73,7 @@ func TestReplyNotifierRun_NamesTheBotThatWroteAChatAnsweringNothing(t *testing.T
 
 	assert.Empty(t, failed)
 	assert.Equal(t, []app.Notification{
-		{ID: "c1", Bot: "mira", Title: "mira wrote to you", Body: "Open garam to read it."},
+		{ID: "c1", Chat: "mira", Title: "mira wrote to you", Body: "Open garam to read it."},
 	}, sent)
 }
 

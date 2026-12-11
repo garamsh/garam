@@ -8,15 +8,19 @@ import { message } from "./message";
 import { Transcript } from "./Transcript";
 import { usePolled } from "./usePolled";
 
+// The chat between the owner and other. shown is a message to scroll
+// to and mark, as a clicked notification asks, a new object each click.
 export function Conversation({
   core,
   other,
+  shown,
   back,
   mail,
   bots,
 }: {
   core: HubCore;
   other: Participant;
+  shown?: { message: string };
   back: () => void;
   mail: () => void;
   // Opens the other's chats with other bots.
@@ -28,11 +32,21 @@ export function Conversation({
   const [sending, setSending] = useState(false);
   const [sendFailure, setSendFailure] = useState<string>();
   const end = useRef<HTMLDivElement>(null);
+  const marked = useRef<HTMLLIElement>(null);
+  // The shown the view last scrolled to, so later messages scroll to
+  // the end again.
+  const scrolledTo = useRef<{ message: string }>(undefined);
 
   const count = entries?.length;
+  const found = entries?.some((entry) => entry.id === shown?.message);
   useEffect(() => {
+    if (found && shown && scrolledTo.current !== shown) {
+      scrolledTo.current = shown;
+      marked.current?.scrollIntoView?.({ block: "center" });
+      return;
+    }
     end.current?.scrollIntoView?.({ block: "end" });
-  }, [count]);
+  }, [count, found, shown]);
 
   const waiting = entries?.some(
     (entry) => entry.task === "pending" || entry.task === "given",
@@ -86,6 +100,8 @@ export function Conversation({
           entries={entries}
           left={other.id}
           names={(id) => (id === other.id ? other.name : "You")}
+          marked={shown?.message}
+          markedRef={marked}
         />
       )}
       {waiting && (

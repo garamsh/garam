@@ -10,7 +10,11 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "./App";
-import { ItemState } from "./hub";
+import {
+  Kind as MessageKind,
+  State,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
+import { ItemState, Kind, TaskState } from "./hub";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
 import { stubHub } from "./stubHub";
@@ -20,6 +24,7 @@ import {
   type Core,
   Fault,
   ListingState,
+  type OpenedChat,
   StartOutcome,
 } from "./place";
 
@@ -72,6 +77,7 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
   onOpenBot: () => () => {},
+  onOpenChat: () => () => {},
   onOpenItem: () => () => {},
   copy: async () => {},
   stop: async () => ({ afterCurrentUnsupported: false }),
@@ -370,4 +376,65 @@ test("opens the item a clicked hand-off names, and counts what waits for the own
     "Connectors",
     "Settings",
   ]);
+});
+
+test("opens the chat a clicked chat names at its message, from any screen", async () => {
+  let openChat: (chat: OpenedChat) => void = () => {};
+  const said = (id: string, sender: string, body: string) => ({
+    id,
+    kind: MessageKind.KindChat,
+    sender,
+    recipient: sender === "ada" ? "owner" : "ada",
+    group: "",
+    body,
+    repliedTo: "",
+    sentAt: "2026-12-11T10:00:00Z",
+    state: State.StateSent,
+    task: TaskState.$zero,
+  });
+  const conversation = vi.fn(async () => [
+    said("m1", "owner", "Plan the launch"),
+    said("m2", "ada", "Here is the plan"),
+  ]);
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        participants: async () => [
+          { id: "ada", kind: Kind.KindBot, name: "Ada", role: "", soul: "" },
+        ],
+        conversation,
+        onOpenChat: (open) => {
+          openChat = open;
+          return () => {};
+        },
+      }}
+    />,
+  );
+  const nav = screen.getByRole("navigation", { name: "Main" });
+  fireEvent.click(within(nav).getByRole("button", { name: "Inbox" }));
+  await screen.findByRole("heading", { name: "Inbox" });
+
+  act(() => openChat({ participant: "ada", message: "m2" }));
+
+  expect(
+    (await screen.findByRole("heading", { level: 1, name: "Ada" })).textContent,
+  ).toBe("Ada");
+  expect(conversation).toHaveBeenCalledWith("ada");
+  expect(
+    within(nav)
+      .getByRole("button", { name: "Chat" })
+      .getAttribute("aria-current"),
+  ).toBe("page");
+  expect(
+    (await screen.findByText("Here is the plan"))
+      .closest("li")
+      ?.getAttribute("aria-current"),
+  ).toBe("true");
+  expect(
+    screen
+      .getByText("Plan the launch")
+      .closest("li")
+      ?.getAttribute("aria-current"),
+  ).toBeNull();
 });

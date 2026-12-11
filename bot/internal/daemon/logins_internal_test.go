@@ -1,7 +1,10 @@
 package daemon
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -35,6 +38,8 @@ type scriptedHarness struct {
 	mu       sync.Mutex
 	store    LoginFinding
 	verdict  LoginVerdict
+	reason   string
+	checkErr error
 	verifies int
 	checks   int
 }
@@ -45,7 +50,7 @@ func (h *scriptedHarness) Check(context.Context) (LoginFinding, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.checks++
-	return h.store, nil
+	return h.store, h.checkErr
 }
 
 func (h *scriptedHarness) Verify(context.Context) (LoginFinding, error) {
@@ -55,6 +60,9 @@ func (h *scriptedHarness) Verify(context.Context) (LoginFinding, error) {
 	finding := h.store
 	if finding.Token == TokenPresent {
 		finding.Verdict = h.verdict
+		if h.verdict == VerdictInconclusive {
+			finding.Reason = h.reason
+		}
 	}
 	return finding, nil
 }
@@ -182,9 +190,34 @@ func TestLoginChecks_NoVerdictKeepsTheLastAndIsTriedAgain(t *testing.T) {
 	l, err = s.Login("claude-code")
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.LoginLoggedIn, l.State, "a short outage does not stop every Bot")
-	assert.Contains(t, l.Message, "reached no verdict; last verified at")
+	assert.Contains(t, l.Message, "reached no verdict: the harness gave no reason; last verified at")
 	verifies, _ := h.counts()
 	assert.Equal(t, 3, verifies, "a call with no verdict is tried again after CheckEvery, not at every tick")
+}
+
+func TestLoginChecks_NoVerdictLogsAndSaysWhy(t *testing.T) {
+	h := &scriptedHarness{store: aToken, verdict: VerdictInconclusive, reason: "the provider answered an error, status 403"}
+	s, now := loginPlace(t, h)
+	var logged bytes.Buffer
+	s.log = slog.New(slog.NewTextHandler(&logged, nil))
+	s.checkLogins(context.Background())
+	l, err := s.Login("claude-code")
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.LoginUnknown, l.State, "LOGIN-2")
+	assert.Contains(t, l.Message, "reached no verdict: the provider answered an error, status 403")
+	assert.Contains(t, logged.String(), `msg="a login's verification reached no verdict" harness=claude-code reason="the provider answered an error, status 403"`)
+
+	// A store check that fails is unknown too, and its log line names the error.
+	logged.Reset()
+	h.mu.Lock()
+	h.checkErr = errors.New("the engine is not running")
+	h.mu.Unlock()
+	*now = now.Add(v1alpha1.CheckEvery)
+	s.checkLogins(context.Background())
+	l, err = s.Login("claude-code")
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.LoginUnknown, l.State)
+	assert.Contains(t, logged.String(), `msg="a login's store could not be checked" harness=claude-code error="the engine is not running"`)
 }
 
 func TestLoginChecks_AStoreWithNoUsableTokenIsMissing(t *testing.T) {

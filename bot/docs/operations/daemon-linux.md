@@ -77,7 +77,7 @@ curl --unix-socket /run/garam-bot-daemon/api.sock -X POST \
   http://localhost/daemon/v1alpha1/logins/claude-code/session
 ```
 
-Open the `url` it answers, sign in, and paste the code back with `POST .../logins/claude-code/session/code`. The daemon writes the token only once one small call of the harness with it succeeds, and `GET .../logins/claude-code` then answers `loggedIn`. It makes that call again at its start, when the token in the folder changes, after a task of a Bot that uses it fails, and at least every 12 hours; between calls it reads the folder alone every 15 minutes. Each call is one short request on your subscription. A call that cannot reach Anthropic leaves the state as the last call found it, and `message` says when the token was last verified.
+Open the `url` it answers, sign in, and paste the code back with `POST .../logins/claude-code/session/code`. The daemon writes the token only once one small call of the harness with it succeeds, and `GET .../logins/claude-code` then answers `loggedIn`. It makes that call again at its start, when the token in the folder changes, after a task of a Bot that uses it fails, and at least every 12 hours; between calls it reads the folder alone every 15 minutes. Each call is one short request on your subscription. A call that reaches no verdict, such as one that cannot reach Anthropic, leaves the state as the last call found it, and `message` says why and when the token was last verified. The daemon also logs one line for it, `a login's verification reached no verdict`, with the reason: the provider's error status and type, a call that ran out of time, or the harness's exit status where it printed no result. Neither carries any part of the token.
 
 A headless install signs in by hand instead. Run the harness's own flow in the image you built, from the checkout you ran `make local-images` in, and write the token it prints to the folder:
 
@@ -94,6 +94,8 @@ sudo sh -c 'umask 077; cat > /var/lib/garam-bot-login/oauth-token; chown 65532:6
 ```
 
 The daemon reports a token it has not verified as `unknown`, and verifies it within 15 minutes, or at once when it restarts.
+
+The folder's check takes one line of the shape `claude setup-token` prints: `sk-ant-oat`, two digits, `-` and at least 20 more letters, digits, `_` or `-`. Anything else is `missing`. Whether Anthropic then takes the token is decided only by the daemon's call with it. A `claude setup-token` token is the one this guide signs in with. An access token copied from an interactive Claude Code login passes the check where it has that shape, but no call has yet reached a verdict on one: the one tried so far stayed `unknown`. Use `claude setup-token`; where a token stays `unknown`, the reason in `message` and in the daemon's log says what the call met.
 
 An install signed in by hand before this release holds `.credentials.json` in the folder and no `oauth-token`. The daemon reports it `missing`, and its Bots wait. Sign in again as above; then remove the old file with `sudo rm /var/lib/garam-bot-login/.credentials.json`.
 

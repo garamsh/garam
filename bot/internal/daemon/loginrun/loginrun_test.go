@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/moby/moby/api/types/container"
 	"github.com/stretchr/testify/assert"
@@ -269,25 +270,39 @@ func TestHarness_CheckReadsTheStoreAloneAndVerifyAsksTheProvider(t *testing.T) {
 	assert.True(t, engine.runs[0].mounts[0].readOnly)
 }
 
+func TestHarness_VerifyPastItsDeadlineSaysSo(t *testing.T) {
+	engine := &fakeEngine{store: "token " + Digest(aToken) + "\n", verifyErr: context.DeadlineExceeded}
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancel()
+	got, err := testHarness(engine).Verify(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, daemon.VerdictInconclusive, got.Verdict, "LOGIN-2")
+	assert.Equal(t, "the harness's call ran past 2m0s with no answer, as when it cannot reach its provider", got.Reason)
+}
+
 func TestVerdictOf(t *testing.T) {
 	for name, c := range map[string]struct {
-		code int
-		out  string
-		want daemon.LoginVerdict
+		code   int
+		out    string
+		want   daemon.LoginVerdict
+		reason string
 	}{
-		"an answer":               {0, verified, daemon.VerdictVerified},
-		"a 401":                   {1, refused, daemon.VerdictRefused},
-		"an authentication error": {1, `{"type":"result","is_error":true,"api_error_type":"authentication_error"}`, daemon.VerdictRefused},
-		"a 403":                   {1, `{"type":"result","is_error":true,"api_error_status":403}`, daemon.VerdictInconclusive},
-		"a permission error":      {1, `{"type":"result","is_error":true,"api_error_type":"permission_error"}`, daemon.VerdictInconclusive},
-		"a rate limit":            {1, `{"type":"result","is_error":true,"api_error_status":429}`, daemon.VerdictInconclusive},
-		"an error that exits 0":   {0, `{"type":"result","is_error":true}`, daemon.VerdictInconclusive},
-		"an answer that fails":    {1, verified, daemon.VerdictInconclusive},
-		"no JSON":                 {0, "OK", daemon.VerdictInconclusive},
-		"JSON that is no result":  {0, `{"is_error":false}`, daemon.VerdictInconclusive},
+		"an answer":                   {0, verified, daemon.VerdictVerified, ""},
+		"a 401":                       {1, refused, daemon.VerdictRefused, ""},
+		"an authentication error":     {1, `{"type":"result","is_error":true,"api_error_type":"authentication_error"}`, daemon.VerdictRefused, ""},
+		"a 403":                       {1, `{"type":"result","is_error":true,"api_error_status":403}`, daemon.VerdictInconclusive, "the provider answered an error, status 403"},
+		"a permission error":          {1, `{"type":"result","is_error":true,"api_error_type":"permission_error"}`, daemon.VerdictInconclusive, "the provider answered an error, type permission_error"},
+		"a rate limit":                {1, `{"type":"result","is_error":true,"api_error_status":429,"api_error_type":"rate_limit_error"}`, daemon.VerdictInconclusive, "the provider answered an error, status 429, type rate_limit_error"},
+		"an error type that is prose": {1, `{"type":"result","is_error":true,"api_error_type":"Bad token sk-ant-oat01-abc"}`, daemon.VerdictInconclusive, "the provider answered an error"},
+		"an error that exits 0":       {0, `{"type":"result","is_error":true}`, daemon.VerdictInconclusive, "the provider answered an error"},
+		"an answer that fails":        {1, verified, daemon.VerdictInconclusive, "the harness exited 1 with a result that is no error"},
+		"no JSON":                     {0, "OK", daemon.VerdictInconclusive, "the harness exited 0 and printed no JSON result"},
+		"JSON that is no result":      {0, `{"is_error":false}`, daemon.VerdictInconclusive, "the harness exited 0 and its last JSON line is no result"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			assert.Equal(t, c.want, verdictOf(c.code, []byte("noise\n"+c.out+"\n")))
+			verdict, reason := verdictOf(c.code, []byte("noise\n"+c.out+"\n"))
+			assert.Equal(t, c.want, verdict)
+			assert.Equal(t, c.reason, reason, "a reason names the cause and no other output (LOGIN-7)")
 		})
 	}
 }

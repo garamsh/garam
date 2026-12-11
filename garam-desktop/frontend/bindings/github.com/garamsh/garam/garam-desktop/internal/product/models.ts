@@ -31,8 +31,8 @@ export interface Item {
 
 /**
  * ItemDraft is what an actor gives of an item. ChangeItem ignores
- * Product and Process; CreateItem takes Product from Process where it is
- * empty.
+ * Product and Process; CreateItem takes Product from Process where it
+ * is empty.
  */
 export interface ItemDraft {
     "product": string;
@@ -57,9 +57,9 @@ export interface Move {
 }
 
 /**
- * Process is a step of a product, owned by a participant or a group. Next
- * are the processes after it, of the same product: none makes it final,
- * one a chain, several a branch.
+ * Process is a step of a product, owned by a participant or a group.
+ * Next are the processes after it, of the same product: none makes it
+ * final, one a chain, several a branch.
  */
 export interface Process {
     "id": string;

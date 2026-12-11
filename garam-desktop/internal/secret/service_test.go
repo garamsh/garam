@@ -40,6 +40,8 @@ func (bots) Declare(context.Context, participant.Declaration) error { return nil
 
 func (bots) Holds(context.Context, participant.Declaration) (bool, error) { return false, nil }
 
+func (bots) SetHarness(context.Context, string, string, []string) error { return nil }
+
 // daemon is a daemon holding no bot; a grant request never reaches it.
 type daemon struct{}
 

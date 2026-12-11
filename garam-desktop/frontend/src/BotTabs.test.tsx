@@ -9,6 +9,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { BotConnectors } from "./BotConnectors";
+import { BotScreen } from "./BotScreen";
 import { BotInstructions } from "./BotInstructions";
 import { Automations } from "./Automations";
 import { type Automation, Every, type Connector, Kind } from "./hub";
@@ -151,4 +152,117 @@ test("lists only the bot's own automations", async () => {
   expect(await screen.findByText("ada's task")).toBeDefined();
   expect(screen.queryByText("bo's task")).toBeNull();
   expect(screen.queryByRole("heading", { name: "Automations" })).toBeNull();
+});
+
+test("says why the instructions could not be read", async () => {
+  const core: Core = {
+    ...stubCore(),
+    readBot: async () => {
+      throw new Error("the daemon cannot be reached");
+    },
+  };
+  render(<BotInstructions core={core} bot={bot} changed={() => {}} />);
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t read the instructions: the daemon cannot be reached",
+  );
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+});
+
+test("keeps the edit and says why where saving fails", async () => {
+  const changed = vi.fn();
+  const core: Core = {
+    ...stubCore(),
+    readBot: async () => botSettings(),
+    updateBot: async () => {
+      throw new Error("revision is old");
+    },
+  };
+  render(<BotInstructions core={core} bot={bot} changed={changed} />);
+
+  const box = await screen.findByLabelText("Instructions");
+  fireEvent.change(box, { target: { value: "New words" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t save the instructions: revision is old",
+  );
+  expect((box as HTMLTextAreaElement).value).toBe("New words");
+  expect(
+    screen.getByRole("button", { name: "Save" }).hasAttribute("disabled"),
+  ).toBe(false);
+  expect(changed).not.toHaveBeenCalled();
+});
+
+test("keeps an unsaved edit across a switch of tab", async () => {
+  const core: Core = { ...stubCore(), readBot: async () => botSettings() };
+  render(
+    <BotScreen
+      name="ada"
+      bot={bot}
+      now={0}
+      core={core}
+      changed={() => {}}
+      paused={() => {}}
+    />,
+  );
+  const open = (name: string) => {
+    const tab = screen.getByRole("tab", { name });
+    fireEvent.mouseDown(tab, { button: 0 });
+  };
+
+  open("Instructions");
+  const box = await screen.findByRole("textbox", { name: "Instructions" });
+  fireEvent.change(box, { target: { value: "Unsaved words" } });
+  open("Connectors");
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole("tab", { name: "Connectors" })
+        .getAttribute("data-state"),
+    ).toBe("active"),
+  );
+  open("Instructions");
+
+  await waitFor(() =>
+    expect(
+      (
+        screen.getByRole("textbox", {
+          name: "Instructions",
+        }) as HTMLTextAreaElement
+      ).value,
+    ).toBe("Unsaved words"),
+  );
+});
+
+test("says why the connectors could not be read or given", async () => {
+  const core = {
+    ...stubCore(),
+    connectors: async () => [connector("files", [])],
+    giveConnector: async () => {
+      throw new Error("no keyring");
+    },
+  };
+  render(<BotConnectors core={core} bot="ada" />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Give files" }));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t give it: no keyring",
+  );
+
+  cleanup();
+  render(
+    <BotConnectors
+      core={{
+        ...stubCore(),
+        connectors: async () => {
+          throw new Error("down");
+        },
+      }}
+      bot="ada"
+    />,
+  );
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t read the connectors: down",
+  );
 });

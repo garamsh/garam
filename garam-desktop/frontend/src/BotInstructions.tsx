@@ -65,6 +65,9 @@ export function BotInstructions({
 
   return (
     <div className="flex flex-col gap-3">
+      <p className="text-xs text-muted-foreground">
+        These are the instructions on this PC.
+      </p>
       <Textarea
         aria-label="Instructions"
         value={text}

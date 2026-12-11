@@ -128,7 +128,13 @@ export function BotScreen({
               />
               <Today bot={bot} openLink={core.openLink} />
             </TabsContent>
-            <TabsContent value="instructions">
+            {/* Kept mounted, so an edit not yet saved survives a tab switch. */}
+            <TabsContent
+              value="instructions"
+              forceMount
+
+              className="data-[state=inactive]:hidden"
+            >
               <BotInstructions core={core} bot={bot} changed={changed} />
             </TabsContent>
             <TabsContent value="connectors">

@@ -12,7 +12,7 @@ export type Kind =
   | "notRunning"
   | "unreported";
 
-// The words, in the order the verdict counts them.
+// The word that says each state.
 export const WORDS: Record<Kind, string> = {
   working: "Working",
   ready: "Ready",
@@ -120,10 +120,6 @@ export function stateOf({
     kind: "notReady",
     sentence: BLOCKERS[available.reason] ?? `since ${clock(available.since)}`,
   };
-}
-
-export function needsYou(kind: Kind): boolean {
-  return kind === "unresponsive" || kind === "failed";
 }
 
 // waitsForModel says the Bot is running and waits for its model: the

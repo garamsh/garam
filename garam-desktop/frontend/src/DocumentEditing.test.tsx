@@ -287,14 +287,67 @@ test("suggestions stand inside the document, to accept or refuse there", async (
   expect(editor.dom.querySelector("ins")?.textContent).toBe("later");
   expect(editor.dom.querySelector(".line-through")?.textContent).toBe("now");
 
-  typed(editor, 0, "So ");
-  expect(editor.dom.querySelector(".line-through")?.textContent).toBe("now");
   fireEvent.click(accept);
   await waitFor(() => expect(decide).toHaveBeenCalledWith("s1", true));
+  // A decision starts the session again, and the editor with it.
   fireEvent.click(
-    screen.getByRole("button", { name: "Refuse the suggestion from Ada" }),
+    await screen.findByRole("button", {
+      name: "Refuse the suggestion from Ada",
+    }),
   );
   await waitFor(() => expect(decide).toHaveBeenCalledWith("s1", false));
+});
+
+test("an insertion follows the text a concurrent edit moved, through every poll", async () => {
+  const hub = liveHub("Ship it now.");
+  const read = vi.fn(async () => [
+    suggestion({ old: "", new: " really", place: { start: 7, end: 7 } }),
+  ]);
+  await open(hubOf({ documentSuggestions: read }), hub.link);
+  view("Edit");
+
+  const editor = await editorOf();
+  await screen.findByRole("button", { name: "Accept the suggestion from Ada" });
+  hub.bot((t) => t.insert(0, "# "));
+  hub.bot((t) => t.insert(1, "A"));
+  const beforeWidget = () => {
+    const widget = editor.dom.querySelector("ins")!.parentElement!;
+    const line = widget.closest(".cm-line")!.textContent!;
+    return line.slice(0, line.indexOf(widget.textContent!));
+  };
+  await waitFor(() => expect(beforeWidget()).toBe("#A Ship it"));
+  // Read again by the page, which draws from the same positions.
+  const reads = read.mock.calls.length;
+  await waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(reads), {
+    timeout: 5000,
+  });
+  expect(beforeWidget()).toBe("#A Ship it");
+}, 10000);
+
+test("a suggestion whose place was deleted, or that another covers, is told as not shown", async () => {
+  const hub = liveHub("Ship it now.");
+  await open(
+    hubOf({
+      documentSuggestions: async () => [
+        suggestion({}),
+        suggestion({ id: "s2", new: "then" }),
+        suggestion({
+          id: "s3",
+          old: "Ship",
+          new: "Send",
+          place: { start: 0, end: 4 },
+        }),
+      ],
+    }),
+    hub.link,
+  );
+  view("Edit");
+
+  const editor = await editorOf();
+  await screen.findByText("1 suggestion is not shown here. See Suggestions.");
+  hub.bot((t) => t.delete(0, 4));
+  await screen.findByText("2 suggestions are not shown here. See Suggestions.");
+  expect(editor.dom.querySelectorAll("ins")).toHaveLength(1);
 });
 
 test("a suggestion that cannot be decided says so", async () => {
@@ -317,6 +370,34 @@ test("a suggestion that cannot be decided says so", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Couldn’t accept the suggestion: gone",
   );
+});
+
+test("a send that failed part way is tried again without repeating what went", async () => {
+  const suggestDocumentChange = vi
+    .fn(async (_: NewSuggestion) => ({}) as Suggestion)
+    .mockResolvedValueOnce({} as Suggestion)
+    .mockRejectedValueOnce(new Error("offline"));
+  const long = { ...doc, content: "one\ntwo\nthree\nfour\nfive\nsix\n" };
+  await open(
+    hubOf({
+      document: async () => long,
+      documentAccess: async () => DocumentLevel.LevelSuggest,
+      suggestDocumentChange,
+    }),
+  );
+  view("Edit");
+  fireEvent.change(await screen.findByLabelText("Content"), {
+    target: { value: "ONE\ntwo\nthree\nfour\nfive\nSIX\n" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Suggest" }));
+  await screen.findByRole("alert");
+  fireEvent.click(screen.getByRole("button", { name: "Suggest" }));
+  await waitFor(() => expect(suggestDocumentChange).toHaveBeenCalledTimes(3));
+  expect(suggestDocumentChange.mock.calls.map(([s]) => s.new)).toEqual([
+    "ONE",
+    "SIX",
+    "SIX",
+  ]);
 });
 
 test("the access follows the folder's permissions while the document is open", async () => {

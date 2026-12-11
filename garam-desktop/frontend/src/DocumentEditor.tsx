@@ -1,7 +1,14 @@
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
-import { useCallback, useEffect, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import {
   type DocumentLink,
@@ -14,9 +21,15 @@ import {
   type HubDocument,
   type Suggestion,
 } from "./hub";
-import { DocumentText, type InlineSuggestion } from "./DocumentText";
+import type { InlineSuggestion } from "./DocumentText";
 import { message } from "./message";
 import { changesBetween } from "./textSync";
+
+// The editor and its languages are the largest part of the page, so
+// they are fetched when a document is first edited.
+const DocumentText = lazy(() =>
+  import("./DocumentText").then((m) => ({ default: m.DocumentText })),
+);
 
 const AREA = "min-h-96 w-full font-mono text-sm font-normal";
 
@@ -85,12 +98,14 @@ export function LiveEditor({
         </div>
       )}
       {synced && (
-        <DocumentText
-          text={synced.text}
-          format={format}
-          suggestions={suggestions}
-          decide={decide}
-        />
+        <Suspense fallback={null}>
+          <DocumentText
+            text={synced.text}
+            format={format}
+            suggestions={suggestions}
+            decide={decide}
+          />
+        </Suspense>
       )}
     </div>
   );
@@ -112,35 +127,42 @@ export function SuggestEditor({
   const [note, setNote] = useState("");
   const [working, setWorking] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const changes = changesBetween(document.content, text);
   const unchanged = text === document.content;
+  // The changes already sent, so a send that failed part way and is
+  // tried again sends only what is left.
+  const done = useRef(new Set<string>());
 
-  const send = (event: React.FormEvent) => {
+  const send = async (event: React.FormEvent) => {
     event.preventDefault();
     if (unchanged) return;
     setWorking(true);
     setFailure(undefined);
-    // One suggestion for each run of lines changed, so each is
-    // accepted or refused on its own.
-    changes
-      .reduce(
-        (done, change) =>
-          done.then(() =>
-            core.suggestDocumentChange({
-              document: document.id,
-              version: document.version,
-              old: "",
-              new: change.inserted,
-              at: { start: change.start, end: change.end },
-              note: note.trim(),
-            }),
-          ),
-        Promise.resolve<unknown>(undefined),
-      )
-      .then(sent, (error) => {
-        setFailure(`Couldn’t send the suggestion: ${message(error)}`);
-        setWorking(false);
-      });
+    try {
+      // One suggestion for each run of lines changed, so each is
+      // accepted or refused on its own.
+      for (const change of changesBetween(document.content, text)) {
+        const key = JSON.stringify([
+          document.id,
+          document.version,
+          change,
+          note.trim(),
+        ]);
+        if (done.current.has(key)) continue;
+        await core.suggestDocumentChange({
+          document: document.id,
+          version: document.version,
+          old: "",
+          new: change.inserted,
+          at: { start: change.start, end: change.end },
+          note: note.trim(),
+        });
+        done.current.add(key);
+      }
+      sent();
+    } catch (error) {
+      setFailure(`Couldn’t send the suggestion: ${message(error)}`);
+      setWorking(false);
+    }
   };
 
   return (

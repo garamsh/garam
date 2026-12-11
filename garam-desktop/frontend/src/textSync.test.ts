@@ -69,4 +69,17 @@ describe("changesBetween", () => {
       text = text.slice(0, c.start) + c.inserted + text.slice(c.end);
     expect(text).toBe(after);
   });
+
+  it("sets the unchanged ends aside and makes one change of a middle too long to compare", () => {
+    const lines = (p: string) =>
+      Array.from({ length: 600 }, (_, i) => `${p}${i}\n`).join("");
+    const before = `top\n${lines("a")}bottom\n`;
+    const after = `TOP\n${lines("b")}bottom\n`;
+    const changes = changesBetween(before, after);
+    expect(changes).toHaveLength(1);
+    const [c] = changes;
+    expect(before.slice(0, c.start) + c.inserted + before.slice(c.end)).toBe(
+      after,
+    );
+  });
 });

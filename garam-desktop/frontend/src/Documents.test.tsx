@@ -68,10 +68,23 @@ const hubOf = (
   },
   documentHtml: async (id) =>
     documents.find((document) => document.id === id)!.content,
+  documentFolders: async () => ({
+    folders: [
+      {
+        id: "f1",
+        name: "Specs",
+        parent: "",
+        creator: "owner",
+        createdAt: "2026-12-11T10:00:00Z",
+        rules: [],
+      },
+    ],
+    top: [],
+  }),
   ...over,
 });
 
-test("lists each document's title, description, format and author", async () => {
+test("lists the documents in a tree, a folder's inside it, and says nothing of the format", async () => {
   render(
     <Documents
       core={hubOf([
@@ -80,10 +93,8 @@ test("lists each document's title, description, format and author", async () => 
           ...summary({
             id: "d2",
             title: "Notes",
-            description: "",
             format: DocumentFormat.FormatText,
-            author: "owner",
-            editor: "ada",
+            folder: "f1",
           }),
           content: "plain",
         },
@@ -91,17 +102,18 @@ test("lists each document's title, description, format and author", async () => 
     />,
   );
 
-  const list = await screen.findByRole("list", { name: "Documents" });
-  await within(list).findByText("· by Sam");
-  const [plan, notes] = within(list).getAllByRole("button");
-  expect(plan.textContent).toContain("Plan");
-  expect(plan.textContent).toContain("What we do next");
-  expect(plan.textContent).toContain("Markdown");
-  expect(plan.textContent).toContain("by Ada");
-  expect(notes.textContent).toContain("Text");
-  expect(notes.textContent).toContain("by Sam");
-  expect(notes.textContent).toContain("changed by Ada");
-  expect(list.textContent).not.toContain("# Plan");
+  const tree = await screen.findByRole("navigation", { name: "Documents" });
+  await within(tree).findByRole("button", { name: "Plan" });
+  const rows = within(tree)
+    .getAllByRole("button")
+    .map((row) => row.textContent);
+  expect(rows).toEqual(["All documents", "Specs", "Notes", "Plan"]);
+  expect(tree.textContent).not.toMatch(/Markdown|Text|HTML|\.md|\.txt/);
+
+  fireEvent.click(within(tree).getByRole("button", { name: "Specs" }));
+  expect(within(tree).queryByRole("button", { name: "Notes" })).toBeNull();
+  fireEvent.click(within(tree).getByRole("button", { name: "Specs" }));
+  await within(tree).findByRole("button", { name: "Notes" });
 });
 
 test("shows text as text, in the page and in no frame", async () => {
@@ -116,7 +128,7 @@ test("shows text as text, in the page and in no frame", async () => {
     />,
   );
 
-  fireEvent.click(await screen.findByRole("button", { name: /Plan/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Plan" }));
 
   const text = await screen.findByText(/not bold/);
   expect(text.tagName).toBe("PRE");
@@ -135,7 +147,7 @@ test.each([DocumentFormat.FormatMarkdown, DocumentFormat.FormatHTML])(
       />,
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: /Plan/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Plan" }));
 
     const frame = (await screen.findByTitle("Plan")) as HTMLIFrameElement;
     expect(frame.tagName).toBe("IFRAME");
@@ -175,14 +187,15 @@ test("the frame's own document holds the policy before anything else", () => {
   ]);
 });
 
-test("the owner writes a new document", async () => {
+test("the owner writes a new document in the folder that is open", async () => {
   const createDocument = vi.fn(async () => ({
     ...summary({ id: "d9", title: "Brief", author: "owner" }),
-    content: "hello",
+    content: "",
   }));
   render(<Documents core={hubOf([], { createDocument })} />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "New document" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Specs" }));
+  fireEvent.click(screen.getByRole("button", { name: "New document" }));
   const save = screen.getByRole("button", { name: "Save" });
   expect((save as HTMLButtonElement).disabled).toBe(true);
   fireEvent.change(screen.getByLabelText("Title"), {
@@ -194,9 +207,6 @@ test("the owner writes a new document", async () => {
   fireEvent.change(screen.getByLabelText("Format"), {
     target: { value: "html" },
   });
-  fireEvent.change(screen.getByLabelText("Content"), {
-    target: { value: "<p>hello</p>" },
-  });
   fireEvent.click(save);
 
   await waitFor(() =>
@@ -204,47 +214,52 @@ test("the owner writes a new document", async () => {
       title: "Brief",
       description: "for Ada",
       format: DocumentFormat.FormatHTML,
-      content: "<p>hello</p>",
-      folder: "",
+      content: "",
+      folder: "f1",
       version: 0,
     }),
   );
 });
 
-test("the owner edits a document, and reads why a change is refused", async () => {
+test("the owner changes a document's details and moves it, and reads why a change is refused", async () => {
   const changeDocument = vi
     .fn()
     .mockRejectedValueOnce(new Error("a document needs a title"))
     .mockResolvedValueOnce({ ...summary({ title: "Plan v2" }), content: "x" });
+  const moveDocument = vi.fn(async () => summary({ folder: "f1" }));
   render(
     <Documents
-      core={hubOf([{ ...summary({}), content: "# Plan" }], { changeDocument })}
+      core={hubOf([{ ...summary({}), content: "# Plan" }], {
+        changeDocument,
+        moveDocument,
+      })}
     />,
   );
 
-  fireEvent.click(await screen.findByRole("button", { name: /Plan/ }));
-  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Plan" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Details" }));
   const title = await screen.findByLabelText("Title");
   expect((title as HTMLInputElement).value).toBe("Plan");
-  expect((screen.getByLabelText("Content") as HTMLTextAreaElement).value).toBe(
-    "# Plan",
-  );
   fireEvent.change(title, { target: { value: "Plan v2" } });
+  fireEvent.change(screen.getByLabelText("Folder"), {
+    target: { value: "f1" },
+  });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Couldn’t save the document: a document needs a title",
   );
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await screen.findByRole("button", { name: "Edit" });
+  await screen.findByRole("button", { name: "Details" });
   expect(changeDocument).toHaveBeenLastCalledWith("d1", {
     title: "Plan v2",
     description: "What we do next",
     format: DocumentFormat.FormatMarkdown,
     content: "# Plan",
-    folder: "",
+    folder: "f1",
     version: 3,
   });
+  expect(moveDocument).toHaveBeenCalledWith("d1", "f1");
 });
 
 test("the owner removes a document after saying so", async () => {
@@ -255,14 +270,14 @@ test("the owner removes a document after saying so", async () => {
     />,
   );
 
-  fireEvent.click(await screen.findByRole("button", { name: /Plan/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Plan" }));
   fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
   const ask = await screen.findByRole("alertdialog");
   expect(removeDocument).not.toHaveBeenCalled();
   fireEvent.click(within(ask).getByRole("button", { name: "Remove" }));
 
   await waitFor(() => expect(removeDocument).toHaveBeenCalledWith("d1"));
-  await screen.findByRole("button", { name: "New document" });
+  await screen.findByRole("heading", { name: "All documents" });
 });
 
 declare global {

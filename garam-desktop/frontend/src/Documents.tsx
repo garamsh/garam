@@ -7,13 +7,19 @@ import {
 } from "@garam/design/ui/alert-dialog";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
-import { Textarea } from "@garam/design/ui/textarea";
 import { useCallback, useEffect, useState } from "react";
 
+import { CopyWriter, LiveEditor, SuggestEditor } from "./DocumentEditor";
 import { DocumentFrame } from "./DocumentFrame";
+import { Copies, History, Suggestions } from "./DocumentPanels";
+import { type DocumentLink, hubDocumentLink } from "./documentSync";
+import { DocumentTree, type Selected } from "./DocumentTree";
+import { FolderPane, LEVEL_WORDS } from "./FolderPane";
 import {
   type DocumentDraft,
+  type DocumentFolder,
   DocumentFormat,
+  DocumentLevel,
   type DocumentSummary,
   type HubCore,
   type HubDocument,
@@ -23,7 +29,7 @@ import { type Names, nameOf } from "./names";
 import { StarButton } from "./StarButton";
 import { usePolled } from "./usePolled";
 
-// The formats, in the words the screen shows them in. Go's zero value,
+// The formats, in the words the form shows them in. Go's zero value,
 // which the core never answers, has none.
 const FORMATS: Partial<Record<DocumentFormat, string>> = {
   md: "Markdown",
@@ -31,116 +37,194 @@ const FORMATS: Partial<Record<DocumentFormat, string>> = {
   txt: "Text",
 };
 
-// What the screen shows: the list, one document, or one being written,
-// the document's id where it changes one.
-type Showing =
-  | { at: "list" }
-  | { at: "document"; id: string }
-  | { at: "writing"; id?: string };
+// What the screen shows beside the tree: what the tree has selected, or
+// a document being written, the id where it changes one and the folder
+// where it is new.
+type Showing = Selected | { at: "writing"; id?: string; folder: string };
 
 // The hub's documents, which the owner, like any bot, reads and writes.
 export function Documents({
   core,
   opened,
+  link = hubDocumentLink,
 }: {
   core: HubCore;
   // A document to show, a new object each time it is asked for.
   opened?: { id: string };
+  // How a document is edited live.
+  link?: DocumentLink;
 }) {
-  const names = nameOf(usePolled(core.participants).data);
-  const [showing, setShowing] = useState<Showing>({ at: "list" });
+  const participants = usePolled(core.participants);
+  const names = nameOf(participants.data);
+  const documents = usePolled(core.documents);
+  const folders = usePolled(core.documentFolders);
+  const [showing, setShowing] = useState<Showing>({ at: "folder", id: "" });
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const [naming, setNaming] = useState(false);
   useEffect(() => {
     if (opened) setShowing({ at: "document", id: opened.id });
   }, [opened]);
 
-  if (showing.at === "document")
-    return (
-      <DocumentView
-        key={showing.id}
-        core={core}
-        id={showing.id}
-        names={names}
-        back={() => setShowing({ at: "list" })}
-        edit={() => setShowing({ at: "writing", id: showing.id })}
-      />
-    );
-  if (showing.at === "writing")
-    return (
-      <DocumentForm
-        core={core}
-        id={showing.id}
-        done={(id) => setShowing(id ? { at: "document", id } : { at: "list" })}
-      />
-    );
-  return (
-    <DocumentList
-      core={core}
-      names={names}
-      open={(id) => setShowing({ at: "document", id })}
-      create={() => setShowing({ at: "writing" })}
-    />
-  );
-}
+  const list = folders.data?.folders ?? [];
+  const toggle = (id: string) =>
+    setClosed((now) => {
+      const next = new Set(now);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const here = showing.at === "folder" ? showing.id : "";
+  const failure = documents.failure ?? folders.failure;
 
-function DocumentList({
-  core,
-  names,
-  open,
-  create,
-}: {
-  core: HubCore;
-  names: Names;
-  open: (id: string) => void;
-  create: () => void;
-}) {
-  const { data: documents, failure } = usePolled(core.documents);
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-3 pt-2">
-        <h1 className="text-2xl font-bold tracking-tight">Documents</h1>
-        <Button className="ml-auto" onClick={create}>
-          New document
-        </Button>
+    <div className="flex gap-6">
+      <aside className="flex w-64 shrink-0 flex-col gap-3 pt-2">
+        <div className="flex items-center gap-2">
+          <h1 className="text-2xl font-bold tracking-tight">Documents</h1>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            onClick={() => setShowing({ at: "writing", folder: here })}
+          >
+            New document
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setNaming(true)}>
+            New folder
+          </Button>
+        </div>
+        {naming && (
+          <FolderForm
+            core={core}
+            parent={here}
+            done={(made) => {
+              setNaming(false);
+              if (made) {
+                folders.refresh();
+                setShowing({ at: "folder", id: made.id });
+              }
+            }}
+          />
+        )}
+        {failure && (
+          <p role="alert" className="text-xs text-danger">
+            Couldn’t read the documents: {failure}
+          </p>
+        )}
+        <DocumentTree
+          folders={list}
+          documents={documents.data ?? []}
+          closed={closed}
+          selected={showing.at === "writing" ? undefined : showing}
+          select={setShowing}
+          toggle={toggle}
+        />
+      </aside>
+      <div className="min-w-0 flex-1">
+        {showing.at === "document" ? (
+          <DocumentView
+            key={showing.id}
+            core={core}
+            link={link}
+            id={showing.id}
+            names={names}
+            back={() => {
+              documents.refresh();
+              setShowing({ at: "folder", id: "" });
+            }}
+            edit={() =>
+              setShowing({ at: "writing", id: showing.id, folder: "" })
+            }
+          />
+        ) : showing.at === "writing" ? (
+          <DocumentForm
+            core={core}
+            id={showing.id}
+            folder={showing.folder}
+            folders={list}
+            done={(id) => {
+              documents.refresh();
+              setShowing(
+                id
+                  ? { at: "document", id }
+                  : { at: "folder", id: showing.folder },
+              );
+            }}
+          />
+        ) : (
+          <FolderPane
+            key={showing.id}
+            core={core}
+            folder={list.find((f) => f.id === showing.id)}
+            rules={
+              (showing.id
+                ? list.find((f) => f.id === showing.id)?.rules
+                : folders.data?.top) ?? []
+            }
+            participants={participants.data ?? []}
+            changed={folders.refresh}
+            removed={() => {
+              folders.refresh();
+              setShowing({ at: "folder", id: "" });
+            }}
+          />
+        )}
       </div>
-      {failure && (
-        <p role="alert" className="text-xs text-danger">
-          Couldn’t read the documents: {failure}
-        </p>
-      )}
-      {documents?.length === 0 && (
-        <p className="text-sm text-muted-foreground">No documents yet.</p>
-      )}
-      {documents && documents.length > 0 && (
-        <ul
-          aria-label="Documents"
-          className="divide-y rounded-xl border bg-card"
-        >
-          {documents.map((document) => (
-            <li key={document.id}>
-              <button
-                type="button"
-                onClick={() => open(document.id)}
-                className="flex w-full flex-col gap-0.5 px-4 py-3 text-left hover:bg-muted/50"
-              >
-                <span className="truncate text-sm font-semibold">
-                  {document.title}
-                </span>
-                {document.description && (
-                  <span className="truncate text-xs text-muted-foreground">
-                    {document.description}
-                  </span>
-                )}
-                <About document={document} names={names} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }
 
-// Who wrote a document, in which format, and when it last changed.
+// A folder's name, asked where the tree is.
+function FolderForm({
+  core,
+  parent,
+  done,
+}: {
+  core: HubCore;
+  parent: string;
+  done: (made?: DocumentFolder) => void;
+}) {
+  const [name, setName] = useState("");
+  const [failure, setFailure] = useState<string>();
+  const make = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!name.trim()) return;
+    core
+      .createDocumentFolder(name.trim(), parent)
+      .then(done, (error) =>
+        setFailure(`Couldn’t make the folder: ${message(error)}`),
+      );
+  };
+  return (
+    <form onSubmit={make} className="flex flex-col gap-2">
+      <Input
+        aria-label="Folder name"
+        autoFocus
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+      />
+      {failure && (
+        <p role="alert" className="text-xs text-danger">
+          {failure}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => done()}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" disabled={!name.trim()}>
+          Make
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+// Who wrote a document and when it last changed.
 function About({
   document,
   names,
@@ -150,8 +234,7 @@ function About({
 }) {
   return (
     <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-      <span>{FORMATS[document.format]}</span>
-      <span>· by {names(document.author)}</span>
+      <span>by {names(document.author)}</span>
       {document.editor !== document.author && (
         <span>· changed by {names(document.editor)}</span>
       )}
@@ -162,23 +245,47 @@ function About({
   );
 }
 
+const VIEWS = ["read", "edit", "suggestions", "copies", "history"] as const;
+type View = (typeof VIEWS)[number];
+const VIEW_WORDS: Record<View, string> = {
+  read: "Read",
+  edit: "Edit",
+  suggestions: "Suggestions",
+  copies: "Copies",
+  history: "History",
+};
+
 function DocumentView({
   core,
+  link,
   id,
   names,
   back,
   edit,
 }: {
   core: HubCore;
+  link: DocumentLink;
   id: string;
   names: Names;
   back: () => void;
   edit: () => void;
 }) {
-  // Absent until the core answers. html is the frame's, for md and html.
-  const [shown, setShown] = useState<{ document: HubDocument; html: string }>();
+  // Absent until the core answers. html is the frame's, for md and
+  // html.
+  const [shown, setShown] = useState<{
+    document: HubDocument;
+    html: string;
+    level: DocumentLevel;
+  }>();
   const [failure, setFailure] = useState<string>();
   const [removing, setRemoving] = useState(false);
+  const [view, setView] = useState<View>("read");
+  // The copy open in the copies, or being written.
+  const [copy, setCopy] = useState<string>();
+  const [writing, setWriting] = useState(false);
+  // Counted up to read the document again after a change to it.
+  const [stamp, setStamp] = useState(0);
+  const again = useCallback(() => setStamp((n) => n + 1), []);
 
   const read = useCallback(() => {
     setFailure(undefined);
@@ -187,18 +294,22 @@ function DocumentView({
       .then(async (document) => ({
         document,
         html: document.format === "txt" ? "" : await core.documentHtml(id),
+        level: await core.documentAccess(id),
       }))
       .then(setShown, (error) => setFailure(message(error)));
   }, [core, id]);
-  useEffect(read, [read]);
+  useEffect(read, [read, view, stamp]);
+
+  const editors = usePolled(
+    useCallback(() => core.documentEditors(id), [core, id]),
+  );
+  const suggestions = usePolled(
+    useCallback(() => core.documentSuggestions(id), [core, id]),
+  );
+  const open = suggestions.data?.filter((s) => s.state === "open").length;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="pt-2">
-        <Button variant="ghost" size="sm" onClick={back}>
-          All documents
-        </Button>
-      </div>
+    <div className="flex flex-col gap-4 pt-2">
       {failure && (
         <div className="flex flex-col items-start gap-2">
           <p role="alert" className="text-xs text-danger">
@@ -222,23 +333,94 @@ function DocumentView({
                 </p>
               )}
               <About document={shown.document} names={names} />
+              <p className="text-xs text-muted-foreground">
+                Access: {LEVEL_WORDS[shown.level]}
+              </p>
             </div>
             <div className="ml-auto flex shrink-0 gap-2">
               <StarButton kind="document" id={id} name={shown.document.title} />
               <Button variant="outline" onClick={edit}>
-                Edit
+                Details
               </Button>
               <Button variant="outline" onClick={() => setRemoving(true)}>
                 Remove
               </Button>
             </div>
           </div>
-          {shown.document.format === "txt" ? (
-            <pre className="rounded-xl border bg-card p-4 text-sm whitespace-pre-wrap break-words">
-              {shown.document.content}
-            </pre>
-          ) : (
-            <DocumentFrame title={shown.document.title} html={shown.html} />
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="group" aria-label="View" className="flex gap-1">
+              {VIEWS.map((one) => (
+                <Button
+                  key={one}
+                  size="sm"
+                  variant={view === one ? "secondary" : "ghost"}
+                  aria-pressed={view === one}
+                  onClick={() => {
+                    setView(one);
+                    setWriting(false);
+                  }}
+                >
+                  {VIEW_WORDS[one]}
+                  {one === "suggestions" && open ? ` ${open}` : ""}
+                </Button>
+              ))}
+            </div>
+            {editors.data && editors.data.length > 0 && (
+              <p
+                aria-label="Editing now"
+                className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground"
+              >
+                <span aria-hidden className="size-2 rounded-full bg-ok" />
+                Editing:{" "}
+                {editors.data.map((e) => names(e.participant)).join(", ")}
+              </p>
+            )}
+          </div>
+          {view === "read" &&
+            (shown.document.format === "txt" ? (
+              <pre className="rounded-xl border bg-card p-4 text-sm whitespace-pre-wrap break-words">
+                {shown.document.content}
+              </pre>
+            ) : (
+              <DocumentFrame title={shown.document.title} html={shown.html} />
+            ))}
+          {view === "edit" &&
+            (shown.level === DocumentLevel.LevelEdit ? (
+              <LiveEditor link={link} id={id} />
+            ) : (
+              <SuggestEditor
+                core={core}
+                document={shown.document}
+                sent={() => setView("suggestions")}
+              />
+            ))}
+          {view === "suggestions" && (
+            <Suggestions core={core} id={id} names={names} changed={again} />
+          )}
+          {view === "copies" &&
+            (writing ? (
+              <CopyWriter
+                core={core}
+                document={shown.document}
+                written={(made) => {
+                  setWriting(false);
+                  setCopy(made);
+                }}
+                cancel={() => setWriting(false)}
+              />
+            ) : (
+              <Copies
+                core={core}
+                id={id}
+                names={names}
+                opened={copy}
+                open={setCopy}
+                write={() => setWriting(true)}
+                changed={again}
+              />
+            ))}
+          {view === "history" && (
+            <History core={core} id={id} names={names} changed={again} />
           )}
           {removing && (
             <RemoveDialog
@@ -309,21 +491,27 @@ const EMPTY: DocumentDraft = {
   version: 0,
 };
 
-// A document being written: a new one, or the one id names. It answers
+// A document being written: a new one in folder, or the details of the
+// one id names, whose text is edited in the document itself. It answers
 // done with the document kept, or with nothing where it was left.
 function DocumentForm({
   core,
   id,
+  folder,
+  folders,
   done,
 }: {
   core: HubCore;
   id?: string;
+  folder: string;
+  folders: DocumentFolder[];
   done: (id?: string) => void;
 }) {
   // Absent while the document to change is read.
   const [draft, setDraft] = useState<DocumentDraft | undefined>(
-    id ? undefined : EMPTY,
+    id ? undefined : { ...EMPTY, folder },
   );
+  const [was, setWas] = useState("");
   const [readFailure, setReadFailure] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -333,8 +521,10 @@ function DocumentForm({
     core.document(id).then(
       // The change is written over the version read, and merged into
       // what others wrote since.
-      ({ title, description, content, format, folder, version }) =>
-        setDraft({ title, description, content, format, folder, version }),
+      ({ title, description, content, format, folder, version }) => {
+        setDraft({ title, description, content, format, folder, version });
+        setWas(folder);
+      },
       (error) => setReadFailure(message(error)),
     );
   }, [core, id]);
@@ -347,7 +537,16 @@ function DocumentForm({
     if (!draft || !draft.title.trim()) return;
     setSaving(true);
     setFailure(undefined);
-    (id ? core.changeDocument(id, draft) : core.createDocument(draft)).then(
+    (id
+      ? core
+          .changeDocument(id, draft)
+          .then((kept) =>
+            draft.folder === was
+              ? kept
+              : core.moveDocument(id, draft.folder).then(() => kept),
+          )
+      : core.createDocument(draft)
+    ).then(
       (kept) => done(kept.id),
       (error) => {
         setFailure(`Couldn’t save the document: ${message(error)}`);
@@ -359,7 +558,7 @@ function DocumentForm({
   return (
     <form onSubmit={save} className="flex flex-col gap-4 pt-2">
       <h1 className="text-2xl font-bold tracking-tight">
-        {id ? "Edit document" : "New document"}
+        {id ? "Details" : "New document"}
       </h1>
       {readFailure && (
         <p role="alert" className="text-xs text-danger">
@@ -386,29 +585,38 @@ function DocumentForm({
             />
           </label>
           <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Format
+            Folder
             <select
-              value={draft.format}
-              onChange={(event) =>
-                change({ format: event.target.value as DocumentFormat })
-              }
+              value={draft.folder}
+              onChange={(event) => change({ folder: event.target.value })}
               className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
             >
-              {(Object.keys(FORMATS) as DocumentFormat[]).map((format) => (
-                <option key={format} value={format}>
-                  {FORMATS[format]}
+              <option value="">All documents</option>
+              {folders.map((one) => (
+                <option key={one.id} value={one.id}>
+                  {one.name}
                 </option>
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Content
-            <Textarea
-              value={draft.content}
-              onChange={(event) => change({ content: event.target.value })}
-              className="min-h-80 font-mono font-normal"
-            />
-          </label>
+          {!id && (
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Format
+              <select
+                value={draft.format}
+                onChange={(event) =>
+                  change({ format: event.target.value as DocumentFormat })
+                }
+                className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
+              >
+                {(Object.keys(FORMATS) as DocumentFormat[]).map((format) => (
+                  <option key={format} value={format}>
+                    {FORMATS[format]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {failure && (
             <p role="alert" className="text-xs text-danger">
               {failure}

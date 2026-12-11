@@ -167,9 +167,9 @@ func TestSandbox_CheckAnswersTheLineThatStoppedTheSandbox(t *testing.T) {
 			t.Fatal(err)
 		}
 		return &Sandbox{
-			cfg:   SandboxConfig{RuntimeDir: dir, Helper: "/helper", HelperArgs: []string{"sandbox-guest"}},
-			bwrap: path,
-			log:   slog.Default(),
+			cfg:        SandboxConfig{RuntimeDir: dir},
+			bubblewrap: bubblewrap{path: path, helper: "/helper", helperArgs: []string{"sandbox-guest"}},
+			log:        slog.Default(),
 		}
 	}
 

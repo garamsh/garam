@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sync"
 
@@ -62,9 +61,9 @@ type Config struct {
 
 // Provider implements v1alpha1.Provider on the host, in a sandbox for each workspace.
 type Provider struct {
-	cfg   Config
-	bwrap string
-	log   *slog.Logger
+	cfg        Config
+	bubblewrap bubblewrap
+	log        *slog.Logger
 	// noLandlock leaves Landlock off in a sandbox, so a test can show what it alone refuses.
 	noLandlock bool
 
@@ -76,28 +75,19 @@ type Provider struct {
 
 var _ v1alpha1.Provider = (*Provider)(nil)
 
-// New returns a Provider and starts again each workspace recorded as running. It refuses a config
-// it cannot run: no bubblewrap, a missing helper or entrypoint, or a socket folder whose path is too
-// long.
+// New returns a Provider and starts again each workspace recorded as running. It refuses a host or
+// a config it cannot run: what Check refuses, a missing helper or entrypoint, or a socket folder
+// whose path is too long.
 func New(cfg Config) (*Provider, error) {
 	if _, err := v1alpha1.ParseName(cfg.Place); err != nil {
 		return nil, errors.New("hostworkspace: the place is a DNS label")
 	}
-	if err := supported(); err != nil {
+	box, err := preflight(cfg.RuntimeDir, socketPath(cfg.RuntimeDir, cfg.Place, "x", ".egress/egress.sock"), cfg.Bwrap, cfg.Helper, cfg.HelperArgs)
+	if err != nil {
 		return nil, err
 	}
-	if os.Getuid() == 0 {
-		// A workspace runs as the provider's account, mapped back in its own user namespace, and the
-		// harness refuses to run unattended as root; the packaged daemon runs as the system account garam-bot.
-		return nil, errors.New("hostworkspace: the host sandbox does not run as root")
-	}
-	for name, dir := range map[string]string{"state folder": cfg.StateDir, "runtime folder": cfg.RuntimeDir} {
-		if !filepath.IsAbs(dir) {
-			return nil, fmt.Errorf("hostworkspace: the %s %q is not an absolute path", name, dir)
-		}
-	}
-	if len(socketPath(cfg.RuntimeDir, cfg.Place, "x", ".egress/egress.sock")) > maxSocketPath {
-		return nil, fmt.Errorf("hostworkspace: the runtime folder %q is too long for a socket's path", cfg.RuntimeDir)
+	if !filepath.IsAbs(cfg.StateDir) {
+		return nil, fmt.Errorf("hostworkspace: the state folder %q is not an absolute path", cfg.StateDir)
 	}
 	if len(cfg.Entrypoint) == 0 {
 		return nil, errors.New("hostworkspace: no entrypoint")
@@ -110,22 +100,6 @@ func New(cfg Config) (*Provider, error) {
 			return nil, fmt.Errorf("hostworkspace: read-only path %q is not a clean absolute path below the root", p)
 		}
 	}
-	bwrap := cfg.Bwrap
-	if bwrap == "" {
-		bwrap = "bwrap"
-	}
-	bwrap, err := exec.LookPath(bwrap)
-	if err != nil {
-		return nil, fmt.Errorf("hostworkspace: bubblewrap: %w", err)
-	}
-	if cfg.Helper == "" {
-		if cfg.Helper, err = os.Executable(); err != nil {
-			return nil, fmt.Errorf("hostworkspace: the helper: %w", err)
-		}
-	}
-	if cfg.Helper, err = filepath.Abs(cfg.Helper); err != nil {
-		return nil, fmt.Errorf("hostworkspace: the helper: %w", err)
-	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
 	}
@@ -134,7 +108,7 @@ func New(cfg Config) (*Provider, error) {
 			return nil, fmt.Errorf("hostworkspace: %w", err)
 		}
 	}
-	p := &Provider{cfg: cfg, bwrap: bwrap, log: cfg.Logger, live: map[v1alpha1.Name]*process{}}
+	p := &Provider{cfg: cfg, bubblewrap: box, log: cfg.Logger, live: map[v1alpha1.Name]*process{}}
 	if cfg.Unsandboxed {
 		p.log.Warn("developer mode: workspaces run on the host with no sandbox, its files and network open to them")
 	}

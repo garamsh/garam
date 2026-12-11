@@ -79,7 +79,7 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, err
 		}
 	}
 
-	argv := p.args(name, spec, l)
+	argv := p.bubblewrap.args(p.sandbox(name, spec, l))
 	cmd := exec.Command(argv[0], argv[1:]...) //nolint:gosec // the provider builds every argument
 	cmd.Env = []string{"PATH=" + workspacePath}
 	cmd.ExtraFiles = []*os.File{listenerFile}

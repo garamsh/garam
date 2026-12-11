@@ -185,7 +185,7 @@ func (a answer) failure(method, path string) error {
 	err := fmt.Errorf("%s %s: %d %s: %s", method, path, a.status, body.Error, body.Message)
 	var cause error
 	switch body.Error {
-	case v1alpha1.ErrForbiddenPeer, v1alpha1.ErrToolForbidden:
+	case v1alpha1.ErrForbiddenPeer, v1alpha1.ErrToolForbidden, v1alpha1.ErrMemoryForbidden:
 		cause = ErrNotAdmitted
 	case v1alpha1.ErrToolNotDeclared:
 		cause = ErrToolNotDeclared
@@ -199,6 +199,14 @@ func (a answer) failure(method, path string) error {
 		cause = ErrNotFound
 	case v1alpha1.ErrMessageHeld:
 		cause = ErrMessageHeld
+	case v1alpha1.ErrNoHome:
+		cause = ErrNoHome
+	case v1alpha1.ErrWorkspaceStopped:
+		cause = ErrWorkspaceStopped
+	case v1alpha1.ErrMemoryTooLarge:
+		cause = ErrMemoryTooLarge
+	case v1alpha1.ErrMemoryChanged:
+		cause = ErrMemoryChanged
 	case v1alpha1.ErrInvalidRequest, v1alpha1.ErrRequestTooLarge:
 		cause = ErrInvalid
 	default:

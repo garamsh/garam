@@ -298,6 +298,123 @@ export enum LoginState {
 };
 
 /**
+ * MemoryLine is one line of a memory file.
+ */
+export interface MemoryLine {
+    /**
+     * Number counts from 1, as an edit names the line.
+     */
+    "number": number;
+
+    /**
+     * Text is the line, without its line break.
+     */
+    "text": string;
+
+    /**
+     * File is the file of memory/ the line points at, where it does.
+     */
+    "file"?: string;
+}
+
+/**
+ * MemoryResult is what a change came to.
+ */
+export interface MemoryResult {
+    "state": MemoryState;
+    "detail"?: string;
+}
+
+/**
+ * MemoryState says what reading or changing a bot's memory came to.
+ */
+export enum MemoryState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The states of a MemoryView.
+     *
+     * MemoryRead carries the memory as the daemon answered it.
+     */
+    MemoryRead = "read",
+
+    /**
+     * MemoryDaemonOlder is a daemon older than the memory's release.
+     */
+    MemoryDaemonOlder = "daemonOlder",
+
+    /**
+     * MemoryNoHome is a bot whose home the daemon does not read: it has
+     * no workspace the daemon serves, or none made yet.
+     */
+    MemoryNoHome = "noHome",
+
+    /**
+     * MemoryStopped is a bot whose workspace does not run.
+     */
+    MemoryStopped = "stopped",
+
+    /**
+     * MemoryTooLarge is a file past 1 MiB.
+     */
+    MemoryTooLarge = "tooLarge",
+
+    /**
+     * MemoryForbidden is a memory the daemon serves to another account.
+     */
+    MemoryForbidden = "forbidden",
+
+    /**
+     * MemoryChanged is a change of a line that no longer holds what the
+     * owner read: the page reads the file again.
+     */
+    MemoryChanged = "changed",
+
+    /**
+     * MemoryNotFound is a bot, or a file of it, that does not exist.
+     */
+    MemoryNotFound = "notFound",
+
+    /**
+     * MemoryDone is a change the daemon made.
+     */
+    MemoryDone = "done",
+};
+
+/**
+ * MemoryView is a memory file of a bot, or why it cannot be read.
+ */
+export interface MemoryView {
+    "state": MemoryState;
+
+    /**
+     * File is v1alpha1.MemoryIndex, or the file of memory/ the view is
+     * of; set where State is read.
+     */
+    "file"?: string;
+
+    /**
+     * Lines are the file's lines that hold text, in order, each with
+     * the number an edit of it names. Empty where the bot wrote none.
+     */
+    "lines": MemoryLine[] | null;
+
+    /**
+     * Files are the files of memory/ the index points at, in the order
+     * it does, without repeats. Set for the index.
+     */
+    "files": string[] | null;
+
+    /**
+     * Detail is the core's error, where State is not read.
+     */
+    "detail"?: string;
+}
+
+/**
  * OrgsAnswer is the organizations the person may connect this PC to,
  * or why there is none.
  */

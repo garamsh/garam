@@ -62,7 +62,7 @@ type Message struct {
 	Item string `json:"item,omitempty"`
 	// Thread is the conversation of the owner and a bot the chat is in:
 	// DefaultThread or the identifier of one of the bot's topic threads.
-	Thread string `json:"thread"`
+	Thread string `json:"thread,omitempty"`
 }
 
 // DefaultThread is the identifier of a bot's default conversation. Every
@@ -205,7 +205,7 @@ type Conversation struct {
 	With string `json:"with"`
 	// Thread is the thread of the chat; a bot's chats with the owner are
 	// one conversation for each thread.
-	Thread string  `json:"thread"`
+	Thread string  `json:"thread,omitempty"`
 	Last   Message `json:"last"`
 }
 

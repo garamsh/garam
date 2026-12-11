@@ -16,7 +16,7 @@ export interface Conversation {
      * Thread is the thread of the chat; a bot's chats with the owner are
      * one conversation for each thread.
      */
-    "thread": string;
+    "thread"?: string;
     "last": Message;
 }
 
@@ -56,7 +56,7 @@ export interface Entry {
      * Thread is the conversation of the owner and a bot the chat is in:
      * DefaultThread or the identifier of one of the bot's topic threads.
      */
-    "thread": string;
+    "thread"?: string;
 
     /**
      * Task is the state of the message's task, empty for a message that
@@ -123,7 +123,7 @@ export interface Mail {
      * Thread is the conversation of the owner and a bot the chat is in:
      * DefaultThread or the identifier of one of the bot's topic threads.
      */
-    "thread": string;
+    "thread"?: string;
     "read": boolean;
 }
 
@@ -163,7 +163,7 @@ export interface Message {
      * Thread is the conversation of the owner and a bot the chat is in:
      * DefaultThread or the identifier of one of the bot's topic threads.
      */
-    "thread": string;
+    "thread"?: string;
 }
 
 /**

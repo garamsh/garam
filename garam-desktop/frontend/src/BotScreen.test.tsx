@@ -194,9 +194,10 @@ test("links the words a title already says, and appends only others", async () =
 test("shows the bot's engine", async () => {
   await openBot(fake(busy));
 
-  expect((await screen.findByRole("definition")).textContent).toBe(
-    "Claude Code",
-  );
+  expect(
+    (await screen.findByRole<HTMLSelectElement>("combobox", { name: "Engine" }))
+      .value,
+  ).toBe("claude-code");
 });
 
 test("offers pause before restart, with no note", async () => {

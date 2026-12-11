@@ -195,9 +195,12 @@ without actions can report a dismissal as a click.
   task, then replaces the Bot at the revision it then has (the pending
   stop moved it) without waiting, and starts it again; the host
   restarts the Bot on the new spec and the task in hand is cancelled
-  (garamsh/garam#2514). A Bot that was stopped stays so. The page asks
-  before a change of engine, and says it restarts the bot and stops
-  its current task. A delete stops
+  (garamsh/garam#2514). A Bot that was stopped stays so. The page lists
+  the engines of the catalog, each with what this PC lacks to run it,
+  changes a bot's engine through `ParticipantService.SetEngine` so the
+  hub's record follows, and asks before the change, saying it restarts
+  the bot and stops its current task. The New bot card offers the
+  engines this PC holds under More settings. A delete stops
   the Bot after its task and deletes it once stopped; a start before
   then undoes it, and an app that quits first leaves the Bot stopped.
   Neither touches a Bot read from a file or owned by another.

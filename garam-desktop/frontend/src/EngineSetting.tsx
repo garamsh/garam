@@ -3,24 +3,29 @@ import { useEffect, useId, useState } from "react";
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { AskDialog } from "./AskDialog";
 import { message } from "./message";
-import type { Bot, BotSettings, Core } from "./place";
-
-// The names engines go by, by the core's id. An id with none shows as
-// it is.
-const NAMES: Record<string, string> = { "claude-code": "Claude Code" };
-
-const nameOf = (engine: string) => NAMES[engine] ?? engine;
+import {
+  type Bot,
+  type BotSettings,
+  type Core,
+  type Engine,
+  SignInKind,
+} from "./place";
 
 // The owner of the place's own Bot, the one the app may write.
 const OWN = "cluster";
 
-const TOO_OLD =
-  "The garam bot service on this PC is too old to change the engine. Update it, then try again.";
+// What an engine of the catalog still lacks before a bot can run on it.
+function lack(engine: Engine, signedIn: boolean) {
+  if (!engine.installed) return "not installed";
+  if (engine.signIn.kind === SignInKind.SignInPlace && !signedIn) {
+    return "not signed in";
+  }
+  return "";
+}
 
-// The engine a bot runs on, and the choice of another. What it can be
-// changed to is what the core reports: the engine the place keeps a
-// login for. With nothing else to pick, it is only shown. A change
-// restarts the bot, so it is asked about first.
+// The engine a bot runs on, and the choice of another among the core's
+// catalog, those this PC can run. With nothing else to pick, it is only
+// shown. A change restarts the bot, so it is asked about first.
 export function EngineSetting({
   core,
   bot,
@@ -36,6 +41,7 @@ export function EngineSetting({
   const { name } = bot;
   const [declared, setDeclared] = useState<BotSettings>();
   const [loginEngine, setLoginEngine] = useState<string>();
+  const [catalog, setCatalog] = useState<Engine[]>([]);
   const [unread, setUnread] = useState<string>();
   // The engine chosen and not yet confirmed or saved.
   const [picked, setPicked] = useState<string>();
@@ -48,6 +54,8 @@ export function EngineSetting({
     core.readBot(name).then(setDeclared, (error: unknown) => {
       setUnread(`Couldn’t read the engine: ${message(error)}`);
     });
+    // Without the catalog the bot's own engine still shows.
+    core.engines().then(setCatalog, () => setCatalog([]));
     core.login().then(
       (answer) => setLoginEngine(answer.login?.harness),
       // The bot's own engine still shows; there is none to add to it.
@@ -59,21 +67,19 @@ export function EngineSetting({
     setSaving(true);
     setFailure(undefined);
     try {
-      // Read again, so the write carries what changed since the screen
-      // opened.
-      const read = await core.readBot(name);
-      const settings = {
-        ...read.settings,
-        definition: { ...read.settings.definition, harness },
-      };
-      const answer = await core.updateBot(name, settings);
-      if (answer.afterCurrentUnsupported) {
-        setFailure(TOO_OLD);
-      } else {
-        setDeclared({ ...read, settings });
-        setPicked(undefined);
-        changed();
-      }
+      // The core changes the bot's engine and the hub's record of it.
+      await core.setEngine(name, harness);
+      setDeclared(
+        declared && {
+          ...declared,
+          settings: {
+            ...declared.settings,
+            definition: { ...declared.settings.definition, harness },
+          },
+        },
+      );
+      setPicked(undefined);
+      changed();
     } catch (error) {
       setFailure(`Couldn’t change the engine: ${message(error)}`);
     } finally {
@@ -82,9 +88,26 @@ export function EngineSetting({
   };
 
   const current = declared?.settings.definition.harness;
-  const engines = [...new Set([current, loginEngine])].filter(
-    (engine): engine is string => Boolean(engine),
-  );
+  const nameOf = (id: string) =>
+    catalog.find((engine) => engine.id === id)?.name ?? id;
+  // Every engine of the catalog, and the bot's own where the catalog
+  // lacks it.
+  const engines: Engine[] =
+    current && !catalog.some((engine) => engine.id === current)
+      ? [
+          {
+            id: current,
+            name: current,
+            command: "",
+            installed: false,
+            signIn: { kind: SignInKind.$zero, command: "" },
+            hosts: null,
+          },
+          ...catalog,
+        ]
+      : catalog;
+  const target = engines.find((engine) => engine.id === picked);
+  const signIn = target?.signIn;
   const writable =
     declared?.owner === OWN && declared.origin !== Origin.OriginFile;
   const choosable = writable && engines.length > 1;
@@ -112,11 +135,20 @@ export function EngineSetting({
                 }}
                 className="h-8 rounded-md border bg-background px-2 text-sm"
               >
-                {engines.map((engine) => (
-                  <option key={engine} value={engine}>
-                    {nameOf(engine)}
-                  </option>
-                ))}
+                {engines.map((engine) => {
+                  const missing = lack(engine, loginEngine === engine.id);
+                  return (
+                    <option
+                      key={engine.id}
+                      value={engine.id}
+                      disabled={!engine.installed && engine.id !== current}
+                    >
+                      {missing && engine.id !== current
+                        ? `${engine.name} (${missing})`
+                        : engine.name}
+                    </option>
+                  );
+                })}
               </select>
             </div>
           ) : (
@@ -148,6 +180,17 @@ export function EngineSetting({
               ? "Changing the engine restarts the bot and stops this task."
               : "Changing the engine restarts the bot."}
           </p>
+          {signIn?.kind === SignInKind.SignInPlace &&
+            loginEngine !== picked && (
+              <p className="text-xs text-muted-foreground">
+                Sign in to {target?.name} first, from a bot’s screen.
+              </p>
+            )}
+          {signIn?.kind === SignInKind.SignInCommand && (
+            <p className="text-xs text-muted-foreground">
+              Sign in first with <code>{signIn.command}</code> on this PC.
+            </p>
+          )}
         </AskDialog>
       )}
     </>

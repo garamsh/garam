@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -15,6 +16,7 @@ import { App } from "./App";
 import { type HubCore, Kind, type NewBot, type Participant } from "./hub";
 import { type Bot, type Core, Fault, ListingState, LoginState } from "./place";
 import { stubCore } from "./stubCore";
+import { catalog } from "./stubSettings";
 
 stubLocalStorage();
 
@@ -148,7 +150,7 @@ test("makes the assistant with its look and opens its chat", async () => {
     name: "Loa",
     role: "Plans my week",
     soul: "Plans my week\n\nAnswer in Korean.",
-    harness: "",
+    harness: "claude-code",
     internet: null,
     size: "",
     sessionFiles: false,
@@ -197,6 +199,63 @@ test("sends the sites and the file choice of More settings", async () => {
     internet: ["api.anthropic.com", "github.com", "example.com"],
     sessionFiles: true,
   });
+});
+
+test("offers the engines this PC holds and sends the one picked", async () => {
+  const { core, createBot } = pc();
+  render(<App core={core} />);
+  await heading("Make your personal assistant");
+
+  click("More settings");
+  const select = screen.getByLabelText<HTMLSelectElement>("Engine");
+  expect(
+    Array.from(select.options).map((option) => option.textContent),
+  ).toEqual(["Claude Code", "Codex"]);
+  fireEvent.change(select, { target: { value: "codex" } });
+  fill("Name", "Loa");
+  fill("What is it for?", "Plans my week");
+  click("Create assistant");
+
+  await screen.findByLabelText("Message to Loa");
+  expect(createBot.mock.calls[0]![0]).toMatchObject({ harness: "codex" });
+});
+
+const held = (...ids: string[]) =>
+  catalog.map((each) => ({ ...each, installed: ids.includes(each.id) }));
+
+test("makes the bot on the one engine this PC holds, with no Claude sign-in", async () => {
+  const { core, createBot } = pc({ engines: async () => held("codex") });
+  render(<App core={core} />);
+  await heading("Make your personal assistant");
+
+  await waitFor(() => expect(screen.queryByText("Claude login")).toBeNull());
+  fill("Name", "Loa");
+  fill("What is it for?", "Plans my week");
+  click("Create assistant");
+
+  await screen.findByLabelText("Message to Loa");
+  expect(createBot.mock.calls[0]![0]).toMatchObject({ harness: "codex" });
+});
+
+test("shows and sends the first engine this PC holds where Claude Code is not one", async () => {
+  const { core, createBot } = pc({
+    engines: async () => held("codex", "opencode"),
+  });
+  render(<App core={core} />);
+  await heading("Make your personal assistant");
+
+  click("More settings");
+  const select = await screen.findByLabelText<HTMLSelectElement>("Engine");
+  expect(
+    Array.from(select.options).map((option) => option.textContent),
+  ).toEqual(["Codex", "opencode"]);
+  expect(select.value).toBe("codex");
+  fill("Name", "Loa");
+  fill("What is it for?", "Plans my week");
+  click("Create assistant");
+
+  await screen.findByLabelText("Message to Loa");
+  expect(createBot.mock.calls[0]![0]).toMatchObject({ harness: "codex" });
 });
 
 test("keeps the card and says why a bot was not created", async () => {

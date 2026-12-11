@@ -14,6 +14,7 @@ import { Inbox } from "./Inbox";
 import { message } from "./message";
 import { type Participant, Kind } from "./hub";
 import { LooksContext } from "./HubAvatar";
+import type { Overview } from "./organization";
 import { NewBotCard } from "./NewBotCard";
 import type { Bot, Core, Listing, OpenedChat } from "./place";
 import { NotAdmitted, ServiceDown, Unsupported } from "./PlaceState";
@@ -55,7 +56,7 @@ export function App({ core }: { core: Core }) {
   // The hub's participants as last read: null where they could not be,
   // absent until the core answers.
   const [hub, setHub] = useState<Participant[] | null>();
-  const [section, setSection] = useState<SettingsSection>("groups");
+  const [section, setSection] = useState<SettingsSection>("here");
   const [open, setOpen] = useState<string>();
   // The item a clicked notification opened, a new object each click.
   const [openedItem, setOpenedItem] = useState<{ item: string }>();
@@ -102,12 +103,26 @@ export function App({ core }: { core: Core }) {
   );
   const stars = useStoredStars(user && `${user}:stars`);
   const waiting = useWaitingCount(core);
-  const orgs = (signedIn && person?.orgs) || [];
-  // The first organization until the user chooses; "" chooses none.
-  const org =
-    prefs.org === ""
-      ? undefined
-      : (orgs.find((one) => one.id === prefs.org) ?? orgs[0]);
+  // The organizations this PC joined and the one it works in, as the
+  // core keeps them; absent until the core answers.
+  const [overview, setOverview] = useState<Overview>();
+  const readOrganizations = useCallback(
+    () =>
+      core.organizations().then(
+        (answer) => setOverview(answer),
+        () => setOverview(undefined),
+      ),
+    [core],
+  );
+  useEffect(() => {
+    void readOrganizations();
+  }, [readOrganizations, signedIn]);
+  const orgs = overview?.joined ?? [];
+  const org = orgs.find((one) => one.id === overview?.current);
+  const chooseOrg = (id: string) => {
+    if (id === "" && view === "store") go("bots");
+    core.chooseOrganization(id).then(readOrganizations, readOrganizations);
+  };
   // With no organization there is no Store to be on.
   const shown = view === "store" && !org ? "bots" : view;
 
@@ -274,13 +289,14 @@ export function App({ core }: { core: Core }) {
       }),
     [onOpenItem],
   );
-  // This PC only has no Store, so an opened item goes back to the first
-  // organization. A click from before it is known whose sidebar this is
-  // waits for that, or the stored choice would undo it.
+  // This PC only has no Store, so an opened item goes to the first
+  // organization joined.
   useEffect(() => {
-    if (openedItem && user !== undefined)
-      setPrefs((old) => (old.org === "" ? { ...old, org: undefined } : old));
-  }, [openedItem, user, setPrefs]);
+    if (openedItem && overview && !overview.current && overview.joined?.[0])
+      void core
+        .chooseOrganization(overview.joined[0].id)
+        .then(readOrganizations, readOrganizations);
+  }, [openedItem, overview, core, readOrganizations]);
 
   // Leaving for another screen forgets what a click had opened.
   const go = (to: View) => {
@@ -297,12 +313,6 @@ export function App({ core }: { core: Core }) {
     retry();
     go("chat");
     setOpenedChat({ participant: bot.id, message: "" });
-  };
-  // Choosing This PC only leaves the Store for good: choosing an
-  // organization again does not go back to it.
-  const changeSidebar = (to: Partial<SidebarPrefs>) => {
-    if (to.org === "" && view === "store") go("bots");
-    changePrefs(to);
   };
   const showSection = (to: SettingsSection) => {
     go("settings");
@@ -346,7 +356,7 @@ export function App({ core }: { core: Core }) {
           sidebar={
             <Sidebar
               prefs={prefs}
-              change={changeSidebar}
+              change={changePrefs}
               orgs={orgs}
               org={org}
               current={
@@ -356,7 +366,9 @@ export function App({ core }: { core: Core }) {
               }
               go={go}
               openStar={openStar}
-              orgSettings={() => showSection("groups")}
+              chooseOrg={chooseOrg}
+              orgSettings={() => showSection("here")}
+              joinOrg={() => showSection("join")}
               settings={() => go("settings")}
               waiting={waiting}
               account={
@@ -417,6 +429,8 @@ export function App({ core }: { core: Core }) {
               section={section}
               show={showSection}
               org={org}
+              overview={overview}
+              changed={readOrganizations}
             />
           ) : shown === undefined && state.read ? (
             <Loading />

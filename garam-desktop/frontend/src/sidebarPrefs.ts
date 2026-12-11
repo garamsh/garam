@@ -18,9 +18,6 @@ export interface SidebarPrefs {
   collapsed: boolean;
   closed: boolean;
   starredOpen: boolean;
-  // The chosen organization's id, "" for this PC only. Absent until
-  // the user chooses one.
-  org?: string;
 }
 
 export const clampWidth = (width: number) =>
@@ -44,7 +41,6 @@ export function parsePrefs(stored: unknown): SidebarPrefs {
     collapsed: held.collapsed === true,
     closed: held.closed === true,
     starredOpen: held.starredOpen !== false,
-    org: typeof held.org === "string" ? held.org : undefined,
   };
 }
 

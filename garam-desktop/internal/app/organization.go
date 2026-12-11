@@ -54,6 +54,13 @@ func (s *OrganizationService) Leave(ctx context.Context, id string) error {
 	return s.organizations.Leave(ctx, id)
 }
 
+// Role answers the role the signed-in account holds in the
+// organization: owner, admin or member, empty while the organization
+// does not list it.
+func (s *OrganizationService) Role(ctx context.Context, id string) (string, error) {
+	return s.organizations.Role(ctx, id)
+}
+
 // AccountOrganizations is the signed-in account's organizations as
 // joining reads them. A nil client is an account never signed in.
 type AccountOrganizations struct {
@@ -81,4 +88,12 @@ func (a AccountOrganizations) Organizations(ctx context.Context) ([]organization
 		all = append(all, organization.Organization{ID: o.ID, Name: o.Name})
 	}
 	return all, nil
+}
+
+// Role implements organization.Account.
+func (a AccountOrganizations) Role(ctx context.Context, id string) (string, error) {
+	if a.Client == nil {
+		return "", organization.ErrSignedOut
+	}
+	return a.Client.Role(ctx, id)
 }

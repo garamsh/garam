@@ -1,0 +1,36 @@
+import { OrganizationService } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import type * as organization from "../bindings/github.com/garamsh/garam/garam-desktop/internal/organization";
+
+// The types of what the organizations take and answer are generated
+// from the core's Go types (make -C garam-desktop gen); these are the
+// page's names for them.
+export type Overview = organization.Overview;
+export type Joined = organization.Joined;
+export type Joinable = organization.Organization;
+
+// What the page asks of the core about the organizations this PC
+// joined.
+export const organizationCore = {
+  organizations: async () => await OrganizationService.Overview(),
+  joinOrganization: async (id: string) => await OrganizationService.Join(id),
+  // An empty id is this PC only.
+  chooseOrganization: async (id: string) => {
+    await OrganizationService.Choose(id);
+  },
+  leaveOrganization: async (id: string) => {
+    await OrganizationService.Leave(id);
+  },
+  // An empty bot returns to the default representative.
+  setRepresentative: async (id: string, bot: string) =>
+    await OrganizationService.SetRepresentative(id, bot),
+  setPublished: async (id: string, bots: string[]) =>
+    await OrganizationService.SetPublished(id, bots),
+  // The signed-in account's role there; empty while the organization
+  // does not list it.
+  organizationRole: async (id: string) => await OrganizationService.Role(id),
+};
+
+// Whether a role administers the organization. An unlisted role is not
+// one.
+export const administers = (role: string | undefined) =>
+  role === "owner" || role === "admin";

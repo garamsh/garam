@@ -25,6 +25,7 @@ import {
 } from "./hub";
 import { Inbox } from "./Inbox";
 import { stubHub } from "./stubHub";
+import { stubOrganization } from "./stubOrganization";
 
 afterEach(cleanup);
 
@@ -58,6 +59,7 @@ const hubWith = (kept: Connector[], over: Partial<ConnectorsCore> = {}) => {
   const added: NewConnector[] = [];
   const core: ConnectorsCore = {
     ...stubHub,
+    ...stubOrganization,
     openLink: () => {},
     copy: async () => {},
     participants: async () => [

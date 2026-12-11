@@ -12,6 +12,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { type HubCore, ItemState, Kind, type Participant } from "./hub";
 import { Products } from "./Products";
 import { productHub, stubHub } from "./stubHub";
+import { stubOrganization } from "./stubOrganization";
 
 afterEach(() => {
   cleanup();
@@ -80,6 +81,7 @@ test("shows lists the core answers as null as empty", async () => {
     <Products
       core={{
         ...stubHub,
+        ...stubOrganization,
         participants: async () => PEOPLE,
         products: async () => [{ id: "p1", name: "Website", manager: "ada" }],
         product: async () => ({

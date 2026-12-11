@@ -16,6 +16,9 @@ type Account interface {
 	SignedIn(ctx context.Context) bool
 	// Organizations answers the signed-in account's organizations.
 	Organizations(ctx context.Context) ([]Organization, error)
+	// Role answers the role the account holds in id, empty while the
+	// organization does not list it.
+	Role(ctx context.Context, id string) (string, error)
 }
 
 // Participants is who can be shown to an organization.
@@ -41,6 +44,9 @@ type Service interface {
 	SetPublished(ctx context.Context, id string, bots []string) (Joined, error)
 	// Leave forgets id. This PC's bots and documents stay.
 	Leave(ctx context.Context, id string) error
+	// Role answers the role the signed-in account holds in id: owner,
+	// admin or member, empty while the organization does not list it.
+	Role(ctx context.Context, id string) (string, error)
 }
 
 type service struct {
@@ -54,6 +60,13 @@ type service struct {
 // by now.
 func NewService(repository Repository, participants Participants, account Account, now func() time.Time) Service {
 	return &service{repository: repository, participants: participants, account: account, now: now}
+}
+
+func (s *service) Role(ctx context.Context, id string) (string, error) {
+	if !s.account.SignedIn(ctx) {
+		return "", ErrSignedOut
+	}
+	return s.account.Role(ctx, id)
 }
 
 func (s *service) Overview(ctx context.Context) (Overview, error) {

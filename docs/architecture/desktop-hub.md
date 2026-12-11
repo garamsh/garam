@@ -565,6 +565,12 @@ Where the ADR is silent the hub decides (#2438):
   representative, the published bots and leaving. It reads the account
   through `AccountOrganizations`, over `internal/account/`, which the
   domain package does not import.
+- `Role` answers the signed-in account's role in an organization. The
+  platform's organization response carries none, so the account client
+  reads the person's GRN from `/me` and finds it in the organization's
+  members; an organization that does not list the person answers an
+  empty role, which the app takes for a member's, and nothing is
+  defaulted.
 - garam does not yet know a joined PC's representative, so the
   organization cannot mail it (#2501); the folders a PC shares with an
   organization wait for document folders (#2503).

@@ -10,6 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { Groups } from "./Groups";
 import { Kind, type NewGroup } from "./hub";
 import { stubHub } from "./stubHub";
+import { stubOrganization } from "./stubOrganization";
 
 afterEach(cleanup);
 
@@ -31,6 +32,7 @@ test("lists each group's name, lead and members by name alone", async () => {
     <Groups
       core={{
         ...stubHub,
+        ...stubOrganization,
         participants: async () => PEOPLE,
         groups: async () => [
           { id: "crew", name: "Crew", lead: "ada", members: ["ada", "owner"] },

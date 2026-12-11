@@ -7,9 +7,11 @@ import {
 } from "@garam/design/ui/dropdown-menu";
 import { CheckIcon, ChevronDownIcon, MonitorIcon } from "lucide-react";
 
-import type { Person } from "./account";
-
-export type Org = NonNullable<Person["orgs"]>[number];
+// An organization as the sidebar names it.
+export interface Org {
+  id: string;
+  name: string;
+}
 
 export const THIS_PC_ONLY = "This PC only";
 
@@ -33,6 +35,7 @@ export function OrgSwitcher({
   compact,
   choose,
   settings,
+  join,
 }: {
   orgs: Org[];
   current?: Org;
@@ -40,6 +43,7 @@ export function OrgSwitcher({
   compact: boolean;
   choose: (id: string) => void;
   settings: () => void;
+  join: () => void;
 }) {
   const name = current?.name ?? THIS_PC_ONLY;
   return (
@@ -73,14 +77,15 @@ export function OrgSwitcher({
             )}
           </DropdownMenuItem>
         ))}
+        <DropdownMenuSeparator />
         {current && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={settings}>
-              Organization settings
-            </DropdownMenuItem>
-          </>
+          <DropdownMenuItem onSelect={settings}>
+            Organization settings
+          </DropdownMenuItem>
         )}
+        <DropdownMenuItem onSelect={join}>
+          Join or create an organization
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

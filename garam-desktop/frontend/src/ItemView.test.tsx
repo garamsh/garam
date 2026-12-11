@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { type HubCore, type Item, ItemState, type Move, Woken } from "./hub";
 import { ItemView } from "./ItemView";
 import { stubHub } from "./stubHub";
+import { stubOrganization } from "./stubOrganization";
 
 afterEach(cleanup);
 
@@ -33,6 +34,7 @@ const move = (over: Partial<Move>): Move => ({
 
 const hubOf = (shown: Item, moves: Move[], over: Partial<HubCore> = {}) => ({
   ...stubHub,
+  ...stubOrganization,
   product: async () => ({
     product: { id: "p1", name: "Website", manager: "owner" },
     processes: [

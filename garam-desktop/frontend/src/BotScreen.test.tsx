@@ -14,6 +14,7 @@ import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
 import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
+import { stubOrganization } from "./stubOrganization";
 import {
   AdmitOutcome,
   type Bot,
@@ -76,6 +77,7 @@ function fake(first: Bot, { tooOld = false } = {}) {
     ...stubLogin,
     ...stubSettings,
     ...stubHub,
+    ...stubOrganization,
     listBots: vi.fn(async () => ({
       state: ListingState.ListingRead,
       bots: [bot],

@@ -15,3 +15,9 @@ func TestAccountOrganizations_WithNoClientIsNeverSignedIn(t *testing.T) {
 	_, err := a.Organizations(t.Context())
 	assert.ErrorIs(t, err, organization.ErrSignedOut)
 }
+
+func TestAccountOrganizations_WithNoClientHasNoRole(t *testing.T) {
+	_, err := AccountOrganizations{}.Role(t.Context(), "acme")
+
+	assert.ErrorIs(t, err, organization.ErrSignedOut)
+}

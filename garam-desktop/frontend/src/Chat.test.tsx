@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -264,7 +265,8 @@ test("opens the chat a click names at its message, and at the end once another a
   expect(
     screen.getByText("Thanks").closest("li")?.getAttribute("aria-current"),
   ).toBeNull();
-  expect(scrolled.at(-1)).toBe(marked);
+  // The scroll is an effect, which may run after the text shows.
+  await waitFor(() => expect(scrolled.at(-1)).toBe(marked));
 
   said = [
     ...said,

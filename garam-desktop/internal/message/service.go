@@ -32,7 +32,17 @@ type Service interface {
 	// lead for a group, if the hub allows it as a wake. It holds one
 	// that needs the owner's grant and keeps one it refuses as refused.
 	// Asked again under an ID it keeps, it answers what that came to.
+	// An actor waking themself, or a group they lead, wakes nobody.
 	Wake(ctx context.Context, w Wake) (Woken, error)
+	// InHand answers nil where who acts from task as Send requires of a
+	// sender: the owner from none, a bot from the task it has in hand.
+	// Else it answers ErrNoTask.
+	InHand(ctx context.Context, who, task string) error
+	// Outcome answers what the wake it kept under id has come to since,
+	// a held one approved or refused included.
+	Outcome(ctx context.Context, id string) (Woken, error)
+	// RefuseHandOffs refuses every held wake about one of items.
+	RefuseHandOffs(ctx context.Context, items []string) error
 	// Conversation answers the chat between the two participants.
 	Conversation(ctx context.Context, a, b string) ([]Entry, error)
 	// Conversations answers every chat the participant takes part in,
@@ -172,15 +182,34 @@ func (s *service) place(ctx context.Context, m *Message, sender participant.Part
 	if sender.ID == participant.OwnerID {
 		return nil
 	}
-	running, ok, err := s.repository.Running(ctx, sender.ID)
+	running, err := s.inHand(ctx, sender.ID, task, "send")
 	if err != nil {
 		return err
 	}
-	if !ok || task == "" || running.Message.ID != task {
-		return errorx.Wrap(ErrNoTask, fmt.Sprintf("send from %q's task %q", sender.ID, task))
-	}
 	m.Chain, m.Depth = running.Message.Chain, running.Message.Depth+1
 	return nil
+}
+
+// InHand implements Service.
+func (s *service) InHand(ctx context.Context, who, task string) error {
+	if who == participant.OwnerID {
+		return nil
+	}
+	_, err := s.inHand(ctx, who, task, "act")
+	return err
+}
+
+// inHand answers bot's task in hand where task names it, and else
+// ErrNoTask for what it does from task.
+func (s *service) inHand(ctx context.Context, bot, task, does string) (Task, error) {
+	running, ok, err := s.repository.Running(ctx, bot)
+	if err != nil {
+		return Task{}, err
+	}
+	if !ok || task == "" || running.Message.ID != task {
+		return Task{}, errorx.Wrap(ErrNoTask, fmt.Sprintf("%s from %q's task %q", does, bot, task))
+	}
+	return running, nil
 }
 
 // about is what permission is told of m: the message it replies to and

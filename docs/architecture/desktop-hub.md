@@ -7,9 +7,11 @@ check every message passes.
 [ADR 0219](./adr/0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)
 decides it for the first release (#2343) and holds the tables of
 packages, rules and records; its decision numbers are cited below.
-**Built are the database, the participants, creating a bot and the
-chat to it**, with their screens (#2361); the rest below is decided and
-not built.
+**Built is what §What is built lists**: the database, the participants
+and groups, chat, mail and permission, automations, documents,
+connectors, the bots' tools and products, with their screens. The
+sections after it hold the decisions they follow, and §Open questions
+what is not decided.
 The app around them is [desktop-app.md](./desktop-app.md).
 
 ## Shape
@@ -23,6 +25,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
 
 ## What is built
 
+- `internal/app/hub.go` wires the hub: `app.NewHub` builds the services
+  over the database and the daemon, and `cmd/garam-desktop/` runs that
+  one graph. `garam-desktop/tests/scenario/` drives it through the
+  whole first release (#2343), over garam-bot's reference daemon, with
+  only the daemon, the keyring and the notifications standing in.
 - `internal/store/` opens `$XDG_DATA_HOME/garam/desktop/hub.db`
   (`~/.local/share` where that is unset or relative), the file 0600 in
   a 0700 directory, and applies the migrations beyond its
@@ -226,11 +233,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   the largest document fits in one answer. A bot acts on items as the
   page does, through the same `product.Service`, as the Bot the call
   came from and from the task the daemon names, never an argument, so
-  the same who-acts rules refuse it with the reason it reads:
+  the same who-acts rules refuse it with the reason it reads. As with a
+  send, it creates, hands on and finishes only from the task it has in
+  hand, and from any other the call is refused with nothing kept and
+  nobody woken:
   `list_items` lists by default the open items in the processes it
   owns or leads, `hand_on_item` answers where the item or each of its
-  sub-items went and whether each next owner was woken, notified, held
-  or denied, and `read_item` carries the content once, as
+  sub-items went and whether each next owner was woken, notified, held,
+  denied or not woken, and `read_item` carries the content once, as
   `read_document` does. No bot creates, changes or removes a product or
   a process. Its `daemon/` serves them
   over interface 12 release 0.6.0 while the app runs: it puts their
@@ -269,24 +279,36 @@ The app around them is [desktop-app.md](./desktop-app.md).
   (from which process, to which, by whom, when, and what came of the
   wake). Names are at most 200 characters, and an item's title and
   content follow a document's limits, so a bot reads the largest item
-  in one tool answer. Each hand-on, creation and join is kept with its
-  move, and the next owner is then woken through a `Waker`; a wake held,
-  denied or failing leaves the item moved, and a move no answer was
-  kept for is asked again once at the next start under the same
-  identifier. `internal/app/` binds the products, processes and items
-  to the page, as the owner, and the rules are under Products below.
+  in one tool answer. A bot's hand-on, creation or finish is first
+  checked through the `Waker` to come from the task it has in hand, and
+  each kept is kept with its move; the next owner is then woken through
+  the `Waker`. A wake held, denied or failing leaves the item moved. A
+  move no answer was kept for is asked again under the same identifier
+  at start and every minute while the app runs, the app waiting for a
+  pass to stop before it closes the database; one that fails each time
+  is asked each time, and the app's log says why. A move whose wake was
+  held reads what the owner's approval or refusal made of it, which the
+  `Waker` answers and which is kept once read. Removing a product
+  refuses, through the `Waker`, the wakes still held about its items
+  before it removes them. `internal/app/` binds the products, processes
+  and items to the page, as the owner, and the rules are under Products
+  below.
 - The app's `Waker` is `internal/message/`'s `Wake`, which keeps a
   move's wake as the actor's chat to the owner of the process reached,
   a group's lead for a group, naming the group and the item, under the
   move's identifier. `Check` decides it as a `wake` with the hand-off
   as its context, in the actor's chain: the owner's starts one, and a
   bot's is that of the task it names, one deeper, which may have ended
-  by the time the next start asks again. Allowed, it gives a bot a
+  by the time it is asked again. Allowed, it gives a bot a
   task whose input is the move's text, or notifies a person and shows
   in their chat; needing a grant, it is held, and approving it for good
   grants `wake`; denied, it is kept refused. Asked again under the same
-  identifier it answers what it came to and wakes nobody twice. The
-  owner handing an item to themself is told nothing.
+  identifier it answers what it came to and wakes nobody twice. An
+  actor, the owner or a bot, whose move reaches themself or a group
+  they lead wakes nobody, and nothing is held. The `Waker` also answers
+  whether a bot acts from the task it has in hand, as `Send` checks it,
+  what a held wake came to once the owner answered it, and refuses the
+  held wakes about items a removal takes.
 - A person is notified once for each hand-off to them, recorded as
   told before it is sent as a reply is, as "the actor handed you" and
   the item's title; a click raises the window and has the page open the
@@ -387,10 +409,12 @@ Where the ADR is silent the hub decides (#2438):
   again; a waiting one is changed but neither handed on nor finished.
 - **Creating** an item wakes its process's owner with no hand-off, so a
   bot creating an item in another's process is held unless a lead rule
-  or a grant covers it.
+  or a grant covers it. Creating one in a process of one's own, or of a
+  group one leads, wakes nobody, for a bot as for the owner (#2451).
 - **Removing** a process needs it to hold no item and to be no
   process's next; removing a product removes its processes, items and
-  moves.
+  moves, and refuses the hand-offs about its items still held for the
+  owner, so no approval wakes a bot for an item gone.
 
 ## Connectors, automations and documents
 

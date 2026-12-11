@@ -19,11 +19,7 @@ func (s *service) Wake(ctx context.Context, w Wake) (Woken, error) {
 
 	kept, err := s.repository.Message(ctx, w.ID)
 	if err == nil {
-		recipient, err := s.participants.Resolve(ctx, kept.Recipient)
-		if err != nil {
-			return "", errorx.Wrap(err, fmt.Sprintf("find the recipient %q", kept.Recipient))
-		}
-		return came(kept, recipient), nil
+		return s.outcome(ctx, kept)
 	}
 	if !errors.Is(err, ErrUnknown) {
 		return "", err
@@ -43,7 +39,7 @@ func (s *service) Wake(ctx context.Context, w Wake) (Woken, error) {
 	if err != nil {
 		return "", errorx.Wrap(err, fmt.Sprintf("find the next owner %q", w.To))
 	}
-	if recipient.ID == actor.ID && recipient.Kind == participant.KindPerson {
+	if recipient.ID == actor.ID {
 		return WokenNobody, nil
 	}
 
@@ -99,6 +95,32 @@ func (s *service) chain(ctx context.Context, m *Message, actor participant.Parti
 	}
 	m.Chain, m.Depth = given.Chain, given.Depth+1
 	return nil
+}
+
+// Outcome implements Service.
+func (s *service) Outcome(ctx context.Context, id string) (Woken, error) {
+	kept, err := s.repository.Message(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	return s.outcome(ctx, kept)
+}
+
+// RefuseHandOffs implements Service.
+func (s *service) RefuseHandOffs(ctx context.Context, items []string) error {
+	s.deciding.Lock()
+	defer s.deciding.Unlock()
+
+	return s.repository.RefuseHandOffs(ctx, items)
+}
+
+// outcome is what the kept wake m has come to.
+func (s *service) outcome(ctx context.Context, m Message) (Woken, error) {
+	recipient, err := s.participants.Resolve(ctx, m.Recipient)
+	if err != nil {
+		return "", errorx.Wrap(err, fmt.Sprintf("find the recipient %q", m.Recipient))
+	}
+	return came(m, recipient), nil
 }
 
 // came is what the kept wake m to recipient came to.

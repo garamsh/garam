@@ -56,8 +56,30 @@ func (s *service) owns(ctx context.Context, owner, process string) (bool, error)
 	return lead.ID == owner, nil
 }
 
+// Item implements Service. A move whose wake was held reads what the
+// owner's answer made of it, which is kept once it is read.
 func (s *service) Item(ctx context.Context, id string) (Item, []Move, error) {
-	return s.repository.Item(ctx, id)
+	i, moves, err := s.repository.Item(ctx, id)
+	if err != nil {
+		return Item{}, nil, err
+	}
+	for n, m := range moves {
+		if m.Woken != WokenHeld {
+			continue
+		}
+		now, err := s.waker.Outcome(ctx, m.ID)
+		if err != nil {
+			return Item{}, nil, errorx.Wrap(err, fmt.Sprintf("read what the held wake of the move %q came to", m.ID))
+		}
+		if now == WokenHeld {
+			continue
+		}
+		if err := s.repository.Decided(ctx, m.ID, now); err != nil {
+			return Item{}, nil, err
+		}
+		moves[n].Woken = now
+	}
+	return i, moves, nil
 }
 
 func (s *service) CreateItem(ctx context.Context, actor, task string, d ItemDraft) (Item, error) {
@@ -77,6 +99,9 @@ func (s *service) CreateItem(ctx context.Context, actor, task string, d ItemDraf
 		return Item{}, err
 	}
 	if err := s.allow(ctx, actor, p.Manager, at.Owner); err != nil {
+		return Item{}, err
+	}
+	if err := s.waker.Acts(ctx, actor, task); err != nil {
 		return Item{}, err
 	}
 	now := s.now().UTC()

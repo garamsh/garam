@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -121,6 +122,22 @@ func (r *Repository) Release(ctx context.Context, id, bot string) (bool, error) 
 // Refuse implements message.Repository.
 func (r *Repository) Refuse(ctx context.Context, id string) (bool, error) {
 	return r.changed(ctx, "UPDATE messages SET state = 'refused' WHERE id = ? AND state = 'held'", id)
+}
+
+// RefuseHandOffs implements message.Repository.
+func (r *Repository) RefuseHandOffs(ctx context.Context, items []string) error {
+	if len(items) == 0 {
+		return nil
+	}
+	about := make([]any, 0, len(items))
+	for _, item := range items {
+		about = append(about, item)
+	}
+	if _, err := r.db.ExecContext(ctx, "UPDATE messages SET state = 'refused' WHERE state = 'held' AND item IN (?"+
+		strings.Repeat(", ?", len(items)-1)+")", about...); err != nil {
+		return errorx.Wrap(err, "refuse the held hand-offs")
+	}
+	return nil
 }
 
 // Running implements message.Repository.

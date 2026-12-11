@@ -144,17 +144,20 @@ export enum Woken {
     WokenNotified = "notified",
 
     /**
-     * WokenHeld is a wake the permission check holds for the owner.
+     * WokenHeld is a wake the permission check holds for the owner, who
+     * has not yet approved or refused it.
      */
     WokenHeld = "held",
 
     /**
-     * WokenDenied is a wake the permission check denies.
+     * WokenDenied is a wake the permission check denies, or one held
+     * that the owner refused.
      */
     WokenDenied = "denied",
 
     /**
-     * WokenNobody is a move that woke nobody.
+     * WokenNobody is a move that woke nobody: a split's own, or one
+     * whose actor is the next owner or leads the group that is.
      */
     WokenNobody = "not-woken",
 };

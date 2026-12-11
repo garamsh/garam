@@ -58,6 +58,17 @@ func (w *wakes) Wake(_ context.Context, wake product.Wake) (product.Woken, error
 	return product.WokenNobody, nil
 }
 
+// Acts lets every actor move an item from any task.
+func (*wakes) Acts(context.Context, string, string) error { return nil }
+
+// Outcome is never asked: no wake is held.
+func (*wakes) Outcome(_ context.Context, id string) (product.Woken, error) {
+	return "", fmt.Errorf("no wake %q is held", id)
+}
+
+// Withdraw holds nothing to refuse.
+func (*wakes) Withdraw(context.Context, []string) error { return nil }
+
 func (w *wakes) last() product.Wake {
 	w.mu.Lock()
 	defer w.mu.Unlock()

@@ -38,6 +38,9 @@ func (s *service) HandOn(ctx context.Context, actor, task, id string, next []str
 			return Item{}, fmt.Errorf("%w: %q is not next after %q", ErrNotNext, n, from.Name)
 		}
 	}
+	if err := s.waker.Acts(ctx, actor, task); err != nil {
+		return Item{}, err
+	}
 	now := s.now().UTC()
 	var made []Record
 	err = s.repository.Advance(ctx, id, func(f Family) (Change, error) {
@@ -110,6 +113,9 @@ func (s *service) Finish(ctx context.Context, actor, task, id string) (Item, err
 	if err := s.allow(ctx, actor, p.Manager, at.Owner); err != nil {
 		return Item{}, err
 	}
+	if err := s.waker.Acts(ctx, actor, task); err != nil {
+		return Item{}, err
+	}
 	now := s.now().UTC()
 	var made []Record
 	err = s.repository.Advance(ctx, id, func(f Family) (Change, error) {
@@ -165,7 +171,7 @@ func (s *service) Resume(ctx context.Context) error {
 }
 
 // wake asks the wakes of the moves just kept. An unanswered one leaves
-// the item where it moved, and Resume asks it again at the next start.
+// the item where it moved, and Resume asks it again.
 func (s *service) wake(ctx context.Context, made []Record) {
 	for _, r := range made {
 		if r.Move.Woken != "" {

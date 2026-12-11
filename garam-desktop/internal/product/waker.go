@@ -11,11 +11,14 @@ const (
 	WokenTask Woken = "woken"
 	// WokenNotified is a person notified.
 	WokenNotified Woken = "notified"
-	// WokenHeld is a wake the permission check holds for the owner.
+	// WokenHeld is a wake the permission check holds for the owner, who
+	// has not yet approved or refused it.
 	WokenHeld Woken = "held"
-	// WokenDenied is a wake the permission check denies.
+	// WokenDenied is a wake the permission check denies, or one held
+	// that the owner refused.
 	WokenDenied Woken = "denied"
-	// WokenNobody is a move that woke nobody.
+	// WokenNobody is a move that woke nobody: a split's own, or one
+	// whose actor is the next owner or leads the group that is.
 	WokenNobody Woken = "not-woken"
 )
 
@@ -41,5 +44,14 @@ type Wake struct {
 // Waker wakes the owner a move reached: a bot as a task, a person by a
 // notification, a group through its lead.
 type Waker interface {
+	// Acts answers nil where actor may move an item from task: the
+	// owner from none, a bot from the task it has in hand. Else it
+	// answers why not, and the move is not made.
+	Acts(ctx context.Context, actor, task string) error
 	Wake(ctx context.Context, w Wake) (Woken, error)
+	// Outcome answers what the wake it answered under id has come to
+	// since: a held one, once the owner approves or refuses it.
+	Outcome(ctx context.Context, id string) (Woken, error)
+	// Withdraw refuses the wakes about items that wait for the owner.
+	Withdraw(ctx context.Context, items []string) error
 }

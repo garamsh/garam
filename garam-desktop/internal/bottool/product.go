@@ -61,8 +61,8 @@ var productTools = [...]Tool{
 	{
 		Name: CreateItem,
 		Description: "Create an item in a process, open there, of the process's product; the process's owner is " +
-			"woken for it. Only that process's owner, its product's manager or the owner may, a group acting " +
-			"through its lead. " + itemLimits,
+			"woken for it, unless that is you or a group you lead. Only that process's owner, its product's " +
+			"manager or the owner may, a group acting through its lead. " + itemLimits,
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
 			`"process":{"type":"string","description":"The process's id, from read_product"},` +
 			`"title":{"type":"string","description":"What the item is called"},` +
@@ -84,8 +84,9 @@ var productTools = [...]Tool{
 		Description: "Hand an open item on to one or more of the processes after its own. One moves it there; " +
 			"several make a sub-item in each, and the item waits until every sub-item is done. The answer says " +
 			"where it went and what came of waking each next process's owner: woken (a bot given a task), " +
-			"notified (a person), held (until the owner approves the wake), denied or not-woken, and none yet " +
-			"where the hub asks again later. The item moves whichever it is. " + whoActs,
+			"notified (a person), held (until the owner approves the wake), denied, or not-woken (you are that " +
+			"owner, or lead the group that is), and none yet where the hub asks again later. The item moves " +
+			"whichever it is; read_item reads a held wake as the owner has since answered it. " + whoActs,
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
 			`"id":{"type":"string","description":"The item's id, from list_items"},` +
 			`"next":{"type":"array","items":{"type":"string"},"minItems":1,"uniqueItems":true,` +

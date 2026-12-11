@@ -3,6 +3,8 @@ package product_test
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -23,18 +25,53 @@ var start = time.Date(2026, time.December, 11, 10, 0, 0, 0, time.UTC)
 
 type noDaemon struct{ participant.Bots }
 
-// waker records each wake it is asked and answers with answer.
+// waker records each wake it is asked and answers with answer, which
+// outcomes keeps as what the wake has come to. It lets an actor act
+// from a task unless refuses names the task, and records the items
+// whose wakes it was told to withdraw.
 type waker struct {
-	asked  []product.Wake
-	answer func(product.Wake) (product.Woken, error)
+	asked     []product.Wake
+	answer    func(product.Wake) (product.Woken, error)
+	refuses   string
+	outcomes  map[string]product.Woken
+	withdrawn []string
+}
+
+var errNoTask = errors.New("not a task the hub gave")
+
+func (w *waker) Acts(_ context.Context, _, task string) error {
+	if task != "" && task == w.refuses {
+		return errNoTask
+	}
+	return nil
 }
 
 func (w *waker) Wake(_ context.Context, wake product.Wake) (product.Woken, error) {
 	w.asked = append(w.asked, wake)
-	if w.answer == nil {
-		return product.WokenTask, nil
+	woken, err := product.WokenTask, error(nil)
+	if w.answer != nil {
+		woken, err = w.answer(wake)
 	}
-	return w.answer(wake)
+	if err == nil {
+		if w.outcomes == nil {
+			w.outcomes = map[string]product.Woken{}
+		}
+		w.outcomes[wake.ID] = woken
+	}
+	return woken, err
+}
+
+func (w *waker) Outcome(_ context.Context, id string) (product.Woken, error) {
+	woken, ok := w.outcomes[id]
+	if !ok {
+		return "", fmt.Errorf("no wake %q", id)
+	}
+	return woken, nil
+}
+
+func (w *waker) Withdraw(_ context.Context, items []string) error {
+	w.withdrawn = append(w.withdrawn, items...)
+	return nil
 }
 
 // hub is products over a hub.db that outlives a run of the app, with

@@ -1,5 +1,6 @@
-import { act, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   ConsoleNav,
@@ -34,20 +35,7 @@ function renderNav(
 }
 
 describe("console navigation", () => {
-  it("links the organization's cowork workspace where cowork is served (ADR-0127)", () => {
-    renderNav("/console/orgs/acme", ORGS, undefined, "https://cowork.example/");
-
-    expect(screen.getByRole("link", { name: "Cowork" })).toHaveAttribute(
-      "href",
-      "https://cowork.example/acme",
-    );
-  });
-
-  it("offers no cowork link where cowork is not served", () => {
-    renderNav("/console/orgs/acme");
-
-    expect(screen.queryByRole("link", { name: "Cowork" })).toBeNull();
-  });
+  beforeEach(() => window.localStorage.clear());
 
   function links(name: string) {
     const role = name === "Organization" ? "list" : "navigation";
@@ -56,28 +44,35 @@ describe("console navigation", () => {
       .map((link) => [link.textContent, link.getAttribute("href")]);
   }
 
-  it("lists Home, Projects, Bots and People & teams, with Organization settings below (ADR-0204)", () => {
+  it("lists Chat, Documents and Bots, with Settings below (ADR-0224)", () => {
+    renderNav("/console/orgs/acme", ORGS, undefined, "https://cowork.example/");
+
+    expect(links("Organization sections")).toEqual([
+      ["Chat", "https://cowork.example/acme/channels"],
+      ["Documents", "https://cowork.example/acme"],
+      ["Bots", "/console/orgs/acme/agents"],
+    ]);
+    expect(links("Organization")).toEqual([
+      ["Settings", "/console/orgs/acme/settings"],
+    ]);
+  });
+
+  it("offers no Chat or Documents where cowork is not served", () => {
     renderNav("/console/orgs/acme");
 
     expect(links("Organization sections")).toEqual([
-      ["Home", "/console/orgs/acme"],
-      ["Projects", "/console/orgs/acme/projects"],
       ["Bots", "/console/orgs/acme/agents"],
-      ["People & teams", "/console/orgs/acme/people"],
-    ]);
-    expect(links("Organization")).toEqual([
-      ["Organization settings", "/console/orgs/acme/settings"],
     ]);
   });
 
   it.each([
-    ["/console/orgs/acme/people", "People & teams", "page"],
-    ["/console/orgs/acme/teams", "People & teams", "location"],
-    ["/console/orgs/acme/teams/eng", "People & teams", "location"],
+    ["/console/orgs/acme/agents", "Bots", "page"],
     ["/console/orgs/acme/agents/a1", "Bots", "location"],
-    ["/console/orgs/acme/settings", "Organization settings", "page"],
-    ["/console/orgs/acme/places", "Organization settings", "location"],
-    ["/console/orgs/acme/audit", "Organization settings", "location"],
+    ["/console/orgs/acme/settings", "Settings", "page"],
+    ["/console/orgs/acme/people", "Settings", "location"],
+    ["/console/orgs/acme/teams/eng", "Settings", "location"],
+    ["/console/orgs/acme/projects", "Settings", "location"],
+    ["/console/orgs/acme/audit", "Settings", "location"],
   ])("on %s marks %s as the %s", (pathname, label, current) => {
     renderNav(pathname);
 
@@ -88,27 +83,26 @@ describe("console navigation", () => {
     expect(marked[0]).toHaveAttribute("aria-current", current);
   });
 
-  it("leads an entry to what the caller may read, drops one with nothing, and says so once", async () => {
+  it("leads Settings to what the caller may read, drops an entry with nothing, and says so once", async () => {
     await act(async () => {
-      renderNav("/console/orgs/acme", ORGS, [
-        "agents",
-        "people",
-        "settings",
-        "audit",
-      ]);
+      renderNav(
+        "/console/orgs/acme",
+        ORGS,
+        ["agents", "settings", "audit"],
+        "https://cowork.example",
+      );
     });
 
-    expect(links("Organization sections")).toEqual([
-      ["Home", "/console/orgs/acme"],
-      ["Projects", "/console/orgs/acme/projects"],
-      ["People & teams", "/console/orgs/acme/teams"],
+    expect(links("Organization sections").map(([label]) => label)).toEqual([
+      "Chat",
+      "Documents",
     ]);
     expect(links("Organization")).toEqual([
-      ["Organization settings", "/console/orgs/acme/places"],
+      ["Settings", "/console/orgs/acme/people"],
     ]);
     expect(
       screen.getByText(
-        "Bots, People, Settings and Audit log hidden: no policy lets you read them.",
+        "Bots, Settings and Audit log hidden: no policy lets you read them.",
       ),
     ).toBeInTheDocument();
   });
@@ -131,10 +125,71 @@ describe("console navigation", () => {
     expect(screen.queryByText(/hidden: no policy/)).not.toBeInTheDocument();
   });
 
+  it("hides an entry through Edit menu, counts it, and brings it back on Reset", async () => {
+    const user = userEvent.setup();
+    renderNav("/console/orgs/acme", ORGS, undefined, "https://cowork.example");
+
+    await user.click(screen.getByRole("button", { name: "Edit menu" }));
+    await user.click(screen.getByRole("button", { name: "Hide Documents" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
+
+    expect(screen.queryByRole("link", { name: "Documents" })).toBeNull();
+    const edit = screen.getByRole("button", { name: "Edit menu · 1 hidden" });
+
+    await user.click(edit);
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
+
+    expect(screen.getByRole("link", { name: "Documents" })).toBeInTheDocument();
+  });
+
+  it("moves an entry with the arrow buttons and keeps the order", async () => {
+    const user = userEvent.setup();
+    const first = renderNav(
+      "/console/orgs/acme",
+      ORGS,
+      undefined,
+      "https://cowork.example",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Edit menu" }));
+    await user.click(screen.getByRole("button", { name: "Move Bots up" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    first.unmount();
+    renderNav("/console/orgs/acme", ORGS, undefined, "https://cowork.example");
+
+    expect(links("Organization sections").map(([label]) => label)).toEqual([
+      "Chat",
+      "Bots",
+      "Documents",
+    ]);
+  });
+
+  it("reorders an entry dropped onto another", async () => {
+    const user = userEvent.setup();
+    renderNav("/console/orgs/acme", ORGS, undefined, "https://cowork.example");
+
+    await user.click(screen.getByRole("button", { name: "Edit menu" }));
+    const rows = within(
+      screen.getByRole("list", { name: "Edit menu" }),
+    ).getAllByRole("listitem");
+    fireEvent.dragStart(rows[2]);
+    fireEvent.drop(rows[0]);
+    await user.click(screen.getByRole("button", { name: "Done" }));
+
+    expect(links("Organization sections").map(([label]) => label)).toEqual([
+      "Bots",
+      "Chat",
+      "Documents",
+    ]);
+  });
+
   it("offers no sections for an organization the caller does not hold", () => {
     renderNav("/console/orgs/globex/teams");
 
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("navigation", { name: "Organization sections" }),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps the sections when the organizations list was not answered", () => {
@@ -148,9 +203,13 @@ describe("console navigation", () => {
     );
   });
 
-  it("renders nothing until an organization is selected", () => {
+  it("offers no menu until an organization is selected, only the visitor's settings", () => {
     renderNav("/console/orgs");
 
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "href",
+      "/console/sessions",
+    );
   });
 });

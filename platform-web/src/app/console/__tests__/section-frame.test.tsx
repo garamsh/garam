@@ -22,21 +22,25 @@ async function renderFrame(pathname: string, hidden?: string[]) {
   });
 }
 
-function links(name: string) {
-  return within(screen.getByRole("navigation", { name }))
+function links(group: string) {
+  return within(screen.getByRole("list", { name: group }))
     .getAllByRole("link")
     .map((link) => [link.textContent, link.getAttribute("aria-current")]);
 }
 
-describe("the frame around a section's page (ADR-0204)", () => {
-  it("lists Organization settings beside one of its sections, marking it", async () => {
+describe("the frame around a section's page (ADR-0224)", () => {
+  it("lists the visitor's settings, then the organization's, marking the section", async () => {
     await renderFrame("/console/orgs/acme/places");
 
-    expect(links("Organization settings")).toEqual([
+    expect(links("You")).toEqual([["Sessions", null]]);
+    expect(links("Organization")).toEqual([
       ["General", null],
+      ["People", null],
+      ["Teams", null],
+      ["Projects", null],
+      ["Permissions", null],
       ["Places", "page"],
       ["Apps", null],
-      ["Permissions", null],
       ["App access", null],
       ["Audit log", null],
     ]);
@@ -46,20 +50,14 @@ describe("the frame around a section's page (ADR-0204)", () => {
   it("leaves out a setting the server denies the caller", async () => {
     await renderFrame("/console/orgs/acme/settings", ["audit", "apps"]);
 
-    expect(links("Organization settings").map(([label]) => label)).toEqual([
+    expect(links("Organization").map(([label]) => label)).toEqual([
       "General",
-      "Places",
+      "People",
+      "Teams",
+      "Projects",
       "Permissions",
+      "Places",
       "App access",
-    ]);
-  });
-
-  it("holds People and Teams as tabs of one page", async () => {
-    await renderFrame("/console/orgs/acme/teams");
-
-    expect(links("People & teams")).toEqual([
-      ["People", null],
-      ["Teams", "page"],
     ]);
   });
 

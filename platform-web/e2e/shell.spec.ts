@@ -25,8 +25,9 @@ test.describe("console shell", () => {
     ).toBeVisible();
     // The organization's layout stayed mounted, so its role read did
     // too.
+    await page.getByRole("button", { name: /Switch organization/ }).click();
     await expect(
-      page.getByRole("button", { name: /Switch organization/ }),
+      page.getByRole("menuitem", { name: signedIn.orgName }),
     ).toContainText("Owner");
   });
 

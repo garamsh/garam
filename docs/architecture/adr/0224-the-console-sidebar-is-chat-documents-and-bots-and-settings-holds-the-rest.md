@@ -1,0 +1,71 @@
+# ADR 0224: The console sidebar is Chat, Documents and Bots, and Settings holds the rest
+
+> Status: accepted
+> Date: 2026-12-11
+
+Drafted for #2460, whose body is the specification. It supersedes
+[ADR-0204](./0204-the-console-menu-is-home-projects-bots-and-people-and-teams-and-the-rest-sits-in-organization-settings.md)
+in part, in one place: the sidebar, with the People & teams tabs and
+the set of pages under Organization settings. Places as one list and
+the redirects stand.
+
+## Context
+
+On 2026-12-11 the owner decided (#2460) that the desktop app and the
+console share one left sidebar, so that what a person sees first is
+simple and the detailed settings sit one level down.
+
+## Decision
+
+**The sidebar is, from the top:** the organization switcher with the
+button that hides the sidebar; Chat, Documents and Bots; Edit menu;
+Starred; Settings; the account row.
+
+**Chat and Documents are cowork's,** another app, so they are plain
+links to the organization's workspace there, offered only where cowork
+is served.
+
+**The specification's Inbox is not offered.** It is mail, which the
+console has none of.
+
+**A person arranges the menu.** Edit menu reorders and hides entries.
+The arrangement and the starred bots are kept in the browser, the
+latter per organization.
+
+**The sidebar is resized** between 200 and 360 pixels by its edge,
+collapses to a 64 pixel rail when dragged below 150 or on Ctrl+B, and
+the server renders the width and state a cookie holds.
+
+**Settings is one list in two groups,** told apart by a mark and a rule
+rather than a title: the visitor's own (Sessions), then those of the
+organization on screen: General, People, Teams, Projects, Permissions,
+Places, Apps, App access and Audit log. It changes no organization; the
+switcher does.
+
+**Home has no menu entry.** The switcher's entry for an organization
+and the breadcrumb lead to it.
+
+**A section the server denies the caller is left out,** as before.
+
+## Consequences
+
+**People, Teams and Projects are one click further.**
+
+**An arrangement or a star does not follow a person to another
+browser.** No API keeps it.
+
+**Chat and Documents leave the console.** cowork draws its own
+navigation, and the sidebar does not follow there.
+
+## Signs the decision was wrong
+
+- **People open Projects or People daily.** They belong in the menu.
+- **People ask for their stars on a second device.** They belong on the
+  server.
+
+## Declined
+
+- **Keep Home in the menu.** The specification names the entries, and
+  the switcher already leads there.
+- **An Inbox entry leading to cowork's tasks.** Tasks are not mail, and
+  the name would promise what is not there.

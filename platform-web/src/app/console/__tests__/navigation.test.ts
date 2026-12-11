@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  CONSOLE_NAV,
+  CONSOLE_MENU,
   CONSOLE_SECTIONS,
   SETTINGS_ENTRY,
   consoleCrumbs,
@@ -250,19 +250,32 @@ describe("consoleCrumbs", () => {
 });
 
 describe("the sidebar's entries", () => {
-  const entries = [...CONSOLE_NAV, SETTINGS_ENTRY];
+  const sections = CONSOLE_MENU.filter((entry) => "sections" in entry);
+  const entries = [...sections, SETTINGS_ENTRY];
 
-  it("reach every section exactly once (ADR-0204)", () => {
+  it("are Chat, Documents and Bots (ADR-0224)", () => {
+    expect(CONSOLE_MENU.map((entry) => entry.label)).toEqual([
+      "Chat",
+      "Documents",
+      "Bots",
+    ]);
+  });
+
+  it("reach every section but Home exactly once (ADR-0224)", () => {
     const listed = entries.flatMap((entry) => entry.sections);
 
-    expect([...listed].sort()).toEqual(
+    // Home is reached through the organization switcher.
+    expect([...listed, ""].sort()).toEqual(
       CONSOLE_SECTIONS.map((section) => section.segment).sort(),
     );
     expect(SETTINGS_ENTRY.sections).toEqual([
       "settings",
+      "people",
+      "teams",
+      "projects",
+      "permissions",
       "places",
       "apps",
-      "permissions",
       "consents",
       "audit",
     ]);

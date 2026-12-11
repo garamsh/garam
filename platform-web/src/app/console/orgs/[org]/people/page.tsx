@@ -117,14 +117,14 @@ export default async function PeoplePage({ params, searchParams }: Params) {
     people.status === "unreachable"
   ) {
     return (
-      <ListPage tabbed title={TITLE} primaryAction={invite}>
+      <ListPage title={TITLE} primaryAction={invite}>
         <ApiUnreachable subject="this organization's people" />
       </ListPage>
     );
   }
   if (people.status === "forbidden") {
     return (
-      <ListPage tabbed title={TITLE} primaryAction={invite}>
+      <ListPage title={TITLE} primaryAction={invite}>
         <RefusedRead subject="this organization's people" />
         {pendingPart}
       </ListPage>
@@ -150,7 +150,7 @@ export default async function PeoplePage({ params, searchParams }: Params) {
   );
 
   return (
-    <ListPage tabbed title={TITLE} primaryAction={invite}>
+    <ListPage title={TITLE} primaryAction={invite}>
       {choices.teamUnread && (
         <RefusedRead subject="this team's members">
           The team filter is not applied.

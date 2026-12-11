@@ -42,18 +42,6 @@ describe("organization switcher", () => {
     expect(screen.getByRole("button", { name: /Globex/ })).toBeInTheDocument();
   });
 
-  it("names the caller's role in the organization once it is read", () => {
-    renderSwitcher("/console/orgs/globex", orgs, {
-      org: "globex",
-      role: "admin",
-    });
-
-    // Presence, as above: the role follows the org's name.
-    expect(
-      screen.getByRole("button", { name: /Globex\s*Admin/ }),
-    ).toBeInTheDocument();
-  });
-
   it("shows no identifier where the role has not been read", () => {
     renderSwitcher("/console/orgs/globex");
 
@@ -110,7 +98,7 @@ describe("organization switcher", () => {
     expect(globex).not.toHaveAttribute("aria-current");
   });
 
-  it("offers the create form", async () => {
+  it("leads to joining or creating another", async () => {
     const user = userEvent.setup();
     renderSwitcher("/console/orgs");
 
@@ -119,11 +107,24 @@ describe("organization switcher", () => {
     await user.click(screen.getByRole("button", { name: /Organizations/ }));
 
     expect(
-      await screen.findByRole("menuitem", { name: "New organization" }),
-    ).toHaveAttribute("href", "/console/orgs/new");
+      await screen.findByRole("menuitem", {
+        name: "Join or create an organization",
+      }),
+    ).toHaveAttribute("href", "/console/orgs");
   });
 
-  it("still offers the create form to a caller with no organizations", async () => {
+  it("leads to the settings of the organization on screen", async () => {
+    const user = userEvent.setup();
+    renderSwitcher("/console/orgs/acme");
+
+    await user.click(screen.getByRole("button", { name: /Acme/ }));
+
+    expect(
+      await screen.findByRole("menuitem", { name: "Organization settings" }),
+    ).toHaveAttribute("href", "/console/orgs/acme/settings");
+  });
+
+  it("still offers joining or creating to a caller with no organizations", async () => {
     const user = userEvent.setup();
     renderSwitcher("/console/orgs", []);
 
@@ -133,7 +134,7 @@ describe("organization switcher", () => {
 
     expect(await screen.findByText("No organizations yet")).toBeInTheDocument();
     expect(
-      screen.getByRole("menuitem", { name: "New organization" }),
+      screen.getByRole("menuitem", { name: "Join or create an organization" }),
     ).toBeInTheDocument();
   });
 });

@@ -384,6 +384,7 @@ test("keeps a starred chat in a group that collapses", async () => {
     name: "Ada",
     role: "",
     soul: "",
+    look: "",
   };
   await show(stubCore({ participants: async () => [ada] }));
   const hint = "Star a chat, document or bot to keep it here.";
@@ -448,6 +449,7 @@ test("stars a bot and a document from their headers, and opens them again", asyn
     }),
   );
 
+  click("Bots");
   fireEvent.click(await screen.findByRole("button", { name: /^helper/ }));
   click("Star");
   click("Documents");

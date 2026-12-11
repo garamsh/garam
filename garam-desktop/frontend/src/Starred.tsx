@@ -2,6 +2,7 @@ import { Badge } from "@garam/design/ui/badge";
 import { Button } from "@garam/design/ui/button";
 import { ChevronDownIcon, ChevronRightIcon, StarIcon } from "lucide-react";
 
+import { HubAvatar } from "./HubAvatar";
 import { type Star, useStars } from "./stars";
 
 const KINDS: Record<Star["kind"], string> = {
@@ -50,6 +51,9 @@ export function Starred({
                 onClick={() => go(star)}
                 className="flex h-full min-w-0 flex-1 items-center gap-2 px-2 text-left text-sm"
               >
+                {star.kind !== "document" && (
+                  <HubAvatar id={star.id} size={20} />
+                )}
                 <span className="truncate">{star.name}</span>
                 <Badge variant="outline" className="ml-auto text-caption">
                   {KINDS[star.kind]}

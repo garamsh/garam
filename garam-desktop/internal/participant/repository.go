@@ -28,6 +28,8 @@ type Repository interface {
 	List(ctx context.Context) ([]Participant, error)
 	// Get answers the participant id. None is ErrUnknown.
 	Get(ctx context.Context, id string) (Participant, error)
+	// SetLook replaces the look of the participant id.
+	SetLook(ctx context.Context, id, look string) error
 	// AddGroup keeps g and its members. An ID a participant or a group
 	// holds is ErrTaken.
 	AddGroup(ctx context.Context, g Group) error

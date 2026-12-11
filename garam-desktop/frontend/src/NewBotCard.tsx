@@ -1,0 +1,168 @@
+import { BotLookPicker } from "@garam/design/components/bot-look-picker";
+import { BOT_CHARACTERS } from "@garam/design/lib/bot-look";
+import { Button } from "@garam/design/ui/button";
+import { Input } from "@garam/design/ui/input";
+import { Textarea } from "@garam/design/ui/textarea";
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { type FormEvent, useId, useState } from "react";
+
+import { ClaudeLogin } from "./ClaudeLogin";
+import type { Participant } from "./hub";
+import { message } from "./message";
+import type { Core } from "./place";
+
+// The host a bot reaches its model at, which a list of sites must keep.
+const MODEL_HOST = "api.anthropic.com";
+// The most characters of a bot's role (the Bot declaration's limit).
+const PURPOSE_MAX = 256;
+
+// The short card a bot is made with: the first one on a PC, and every
+// later one. cancel is absent where there is nothing to go back to.
+export function NewBotCard({
+  core,
+  first,
+  created,
+  cancel,
+}: {
+  core: Core;
+  // The personal assistant of a PC that has no bot yet.
+  first?: boolean;
+  created: (bot: Participant) => void;
+  cancel?: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [purpose, setPurpose] = useState("");
+  const [note, setNote] = useState("");
+  const [look, setLook] = useState(
+    () =>
+      BOT_CHARACTERS[Math.floor(Math.random() * BOT_CHARACTERS.length)]!.look,
+  );
+  const [more, setMore] = useState(false);
+  const [sites, setSites] = useState("");
+  const [keepsFiles, setKeepsFiles] = useState(true);
+  const [needsSignIn, setNeedsSignIn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  // The fields name their form rather than sit in it: the Claude
+  // sign-in between them has a form of its own.
+  const form = useId();
+  const ready = name.trim() && purpose.trim() && !needsSignIn;
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!ready || busy) return;
+    setBusy(true);
+    setFailure(undefined);
+    const others = sites.split(/[\s,]+/).filter(Boolean);
+    core
+      .createBot({
+        name,
+        role: purpose.trim(),
+        soul: [purpose.trim(), note.trim()].filter(Boolean).join("\n\n"),
+        harness: "",
+        internet: others.length ? [...new Set([MODEL_HOST, ...others])] : null,
+        size: "",
+        sessionFiles: !keepsFiles,
+        look: JSON.stringify(look),
+      })
+      .then(created, (error) => {
+        setFailure(`Couldn’t create the bot: ${message(error)}`);
+        setBusy(false);
+      });
+  };
+  const Chevron = more ? ChevronDownIcon : ChevronRightIcon;
+  return (
+    <div className="flex flex-col gap-4 pt-2">
+      <h1 className="text-2xl font-bold tracking-tight">
+        {first ? "Make your personal assistant" : "New bot"}
+      </h1>
+      <form id={form} onSubmit={submit} />
+      <label className="flex flex-col gap-1.5 text-sm font-medium">
+        Name
+        <Input
+          form={form}
+          autoFocus
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          className="font-normal"
+        />
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">
+        What is it for?
+        <Input
+          form={form}
+          value={purpose}
+          maxLength={PURPOSE_MAX}
+          onChange={(event) => setPurpose(event.target.value)}
+          placeholder="Keeps my week in order"
+          className="font-normal"
+        />
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">
+        Anything else? (optional)
+        <Textarea
+          form={form}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          placeholder="Answer in Korean. Ask before you send anything."
+          className="min-h-20 font-normal"
+        />
+      </label>
+      <ClaudeLogin core={core} waiting={false} choose={setNeedsSignIn} />
+      <BotLookPicker value={look} onChange={setLook} />
+      <Button
+        type="button"
+        variant="ghost"
+        className="self-start"
+        aria-expanded={more}
+        onClick={() => setMore(!more)}
+      >
+        More settings
+        <Chevron aria-hidden />
+      </Button>
+      {more && (
+        <div className="flex flex-col gap-4 rounded-xl border bg-card px-4 py-3">
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            Other sites it may reach
+            <Textarea
+              form={form}
+              value={sites}
+              onChange={(event) => setSites(event.target.value)}
+              placeholder="github.com"
+              spellCheck={false}
+              className="min-h-16 font-normal"
+            />
+          </label>
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={keepsFiles}
+              onChange={(event) => setKeepsFiles(event.target.checked)}
+              className="size-4 accent-primary"
+            />
+            Keep its files and memory between tasks
+          </label>
+        </div>
+      )}
+      {failure && (
+        <p role="alert" className="text-xs text-danger">
+          {failure}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        {cancel && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={cancel}
+            disabled={busy}
+          >
+            Cancel
+          </Button>
+        )}
+        <Button type="submit" form={form} disabled={busy || !ready}>
+          {busy ? "Creating…" : first ? "Create assistant" : "Create bot"}
+        </Button>
+      </div>
+    </div>
+  );
+}

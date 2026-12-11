@@ -51,3 +51,10 @@ export function Participants(): $CancellablePromise<participant$0.Participant[] 
 export function SetEngine(bot: string, engine: string): $CancellablePromise<participant$0.Participant> {
     return $Call.ByID(3951214798, bot, engine);
 }
+
+/**
+ * SetLook changes how the bot id is drawn.
+ */
+export function SetLook(id: string, look: string): $CancellablePromise<void> {
+    return $Call.ByID(3635612159, id, look);
+}

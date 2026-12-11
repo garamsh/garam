@@ -19,6 +19,7 @@ import hardhat from "../assets/bot-characters/parts/head-hardhat.webp";
 import headset from "../assets/bot-characters/parts/head-headset.webp";
 import {
   defaultBotLook,
+  knownBotLook,
   type BotColor,
   type BotFace,
   type BotHeadwear,
@@ -68,7 +69,8 @@ const WHOLE_BODY = { width: "100%", height: "100%", left: 0, top: 0 };
 /**
  * A bot drawn from the character kit: its body with whatever it wears
  * and holds. At 28px and below only the head shows. `look` is the one
- * saved for the bot; without it the bot's id picks one.
+ * saved for the bot; without it the bot's id picks one, as it does for
+ * any part the saved look names that the kit does not hold.
  *
  * It is hidden from assistive technology unless `label` names it, since
  * it usually sits beside the bot's name.
@@ -88,7 +90,10 @@ export function BotAvatar({
   // A bot still being made has a look and no id.
   | { botId?: undefined; look: BotLook }
 )) {
-  const { color, face, head, tool } = look ?? defaultBotLook(botId ?? "");
+  const id = botId ?? "";
+  const { color, face, head, tool } = look
+    ? knownBotLook(look, id)
+    : defaultBotLook(id);
   // In the order they are stacked, the body at the bottom.
   const layers = [
     { slot: "body", name: color, image: BODY[color] },
@@ -110,7 +115,12 @@ export function BotAvatar({
       )}
       style={{ width: size, height: size }}
     >
-      <span className="absolute" style={headOnly ? HEAD_CROP : WHOLE_BODY}>
+      <span
+        // A dark ground swallows the black headset: a faint outline
+        // keeps its shape.
+        className="absolute dark:drop-shadow-[0_0_1px_var(--muted-foreground)]"
+        style={headOnly ? HEAD_CROP : WHOLE_BODY}
+      >
         {layers.map(({ slot, name, image }) => (
           // Vite builds this too, so it cannot be next/image.
           // eslint-disable-next-line @next/next/no-img-element

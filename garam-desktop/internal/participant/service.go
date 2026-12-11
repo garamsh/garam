@@ -12,6 +12,9 @@ type Service interface {
 	// catalog ID, after its current task, and answers the bot. Its
 	// SOUL and its memory stay. A person is ErrNotBot.
 	SetEngine(ctx context.Context, id, harness string) (Participant, error)
+	// SetLook changes how the bot id is drawn. No participant is
+	// ErrUnknown, and a person is ErrNotBot.
+	SetLook(ctx context.Context, id, look string) error
 	// Repair declares the Bots that interrupted creations left out.
 	Repair(ctx context.Context) error
 	// List answers every participant, ordered by ID.

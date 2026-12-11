@@ -80,6 +80,16 @@ circle, which would cut off the headwear.
 
 `../../lib/bot-look.ts` holds the same list for the app.
 
+## Rendering
+
+```sh
+blender -b --python hq.py -- <outdir>
+```
+
+This writes every layer to `<outdir>/body` and `<outdir>/parts` as the
+app ships them. It needs a GPU with OptiX. A second argument renders
+only the names that start with it.
+
 ## Adding a part
 
 1. In `hq.py`, add a function to `HEAD`, `FACE` or `HAND`, built from
@@ -87,19 +97,17 @@ circle, which would cut off the headwear.
    above.
 2. Use the white, yellow, navy, dark grey, metal or ink materials, and
    no bot colour.
-3. Render that part alone, which writes a shadow image `_sh-…` and a
-   part image `_pt-…`:
+3. Render that part alone, and copy `<outdir>/parts/head-<name>.webp`
+   into `parts/`:
 
    ```sh
-   blender -b --python hq.py -- <outdir> head-<name> 1024 160
+   blender -b --python hq.py -- <outdir> head-<name>
    ```
 
-4. Lay `_pt` over `_sh`, scale the result to 512 × 512 and save it as
-   lossless WebP in `parts/`.
-5. Lay it over a body and check that it can still be told apart in the
+4. Lay it over a body and check that it can still be told apart in the
    head crop at 28 px.
-6. Add its name to `../../lib/bot-look.ts` and its image to
+5. Add its name to `../../lib/bot-look.ts` and its image to
    `../../components/bot-avatar.tsx`.
 
 A new body colour is added to `COL` and rendered with `body-<colour>` as
-the name. Its floor shadow is added after rendering.
+the name.

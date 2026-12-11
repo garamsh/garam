@@ -89,7 +89,8 @@ test("starts the service and reads the place again", async () => {
 
   await press("Start the service");
 
-  expect(await screen.findByText("No bots on this PC yet")).toBeDefined();
+  // With the place read and no bot in it, the first run begins.
+  expect(await screen.findByText("Make your personal assistant")).toBeDefined();
 });
 
 test.each<[DaemonStart, string]>([
@@ -148,7 +149,8 @@ test("asks once to allow the account and reads the place again", async () => {
     />,
   );
 
-  expect(await screen.findByText("No bots on this PC yet")).toBeDefined();
+  // With the place read and no bot in it, the first run begins.
+  expect(await screen.findByText("Make your personal assistant")).toBeDefined();
   expect(admit).toHaveBeenCalledTimes(1);
 });
 

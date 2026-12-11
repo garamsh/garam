@@ -36,6 +36,7 @@ const who = (id: string, kind: Participant["kind"], name: string) => ({
   name,
   role: "",
   soul: "",
+  look: "",
 });
 
 const hubOf = (over: Partial<HubCore>): HubCore => ({
@@ -139,7 +140,9 @@ test("shows a bot's inbox from its conversation and mails it", async () => {
   ]);
   const sendMail = vi.fn(async () => {});
   const markRead = vi.fn(async () => {});
-  render(<Chat core={hubOf({ inbox, sendMail, markRead })} />);
+  render(
+    <Chat newBot={() => {}} core={hubOf({ inbox, sendMail, markRead })} />,
+  );
   fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
 
   fireEvent.click(screen.getByRole("button", { name: "Mail" }));
@@ -156,7 +159,7 @@ test("shows a bot's inbox from its conversation and mails it", async () => {
 });
 
 test("keeps the draft of a mail that was not sent and says why", async () => {
-  render(<Chat core={hubOf({ sendMail: refusal })} />);
+  render(<Chat newBot={() => {}} core={hubOf({ sendMail: refusal })} />);
   fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
   fireEvent.click(screen.getByRole("button", { name: "Mail" }));
   const box = screen.getByLabelText<HTMLTextAreaElement>("Mail to Ada");

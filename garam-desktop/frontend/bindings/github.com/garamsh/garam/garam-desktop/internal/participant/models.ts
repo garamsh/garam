@@ -64,6 +64,11 @@ export interface NewBot {
      * SessionFiles drops the bot's files with each task.
      */
     "sessionFiles": boolean;
+
+    /**
+     * Look is how the page draws the bot.
+     */
+    "look": string;
 }
 
 /**
@@ -98,4 +103,10 @@ export interface Participant {
      * its Bot declares as spec.agent.harness. The owner has none.
      */
     "harness"?: string;
+
+    /**
+     * Look is how the page draws a bot, as the page wrote it; the hub
+     * reads nothing in it. Empty where nobody decorated one.
+     */
+    "look": string;
 }

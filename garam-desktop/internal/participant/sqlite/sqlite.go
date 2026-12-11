@@ -154,9 +154,9 @@ type execer interface {
 
 func add(ctx context.Context, db execer, p participant.Participant) error {
 	result, err := db.ExecContext(ctx,
-		"INSERT INTO participants (id, kind, name, role, soul, harness) SELECT ?, ?, ?, ?, ?, ? "+
+		"INSERT INTO participants (id, kind, name, role, soul, harness, look) SELECT ?, ?, ?, ?, ?, ?, ? "+
 			"WHERE NOT EXISTS (SELECT 1 FROM groups WHERE id = ?) ON CONFLICT (id) DO NOTHING",
-		p.ID, p.Kind, p.Name, p.Role, p.SOUL, p.Harness, p.ID)
+		p.ID, p.Kind, p.Name, p.Role, p.SOUL, p.Harness, p.Look, p.ID)
 	if err != nil {
 		return fmt.Errorf("keep the participant %q: %w", p.ID, err)
 	}
@@ -196,14 +196,14 @@ func (r *Repository) Remove(ctx context.Context, id string) error {
 
 // List implements participant.Repository.
 func (r *Repository) List(ctx context.Context) (all []participant.Participant, err error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT id, kind, name, role, soul, harness FROM participants ORDER BY id")
+	rows, err := r.db.QueryContext(ctx, "SELECT id, kind, name, role, soul, harness, look FROM participants ORDER BY id")
 	if err != nil {
 		return nil, fmt.Errorf("list the participants: %w", err)
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var p participant.Participant
-		if err := rows.Scan(&p.ID, &p.Kind, &p.Name, &p.Role, &p.SOUL, &p.Harness); err != nil {
+		if err := rows.Scan(&p.ID, &p.Kind, &p.Name, &p.Role, &p.SOUL, &p.Harness, &p.Look); err != nil {
 			return nil, fmt.Errorf("list the participants: %w", err)
 		}
 		all = append(all, p)
@@ -214,8 +214,8 @@ func (r *Repository) List(ctx context.Context) (all []participant.Participant, e
 // Get implements participant.Repository.
 func (r *Repository) Get(ctx context.Context, id string) (participant.Participant, error) {
 	p := participant.Participant{ID: id}
-	err := r.db.QueryRowContext(ctx, "SELECT kind, name, role, soul, harness FROM participants WHERE id = ?", id).
-		Scan(&p.Kind, &p.Name, &p.Role, &p.SOUL, &p.Harness)
+	err := r.db.QueryRowContext(ctx, "SELECT kind, name, role, soul, harness, look FROM participants WHERE id = ?", id).
+		Scan(&p.Kind, &p.Name, &p.Role, &p.SOUL, &p.Harness, &p.Look)
 	if errors.Is(err, sql.ErrNoRows) {
 		return participant.Participant{}, participant.ErrUnknown
 	}
@@ -223,6 +223,14 @@ func (r *Repository) Get(ctx context.Context, id string) (participant.Participan
 		return participant.Participant{}, fmt.Errorf("read the participant %q: %w", id, err)
 	}
 	return p, nil
+}
+
+// SetLook implements participant.Repository.
+func (r *Repository) SetLook(ctx context.Context, id, look string) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE participants SET look = ? WHERE id = ?", look, id); err != nil {
+		return fmt.Errorf("keep the look of %q: %w", id, err)
+	}
+	return nil
 }
 
 // AddGroup implements participant.Repository.

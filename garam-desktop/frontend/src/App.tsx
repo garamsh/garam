@@ -1,6 +1,6 @@
 import { Button } from "@garam/design/ui/button";
 import { Skeleton } from "@garam/design/ui/skeleton";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Person } from "./account";
 import { AccountMenu } from "./AccountMenu";
@@ -12,6 +12,9 @@ import { Dashboard } from "./Dashboard";
 import { Documents } from "./Documents";
 import { Inbox } from "./Inbox";
 import { message } from "./message";
+import { type Participant, Kind } from "./hub";
+import { LooksContext } from "./HubAvatar";
+import { NewBotCard } from "./NewBotCard";
 import type { Bot, Core, Listing, OpenedChat } from "./place";
 import { NotAdmitted, ServiceDown, Unsupported } from "./PlaceState";
 import { Products, useWaitingCount } from "./Products";
@@ -39,11 +42,19 @@ interface State {
   busy: boolean;
 }
 
+// A screen of the window: one the sidebar names, or the card a bot is
+// made with, "first" where it is the PC's first.
+type View = MenuId | "settings" | "new" | "first";
+
 // The window: the shell holding the sidebar and the screen it names,
 // or the sign-in.
 export function App({ core }: { core: Core }) {
-  const { listBots } = core;
-  const [view, setView] = useState<MenuId | "settings">("bots");
+  const { listBots, participants } = core;
+  // Absent until the first reads say which screen to open on.
+  const [view, setView] = useState<View>();
+  // The hub's participants as last read: null where they could not be,
+  // absent until the core answers.
+  const [hub, setHub] = useState<Participant[] | null>();
   const [section, setSection] = useState<SettingsSection>("groups");
   const [open, setOpen] = useState<string>();
   // The item a clicked notification opened, a new object each click.
@@ -137,6 +148,37 @@ export function App({ core }: { core: Core }) {
     };
   }, [listBots, attempt]);
 
+  // Read again on each change of screen and after a bot changes, for
+  // the looks the screens draw.
+  useEffect(() => {
+    let current = true;
+    participants().then(
+      (all) => current && setHub(all),
+      () => current && setHub((old) => old ?? null),
+    );
+    return () => {
+      current = false;
+    };
+  }, [participants, view, open, attempt]);
+  const looks = useMemo(
+    () =>
+      new Map(
+        hub
+          ?.filter((one) => one.kind === Kind.KindBot)
+          .map((one) => [one.id, one.look]),
+      ),
+    [hub],
+  );
+  // The app opens on the chats where there is a bot, and on making the
+  // first one where there is none. Until the daemon answers, its own
+  // screen says why.
+  useEffect(() => {
+    if (view !== undefined || !state.read || hub === undefined) return;
+    if (state.read.bots.length || looks.size) setView("chat");
+    // Unread participants leave no telling that there is no bot.
+    else setView(hub ? "first" : "bots");
+  }, [view, state.read, hub, looks]);
+
   useEffect(() => {
     core.signedIn().then(setSignedIn, (error: unknown) => {
       setAccountFailure(`Couldn’t read your sign-in: ${message(error)}`);
@@ -203,15 +245,6 @@ export function App({ core }: { core: Core }) {
     );
   };
 
-  // Signed out with no bot here, signing in is all this PC's page has
-  // to do. The chat needs no account.
-  const signInOnly =
-    open === undefined &&
-    signedIn === false &&
-    !state.blocked &&
-    state.read?.bots.length === 0;
-  const onSignIn = signingIn || (shown === "bots" && signInOnly);
-
   const { onOpenBot } = core;
   useEffect(
     () =>
@@ -250,12 +283,20 @@ export function App({ core }: { core: Core }) {
   }, [openedItem, user, setPrefs]);
 
   // Leaving for another screen forgets what a click had opened.
-  const go = (to: MenuId | "settings") => {
+  const go = (to: View) => {
     setSigningIn(false);
     setOpenedItem(undefined);
     setOpenedChat(undefined);
     setOpenedDocument(undefined);
     setView(to);
+  };
+  const newBot = () => go("new");
+  // A bot just made opens in its chat.
+  const created = (bot: Participant) => {
+    setHub((all) => [...(all ?? []), bot]);
+    retry();
+    go("chat");
+    setOpenedChat({ participant: bot.id, message: "" });
   };
   // Choosing This PC only leaves the Store for good: choosing an
   // organization again does not go back to it.
@@ -297,101 +338,114 @@ export function App({ core }: { core: Core }) {
 
   return (
     <StarsContext.Provider value={stars}>
-      <Shell
-        closed={prefs.closed}
-        setClosed={setClosed}
-        wide={(shown === "settings" || shown === "store") && !onSignIn}
-        sidebar={
-          <Sidebar
-            prefs={prefs}
-            change={changeSidebar}
-            orgs={orgs}
-            org={org}
-            current={shown}
-            go={go}
-            openStar={openStar}
-            orgSettings={() => showSection("groups")}
-            settings={() => go("settings")}
-            waiting={waiting}
-            account={
-              signedIn !== undefined &&
-              (signedIn || !onSignIn) && (
-                <AccountMenu
-                  signedIn={signedIn}
-                  person={person}
-                  compact={prefs.collapsed}
-                  signIn={() => setSigningIn(true)}
-                  signOut={signOut}
-                />
-              )
-            }
-          />
-        }
-      >
-        {accountFailure && (
-          <p role="alert" className="text-xs text-danger">
-            {accountFailure}
-          </p>
-        )}
-        {personFailure && (
-          <p role="alert" className="text-xs text-danger">
-            {personFailure}
-          </p>
-        )}
-        {undoFailure && (
-          <p role="alert" className="text-xs text-danger">
-            {undoFailure}
-          </p>
-        )}
-        {onSignIn ? (
-          <SignIn
-            core={core}
-            done={signedInNow}
-            back={
-              shown === "bots" && signInOnly
-                ? undefined
-                : () => setSigningIn(false)
-            }
-          />
-        ) : shown === "chat" ? (
-          <Chat core={core} opened={openedChat} />
-        ) : shown === "inbox" ? (
-          <Inbox core={core} />
-        ) : shown === "documents" ? (
-          <Documents core={core} opened={openedDocument} />
-        ) : shown === "store" && org ? (
-          <Products core={core} opened={openedItem} />
-        ) : shown === "settings" ? (
-          <Settings
-            core={core}
-            section={section}
-            show={showSection}
-            org={org}
-          />
-        ) : (
-          <Content
-            state={state}
-            retry={retry}
-            core={core}
-            open={open}
-            setOpen={setOpen}
-            paused={paused}
-            signedIn={signedIn}
-            connection={connection}
-            connected={connected}
-            connect={() => setConnecting(true)}
-            admitAsked={admitAsked}
-          />
-        )}
-        {connecting && (
-          <ConnectDialog
-            core={core}
-            connection={connection}
-            close={() => setConnecting(false)}
-          />
-        )}
-        {undo && <Toast done={undo} undo={takeBack} dismiss={dismiss} />}
-      </Shell>
+      <LooksContext.Provider value={looks}>
+        <Shell
+          closed={prefs.closed}
+          setClosed={setClosed}
+          wide={(shown === "settings" || shown === "store") && !signingIn}
+          sidebar={
+            <Sidebar
+              prefs={prefs}
+              change={changeSidebar}
+              orgs={orgs}
+              org={org}
+              current={
+                shown === undefined || shown === "new" || shown === "first"
+                  ? "bots"
+                  : shown
+              }
+              go={go}
+              openStar={openStar}
+              orgSettings={() => showSection("groups")}
+              settings={() => go("settings")}
+              waiting={waiting}
+              account={
+                signedIn !== undefined &&
+                (signedIn || !signingIn) && (
+                  <AccountMenu
+                    signedIn={signedIn}
+                    person={person}
+                    compact={prefs.collapsed}
+                    signIn={() => setSigningIn(true)}
+                    signOut={signOut}
+                  />
+                )
+              }
+            />
+          }
+        >
+          {accountFailure && (
+            <p role="alert" className="text-xs text-danger">
+              {accountFailure}
+            </p>
+          )}
+          {personFailure && (
+            <p role="alert" className="text-xs text-danger">
+              {personFailure}
+            </p>
+          )}
+          {undoFailure && (
+            <p role="alert" className="text-xs text-danger">
+              {undoFailure}
+            </p>
+          )}
+          {signingIn ? (
+            <SignIn
+              core={core}
+              done={signedInNow}
+              back={() => setSigningIn(false)}
+            />
+          ) : shown === "first" ? (
+            <NewBotCard core={core} first created={created} />
+          ) : shown === "new" ? (
+            <NewBotCard
+              core={core}
+              created={created}
+              cancel={() => go("bots")}
+            />
+          ) : shown === "chat" ? (
+            <Chat core={core} opened={openedChat} newBot={newBot} />
+          ) : shown === "inbox" ? (
+            <Inbox core={core} />
+          ) : shown === "documents" ? (
+            <Documents core={core} opened={openedDocument} />
+          ) : shown === "store" && org ? (
+            <Products core={core} opened={openedItem} />
+          ) : shown === "settings" ? (
+            <Settings
+              core={core}
+              section={section}
+              show={showSection}
+              org={org}
+            />
+          ) : shown === undefined && state.read ? (
+            <Loading />
+          ) : (
+            <Content
+              newBot={newBot}
+              state={state}
+              retry={retry}
+              core={core}
+              open={open}
+              setOpen={setOpen}
+              paused={paused}
+              signedIn={signedIn}
+              connection={connection}
+              connected={connected}
+              connect={() => setConnecting(true)}
+              admitAsked={admitAsked}
+            />
+          )}
+          {connecting && (
+            <ConnectDialog
+              core={core}
+              connection={connection}
+              close={() => setConnecting(false)}
+            />
+          )}
+          {undo && <Toast done={undo} undo={takeBack} dismiss={dismiss} />}
+        </Shell>
+      </LooksContext.Provider>
     </StarsContext.Provider>
   );
 }
@@ -408,6 +462,7 @@ function Content({
   connected,
   connect,
   admitAsked,
+  newBot,
 }: {
   state: State;
   retry: () => void;
@@ -420,6 +475,7 @@ function Content({
   connected?: boolean;
   connect: () => void;
   admitAsked: { current: boolean };
+  newBot: () => void;
 }) {
   if (blocked) {
     const again = { retry, busy, detail: blocked.detail };
@@ -488,6 +544,7 @@ function Content({
             checked={checked}
             now={Date.now()}
             open={setOpen}
+            newBot={newBot}
             empty={empty}
           />
         </>

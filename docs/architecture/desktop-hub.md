@@ -447,6 +447,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
 - It runs on the engine its owner picks from the core's catalog, and a
   change of engine keeps its SOUL and memory and carries each
   conversation by the hand-off file the bot keeps (ADR-0226).
+- Its look, the character `lib/design`'s `BotAvatar` draws, is kept on
+  the participant and nowhere in the Bot's declaration. A bot with none
+  saved, or a part the app does not draw, gets the default its id picks.
 - Its workers are its harness's helpers, with its authority and no
   other (decision 7).
 

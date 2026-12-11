@@ -1,0 +1,331 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { stubLocalStorage } from "@garam/design/testing/storage";
+
+import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
+import { App } from "./App";
+import { type HubCore, Kind, type NewBot, type Participant } from "./hub";
+import { type Bot, type Core, Fault, ListingState, LoginState } from "./place";
+import { stubCore } from "./stubCore";
+
+stubLocalStorage();
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+
+const owner: Participant = {
+  id: "owner",
+  kind: Kind.KindPerson,
+  name: "Sam",
+  role: "",
+  soul: "",
+  look: "",
+};
+const loa: Participant = {
+  id: "loa",
+  kind: Kind.KindBot,
+  name: "Loa",
+  role: "Plans my week",
+  soul: "",
+  look: JSON.stringify({
+    color: "teal",
+    head: "cap",
+    face: null,
+    tool: null,
+  }),
+};
+
+// A PC with no bot, whose hub keeps the bots made on it.
+function pc(over: Partial<Core> = {}) {
+  const hub = [owner];
+  const createBot = vi.fn<HubCore["createBot"]>(async (bot: NewBot) => {
+    const made = { ...loa, name: bot.name, look: bot.look };
+    hub.push(made);
+    return made;
+  });
+  return {
+    createBot,
+    core: stubCore({
+      participants: async () => [...hub],
+      createBot,
+      ...over,
+    }),
+  };
+}
+
+const fill = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const click = (name: string | RegExp) =>
+  fireEvent.click(screen.getByRole("button", { name }));
+const heading = (name: string) =>
+  screen.findByRole("heading", { level: 1, name });
+const layers = (within_: Element) =>
+  [...within_.querySelectorAll("img")].map((img) =>
+    img.getAttribute("data-layer"),
+  );
+
+const loggedIn: Core["login"] = async () => ({
+  state: LoginState.LoginRead,
+  detail: "",
+  login: {
+    harness: "claude-code",
+    state: "loggedIn",
+    account: "sam@example.com",
+  },
+});
+
+test("opens on making a personal assistant where the PC has no bot", async () => {
+  render(<App core={pc().core} />);
+
+  await heading("Make your personal assistant");
+
+  expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+});
+
+test("opens on the chats where a bot exists", async () => {
+  render(<App core={stubCore({ participants: async () => [loa, owner] })} />);
+
+  await heading("Chat");
+});
+
+test("opens on the chats where the daemon holds a bot the hub does not", async () => {
+  const bot: Bot = {
+    name: "reviewer",
+    origin: Origin.OriginFile,
+    owner: "",
+    revision: "",
+    role: "",
+    stopped: false,
+    stopping: false,
+    activity: { finished: [] },
+    available: {
+      status: "True",
+      reason: "Available",
+      since: "2026-12-11T10:00:00Z",
+    },
+    fault: Fault.NoFault,
+  };
+  render(
+    <App
+      core={stubCore({
+        listBots: async () => ({
+          state: ListingState.ListingRead,
+          bots: [bot],
+          detail: "",
+          user: "",
+          daemonOlder: false,
+        }),
+      })}
+    />,
+  );
+
+  await heading("Chat");
+});
+
+test("makes the assistant with its look and opens its chat", async () => {
+  const { core, createBot } = pc({ login: loggedIn });
+  render(<App core={core} />);
+  await heading("Make your personal assistant");
+
+  fill("Name", "Loa");
+  fill("What is it for?", "Plans my week");
+  fill("Anything else? (optional)", "Answer in Korean.");
+  fireEvent.click(screen.getByRole("radio", { name: "Researcher" }));
+  click("Create assistant");
+
+  expect(await screen.findByLabelText("Message to Loa")).toBeDefined();
+  expect(createBot).toHaveBeenCalledWith({
+    name: "Loa",
+    role: "Plans my week",
+    soul: "Plans my week\n\nAnswer in Korean.",
+    harness: "",
+    internet: null,
+    size: "",
+    sessionFiles: false,
+    look: JSON.stringify({
+      color: "teal",
+      head: "antenna",
+      face: null,
+      tool: "magnifier",
+    }),
+  });
+});
+
+test("asks for a name and what it is for before it creates", async () => {
+  render(<App core={pc().core} />);
+  await heading("Make your personal assistant");
+  const create = () =>
+    screen.getByRole<HTMLButtonElement>("button", { name: "Create assistant" });
+  expect(create().disabled).toBe(true);
+
+  fill("Name", "Loa");
+  expect(create().disabled).toBe(true);
+  fill("What is it for?", "Plans my week");
+
+  expect(create().disabled).toBe(false);
+});
+
+test("sends the sites and the file choice of More settings", async () => {
+  const { core, createBot } = pc();
+  render(<App core={core} />);
+  await heading("Make your personal assistant");
+  expect(screen.queryByLabelText("Other sites it may reach")).toBeNull();
+
+  click("More settings");
+  fill("Other sites it may reach", "github.com, example.com\n");
+  fireEvent.click(
+    screen.getByRole("checkbox", {
+      name: "Keep its files and memory between tasks",
+    }),
+  );
+  fill("Name", "Loa");
+  fill("What is it for?", "Plans my week");
+  click("Create assistant");
+
+  await screen.findByLabelText("Message to Loa");
+  expect(createBot.mock.calls[0]![0]).toMatchObject({
+    internet: ["api.anthropic.com", "github.com", "example.com"],
+    sessionFiles: true,
+  });
+});
+
+test("keeps the card and says why a bot was not created", async () => {
+  const createBot = async () => {
+    throw new Error("the daemon cannot be asked now");
+  };
+  render(<App core={pc({ createBot }).core} />);
+  await heading("Make your personal assistant");
+
+  fill("Name", "Loa");
+  fill("What is it for?", "Plans my week");
+  click("Create assistant");
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t create the bot: the daemon cannot be asked now",
+  );
+  expect(
+    screen.getByRole("button", { name: "Create assistant" }),
+  ).toBeDefined();
+});
+
+test("offers this PC's Claude login, or signing in with another account", async () => {
+  const startLogin = vi.fn<Core["startLogin"]>(loggedIn);
+  render(<App core={pc({ login: loggedIn, startLogin }).core} />);
+
+  const own = await screen.findByRole<HTMLInputElement>("radio", {
+    name: /Use this PC’s login/,
+  });
+  expect(own.checked).toBe(true);
+  expect(screen.getByText("sam@example.com")).toBeDefined();
+  expect(
+    screen.queryByRole("button", { name: "Sign in to Claude" }),
+  ).toBeNull();
+
+  fireEvent.click(
+    screen.getByRole("radio", { name: "Sign in with another account" }),
+  );
+  await act(async () => click("Sign in to Claude"));
+
+  expect(startLogin).toHaveBeenCalled();
+});
+
+test("waits for a Claude sign-in where this PC has none", async () => {
+  const login: Core["login"] = async () => ({
+    state: LoginState.LoginRead,
+    detail: "",
+    login: { harness: "claude-code", state: "missing" },
+  });
+  render(<App core={pc({ login }).core} />);
+
+  await screen.findByRole("button", { name: "Sign in to Claude" });
+  fill("Name", "Loa");
+  fill("What is it for?", "Plans my week");
+
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "Create assistant" })
+      .disabled,
+  ).toBe(true);
+});
+
+test("makes a later bot with the same card, from Bots", async () => {
+  render(<App core={stubCore({ participants: async () => [loa, owner] })} />);
+  await heading("Chat");
+  fireEvent.click(
+    within(screen.getByRole("navigation", { name: "Main" })).getByRole(
+      "button",
+      { name: "Bots" },
+    ),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "New bot" }));
+
+  await heading("New bot");
+  expect(screen.getByLabelText("What is it for?")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Create bot" })).toBeDefined();
+
+  click("Cancel");
+  await heading("No bots on this PC yet");
+});
+
+test("draws a bot's saved look in the chats and saves a new one", async () => {
+  let kept = loa;
+  const setLook = vi.fn<HubCore["setLook"]>(async (_id, look) => {
+    kept = { ...kept, look };
+  });
+  render(
+    <App
+      core={stubCore({
+        participants: async () => [kept, owner],
+        setLook,
+        listBots: async () => ({
+          state: ListingState.ListingRead,
+          bots: [
+            {
+              name: "loa",
+              origin: Origin.OriginFile,
+              owner: "",
+              revision: "",
+              role: "",
+              stopped: false,
+              stopping: false,
+              activity: { finished: [] },
+              available: {
+                status: "True",
+                reason: "Available",
+                since: "2026-12-11T10:00:00Z",
+              },
+              fault: Fault.NoFault,
+            },
+          ],
+          detail: "",
+          user: "",
+          daemonOlder: false,
+        }),
+      })}
+    />,
+  );
+  const row = await screen.findByRole("button", { name: "Loa" });
+  expect(layers(row)).toEqual(["body-teal", "head-cap"]);
+
+  click("Bots");
+  fireEvent.click(await screen.findByRole("button", { name: /^loa/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Change look" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Rose" }));
+  await act(async () => click("Save look"));
+
+  expect(setLook).toHaveBeenCalledWith(
+    "loa",
+    JSON.stringify({ color: "rose", head: "cap", face: null, tool: null }),
+  );
+  expect(screen.getByRole("button", { name: "Change look" })).toBeDefined();
+  expect(layers(screen.getByRole("main"))).toContain("body-rose");
+});

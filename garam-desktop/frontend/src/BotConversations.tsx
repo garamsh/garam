@@ -3,6 +3,7 @@ import { ArrowLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 
 import type { HubCore, Participant } from "./hub";
+import { HubAvatar } from "./HubAvatar";
 import type { Names } from "./names";
 import { Transcript } from "./Transcript";
 import { usePolled } from "./usePolled";
@@ -41,7 +42,9 @@ export function BotConversations({
   const withBots = data?.filter((one) => bots.has(one.with));
   return (
     <div className="flex flex-col gap-4">
-      <Heading back={back}>{bot.name} with other bots</Heading>
+      <Heading id={bot.id} back={back}>
+        {bot.name} with other bots
+      </Heading>
       {failure && (
         <p role="alert" className="text-xs text-danger">
           Couldn’t read the conversations: {failure}
@@ -64,6 +67,7 @@ export function BotConversations({
                 onClick={() => setOpen(one.with)}
                 className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50"
               >
+                <HubAvatar id={one.with} size={36} />
                 <span className="block min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">
                     {names(one.with)}
@@ -105,7 +109,7 @@ function BotConversation({
   const { data: entries, failure } = usePolled(read);
   return (
     <div className="flex flex-col gap-4">
-      <Heading back={back}>
+      <Heading id={bot.id} back={back}>
         {bot.name} and {names(other)}
       </Heading>
       <p className="text-xs text-muted-foreground">
@@ -122,9 +126,12 @@ function BotConversation({
 }
 
 function Heading({
+  id,
   back,
   children,
 }: {
+  // The bot whose conversations these are.
+  id: string;
   back: () => void;
   children: React.ReactNode;
 }) {
@@ -133,6 +140,7 @@ function Heading({
       <Button variant="ghost" size="icon" aria-label="Back" onClick={back}>
         <ArrowLeftIcon aria-hidden />
       </Button>
+      <HubAvatar id={id} size={36} />
       <h1 className="min-w-0 truncate text-2xl font-bold tracking-tight">
         {children}
       </h1>

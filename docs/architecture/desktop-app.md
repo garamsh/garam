@@ -80,9 +80,19 @@ ones. The core reads no role, so every member is listed the same
 sections. The sections #2460 section 7 names beyond these have no screen
 and are not listed.
 
-Bots, where the app opens, holds the dashboard of this PC's Bots: one
-sentence on how they are doing, the ones that need the person (not
-responding, or failed to start) and the others.
+The app opens on Chat where the PC has a bot, in the hub or at the
+daemon. Where it has none, it opens on the card that makes the first
+one, a personal assistant. The card asks for a name, what the bot is
+for, an optional note, the Claude login and the bot's look; behind "More
+settings" are the sites it may reach and whether it keeps its files and
+memory. What it is for is the bot's role and, with the note, its SOUL.
+Creating it opens its chat. Where the hub cannot be read, the app opens
+on Bots.
+
+Bots holds the dashboard of this PC's Bots, and its "New bot" opens the
+same card. The dashboard is one sentence on how they are doing, the ones
+that need the person (not responding, or failed to start) and the
+others.
 Each Bot shows one state, which `frontend/src/state.ts` picks from its
 stop flags, its activity and the daemon's `Available` condition. The
 page asks for the list again 5 seconds after each answer.
@@ -100,14 +110,11 @@ the core stops the Bot at once, waits the 5 seconds in which the daemon
 takes a stopped Bot from its host, and starts it. If the app ends in
 that wait, the Bot stays stopped.
 
-A person who is signed out, on a PC with no Bot to show, is asked to
-sign in. The page shows the grant's code and opens the page that
-approves it in the system's browser; cancelling ends the wait in the
-core. Where the PC already has Bots, the dashboard stays and the
-sidebar offers the sign-in. Signed in, the sidebar ends in an account
-menu that
-shows the person's nickname and organizations, which the core reads
-from the public API, and signs out.
+A person who is signed out is offered the sign-in by the sidebar. The
+page shows the grant's code and opens the page that approves it in the
+system's browser; cancelling ends the wait in the core. Signed in, the
+sidebar ends in an account menu that shows the person's nickname and
+organizations, which the core reads from the public API, and signs out.
 
 A bound call that panics rejects in the page rather than ending the
 app, and the page puts it in its own words; the core logs the panic.
@@ -273,6 +280,10 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
   the login is anything but `loggedIn`, or where a Bot reports
   `WaitingForGateway`, and a Bot's screen shows it where that Bot
   does.
+- The card that makes a bot holds the same step. Signed in, it offers
+  this PC's login or a sign-in with another account, which replaces it:
+  the place holds one login for every bot. It does not create a bot
+  while the login is missing or expired.
 - The step starts a session and opens the address the daemon answers in
   the system's browser, with a button to open it again. The person
   pastes the code the sign-in page shows, and the step shows the state

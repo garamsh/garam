@@ -43,3 +43,8 @@ func (s *ParticipantService) CreateBot(ctx context.Context, bot participant.NewB
 func (s *ParticipantService) SetEngine(ctx context.Context, bot, engine string) (participant.Participant, error) {
 	return s.participants.SetEngine(ctx, bot, engine)
 }
+
+// SetLook changes how the bot id is drawn.
+func (s *ParticipantService) SetLook(ctx context.Context, id, look string) error {
+	return s.participants.SetLook(ctx, id, look)
+}

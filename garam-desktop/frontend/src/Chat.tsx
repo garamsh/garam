@@ -1,20 +1,28 @@
 import { Button } from "@garam/design/ui/button";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon, UserRoundIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { BotConversations } from "./BotConversations";
 import { BotInbox } from "./BotInbox";
 import { Conversation } from "./Conversation";
 import type { HubCore, Participant } from "./hub";
+import { HubAvatar } from "./HubAvatar";
 import { message } from "./message";
 import { nameOf } from "./names";
-import { NewBotForm } from "./NewBotForm";
 import type { OpenedChat } from "./place";
 
-// The hub's participants, the conversation with the one opened and the
-// form of a new bot. opened is a chat to open at its message, as a
-// clicked notification asks, a new object each click.
-export function Chat({ core, opened }: { core: HubCore; opened?: OpenedChat }) {
+// The hub's participants and the conversation with the one opened.
+// opened is a chat to open at its message, as a clicked notification
+// asks, a new object each click.
+export function Chat({
+  core,
+  opened,
+  newBot,
+}: {
+  core: HubCore;
+  opened?: OpenedChat;
+  newBot: () => void;
+}) {
   // Absent until the core answers.
   const [all, setAll] = useState<Participant[]>();
   const [failure, setFailure] = useState<string>();
@@ -23,7 +31,6 @@ export function Chat({ core, opened }: { core: HubCore; opened?: OpenedChat }) {
   const [shown, setShown] = useState<OpenedChat>();
   // The participant a click named whom the hub does not hold.
   const [missing, setMissing] = useState<string>();
-  const [creating, setCreating] = useState(false);
   const [mailing, setMailing] = useState(false);
   const [reading, setReading] = useState(false);
   // The opened last acted on, so a later read of the participants
@@ -41,7 +48,6 @@ export function Chat({ core, opened }: { core: HubCore; opened?: OpenedChat }) {
     const other = all.find(
       (one) => one.kind === "bot" && one.id === opened.participant,
     );
-    setCreating(false);
     setMailing(false);
     setReading(false);
     setOpen(other);
@@ -55,19 +61,6 @@ export function Chat({ core, opened }: { core: HubCore; opened?: OpenedChat }) {
     setOpen(one);
   };
 
-  if (creating) {
-    return (
-      <NewBotForm
-        core={core}
-        created={(bot) => {
-          setCreating(false);
-          choose(bot);
-          read();
-        }}
-        cancel={() => setCreating(false)}
-      />
-    );
-  }
   if (open && mailing) {
     return (
       <BotInbox
@@ -110,7 +103,7 @@ export function Chat({ core, opened }: { core: HubCore; opened?: OpenedChat }) {
     <>
       <div className="flex items-center justify-between gap-4 pt-2">
         <h1 className="text-2xl font-bold tracking-tight">Chat</h1>
-        <Button onClick={() => setCreating(true)}>New bot</Button>
+        <Button onClick={newBot}>New bot</Button>
       </div>
       {missing && (
         <p role="alert" className="text-xs text-danger">
@@ -140,6 +133,7 @@ export function Chat({ core, opened }: { core: HubCore; opened?: OpenedChat }) {
                   onClick={() => choose(one)}
                   className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50"
                 >
+                  <HubAvatar id={one.id} size={36} />
                   <Name one={one} />
                   <ChevronRightIcon
                     aria-hidden
@@ -149,6 +143,12 @@ export function Chat({ core, opened }: { core: HubCore; opened?: OpenedChat }) {
               ) : (
                 // The one person is whoever reads this.
                 <div className="flex items-center gap-3 px-4 py-3">
+                  <span
+                    aria-hidden
+                    className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
+                  >
+                    <UserRoundIcon className="size-5" />
+                  </span>
                   <Name one={one} note="You" />
                 </div>
               )}

@@ -100,4 +100,23 @@ describe("BotAvatar", () => {
     rerender(<BotAvatar botId="bot-1" size={40} label="Reviewer" />);
     expect(queryByRole("img", { name: "Reviewer" })).not.toBeNull();
   });
+
+  // A look saved by another version of the kit (#2472).
+  it("draws the bot's default part where the look names an unknown one", () => {
+    const saved = {
+      color: "plaid",
+      head: "crown",
+      face: "monocle",
+      tool: "wrench",
+    } as unknown as BotLook;
+    const { container } = render(
+      <BotAvatar botId="bot-2" look={saved} size={96} />,
+    );
+    // bot-2's default is Ops: orange, a hard hat, nothing on the face.
+    expect(layers(container)).toEqual([
+      "body-orange",
+      "head-hardhat",
+      "tool-wrench",
+    ]);
+  });
 });

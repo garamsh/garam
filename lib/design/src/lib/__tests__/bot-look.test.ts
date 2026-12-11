@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { BOT_CHARACTERS, defaultBotLook } from "../bot-look";
+import {
+  BOT_CHARACTERS,
+  type BotLook,
+  defaultBotLook,
+  parseBotLook,
+} from "../bot-look";
 
 describe("defaultBotLook", () => {
   // The expected names are pinned: a changed hash or a reordered list
@@ -19,5 +24,33 @@ describe("defaultBotLook", () => {
       Array.from({ length: 100 }, (_, i) => defaultBotLook(`bot-${i}`)),
     );
     expect(looks.size).toBe(BOT_CHARACTERS.length);
+  });
+});
+
+describe("parseBotLook", () => {
+  const saved: BotLook = {
+    color: "rose",
+    head: null,
+    face: "glasses",
+    tool: "pencil",
+  };
+
+  it("reads a saved look back, empty slots included", () => {
+    expect(parseBotLook(JSON.stringify(saved), "bot-2")).toEqual(saved);
+  });
+
+  it.each(["", "not json", "null", '"rose"'])(
+    "gives the bot's default look for %j",
+    (text) => {
+      expect(parseBotLook(text, "bot-2")).toEqual(defaultBotLook("bot-2"));
+    },
+  );
+
+  it("replaces only the parts the kit does not hold", () => {
+    const text = JSON.stringify({ ...saved, head: "crown" });
+    expect(parseBotLook(text, "bot-2")).toEqual({
+      ...saved,
+      head: defaultBotLook("bot-2").head,
+    });
   });
 });

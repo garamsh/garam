@@ -70,6 +70,10 @@ export const OWNER = "owner";
 export const hubCore = {
   participants: async () => (await ParticipantService.Participants()) ?? [],
   createBot: async (bot: NewBot) => await ParticipantService.CreateBot(bot),
+  // Changes how a bot is drawn: look is the page's own text.
+  setLook: async (bot: string, look: string) => {
+    await ParticipantService.SetLook(bot, look);
+  },
   conversation: async (bot: string) =>
     (await MessageService.Conversation(bot)) ?? [],
   // The chat between two participants, which the owner only reads.

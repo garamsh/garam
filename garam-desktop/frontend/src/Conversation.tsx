@@ -4,6 +4,7 @@ import { ArrowLeftIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { HubCore, Participant } from "./hub";
+import { HubAvatar } from "./HubAvatar";
 import { message } from "./message";
 import { StarButton } from "./StarButton";
 import { Transcript } from "./Transcript";
@@ -76,6 +77,7 @@ export function Conversation({
         <Button variant="ghost" size="icon" aria-label="Back" onClick={back}>
           <ArrowLeftIcon aria-hidden />
         </Button>
+        <HubAvatar id={other.id} size={36} />
         <h1 className="min-w-0 truncate text-2xl font-bold tracking-tight">
           {other.name}
         </h1>

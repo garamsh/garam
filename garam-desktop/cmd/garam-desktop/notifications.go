@@ -17,8 +17,15 @@ import (
 // frontend/src/place.ts spells it too.
 const openBotEvent = "open-bot"
 
-// botKey is the notification's data that holds the Bot's name.
-const botKey = "bot"
+// openItemEvent asks the page to open the item whose identifier it
+// carries.
+const openItemEvent = "open-item"
+
+// The notification's data: the Bot's name, or the item handed on.
+const (
+	botKey  = "bot"
+	itemKey = "item"
+)
 
 // botNotifications runs the notifiers for as long as the app runs. A
 // desktop without a notification bus leaves the app running without
@@ -27,8 +34,10 @@ const botKey = "bot"
 type botNotifications struct {
 	list     func(context.Context) ([]place.Bot, error)
 	messages message.Service
-	open     func(bot string)
-	system   *notifications.NotificationService
+	titles   app.Titles
+	// open raises the window and emits event with data.
+	open   func(event, data string)
+	system *notifications.NotificationService
 }
 
 // ServiceStartup implements application.ServiceStartup. ctx ends when
@@ -41,8 +50,8 @@ func (b *botNotifications) ServiceStartup(ctx context.Context, options applicati
 	}
 	b.system = system
 	system.OnNotificationResponse(func(result notifications.NotificationResult) {
-		if bot, ok := result.Response.UserInfo[botKey].(string); ok {
-			b.open(bot)
+		if event, data, ok := opened(result.Response.UserInfo); ok {
+			b.open(event, data)
 		}
 	})
 	send := func(n app.Notification) error {
@@ -50,13 +59,13 @@ func (b *botNotifications) ServiceStartup(ctx context.Context, options applicati
 			ID:    cmp.Or(n.ID, n.Bot),
 			Title: n.Title,
 			Body:  n.Body,
-			Data:  map[string]interface{}{botKey: n.Bot},
+			Data:  data(n),
 		})
 	}
 	go app.NewNotifier(b.list, send, place.ClockSleep).Run(ctx, func(err error) {
 		log.Printf("notify: %v", err)
 	})
-	go app.NewReplyNotifier(b.messages, send, place.ClockSleep).Run(ctx, func(err error) {
+	go app.NewReplyNotifier(b.messages, b.titles, send, place.ClockSleep).Run(ctx, func(err error) {
 		log.Printf("notify: %v", err)
 	})
 	return nil
@@ -68,4 +77,25 @@ func (b *botNotifications) ServiceShutdown() error {
 		return nil
 	}
 	return b.system.ServiceShutdown()
+}
+
+// data is what a click on n carries back: the item it tells of, or else
+// its Bot.
+func data(n app.Notification) map[string]interface{} {
+	if n.Item != "" {
+		return map[string]interface{}{itemKey: n.Item}
+	}
+	return map[string]interface{}{botKey: n.Bot}
+}
+
+// opened is the event a click on a notification carrying data emits,
+// and what the event carries: the item it tells of, or else its Bot.
+func opened(data map[string]interface{}) (event, carried string, ok bool) {
+	if item, ok := data[itemKey].(string); ok {
+		return openItemEvent, item, true
+	}
+	if bot, ok := data[botKey].(string); ok {
+		return openBotEvent, bot, true
+	}
+	return "", "", false
 }

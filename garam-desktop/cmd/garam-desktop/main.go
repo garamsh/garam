@@ -63,11 +63,11 @@ func main() {
 		connectormcp.New(), oauth.New(), connectors.GitHub)
 	var window *application.WebviewWindow
 	var wails *application.App
-	botNotes := &botNotifications{list: local.Bots, messages: messages, open: func(bot string) {
+	botNotes := &botNotifications{list: local.Bots, messages: messages, open: func(event, data string) {
 		window.Show()
 		window.UnMinimise()
 		window.Focus()
-		wails.Event.Emit(openBotEvent, bot)
+		wails.Event.Emit(event, data)
 	}}
 	wails = application.New(application.Options{
 		Name: "garam",

@@ -1,7 +1,8 @@
 // Package message owns what participants say to each other: chat and
 // mail, the inbox, the messages held for the owner, the grant requests,
 // the task a chat to a bot becomes, the wake chains and the bot's reply
-// (ADR-0219 decisions 8 to 13). What may be sent it asks permission.
+// (ADR-0219 decisions 8 to 13), and the wake handing an item on causes
+// (decision 15). What may be sent it asks permission.
 package message
 
 import (
@@ -56,6 +57,9 @@ type Message struct {
 	// Result marks a task's result, which is no reply and no send of its
 	// Sender's.
 	Result bool `json:"-"`
+	// Item is the item a hand-off's wake is about, empty for any other
+	// message. A hand-off is chat: it wakes a bot or notifies a person.
+	Item string `json:"item"`
 }
 
 // Draft is a message to be sent. Recipient names a participant, or a
@@ -71,6 +75,43 @@ type Draft struct {
 	// owner sends from none.
 	Task string
 }
+
+// Wake is the wake handing an item on causes (ADR-0219 decision 15),
+// kept as chat from Actor to the owner of the process the item went to.
+type Wake struct {
+	// ID is the move's, and the kept message's: asked again, the wake
+	// answers what it came to and wakes nobody twice.
+	ID string
+	// Actor is who handed the item on, and Task the task it has in hand,
+	// empty for the owner.
+	Actor string
+	Task  string
+	// From and To own the processes the item leaves and goes to, each a
+	// participant or a group; From is empty for an item's creation.
+	From string
+	To   string
+	Item string
+	// Text is the woken one's chat: a bot's task input.
+	Text string
+}
+
+// Woken is what a Wake came to.
+type Woken string
+
+// What a Wake comes to.
+const (
+	// WokenTask gave a bot a task.
+	WokenTask Woken = "woken"
+	// WokenNotified notifies a person.
+	WokenNotified Woken = "notified"
+	// WokenHeld waits for the owner's approval.
+	WokenHeld Woken = "held"
+	// WokenDenied is refused, and wakes nobody ever.
+	WokenDenied Woken = "denied"
+	// WokenNobody is a person handing an item to themself, who is told
+	// nothing of what they did.
+	WokenNobody Woken = "not-woken"
+)
 
 // Mail is one mail of an inbox.
 type Mail struct {

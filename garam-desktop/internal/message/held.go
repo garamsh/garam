@@ -13,8 +13,8 @@ func (s *service) Held(ctx context.Context) ([]Message, error) {
 	return s.repository.Held(ctx)
 }
 
-// Approve implements Service. An approved chat to a bot wakes it only
-// while its chain allows one more wake.
+// Approve implements Service. An approved chat to a bot, a hand-off's
+// included, wakes it only while its chain allows one more wake.
 func (s *service) Approve(ctx context.Context, id string, forGood bool) error {
 	s.deciding.Lock()
 	defer s.deciding.Unlock()
@@ -48,7 +48,7 @@ func (s *service) Approve(ctx context.Context, id string, forGood bool) error {
 		}
 	}
 	if forGood {
-		action, err := action(m.Kind)
+		action, err := granted(m)
 		if err != nil {
 			return err
 		}
@@ -74,4 +74,13 @@ func (s *service) Refuse(ctx context.Context, id string) error {
 		err = ErrUnknown
 	}
 	return err
+}
+
+// granted is the action approving m for good grants its sender: a
+// hand-off's is the wake, which a chat's grant does not cover.
+func granted(m Message) (permission.Action, error) {
+	if m.Item != "" {
+		return permission.ActionWake, nil
+	}
+	return action(m.Kind)
 }

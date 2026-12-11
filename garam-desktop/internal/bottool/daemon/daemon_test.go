@@ -1,0 +1,354 @@
+package daemon_test
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
+	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/bottool/daemon"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
+	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	participantdaemon "github.com/garamsh/garam/garam-desktop/internal/participant/daemon"
+	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
+	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/store"
+)
+
+// hub is the app over the reference daemon, with the bots mira and
+// noor, each declaring the hub's tools entry, and the tools' server
+// running.
+type hub struct {
+	api          *reference.Server
+	socket       string
+	messages     message.Service
+	participants participant.Service
+	permissions  permission.Service
+	failures     chan error
+}
+
+func newHub(t *testing.T, bots ...string) *hub {
+	t.Helper()
+	h := &hub{failures: make(chan error, 16)}
+	dir, err := os.MkdirTemp("", "tool-")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	h.socket = filepath.Join(dir, "api.sock")
+	listener, err := v1alpha1.Listen(h.socket, -1)
+	require.NoError(t, err)
+	h.api = reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}})
+	server := &http.Server{Handler: h.api.Handler(), ConnContext: v1alpha1.ConnContext}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+	t.Setenv(v1alpha1.SocketEnv, h.socket)
+
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	local := place.New(nil)
+	h.participants = participant.NewService(participantsqlite.New(db), participantdaemon.New(local))
+	require.NoError(t, h.participants.EnsureOwner(t.Context(), "Ada"))
+	kept := messagesqlite.New(db)
+	h.permissions = permission.NewService(permissionsqlite.New(db), h.participants, kept, time.Now)
+	h.messages = message.NewService(kept, h.participants, h.permissions, messagedaemon.New(local), time.Now)
+	for _, name := range bots {
+		_, err := h.participants.CreateBot(t.Context(),
+			participant.NewBot{Name: name, Role: "Writer", Harness: "claude-code"})
+		require.NoError(t, err)
+		h.declareHub(t, name)
+	}
+	h.limits(t, permission.Settings{BotToBot: true, MailsPerHour: 30, WakeDepth: 8, Wakes: 32})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	tools := daemon.New(bottool.NewService(h.messages, h.participants), h.participants, local, place.ClockSleep)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		tools.Run(ctx, func(err error) { h.failures <- err })
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+		close(h.failures)
+		for err := range h.failures {
+			t.Errorf("the tools' server failed: %v", err)
+		}
+	})
+	return h
+}
+
+// declareHub adds the hub's garam-mode tools entry to the Bot name, as
+// the declaration of a later change does.
+func (h *hub) declareHub(t *testing.T, name string) {
+	t.Helper()
+	client := &http.Client{Transport: &http.Transport{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", h.socket)
+		},
+	}}
+	response, err := client.Get("http://daemon" + v1alpha1.Prefix + "/objects/Bot/" + name)
+	require.NoError(t, err)
+	body, err := io.ReadAll(response.Body)
+	require.NoError(t, err)
+	require.NoError(t, response.Body.Close())
+	var entry v1alpha1.Entry
+	require.NoError(t, json.Unmarshal(body, &entry))
+	var bot declared.Bot
+	require.NoError(t, json.Unmarshal(entry.Object, &bot))
+	bot.Spec.Permissions.Tools = append(bot.Spec.Permissions.Tools, declared.ToolPermission{Name: bottool.Entry})
+	_, err = place.New(nil).Replace(t.Context(), place.OfBot(bot), entry.Revision)
+	require.NoError(t, err)
+}
+
+func (h *hub) limits(t *testing.T, s permission.Settings) {
+	t.Helper()
+	require.NoError(t, h.permissions.SetSettings(t.Context(), s))
+}
+
+// ask is the owner's chat to bot, given to it as its task in hand.
+func (h *hub) ask(t *testing.T, bot, body string) message.Message {
+	t.Helper()
+	m, err := h.messages.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: bot, Body: body,
+	})
+	require.NoError(t, err)
+	h.hand(t, bot, m.ID)
+	return m
+}
+
+// hand gives bot its task id and has it take the task in hand.
+func (h *hub) hand(t *testing.T, bot, id string) {
+	t.Helper()
+	_, err := h.messages.Deliver(t.Context())
+	require.NoError(t, err)
+	require.NoError(t, h.api.StartMessageTask(bot, "work", id))
+}
+
+// finish ends bot's task id with no result.
+func (h *hub) finish(t *testing.T, bot, id string) {
+	t.Helper()
+	require.NoError(t, h.api.FinishMessage(bot, id, v1alpha1.OutcomeDone, ""))
+	_, err := h.messages.Deliver(t.Context())
+	require.NoError(t, err)
+}
+
+// call is bot's harness calling the hub's tool name, once the server
+// has put the list.
+func (h *hub) call(t *testing.T, bot, name string, arguments any) v1alpha1.ToolAnswer {
+	t.Helper()
+	data, err := json.Marshal(arguments)
+	require.NoError(t, err)
+	var result reference.ToolResult
+	require.Eventually(t, func() bool {
+		result, err = h.api.CallTool(t.Context(), bot, bottool.Entry, name, data)
+		require.NoError(t, err)
+		return result.RPCError == nil
+	}, 5*time.Second, 10*time.Millisecond, "the hub's tools are listed on %s", bot)
+	require.NotNil(t, result.Result)
+	return *result.Result
+}
+
+// text is the answer's one text block.
+func text(t *testing.T, a v1alpha1.ToolAnswer) string {
+	t.Helper()
+	require.Len(t, a.Content, 1)
+	var block struct{ Type, Text string }
+	require.NoError(t, json.Unmarshal(a.Content[0], &block))
+	require.Equal(t, "text", block.Type)
+	return block.Text
+}
+
+// sent is the id and state a send was answered.
+func sent(t *testing.T, a v1alpha1.ToolAnswer) (string, string) {
+	t.Helper()
+	require.False(t, a.IsError, text(t, a))
+	var s struct{ ID, State string }
+	require.NoError(t, json.Unmarshal(a.StructuredContent, &s))
+	return s.ID, s.State
+}
+
+func TestServer_TwoBotsTalkUntilTheChainsDepthStopsThem(t *testing.T) {
+	for name, c := range map[string]struct {
+		settings permission.Settings
+		// turns is how many chats the bots send before the limit.
+		turns int
+	}{
+		"depth": {permission.Settings{BotToBot: true, MailsPerHour: 30, WakeDepth: 8, Wakes: 32}, 7},
+		"wakes": {permission.Settings{BotToBot: true, MailsPerHour: 30, WakeDepth: 8, Wakes: 4}, 3},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHub(t, "mira", "noor")
+			h.limits(t, c.settings)
+			// mira may start; each turn after it is the one reply.
+			require.NoError(t, h.permissions.Grant(t.Context(), permission.Grant{
+				Principal: "mira", Action: permission.ActionChatSend, Resource: "noor",
+			}))
+			start := h.ask(t, "mira", "talk to noor")
+			bot, other, task, last := "mira", "noor", start.ID, ""
+			turns := 0
+			for {
+				answer := h.call(t, bot, bottool.SendChat, map[string]string{
+					"to": other, "text": "your turn", "replyTo": last,
+				})
+				if answer.IsError {
+					assert.Contains(t, text(t, answer), "denied")
+					break
+				}
+				id, state := sent(t, answer)
+				require.Equal(t, string(message.StateSent), state, "each turn is allowed")
+				turns++
+				require.LessOrEqual(t, turns, 8, "the chain stops them")
+				h.finish(t, bot, task)
+				h.hand(t, other, id)
+				bot, other, task, last = other, bot, id, id
+			}
+			assert.Equal(t, c.turns, turns)
+		})
+	}
+}
+
+func TestServer_SendsAsTheCallingBotFromItsTask(t *testing.T) {
+	h := newHub(t, "mira", "noor")
+	start := h.ask(t, "mira", "mail noor")
+
+	answer := h.call(t, "mira", bottool.SendMail, map[string]string{"to": "noor", "text": "hello"})
+
+	id, state := sent(t, answer)
+	assert.Equal(t, string(message.StateHeld), state, "bot to bot needs a grant")
+	held, err := h.messages.Held(t.Context())
+	require.NoError(t, err)
+	require.Len(t, held, 1)
+	assert.Equal(t, id, held[0].ID)
+	assert.Equal(t, "mira", held[0].Sender, "the sender is the calling bot")
+	assert.Equal(t, start.ID, held[0].Chain)
+	assert.Equal(t, 1, held[0].Depth)
+	assert.Contains(t, text(t, answer), "held")
+
+	answer = h.call(t, "mira", bottool.SendMail, map[string]any{"to": "noor", "text": "hi", "sender": "noor"})
+	assert.True(t, answer.IsError, "a sender is no argument")
+}
+
+func TestServer_RefusesASendFromNoTaskTheHubGave(t *testing.T) {
+	h := newHub(t, "mira")
+	require.NoError(t, h.api.StartMessageTask("mira", "work", "made-up"))
+
+	answer := h.call(t, "mira", bottool.SendChat, map[string]string{"to": participant.OwnerID, "text": "hi"})
+
+	assert.True(t, answer.IsError)
+	assert.Contains(t, text(t, answer), "task it has in hand")
+}
+
+func TestServer_ReadsTheInboxOfTheCallingBot(t *testing.T) {
+	h := newHub(t, "mira", "noor")
+	for _, to := range []string{"mira", "mira", "noor"} {
+		_, err := h.messages.Send(t.Context(), message.Draft{
+			Kind: message.KindMail, Sender: participant.OwnerID, Recipient: to, Body: strings.Repeat("x", 250),
+		})
+		require.NoError(t, err)
+	}
+	h.ask(t, "mira", "read your mail")
+
+	var inbox struct {
+		Mail []struct {
+			ID, From, Preview string
+			Read, Truncated   bool
+		}
+	}
+	answer := h.call(t, "mira", bottool.ListInbox, map[string]any{})
+	require.False(t, answer.IsError, text(t, answer))
+	require.NoError(t, json.Unmarshal(answer.StructuredContent, &inbox))
+	require.Len(t, inbox.Mail, 2, "only mira's")
+	assert.Equal(t, participant.OwnerID, inbox.Mail[0].From)
+	assert.Len(t, inbox.Mail[0].Preview, 200)
+	assert.True(t, inbox.Mail[0].Truncated)
+
+	answer = h.call(t, "mira", bottool.ReadMail, map[string]string{"id": inbox.Mail[0].ID})
+	require.False(t, answer.IsError, text(t, answer))
+	var mail struct{ Text string }
+	require.NoError(t, json.Unmarshal(answer.StructuredContent, &mail))
+	assert.Len(t, mail.Text, 250)
+
+	answer = h.call(t, "mira", bottool.ListInbox, map[string]bool{"unreadOnly": true})
+	require.NoError(t, json.Unmarshal(answer.StructuredContent, &inbox))
+	assert.Len(t, inbox.Mail, 1, "the read mail is read")
+
+	noors, err := h.messages.Inbox(t.Context(), "noor")
+	require.NoError(t, err)
+	answer = h.call(t, "mira", bottool.ReadMail, map[string]string{"id": noors[0].ID})
+	assert.True(t, answer.IsError, "another's mail")
+}
+
+func TestServer_ListsWhomTheBotCanAddress(t *testing.T) {
+	h := newHub(t, "mira", "noor")
+	h.ask(t, "mira", "who is here")
+
+	answer := h.call(t, "mira", bottool.ListParticipants, nil)
+
+	require.False(t, answer.IsError, text(t, answer))
+	var list struct{ Participants []struct{ ID, Kind string } }
+	require.NoError(t, json.Unmarshal(answer.StructuredContent, &list))
+	ids := []string{}
+	for _, p := range list.Participants {
+		ids = append(ids, p.ID)
+	}
+	assert.ElementsMatch(t, []string{participant.OwnerID, "noor"}, ids)
+}
+
+// unserved records the calls the server answers, for a daemon that
+// serves no tools.
+type unserved struct {
+	mu    sync.Mutex
+	polls int
+}
+
+func (u *unserved) PutTools(context.Context, string, string, v1alpha1.ToolList) error {
+	return place.ErrUnsupported
+}
+
+func (u *unserved) ToolCalls(context.Context, time.Duration) ([]v1alpha1.ToolCall, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.polls++
+	return nil, place.ErrUnsupported
+}
+
+func (u *unserved) AnswerToolCall(context.Context, string, v1alpha1.ToolAnswer) error {
+	return place.ErrUnsupported
+}
+
+func TestServer_WaitsQuietlyForADaemonWithoutTools(t *testing.T) {
+	h := newHub(t, "mira")
+	client := &unserved{}
+	waited := make(chan time.Duration, 1)
+	ctx, cancel := context.WithCancel(t.Context())
+	server := daemon.New(bottool.NewService(h.messages, h.participants), h.participants, client,
+		func(_ context.Context, d time.Duration) error {
+			waited <- d
+			cancel()
+			return context.Canceled
+		})
+
+	server.Run(ctx, func(err error) { t.Errorf("a daemon without tools is no failure: %v", err) })
+
+	assert.Equal(t, 5*time.Minute, <-waited)
+	asked := h.ask(t, "mira", "still chats")
+	assert.Equal(t, message.StateSent, asked.State)
+}

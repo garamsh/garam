@@ -1,0 +1,255 @@
+package bottool
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+)
+
+// The names of the hub's tools.
+const (
+	SendChat         = "send_chat"
+	SendMail         = "send_mail"
+	ListInbox        = "list_inbox"
+	ReadMail         = "read_mail"
+	ListParticipants = "list_participants"
+)
+
+// previewRunes is how much of a mail list_inbox shows.
+const previewRunes = 200
+
+var sendSchema = json.RawMessage(`{"type":"object","properties":{` +
+	`"to":{"type":"string","description":"The id of a participant or a group, from list_participants"},` +
+	`"text":{"type":"string","description":"What to say"},` +
+	`"replyTo":{"type":"string","description":"The id of the message this answers, if it answers one"}},` +
+	`"required":["to","text"],"additionalProperties":false}`)
+
+var tools = []Tool{
+	{
+		Name: SendChat,
+		Description: "Chat to a participant. A chat to a bot wakes it with a task; a chat to the owner notifies them. " +
+			"It may be refused with the reason, or held until the owner approves it.",
+		Schema: sendSchema,
+	},
+	{
+		Name: SendMail,
+		Description: "Mail a participant. Mail waits in their inbox and wakes nobody. " +
+			"It may be refused with the reason, or held until the owner approves it.",
+		Schema: sendSchema,
+	},
+	{
+		Name:        ListInbox,
+		Description: "List the mail in your inbox, oldest first, with the start of each.",
+		Schema: json.RawMessage(`{"type":"object","properties":{` +
+			`"unreadOnly":{"type":"boolean","description":"List only the mail you have not read"}},` +
+			`"additionalProperties":false}`),
+	},
+	{
+		Name:        ReadMail,
+		Description: "Read one mail of your inbox in full, which marks it read.",
+		Schema: json.RawMessage(`{"type":"object","properties":{` +
+			`"id":{"type":"string","description":"The mail's id, from list_inbox"}},` +
+			`"required":["id"],"additionalProperties":false}`),
+	},
+	{
+		Name:        ListParticipants,
+		Description: "List the participants you can address: the owner and the other bots, with their roles.",
+		Schema:      json.RawMessage(`{"type":"object","additionalProperties":false}`),
+	},
+}
+
+func (s *service) Tools() []Tool {
+	return append([]Tool(nil), tools...)
+}
+
+func (s *service) Call(ctx context.Context, c Call) Answer {
+	var (
+		value any
+		err   error
+	)
+	switch c.Name {
+	case SendChat:
+		value, err = s.send(ctx, c, message.KindChat)
+	case SendMail:
+		value, err = s.send(ctx, c, message.KindMail)
+	case ListInbox:
+		value, err = s.inbox(ctx, c)
+	case ReadMail:
+		value, err = s.read(ctx, c)
+	case ListParticipants:
+		value, err = s.list(ctx, c)
+	default:
+		return failed(fmt.Sprintf("the hub serves no tool %q", c.Name))
+	}
+	if err != nil {
+		return failed(err.Error())
+	}
+	return answered(value)
+}
+
+// sent is what a send is answered.
+type sent struct {
+	ID    string `json:"id"`
+	State string `json:"state"`
+	Note  string `json:"note,omitempty"`
+}
+
+type sendArguments struct {
+	To      string `json:"to"`
+	Text    string `json:"text"`
+	ReplyTo string `json:"replyTo"`
+}
+
+// send sends as the bot that called, from its task in hand.
+func (s *service) send(ctx context.Context, c Call, kind message.Kind) (any, error) {
+	var a sendArguments
+	if err := arguments(c, &a); err != nil {
+		return nil, err
+	}
+	m, err := s.messages.Send(ctx, message.Draft{
+		Kind: kind, Sender: c.Bot, Recipient: a.To, Body: a.Text, RepliedTo: a.ReplyTo, Task: c.Task,
+	})
+	if err != nil {
+		return nil, err
+	}
+	answer := sent{ID: m.ID, State: string(m.State)}
+	if m.State == message.StateHeld {
+		answer.Note = "held for the owner's approval: it goes when the owner approves it, and not if they refuse it"
+	}
+	return answer, nil
+}
+
+// mail is one mail as a bot reads it.
+type mail struct {
+	ID        string    `json:"id"`
+	From      string    `json:"from"`
+	Group     string    `json:"group,omitempty"`
+	ReplyTo   string    `json:"replyTo,omitempty"`
+	SentAt    time.Time `json:"sentAt"`
+	Read      bool      `json:"read"`
+	Text      string    `json:"text,omitempty"`
+	Preview   string    `json:"preview,omitempty"`
+	Truncated bool      `json:"truncated,omitempty"`
+}
+
+func mailOf(m message.Mail) mail {
+	return mail{ID: m.ID, From: m.Sender, Group: m.Group, ReplyTo: m.RepliedTo, SentAt: m.SentAt, Read: m.Read}
+}
+
+type inboxArguments struct {
+	UnreadOnly bool `json:"unreadOnly"`
+}
+
+func (s *service) inbox(ctx context.Context, c Call) (any, error) {
+	var a inboxArguments
+	if err := arguments(c, &a); err != nil {
+		return nil, err
+	}
+	all, err := s.messages.Inbox(ctx, c.Bot)
+	if err != nil {
+		return nil, err
+	}
+	listed := []mail{}
+	for _, m := range all {
+		if a.UnreadOnly && m.Read {
+			continue
+		}
+		one := mailOf(m)
+		runes := []rune(m.Body)
+		one.Preview, one.Truncated = m.Body, len(runes) > previewRunes
+		if one.Truncated {
+			one.Preview = string(runes[:previewRunes])
+		}
+		listed = append(listed, one)
+	}
+	return map[string][]mail{"mail": listed}, nil
+}
+
+type readArguments struct {
+	ID string `json:"id"`
+}
+
+func (s *service) read(ctx context.Context, c Call) (any, error) {
+	var a readArguments
+	if err := arguments(c, &a); err != nil {
+		return nil, err
+	}
+	all, err := s.messages.Inbox(ctx, c.Bot)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range all {
+		if m.ID != a.ID {
+			continue
+		}
+		if err := s.messages.MarkRead(ctx, c.Bot, m.ID); err != nil {
+			return nil, err
+		}
+		one := mailOf(m)
+		one.Read, one.Text = true, m.Body
+		return one, nil
+	}
+	return nil, fmt.Errorf("%w: no mail %q in your inbox", message.ErrUnknown, a.ID)
+}
+
+// addressee is one participant as a bot sees it.
+type addressee struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+	Role string `json:"role,omitempty"`
+}
+
+func (s *service) list(ctx context.Context, c Call) (any, error) {
+	if err := arguments(c, &struct{}{}); err != nil {
+		return nil, err
+	}
+	all, err := s.participants.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	listed := []addressee{}
+	for _, p := range all {
+		if p.ID == c.Bot {
+			continue
+		}
+		listed = append(listed, addressee{ID: p.ID, Name: p.Name, Kind: string(p.Kind), Role: p.Role})
+	}
+	return map[string][]addressee{"participants": listed}, nil
+}
+
+// errArguments is a call whose arguments its tool's schema does not
+// admit.
+var errArguments = errors.New("the arguments do not fit the tool's input schema")
+
+// arguments reads c's arguments into into, refusing a member it does
+// not name. Absent arguments are none.
+func arguments(c Call, into any) error {
+	raw := bytes.TrimSpace(c.Arguments)
+	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
+		raw = []byte("{}")
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(into); err != nil {
+		return fmt.Errorf("%w: %w", errArguments, err)
+	}
+	return nil
+}
+
+func answered(value any) Answer {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return failed("the hub could not write its answer")
+	}
+	return Answer{Text: string(data), Structured: data}
+}
+
+func failed(text string) Answer {
+	return Answer{Text: text, Failed: true}
+}

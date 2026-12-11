@@ -54,7 +54,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   sending, conversations, the inbox, held messages, grant requests and
   the settings to the page.
 - Every send is decided by `Check` and kept in the same step, one send
-  at a time. A refused message is kept; a held or refused mail counts
+  at a time. A bot sends only from the task it has in hand, the one it
+  was given or else its oldest pending one: what it sends, a reply
+  included, is in that task's wake chain one step deeper, and a send
+  naming no such task is refused, so no chain starts again at depth 0. A refused message is kept; a held or refused mail counts
   against the sender's hourly limit. Approving a held chat to a bot
   asks `Check` for the wake again.
 - A task's result is not a send: no `Check` decides it, and it counts as
@@ -101,9 +104,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   the standing grants and the settings of decision 13, with its SQLite
   code in `sqlite/`. It asks an interface for who takes part, and one
   for what was already said, which `internal/message/sqlite/` answers.
-  A group's lead acting on itself gets nothing from leading it. A tool
-  call is decided through `internal/message/`, which no bot tool calls
-  yet. The page lists no standing grant and no group, and revokes and
+  A group's lead acting on itself gets nothing from leading it. A
+  connector's tool call is decided through `internal/message/`, which
+  no bot calls yet. The page lists no standing grant and no group, and revokes and
   changes neither.
 - `internal/automation/` holds the owner's automations, with its SQLite
   code in `sqlite/`, and `internal/app/` binds creating, listing,
@@ -132,6 +135,19 @@ The app around them is [desktop-app.md](./desktop-app.md).
   by removing again. `internal/app/` binds adding, listing, removing,
   giving and taking back to the page, which has no screen for them yet;
   the hub calls no connector's server yet.
+- `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
+  `send_mail`, `list_inbox`, `read_mail` and `list_participants`. The
+  sender is the Bot the call came from and the task the daemon names,
+  never an argument, and each send goes through the same `Send` as the
+  owner's, so a bot reads why one was refused or that it is held for
+  the owner. Its `daemon/` serves them over interface 12 release 0.6.0
+  while the app runs: it puts their list on each bot's `hub` entry,
+  keeps a poll of calls waiting and answers each by its deadline. A
+  daemon older than 0.6.0 or unreachable is waited for, and the bots
+  chat as before. No bot declares the `hub` entry yet: the daemon holds
+  a Bot that declares tools until its harness can reach them, which
+  [#2408](https://github.com/garamsh/garam/issues/2408) brings with the
+  declaration (decision 8).
 - `internal/boundary/` holds the import rules of decision 2.
 
 ## Participants

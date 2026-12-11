@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // Repository is the message.Repository over the hub's database.
@@ -85,13 +86,13 @@ func (r *Repository) Conversations(
 			"GROUP BY CASE WHEN sender = ?1 THEN recipient ELSE sender END) ORDER BY m.seq DESC",
 		participant)
 	if err != nil {
-		return nil, fmt.Errorf("list the conversations: %w", err)
+		return nil, errorx.Wrap(err, "list the conversations")
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var c message.Conversation
 		if err := scan(rows, &c.Last); err != nil {
-			return nil, fmt.Errorf("list the conversations: %w", err)
+			return nil, errorx.Wrap(err, "list the conversations")
 		}
 		c.With = c.Last.Sender
 		if c.With == participant {

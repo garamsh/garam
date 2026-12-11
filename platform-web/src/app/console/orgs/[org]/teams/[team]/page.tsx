@@ -115,7 +115,7 @@ export default async function TeamPage({ params }: Params) {
   const resolved = resolveTeamMembers(members.data, people, directory);
   const agentsUnlisted = agents.status === "forbidden";
   const unlisted = [
-    ...(people.status === "forbidden" ? ["people"] : []),
+    ...(people.status === "forbidden" ? ["members"] : []),
     ...(agentsUnlisted ? ["agents"] : []),
   ];
   const memberships =

@@ -145,7 +145,7 @@ describe("people", () => {
     const invite = screen.getByRole("button", { name: "Invite members" });
     expect(invite).toHaveAttribute("aria-disabled", "true");
     expect(invite).toHaveAccessibleDescription(
-      "No policy lets you invite people.",
+      "No policy lets you invite members.",
     );
   });
 

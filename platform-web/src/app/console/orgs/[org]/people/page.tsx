@@ -96,7 +96,7 @@ export default async function PeoplePage({ params, searchParams }: Params) {
     choices.may.get("invite") === "denied" ? (
       <InactiveButton
         variant="default"
-        reason="No policy lets you invite people."
+        reason="No policy lets you invite members."
       >
         Invite members
       </InactiveButton>

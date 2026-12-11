@@ -142,7 +142,7 @@ test.describe("people", () => {
     ).toContainText("Member");
     await expect(invite).toHaveAttribute("aria-disabled", "true");
     await expect(invite).toHaveAccessibleDescription(
-      "No policy lets you invite people.",
+      "No policy lets you invite members.",
     );
   });
 

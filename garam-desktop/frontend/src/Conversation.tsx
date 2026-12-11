@@ -7,7 +7,14 @@ import {
   DropdownMenuTrigger,
 } from "@garam/design/ui/dropdown-menu";
 import { EllipsisIcon, SettingsIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type Dispatch,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import type { HubCore, Participant } from "./hub";
 import { HubAvatar } from "./HubAvatar";
@@ -23,6 +30,8 @@ export function Conversation({
   other,
   shown,
   working,
+  draft,
+  setDraft,
   where,
   engine,
   settings,
@@ -32,8 +41,11 @@ export function Conversation({
   core: HubCore;
   other: Participant;
   shown?: { message: string };
-  // The other has a task in hand.
-  working: boolean;
+  // The other has a task in hand; absent where that is not known.
+  working?: boolean;
+  // What was typed and not sent, kept by the screen between chats.
+  draft: string;
+  setDraft: Dispatch<SetStateAction<string>>;
   // Where the other runs, once the core says.
   where?: string;
   // The engine the other runs on, by name, where the catalog has it.
@@ -47,12 +59,13 @@ export function Conversation({
 }) {
   const read = useCallback(() => core.conversation(other.id), [core, other.id]);
   const { data: entries, failure: readFailure, refresh } = usePolled(read);
-  const [draft, setDraft] = useState("");
   // Whether the draft goes as a mail, which the other reads in its
   // inbox, and not as a chat message.
   const [asMail, setAsMail] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendFailure, setSendFailure] = useState<string>();
+  // A mail went, which the chat does not show.
+  const [mailed, setMailed] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const marked = useRef<HTMLLIElement>(null);
   // The shown the view last scrolled to, so later messages scroll to
@@ -77,6 +90,7 @@ export function Conversation({
     if (sending || !draft.trim()) return;
     setSending(true);
     setSendFailure(undefined);
+    setMailed(false);
     (asMail
       ? core.sendMail(other.id, draft, "")
       : core.send(other.id, draft)
@@ -85,6 +99,7 @@ export function Conversation({
         // What was typed meanwhile stays.
         setDraft((now) => (now === draft ? "" : now));
         setSending(false);
+        setMailed(asMail);
         refresh();
       },
       (error) => {
@@ -103,7 +118,9 @@ export function Conversation({
             {other.name}
           </h1>
           <p className="truncate text-xs text-muted-foreground">
-            {[working ? "Working" : "Idle", where].filter(Boolean).join(" · ")}
+            {[working === undefined ? "" : working ? "Working" : "Idle", where]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         </div>
         <StarButton kind="chat" id={other.id} name={other.name} />
@@ -149,6 +166,11 @@ export function Conversation({
         </p>
       )}
       <div ref={end} />
+      {mailed && (
+        <p role="status" className="text-xs text-muted-foreground">
+          Mail sent
+        </p>
+      )}
       {sendFailure && (
         <p role="alert" className="text-xs text-danger">
           {sendFailure}

@@ -1,5 +1,12 @@
 import { Button } from "@garam/design/ui/button";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { BotConversations } from "./BotConversations";
 import { BotInbox } from "./BotInbox";
@@ -39,6 +46,8 @@ export function Chat({
   const [shown, setShown] = useState<OpenedChat>();
   // The participant a click named whom the hub does not hold.
   const [missing, setMissing] = useState<string>();
+  // What was typed in each conversation and not sent, by bot id.
+  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
   const [mailing, setMailing] = useState(false);
   const [reading, setReading] = useState(false);
   // The opened last acted on, so a later read of the participants
@@ -58,30 +67,44 @@ export function Chat({
   }, [core]);
   useEffect(read, [read]);
   const bots = useMemo(() => all?.filter((one) => one.kind === "bot"), [all]);
+  // What the core could not say about where the bots run or which
+  // engines there are.
+  const [whereFailure, setWhereFailure] = useState<string>();
+  const [enginesFailure, setEnginesFailure] = useState<string>();
   useEffect(() => {
     if (!bots) return;
     let current = true;
-    void Promise.all(
-      bots.map(
-        async (bot) =>
-          [
-            bot.id,
-            (await core.readBot(bot.id)).settings.environment.runtime ||
-              "This PC",
-          ] as const,
-      ),
-    ).then(
-      (pairs) => current && setWhere(new Map(pairs)),
-      () => {},
-    );
+    void Promise.allSettled(
+      bots.map(async (bot) => {
+        const read = await core.readBot(bot.id);
+        return [
+          bot.id,
+          read.settings.environment.runtime || "This PC",
+        ] as const;
+      }),
+    ).then((results) => {
+      if (!current) return;
+      setWhere(
+        new Map(
+          results.flatMap((one) =>
+            one.status === "fulfilled" ? [one.value] : [],
+          ),
+        ),
+      );
+      const failed = results.find((one) => one.status === "rejected");
+      setWhereFailure(failed && message(failed.reason));
+    });
     return () => {
       current = false;
     };
   }, [core, bots]);
   useEffect(() => {
     core.engines().then(
-      (list) => setEngines(new Map(list.map((one) => [one.id, one.name]))),
-      () => {},
+      (list) => {
+        setEngines(new Map(list.map((one) => [one.id, one.name])));
+        setEnginesFailure(undefined);
+      },
+      (error) => setEnginesFailure(message(error)),
     );
   }, [core]);
   const working = useMemo(
@@ -116,6 +139,12 @@ export function Chat({
     setOpen(one);
   };
 
+  const draftOf = (id: string) => (next: SetStateAction<string>) =>
+    setDrafts((all) => ({
+      ...all,
+      [id]: typeof next === "function" ? next(all[id] ?? "") : next,
+    }));
+
   const pane = () => {
     if (open && mailing) {
       return (
@@ -147,7 +176,10 @@ export function Chat({
           core={core}
           other={open}
           shown={shown}
-          working={working.has(open.id)}
+          // Unknown until the place has answered once.
+          working={listing.data ? working.has(open.id) : undefined}
+          draft={drafts[open.id] ?? ""}
+          setDraft={draftOf(open.id)}
           where={where.get(open.id)}
           engine={open.harness ? engines.get(open.harness) : undefined}
           settings={() => botSettings(open.id)}
@@ -181,9 +213,20 @@ export function Chat({
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         {missing && (
           <p role="alert" className="text-xs text-danger">
-            Couldn’t open the chat with {missing}: no such bot is here.
+            {missing} is no longer here. Choose another bot from the list.
           </p>
         )}
+        {[
+          whereFailure && `where the bots run: ${whereFailure}`,
+          enginesFailure && `which engines there are: ${enginesFailure}`,
+          listing.failure && `which bots are working: ${listing.failure}`,
+        ]
+          .filter((line) => line)
+          .map((line) => (
+            <p key={line} role="alert" className="text-xs text-danger">
+              Couldn’t read {line}
+            </p>
+          ))}
         {failure && (
           <div className="flex flex-col items-start gap-2">
             <p role="alert" className="text-xs text-danger">

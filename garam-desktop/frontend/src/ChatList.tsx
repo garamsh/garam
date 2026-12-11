@@ -64,6 +64,11 @@ export function ChatList({
               onChange={(event) => setQuery(event.target.value)}
             />
           </div>
+          {found.length === 0 && (
+            <p className="px-2 py-1.5 text-xs text-muted-foreground">
+              No bot matches
+            </p>
+          )}
           <ul aria-label="Bots" className="flex flex-col">
             {found.map((bot) => (
               <li key={bot.id}>

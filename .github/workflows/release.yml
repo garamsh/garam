@@ -262,28 +262,36 @@ jobs:
 
   # ADR-0231: the release's packages are published on garam.sh's
   # release storage, not as GitHub release assets. The storage is
-  # reached by a plain HTTPS PUT and GET against an address and a bearer
-  # token that are the repository variable RELEASES_UPLOAD_URL and the
-  # secret RELEASES_UPLOAD_TOKEN, so no vendor, address or credential is
-  # written here; the job fails at its first step while either is
-  # unset, and re-running it once they are set publishes the packages.
-  # The packages go up before `index.json` does, so the index never
-  # names a file the storage lacks. `mvmd` builds and uploads its own
-  # packages under the same prefix from its own repository.
+  # RustFS on aurora, spoken to through its S3 API by the runner's S3
+  # client, configured by endpoint alone, so another S3-compatible store
+  # replaces it by changing the values below. Its write-only key is the
+  # `releases` environment's secrets, which only a `v*` tag may use; the
+  # job fails at its first step while they are unset. Files go to
+  # garam/<version>/ and are never overwritten; `garam/index.json` goes
+  # last, so the index never names a file the storage lacks. `mvmd`
+  # builds and uploads its own packages under its own prefix from its
+  # own repository.
   packages:
     needs: images
     runs-on: ubuntu-24.04
+    environment: releases
     permissions:
       contents: read
     env:
-      RELEASES_UPLOAD_URL: ${{ vars.RELEASES_UPLOAD_URL }}
-      RELEASES_UPLOAD_TOKEN: ${{ secrets.RELEASES_UPLOAD_TOKEN }}
+      RELEASES_ENDPOINT: https://releases-s3.garam.sh
+      RELEASES_BUCKET: releases
+      RELEASES_PUBLIC: https://dl.garam.sh
+      AWS_ACCESS_KEY_ID: ${{ secrets.RELEASES_S3_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.RELEASES_S3_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
       VERSION: ${{ needs.images.outputs.version }}
       PRERELEASE: ${{ needs.images.outputs.prerelease }}
     steps:
       - run: |
-          test -n "$RELEASES_UPLOAD_URL" && test -n "$RELEASES_UPLOAD_TOKEN" \
-            || { echo 'packages: the RELEASES_UPLOAD_URL variable and the RELEASES_UPLOAD_TOKEN secret are unset: nothing published (ADR-0231)' >&2; exit 1; }
+          test -n "$AWS_ACCESS_KEY_ID" && test -n "$AWS_SECRET_ACCESS_KEY" \
+            || { echo 'packages: the RELEASES_S3_ACCESS_KEY_ID and RELEASES_S3_SECRET_ACCESS_KEY secrets of the releases environment are unset: nothing published (ADR-0231)' >&2; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: tooling/record-runner-image.sh
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -300,27 +308,39 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: make package VERSION="$VERSION"
-      # The token reaches curl through its config on stdin, so it is on
-      # no command line and in no log. Only a 404 on reading index.json
-      # starts an empty list; any other answer stops the job, so a
-      # refused or failed read never overwrites the release list.
+      # Only a 404 on reading the public index starts an empty list, and
+      # only a 404 on a file's key lets it be written; any other answer
+      # stops the job, so a failed read never overwrites the list and a
+      # published file is never replaced. A file of 100 MB or more is
+      # refused before anything is sent.
       - run: |
-          base=${RELEASES_UPLOAD_URL%/}
-          request() {
-            printf 'header = "Authorization: Bearer %s"\n' "$RELEASES_UPLOAD_TOKEN" \
-              | curl --silent --show-error --config - "$@"
-          }
+          aws configure set default.s3.addressing_style path
+          s3() { aws --endpoint-url "$RELEASES_ENDPOINT" "$@"; }
           for file in packaging/out/dist/*; do
-            request --fail --upload-file "$file" "$base/$VERSION/${file##*/}"
+            test "$(wc -c <"$file")" -lt 100000000 \
+              || { echo "packages: ${file##*/} is 100 MB or more: nothing published" >&2; exit 1; }
           done
-          status=$(request --output current-index.json --write-out '%{http_code}' "$base/index.json")
+          for file in packaging/out/dist/*; do
+            key=garam/$VERSION/${file##*/}
+            if err=$(s3 s3api head-object --bucket "$RELEASES_BUCKET" --key "$key" 2>&1); then
+              echo "packages: $key is already published and is not overwritten: nothing published" >&2
+              exit 1
+            elif ! printf '%s' "$err" | grep -Eq '\(404\)|Not Found'; then
+              printf '%s\n' "$err" >&2
+              exit 1
+            fi
+          done
+          for file in packaging/out/dist/*; do
+            s3 s3 cp "$file" "s3://$RELEASES_BUCKET/garam/$VERSION/${file##*/}"
+          done
+          status=$(curl --silent --show-error --output current-index.json --write-out '%{http_code}' "$RELEASES_PUBLIC/garam/index.json")
           case $status in
             200) ;;
             404) : >current-index.json ;;
             *) echo "packages: reading index.json answered $status: nothing published" >&2; exit 1 ;;
           esac
           node tooling/release-index.mjs "$VERSION" "$PRERELEASE" packaging/out/dist current-index.json >index.json
-          request --fail --upload-file index.json --header 'Content-Type: application/json' "$base/index.json"
+          s3 s3 cp index.json "s3://$RELEASES_BUCKET/garam/index.json" --content-type application/json --cache-control 'max-age=60'
 
   release:
     needs: images

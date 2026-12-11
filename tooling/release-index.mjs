@@ -7,8 +7,8 @@
 // of the release, with its size and sha256; a `<file>.sig` beside it is
 // recorded as its detached signature. The package name before the first
 // `-` or `_` is the product, `garam` or `mvmd`. A release already in
-// the current index under this version is replaced, so a re-run of the
-// tag's job repairs a half-published release; the newest stays first.
+// the current index under this version is merged per product; the
+// newest version stays first.
 // A file name the download page would refuse, a package of another
 // product, or a directory without a package is refused and nothing is
 // printed.

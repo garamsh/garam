@@ -24,26 +24,33 @@ after 0230 in the open pull requests.
 
 ## Decision
 
-1. **The release storage is an object store addressed by a URL.** Under
-   it, `<version>/<file>` holds a release's packages and their `.sig`
-   files, `index.json` lists releases newest first, and
-   `signing-key.asc` is the public key. The site reads it by address
-   (`site.releasesUrl`, `GARAM_RELEASES_URL`) and holds no credential
-   for it. The storage is aurora's (#2554), and nothing in the code names
-   a vendor: another store replaces it by changing configuration alone.
-2. **A release tag's `packages` job writes it, over plain HTTPS.** It
-   builds with `make package`, PUTs each file, then builds the new
-   `index.json` with `tooling/release-index.mjs` from the one in
-   storage and PUTs it last, so the index never names a file the
-   storage lacks. The destination is the repository variable
-   `RELEASES_UPLOAD_URL` and the credential a bearer token in the secret
-   `RELEASES_UPLOAD_TOKEN`; while either is unset the job fails at its
-   first step, and no address or credential is in the workflow. A
-   version already listed is merged per product, since garam and mvmd
-   upload under one version, so a re-run repairs a partial release. Only
-   a 404 on reading `index.json` starts an empty list; any other answer
-   fails the job rather than overwrite the list. `mvmd` uploads its own
-   packages under the same prefix from its repository.
+1. **The release storage is an S3-compatible object store.** It is
+   RustFS on aurora (#2554), written at `https://releases-s3.garam.sh`
+   (bucket `releases`, path-style) and read publicly at
+   `https://dl.garam.sh`. Under the `garam/` prefix, `<version>/<file>`
+   holds a release's packages and their `.sig` files, `index.json` lists
+   releases newest first, and `signing-key.asc` is the public key. The
+   site reads `https://dl.garam.sh/garam` (`site.releasesUrl`,
+   `GARAM_RELEASES_URL`) and holds no credential for it. Nothing in the
+   code is the vendor's beyond the S3 protocol: another S3-compatible
+   store replaces it by changing the endpoint, bucket and public
+   address.
+2. **A release tag's `packages` job writes it.** It builds with
+   `make package`, refuses a file of 100 MB or more, then writes each
+   file only where the key does not exist yet and never replaces a
+   published one. It builds the new `index.json` with
+   `tooling/release-index.mjs` from the public one (a 404 is an empty
+   list; the storage is never listed) and writes it last, so the index
+   never names a file the storage lacks. The credential is a write-only
+   key held in the secrets `RELEASES_S3_ACCESS_KEY_ID` and
+   `RELEASES_S3_SECRET_ACCESS_KEY` of the GitHub environment `releases`,
+   which only `v*` tags may use; while either is unset the job fails at
+   its first step. A version already listed is merged per product, since
+   garam and mvmd upload under one version. Only a 404 on reading
+   `index.json` starts an empty list; any other answer fails the job
+   rather than overwrite the list. `mvmd` uploads its own packages from
+   its repository. A short-lived OIDC credential may replace the key
+   later with the same layout.
 3. **The index is the release list API.** Each entry holds version,
    pre-release flag, date and files (name, product, kind, size,
    sha256, signature name). The site serves it at `/releases` with each
@@ -59,11 +66,14 @@ after 0230 in the open pull requests.
 
 ## Consequences
 
-- A release needs a storage address, a token and a fingerprint that this
-  change does not create; until they exist the `packages` job fails and the
+- A release needs the storage, the `releases` environment with its two
+  secrets (names that must match what #2554 posts) and a fingerprint,
+  none of which this change creates; until they exist the `packages` job fails and the
   page says no release is published.
 - Signing is a separate step (#863); the index records a `.sig` beside a
   package when one exists and none otherwise.
 - The index is read and rewritten by one job per tag, so two tags
-  pushed together can lose one entry; a re-run of the lost tag's job
-  restores it.
+  pushed together can lose one entry.
+- A published file is never replaced, so a run that stopped between two
+  files cannot be re-run for the same version: the next version is the
+  repair, as ADR-0039 §Consequences says of the images.

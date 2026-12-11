@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 
+import { CanvasLive } from "./CanvasLive";
 import {
   type DocumentLink,
   type SyncedDocument,
@@ -97,7 +98,8 @@ export function LiveEditor({
           </Button>
         </div>
       )}
-      {synced && (
+      {synced && format === "canvas" && <CanvasLive text={synced.text} />}
+      {synced && format !== "canvas" && (
         <Suspense fallback={null}>
           <DocumentText
             text={synced.text}

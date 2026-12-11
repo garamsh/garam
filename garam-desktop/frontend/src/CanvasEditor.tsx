@@ -1,0 +1,167 @@
+import "@excalidraw/excalidraw/index.css";
+
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import { Button } from "@garam/design/ui/button";
+import { Plus } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+
+import {
+  type CanvasPage,
+  canvasProblem,
+  MAX_CANVAS_PAGES,
+  newPage,
+} from "./canvasDocument";
+
+// Excalidraw is large and only a canvas needs it, so it is read when
+// the first canvas opens. Its fonts are served from the app itself.
+const Excalidraw = lazy(async () => {
+  (window as { EXCALIDRAW_ASSET_PATH?: string }).EXCALIDRAW_ASSET_PATH =
+    "/excalidraw/";
+  const { Excalidraw } = await import("@excalidraw/excalidraw");
+  return { default: Excalidraw };
+});
+
+const darkNow = () => document.documentElement.classList.contains("dark");
+
+// What a set of elements is, by id and version: Excalidraw raises an
+// element's version with every change to it.
+const signature = (elements: readonly ExcalidrawElement[]) =>
+  elements.map((e) => `${e.id}:${e.version}`).join(",");
+
+// The pages of a canvas, one board each, drawn with Excalidraw. The
+// pages are the caller's: what is drawn is handed to change, and the
+// board shows the pages as they come back, so what other editors draw
+// appears. Without change the canvas is only looked at.
+export function CanvasEditor({
+  pages,
+  change,
+}: {
+  pages: readonly CanvasPage[];
+  change?: (pages: CanvasPage[]) => void;
+}) {
+  const [current, setCurrent] = useState(pages[0].id);
+  const [dark, setDark] = useState(darkNow);
+  const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
+  const [problem, setProblem] = useState<string>();
+  // Counted up to show the page as it is kept after a change the hub
+  // would refuse was drawn.
+  const [reverted, setReverted] = useState(0);
+  const latest = useRef(pages);
+  latest.current = pages;
+  // The elements the board and the pages last agreed on. Excalidraw
+  // rewrites an element it restores, so the board is set to the pages
+  // only where they moved from what it last had.
+  const known = useRef("");
+
+  useEffect(() => {
+    const watch = new MutationObserver(() => setDark(darkNow()));
+    watch.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    return () => watch.disconnect();
+  }, []);
+
+  const found = pages.find((p) => p.id === current) ?? pages[0];
+  // An element deleted by another editor is not drawn.
+  const page = {
+    ...found,
+    elements: found.elements.filter((e) => !e.isDeleted),
+  };
+
+  // The board follows the pages: an element another editor changed, or
+  // one drawn here that was not kept, is set to what the page holds.
+  const shown = signature(page.elements);
+  useEffect(() => {
+    if (!api || shown === known.current) return;
+    known.current = shown;
+    api.updateScene({ elements: page.elements });
+  }, [api, shown, reverted]);
+
+  const send = (next: CanvasPage[]) => {
+    const refused = canvasProblem(next);
+    setProblem(refused);
+    if (refused) {
+      known.current = "";
+      setReverted((n) => n + 1);
+      return;
+    }
+    change?.(next);
+  };
+
+  const draw = (elements: readonly ExcalidrawElement[]) => {
+    const kept = elements.filter((e) => !e.isDeleted);
+    const reported = signature(kept);
+    if (reported === known.current) return;
+    known.current = reported;
+    send(
+      latest.current.map((p) =>
+        p.id === page.id ? { ...p, elements: kept } : p,
+      ),
+    );
+  };
+
+  const add = () => {
+    const added = newPage(`Page ${pages.length + 1}`);
+    send([...pages, added]);
+    setCurrent(added.id);
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div
+        role="tablist"
+        aria-label="Pages"
+        className="flex items-center gap-1 overflow-x-auto"
+      >
+        {pages.map((p) => (
+          <Button
+            key={p.id}
+            type="button"
+            role="tab"
+            aria-selected={p.id === page.id}
+            variant={p.id === page.id ? "secondary" : "ghost"}
+            size="sm"
+            onClick={() => setCurrent(p.id)}
+          >
+            {p.name}
+          </Button>
+        ))}
+        {change && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Add page"
+            disabled={pages.length >= MAX_CANVAS_PAGES}
+            onClick={add}
+          >
+            <Plus />
+          </Button>
+        )}
+      </div>
+      {problem && (
+        <p role="alert" className="text-xs text-danger">
+          {problem}
+        </p>
+      )}
+      <div className="h-[32rem] overflow-hidden rounded-xl border">
+        <Suspense fallback={null}>
+          <Excalidraw
+            key={page.id}
+            excalidrawAPI={setApi}
+            initialData={{ elements: page.elements, scrollToContent: true }}
+            viewModeEnabled={!change}
+            theme={dark ? "dark" : "light"}
+            onChange={change ? (elements) => draw(elements) : undefined}
+            UIOptions={{
+              canvasActions: { loadScene: false, export: false },
+              tools: { image: false },
+            }}
+          />
+        </Suspense>
+      </div>
+    </div>
+  );
+}

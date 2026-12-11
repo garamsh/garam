@@ -1,0 +1,85 @@
+// Package organization owns the organizations this PC joined and what
+// each of them sees of it: one representative bot, whose inbox takes
+// the organization's mail, and the bots the owner shows it. It also
+// keeps which organization the app works in now, or none (ADR-0225,
+// #2465).
+//
+// Joining is this PC's own record. The person belongs to the
+// organization on garam.sh first, and leaving forgets the record alone,
+// so this PC's bots and documents stay.
+package organization
+
+import (
+	"time"
+
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// Organization is one of the signed-in account's organizations, as
+// garam answers it.
+type Organization struct {
+	// ID is what garam's paths name it by.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// Joined is an organization this PC joined.
+type Joined struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// JoinedAt is when this PC joined it.
+	JoinedAt time.Time `json:"joinedAt"`
+	// Representative is the bot this PC is to the organization, whose
+	// inbox takes the organization's mail: the one the owner chose, or
+	// else the first assistant, or else the first bot. It is empty
+	// while this PC has no bot.
+	Representative string `json:"representative"`
+	// Chosen says whether the owner chose the representative, rather
+	// than it being the default.
+	Chosen bool `json:"chosen"`
+	// Published are the other bots the organization sees as members,
+	// ordered by identifier. The representative is never among them.
+	Published []string `json:"published"`
+}
+
+// Overview is what the app shows of organizations: where it works now,
+// the organizations this PC joined, and those it could join.
+type Overview struct {
+	// Current is the organization the app works in, empty for this PC
+	// only.
+	Current string `json:"current"`
+	// Joined are the organizations this PC joined, in the order it
+	// joined them.
+	Joined []Joined `json:"joined"`
+	// Joinable are the signed-in account's organizations this PC has
+	// not joined, ordered by name. It is empty while nobody is signed
+	// in.
+	Joinable []Organization `json:"joinable"`
+	// SignedIn says whether an account is signed in, which joining
+	// needs.
+	SignedIn bool `json:"signedIn"`
+}
+
+// Record is what the store holds of a joined organization.
+type Record struct {
+	ID       string
+	Name     string
+	JoinedAt time.Time
+	// Representative is the bot the owner chose, empty for the default.
+	Representative string
+	Published      []string
+}
+
+var (
+	// ErrSignedOut is a join with no account signed in.
+	ErrSignedOut = errorx.New(errorx.KindFailedPrecondition, "sign in to garam.sh to join an organization")
+	// ErrNotMember is a join of an organization the signed-in account
+	// does not belong to.
+	ErrNotMember = errorx.New(errorx.KindNotFound,
+		"the signed-in account does not belong to that organization; join it on garam.sh first")
+	// ErrUnknown is an organization this PC has not joined.
+	ErrUnknown = errorx.New(errorx.KindNotFound, "this PC has not joined that organization")
+	// ErrBot is a representative or a published bot that is not one of
+	// this PC's bots.
+	ErrBot = errorx.New(errorx.KindInvalidArgument, "only this PC's bots can be shown to an organization")
+)

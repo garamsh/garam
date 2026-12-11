@@ -35,7 +35,7 @@ func main() {
 		log.Fatal(err)
 	}
 	local := place.New(nil)
-	db, hub, err := openHub(context.Background(), local)
+	db, hub, err := openHub(context.Background(), local, signedIn)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -66,6 +66,7 @@ func main() {
 			application.NewService(app.NewAutomationService(hub.Automations)),
 			application.NewService(app.NewDocumentService(hub.Documents)),
 			application.NewService(app.NewProductService(hub.Products)),
+			application.NewService(app.NewOrganizationService(hub.Organizations)),
 			application.NewService(&resume{products: hub.Products}),
 			application.NewService(&scheduler{automations: hub.Automations}),
 			application.NewService(app.NewDaemonService(app.ExecRunner{})),
@@ -90,7 +91,7 @@ func main() {
 
 // openHub opens the hub's database and wires the hub over it, with the
 // operating system's user as the owner.
-func openHub(ctx context.Context, local *place.Client) (*sql.DB, app.Hub, error) {
+func openHub(ctx context.Context, local *place.Client, signedIn *account.Client) (*sql.DB, app.Hub, error) {
 	path, err := store.Path(os.Getenv, os.UserHomeDir)
 	if err != nil {
 		return nil, app.Hub{}, err
@@ -105,6 +106,7 @@ func openHub(ctx context.Context, local *place.Client) (*sql.DB, app.Hub, error)
 	}
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
+		Account: app.AccountOrganizations{Client: signedIn},
 	})
 	if err != nil {
 		return nil, app.Hub{}, err

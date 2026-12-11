@@ -61,12 +61,12 @@ func main() {
 	}
 	automations := automation.NewService(automationsqlite.New(hub), participants, messages, time.Now)
 	documents := document.NewService(documentsqlite.New(hub), participants, time.Now)
-	products := product.NewService(productsqlite.New(hub), participants, wakesNobody{}, time.Now)
+	products := product.NewService(productsqlite.New(hub), participants, waker{messages: messages}, time.Now)
 	connected := connectors.NewService(connectorsqlite.New(hub), keyring.Keyring{}, permissions, messages,
 		connectormcp.New(), oauth.New(), connectors.GitHub)
 	var window *application.WebviewWindow
 	var wails *application.App
-	botNotes := &botNotifications{list: local.Bots, messages: messages, open: func(event, data string) {
+	botNotes := &botNotifications{list: local.Bots, messages: messages, titles: titles(products), open: func(event, data string) {
 		window.Show()
 		window.UnMinimise()
 		window.Focus()

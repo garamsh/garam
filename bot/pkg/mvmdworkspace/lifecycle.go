@@ -25,6 +25,9 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 	if err := spec.Check(); err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}
+	if len(spec.SocketDirs) > 0 {
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: socket directories: a Machine runs a kernel of its own, which no socket of the caller's host reaches", v1alpha1.ErrUnsupported)
+	}
 	annotations, err := annotationsOf(spec)
 	if err != nil {
 		return v1alpha1.Workspace{}, false, err

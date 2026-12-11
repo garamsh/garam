@@ -37,8 +37,8 @@ import (
 )
 
 // hub is the app over the reference daemon, with the bots mira and
-// noor, each declaring the hub's tools entry, and the tools' server
-// running.
+// noor, each declaring the hub's tools entry as the app writes it, and
+// the tools' server running.
 type hub struct {
 	api          *reference.Server
 	socket       string
@@ -50,6 +50,14 @@ type hub struct {
 }
 
 func newHub(t *testing.T, bots ...string) *hub {
+	t.Helper()
+	h := placeHub(t, bots...)
+	h.run(t, 0)
+	return h
+}
+
+// placeHub is the hub of bots, its tools' server not started.
+func placeHub(t *testing.T, bots ...string) *hub {
 	t.Helper()
 	h := &hub{failures: make(chan error, 16)}
 	dir, err := os.MkdirTemp("", "tool-")
@@ -78,12 +86,20 @@ func newHub(t *testing.T, bots ...string) *hub {
 		_, err := h.participants.CreateBot(t.Context(),
 			participant.NewBot{Name: name, Role: "Writer", Harness: "claude-code"})
 		require.NoError(t, err)
-		h.declareHub(t, name)
 	}
 	h.limits(t, permission.Settings{BotToBot: true, MailsPerHour: 30, WakeDepth: 8, Wakes: 32})
+	return h
+}
 
+// run starts the hub's tools' server, which puts the list again every
+// republish where it is given.
+func (h *hub) run(t *testing.T, republish time.Duration) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	tools := daemon.New(bottool.NewService(h.messages, h.participants, h.documents), h.participants, local, place.ClockSleep)
+	tools := daemon.New(bottool.NewService(h.messages, h.participants, h.documents), h.participants, place.New(nil), place.ClockSleep)
+	if republish > 0 {
+		daemon.SetRepublish(tools, republish)
+	}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -97,12 +113,10 @@ func newHub(t *testing.T, bots ...string) *hub {
 			t.Errorf("the tools' server failed: %v", err)
 		}
 	})
-	return h
 }
 
-// declareHub adds the hub's garam-mode tools entry to the Bot name, as
-// the declaration of a later change does.
-func (h *hub) declareHub(t *testing.T, name string) {
+// bot reads the Bot name as the daemon holds it.
+func (h *hub) bot(t *testing.T, name string) (declared.Bot, string) {
 	t.Helper()
 	client := &http.Client{Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -118,8 +132,16 @@ func (h *hub) declareHub(t *testing.T, name string) {
 	require.NoError(t, json.Unmarshal(body, &entry))
 	var bot declared.Bot
 	require.NoError(t, json.Unmarshal(entry.Object, &bot))
-	bot.Spec.Permissions.Tools = append(bot.Spec.Permissions.Tools, declared.ToolPermission{Name: bottool.Entry})
-	_, err = place.New(nil).Replace(t.Context(), place.OfBot(bot), entry.Revision)
+	return bot, entry.Revision
+}
+
+// withoutHub writes the Bot name again declaring no tools entry, as the
+// app wrote a Bot before it declared the hub's.
+func (h *hub) withoutHub(t *testing.T, name string) {
+	t.Helper()
+	bot, revision := h.bot(t, name)
+	bot.Spec.Permissions.Tools = nil
+	_, err := place.New(nil).Replace(t.Context(), place.OfBot(bot), revision)
 	require.NoError(t, err)
 }
 
@@ -401,6 +423,41 @@ func TestServer_BotsWriteAndReadEachOthersDocuments(t *testing.T) {
 	}
 }
 
+func TestServer_DeclaresTheHubOnABotWrittenWithoutItAndServesIt(t *testing.T) {
+	h := placeHub(t, "mira")
+	h.withoutHub(t, "mira")
+	h.run(t, 0)
+	require.Eventually(t, func() bool {
+		bot, _ := h.bot(t, "mira")
+		d, err := place.New(nil).Describe(t.Context(), "mira")
+		require.NoError(t, err)
+		return len(bot.Spec.Permissions.Tools) > 0 && !d.Stopped && !d.Stopping
+	}, 5*time.Second, 10*time.Millisecond, "the server declares the entry and starts the Bot again")
+	h.ask(t, "mira", "who is here")
+
+	answer := h.call(t, "mira", bottool.ListParticipants, nil)
+
+	require.False(t, answer.IsError, text(t, answer))
+	bot, _ := h.bot(t, "mira")
+	assert.Equal(t, []declared.ToolPermission{{Name: bottool.Entry}}, bot.Spec.Permissions.Tools)
+}
+
+func TestServer_ServesABotMadeWhileItRuns(t *testing.T) {
+	h := placeHub(t, "mira")
+	h.run(t, 50*time.Millisecond)
+	_, err := h.participants.CreateBot(t.Context(), participant.NewBot{Name: "noor", Role: "Writer", Harness: "claude-code"})
+	require.NoError(t, err)
+	h.ask(t, "noor", "who is here")
+
+	answer := h.call(t, "noor", bottool.ListParticipants, nil)
+
+	require.False(t, answer.IsError, text(t, answer))
+}
+
+func TestServer_NamesTheEntryThePlaceDeclares(t *testing.T) {
+	assert.Equal(t, place.HubEntry, bottool.Entry)
+}
+
 // unserved records the calls the server answers, for a daemon that
 // serves no tools.
 type unserved struct {
@@ -411,6 +468,8 @@ type unserved struct {
 func (u *unserved) PutTools(context.Context, string, string, v1alpha1.ToolList) error {
 	return place.ErrUnsupported
 }
+
+func (u *unserved) DeclareHub(context.Context, string) error { return place.ErrUnsupported }
 
 func (u *unserved) ToolCalls(context.Context, time.Duration) ([]v1alpha1.ToolCall, error) {
 	u.mu.Lock()

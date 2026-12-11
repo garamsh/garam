@@ -25,6 +25,9 @@ type Service interface {
 	// owner's grant, and answers ErrDenied for one it refuses. A chat to
 	// a bot becomes its task.
 	Send(ctx context.Context, d Draft) (Message, error)
+	// Fits says whether Send takes body as a message's text: one with
+	// text that the daemon reads in one request.
+	Fits(body string) bool
 	// Conversation answers the chat between the two participants.
 	Conversation(ctx context.Context, a, b string) ([]Entry, error)
 	// Conversations answers every chat the participant takes part in,
@@ -52,6 +55,9 @@ type Service interface {
 	Grant(ctx context.Context, id string) error
 	// Decline closes the request id without a grant.
 	Decline(ctx context.Context, id string) error
+	// DeclineAll closes every open request for action on resource
+	// without a grant.
+	DeclineAll(ctx context.Context, action permission.Action, resource string) error
 
 	// Deliver moves every bot's task one step on and answers the replies
 	// it kept. A daemon that cannot be asked is no error: the tasks wait.
@@ -92,7 +98,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	if err != nil {
 		return Message{}, err
 	}
-	if d.Body == "" || !s.bots.Fits(input(d.Body, math.MaxInt32)) {
+	if !s.Fits(d.Body) {
 		return Message{}, ErrBody
 	}
 	sender, err := s.participants.Resolve(ctx, d.Sender)
@@ -135,6 +141,12 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 		return Message{}, errorx.Wrap(ErrDenied, fmt.Sprintf("send the %s to %q", d.Kind, recipient.ID))
 	}
 	return m, s.repository.Add(ctx, m, bot)
+}
+
+// Fits implements Service. The room kept is for the most unread mail a
+// task's input can tell of.
+func (s *service) Fits(body string) bool {
+	return body != "" && s.bots.Fits(input(body, math.MaxInt32))
 }
 
 // place puts m in its wake chain. The owner's message starts one. What

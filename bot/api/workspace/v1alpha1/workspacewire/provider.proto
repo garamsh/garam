@@ -48,6 +48,14 @@ message Spec {
   repeated EgressRule egress = 5;
   string from_snapshot = 6;
   map<string, string> labels = 7;
+  // Release 0.9.0: directories of the caller's host the workspace sees read-only (SOCK-1).
+  repeated SocketDir socket_dirs = 8;
+}
+
+// A directory of the caller's host and the path the workspace sees it at (SOCK-1).
+message SocketDir {
+  string host = 1;
+  string path = 2;
 }
 
 message Resources {
@@ -108,6 +116,8 @@ message CapabilitiesResponse {
   bool public_network = 5;
   // Release 0.8.0: a workspace runs the host's own tools, and a spec names no image (HOST-1).
   bool host_tools = 6;
+  // Release 0.9.0: a spec's socket_dirs are served (SOCK-1).
+  bool sockets = 7;
 }
 
 message CreateRequest {

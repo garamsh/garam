@@ -13,8 +13,12 @@ type AccessBot struct {
 	UID         string
 	Harness     string
 	Attachments []declaration.WorkspaceAttachment
-	// Egress and Tools report whether the Bot declares any of permissions.egress and permissions.tools.
-	Egress, Tools bool
+	// Egress reports whether the Bot declares any of permissions.egress.
+	Egress bool
+	// ServerTools reports whether the Bot declares a tools entry with a server, which the daemon has
+	// no tool proxy for, and GaramTools names its garam-mode entries, which it serves at sockets.
+	ServerTools bool
+	GaramTools  []string
 }
 
 func (b AccessBot) attachment(name string) (declaration.WorkspaceAttachment, bool) {
@@ -44,10 +48,18 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 			return AccessBot{}, false, err
 		}
 	}
-	return AccessBot{
+	answer := AccessBot{
 		UID: uid, Harness: bot.Spec.Agent.Harness, Attachments: slices.Clone(bot.Spec.Workspaces),
-		Egress: len(bot.Spec.Permissions.Egress) > 0, Tools: len(bot.Spec.Permissions.Tools) > 0,
-	}, true, nil
+		Egress: len(bot.Spec.Permissions.Egress) > 0,
+	}
+	for _, t := range bot.Spec.Permissions.Tools {
+		if t.Server == "" {
+			answer.GaramTools = append(answer.GaramTools, t.Name)
+		} else {
+			answer.ServerTools = true
+		}
+	}
+	return answer, true, nil
 }
 
 func (s *service) WorkspaceClass(name string) (declaration.WorkspaceClassSpec, bool) {

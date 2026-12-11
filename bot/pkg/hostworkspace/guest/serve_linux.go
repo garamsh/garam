@@ -31,6 +31,7 @@ func (l *listFlag) Set(v string) error {
 type serveConfig struct {
 	landlock   bool
 	writable   listFlag
+	socketDirs listFlag
 	egress     string
 	proxyPort  int
 	workdir    string
@@ -43,6 +44,7 @@ func parseServe(args []string) (serveConfig, error) {
 	flags.SetOutput(stdio)
 	flags.BoolVar(&cfg.landlock, "landlock", true, "confine the helper and what it starts with Landlock")
 	flags.Var(&cfg.writable, "writable", "a directory the workspace writes under, repeated for each; with --landlock, nothing else is written")
+	flags.Var(&cfg.socketDirs, "socket-dir", "a directory of the caller's sockets the workspace connects to, repeated for each (interface 3's SOCK-1)")
 	flags.StringVar(&cfg.egress, "egress", "", "the egress proxy's socket; unset, nothing listens at the proxy port")
 	flags.IntVar(&cfg.proxyPort, "proxy-port", ProxyPort, "the loopback port the egress proxy is reached at")
 	flags.StringVar(&cfg.workdir, "workdir", "/workspace", "the directory commands run in")
@@ -62,7 +64,7 @@ func serve(args []string) error {
 		return err
 	}
 	if cfg.landlock {
-		if err := confine(cfg.writable, cfg.egress); err != nil {
+		if err := confine(cfg.writable, cfg.egress, cfg.socketDirs); err != nil {
 			return fmt.Errorf("serve: confine: %w", err)
 		}
 	}

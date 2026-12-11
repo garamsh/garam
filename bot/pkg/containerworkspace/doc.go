@@ -11,6 +11,10 @@
 // With Config.LoginDir, a workspace of Config.LoginImage also mounts that host folder at LoginPath
 // and keeps its HOME on the data volume (ADR 0056).
 //
+// Each of a spec's SocketDirs is a read-only bind of its folder of the engine's host, so the provider
+// reports Capabilities.Sockets (SOCK-1). The engine resolves the folder on its own host, which is the
+// caller's where the engine runs on the caller's machine, as a PC's does.
+//
 // With Config.PublicNetwork, a workspace is also narrowed to the destinations its spec's Egress
 // rules name: the holder's filter matches each rule's prefix, protocol and ports, permits a DNS query
 // to the resolvers on port 53, and refuses everything else (NET-1). The daemon writes one rule per

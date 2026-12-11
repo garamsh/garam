@@ -3,7 +3,7 @@ package v1alpha1
 import "encoding/json"
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.6.0"
+const SpecRelease = "0.7.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -80,7 +80,11 @@ type Model struct {
 type Tool struct {
 	// Name is the server's name as the harness shows it.
 	Name string `json:"name"`
-	URL  string `json:"url"`
+	// URL is the server's URL, empty for a server named by Socket.
+	URL string `json:"url,omitempty"`
+	// Socket is the absolute path in the workspace of the Unix socket the server is served at, its
+	// endpoint at the socket's root, in place of URL (TOOL-3). Added in release 0.7.0.
+	Socket string `json:"socket,omitempty"`
 	// TokenFile is the workspace file holding the short-lived bearer token the server takes.
 	TokenFile string `json:"tokenFile"`
 	// TrustFile is the workspace file holding the PEM roots the server's certificate is verified

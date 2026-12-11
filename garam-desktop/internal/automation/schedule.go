@@ -70,16 +70,37 @@ func (s Schedule) equal(o Schedule) bool {
 func (s Schedule) due(since, now time.Time) (time.Time, bool) {
 	switch s.Every {
 	case EveryMinutes, EveryHours:
-		unit := time.Minute
-		if s.Every == EveryHours {
-			unit = time.Hour
-		}
-		step := time.Duration(s.Interval) * unit
+		step := s.step()
 		beats := now.Sub(since) / step
 		return since.Add(beats * step), beats > 0
 	}
 	next := s.next(since.In(now.Location()))
 	return now, !next.After(now)
+}
+
+// upcoming answers when a normalized s fires next: its first due time
+// after since, or now where that has come and waits for a firing.
+func (s Schedule) upcoming(since, now time.Time) time.Time {
+	var first time.Time
+	switch s.Every {
+	case EveryMinutes, EveryHours:
+		first = since.Add(s.step()).In(now.Location())
+	default:
+		first = s.next(since.In(now.Location()))
+	}
+	if first.Before(now) {
+		return now
+	}
+	return first
+}
+
+// step answers the interval of an EveryMinutes or EveryHours s.
+func (s Schedule) step() time.Duration {
+	unit := time.Minute
+	if s.Every == EveryHours {
+		unit = time.Hour
+	}
+	return time.Duration(s.Interval) * unit
 }
 
 // next answers the first due time of day of s after since, in since's

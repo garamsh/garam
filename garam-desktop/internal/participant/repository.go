@@ -29,6 +29,8 @@ type Repository interface {
 	AddGroup(ctx context.Context, g Group) error
 	// Group answers the group id with its members. None is ErrUnknown.
 	Group(ctx context.Context, id string) (Group, error)
+	// Groups answers every group with its members, ordered by ID.
+	Groups(ctx context.Context) ([]Group, error)
 	// Leads reports whether lead leads a group member is in.
 	Leads(ctx context.Context, lead, member string) (bool, error)
 }

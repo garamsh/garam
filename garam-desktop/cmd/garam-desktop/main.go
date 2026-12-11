@@ -39,6 +39,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/product"
+	productsqlite "github.com/garamsh/garam/garam-desktop/internal/product/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/registration"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 )
@@ -59,6 +61,7 @@ func main() {
 	}
 	automations := automation.NewService(automationsqlite.New(hub), participants, messages, time.Now)
 	documents := document.NewService(documentsqlite.New(hub), participants, time.Now)
+	products := product.NewService(productsqlite.New(hub), participants, wakesNobody{}, time.Now)
 	connected := connectors.NewService(connectorsqlite.New(hub), keyring.Keyring{}, permissions, messages,
 		connectormcp.New(), oauth.New(), connectors.GitHub)
 	var window *application.WebviewWindow
@@ -89,6 +92,8 @@ func main() {
 			application.NewService(&repair{participants: participants}),
 			application.NewService(app.NewAutomationService(automations)),
 			application.NewService(app.NewDocumentService(documents)),
+			application.NewService(app.NewProductService(products)),
+			application.NewService(&resume{products: products}),
 			application.NewService(&scheduler{automations: automations}),
 			application.NewService(app.NewDaemonService(app.ExecRunner{})),
 			application.NewService(botNotes),

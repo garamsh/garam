@@ -10,6 +10,7 @@ import * as LoginService from "./loginservice.js";
 import * as MessageService from "./messageservice.js";
 import * as ParticipantService from "./participantservice.js";
 import * as PlaceService from "./placeservice.js";
+import * as ProductService from "./productservice.js";
 import * as RegistrationService from "./registrationservice.js";
 import * as SettingsService from "./settingsservice.js";
 export {
@@ -22,6 +23,7 @@ export {
     MessageService,
     ParticipantService,
     PlaceService,
+    ProductService,
     RegistrationService,
     SettingsService
 };
@@ -40,8 +42,10 @@ export type {
     DaemonAdmit,
     DaemonStart,
     DeleteAnswer,
+    ItemDetail,
     Listing,
     LoginAnswer,
     OrgsAnswer,
+    ProductDetail,
     StopAnswer
 } from "./models.js";

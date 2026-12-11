@@ -6,6 +6,8 @@ export {
 } from "./models.js";
 
 export type {
+    Group,
     NewBot,
+    NewGroup,
     Participant
 } from "./models.js";

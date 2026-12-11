@@ -10,6 +10,9 @@ import * as connectors$0 from "../connectors/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as place$0 from "../place/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as product$0 from "../product/models.js";
 
 /**
  * AdmitOutcome says what asking for this account's admission came to.
@@ -158,6 +161,22 @@ export interface DeleteAnswer {
 }
 
 /**
+ * ItemDetail is an item with its moves, the first first.
+ */
+export interface ItemDetail {
+    "id": string;
+    "product": string;
+    "process": string;
+    "parent": string;
+    "title": string;
+    "content": string;
+    "state": product$0.State;
+    "subItems": string[] | null;
+    "changedAt": string;
+    "moves": product$0.Move[] | null;
+}
+
+/**
  * Listing is the place's Bots, or why there is no list of them.
  */
 export interface Listing {
@@ -293,6 +312,17 @@ export enum OrgsState {
     OrgsNone = "noOrg",
     OrgsNotAllowed = "notAllowed",
 };
+
+/**
+ * ProductDetail is a product with its processes, in the order they
+ * were added.
+ */
+export interface ProductDetail {
+    "id": string;
+    "name": string;
+    "manager": string;
+    "processes": product$0.Process[] | null;
+}
 
 /**
  * StartOutcome says what asking for the daemon's start came to.

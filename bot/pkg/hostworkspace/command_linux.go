@@ -46,7 +46,7 @@ func (s *Sandbox) Start(c Command) (*Process, error) {
 		}
 	}
 
-	argv := s.commandArgs(c, egressDir)
+	argv := s.bubblewrap.args(s.sandbox(c, egressDir))
 	cmd := exec.Command(argv[0], argv[1:]...) //nolint:gosec // the sandbox builds every argument
 	cmd.Env = []string{"PATH=" + workspacePath}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = c.Stdin, c.Stdout, c.Stderr

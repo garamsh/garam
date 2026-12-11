@@ -1,0 +1,632 @@
+// Package acpadapter is the ACP bridge of the agent interface, v1alpha1 (api/agent/v1alpha1): an
+// adapter that drives one Agent Client Protocol agent as its harness, over stdio, as an editor does,
+// and keeps interface 2's rules toward the bot's process (ADR 0048). A Profile names each harness's
+// agent and how it is pointed at the model.
+//
+// The agent reaches the model gateway and each tool server through a loopback proxy of
+// internal/harnessproxy's, which reads the token file for each request, so the ACP session holds no
+// credential. A session with model.userLogin has no model gateway: the agent runs with the user's
+// own home, where their login is, and is given no model credential or endpoint (MODEL-1).
+package acpadapter
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/agentserver"
+	"github.com/garamsh/garam/bot/internal/harnessproxy"
+)
+
+// Config is what the bridge is made of.
+type Config struct {
+	// Profile is the harness the bridge runs.
+	Profile Profile
+	// Token returns the content of the file holding the adapter's bearer token. It is called for
+	// each request (AUTH-1). Nil reads v1alpha1.TokenPath.
+	Token func() ([]byte, error)
+	// Version is the harness's version, which Info answers.
+	Version string
+	// DefaultDir is where the agent works when the session names no directory, "/workspace" when
+	// empty.
+	DefaultDir string
+	// StateDir is where the bridge keeps a session's files, the agent's home through the gateway
+	// among them, the system's temporary directory when empty. Nothing in it is a credential.
+	StateDir string
+	// StartTimeout bounds starting the agent: its initialize, its session/new and the choice of its
+	// model. Zero is two minutes.
+	StartTimeout time.Duration
+	// Env is added to the agent's environment, after the bridge's own. It is for tests; a bridge
+	// that runs for real sets nothing here.
+	Env []string
+	// Log receives what the bridge reports of itself, never a token or a header. Nil discards.
+	Log *slog.Logger
+}
+
+// cancelGrace is how long a stopped prompt has to end after session/cancel before its agent is
+// stopped, and how long an agent has to exit once its input is closed.
+const cancelGrace = 10 * time.Second
+
+// New returns the bridge: agent/v1alpha1 served for one workspace, running cfg.Profile's agent.
+func New(cfg Config) *agentserver.Server {
+	if cfg.DefaultDir == "" {
+		cfg.DefaultDir = "/workspace"
+	}
+	if cfg.StateDir == "" {
+		cfg.StateDir = os.TempDir()
+	}
+	if cfg.StartTimeout == 0 {
+		cfg.StartTimeout = 2 * time.Minute
+	}
+	if cfg.Log == nil {
+		cfg.Log = slog.New(slog.DiscardHandler)
+	}
+
+	return agentserver.New(&harness{cfg: cfg}, agentserver.Config{Token: cfg.Token, Log: cfg.Log})
+}
+
+type harness struct {
+	cfg Config
+}
+
+func (h *harness) Info() v1alpha1.Info {
+	return v1alpha1.Info{Harness: h.cfg.Profile.Harness, Version: h.cfg.Version, SpecRelease: v1alpha1.SpecRelease, Services: v1alpha1.ServiceNames}
+}
+
+// Check refuses a session whose way to the model the agent has not: the user's login with no home
+// to find it in, or the gateway where the profile cannot point the agent at one (MODEL-1).
+func (h *harness) Check(spec v1alpha1.SessionSpec) error {
+	switch {
+	case spec.Model.UserLogin && !hasUserHome():
+		return errors.New("model.userLogin: the adapter has no user's home directory to find a login in")
+	case !spec.Model.UserLogin && h.cfg.Profile.Gateway == nil:
+		return fmt.Errorf("model: the harness %s reaches its model only with the user's login, model.userLogin", h.cfg.Profile.Harness)
+	}
+
+	return nil
+}
+
+// Start makes the session's folder and proxies, and starts the agent with its ACP session.
+func (h *harness) Start(spec v1alpha1.SessionSpec) (agentserver.Session, error) {
+	dir, err := os.MkdirTemp(h.cfg.StateDir, "acp-adapter-")
+	if err != nil {
+		return nil, err
+	}
+	s := &session{cfg: h.cfg, spec: spec, dir: dir, tools: map[string]*harnessproxy.Proxy{}}
+	if err := s.prepare(); err != nil {
+		s.Close()
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), h.cfg.StartTimeout)
+	defer cancel()
+	a, err := s.startAgent(ctx)
+	if err != nil {
+		s.Close()
+		return nil, err
+	}
+	s.agent = a
+
+	return s, nil
+}
+
+// session is one session of interface 2, run by one agent at a time: an agent that exits is started
+// again for the next task (ADR 0048 decision 3).
+type session struct {
+	cfg  Config
+	spec v1alpha1.SessionSpec
+	dir  string
+
+	model   *harnessproxy.Proxy
+	tools   map[string]*harnessproxy.Proxy
+	servers []mcpServer
+	env     []string
+
+	mu    sync.Mutex
+	agent *agent
+	// emit is the running task's, nil between tasks, when an update is not reported.
+	emit func(v1alpha1.Event)
+	// text is the run of message chunks not yet reported as one message event.
+	text strings.Builder
+	// ended are the tool calls of the running task whose result has been reported.
+	ended map[string]bool
+}
+
+// agent is one running ACP agent and its one ACP session.
+type agent struct {
+	cmd    *exec.Cmd
+	conn   *conn
+	stdin  io.WriteCloser
+	stderr *tail
+	// exited is closed once the process has ended.
+	exited chan struct{}
+	// id is the ACP session's identifier.
+	id string
+	// systemPrompt is whether the agent took the instructions as session/new's system prompt.
+	systemPrompt bool
+}
+
+// prepare makes the session's folder, its proxies and the agent's environment.
+func (s *session) prepare() (err error) {
+	home := filepath.Join(s.dir, "home")
+	if err := os.Mkdir(home, 0o700); err != nil {
+		return err
+	}
+	for _, t := range s.spec.Tools {
+		var p *harnessproxy.Proxy
+		if t.Socket != "" {
+			p, err = harnessproxy.StartSocket(t.Socket, t.TokenFile, s.cfg.Log)
+		} else {
+			p, err = harnessproxy.Start(t.URL, t.TokenFile, t.TrustFile, true, s.cfg.Log)
+		}
+		if err != nil {
+			return err
+		}
+		s.tools[t.Name] = p
+		s.servers = append(s.servers, mcpServer{Type: "http", Name: t.Name, URL: p.URL() + "/", Headers: []header{}})
+	}
+	if s.servers == nil {
+		s.servers = []mcpServer{}
+	}
+	env := []string{"PATH=" + os.Getenv("PATH")}
+	env = append(env, s.cfg.Profile.Env...)
+	if s.spec.Model.UserLogin {
+		// The agent finds the user's login where the user set it up, in their home, and is given no
+		// model credential or endpoint (MODEL-1).
+		names := append([]string{"HOME", "USER", "LOGNAME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"}, s.cfg.Profile.LoginEnv...)
+		for _, name := range names {
+			if value := os.Getenv(name); value != "" {
+				env = append(env, name+"="+value)
+			}
+		}
+	} else {
+		if s.model, err = harnessproxy.Start(s.spec.Model.BaseURL, s.spec.Model.TokenFile, s.spec.Model.TrustFile, false, s.cfg.Log); err != nil {
+			return err
+		}
+		added, err := s.cfg.Profile.Gateway(home, s.model.URL(), s.spec.Model.Name)
+		if err != nil {
+			return err
+		}
+		env = append(append(env, "HOME="+home), added...)
+	}
+	// ch reads its token file on each call and talks to codehub itself (SVC-1).
+	for _, service := range s.spec.Services {
+		if service.Name == v1alpha1.ServiceCodehub {
+			env = append(env, "CH_SERVER="+service.URL, "CH_TOKEN_FILE="+service.TokenFile)
+		}
+	}
+	s.env = append(append(env, harnessproxy.EgressEnv()...), s.cfg.Env...)
+
+	return nil
+}
+
+// startAgent starts the agent and its ACP session: initialize, session/new and the choice of its
+// model. An agent that cannot take the session is stopped, with the reason (ADR 0048 decision 2).
+func (s *session) startAgent(ctx context.Context) (*agent, error) {
+	a, err := spawn(s.cfg.Profile.Command, s.workingDir(), s.env, s.handle)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.open(ctx, a); err != nil {
+		a.stop()
+		return nil, a.reason(err)
+	}
+
+	return a, nil
+}
+
+// spawn starts the agent of command in dir with env alone, handing what it sends to handle.
+func spawn(command []string, dir string, env []string, handle func(a *agent, method string, params json.RawMessage) (any, *rpcError)) (*agent, error) {
+	if len(command) == 0 {
+		return nil, errors.New("the profile names no agent")
+	}
+	// exec says a missing folder is a missing program, so the folder is looked at first.
+	if _, err := os.Stat(dir); err != nil {
+		return nil, fmt.Errorf("the working directory: %w", err)
+	}
+	cmd := exec.Command(command[0], command[1:]...)
+	cmd.Dir = dir
+	cmd.Env = env
+	// The agent's own children, such as the harness an ACP agent drives, stop with it.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	a := &agent{cmd: cmd, stderr: &tail{}, exited: make(chan struct{})}
+	cmd.Stderr = a.stderr
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("the agent cannot start: %w", err)
+	}
+	a.stdin = stdin
+	a.conn = newConn(stdout, stdin, func(method string, params json.RawMessage) (any, *rpcError) {
+		return handle(a, method, params)
+	})
+	go func() {
+		// The reader has seen the end of the agent's output before Wait closes the pipe.
+		<-a.conn.done
+		_ = cmd.Wait()
+		close(a.exited)
+	}()
+
+	return a, nil
+}
+
+// Version asks profile's agent for its version, agentInfo's in its answer to initialize, and says
+// "unknown" where it cannot. The agent is given the adapter's PATH and HOME and the profile's own
+// variables alone, and is stopped once it has answered.
+func Version(ctx context.Context, profile Profile) string {
+	env := append([]string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME")}, profile.Env...)
+	a, err := spawn(profile.Command, os.TempDir(), env, func(_ *agent, method string, _ json.RawMessage) (any, *rpcError) {
+		return nil, &rpcError{Code: codeMethodNotFound, Message: "the client serves no " + method}
+	})
+	if err != nil {
+		return "unknown"
+	}
+	defer a.stop()
+	var init initializeResult
+	err = a.conn.call(ctx, "initialize", initializeParams{
+		ProtocolVersion: protocolVersion, ClientInfo: implementation{Name: "garam-bot", Version: v1alpha1.SpecRelease},
+	}, &init)
+	if err != nil || init.AgentInfo == nil || init.AgentInfo.Version == "" {
+		return "unknown"
+	}
+
+	return init.AgentInfo.Version
+}
+
+// open speaks the ACP session's start to a: initialize, session/new, and model.name's choice.
+func (s *session) open(ctx context.Context, a *agent) error {
+	var init initializeResult
+	err := a.conn.call(ctx, "initialize", initializeParams{
+		ProtocolVersion:    protocolVersion,
+		ClientCapabilities: clientCapabilities{},
+		ClientInfo:         implementation{Name: "garam-bot", Version: v1alpha1.SpecRelease},
+	}, &init)
+	if err != nil {
+		return fmt.Errorf("initialize: %w", err)
+	}
+	if init.ProtocolVersion != protocolVersion {
+		return fmt.Errorf("the agent speaks ACP version %d, and the bridge %d", init.ProtocolVersion, protocolVersion)
+	}
+	if len(s.spec.Tools) > 0 && !init.AgentCapabilities.MCPCapabilities.HTTP {
+		return errors.New("the agent takes no MCP server over HTTP, which the session's tools are")
+	}
+	params := newSessionParams{Cwd: s.workingDir(), MCPServers: s.servers}
+	if s.spec.Instructions != "" && len(init.AgentCapabilities.SessionCapabilities.SystemPrompt) > 0 {
+		params.SystemPrompt = &systemPrompt{Mode: "append", Content: []contentBlock{{Type: "text", Text: s.spec.Instructions}}}
+		a.systemPrompt = true
+	}
+	var created newSessionResult
+	if err := a.conn.call(ctx, "session/new", params, &created); err != nil {
+		var refusal *rpcError
+		if errors.As(err, &refusal) && refusal.Code == codeAuthRequired {
+			return fmt.Errorf("the agent has no login to use: %w", err)
+		}
+		return fmt.Errorf("session/new: %w", err)
+	}
+	a.id = created.SessionID
+	if s.spec.Model.Name == "" {
+		return nil
+	}
+	for _, option := range created.ConfigOptions {
+		if option.Category == "model" {
+			err := a.conn.call(ctx, "session/set_config_option", setConfigOptionParams{SessionID: a.id, ConfigID: option.ID, Value: s.spec.Model.Name}, nil)
+			if err != nil {
+				return fmt.Errorf("choose the model %s: %w", s.spec.Model.Name, err)
+			}
+			return nil
+		}
+	}
+
+	return fmt.Errorf("the agent offers no model to choose, and the session names %s", s.spec.Model.Name)
+}
+
+func (s *session) workingDir() string {
+	if s.spec.WorkingDir != "" {
+		return s.spec.WorkingDir
+	}
+
+	return s.cfg.DefaultDir
+}
+
+// Run gives the agent the task as one session/prompt, starting the agent again where the last one
+// exited.
+func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(v1alpha1.Event)) (v1alpha1.Outcome, string) {
+	s.mu.Lock()
+	a := s.agent
+	s.mu.Unlock()
+	if a == nil || a.hasExited() {
+		start, cancel := context.WithTimeout(ctx, s.cfg.StartTimeout)
+		started, err := s.startAgent(start)
+		cancel()
+		if err != nil {
+			return v1alpha1.OutcomeFailed, err.Error()
+		}
+		s.mu.Lock()
+		s.agent, a = started, started
+		s.mu.Unlock()
+	}
+
+	s.mu.Lock()
+	s.emit, s.ended = emit, map[string]bool{}
+	s.text.Reset()
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.flush()
+		s.emit = nil
+		s.mu.Unlock()
+	}()
+
+	var result promptResult
+	var err error
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		err = a.conn.call(context.Background(), "session/prompt", promptParams{SessionID: a.id, Prompt: s.prompt(a, task)}, &result)
+	}()
+	select {
+	case <-done:
+	case <-ctx.Done():
+		_ = a.conn.notify("session/cancel", cancelParams{SessionID: a.id})
+		select {
+		case <-done:
+		case <-time.After(cancelGrace):
+			a.stop()
+			<-done
+		}
+		return v1alpha1.OutcomeStopped, "stopped by the caller"
+	}
+	if err != nil {
+		if errors.Is(err, errExited) {
+			a.stop()
+			return v1alpha1.OutcomeFailed, a.reason(err).Error()
+		}
+		return v1alpha1.OutcomeFailed, "the agent refused the prompt: " + err.Error()
+	}
+
+	return outcomeOf(result.StopReason)
+}
+
+// prompt is the task's inputs as text blocks, after the instructions where the agent did not take
+// them as its system prompt (ADR 0048 decision 3).
+func (s *session) prompt(a *agent, task v1alpha1.TaskRequest) []contentBlock {
+	blocks := make([]contentBlock, 0, len(task.Input)+1)
+	if s.spec.Instructions != "" && !a.systemPrompt {
+		blocks = append(blocks, contentBlock{Type: "text", Text: s.spec.Instructions})
+	}
+	for _, in := range task.Input {
+		text := in.Text
+		if in.From != "" {
+			text = "From " + in.From + ":\n" + in.Text
+		}
+		blocks = append(blocks, contentBlock{Type: "text", Text: text})
+	}
+
+	return blocks
+}
+
+// outcomeOf maps a prompt's stopReason to how the task ended (ADR 0048 decision 3).
+func outcomeOf(stopReason string) (v1alpha1.Outcome, string) {
+	switch stopReason {
+	case "end_turn":
+		return v1alpha1.OutcomeCompleted, ""
+	case "cancelled":
+		return v1alpha1.OutcomeStopped, "the agent cancelled the turn"
+	default:
+		return v1alpha1.OutcomeFailed, "the agent stopped: " + stopReason
+	}
+}
+
+// handle answers what agent a sends: its session's updates, reported for the running task, and its
+// permission requests. It serves no file or terminal method, as the bridge advertises neither.
+func (s *session) handle(a *agent, method string, params json.RawMessage) (any, *rpcError) {
+	switch method {
+	case "session/update":
+		var n sessionNotification
+		if err := json.Unmarshal(params, &n); err == nil {
+			s.update(a, n)
+		}
+		return nil, nil
+	case "session/request_permission":
+		var p permissionParams
+		if err := json.Unmarshal(params, &p); err != nil {
+			return nil, &rpcError{Code: -32602, Message: "the request's params cannot be read"}
+		}
+		return permissionResult{Outcome: choose(p.Options)}, nil
+	}
+
+	return nil, &rpcError{Code: codeMethodNotFound, Message: "the client serves no " + method}
+}
+
+// choose allows a tool call once, as the workspace is the sandbox and a bot's tool permissions are
+// enforced at its tool proxy, and rejects it once where the agent offers no such option
+// (ADR 0048 decision 4).
+func choose(options []permissionOption) permissionOutcome {
+	for _, kind := range []string{"allow_once", "reject_once"} {
+		for _, o := range options {
+			if o.Kind == kind {
+				return permissionOutcome{Outcome: "selected", OptionID: o.OptionID}
+			}
+		}
+	}
+
+	return permissionOutcome{Outcome: "cancelled"}
+}
+
+// update reports one of a's updates for the running task: message chunks joined into one message
+// event per run of them, a tool call, and the result that ends it (ADR 0048 decision 3). An update
+// of another session, or between tasks, is not reported.
+func (s *session) update(a *agent, n sessionNotification) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.emit == nil || s.agent != a || n.SessionID != a.id {
+		return
+	}
+	u := n.Update
+	switch u.SessionUpdate {
+	case updateMessageChunk:
+		var block contentBlock
+		if json.Unmarshal(u.Content, &block) == nil && block.Type == "text" {
+			s.text.WriteString(block.Text)
+		}
+	case updateToolCall:
+		s.flush()
+		name := u.Name
+		if name == "" {
+			name = u.Title
+		}
+		server, tool := splitTool(name)
+		s.emit(v1alpha1.Event{Type: v1alpha1.EventToolCall, Call: &v1alpha1.ToolCall{ID: u.ToolCallID, Tool: server, Name: tool, Input: input(u.RawInput)}})
+		s.end(u)
+	case updateToolCallUpdate:
+		s.end(u)
+	}
+}
+
+// end reports a tool call's result once, when its status is completed or failed. s.mu is held.
+func (s *session) end(u sessionUpdate) {
+	if (u.Status != toolCompleted && u.Status != toolFailed) || s.ended[u.ToolCallID] {
+		return
+	}
+	s.flush()
+	s.ended[u.ToolCallID] = true
+	s.emit(v1alpha1.Event{Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: u.ToolCallID, IsError: u.Status == toolFailed}})
+}
+
+// flush reports the run of message chunks as one message event. s.mu is held.
+func (s *session) flush() {
+	if s.emit != nil && s.text.Len() > 0 {
+		s.emit(v1alpha1.Event{Type: v1alpha1.EventMessage, Text: s.text.String()})
+	}
+	s.text.Reset()
+}
+
+// input is a tool call's rawInput as the event carries it, none where the agent gave none.
+func input(raw json.RawMessage) json.RawMessage {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+
+	return raw
+}
+
+// splitTool reads an MCP tool's name of the form mcp__<server>__<tool>; any other name is a tool of
+// the agent's own, whose server is empty.
+func splitTool(name string) (server, tool string) {
+	rest, ok := strings.CutPrefix(name, "mcp__")
+	if !ok {
+		return "", name
+	}
+	server, tool, ok = strings.Cut(rest, "__")
+	if !ok {
+		return "", name
+	}
+
+	return server, tool
+}
+
+// Close stops the agent, closes the session's proxies and removes its files.
+func (s *session) Close() {
+	s.mu.Lock()
+	a := s.agent
+	s.agent = nil
+	s.mu.Unlock()
+	if a != nil {
+		a.stop()
+	}
+	if s.model != nil {
+		s.model.Close()
+	}
+	for _, p := range s.tools {
+		p.Close()
+	}
+	_ = os.RemoveAll(s.dir)
+}
+
+func (a *agent) hasExited() bool {
+	select {
+	case <-a.exited:
+		return true
+	default:
+		return false
+	}
+}
+
+// stop closes the agent's input, which ends an ACP agent, and stops its process group where it has
+// not exited within cancelGrace.
+func (a *agent) stop() {
+	_ = a.stdin.Close()
+	select {
+	case <-a.exited:
+		return
+	case <-time.After(cancelGrace):
+	}
+	_ = syscall.Kill(-a.cmd.Process.Pid, syscall.SIGKILL)
+	<-a.exited
+}
+
+// reason is err with what the agent last wrote to its error output, where it exited.
+func (a *agent) reason(err error) error {
+	if !errors.Is(err, errExited) {
+		return err
+	}
+	<-a.exited
+	if t := a.stderr.String(); t != "" {
+		return fmt.Errorf("%w: %s", err, t)
+	}
+
+	return err
+}
+
+// hasUserHome reports whether the adapter runs with a home directory a user's login can be in.
+func hasUserHome() bool {
+	home := os.Getenv("HOME")
+	if !filepath.IsAbs(home) {
+		return false
+	}
+	info, err := os.Stat(home)
+
+	return err == nil && info.IsDir()
+}
+
+// tail keeps the last bytes written to it.
+type tail struct {
+	mu  sync.Mutex
+	buf []byte
+}
+
+const tailSize = 1024
+
+func (t *tail) Write(p []byte) (int, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.buf = append(t.buf, p...)
+	if len(t.buf) > tailSize {
+		t.buf = t.buf[len(t.buf)-tailSize:]
+	}
+
+	return len(p), nil
+}
+
+func (t *tail) String() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	return strings.TrimSpace(string(t.buf))
+}

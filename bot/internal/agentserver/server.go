@@ -1,0 +1,395 @@
+// Package agentserver serves the agent interface, v1alpha1 (api/agent/v1alpha1), for one harness: the
+// HTTP server every adapter in a workspace runs, holding one session at a time, its tasks and its
+// events, and leaving how a task runs to the harness it is given.
+package agentserver
+
+import (
+	"bytes"
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"reflect"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+)
+
+// Harness is what a Server runs a session's tasks with: one adapter's harness.
+type Harness interface {
+	// Info is what GET .../info answers (INFO-1). Its Services are the only ones a session may name
+	// (SVC-2).
+	Info() v1alpha1.Info
+	// Check refuses, with 400 invalid, a spec that passes v1alpha1.CheckSession but that this
+	// harness cannot take, such as model.userLogin where it has no login to use (MODEL-1).
+	Check(spec v1alpha1.SessionSpec) error
+	// Start begins a session of spec. An error is answered 500 internal with its message, which
+	// carries no credential.
+	Start(spec v1alpha1.SessionSpec) (Session, error)
+}
+
+// Session is one session of a harness.
+type Session interface {
+	// Run gives the harness one task and returns how it ended, reporting what the harness does
+	// through emit, an event at a time, without its sequence number or task. The Server runs one
+	// task at a time and starts the next only once Run has returned. ctx ends when the caller stops
+	// the task or deletes the session, and Run then returns once the harness has stopped.
+	Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(v1alpha1.Event)) (v1alpha1.Outcome, string)
+	// Close ends the session, after its last Run has returned, and releases what it holds.
+	Close()
+}
+
+// Config is what a Server is made of besides its harness.
+type Config struct {
+	// Token returns the content of the file holding the adapter's bearer token. It is called for
+	// each request (AUTH-1). Nil reads v1alpha1.TokenPath.
+	Token func() ([]byte, error)
+	// Log receives what the server reports of itself, never a token or a header. Nil discards.
+	Log *slog.Logger
+}
+
+// Server is an http.Handler serving agent/v1alpha1 for one workspace.
+type Server struct {
+	harness Harness
+	cfg     Config
+
+	mu      sync.Mutex
+	session *session
+	// changed is closed and replaced whenever an event is added, waking every events read.
+	changed chan struct{}
+}
+
+type session struct {
+	id      string
+	spec    v1alpha1.SessionSpec
+	harness Session
+	tasks   map[string]v1alpha1.TaskRequest
+	// running is the running task's identifier, and stop ends its run.
+	running string
+	stop    context.CancelFunc
+	// last is closed when the most recent run has ended, so the next waits for it.
+	last   chan struct{}
+	events []v1alpha1.Event
+}
+
+// New returns a Server running harness.
+func New(harness Harness, cfg Config) *Server {
+	if cfg.Token == nil {
+		cfg.Token = func() ([]byte, error) { return os.ReadFile(v1alpha1.TokenPath) }
+	}
+	if cfg.Log == nil {
+		cfg.Log = slog.New(slog.DiscardHandler)
+	}
+
+	return &Server{harness: harness, cfg: cfg, changed: make(chan struct{})}
+}
+
+// ServeHTTP serves one request.
+func (a *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if !a.authorized(r) {
+		refuse(w, http.StatusUnauthorized, v1alpha1.CodeUnauthorized, "the request does not carry the workspace's token")
+		return
+	}
+	parts, ok := strings.CutPrefix(r.URL.Path, v1alpha1.PathPrefix)
+	p := strings.Split(parts, "/")
+	switch {
+	case !ok:
+		refuse(w, http.StatusNotFound, v1alpha1.CodeNotFound, "no operation at "+r.Method+" "+r.URL.Path)
+	case len(p) == 1 && p[0] == "info" && r.Method == http.MethodGet:
+		answer(w, http.StatusOK, a.harness.Info())
+	case len(p) == 2 && p[0] == "sessions":
+		a.serveSession(w, r, p[1])
+	case len(p) == 3 && p[0] == "sessions" && p[2] == "tasks" && r.Method == http.MethodPost:
+		a.postTask(w, r, p[1])
+	case len(p) == 5 && p[0] == "sessions" && p[2] == "tasks" && p[4] == "stop" && r.Method == http.MethodPost:
+		a.stopTask(w, p[1], p[3])
+	case len(p) == 3 && p[0] == "sessions" && p[2] == "events" && r.Method == http.MethodGet:
+		a.events(w, r, p[1])
+	default:
+		refuse(w, http.StatusNotFound, v1alpha1.CodeNotFound, "no operation at "+r.Method+" "+r.URL.Path)
+	}
+}
+
+// authorized reads the token file anew, so a token the caller has replaced is the one taken.
+func (a *Server) authorized(r *http.Request) bool {
+	want, err := a.cfg.Token()
+	want = bytes.TrimSpace(want)
+	if err != nil || len(want) == 0 {
+		return false
+	}
+	got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+
+	return ok && subtle.ConstantTimeCompare([]byte(got), want) == 1
+}
+
+func (a *Server) serveSession(w http.ResponseWriter, r *http.Request, id string) {
+	switch r.Method {
+	case http.MethodPut:
+		var spec v1alpha1.SessionSpec
+		if !decode(w, r, &spec) {
+			return
+		}
+		err := errors.Join(v1alpha1.CheckSession(id, spec), v1alpha1.CheckPresented(spec, a.harness.Info().Services))
+		if err == nil {
+			err = a.harness.Check(spec)
+		}
+		if err != nil {
+			refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, err.Error())
+			return
+		}
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		switch {
+		case a.session == nil:
+			started, err := a.harness.Start(spec)
+			if err != nil {
+				a.cfg.Log.Error("a session cannot start", "session", id, "error", err)
+				refuse(w, http.StatusInternalServerError, v1alpha1.CodeInternal, "the session cannot start: "+err.Error())
+				return
+			}
+			a.session = &session{id: id, spec: spec, harness: started, tasks: map[string]v1alpha1.TaskRequest{}}
+			answer(w, http.StatusCreated, a.session.answer())
+		case a.session.id != id:
+			refuse(w, http.StatusConflict, v1alpha1.CodeBusy, "session "+a.session.id+" lives")
+		case !reflect.DeepEqual(a.session.spec, spec):
+			refuse(w, http.StatusConflict, v1alpha1.CodeConflict, "session "+id+" holds another spec")
+		default:
+			answer(w, http.StatusOK, a.session.answer())
+		}
+	case http.MethodGet:
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if s := a.find(w, id); s != nil {
+			answer(w, http.StatusOK, s.answer())
+		}
+	case http.MethodDelete:
+		a.deleteSession(id)
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		refuse(w, http.StatusNotFound, v1alpha1.CodeNotFound, "no operation at "+r.Method+" "+r.URL.Path)
+	}
+}
+
+func (a *Server) deleteSession(id string) {
+	a.mu.Lock()
+	s := a.session
+	if s == nil || s.id != id {
+		a.mu.Unlock()
+		return
+	}
+	a.session = nil
+	if s.stop != nil {
+		s.stop()
+	}
+	last := s.last
+	a.wake()
+	a.mu.Unlock()
+	if last != nil {
+		<-last
+	}
+	s.harness.Close()
+}
+
+func (a *Server) postTask(w http.ResponseWriter, r *http.Request, id string) {
+	var task v1alpha1.TaskRequest
+	if !decode(w, r, &task) {
+		return
+	}
+	if err := task.Check(); err != nil {
+		refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, err.Error())
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	s := a.find(w, id)
+	if s == nil {
+		return
+	}
+	if earlier, ok := s.tasks[task.ID]; ok {
+		if !reflect.DeepEqual(earlier, task) {
+			refuse(w, http.StatusConflict, v1alpha1.CodeConflict, "task "+task.ID+" holds another body")
+			return
+		}
+		w.WriteHeader(http.StatusAccepted)
+		return
+	}
+	if s.running != "" {
+		refuse(w, http.StatusConflict, v1alpha1.CodeBusy, "task "+s.running+" runs")
+		return
+	}
+	s.tasks[task.ID] = task
+	s.running = task.ID
+	ctx, stop := context.WithCancel(context.Background())
+	s.stop = stop
+	previous := s.last
+	s.last = make(chan struct{})
+	go a.run(ctx, s, task, previous, s.last)
+	w.WriteHeader(http.StatusAccepted)
+}
+
+func (a *Server) stopTask(w http.ResponseWriter, id, task string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	s := a.find(w, id)
+	if s == nil {
+		return
+	}
+	if _, ok := s.tasks[task]; !ok {
+		refuse(w, http.StatusNotFound, v1alpha1.CodeNotFound, "no task "+task)
+		return
+	}
+	if s.running == task {
+		s.running = ""
+		s.stop()
+		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventTaskDone, Outcome: v1alpha1.OutcomeStopped, Reason: "stopped by the caller"})
+	}
+	w.WriteHeader(http.StatusAccepted)
+}
+
+// run gives the harness the task and reports what it does. previous is the run before, which has
+// to have ended: two runs on one conversation would corrupt it. done is closed at the end.
+func (a *Server) run(ctx context.Context, s *session, task v1alpha1.TaskRequest, previous, done chan struct{}) {
+	defer close(done)
+	if previous != nil {
+		<-previous
+	}
+	// A stop or a delete before the harness started leaves nothing to run.
+	if ctx.Err() != nil {
+		return
+	}
+	emit := func(e v1alpha1.Event) {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		// An event of a task that was stopped, or of a session that was deleted, is not reported.
+		if s.running == task.ID && a.session == s {
+			e.Task = task.ID
+			a.add(s, e)
+		}
+	}
+	outcome, reason := s.harness.Run(ctx, task, emit)
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if s.running != task.ID || a.session != s {
+		return
+	}
+	s.running = ""
+	a.add(s, v1alpha1.Event{Task: task.ID, Type: v1alpha1.EventTaskDone, Outcome: outcome, Reason: reason})
+}
+
+func (a *Server) events(w http.ResponseWriter, r *http.Request, id string) {
+	after, wait, err := eventsQuery(r)
+	if err != nil {
+		refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, err.Error())
+		return
+	}
+	deadline := time.After(time.Duration(wait) * time.Second)
+	for {
+		a.mu.Lock()
+		s := a.find(w, id)
+		if s == nil {
+			a.mu.Unlock()
+			return
+		}
+		page := v1alpha1.EventPage{Events: []v1alpha1.Event{}, Next: after}
+		if after < uint64(len(s.events)) {
+			page.Events = append(page.Events, s.events[after:]...)
+			page.Next = uint64(len(s.events))
+		}
+		changed := a.changed
+		a.mu.Unlock()
+		if len(page.Events) > 0 || wait == 0 {
+			answer(w, http.StatusOK, page)
+			return
+		}
+		select {
+		case <-changed:
+		case <-deadline:
+			wait = 0
+		case <-r.Context().Done():
+			return
+		}
+	}
+}
+
+func eventsQuery(r *http.Request) (after uint64, wait int, err error) {
+	q := r.URL.Query()
+	wait = v1alpha1.MaxWait
+	if v := q.Get("after"); v != "" {
+		if after, err = strconv.ParseUint(v, 10, 64); err != nil {
+			return 0, 0, fmt.Errorf("after %q is not a sequence number", v)
+		}
+	}
+	if v := q.Get("wait"); v != "" {
+		if wait, err = strconv.Atoi(v); err != nil || wait < 0 || wait > v1alpha1.MaxWait {
+			return 0, 0, fmt.Errorf("wait %q is not 0 to %d", v, v1alpha1.MaxWait)
+		}
+	}
+
+	return after, wait, nil
+}
+
+// find returns the session id, or answers 404 and returns nil. The caller holds a.mu.
+func (a *Server) find(w http.ResponseWriter, id string) *session {
+	if a.session == nil || a.session.id != id {
+		refuse(w, http.StatusNotFound, v1alpha1.CodeNotFound, "no session "+id)
+		return nil
+	}
+
+	return a.session
+}
+
+// add numbers e and appends it to s's events. The caller holds a.mu.
+func (a *Server) add(s *session, e v1alpha1.Event) {
+	e.Seq = uint64(len(s.events)) + 1
+	s.events = append(s.events, e)
+	a.wake()
+}
+
+func (a *Server) wake() {
+	close(a.changed)
+	a.changed = make(chan struct{})
+}
+
+func (s *session) answer() v1alpha1.Session {
+	state := v1alpha1.SessionIdle
+	if s.running != "" {
+		state = v1alpha1.SessionWorking
+	}
+
+	return v1alpha1.Session{ID: s.id, Spec: s.spec, State: state, Task: s.running}
+}
+
+// decode reads the body into v, refusing a member v does not name, or answers 400 and reports
+// false.
+func decode(w http.ResponseWriter, r *http.Request, v any) bool {
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	d.DisallowUnknownFields()
+	err := d.Decode(v)
+	if err == nil && d.More() {
+		err = errors.New("more than one JSON value")
+	}
+	if err != nil {
+		refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, "the body: "+err.Error())
+		return false
+	}
+
+	return true
+}
+
+func answer(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+func refuse(w http.ResponseWriter, status int, code v1alpha1.Code, message string) {
+	answer(w, status, v1alpha1.ErrorBody{Error: code, Message: message})
+}

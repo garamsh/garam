@@ -1,4 +1,4 @@
-.PHONY: packages test-packages test-package-arch local-images lint format format-fix test test-privileged test-podworkspace test-containerworkspace test-claude-code build build-images toolchain-image proto proto-breaking generate ci hooks conformance-workspace conformance-bot-token conformance-workspace-access conformance-workspace-access-reference conformance-workspace-access-production conformance-hosting conformance-hosting-reference conformance-hosting-production conformance-model-gateway conformance-model-gateway-place conformance-model-gateway-model conformance-model-gateway-apart conformance-daemon conformance-daemon-reference conformance-daemon-production conformance-naru-live
+.PHONY: packages test-packages test-package-arch local-images lint format format-fix test test-privileged test-podworkspace test-containerworkspace test-claude-code test-acp-engines build build-images toolchain-image proto proto-breaking generate ci hooks conformance-workspace conformance-bot-token conformance-workspace-access conformance-workspace-access-reference conformance-workspace-access-production conformance-hosting conformance-hosting-reference conformance-hosting-production conformance-model-gateway conformance-model-gateway-place conformance-model-gateway-model conformance-model-gateway-apart conformance-daemon conformance-daemon-reference conformance-daemon-production conformance-naru-live
 
 # The toolchain floor every go command below runs under: `go install tool@version`
 # and `go run tool@version` take the toolchain from the tool's own `go.mod` rather
@@ -267,6 +267,20 @@ test-claude-code:
 	@image=$$(docker image inspect --format '{{.Id}}' $(CLAUDE_CODE_IMAGE)) && \
 	echo "claude-code image $$image" && \
 	CLAUDE_ADAPTER_IMAGE=$$image go test -tags conformance -count=1 -timeout 30m -v ./internal/claudeadapter/ -run TestImage
+
+# The ACP bridge's conformance run (internal/acpadapter, ADR 0048) against the
+# real engines it can point at a base URL, Codex and opencode, installed at the
+# versions below from npm. Each engine calls a stand-in of its provider's API
+# through the bridge's model proxy and an MCP server stub through its tool
+# proxy, so the run needs no login and sends nothing off the machine.
+# Antigravity signs in with a Google login alone and is the PC's to run
+# (garam#2477). It is not part of `make ci`: it pulls the engines' packages.
+ACP_ENGINES = $(CURDIR)/.cache/acp-engines
+ACP_ENGINE_PACKAGES = @agentclientprotocol/codex-acp@2.13.0 opencode-ai@1.19.6
+
+test-acp-engines:
+	npm install --no-save --no-audit --no-fund --prefix $(ACP_ENGINES) $(ACP_ENGINE_PACKAGES)
+	ACP_ENGINES_PATH=$(ACP_ENGINES)/node_modules/.bin go test -tags conformance -count=1 -timeout 30m -v ./internal/acpadapter/ -run TestEngines
 
 # `go build ./...` prints nothing on success and reports an empty match as a
 # stderr warning rather than an error, so a module holding no packages exits

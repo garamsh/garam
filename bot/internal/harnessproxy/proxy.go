@@ -1,4 +1,8 @@
-package claudeadapter
+// Package harnessproxy is the loopback proxy an adapter of the agent interface, v1alpha1
+// (api/agent/v1alpha1), points its harness at for the model gateway and each tool server: the proxy
+// reads the token file for each request it forwards, as MODEL-1 and TOOL-1 ask, where a harness
+// reads a credential once or on a timer.
+package harnessproxy
 
 import (
 	"bytes"
@@ -18,7 +22,7 @@ import (
 	"time"
 )
 
-// proxy is a loopback-only reverse proxy of one upstream. It exists because Claude Code reads a
+// Proxy is a loopback-only reverse proxy of one upstream. It exists because a harness reads a
 // credential once, or on a timer, and the interface asks for the token file at each request
 // (MODEL-1, TOOL-1): the harness is pointed at the proxy, which reads the file for every request
 // it forwards and sets the Authorization header itself.
@@ -26,7 +30,7 @@ import (
 // It forwards to the one upstream it was made for and to nothing else (T-1): a request that names
 // another target is refused before anything is read or sent, and a redirect of the upstream is
 // handed back to the harness, never followed.
-type proxy struct {
+type Proxy struct {
 	upstream  *url.URL
 	tokenFile string
 	// trustFile, where set, holds the roots the upstream's certificate is verified against, alone,
@@ -54,22 +58,22 @@ type proxy struct {
 // network reaches, as a request to it is sent to the socket alone.
 const socketUpstream = "http://localhost/"
 
-// startProxy listens on a port the kernel picks, on 127.0.0.1 only, and serves until close.
-func startProxy(upstream, tokenFile, trustFile string, exact bool, log *slog.Logger) (*proxy, error) {
-	return listenProxy(&proxy{tokenFile: tokenFile, trustFile: trustFile, exact: exact, log: log}, upstream)
+// Start listens on a port the kernel picks, on 127.0.0.1 only, and serves until close.
+func Start(upstream, tokenFile, trustFile string, exact bool, log *slog.Logger) (*Proxy, error) {
+	return listenProxy(&Proxy{tokenFile: tokenFile, trustFile: trustFile, exact: exact, log: log}, upstream)
 }
 
-// startSocketProxy is a proxy of the MCP server at the Unix socket path, its endpoint the socket's
+// StartSocket is a proxy of the MCP server at the Unix socket path, its endpoint the socket's
 // root (TOOL-3). It reaches that socket alone, and verifies nothing, since a socket is no network.
-func startSocketProxy(path, tokenFile string, log *slog.Logger) (*proxy, error) {
+func StartSocket(path, tokenFile string, log *slog.Logger) (*Proxy, error) {
 	carrier := transport.Clone()
 	carrier.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, "unix", path)
 	}
-	return listenProxy(&proxy{tokenFile: tokenFile, exact: true, socket: path, carrier: carrier, log: log}, socketUpstream)
+	return listenProxy(&Proxy{tokenFile: tokenFile, exact: true, socket: path, carrier: carrier, log: log}, socketUpstream)
 }
 
-func listenProxy(p *proxy, upstream string) (*proxy, error) {
+func listenProxy(p *Proxy, upstream string) (*Proxy, error) {
 	u, err := url.Parse(upstream)
 	if err != nil {
 		return nil, fmt.Errorf("upstream: %w", err)
@@ -86,11 +90,12 @@ func listenProxy(p *proxy, upstream string) (*proxy, error) {
 }
 
 // URL is where the harness reaches the proxy.
-func (p *proxy) URL() string { return "http://" + p.listener.Addr().String() }
+func (p *Proxy) URL() string { return "http://" + p.listener.Addr().String() }
 
-func (p *proxy) close() { _ = p.server.Close() }
+// Close stops the proxy.
+func (p *Proxy) Close() { _ = p.server.Close() }
 
-func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if reason := p.refusal(r); reason != "" {
 		http.Error(w, reason, http.StatusForbidden)
 		return
@@ -136,7 +141,7 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // authority, so a request that names a target of its own (a proxy request) fails one of the first
 // two checks. A Host that is not the proxy's own is also what a rebinding attempt sends, and a
 // path that is not clean could climb out of the upstream's path.
-func (p *proxy) refusal(r *http.Request) string {
+func (p *Proxy) refusal(r *http.Request) string {
 	switch {
 	case r.Host != p.listener.Addr().String():
 		return "this proxy answers only the address it listens on"
@@ -159,7 +164,7 @@ func clean(p string) bool {
 // transport answers the transport a request is sent with: one that trusts the trust file's roots
 // alone, as the file holds them now, where the proxy has one, and transport otherwise (MODEL-2). A
 // file that changed gets a new one, and the one before it closes its idle connections.
-func (p *proxy) transport() (http.RoundTripper, error) {
+func (p *Proxy) transport() (http.RoundTripper, error) {
 	if p.carrier != nil {
 		return p.carrier, nil
 	}
@@ -197,4 +202,28 @@ var transport = &http.Transport{
 	ResponseHeaderTimeout: 10 * time.Minute,
 	IdleConnTimeout:       time.Minute,
 	ForceAttemptHTTP2:     false,
+}
+
+// proxyNames are the variables that name the proxy a workspace sends out through, which the host
+// sandbox sets, since its network has nothing but loopback and its proxy (ADR 0220).
+var proxyNames = []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "all_proxy", "no_proxy"}
+
+// EgressEnv is the adapter's proxy variables, to pass on to its harness so it and the tools it runs
+// reach what the workspace may reach. A proxy address that carries a user's name or password is
+// not passed on, since nothing that is a credential reaches the harness from the adapter's own
+// environment (MODEL-1).
+func EgressEnv() []string {
+	var env []string
+	for _, name := range proxyNames {
+		value := os.Getenv(name)
+		if value == "" {
+			continue
+		}
+		if u, err := url.Parse(value); err == nil && u.User != nil {
+			continue
+		}
+		env = append(env, name+"="+value)
+	}
+
+	return env
 }

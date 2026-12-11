@@ -1,7 +1,7 @@
 # ADR 0048: Interface 2 stays the workspace boundary, and an adapter in the workspace bridges any ACP agent to it
 
 > Status: accepted
-> Date: 2026-11-29
+> Date: 2026-12-11
 
 A record states one current decision and is kept current: update the body when the decision evolves; delete the record when the decision stops carrying meaning. A number is never reused or changed: a record keeps its number and file name, and a deleted record's number stays unused and is listed in the index as removed (`README.md` §Rules 3). History lives in git, not in the log.
 
@@ -23,6 +23,11 @@ What exists, at garam-bot `b85afde15a5f5d52799c2a8a3a46804181b80be1`:
   - **What the agent sends back.** `session/update` notifications carry `agent_message_chunk`, `tool_call` and `tool_call_update`, among others. `session/request_permission` asks the client to allow a tool call.
   - **What the client may serve.** The agent may call the client's `fs/*` and `terminal/*` where the client advertises them, and `authenticate` takes one of the agent's `authMethods`.
   - **Who keeps it, and what changes.** Zed and JetBrains govern it. A v2 is in preview: it renames `authenticate`, answers `session/prompt` once a prompt is accepted, and adds `session/close` among others (`protocol/v2/overview`).
+- **The first release's engines** (`garamsh/discussions` discussion 9, comments of 2026-12-11 after 15:00): a bot picks its engine among Claude Code, Codex, opencode, Antigravity and pi, and runs it on the user's own account or key (garam#2477, garam#2476). What each speaks, probed 2026-12-11:
+  - **Codex**, through `@agentclientprotocol/codex-acp` 2.13.0: `mcpCapabilities.http`, `sessionCapabilities.systemPrompt`, and a `model` config option. Its `config.toml` names a provider by `base_url` and an `env_key`, so it can be pointed at a base URL.
+  - **opencode** 1.19.6, `opencode acp`: `mcpCapabilities.http`, no system prompt, a `model` config option of `provider/model`. Its config file sets a provider's `baseURL` and `apiKey`.
+  - **Antigravity**, Google's `agy acp` (antigravity.google `docs/cli/acp`): HTTP MCP servers with `--process-per-session`. It signs in with a Google login or a Gemini key and documents no base URL.
+  - **pi**, through the third-party `pi-acp` 0.0.36, which runs `pi --mode rpc`: no `mcpCapabilities.http`, and it drops the session's `mcpServers`. pi reads MCP servers only from its own agent folder, the one that holds its login.
 - **ACP agents exist for the harnesses interface 2 targets.** `agentclientprotocol/codex-acp` serves Codex (v2.12.1, 2026-11-26), and `zed-industries/claude-agent-acp` serves the Claude Agent SDK (v0.113.0, 2026-11-26). Gemini CLI speaks ACP itself (agentclientprotocol.com `get-started/agents`). `coder/acp-go-sdk` is a Go SDK (v0.20.0).
 
 Options considered:
@@ -43,29 +48,32 @@ Options considered:
 
 2. **The ACP bridge is an adapter of interface 2 that drives one ACP agent as its harness.** It lives in `internal/acpadapter/`, beside the claude-code adapter, and runs in the workspace image of its harness.
    - **Driving the agent.** It starts the ACP agent as a subprocess and speaks ACP v1 to it over stdio, with `protocolVersion` 1. An agent that answers another version is not run. "Not run", here and below, means the session's `PUT` is answered 500 `internal`, with the reason in its message, and the agent is stopped.
-   - **The harness.** `info` answers the harness the agent's `agentInfo` names, which a Bot's `spec.agent.harness` names in turn, and the bridge's own `SpecRelease`.
-   - **One profile per harness.** Each harness has a profile that names its agent's command and how that agent is pointed at the loopback model proxy, such as an environment variable for a base URL and one for a placeholder key.
+   - **The harness.** `info` answers the harness its profile names, which a Bot's `spec.agent.harness` names in turn, the version the agent's `agentInfo` gives at `initialize`, and the bridge's own `SpecRelease`. An agent's `agentInfo.name` is its package's, such as `@agentclientprotocol/codex-acp`, so it is not the harness.
+   - **One profile per harness.** Each harness has a profile, `internal/acpadapter/profile.go`, that names its agent's command and how that agent is pointed at the loopback model proxy: a configuration file written in the session's own home, which names a base URL and a placeholder key the proxy replaces. A profile that cannot point its agent at a base URL refuses a session through the gateway with 400 `invalid`, and runs only with `model.userLogin`.
+   - **The profiles** are `codex`, `opencode` and `antigravity`, run as `acp-adapter <harness>` (`cmd/acp-adapter/`). pi is not one: `pi-acp` gives pi none of the session's tools, and pi takes MCP servers only from the folder that holds the user's login, so its tools would need a file beside the login. It is followed in garam#2513.
+   - **The server.** The bridge and the claude-code adapter serve interface 2 with one server, `internal/agentserver/`, which owns AUTH-1, the session and task rules and the events; each adapter supplies a harness that checks a spec, starts a session and runs a task. The loopback proxies are one package, `internal/harnessproxy/`.
 
 3. **The bridge maps one protocol onto the other.**
 
    | Interface 2 | ACP |
    |---|---|
-   | `PUT` a session | `initialize`, then `session/new` with `cwd` from `workingDir` and the tools as `mcpServers`. `instructions` go as `systemPrompt` where the agent's `sessionCapabilities.systemPrompt` allows it, and otherwise as the first content block of each prompt |
-   | a task | one `session/prompt`, its inputs as text content blocks |
+   | `PUT` a session | `initialize`, then `session/new` with `cwd` from `workingDir` and the tools as `mcpServers`. `instructions` go as `systemPrompt`, appended, where the agent's `sessionCapabilities.systemPrompt` allows it, and otherwise as the first content block of each prompt. `model.name` is set with `session/set_config_option` on the agent's option of category `model`; an agent that offers none is not run |
+   | a task | one `session/prompt`, its inputs as text content blocks, each named by its sender. A prompt the agent answers with a JSON-RPC error is `failed` with the error |
    | a stop (TASK-2) | `session/cancel` |
    | `message` events | `agent_message_chunk` updates, joined into one `message` event per run of chunks |
    | `toolCall` and `toolResult` events | `tool_call`, and the `tool_call_update` that ends it as `completed` or `failed` |
    | `taskDone` | the prompt's `stopReason`: `end_turn` is `completed`, `cancelled` is `stopped`, and `refusal`, `max_tokens` and `max_turn_requests` are `failed` with that reason. An agent that exits is `failed`, and the next task starts it again |
    | `DELETE` a session | the agent is stopped |
 
-   Other updates are not events in `v1alpha1`. A plan or a thought is an event type that a release of interface 2 may add (VER-2).
+   An update that comes outside a prompt, such as a greeting at `session/new`, is no task's and is not reported. Other updates are not events in `v1alpha1`. A plan or a thought is an event type that a release of interface 2 may add (VER-2).
 
 4. **No credential enters the ACP session.**
-   - **Tools.** Each tool is given as an HTTP entry of `mcpServers` whose URL is a loopback proxy of ADR 0035 decision 6, with no `headers`. So TOOL-1's token file is read for each request, and the session holds no token. An agent that lacks `mcpCapabilities.http` is not run.
-   - **The model.** The agent reaches the model through the loopback model proxy its profile names. The bridge calls `authenticate` with no login method, and an agent that refuses a prompt without a login is not run (MODEL-1).
+   - **Tools.** Each tool is given as an HTTP entry of `mcpServers` whose URL is a loopback proxy of ADR 0035 decision 6, with no `headers`. So TOOL-1's token file is read for each request, and the session holds no token. An agent that lacks `mcpCapabilities.http` is not run for a session that names a tool.
+   - **The model.** Through the gateway, the agent reaches the model through the loopback model proxy its profile points it at, and its home is a folder of the session's own, so no login of the adapter's is found. With `model.userLogin`, at a PC only, the agent runs with the user's home and XDG folders and finds the login the user made with the engine itself; no model credential or endpoint is given to it. The bridge never calls `authenticate`: an agent that answers `session/new` that a login is required is not run (MODEL-1).
+   - **The environment.** The agent's environment is built, not inherited: `PATH`, the profile's variables, the model's, codehub's (SVC-1) and the workspace's proxy variables where they carry no password. The agent runs in a process group of its own, which a stop ends.
    - **The client's side.** The bridge advertises neither `fs` nor `terminal`, so the agent uses its own tools inside the workspace. It answers `session/request_permission` with the `allow_once` option, as the claude-code adapter runs with `bypassPermissions`: the workspace is the sandbox, and a bot's tool permissions are enforced at the tool proxy (ADR 0045). A request that offers no `allow_once` is answered with `reject_once`.
 
-5. **The codex adapter is the bridge with codex-acp's profile** (garam-bot#1235, 5.10). Its terms check stays a condition of shipping it. The bridge passes interface 2's suite against its image with a stand-in ACP agent, as `make test-claude-code` does for Claude Code, outside `make ci`. In `make test`, it passes the suite against an ACP agent stand-in written in Go.
+5. **The codex adapter is the bridge with codex-acp's profile** (garam-bot#1235, 5.10). Each engine runs on the user's own account or key, which discussion 9 settled for the first release (garam#2477). In `make test`, the bridge passes interface 2's suite against an ACP agent stand-in written in Go. `make test-acp-engines`, which CI runs as a job of its own, passes the suite and a chat with the real Codex and opencode, each calling a stand-in of its provider's API through the model proxy and an MCP server stub through a tool proxy. Antigravity reaches its model with a Google login alone, so its run is a PC's.
 
 6. **The claude-code adapter stays as built.** It drives the `claude` CLI, whose terms were checked for this use (garam-bot#1210). Bridging `claude-agent-acp` instead runs the Claude Agent SDK, which needs a check of its own before a profile names it.
 
@@ -74,7 +82,8 @@ Options considered:
 ## Consequences
 
 - Any harness with an ACP agent runs behind interface 2 with a profile, not with an adapter of its own.
-- Interface 2's second production implementation, which `v1` needs, is the bridge running Codex.
+- Interface 2's second production implementation, which `v1` needs, is the bridge running Codex, and opencode and Antigravity are run by the same bridge.
+- An engine with no base URL, Antigravity, cannot run through a cluster's model gateway, only at a PC with the user's login.
 - The bridge carries what ACP adds beyond a turn, such as plans, modes, compaction and subagents, only when interface 2 adds an event for it.
 - An agent's ACP conformance is the agent's. The bridge relies on the subset it drives, so an agent outside that subset fails at its session, with its reason.
 - Editors do not attach to a bot. A bot is reached by its mailbox, its inbox and, after goal ④, by A2A (ADR 0049).

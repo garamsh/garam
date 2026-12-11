@@ -67,6 +67,8 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/messages/gives-reads-and-takes-a-message` | MSG-1's 201 and 409, MSG-3, MSG-7, its 409 after a take included |
 | `server/messages/refuses-a-message-it-cannot-take` | MSG-1's 404 and its identifier and content rules |
 | `server/messages/keeps-across-a-restart-and-drops-with-the-bot` | MSG-6, MSG-8 |
+| `server/memory/is-the-place-owners-alone` | MEM-4 |
+| `server/memory/refuses-what-it-cannot-read-or-change` | MEM-1's 404, MEM-2's file rule, MEM-5's and MEM-6's request rules |
 | `server/tools/keeps-a-bots-tool-list` | TOOLS-1, TOOLS-3, TOOLS-4: kept across a restart, dropped with the Bot |
 | `server/tools/refuses-a-list-it-cannot-take` | TOOLS-2: a Bot that does not exist, an entry with a `server`, a broken list |
 | `server/tools/are-the-place-owners-alone` | TOOLS-5 |

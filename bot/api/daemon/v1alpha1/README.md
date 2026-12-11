@@ -6,7 +6,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 
 ## Status and tier
 
-- **Version:** `v1alpha1`, pre-stable. `SpecRelease` is 0.6.0 (VER-1). 0.2.0 adds a Bot's activity (ACT-1 to ACT-8) and stopping after the current task (STOP-5 to STOP-10). 0.3.0 lets the admitted uids change while the daemon runs (T-4) and lets an admitted uid reach the socket by a POSIX ACL entry (T-3). 0.4.0 adds the place owner's login to a harness's own account, the sessions that sign it in, and each Bot's auth kind (LOGIN-1 to LOGIN-9, OBJ-9, ADR 0058). 0.5.0 adds messages: a client gives a Bot a message, reads how its task ended and takes it (MSG-1 to MSG-8, ADR 0060). 0.6.0 adds tools: the place owner's client serves a Bot the tools it declares in `garam` mode, takes its calls and answers them (TOOLS-1 to TOOLS-5, CALL-1 to CALL-10, ADR 0061).
+- **Version:** `v1alpha1`, pre-stable. `SpecRelease` is 0.7.0 (VER-1). 0.2.0 adds a Bot's activity (ACT-1 to ACT-8) and stopping after the current task (STOP-5 to STOP-10). 0.3.0 lets the admitted uids change while the daemon runs (T-4) and lets an admitted uid reach the socket by a POSIX ACL entry (T-3). 0.4.0 adds the place owner's login to a harness's own account, the sessions that sign it in, and each Bot's auth kind (LOGIN-1 to LOGIN-9, OBJ-9, ADR 0058). 0.5.0 adds messages: a client gives a Bot a message, reads how its task ended and takes it (MSG-1 to MSG-8, ADR 0060). 0.6.0 adds tools: the place owner's client serves a Bot the tools it declares in `garam` mode, takes its calls and answers them (TOOLS-1 to TOOLS-5, CALL-1 to CALL-10, ADR 0061). 0.7.0 adds a Bot's memory: the place owner reads `MEMORY.md` and the files of `memory/`, and changes or forgets one line of one (MEM-1 to MEM-8, ADR 0065).
   - **0.4.0 correction, after `api/v0.19.0`.** LOGIN-2, LOGIN-4 and LOGIN-8 were corrected without a release, because the tagged text rested `loggedIn` on the harness's own check of its login, and that check (`claude auth status`) answers signed in for any token, a made-up one included. A login is `loggedIn` only on a verification the provider answered (LOGIN-2), and a token is written only after one (LOGIN-4). What a client sees differently: a `DELETE` of a session whose write has begun answers 200 with the session still `verifying`, and the session ends as the write does (LOGIN-8). No member changed, and no production server had served 0.4.0's logins.
   - **0.6.0 correction.** LOGIN-4 names the store's owner as the uid the owner's Bots run as, which is the daemon's own account where it signs in on the host (bot ADR 0062), where it named the harness image's uid alone. No member changed, and a client sees nothing of the owner.
 - **Implementations it must admit from the start:**
@@ -89,6 +89,11 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 | 409 | `login_not_waiting` | No session of the given `id` waits for a code (LOGIN-6) |
 | 409 | `message_held` | The Bot was given a message under that identifier, taken or not (MSG-1, MSG-7). Since 0.5.0 |
 | 409 | `message_not_done` | The message's task has not ended (MSG-7). Since 0.5.0 |
+| 403 | `memory_forbidden` | The peer is admitted but is not the place owner, whose Bots' memory alone this is (MEM-4). Since 0.7.0 |
+| 404 | `no_home` | The Bot has no home the daemon reads: no workspace of the Bot lifetime from a provider it links, or none made yet (MEM-1). Since 0.7.0 |
+| 409 | `workspace_stopped` | The Bot's workspace does not run, and interface 3 reads a running one alone (MEM-1). Since 0.7.0 |
+| 409 | `memory_changed` | The line is not what the client read (MEM-5). Since 0.7.0 |
+| 413 | `memory_too_large` | The memory file is past 1 MiB (MEM-3). Since 0.7.0 |
 | 409 | `tool_not_declared` | The Bot declares no `garam`-mode tool of that name (TOOLS-2). Since 0.6.0 |
 | 410 | `cursor_expired` | The cursor is from another start of the daemon or was purged (WATCH-5) |
 | 412 | `precondition_failed` | `If-Match` names a revision the resource no longer has (OBJ-7) |
@@ -103,7 +108,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 
   | Member | Type | What |
   |---|---|---|
-  | `versions` | list | Each version served: `{"version": "v1alpha1", "specRelease": "0.6.0"}` |
+  | `versions` | list | Each version served: `{"version": "v1alpha1", "specRelease": "0.7.0"}` |
   | `daemon.version` | string | The daemon's own build version, display text |
   | `declaration.versions` | list | Interface 1's versions the daemon reads, each with the `specRelease` it reads |
 
@@ -280,6 +285,19 @@ The client serves a Bot the tools the Bot declares in interface 1's `garam` mode
 - **CALL-8.** A tool error is a `CallToolResult` with `isError` true and one `text` content block that starts with its code and a colon, such as `no_client: no client serves this tool`. The codes are `no_client`, `timed_out`, `too_many_calls`, `no_task`, `too_large` and `bot_deleted`, an open enumeration. A tool error ends the call, and not the task: the Bot's model reads it.
 - **CALL-9.** The daemon MUST hold at most 16 open calls of one Bot, `MaxOpenToolCalls`. A call past that is not held: the harness is answered `too_many_calls`.
 - **CALL-10.** A call of a tool name absent from the list the daemon holds (TOOLS-4) is not held: the harness is answered as MCP answers an unknown tool, a JSON-RPC error `-32602`.
+
+## Memory
+
+`GET /daemon/v1alpha1/objects/Bot/{name}/memory`, `GET .../memory/{file}`, `POST .../memory/edit` and `POST .../memory/forget` let the place owner read a Bot's memory and change one line of it (ADR 0065). The memory is the Bot's own: it writes `MEMORY.md`, an index of one line per memory, at the root of its home, and a file of `memory/` for each topic (ADR 0059 decisions 1 and 6).
+
+- **MEM-1.** The daemon reads and writes a file in the home of the Bot's first attachment's workspace, through interface 3's `ReadFile` and `WriteFile`, at `/workspace/MEMORY.md` and `/workspace/memory/{file}`. A Bot the place does not hold is 404 `not_found`. A Bot that has no such workspace (its first attachment is not a template of the `Bot` lifetime, or its class names no provider the daemon links) or whose workspace is not made yet is 404 `no_home`; one whose workspace does not run is 409 `workspace_stopped`. A daemon that links no workspace provider answers every Bot `no_home`.
+- **MEM-2.** `GET .../memory` answers `{"file": "MEMORY.md", "content": "<text>"}`, which is empty where the Bot has written none. `GET .../memory/{file}` answers the same for one file of `memory/`, 404 `not_found` where it holds none. `{file}` is one path component matching `[A-Za-z0-9_-][A-Za-z0-9._-]*\.md` that holds no `..`, and 400 `invalid_request` otherwise. Interface 3 lists no directory, so the routes list none: the index is how a client finds a file.
+- **MEM-3.** The daemon answers 413 `memory_too_large` for a file past 1 MiB (`MaxMemoryFile`), for a read and for a change.
+- **MEM-4.** The routes are served to the uids the place names as its owner's (T-5) alone, and any other admitted peer is 403 `memory_forbidden`. The memory holds whatever the Bot saw, so a controller's connector is not served it (ADR 0058 decision 5).
+- **MEM-5.** `POST .../memory/edit` takes `{"file": "MEMORY.md" or a file of memory/, "line": n, "was": "<the line's text>", "text": "<its new text>"}`. `line` counts from 1; `was` is not empty and one line; `text` is not empty, one line, at most 4096 bytes. The daemon replaces line `line` with `text`, keeping every other line, and answers 204. It answers 409 `memory_changed` where the file has no such line or the line is not `was`, so a client that read an older file changes nothing, and 404 `not_found` where the file does not exist. It writes nothing for a request it refuses.
+- **MEM-6.** `POST .../memory/forget` takes the same body without `text`, and drops the line, with the rules of MEM-5. A body with `text` is 400 `invalid_request`, as an edit without it is.
+- **MEM-7.** The daemon writes a file whole, as interface 3's `WriteFile` does, so a change the Bot's own write overtakes is lost, and the Bot's next task starts from the file as the last write left it: the Bot reads `MEMORY.md` at each conversation's start (ADR 0059 decision 5). The daemon orders its own changes.
+- **MEM-8.** A daemon whose provider reads a file while following a link, or has no bound on its size, does not hold ADR 0059's reading rule; interface 3's next release adds both, and the routes stay served meanwhile (garam#2562).
 
 ## Workspaces
 

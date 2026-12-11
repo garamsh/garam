@@ -208,6 +208,10 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 	route(p+"/objects/Bot/{name}/messages/{id}", map[string]http.HandlerFunc{
 		http.MethodGet: s.getMessage, http.MethodPut: s.putMessage, http.MethodDelete: s.deleteMessage,
 	})
+	route(p+"/objects/Bot/{name}/memory", map[string]http.HandlerFunc{http.MethodGet: ownerMemory(owners, s.getMemory)})
+	route(p+"/objects/Bot/{name}/memory/edit", map[string]http.HandlerFunc{http.MethodPost: ownerMemory(owners, s.changeMemory(true))})
+	route(p+"/objects/Bot/{name}/memory/forget", map[string]http.HandlerFunc{http.MethodPost: ownerMemory(owners, s.changeMemory(false))})
+	route(p+"/objects/Bot/{name}/memory/{topic}", map[string]http.HandlerFunc{http.MethodGet: ownerMemory(owners, s.getMemory)})
 	route(p+"/objects/Bot/{name}/tools/{tool}", map[string]http.HandlerFunc{
 		http.MethodPut: ownerTools(owners, s.putToolList), http.MethodGet: ownerTools(owners, s.getToolList),
 		http.MethodDelete: ownerTools(owners, s.deleteToolList),

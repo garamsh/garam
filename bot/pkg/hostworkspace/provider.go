@@ -88,7 +88,7 @@ func New(cfg Config) (*Provider, error) {
 	}
 	if os.Getuid() == 0 {
 		// A workspace runs as the provider's account, mapped back in its own user namespace, and the
-		// harness refuses to run unattended as root; the place's daemon runs as the person's account.
+		// harness refuses to run unattended as root; the packaged daemon runs as the system account garam-bot.
 		return nil, errors.New("hostworkspace: the host sandbox does not run as root")
 	}
 	for name, dir := range map[string]string{"state folder": cfg.StateDir, "runtime folder": cfg.RuntimeDir} {

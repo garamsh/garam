@@ -25,11 +25,11 @@ func New(db *sql.DB) *Repository {
 }
 
 const insert = "INSERT INTO messages " +
-	"(id, kind, sender, recipient, group_id, body, replied_to, sent_at, state, chain, depth, result) " +
-	"VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?)"
+	"(id, kind, sender, recipient, group_id, body, replied_to, sent_at, state, chain, depth, result, item) " +
+	"VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?)"
 
 const columns = "m.id, m.kind, m.sender, m.recipient, m.group_id, m.body, COALESCE(m.replied_to, ''), " +
-	"m.sent_at, m.state, m.chain, m.depth, m.result"
+	"m.sent_at, m.state, m.chain, m.depth, m.result, m.item"
 
 // Add implements message.Repository.
 func (r *Repository) Add(ctx context.Context, m message.Message, bot string) error {
@@ -190,7 +190,7 @@ func (r *Repository) write(ctx context.Context, change func(*sql.Tx) error) erro
 func values(m message.Message) []any {
 	return []any{
 		m.ID, m.Kind, m.Sender, m.Recipient, m.Group, m.Body, m.RepliedTo, m.SentAt.UnixMilli(),
-		m.State, m.Chain, m.Depth, m.Result,
+		m.State, m.Chain, m.Depth, m.Result, m.Item,
 	}
 }
 
@@ -199,7 +199,7 @@ func scan(row interface{ Scan(...any) error }, m *message.Message, more ...any) 
 	var sentAt int64
 	into := append([]any{
 		&m.ID, &m.Kind, &m.Sender, &m.Recipient, &m.Group, &m.Body, &m.RepliedTo, &sentAt,
-		&m.State, &m.Chain, &m.Depth, &m.Result,
+		&m.State, &m.Chain, &m.Depth, &m.Result, &m.Item,
 	}, more...)
 	if err := row.Scan(into...); err != nil {
 		return err

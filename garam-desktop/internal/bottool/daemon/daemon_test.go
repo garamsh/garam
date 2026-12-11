@@ -38,8 +38,34 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/product"
+	productsqlite "github.com/garamsh/garam/garam-desktop/internal/product/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 )
+
+// wakes records each wake a move of an item asks and answers it as
+// having woken nobody, as the app does until the hub wakes the next
+// owner (#2439).
+type wakes struct {
+	mu    sync.Mutex
+	asked []product.Wake
+}
+
+func (w *wakes) Wake(_ context.Context, wake product.Wake) (product.Woken, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.asked = append(w.asked, wake)
+	return product.WokenNobody, nil
+}
+
+func (w *wakes) last() product.Wake {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if len(w.asked) == 0 {
+		return product.Wake{}
+	}
+	return w.asked[len(w.asked)-1]
+}
 
 // hub is the app over the reference daemon, with the bots mira and
 // noor, each declaring the hub's tools entry as the app writes it, and
@@ -52,6 +78,8 @@ type hub struct {
 	participants participant.Service
 	permissions  permission.Service
 	documents    document.Service
+	products     product.Service
+	wakes        *wakes
 	connectors   connectors.Service
 	keys         *keys
 	// traffic is every byte the hub and the daemon exchange.
@@ -96,6 +124,8 @@ func placeHub(t *testing.T, bots ...string) *hub {
 	h.permissions = permission.NewService(permissionsqlite.New(db), h.participants, kept, time.Now)
 	h.messages = message.NewService(kept, h.participants, h.permissions, messagedaemon.New(local), time.Now)
 	h.documents = document.NewService(documentsqlite.New(db), h.participants, time.Now)
+	h.wakes = &wakes{}
+	h.products = product.NewService(productsqlite.New(db), h.participants, h.wakes, time.Now)
 	h.connectors = connectors.NewService(connectorsqlite.New(db), h.keys, h.permissions, h.messages, connectormcp.New(),
 		oauth.New())
 	for _, name := range bots {
@@ -112,7 +142,8 @@ func placeHub(t *testing.T, bots ...string) *hub {
 func (h *hub) run(t *testing.T, republish time.Duration) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	tools := daemon.New(bottool.NewService(h.messages, h.participants, h.documents, h.connectors), h.participants,
+	tools := daemon.New(
+		bottool.NewService(h.messages, h.participants, h.documents, h.products, h.connectors), h.participants,
 		place.New(nil), place.ClockSleep)
 	if republish > 0 {
 		daemon.SetRepublish(tools, republish)
@@ -507,7 +538,8 @@ func TestServer_WaitsQuietlyForADaemonWithoutTools(t *testing.T) {
 	client := &unserved{}
 	waited := make(chan time.Duration, 1)
 	ctx, cancel := context.WithCancel(t.Context())
-	server := daemon.New(bottool.NewService(h.messages, h.participants, h.documents, h.connectors), h.participants,
+	server := daemon.New(
+		bottool.NewService(h.messages, h.participants, h.documents, h.products, h.connectors), h.participants,
 		client,
 		func(_ context.Context, d time.Duration) error {
 			waited <- d

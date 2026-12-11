@@ -10,12 +10,17 @@ import (
 // notifyEvery is how long after one read the Bots are read again.
 const notifyEvery = 5 * time.Second
 
-// Notification is one thing to tell the person about one Bot.
+// Notification is one thing to tell the person about one Bot, or about
+// one item handed to them.
 type Notification struct {
-	// ID is that of the reply told of, empty for a fault. A notification
-	// replaces an earlier one of the same ID, or of the same Bot's fault.
-	ID    string
-	Bot   string
+	// ID is that of the reply or the hand-off told of, empty for a
+	// fault. A notification replaces an earlier one of the same ID, or
+	// of the same Bot's fault.
+	ID  string
+	Bot string
+	// Item is the item a hand-off told of, which a click opens, empty
+	// for any other notification.
+	Item  string
 	Title string
 	Body  string
 }

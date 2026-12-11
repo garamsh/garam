@@ -61,16 +61,16 @@ func main() {
 	}
 	automations := automation.NewService(automationsqlite.New(hub), participants, messages, time.Now)
 	documents := document.NewService(documentsqlite.New(hub), participants, time.Now)
-	products := product.NewService(productsqlite.New(hub), participants, wakesNobody{}, time.Now)
+	products := product.NewService(productsqlite.New(hub), participants, waker{messages: messages}, time.Now)
 	connected := connectors.NewService(connectorsqlite.New(hub), keyring.Keyring{}, permissions, messages,
 		connectormcp.New(), oauth.New(), connectors.GitHub)
 	var window *application.WebviewWindow
 	var wails *application.App
-	botNotes := &botNotifications{list: local.Bots, messages: messages, open: func(bot string) {
+	botNotes := &botNotifications{list: local.Bots, messages: messages, titles: titles(products), open: func(event, data string) {
 		window.Show()
 		window.UnMinimise()
 		window.Focus()
-		wails.Event.Emit(openBotEvent, bot)
+		wails.Event.Emit(event, data)
 	}}
 	wails = application.New(application.Options{
 		Name: "garam",
@@ -87,7 +87,7 @@ func main() {
 			application.NewService(app.NewSettingsService(permissions)),
 			application.NewService(app.NewConnectorService(connected)),
 			application.NewService(&delivery{messages: messages, tools: bottooldaemon.New(
-				bottool.NewService(messages, participants, documents, connected), participants, local,
+				bottool.NewService(messages, participants, documents, products, connected), participants, local,
 				place.ClockSleep)}),
 			application.NewService(&repair{participants: participants}),
 			application.NewService(app.NewAutomationService(automations)),

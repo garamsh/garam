@@ -66,9 +66,9 @@ type HostRunnerOptions struct {
 	Output io.Writer
 	// Logger receives the child's starts and ends; slog.Default() where nil.
 	Logger *slog.Logger
-	// Workspaces is the provider the child's Bots reach their workspaces through, by interface 7.
-	// Nil, the daemon serves none and the child is given no connector.
-	Workspaces *WorkspaceProvider
+	// Workspaces are the providers the child's Bots reach their workspaces through, by interface 7.
+	// None, the daemon serves no workspace and the child is given no connector.
+	Workspaces []WorkspaceProvider
 }
 
 // HostRunner keeps the place's one host child, "garam-bot run", running, and serves it interface 9
@@ -107,8 +107,8 @@ func NewHostRunner(svc Service, opts HostRunnerOptions) (HostRunner, error) {
 	r := &hostRunner{svc: svc, opts: opts, listener: listener, origin: origin,
 		credentialEvery: credentialEvery, credentialCheck: credentialCheck, stopGrace: hostStopGrace}
 	r.handler, err = NewHostingHandler(HostingOptions{Places: HostChild(svc), Origin: origin, Logger: opts.Logger})
-	if err == nil && opts.Workspaces != nil {
-		r.access, err = NewAccessServer(AccessOptions{Places: HostWorkspaces(svc), Workspaces: *opts.Workspaces, Origin: origin, Logger: opts.Logger})
+	if err == nil && len(opts.Workspaces) > 0 {
+		r.access, err = NewAccessServer(AccessOptions{Places: HostWorkspaces(svc), Workspaces: opts.Workspaces, Origin: origin, Logger: opts.Logger})
 		if err == nil {
 			// Both interfaces are one listener, apart by their paths.
 			mux := http.NewServeMux()

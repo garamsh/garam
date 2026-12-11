@@ -35,6 +35,8 @@ func (bots) Declare(context.Context, participant.Declaration) error { return nil
 
 func (bots) Holds(context.Context, participant.Declaration) (bool, error) { return false, nil }
 
+func (bots) SetHarness(context.Context, string, string, []string) error { return nil }
+
 // keyring is the Secret Service as a map. Absent answers as a computer
 // without one; refuse fails a Set with an error that echoes the token.
 type keyring struct {

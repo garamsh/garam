@@ -6,6 +6,7 @@ import * as AutomationService from "./automationservice.js";
 import * as ConnectorService from "./connectorservice.js";
 import * as DaemonService from "./daemonservice.js";
 import * as DocumentService from "./documentservice.js";
+import * as EngineService from "./engineservice.js";
 import * as LoginService from "./loginservice.js";
 import * as MessageService from "./messageservice.js";
 import * as OrganizationService from "./organizationservice.js";
@@ -20,6 +21,7 @@ export {
     ConnectorService,
     DaemonService,
     DocumentService,
+    EngineService,
     LoginService,
     MessageService,
     OrganizationService,

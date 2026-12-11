@@ -84,8 +84,14 @@ func main() {
 		},
 	})
 	window = wails.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "garam",
-		URL:   "/",
+		Title:  "garam",
+		URL:    "/",
+		Width:  1100,
+		Height: 750,
+		// Narrower, Settings' list leaves its page too little room beside
+		// the sidebar.
+		MinWidth:  900,
+		MinHeight: 600,
 	})
 	err = wails.Run()
 	if closeErr := db.Close(); closeErr != nil {

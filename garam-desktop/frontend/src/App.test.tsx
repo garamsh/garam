@@ -319,7 +319,37 @@ test("opens the chat with no account, where this PC holds no bot", async () => {
   ).toBeDefined();
 });
 
-test("opens the item a clicked hand-off names, and counts what waits for the owner", async () => {
+test("carries no bot's failure to the next bot opened", async () => {
+  let openBot: (name: string) => void = () => {};
+  const paused = (name: string) => bot(name, { stopped: true });
+  render(
+    <App
+      core={{
+        ...coreOf(async () => [paused("first"), paused("second")]),
+        onOpenBot: (open) => {
+          openBot = open;
+          return () => {};
+        },
+        start: async () => {
+          throw new Error("no room");
+        },
+      }}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: /^first/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("no room");
+
+  act(() => openBot("second"));
+
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("second");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test.each([
+  ["Organization · Acme", [{ id: "o1", name: "Acme" }]],
+  ["This PC", []],
+])("opens the item a clicked hand-off names, in %s", async (group, orgs) => {
   let openItem: (item: string) => void = () => {};
   const launch = {
     id: "i1",
@@ -336,6 +366,7 @@ test("opens the item a clicked hand-off names, and counts what waits for the own
     <App
       core={{
         ...coreOf(async () => []),
+        me: async () => ({ name: "sam", orgs }),
         onOpenItem: (open) => {
           openItem = open;
           return () => {};
@@ -368,7 +399,7 @@ test("opens the item a clicked hand-off names, and counts what waits for the own
   ).toBe("Launch");
   expect(screen.getByText("In Draft of Website")).toBeDefined();
   expect(
-    within(screen.getByRole("navigation", { name: "Settings" }))
+    within(await screen.findByRole("group", { name: group }))
       .getByRole("button", { name: /^Products/ })
       .getAttribute("aria-current"),
   ).toBe("page");

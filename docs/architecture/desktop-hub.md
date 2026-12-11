@@ -405,7 +405,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   item (`open-item`).
 - `internal/participant/` lists the groups, by identifier, and
   `internal/app/` binds listing and creating them to the page.
-- The page's products screen, placed after the chat, lists the
+- The page's products screen, a section of Settings, lists the
   products with their manager and how many of their items are open, and
   creates, changes and removes one, the removal confirmed and naming
   the processes and items it takes. A product shows its processes as a

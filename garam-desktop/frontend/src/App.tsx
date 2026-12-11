@@ -63,17 +63,24 @@ export function App({ core }: { core: Core }) {
   const [connecting, setConnecting] = useState(false);
   const [accountFailure, setAccountFailure] = useState<string>();
   const connection = useConnection(core);
-  // Who is signed in, absent where the core could not read it.
+  // Who is signed in, absent until the core could read it.
   const [person, setPerson] = useState<Person>();
+  const [personFailure, setPersonFailure] = useState<string>();
   // Whether the daemon holds this PC's finished registration, absent
   // until the core answers.
   const [connected, setConnected] = useState<boolean>();
   // Whether the page has already asked the system to admit this
   // account, which it does at most once for the run.
   const admitAsked = useRef(false);
-  // The sidebar and the stars are kept for each user apart.
-  const user = signedIn && person ? `user:${person.name}` : "local";
-  const [prefs, setPrefs] = useStored(`${user}:sidebar`, parsePrefs);
+  // The sidebar and the stars are kept for each user apart, so nothing
+  // is read or kept until it is known whose they are.
+  const user =
+    signedIn === false
+      ? "local"
+      : signedIn && person
+        ? `user:${person.name}`
+        : undefined;
+  const [prefs, setPrefs] = useStored(user && `${user}:sidebar`, parsePrefs);
   const changePrefs = useCallback(
     (to: Partial<SidebarPrefs>) => setPrefs((old) => ({ ...old, ...to })),
     [setPrefs],
@@ -82,7 +89,7 @@ export function App({ core }: { core: Core }) {
     (closed: boolean) => changePrefs({ closed }),
     [changePrefs],
   );
-  const stars = useStoredStars(`${user}:stars`);
+  const stars = useStoredStars(user && `${user}:stars`);
   const orgs = (signedIn && person?.orgs) || [];
   // The first organization until the user chooses; "" chooses none.
   const org =
@@ -135,15 +142,27 @@ export function App({ core }: { core: Core }) {
   useEffect(() => {
     if (!signedIn) return;
     let current = true;
-    core.me().then(
-      (answer) => current && setPerson(answer),
-      (error: unknown) =>
-        current &&
-        setAccountFailure(`Couldn’t read who is signed in: ${message(error)}`),
-    );
+    let next: ReturnType<typeof setTimeout>;
+    const read = () => {
+      core.me().then(
+        (answer) => {
+          if (!current) return;
+          setPerson(answer);
+          setPersonFailure(undefined);
+        },
+        (error: unknown) => {
+          if (!current) return;
+          setPersonFailure(`Couldn’t read who is signed in: ${message(error)}`);
+          next = setTimeout(read, REFRESH_MS);
+        },
+      );
+    };
+    read();
     return () => {
       current = false;
+      clearTimeout(next);
       setPerson(undefined);
+      setPersonFailure(undefined);
     };
   }, [core, signedIn]);
 
@@ -297,6 +316,11 @@ export function App({ core }: { core: Core }) {
         {accountFailure && (
           <p role="alert" className="text-xs text-danger">
             {accountFailure}
+          </p>
+        )}
+        {personFailure && (
+          <p role="alert" className="text-xs text-danger">
+            {personFailure}
           </p>
         )}
         {undoFailure && (
@@ -453,6 +477,7 @@ function Content({
         </>
       ) : (
         <BotScreen
+          key={open}
           name={open}
           bot={read.bots.find((bot) => bot.name === open)}
           now={Date.now()}

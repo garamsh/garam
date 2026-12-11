@@ -61,17 +61,22 @@ entries. The sidebar is dragged between 200 and 360 pixels, collapses
 to a 64-pixel rail of icons, and Ctrl+B hides it. The order, what is
 hidden, the width, the collapsed and hidden states, the chosen
 organization and the stars are kept in the web view's local storage,
-under the signed-in person's nickname. The core keeps the organizations
-this PC joined and the current one, and binds them through
-`OrganizationService`
+under the signed-in person's nickname, or under one name for a person
+signed out. Signed in and not yet told who by the core, the page asks
+again every 5 seconds and meanwhile reads and keeps none of them. The
+core keeps the organizations this PC joined and the current one, and
+binds them through `OrganizationService`
 ([desktop-hub.md](./desktop-hub.md) §Organizations, ADR-0225); the
 list does not read that service yet, so its choice is the page's
 alone until it does (#2460).
 
-Settings is two groups of sections. The current organization's, or
-this PC only where none is chosen: groups and leads, and products. This
-PC's: connectors, automations and bot-to-bot limits. The sections #2460
-section 7 names beyond these have no screen and are not listed.
+Settings is two groups of sections. The current organization's: groups
+and leads, and products. This PC's: connectors, automations and
+bot-to-bot limits. With no organization chosen there is one group, this
+PC's, which starts with groups and leads and products, whose data the
+hub holds on this PC either way. The core reads no role, so every member
+is listed the same sections. The sections #2460 section 7 names beyond
+these have no screen and are not listed.
 
 Bots, where the app opens, holds the dashboard of this PC's Bots: one
 sentence on how they are doing, the ones that need the person (not

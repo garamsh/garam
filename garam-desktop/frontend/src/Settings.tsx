@@ -7,7 +7,7 @@ import { Automations } from "./Automations";
 import { Connectors } from "./Connectors";
 import { Groups } from "./Groups";
 import { HubSettings } from "./HubSettings";
-import { type Org, OrgBadge, THIS_PC_ONLY } from "./OrgSwitcher";
+import { type Org, OrgBadge } from "./OrgSwitcher";
 import type { Core } from "./place";
 import { Products, WaitingCount } from "./Products";
 
@@ -22,13 +22,11 @@ const SECTIONS = {
 
 export type SettingsSection = keyof typeof SECTIONS;
 
-// The products and their groups are the hub's, so they stay reachable
-// with no organization chosen.
 const OF_THE_ORG: SettingsSection[] = ["groups", "products"];
 const OF_THIS_PC: SettingsSection[] = ["connectors", "automations", "limits"];
 
-// Settings: its sections at the left in two groups (the current
-// organization's, this PC's), and the chosen one beside them.
+// Settings: its sections at the left, the current organization's apart
+// from this PC's, and the chosen one beside them.
 export function Settings({
   core,
   section,
@@ -43,26 +41,31 @@ export function Settings({
   // The item a clicked notification opened.
   openedItem?: { item: string };
 }) {
-  const ofTheOrg = {
-    label: org ? `Organization · ${org.name}` : THIS_PC_ONLY,
-    mark: <OrgBadge org={org} />,
-    sections: OF_THE_ORG,
-  };
-  const ofThisPc = {
+  // The groups and the products are the hub's, so with no organization
+  // they are this PC's.
+  const thisPc = {
     label: "This PC",
     mark: <PcMark />,
-    sections: OF_THIS_PC,
+    sections: org ? OF_THIS_PC : [...OF_THE_ORG, ...OF_THIS_PC],
   };
-  const location = OF_THE_ORG.includes(section)
-    ? ofTheOrg.label
-    : ofThisPc.label;
+  const groups = org
+    ? [
+        {
+          label: `Organization · ${org.name}`,
+          mark: <OrgBadge org={org} />,
+          sections: OF_THE_ORG,
+        },
+        thisPc,
+      ]
+    : [thisPc];
+  const location = groups.find((one) => one.sections.includes(section))?.label;
 
   return (
     <>
       <p className="self-end text-xs text-muted-foreground">{location}</p>
       <div className="flex items-start gap-6">
         <nav aria-label="Settings" className="flex w-48 shrink-0 flex-col">
-          {[ofTheOrg, ofThisPc].map((group, at) => (
+          {groups.map((group, at) => (
             <Fragment key={group.label}>
               {at > 0 && <Separator className="my-2" />}
               <div

@@ -45,7 +45,6 @@ export function SidebarEntry({
       type="button"
       onClick={onClick}
       aria-current={current ? "page" : undefined}
-      aria-label={compact ? label : undefined}
       title={compact ? label : undefined}
       className={cn(
         "relative flex h-row shrink-0 items-center gap-2 rounded-md px-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent",
@@ -54,7 +53,8 @@ export function SidebarEntry({
       )}
     >
       <Icon aria-hidden className="size-4 shrink-0" />
-      {!compact && <span className="truncate">{label}</span>}
+      {/* Read out in the rail too, before any badge. */}
+      <span className={compact ? "sr-only" : "truncate"}>{label}</span>
       {children && (
         <span className={compact ? "absolute -top-1 -right-1" : "ml-auto"}>
           {children}
@@ -86,17 +86,19 @@ export function SidebarMenu({
     );
   return (
     <div className="flex flex-col gap-0.5">
-      {prefs.order
-        .filter((id) => !prefs.hidden.includes(id))
-        .map((id) => (
-          <SidebarEntry
-            key={id}
-            {...MENU_ITEMS[id]}
-            current={current === id}
-            compact={compact}
-            onClick={() => go(id)}
-          />
-        ))}
+      <div role="group" aria-label="Menu" className="flex flex-col gap-0.5">
+        {prefs.order
+          .filter((id) => !prefs.hidden.includes(id))
+          .map((id) => (
+            <SidebarEntry
+              key={id}
+              {...MENU_ITEMS[id]}
+              current={current === id}
+              compact={compact}
+              onClick={() => go(id)}
+            />
+          ))}
+      </div>
       {!compact && (
         <button
           type="button"

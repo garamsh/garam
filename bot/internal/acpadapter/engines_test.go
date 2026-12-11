@@ -169,3 +169,53 @@ func stream(w http.ResponseWriter, events [][2]string) {
 		_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", e[0], e[1])
 	}
 }
+
+// TestEngines_AnswerAChatWithTheUsersLogin runs a chat on each engine ACP_ENGINES_USER_LOGIN names,
+// comma-separated, with the login the user made with the engine itself (model.userLogin), as at a
+// PC: the engine's own folders under HOME hold it, and its answer comes from its real model. The
+// chat's session has a tool, an MCP server stub, which the engine must reach through the bridge's
+// tool proxy. It is the PC's run of garam#2477, for Antigravity above all, whose only way to its
+// model is the user's Google login.
+func TestEngines_AnswerAChatWithTheUsersLogin(t *testing.T) {
+	names := os.Getenv("ACP_ENGINES_USER_LOGIN")
+	if names == "" {
+		t.Skip("ACP_ENGINES_USER_LOGIN names the engines to run with the user's own login, such as antigravity,codex")
+	}
+	if path := os.Getenv("ACP_ENGINES_PATH"); path != "" {
+		t.Setenv("PATH", path+string(os.PathListSeparator)+os.Getenv("PATH"))
+	}
+	for _, harness := range strings.Split(names, ",") {
+		t.Run(harness, func(t *testing.T) {
+			profile, ok := acpadapter.Profiles[harness]
+			require.True(t, ok, "%s is one of the bridge's profiles", harness)
+			_, err := exec.LookPath(profile.Command[0])
+			require.NoError(t, err, "the engine is installed")
+			tools := &mcpfake.Server{}
+			stub := httptest.NewServer(tools)
+			t.Cleanup(stub.Close)
+			files := t.TempDir()
+			require.NoError(t, os.WriteFile(filepath.Join(files, "tool-token"), []byte("tool-token"), 0o600))
+			adapter := httptest.NewServer(acpadapter.New(acpadapter.Config{
+				Profile: profile, Version: acpadapter.Version(t.Context(), profile), StateDir: t.TempDir(),
+				Token: func() ([]byte, error) { return []byte("adapter-token"), nil },
+			}))
+			t.Cleanup(adapter.Close)
+			r := &rig{t: t, url: adapter.URL, token: "adapter-token"}
+			r.start("chat", v1alpha1.SessionSpec{
+				Bot:          v1alpha1.Bot{Name: "bot"},
+				Instructions: "Answer in one word.",
+				Model:        v1alpha1.Model{UserLogin: true},
+				Tools:        []v1alpha1.Tool{{Name: "stub", URL: stub.URL + "/mcp", TokenFile: filepath.Join(files, "tool-token")}},
+				WorkingDir:   t.TempDir(),
+			})
+			events := r.run("chat", "hello", "Reply with the word ready.")
+			t.Logf("%s answered %+v", harness, events)
+			assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, events).Outcome)
+			assert.Contains(t, strings.ToLower(said(t, events)), "ready")
+			require.NotEmpty(t, tools.Requests(), "the engine reached the session's tool")
+			for _, request := range tools.Requests() {
+				assert.Equal(t, "tool-token", request.Token, "the proxy put the tool token in the request")
+			}
+		})
+	}
+}

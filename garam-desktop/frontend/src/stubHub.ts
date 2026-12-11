@@ -26,6 +26,14 @@ export const stubHub: HubCore = {
     wakes: 32,
   }),
   setSettings: async () => {},
+  automations: async () => [],
+  createAutomation: async () => {
+    throw new Error("no hub");
+  },
+  changeAutomation: async () => {
+    throw new Error("no hub");
+  },
+  removeAutomation: async () => {},
   documents: async () => [],
   document: async () => {
     throw new Error("no hub");

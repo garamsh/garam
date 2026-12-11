@@ -26,9 +26,14 @@ const (
 	unsupportedWait = 5 * time.Minute
 )
 
+// republishEvery is how often the server puts the list again, so that a
+// bot made while the app runs lists the hub's tools within it.
+const republishEvery = time.Minute
+
 // Client is the daemon's routes the server uses. place.Client is it.
 type Client interface {
 	PutTools(ctx context.Context, bot, tool string, list v1alpha1.ToolList) error
+	DeclareHub(ctx context.Context, bot string) error
 	ToolCalls(ctx context.Context, wait time.Duration) ([]v1alpha1.ToolCall, error)
 	AnswerToolCall(ctx context.Context, id string, answer v1alpha1.ToolAnswer) error
 }
@@ -45,16 +50,18 @@ type Server struct {
 	participants Participants
 	client       Client
 	sleep        place.Sleep
+	republish    time.Duration
 }
 
 // New returns the Server of tools, which puts their list on the hub
 // entry of participants' bots, over client, pacing itself by sleep.
 func New(tools bottool.Service, participants Participants, client Client, sleep place.Sleep) *Server {
-	return &Server{tools: tools, participants: participants, client: client, sleep: sleep}
+	return &Server{tools: tools, participants: participants, client: client, sleep: sleep, republish: republishEvery}
 }
 
 // Run serves until ctx ends: it puts the list on every bot, then keeps
-// a poll of calls waiting and answers each call it takes (CLI-12). A
+// a poll of calls waiting and answers each call it takes (CLI-12), and
+// puts the list again every republishEvery for the bots made since. A
 // daemon that cannot be reached, or that serves no tools, is waited for:
 // the bots chat as before. It reports what failed by failed, never a
 // call's arguments or answer.
@@ -62,7 +69,11 @@ func (s *Server) Run(ctx context.Context, failed func(error)) {
 	var answering sync.WaitGroup
 	defer answering.Wait()
 	published := false
+	var last time.Time
 	for ctx.Err() == nil {
+		if published && time.Since(last) >= s.republish {
+			published = false
+		}
 		if !published {
 			err := s.Publish(ctx)
 			if wait, waits := pause(err); waits {
@@ -74,9 +85,9 @@ func (s *Server) Run(ctx context.Context, failed func(error)) {
 			if err != nil && ctx.Err() == nil {
 				failed(err)
 			}
-			published = true
+			published, last = true, time.Now()
 		}
-		calls, err := s.client.ToolCalls(ctx, v1alpha1.MaxToolCallsWait*time.Second)
+		calls, err := s.client.ToolCalls(ctx, min(v1alpha1.MaxToolCallsWait*time.Second, s.republish))
 		if err != nil {
 			if ctx.Err() != nil {
 				return
@@ -117,8 +128,10 @@ func pause(err error) (time.Duration, bool) {
 	return 0, false
 }
 
-// Publish puts the hub's tool list on the hub entry of every bot. A bot
-// that declares no such entry is passed over.
+// Publish puts the hub's tool list on the hub entry of every bot, and
+// first declares the entry on a bot the app wrote before it declared it
+// (bot ADR 0063). A bot the app may not write that declares no such
+// entry, one read from a file, is passed over.
 func (s *Server) Publish(ctx context.Context) error {
 	all, err := s.participants.List(ctx)
 	if err != nil {
@@ -130,9 +143,10 @@ func (s *Server) Publish(ctx context.Context) error {
 		if p.Kind != participant.KindBot {
 			continue
 		}
-		err := s.client.PutTools(ctx, p.ID, bottool.Entry, list)
+		err := s.put(ctx, p.ID, list)
 		switch {
-		case err == nil, errors.Is(err, place.ErrToolNotDeclared), errors.Is(err, place.ErrNotFound):
+		case err == nil, errors.Is(err, place.ErrToolNotDeclared), errors.Is(err, place.ErrNotFound),
+			errors.Is(err, place.ErrReadOnly), errors.Is(err, place.ErrOwnerConflict):
 		case errors.Is(err, place.ErrUnsupported), errors.Is(err, place.ErrUnreachable),
 			errors.Is(err, place.ErrNotAdmitted):
 			return err
@@ -141,6 +155,19 @@ func (s *Server) Publish(ctx context.Context) error {
 		}
 	}
 	return errors.Join(failures...)
+}
+
+// put puts list on the bot's hub entry, declaring the entry where the
+// bot declares none.
+func (s *Server) put(ctx context.Context, bot string, list v1alpha1.ToolList) error {
+	err := s.client.PutTools(ctx, bot, bottool.Entry, list)
+	if !errors.Is(err, place.ErrToolNotDeclared) {
+		return err
+	}
+	if err := s.client.DeclareHub(ctx, bot); err != nil {
+		return err
+	}
+	return s.client.PutTools(ctx, bot, bottool.Entry, list)
 }
 
 func toolList(tools []bottool.Tool) v1alpha1.ToolList {

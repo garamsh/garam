@@ -35,6 +35,13 @@ func (s *sender) Send(_ context.Context, d message.Draft) (message.Message, erro
 	return message.Message{}, s.err
 }
 
+// unsendable is the one text the sender takes as no message.
+const unsendable = "a text longer than a message takes"
+
+func (s *sender) Fits(body string) bool {
+	return body != unsendable
+}
+
 type noDaemon struct{ participant.Bots }
 
 // hub is automations over a hub.db that outlives a run of the app.
@@ -288,5 +295,112 @@ func TestCreateRefuses(t *testing.T) {
 	}
 	if all, err := h.List(ctx); err != nil || len(all) != 0 {
 		t.Fatalf("listed %v %v, want none kept", all, err)
+	}
+}
+
+// A text the daemon would refuse fails every firing, so it is refused
+// when it is set.
+func TestCreateAndChangeRefuseATextNoMessageTakes(t *testing.T) {
+	h := newHub(t)
+	ctx := context.Background()
+	d := automation.Draft{
+		Bot: "mira", Schedule: automation.Schedule{Every: automation.EveryDay, At: "09:00"}, Text: unsendable,
+	}
+	if _, err := h.Create(ctx, d); !errors.Is(err, automation.ErrLong) {
+		t.Fatalf("Create answered %v, want %v", err, automation.ErrLong)
+	}
+	d.Text = "report"
+	a, err := h.Create(ctx, d)
+	if err != nil {
+		t.Fatalf("a text a message takes was refused: %v", err)
+	}
+	d.Text = unsendable
+	if _, err := h.Change(ctx, a.ID, d); !errors.Is(err, automation.ErrLong) {
+		t.Fatalf("Change answered %v, want %v", err, automation.ErrLong)
+	}
+	all, err := h.List(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) != 1 || all[0].Text != "report" {
+		t.Fatalf("listed %+v, want the text a message takes kept", all)
+	}
+}
+
+func TestNextFiring(t *testing.T) {
+	ctx := context.Background()
+	for name, test := range map[string]struct {
+		schedule automation.Schedule
+		// read is when the automation is read, after its creation at
+		// start.
+		read time.Time
+		want time.Time
+	}{
+		"every 15 minutes": {
+			automation.Schedule{Every: automation.EveryMinutes, Interval: 15}, start, at(11, 10, 15),
+		},
+		"every 3 hours": {
+			automation.Schedule{Every: automation.EveryHours, Interval: 3}, start, at(11, 13, 0),
+		},
+		"daily, past today's time": {
+			automation.Schedule{Every: automation.EveryDay, At: "09:00"}, start, at(12, 9, 0),
+		},
+		"daily, before today's time": {
+			automation.Schedule{Every: automation.EveryDay, At: "18:30"}, start, at(11, 18, 30),
+		},
+		"weekly on Monday and Wednesday": {
+			automation.Schedule{Every: automation.EveryWeek, At: "08:00", Days: []time.Weekday{time.Wednesday, time.Monday}},
+			start, at(14, 8, 0),
+		},
+		"a due time missed while the app was closed is now": {
+			automation.Schedule{Every: automation.EveryDay, At: "09:00"}, at(13, 12, 0), at(13, 12, 0),
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHub(t)
+			created := h.create(test.schedule)
+			if created.NextAt == nil {
+				t.Fatal("Create answered no next firing")
+			}
+			h.clock.now = test.read
+			all, err := h.List(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(all) != 1 || all[0].NextAt == nil || !all[0].NextAt.Equal(test.want) {
+				t.Fatalf("listed %+v, want the next firing at %v", all, test.want)
+			}
+		})
+	}
+}
+
+func TestNextFiringMovesWithFiringsAndOff(t *testing.T) {
+	h := newHub(t)
+	ctx := context.Background()
+	hourly := automation.Schedule{Every: automation.EveryHours, Interval: 1}
+	a := h.create(hourly)
+	if sent := h.fireAt(at(11, 11, 0)); sent != 1 {
+		t.Fatalf("sent %d, want the first firing", sent)
+	}
+	all, err := h.List(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) != 1 || all[0].NextAt == nil || !all[0].NextAt.Equal(at(11, 12, 0)) {
+		t.Fatalf("listed %+v after a firing, want the next at 12:00", all)
+	}
+	off, err := h.Change(ctx, a.ID, automation.Draft{Bot: "mira", Schedule: hourly, Text: "report", On: false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if off.NextAt != nil {
+		t.Fatalf("one turned off fires next at %v", off.NextAt)
+	}
+	on, err := h.Change(ctx, a.ID, automation.Draft{Bot: "mira", Schedule: hourly, Text: "report", On: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if on.NextAt == nil || !on.NextAt.Equal(at(11, 12, 0)) {
+		t.Fatalf("turned on at 11:00 it fires next at %v, want 12:00", on.NextAt)
 	}
 }

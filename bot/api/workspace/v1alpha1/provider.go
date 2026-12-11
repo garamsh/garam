@@ -7,7 +7,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.8.0"
+const SpecRelease = "0.9.0"
 
 // DataPath is where a workspace's data volume is mounted: what survives a stop, a start and a
 // restore is under it (DATA-1, SNAP-2).
@@ -77,4 +77,9 @@ type Capabilities struct {
 	// refuses one that names an image with ErrUnsupported. Without it, a spec names its image, as
 	// Spec.Check checks it (HOST-1).
 	HostTools bool
+	// Sockets is whether a spec's SocketDirs are served (release 0.9.0): each directory of the
+	// caller's host is seen read-only at its path in the workspace, so a process there connects to
+	// the Unix sockets the caller listens on in it. Without it, only a spec with none is taken
+	// (SOCK-1).
+	Sockets bool
 }

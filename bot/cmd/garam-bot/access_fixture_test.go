@@ -146,13 +146,19 @@ func serveAccessFixture(ctx context.Context, dir string, stdout, stderr io.Write
 	if err != nil {
 		return err
 	}
+	// A Unix socket's path is short: the suite's directory may be too long to hold the tool sockets.
+	sockets, err := os.MkdirTemp("", "access-fixture")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(sockets) }()
 	places := &accessFixturePlaces{
 		ctx: ctx, dir: dir, logger: slog.New(slog.NewJSONHandler(stderr, nil)),
 		keys:      jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &key.PublicKey, KeyID: fixtureKeyID, Algorithm: string(jose.ES256)}}},
 		places:    map[string]daemon.Service{},
 		instances: map[string]*accessInstance{},
 		provider: &movedProvider{
-			Provider: workspacefake.New(workspace.Capabilities{Egress: true, Stdin: true, Labels: true}),
+			Provider: workspacefake.New(workspace.Capabilities{Egress: true, Stdin: true, Labels: true, Sockets: true}),
 			phases:   map[workspace.Name]workspace.Phase{}, links: map[workspace.Name]map[string]string{},
 		},
 	}
@@ -161,9 +167,10 @@ func serveAccessFixture(ctx context.Context, dir string, stdout, stderr io.Write
 	server, err := daemon.NewAccessServer(daemon.AccessOptions{
 		Places: places, Origin: origin, Logger: places.logger, Now: places.now,
 		MaxDials: func() int { return int(places.maxDials.Load()) },
-		Workspaces: daemon.WorkspaceProvider{
+		Workspaces: []daemon.WorkspaceProvider{{
 			Name: "container", Provider: places.provider, Images: map[string]string{"reference": fixtureImage},
-		},
+		}},
+		ToolSockets: filepath.Join(sockets, "tools"),
 	})
 	if err != nil {
 		return err
@@ -301,15 +308,15 @@ func uidOf(svc daemon.Service, name string) (string, error) {
 	return bot.UID, err
 }
 
-// place is the namespace's place, made with its WorkspaceClass the first time.
-func (p *accessFixturePlaces) place(namespace string) (daemon.Service, error) {
+// place is the namespace's place, made of kind with its WorkspaceClass the first time.
+func (p *accessFixturePlaces) place(namespace, kind string) (daemon.Service, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if svc, ok := p.places[namespace]; ok {
 		return svc, nil
 	}
 	svc, err := daemon.NewService(daemon.Options{
-		Namespace: namespace, Kind: v1alpha1.PlacePC, StateDir: filepath.Join(p.dir, "places", namespace),
+		Namespace: namespace, Kind: kind, StateDir: filepath.Join(p.dir, "places", namespace),
 		Logger: p.logger, Now: p.now,
 	})
 	if err != nil {
@@ -351,22 +358,33 @@ func (p *accessFixturePlaces) addBot(args []string) (any, error) {
 	}
 	flags := flag.NewFlagSet("bot", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	var attachments, unsupported, tools, federated, unavailable stringFlags
+	var attachments, unsupported, tools, federated, unavailable, sockets stringFlags
 	flags.Var(&attachments, "attachment", "")
 	flags.Var(&unsupported, "unsupported", "")
 	flags.Var(&tools, "tool", "")
 	flags.Var(&federated, "federated-tool", "")
 	flags.Var(&unavailable, "unavailable-tool", "")
+	flags.Var(&sockets, "socket-tool", "")
+	userLogin := flags.Bool("user-login", false, "")
 	if err := flags.Parse(args[2:]); err != nil {
 		return nil, err
 	}
 	if len(tools)+len(federated)+len(unavailable) > 0 {
-		return cannotModel("the daemon holds no view of a Bot's tools"), nil
+		return cannotModel("the daemon holds no view of a Bot's tools with a server"), nil
+	}
+	// A harness reaches its model by the owner's own login at a PC alone, and needs a model token
+	// the daemon has no issuer of at a naru host.
+	kind := v1alpha1.PlaceNaruHost
+	if *userLogin {
+		kind = v1alpha1.PlacePC
 	}
 	namespace, name := args[0], args[1]
-	svc, err := p.place(namespace)
+	svc, err := p.place(namespace, kind)
 	if err != nil {
 		return nil, err
+	}
+	if svc.Place().Kind != kind {
+		return cannotModel("a namespace's place is of one kind, a PC or a naru host"), nil
 	}
 	var spaces []any
 	for _, a := range attachments {
@@ -379,6 +397,13 @@ func (p *accessFixturePlaces) addBot(args []string) (any, error) {
 	spec := map[string]any{"persona": map[string]any{"role": "A Bot the fixture places."}, "agent": map[string]any{"harness": "reference"}}
 	if spaces != nil {
 		spec["workspaces"] = spaces
+	}
+	if len(sockets) > 0 {
+		entries := make([]any, 0, len(sockets))
+		for _, entry := range sockets {
+			entries = append(entries, map[string]any{"name": entry})
+		}
+		spec["permissions"] = map[string]any{"tools": entries}
 	}
 	if err := put(svc, v1alpha1.KindBot, name, spec); err != nil {
 		return nil, err
@@ -393,7 +418,7 @@ func (p *accessFixturePlaces) remove(name string, args []string) (any, error) {
 	if len(args) != 2 {
 		return nil, fmt.Errorf("%s takes NAMESPACE NAME", name)
 	}
-	svc, err := p.place(args[0])
+	svc, err := p.place(args[0], v1alpha1.PlaceNaruHost)
 	if err != nil {
 		return nil, err
 	}
@@ -435,7 +460,7 @@ func (p *accessFixturePlaces) addInstance(args []string) (any, error) {
 		return nil, errors.New("instance takes NAMESPACE NAME, --no-bot, or --host NAMESPACE")
 	}
 	if inst.namespace != "" {
-		svc, err := p.place(inst.namespace)
+		svc, err := p.place(inst.namespace, v1alpha1.PlaceNaruHost)
 		if err != nil {
 			return nil, err
 		}

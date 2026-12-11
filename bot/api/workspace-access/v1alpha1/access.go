@@ -68,10 +68,16 @@ type Model struct {
 	Trust string `json:"trust,omitempty"`
 }
 
-// Tool is one MCP server the workspace reaches, at the place's tool proxy.
+// Tool is one MCP server the workspace reaches: at the place's tool proxy, at URL, or at a Unix socket
+// the place binds into the workspace, at Socket (WS-1).
 type Tool struct {
 	Name string `json:"name"`
-	URL  string `json:"url"`
+	// URL is the tool's URL at the place's tool proxy, empty for a tool answered at Socket.
+	URL string `json:"url,omitempty"`
+	// Socket is the absolute path in the workspace of the Unix socket a garam tool is served at, its
+	// MCP endpoint at its root (interface 8's GARAM-2), empty for a tool answered at URL. Added in
+	// release 0.7.0.
+	Socket string `json:"socket,omitempty"`
 	// Trust is the PEM of the roots the tool proxy's certificate chains to, where the workspace's
 	// system roots do not verify it (TRUST-1). Empty, they do. Added in release 0.4.0.
 	Trust string `json:"trust,omitempty"`
@@ -105,7 +111,9 @@ type File struct {
 
 // SessionTokens is the answer of a session tokens call (TOK-1).
 type SessionTokens struct {
-	Model Token `json:"model"`
+	// Model is absent where the bot's harness reaches its model by the place owner's own login, at a
+	// PC (TOK-1). Absent there since release 0.7.0.
+	Model Token `json:"model,omitzero"`
 	// Tools is keyed by each tool's name of the Workspace answer.
 	Tools map[string]Token `json:"tools"`
 }

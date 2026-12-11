@@ -2,19 +2,21 @@
 // implementation the conformance suite runs against while the version is below v1. Its harness calls
 // no model unless WithModel is given, when each task first makes one model call (MODEL-1), and no
 // tool unless WithTools is given, when each task then initializes each of the session's MCP servers
-// once (TOOL-1). It answers
+// once, at its URL or at its socket's root (TOOL-1, TOOL-3). It answers
 // a task with one message echoing its input and completes it, except a task whose input is HoldText,
 // which it holds until the task is stopped.
 package agentfake
 
 import (
 	"bytes"
+	"context"
 	"crypto/subtle"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"reflect"
 	"strconv"
@@ -91,16 +93,22 @@ func (m *caller) initialize(tool v1alpha1.Tool) error {
 	}
 	body := []byte(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",` +
 		`"capabilities":{},"clientInfo":{"name":"agentfake","version":"0"}}}`)
-	request, err := http.NewRequest(http.MethodPost, tool.URL, bytes.NewReader(body))
+	endpoint, client := tool.URL, (*http.Client)(nil)
+	if tool.Socket != "" {
+		// The server's endpoint is the socket's root (TOOL-3); the URL's host names nothing.
+		endpoint, client = "http://socket/", socketClient(tool.Socket, m.client.Timeout)
+	}
+	request, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
 	request.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(token)))
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json, text/event-stream")
-	client, err := m.clientFor(tool.TrustFile)
-	if err != nil {
-		return err
+	if client == nil {
+		if client, err = m.clientFor(tool.TrustFile); err != nil {
+			return err
+		}
 	}
 	response, err := client.Do(request)
 	if err != nil {
@@ -160,6 +168,16 @@ func (m *caller) clientFor(trustFile string) (*http.Client, error) {
 		Timeout:   m.client.Timeout,
 		Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}, DisableKeepAlives: true},
 	}, nil
+}
+
+// socketClient reaches the Unix socket at path alone, whatever a request's URL names.
+func socketClient(path string, timeout time.Duration) *http.Client {
+	return &http.Client{Timeout: timeout, Transport: &http.Transport{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", path)
+		},
+		DisableKeepAlives: true,
+	}}
 }
 
 // New returns an Adapter that takes the bearer token token returns, read at each request as an

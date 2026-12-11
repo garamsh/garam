@@ -145,11 +145,12 @@ Interface 3's errors reach the client so:
   - `phase`: one of interface 3's phases;
   - `reason`: why it is pending, failed or unknown, and empty otherwise;
   - `model`: `{"baseUrl": <url>, "trust": <PEM>}`, the model gateway this workspace reaches, and the roots its certificate chains to where TRUST-1 asks for them;
-  - `tools`: an array of `{"name": <tool>, "url": <MCP URL>, "trust": <PEM>, "federated": {"audience": <audience>}}`, one per tool the bot may use, at the tool proxy this workspace reaches.
+  - `tools`: an array, one per tool the bot may use, each `{"name": <tool>, "url": <MCP URL>, "trust": <PEM>, "federated": {"audience": <audience>}}` at the tool proxy this workspace reaches, or `{"name": <tool>, "socket": <path>}` at a socket.
     - `trust` is the roots the tool proxy's certificate chains to, where TRUST-1 asks for them.
+    - `socket` is the absolute, clean path in the workspace of the Unix socket a `garam` tool is served at, its MCP endpoint at the socket's root, as interface 8's garam mode serves it (GARAM-2). The place binds the socket's directory into the workspace (interface 3's SOCK-1), so a workspace with no network reaches it. Such a tool has no `url`, `trust` or `federated`, and its token is TOK-1's as any tool's. Added in release 0.7.0.
     - `federated` is present only for a tool whose token the place obtains by an exchange of the bot's own token at the tool's issuer. Its `audience` is the audience that token is issued for, which TOK-1's subject carries.
   - **A tool the place holds unavailable is absent** from `tools`, so TOK-1 waits on none of them. Among them are:
-    - a `garam` tool, until the broker's B6;
+    - a `garam` tool at a place that does not serve interface 8's garam mode, or that cannot bind its socket into this workspace;
     - a `secretRef` tool whose Secret does not opt in for its server (interface 1's TOOL-2);
     - a `federated` tool whose `audience` a service of the place's own accepts (TOK-1).
 - **TRUST-1.** Where the workspace's system roots do not verify the model gateway's certificate, `model.trust` MUST carry the roots it chains to, as `CheckTrust` takes them: one or more PEM `CERTIFICATE` blocks, `MaxTrustBytes`, 16 KiB, at most, and nothing else. Where they do, it MAY be absent. A server MUST NOT answer a root the gateway's chain does not end in.
@@ -192,12 +193,12 @@ Interface 3's errors reach the client so:
 ## Session tokens
 
 - **TOK-1.** `POST .../session-tokens` answers `SessionTokens`:
-  - `model`: `{"token": <token>, "expiresIn": <seconds>}`;
+  - `model`: `{"token": <token>, "expiresIn": <seconds>}`, absent where the bot's harness reaches its model by the place owner's own login (interface 2's MODEL-1 `userLogin`), as each harness at a PC does (release 0.7.0);
   - `tools`: an object keyed by each tool name of WS-1's answer, each `{"token": <token>, "expiresIn": <seconds>}`.
 
   Each token lives at most an hour, and grants nothing outside its own service and this bot's workspace.
-  - **The issuers.** The server obtains the tokens from the place's model gateway (interface 5) and tool proxy for the bot, and MUST NOT keep them past its answer.
-  - **No issuer.** A server with no issuer configured MUST answer 503 `waiting_for_gateway`.
+  - **The issuers.** The server obtains the tokens from the place's model gateway (interface 5) and tool proxy for the bot, and MUST NOT keep them past its answer. A `garam` tool answered at a socket has its token from the place's own issuer (interface 8's GARAM-1).
+  - **No issuer.** A server with no issuer of a token its answer names MUST answer 503 `waiting_for_gateway`. An answer with no model token, of `garam` tools at sockets alone, needs only the place's own issuer.
   - **No view of the bot's tools yet.** Where the bot declares tools and the place holds no view yet of which it holds available, the server MUST answer 503 `waiting_for_gateway` with `Retry-After`, and no token is issued. A tool absent from a view the place holds is unavailable, and is not waited for. WS-1 and WS-2 wait the same way.
   - **The body.** The call carries no body, or `TokensRequest`, `{"subjects": {<tool>: <token>}}`.
     - **What a subject is.** For each tool WS-1's answer names `federated`, the client sends the bot's own token issued for that tool's `audience`. The server passes it to the tool proxy, which exchanges it at the tool's issuer (interface 8's FED-1).
@@ -261,6 +262,7 @@ Interface 3's errors reach the client so:
 - **A request body that an added answer member asks for** is a release, as TOK-1's `TokensRequest` is (release 0.4.0).
   - **No earlier server is sent one.** A client sends it only to a server whose answer names that member.
   - **No earlier client loses a tool it had.** A tool answers `federated` only where its declaration names a `federated` credential, which no declaration before interface 1's release 0.2.0 does. A bot whose declaration names one waits, the model's token with its tools', until its client sends the subject, as TOK-1 states.
+- **A tool's `socket` and an answer with no model token** are release 0.7.0. A client of an earlier release would read a tool with no `url`, and session tokens with no model, so a server answers them only where its clients are of this release or later. At a PC its client is the daemon's host child, `garam-bot run` of the daemon's own build (garam-bot ADR 0063).
 - **`Garam-Bot`** is a release, 0.6.0, though BOT-2 requires it of some requests: it is required only with a host's credential, which a place issues only to a host of interface 9, so no client of an earlier release holds one. A single bot's request that carries no header is answered as before.
 - **CRED-2's single audience** is a tightening of release 0.4.0: a credential whose `aud` names the server's own audience with another is refused. A Kubernetes TokenRequest asked for the server's audience alone gives exactly that, so no conforming client relies on a credential of several.
 - **The wait for a view of the bot's tools** of WS-1, WS-2 and TOK-1 is a tightening of release 0.5.0: a server that answered such a bot no tools and its model token alone answers 503 `waiting_for_gateway` with `Retry-After`, which every client of an earlier release already waits on (REN-1).

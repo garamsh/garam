@@ -110,15 +110,21 @@ The app around them is [desktop-app.md](./desktop-app.md).
   changes neither.
 - `internal/automation/` holds the owner's automations, with its SQLite
   code in `sqlite/`, and `internal/app/` binds creating, listing,
-  changing and removing them to the page, which no screen calls yet.
-  While the app runs it looks for due ones every 5 seconds and sends
-  each as the owner's chat to its bot. A schedule is every N minutes or
-  hours, daily at a time, or weekly on chosen days at a time, in the
-  computer's local time. Due times missed while the app was closed fire
-  once for each automation. A due time is recorded as fired before it is
-  sent, so a crash or restart sends none twice, and one whose send fails
-  is not sent again. A schedule newly set or turned on is due only from
-  then.
+  changing and removing them to the page. The page's automations
+  screen lists each one's bot, schedule in words, text, last firing
+  and next firing, which the hub works out as it answers and keeps
+  nowhere; it creates one for a chosen bot, changes it, turns it off
+  and on, and removes it once the owner confirms. A text longer than a
+  message to a bot takes is refused when it is set, since every firing
+  of it would fail. While the app runs it looks for due ones every 5
+  seconds and sends each as the owner's chat to its bot, and the app
+  waits for that loop to stop before it closes the database. A
+  schedule is every N minutes or hours, daily at a time, or weekly on
+  chosen days at a time, in the computer's local time. Due times
+  missed while the app was closed fire once for each automation. A due
+  time is recorded as fired before it is sent, so a crash or restart
+  sends none twice, and one whose send fails is not sent again. A
+  schedule newly set or turned on is due only from then.
 - `internal/document/` holds the documents, with its SQLite code in
   `sqlite/`: a title, a description, content in `md`, `html` or `txt`,
   the participant that created it and the one that last changed it,
@@ -145,14 +151,29 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `hub.db`, a log, an error or what the page reads. A computer where no
   Secret Service answers adds no connector, with or without a token,
   and nothing falls back to a file. A token goes only to an `https`
-  server, and a URL holding a user or password is refused.
+  server, and a URL holding a user, a password, a query or a fragment
+  is refused.
 - The bots given a connector are the `tool.call` grants on its
   identifier, which `internal/permission/` now also takes back.
-  Removing a connector deletes its keyring entry, then every grant of
-  it, then the connector, so a removal that stops part way is finished
-  by removing again. `internal/app/` binds adding, listing, removing,
-  giving and taking back to the page, which has no screen for them yet;
-  the hub calls no connector's server yet.
+  Removing a connector deletes its keyring entry, then closes every
+  open grant request for it and takes back every grant of it, then
+  removes the connector, so a removal that stops part way is finished
+  by removing again. Adding one closes and takes back the same first,
+  so nothing left on its identifier by an earlier connector passes to
+  it. `internal/app/` binds adding, listing, removing, giving and
+  taking back to the page, which has no screen for them yet.
+- The hub lists a connector's tools (name, description and the JSON
+  Schema of their arguments) and calls one with arguments, through
+  `internal/connectors/mcp/` over MCP's streamable HTTP transport
+  (`github.com/modelcontextprotocol/go-sdk`), one session for each
+  listing or call. The token is read from the keyring for each and is
+  sent only to the server's own origin: a redirect within it is
+  followed, one to another origin gets no request at all. A server
+  that answers 401 or 403 is said to need signing in again, as is a
+  token gone from the keyring; no error the hub answers holds the
+  token. A listing or a call ends after a minute and after 8 MiB read.
+  A tool that reports failing is a failed answer, not an error. No bot
+  and no screen calls them yet.
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
   `send_mail`, `list_inbox`, `read_mail` and `list_participants`. The
   sender is the Bot the call came from and the task the daemon names,
@@ -162,10 +183,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   while the app runs: it puts their list on each bot's `hub` entry,
   keeps a poll of calls waiting and answers each by its deadline. A
   daemon older than 0.6.0 or unreachable is waited for, and the bots
-  chat as before. No bot declares the `hub` entry yet: the daemon holds
-  a Bot that declares tools until its harness can reach them, which
-  [#2408](https://github.com/garamsh/garam/issues/2408) brings with the
-  declaration (decision 8).
+  chat as before. Every Bot the app writes declares the `hub` entry,
+  and the server declares it on a Bot written before, by an update
+  after the Bot's task in hand; it puts the list again every minute, so
+  a bot made while the app runs lists the tools. The bot's harness
+  reaches them at a socket the daemon binds into its workspace, with no
+  network (decision 8, bot ADR 0063).
 - `internal/boundary/` holds the import rules of decision 2.
 
 ## Participants

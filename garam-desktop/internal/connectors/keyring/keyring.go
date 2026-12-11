@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/godbus/dbus/v5"
 	gokeyring "github.com/zalando/go-keyring"
@@ -22,6 +23,10 @@ const service = "garam-desktop"
 // lockedError is the Secret Service error of a locked collection or
 // item.
 const lockedError = "org.freedesktop.Secret.Error.IsLocked"
+
+// notUnlocked starts go-keyring's error for an unlock prompt the owner
+// dismissed, which it answers with no type of its own.
+const notUnlocked = "failed to unlock correct collection"
 
 // Keyring is the connectors.Keyring over the Secret Service.
 type Keyring struct{}
@@ -46,6 +51,21 @@ func (Keyring) Available(ctx context.Context) error {
 		return fmt.Errorf("%w (%v)", connectors.ErrNoKeyring, err)
 	}
 	return nil
+}
+
+// Get implements connectors.Keyring.
+func (Keyring) Get(ctx context.Context, ref string) (connectors.Token, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	token, err := gokeyring.Get(service, ref)
+	if errors.Is(err, gokeyring.ErrNotFound) {
+		return "", fmt.Errorf("read the token of %s: %w", ref, connectors.ErrSignInAgain)
+	}
+	if err := refused("read the token of "+ref, err); err != nil {
+		return "", err
+	}
+	return connectors.Token(token), nil
 }
 
 // Set implements connectors.Keyring.
@@ -75,7 +95,7 @@ func refused(what string, err error) error {
 		return nil
 	}
 	var dbusErr dbus.Error
-	if errors.As(err, &dbusErr) && dbusErr.Name == lockedError {
+	if (errors.As(err, &dbusErr) && dbusErr.Name == lockedError) || strings.HasPrefix(err.Error(), notUnlocked) {
 		return fmt.Errorf("%s: %w", what, connectors.ErrKeyringLocked)
 	}
 	if errors.As(err, &dbusErr) && dbusErr.Name == "org.freedesktop.DBus.Error.ServiceUnknown" {

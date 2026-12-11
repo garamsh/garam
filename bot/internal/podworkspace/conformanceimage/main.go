@@ -1,6 +1,6 @@
 // Command conformanceimage is the entrypoint and the commands of the conformance image of interface
 // 3 (api/workspace/v1alpha1/conformance.md): linked as true, false and cat it behaves as they do,
-// linked as connect it exits 0 where a TCP connection to its address opens, and run as itself it echoes every byte it reads on TCP port 7. It is built for the suite only,
+// linked as connect it exits 0 where a TCP connection to its address, or one to the Unix socket at its path, opens, and run as itself it echoes every byte it reads on TCP port 7. It is built for the suite only,
 // into an image no release carries (build/conformance.Dockerfile).
 package main
 

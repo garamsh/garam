@@ -1,12 +1,14 @@
 // Package loginrun runs a harness's own login and a minimal authenticated call of the harness in a
-// container of the harness's image, and writes the long-lived token the harness prints to the place's
-// login store (ADR 0058, interface 12 LOGIN-2 to LOGIN-8). It is the production daemon.LoginHarness;
-// the conformance fixture keeps a stand-in instead.
+// container of the harness's image (New), or on the host in a sandbox of its own (NewHost), and writes
+// the long-lived token the harness prints to the place's login store (ADR 0058, ADR 0062, interface 12
+// LOGIN-2 to LOGIN-8). It is the production daemon.LoginHarness; the conformance fixture keeps a
+// stand-in instead.
 //
-// The store holds the token as one file, mode 0600, owned by the harness image's uid 65532, and is
-// mounted read-only into the owner's Bots, whose adapter reads it and sets CLAUDE_CODE_OAUTH_TOKEN in
-// the harness process (LOGIN-4). The daemon keeps the code and the token in memory alone and hands them
-// to engine runs on their standard input.
+// The store holds the token as one file, mode 0600, owned by the uid the owner's Bots run as: the
+// harness image's uid 65532 in containers, the daemon's own account on the host. It is mounted
+// read-only into the owner's Bots, whose adapter reads it and sets CLAUDE_CODE_OAUTH_TOKEN in the
+// harness process (LOGIN-4). The daemon keeps the code and the token in memory alone and hands them to
+// runs on their standard input.
 package loginrun
 
 import (

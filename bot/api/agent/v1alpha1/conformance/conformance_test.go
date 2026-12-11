@@ -2,11 +2,15 @@ package conformance_test
 
 import (
 	"encoding/pem"
+	"net"
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/agentfake"
@@ -85,6 +89,22 @@ func TestReference(t *testing.T) {
 	if err := write(issued.Token); err != nil {
 		t.Fatal(err)
 	}
+	// A tool named by its socket, its stub served at the socket's root (TOOL-3). A socket's path is
+	// short, so it is under a short folder of its own.
+	socketDir, err := os.MkdirTemp("", "agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(socketDir) })
+	socketStub := &mcpfake.Server{}
+	socketListener, err := net.Listen("unix", filepath.Join(socketDir, "hub.sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	socketServer := &http.Server{Handler: socketStub, ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = socketServer.Serve(socketListener) }()
+	t.Cleanup(func() { _ = socketServer.Close() })
+	socketTool := v1alpha1.Tool{Name: "hub", Socket: socketListener.Addr().String(), TokenFile: toolFile("hub", "token")}
 	adapter := agentfake.New(func() ([]byte, error) { return []byte(token + "\n"), nil }).WithModel(files, nil).
 		WithTools(files, nil)
 	server := httptest.NewServer(adapter)
@@ -105,7 +125,9 @@ func TestReference(t *testing.T) {
 			toolFiles[toolFile(tool, "token")] = []byte(token + "\n")
 			return nil
 		},
-		ToolTrust: stubRoot,
+		ToolTrust:    stubRoot,
+		SocketTool:   socketTool,
+		SocketServer: socketStub,
 		WriteToolTrust: func(tool string, roots []byte) error {
 			mu.Lock()
 			defer mu.Unlock()

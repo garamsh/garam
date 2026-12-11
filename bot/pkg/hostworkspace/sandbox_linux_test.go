@@ -305,3 +305,46 @@ func TestUnsandboxed_RunsOnTheHostAsItIs(t *testing.T) {
 		t.Errorf("the workspace's file is not in its folder: %v", err)
 	}
 }
+
+// TestSandbox_SocketDirIsReachedReadOnly holds SOCK-1 for the host sandbox: the workspace connects to
+// a socket of its socket directory, also when its caller makes it again, and writes, removes and
+// binds nothing there.
+func TestSandbox_SocketDirIsReachedReadOnly(t *testing.T) {
+	requireSandbox(t)
+	dir := t.TempDir()
+	socket := filepath.Join(dir, "tool.sock")
+	listen := func() net.Listener {
+		listener, err := net.Listen("unix", socket)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = listener.Close() })
+		return listener
+	}
+	first := listen()
+	p := newTestProvider(t, testConfig(t))
+	const path = "/run/garam-tools"
+	running(t, p, "sockets", v1alpha1.Spec{SocketDirs: []v1alpha1.SocketDir{{Host: dir, Path: path}}})
+
+	if code, out := run(t, p, "sockets", guestHelperPath, "unix-connect", path+"/tool.sock"); code != 0 {
+		t.Fatalf("connect to the socket directory's socket: exit %d: %s", code, out)
+	}
+	_ = first.Close()
+	listen()
+	if code, out := run(t, p, "sockets", guestHelperPath, "unix-connect", path+"/tool.sock"); code != 0 {
+		t.Fatalf("connect to the socket made again: exit %d: %s", code, out)
+	}
+	for _, argv := range [][]string{
+		{"sh", "-c", "echo x > " + path + "/planted"},
+		{"rm", "-f", path + "/tool.sock"},
+		{"mv", path + "/tool.sock", path + "/moved.sock"},
+	} {
+		if code, _ := run(t, p, "sockets", argv...); code == 0 {
+			t.Errorf("%q in the socket directory: exit 0, want a refusal", argv)
+		}
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 || entries[0].Name() != "tool.sock" {
+		t.Fatalf("the host's socket directory holds %v, %v; want tool.sock alone", entries, err)
+	}
+}

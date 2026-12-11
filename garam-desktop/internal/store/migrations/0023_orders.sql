@@ -1,4 +1,4 @@
--- The Store's orders (ADR-0235). An order runs as one item of the
+-- The Store's orders (ADR-0236). An order runs as one item of the
 -- product it was placed on. item and product name no row: a removed
 -- product takes its items with it and its orders are then read as
 -- withdrawn, or as delivered where the result was already kept.

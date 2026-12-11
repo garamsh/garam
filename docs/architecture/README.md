@@ -2004,7 +2004,7 @@ ADRs:
   introduction, cover image up to 512 KiB) its manager publishes and
   unpublishes for the Store; replaces ADR-0219 decision 14's local
   scope for products; accepted, built (#2482)
-- [0235](./adr/0235-an-order-on-a-published-product-is-an-item-at-its-first-process-and-is-delivered-to-its-orderer-when-the-item-is-done.md)
+- [0236](./adr/0236-an-order-on-a-published-product-is-an-item-at-its-first-process-and-is-delivered-to-its-orderer-when-the-item-is-done.md)
   — an order on a published product is a record beside an item at the
   product's first process, moves by the existing rules and is delivered
   to its orderer, a participant of this PC, as the item's content kept

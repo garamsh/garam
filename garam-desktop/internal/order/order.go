@@ -2,7 +2,7 @@
 // published product of an organization this PC joined, becomes an item
 // at the product's first process, runs along the processes by the
 // product's own rules, and is delivered as that item's content once the
-// item is done (ADR-0235).
+// item is done (ADR-0236).
 package order
 
 import (

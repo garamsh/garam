@@ -408,7 +408,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   only, `SetPromotion`, `Publish` and `Unpublish` keep what the Store
   shows, and `list_products` tells a bot each product's organization
   and whether it is published.
-  An order on a published product ([ADR 0235](./adr/0235-an-order-on-a-published-product-is-an-item-at-its-first-process-and-is-delivered-to-its-orderer-when-the-item-is-done.md)) is an item at
+  An order on a published product ([ADR 0236](./adr/0236-an-order-on-a-published-product-is-an-item-at-its-first-process-and-is-delivered-to-its-orderer-when-the-item-is-done.md)) is an item at
   its first process kept beside a record in `internal/order/`; the
   Store's `StoreService` and the bots' `place_order`, `list_orders` and
   `read_order` place and read it, and its result is the item's content
@@ -646,7 +646,7 @@ Where the ADR is silent the hub decides (#2438):
   bot and the current organization, amending 0219 decision 3 in part
 - [ADR 0234](./adr/0234-a-product-belongs-to-the-organization-it-was-made-in-and-carries-the-promotion-its-manager-publishes-in-the-store.md)
   — a product belongs to an organization and carries the Store's promotion
-- [ADR 0235](./adr/0235-an-order-on-a-published-product-is-an-item-at-its-first-process-and-is-delivered-to-its-orderer-when-the-item-is-done.md)
+- [ADR 0236](./adr/0236-an-order-on-a-published-product-is-an-item-at-its-first-process-and-is-delivered-to-its-orderer-when-the-item-is-done.md)
   — an order is an item at a product's first process, delivered to its orderer
 - [ADR 0226](./adr/0226-a-bot-runs-on-the-engine-its-owner-picks-from-the-desktop-cores-catalog-and-a-change-of-engine-carries-the-conversation-by-a-hand-off-file.md)
   — the catalog of engines, a bot's engine and the hand-off that

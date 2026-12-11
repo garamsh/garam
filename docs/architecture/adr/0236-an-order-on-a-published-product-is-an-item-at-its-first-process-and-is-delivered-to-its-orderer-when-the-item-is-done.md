@@ -1,9 +1,9 @@
-# ADR 0235: An order on a published product is an item at its first process, and is delivered to its orderer when the item is done
+# ADR 0236: An order on a published product is an item at its first process, and is delivered to its orderer when the item is done
 
 > Status: accepted
 > Date: 2026-12-12
 
-Drafted for #2483, which reserves no number: 0235 is the next free one
+Drafted for #2483, which reserves no number: 0236 is the next free one
 on `dev` and in the open pull requests, which hold none after 0234.
 
 ## Context

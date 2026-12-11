@@ -46,7 +46,7 @@ type Hub struct {
 	Automations  automation.Service
 	Documents    document.Service
 	Products     product.Service
-	// Orders are the Store's orders (ADR-0235).
+	// Orders are the Store's orders (ADR-0236).
 	Orders     order.Service
 	Connectors connectors.Service
 	Secrets    secret.Service

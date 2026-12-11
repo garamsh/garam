@@ -4,7 +4,7 @@
 /**
  * StoreService is the Store's orders as the owner sees them: those
  * placed on the current organization's products, and the owner's own
- * (ADR-0235).
+ * (ADR-0236).
  * @module
  */
 

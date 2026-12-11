@@ -473,5 +473,5 @@ account's places and bots are is the platform's.
   organization the core keeps
 - [ADR-0234](./adr/0234-a-product-belongs-to-the-organization-it-was-made-in-and-carries-the-promotion-its-manager-publishes-in-the-store.md)
   — products belong to an organization and are published in the Store
-- [ADR-0235](./adr/0235-an-order-on-a-published-product-is-an-item-at-its-first-process-and-is-delivered-to-its-orderer-when-the-item-is-done.md)
+- [ADR-0236](./adr/0236-an-order-on-a-published-product-is-an-item-at-its-first-process-and-is-delivered-to-its-orderer-when-the-item-is-done.md)
   — an order on a published product runs its processes and is delivered

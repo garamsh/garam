@@ -12,8 +12,9 @@ import (
 // one call at a time, so neither may block.
 type TaskReporter interface {
 	// TaskStarted is told the task's summary: one line of at most maxSummary characters, holding no
-	// part of the message's body (interface 12's ACT-3).
-	TaskStarted(summary string)
+	// part of the message's body (interface 12's ACT-3), and the message's identifier, empty where it
+	// has none of MSG-1's form.
+	TaskStarted(summary, message string)
 	// TaskEnded is told how the task in hand ended, and the links the Bot's adapter reported for it,
 	// which interface 2 has no event for yet.
 	TaskEnded(outcome TaskOutcome, links []TaskLink)
@@ -40,7 +41,7 @@ type TaskLink struct {
 // noReports is the reporter of a bot given none.
 type noReports struct{}
 
-func (noReports) TaskStarted(string)                {}
+func (noReports) TaskStarted(string, string)        {}
 func (noReports) TaskEnded(TaskOutcome, []TaskLink) {}
 
 func taskOutcome(outcome agent.Outcome) TaskOutcome {

@@ -47,9 +47,9 @@ type member struct {
 	// latest is the availability to report, nil while the bot is not assigned.
 	latest *hosting.Report
 	tasks  []taskReport
-	// task and summary are the task in hand.
-	task, summary string
-	closing       bool
+	// task, summary and message are the task in hand.
+	task, summary, message string
+	closing                bool
 
 	availability chan struct{}
 	queued       chan struct{}
@@ -135,10 +135,10 @@ func (m *member) unassigned() {
 }
 
 // TaskStarted queues the report of a task taken (TASK-2).
-func (m *member) TaskStarted(summary string) {
+func (m *member) TaskStarted(summary, message string) {
 	m.mu.Lock()
-	m.task, m.summary = newTaskID(), summary
-	m.tasks = append(m.tasks, taskReport{id: m.task, task: hosting.Task{Summary: summary}})
+	m.task, m.summary, m.message = newTaskID(), summary, message
+	m.tasks = append(m.tasks, taskReport{id: m.task, task: hosting.Task{Summary: summary, Message: message}})
 	m.mu.Unlock()
 	signal(m.queued)
 }
@@ -147,7 +147,7 @@ func (m *member) TaskStarted(summary string) {
 func (m *member) TaskEnded(outcome TaskOutcome, from []TaskLink) {
 	m.mu.Lock()
 	m.tasks = append(m.tasks, taskReport{id: m.task, task: hosting.Task{
-		Summary: m.summary, Outcome: string(outcome), Links: links(from),
+		Summary: m.summary, Outcome: string(outcome), Links: links(from), Message: m.message,
 	}})
 	m.mu.Unlock()
 	signal(m.queued)

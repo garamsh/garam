@@ -26,6 +26,7 @@ import (
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon"
+	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
 // daemonFixtureVerb makes this test binary the fixture conformance.md's server suite of interface 12
@@ -218,7 +219,8 @@ func (f *fixturePlace) control(ctx context.Context) http.Handler {
 		done(w, nil)
 	})
 	mux.HandleFunc("POST /task/start", func(w http.ResponseWriter, r *http.Request) {
-		done(w, f.startTask(r.URL.Query().Get("bot"), r.URL.Query().Get("summary")))
+		q := r.URL.Query()
+		done(w, f.startTask(q.Get("bot"), q.Get("summary"), q.Get("message")))
 	})
 	mux.HandleFunc("POST /task/end", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -253,6 +255,19 @@ func (f *fixturePlace) control(ctx context.Context) http.Handler {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(reference.CodeAnswer{Code: code})
+	})
+	mux.HandleFunc("POST /tool/call", func(w http.ResponseWriter, r *http.Request) {
+		f.callTool(w, r)
+	})
+	mux.HandleFunc("POST /tool/pending", func(w http.ResponseWriter, r *http.Request) {
+		svc, _, _, _ := f.current()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(reference.Pending{IDs: svc.PendingToolCalls(r.URL.Query().Get("bot"))})
+	})
+	mux.HandleFunc("POST /tool/lapse", func(w http.ResponseWriter, _ *http.Request) {
+		svc, _, _, _ := f.current()
+		svc.LapseToolCalls()
+		done(w, nil)
 	})
 	mux.HandleFunc("POST /restart", func(w http.ResponseWriter, _ *http.Request) {
 		done(w, f.start(ctx))
@@ -326,8 +341,34 @@ func (f *fixturePlace) fileBinding(body io.Reader) error {
 	return nil
 }
 
-// startTask is the host child beginning a task of a Bot. A stopped or stopping Bot takes no message.
-func (f *fixturePlace) startTask(bot, summary string) error {
+// callTool is a Bot's harness calling a tool of its garam-mode entry through the daemon's tool proxy
+// (DMN-9), answered as the reference answers it: the result, or MCP's error for an unknown tool.
+func (f *fixturePlace) callTool(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	arguments, err := io.ReadAll(r.Body)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	svc, _, _, _ := f.current()
+	got, err := svc.CallTool(r.Context(), q.Get("bot"), q.Get("tool"), q.Get("name"), arguments)
+	var result reference.ToolResult
+	switch {
+	case errors.Is(err, daemon.ErrUnknownTool):
+		result.RPCError = &reference.RPCError{Code: toolproxy.UnknownToolCode, Message: err.Error()}
+	case err != nil:
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	default:
+		result.Result = &got
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(result)
+}
+
+// startTask is the host child beginning a task of a Bot, handling the message message where it is not
+// empty. A stopped or stopping Bot takes no message.
+func (f *fixturePlace) startTask(bot, summary, message string) error {
 	svc, _, _, _ := f.current()
 	entry, err := svc.Object(v1alpha1.KindBot, bot)
 	if err != nil {
@@ -340,7 +381,7 @@ func (f *fixturePlace) startTask(bot, summary string) error {
 	f.mu.Lock()
 	f.tasks[bot] = id
 	f.mu.Unlock()
-	return f.report(bot, id, hosting.Task{Summary: summary})
+	return f.report(bot, id, hosting.Task{Summary: summary, Message: message})
 }
 
 // endTask is the host child ending a Bot's task in hand, ago before now.

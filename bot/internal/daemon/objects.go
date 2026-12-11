@@ -117,6 +117,9 @@ func (s *service) put(o, old *object) {
 	}
 	o.value.SetGeneration(generation)
 	s.objects[o.key()] = o
+	if o.kind == v1alpha1.KindBot {
+		s.pruneToolsLocked(o.name)
+	}
 }
 
 // restore puts old back at key, or removes key where old is nil. s.mu is held.

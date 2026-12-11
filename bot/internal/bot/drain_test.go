@@ -75,7 +75,7 @@ type taskReports struct {
 	told []string
 }
 
-func (r *taskReports) TaskStarted(summary string) { r.add("started " + summary) }
+func (r *taskReports) TaskStarted(summary, _ string) { r.add("started " + summary) }
 
 func (r *taskReports) TaskEnded(outcome bot.TaskOutcome, _ []bot.TaskLink) {
 	r.add("ended " + string(outcome))

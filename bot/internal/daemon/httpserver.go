@@ -51,6 +51,12 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/objects/Bot/{name}/messages/{id}", map[string]http.HandlerFunc{
 		http.MethodGet: h.getMessage, http.MethodPut: h.putMessage, http.MethodDelete: h.deleteMessage,
 	})
+	route(p+"/objects/Bot/{name}/tools/{tool}", map[string]http.HandlerFunc{
+		http.MethodPut: h.toolOwner(owners, h.putToolList), http.MethodGet: h.toolOwner(owners, h.getToolList),
+		http.MethodDelete: h.toolOwner(owners, h.deleteToolList),
+	})
+	route(p+v1alpha1.ToolCallsPath, map[string]http.HandlerFunc{http.MethodGet: h.toolOwner(owners, h.takeToolCalls)})
+	route(p+v1alpha1.ToolCallsPath+"/{id}", map[string]http.HandlerFunc{http.MethodPut: h.toolOwner(owners, h.answerToolCall)})
 	route(p+"/workspaces", map[string]http.HandlerFunc{http.MethodGet: h.listWorkspaces})
 	route(p+"/workspaces/{name}", map[string]http.HandlerFunc{http.MethodGet: h.getWorkspace})
 	route(p+"/bindings", map[string]http.HandlerFunc{http.MethodGet: h.listBindings})
@@ -204,6 +210,7 @@ var refusals = []refusal{
 	{ErrLoginNotWaiting, http.StatusConflict, v1alpha1.ErrLoginNotWaiting},
 	{ErrMessageHeld, http.StatusConflict, v1alpha1.ErrMessageHeld},
 	{ErrMessageNotDone, http.StatusConflict, v1alpha1.ErrMessageNotDone},
+	{ErrToolNotDeclared, http.StatusConflict, v1alpha1.ErrToolNotDeclared},
 }
 
 // fail answers err with its status and code. A body past MaxBody is 413 (T-7), a failure of no

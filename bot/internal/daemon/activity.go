@@ -14,6 +14,9 @@ type activity struct {
 	// currentID is the identifier of the task in hand, empty where there is none.
 	currentID string
 	current   v1alpha1.CurrentTask
+	// currentMessage is the identifier of the message the task in hand handles, as its host reports it
+	// (interface 9's TASK-1), empty where it named none.
+	currentMessage string
 	// finished is newest first (ACT-2).
 	finished []v1alpha1.FinishedTask
 	// ended holds when each task ended, by its identifier, so its later reports change nothing.
@@ -41,6 +44,15 @@ func (a *activity) view(oldest time.Time) v1alpha1.Activity {
 
 func (a *activity) busy() bool { return a != nil && a.currentID != "" }
 
+// message is the identifier of the message the task in hand handles, empty where there is no task in
+// hand or its host named none (interface 12's CALL-2).
+func (a *activity) message() string {
+	if !a.busy() {
+		return ""
+	}
+	return a.currentMessage
+}
+
 // finish records a task as ended, keeping the newest v1alpha1.MaxFinished (ACT-5).
 func (a *activity) finish(id, summary, outcome string, links []v1alpha1.Link, at time.Time) {
 	a.ended[id] = at
@@ -51,7 +63,7 @@ func (a *activity) finish(id, summary, outcome string, links []v1alpha1.Link, at
 	slices.SortStableFunc(a.finished, func(x, y v1alpha1.FinishedTask) int { return y.FinishedAt.Compare(x.FinishedAt) })
 	a.finished = a.finished[:min(len(a.finished), v1alpha1.MaxFinished)]
 	if id == a.currentID {
-		a.currentID, a.current = "", v1alpha1.CurrentTask{}
+		a.currentID, a.current, a.currentMessage = "", v1alpha1.CurrentTask{}, ""
 	}
 }
 
@@ -77,7 +89,7 @@ func (a *activity) take(id string, t hosting.Task, at time.Time) bool {
 		return false
 	default:
 		a.cancel(at)
-		a.currentID, a.current = id, v1alpha1.CurrentTask{Summary: t.Summary, StartedAt: at}
+		a.currentID, a.current, a.currentMessage = id, v1alpha1.CurrentTask{Summary: t.Summary, StartedAt: at}, t.Message
 	}
 	return true
 }

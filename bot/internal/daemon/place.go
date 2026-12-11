@@ -10,17 +10,13 @@ import (
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 )
 
-// servedRelease is the release of interface 12 the daemon serves: 0.5.0, since it serves no tool
-// list or call of release 0.6.0 yet (ADR 0061).
-const servedRelease = "0.5.0"
-
 func (s *service) Versions() v1alpha1.Versions {
 	version := s.opts.Version
 	if info, ok := debug.ReadBuildInfo(); version == "" && ok {
 		version = info.Main.Version
 	}
 	return v1alpha1.Versions{
-		Versions: []v1alpha1.ServedVersion{{Version: v1alpha1.Version, SpecRelease: servedRelease}},
+		Versions: []v1alpha1.ServedVersion{{Version: v1alpha1.Version, SpecRelease: v1alpha1.SpecRelease}},
 		Daemon:   v1alpha1.DaemonInfo{Version: version},
 		Declaration: v1alpha1.DeclarationInfo{Versions: []v1alpha1.ServedVersion{
 			{Version: declaration.GroupVersion.Version, SpecRelease: declaration.SpecRelease},

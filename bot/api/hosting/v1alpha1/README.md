@@ -127,7 +127,7 @@ A task is one message a Bot's part handles, from taking it to being done with it
 
 - **TASK-1.** `PUT .../bots/{name}/tasks/{task}` takes a `Task` for a Bot assigned to the instance, and answers 204.
   - **`{task}`** is the host's identifier of the task, a DNS label, new for each task.
-  - **The members.** `summary`, one line of 1 to 200 characters; `outcome`, absent while the task is in hand and otherwise `done`, `failed` or `cancelled`, an open enumeration of 1 to 32 lowercase letters, digits, `_` and `-` that starts with a letter; `links`, only with an `outcome`, at most 10 of `{"url", "title"}`, `title` optional, each `url` of scheme `http` or `https` and at most 2048 bytes.
+  - **The members.** `summary`, one line of 1 to 200 characters; `outcome`, absent while the task is in hand and otherwise `done`, `failed` or `cancelled`, an open enumeration of 1 to 32 lowercase letters, digits, `_` and `-` that starts with a letter; `links`, only with an `outcome`, at most 10 of `{"url", "title"}`, `title` optional, each `url` of scheme `http` or `https` and at most 2048 bytes. Since 0.3.0, `message`, optional, the identifier of the message the task handles: interface 12's MSG-1 `id` for a message given over that API, 1 to 128 of `A-Z a-z 0-9 . _ -`, not starting with a dot. A client that knows the message's identifier MUST send it in each report of the task, so the daemon can name a tool call's task (interface 12's CALL-2).
   - **What is refused.** What `CheckTask` refuses is answered 400 `invalid`, and nothing of it is taken. A name the place did not assign to the instance is answered 403 `unknown_bot`.
 - **TASK-2.** The client MUST report a task when its part takes the message, and again, with its `outcome`, when it is done with it. A task that a stop of the part cut short is `cancelled`. `summary` names the task: it MUST NOT hold any part of the message's body, nor a secret value. `links` holds what the Bot's agent adapter reports.
 - **TASK-3.** The client MUST send a bot's task reports one at a time, in the order the events happened. It MUST repeat one that is answered 401, 429, 503 or another 5xx, or not answered, as AUTH-2 and REN-1 time it, until it is answered otherwise: a pending stop waits for the end (DRAIN-2). It MUST NOT repeat one answered 204, 400, 403 or 404.
@@ -176,6 +176,8 @@ A place that keeps no activity takes the reports and answers 204.
 - **Release 0.2.0** adds the task call (TASK-1 to TASK-5), `AssignedBot`'s `drain` (DRAIN-1, DRAIN-2) and `Assignment`'s `pc` (PLACE-1).
   - **No host client of release 0.1.0 is built**, so the client rules it adds bind every client that is. A client of 0.1.0 would ignore `drain` and `pc` (T-2).
   - **A client of 0.2.0 at a server of 0.1.0** is answered 404 for a task and does not repeat it (TASK-3), and reads neither member.
+- **Release 0.3.0** adds `Task`'s `message` (TASK-1), which interface 12's tool calls name their task by (ADR 0061).
+  - **A client of 0.3.0 at a server of 0.2.0** is answered 400 for a task that carries `message`, and does not repeat it (TASK-3): the task is missing from the Bot's activity. The daemon serves this interface and runs its client in one binary, so the two move together.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the daemon and the cluster connector.
 

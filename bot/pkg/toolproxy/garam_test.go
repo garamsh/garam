@@ -1,0 +1,252 @@
+package toolproxy_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	toolproxyapi "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/toolproxy"
+)
+
+// memorySink is a Sink holding one bot's garam-mode entries hub and mail, which records each call
+// and answers the text it was given.
+type memorySink struct {
+	bot  toolproxy.Bot
+	list []daemon.Tool
+
+	mu    sync.Mutex
+	calls []sinkCall
+}
+
+// sinkCall is one call a memorySink took.
+type sinkCall struct {
+	bot        toolproxy.Bot
+	tool, name string
+	arguments  json.RawMessage
+}
+
+func (s *memorySink) GaramTools(_ context.Context, bot toolproxy.Bot, tool string) ([]daemon.Tool, error) {
+	if bot != s.bot || tool != "hub" && tool != "mail" {
+		return nil, toolproxy.ErrUnknown
+	}
+	return s.list, nil
+}
+
+func (s *memorySink) CallGaramTool(_ context.Context, bot toolproxy.Bot, tool, name string, arguments json.RawMessage) (daemon.ToolAnswer, error) {
+	if _, err := s.GaramTools(context.Background(), bot, tool); err != nil {
+		return daemon.ToolAnswer{}, err
+	}
+	if name != "echo" {
+		return daemon.ToolAnswer{}, toolproxy.ErrUnknownTool
+	}
+	s.mu.Lock()
+	s.calls = append(s.calls, sinkCall{bot: bot, tool: tool, name: name, arguments: arguments})
+	s.mu.Unlock()
+	var args struct {
+		Text string `json:"text"`
+	}
+	if err := json.Unmarshal(arguments, &args); err != nil {
+		return daemon.ToolAnswer{}, err
+	}
+	text, _ := json.Marshal(map[string]string{"type": "text", "text": args.Text})
+	return daemon.ToolAnswer{Content: []json.RawMessage{text}}, nil
+}
+
+func (s *memorySink) taken() []sinkCall {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]sinkCall(nil), s.calls...)
+}
+
+// garamRig is a Garam over a memorySink, served by an httptest server.
+type garamRig struct {
+	sink   *memorySink
+	garam  *toolproxy.Garam
+	server *httptest.Server
+}
+
+func newGaramRig(t *testing.T) *garamRig {
+	t.Helper()
+	sink := &memorySink{
+		bot: toolproxy.Bot{Name: "ada", UID: "uid-ada"},
+		list: []daemon.Tool{{
+			Name: "echo", Description: "Says the text back",
+			InputSchema: json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"}}}`),
+		}, {
+			// gone is listed, but the client no longer holds it, as when its list moved between the
+			// list a call was checked against and the call.
+			Name: "gone", Description: "Was dropped by the client",
+			InputSchema: json.RawMessage(`{"type":"object"}`),
+		}},
+	}
+	garam, err := toolproxy.NewGaram(toolproxy.GaramConfig{Sink: sink, SigningKey: newKey(t)})
+	require.NoError(t, err)
+	server := httptest.NewServer(garam.Surface())
+	t.Cleanup(server.Close)
+	return &garamRig{sink: sink, garam: garam, server: server}
+}
+
+// bearer adds a tool token to each request it sends.
+type bearer struct {
+	token string
+}
+
+func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("Authorization", "Bearer "+b.token)
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+// connect opens an MCP session to tool's path under token.
+func (g *garamRig) connect(t *testing.T, tool, token string) (*mcp.ClientSession, error) {
+	t.Helper()
+	client := mcp.NewClient(&mcp.Implementation{Name: "garam-test", Version: "0"}, nil)
+	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{
+		Endpoint:   g.server.URL + toolproxyapi.ToolsPath + tool,
+		HTTPClient: &http.Client{Transport: bearer{token: token}},
+	}, nil)
+	if err == nil {
+		t.Cleanup(func() { _ = session.Close() })
+	}
+	return session, err
+}
+
+// post sends one JSON-RPC body to tool's path under token, and answers the status and the error code.
+func (g *garamRig) post(t *testing.T, tool, token string) (int, toolproxyapi.Code) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, g.server.URL+toolproxyapi.ToolsPath+tool,
+		strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	res, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer res.Body.Close()
+	var body toolproxyapi.ErrorBody
+	_ = json.NewDecoder(res.Body).Decode(&body)
+	return res.StatusCode, body.Error
+}
+
+func TestGaram_IssueRefusesABotOrEntryTheSinkDoesNotHold(t *testing.T) {
+	g := newGaramRig(t)
+
+	_, _, err := g.garam.Issue(t.Context(), toolproxy.Bot{Name: "ada", UID: "uid-other"}, "hub")
+	require.ErrorIs(t, err, toolproxy.ErrUnknown)
+	_, _, err = g.garam.Issue(t.Context(), g.sink.bot, "news")
+	require.ErrorIs(t, err, toolproxy.ErrUnknown)
+
+	token, life, err := g.garam.Issue(t.Context(), g.sink.bot, "hub")
+	require.NoError(t, err)
+	assert.NotEmpty(t, token)
+	assert.Equal(t, toolproxyapi.MaxTokenLife, life)
+}
+
+func TestGaram_RefusesARequestWithoutTheTokenOfItsTool(t *testing.T) {
+	g := newGaramRig(t)
+	token, _, err := g.garam.Issue(t.Context(), g.sink.bot, "hub")
+	require.NoError(t, err)
+
+	tests := []struct {
+		name   string
+		tool   string
+		token  string
+		status int
+		code   toolproxyapi.Code
+	}{
+		{name: "no token", tool: "hub", status: http.StatusUnauthorized, code: toolproxyapi.CodeInvalidToken},
+		{name: "a token Garam did not sign", tool: "hub", token: "e30.e30.e30", status: http.StatusUnauthorized, code: toolproxyapi.CodeInvalidToken},
+		{name: "the token of another tool", tool: "mail", token: token, status: http.StatusForbidden, code: toolproxyapi.CodeForbidden},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			status, code := g.post(t, tt.tool, tt.token)
+			assert.Equal(t, tt.status, status)
+			assert.Equal(t, tt.code, code)
+		})
+	}
+	assert.Empty(t, g.sink.taken())
+}
+
+// A token stays valid after its bot loses the entry, so the surface reads the sink on each request.
+func TestGaram_RefusesATokenWhoseBotNoLongerDeclaresTheTool(t *testing.T) {
+	g := newGaramRig(t)
+	token, _, err := g.garam.Issue(t.Context(), g.sink.bot, "hub")
+	require.NoError(t, err)
+	g.sink.bot.UID = "uid-later"
+
+	status, code := g.post(t, "hub", token)
+	assert.Equal(t, http.StatusForbidden, status)
+	assert.Equal(t, toolproxyapi.CodeForbidden, code)
+}
+
+func TestGaram_ListsTheSinksToolsAndHandsACallToItAsTheTokensBot(t *testing.T) {
+	g := newGaramRig(t)
+	token, _, err := g.garam.Issue(t.Context(), g.sink.bot, "hub")
+	require.NoError(t, err)
+	session, err := g.connect(t, "hub", token)
+	require.NoError(t, err)
+
+	listed, err := session.ListTools(t.Context(), nil)
+	require.NoError(t, err)
+	require.Len(t, listed.Tools, 2)
+	assert.Equal(t, "echo", listed.Tools[0].Name)
+	assert.Equal(t, "Says the text back", listed.Tools[0].Description)
+	assert.Equal(t, "gone", listed.Tools[1].Name)
+
+	got, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "echo", Arguments: map[string]any{"text": "hi"}})
+	require.NoError(t, err)
+	assert.False(t, got.IsError)
+	require.Len(t, got.Content, 1)
+	text, ok := got.Content[0].(*mcp.TextContent)
+	require.True(t, ok)
+	assert.Equal(t, "hi", text.Text)
+
+	taken := g.sink.taken()
+	require.Len(t, taken, 1)
+	assert.Equal(t, g.sink.bot, taken[0].bot, "the bot is the token's, never the request's")
+	assert.Equal(t, "hub", taken[0].tool)
+	assert.JSONEq(t, `{"text":"hi"}`, string(taken[0].arguments))
+}
+
+func TestGaram_AnswersAToolAbsentFromTheListAsMCPAnswersAnUnknownTool(t *testing.T) {
+	g := newGaramRig(t)
+	token, _, err := g.garam.Issue(t.Context(), g.sink.bot, "hub")
+	require.NoError(t, err)
+	session, err := g.connect(t, "hub", token)
+	require.NoError(t, err)
+
+	_, err = session.CallTool(t.Context(), &mcp.CallToolParams{Name: "shout", Arguments: map[string]any{}})
+	var rpc *jsonrpc.Error
+	require.True(t, errors.As(err, &rpc), "a JSON-RPC error, got %v", err)
+	assert.Equal(t, int64(toolproxy.UnknownToolCode), rpc.Code)
+	assert.Empty(t, g.sink.taken())
+}
+
+func TestGaram_AnswersAListedToolTheClientNoLongerHoldsAsAnUnknownTool(t *testing.T) {
+	g := newGaramRig(t)
+	token, _, err := g.garam.Issue(t.Context(), g.sink.bot, "hub")
+	require.NoError(t, err)
+	session, err := g.connect(t, "hub", token)
+	require.NoError(t, err)
+
+	_, err = session.CallTool(t.Context(), &mcp.CallToolParams{Name: "gone", Arguments: map[string]any{}})
+	var rpc *jsonrpc.Error
+	require.True(t, errors.As(err, &rpc), "a JSON-RPC error, got %v", err)
+	assert.Equal(t, int64(toolproxy.UnknownToolCode), rpc.Code)
+	assert.Empty(t, g.sink.taken())
+}

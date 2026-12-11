@@ -18,7 +18,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states (VER-1).
-const SpecRelease = "0.2.0"
+const SpecRelease = "0.3.0"
 
 // Version is the version of the protocol these names speak.
 const Version = "hosting/v1alpha1"
@@ -184,12 +184,17 @@ type Task struct {
 	Outcome string `json:"outcome,omitempty"`
 	// Links are what the bot's agent adapter reported of an ended task.
 	Links []daemon.Link `json:"links,omitempty"`
+	// Message is the identifier of the message the task handles, interface 12's MSG-1 id for a
+	// message given over that API. Since 0.3.0.
+	Message string `json:"message,omitempty"`
 }
 
 var (
 	// taskIDForm is a DNS label.
 	taskIDForm  = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`)
 	outcomeForm = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
+	// messageForm is interface 12's MSG-1 form of a message's identifier.
+	messageForm = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$`)
 )
 
 // CheckTask refuses a task, under its identifier, that TASK-1 does not take.
@@ -203,6 +208,8 @@ func CheckTask(id string, t Task) error {
 		return fmt.Errorf("outcome %q is not an outcome", t.Outcome)
 	case t.Outcome == "" && len(t.Links) > 0:
 		return errors.New("a task in hand has no links")
+	case t.Message != "" && !messageForm.MatchString(t.Message):
+		return fmt.Errorf("message %q is not a message's identifier", t.Message)
 	case len(t.Links) > MaxLinks:
 		return fmt.Errorf("a task holds at most %d links", MaxLinks)
 	}

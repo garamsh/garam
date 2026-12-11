@@ -1,6 +1,7 @@
 package reference
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -23,25 +24,79 @@ func ownerMemory(owners []int, h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// noHome answers as a daemon that links no workspace provider does: a Bot it holds has no home to
-// read, so the reference serves no memory of its own (MEM-1).
-func (s *Server) noHome(w http.ResponseWriter, bot string) {
+// SetMemory gives a Bot a home, if it has none, in which the memory file holds content: the fixture's
+// stand-in for the Bot having written it (MEM-1, MEM-2).
+func (s *Server) SetMemory(bot, file, content string) error {
+	if file != v1alpha1.MemoryIndex && !topicFile.MatchString(file) {
+		return fmt.Errorf("%q is neither MEMORY.md nor a file of memory/", file)
+	}
 	s.mu.Lock()
-	_, ok := s.objects[v1alpha1.KindBot+"/"+bot]
-	s.mu.Unlock()
+	defer s.mu.Unlock()
+	if s.homes[bot] == nil {
+		s.homes[bot] = map[string]string{}
+	}
+	s.homes[bot][file] = content
+
+	return nil
+}
+
+// home is the Bot's memory files, or answers that the Bot is not held or has no home (MEM-1). The
+// caller holds s.mu and releases it before it answers.
+func (s *Server) home(bot string) (map[string]string, error) {
+	if _, ok := s.objects[v1alpha1.KindBot+"/"+bot]; !ok {
+		return nil, &refusal{http.StatusNotFound, v1alpha1.ErrNotFound, "no such Bot"}
+	}
+	files, ok := s.homes[bot]
 	if !ok {
-		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "no such Bot")
+		return nil, &refusal{http.StatusNotFound, v1alpha1.ErrNoHome, "the Bot has no home the reference reads"}
+	}
+
+	return files, nil
+}
+
+// refusal is an answer that is an error.
+type refusal struct {
+	status     int
+	code, text string
+}
+
+func (r *refusal) Error() string { return r.code + ": " + r.text }
+
+func failMemory(w http.ResponseWriter, err error) {
+	var r *refusal
+	if errors.As(err, &r) {
+		fail(w, r.status, r.code, r.text)
 		return
 	}
-	fail(w, http.StatusNotFound, v1alpha1.ErrNoHome, "the reference daemon gives a Bot no home")
+	fail(w, http.StatusInternalServerError, "internal", err.Error())
 }
 
 func (s *Server) getMemory(w http.ResponseWriter, r *http.Request) {
-	if topic := r.PathValue("topic"); topic != "" && (!topicFile.MatchString(topic) || strings.Contains(topic, "..")) {
-		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "not a file of memory/")
-		return
+	file := v1alpha1.MemoryIndex
+	if topic := r.PathValue("topic"); topic != "" {
+		if !topicFile.MatchString(topic) || strings.Contains(topic, "..") {
+			fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "not a file of memory/")
+			return
+		}
+		file = topic
 	}
-	s.noHome(w, r.PathValue("name"))
+	s.mu.Lock()
+	files, err := s.home(r.PathValue("name"))
+	content, found := "", false
+	if err == nil {
+		content, found = files[file]
+	}
+	s.mu.Unlock()
+	switch {
+	case err != nil:
+		failMemory(w, err)
+	case len(content) > v1alpha1.MaxMemoryFile:
+		fail(w, http.StatusRequestEntityTooLarge, v1alpha1.ErrMemoryTooLarge, "the memory file is past 1 MiB")
+	case !found && file != v1alpha1.MemoryIndex:
+		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "the Bot holds no such memory file")
+	default:
+		answer(w, http.StatusOK, v1alpha1.MemoryFile{File: file, Content: content})
+	}
 }
 
 func (s *Server) changeMemory(replace bool) http.HandlerFunc {
@@ -58,6 +113,52 @@ func (s *Server) changeMemory(replace bool) http.HandlerFunc {
 			fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, fmt.Sprintf("not a valid %s of a memory line", map[bool]string{true: "edit", false: "forget"}[replace]))
 			return
 		}
-		s.noHome(w, r.PathValue("name"))
+		s.mu.Lock()
+		err := s.change(r.PathValue("name"), edit)
+		s.mu.Unlock()
+		if err != nil {
+			failMemory(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// change replaces or drops the line of a memory file (MEM-5, MEM-6). The caller holds s.mu.
+func (s *Server) change(bot string, edit v1alpha1.MemoryEdit) error {
+	files, err := s.home(bot)
+	if err != nil {
+		return err
+	}
+	content, found := files[edit.File]
+	switch {
+	case !found:
+		return &refusal{http.StatusNotFound, v1alpha1.ErrNotFound, "the Bot holds no such memory file"}
+	case len(content) > v1alpha1.MaxMemoryFile:
+		return &refusal{http.StatusRequestEntityTooLarge, v1alpha1.ErrMemoryTooLarge, "the memory file is past 1 MiB"}
+	}
+	lines := strings.SplitAfter(content, "\n")
+	if lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+	if edit.Line > len(lines) || strings.TrimRight(lines[edit.Line-1], "\r\n") != edit.Was {
+		return &refusal{http.StatusConflict, v1alpha1.ErrMemoryChanged, "the line is not what the client read"}
+	}
+	if edit.Text == "" {
+		lines = append(lines[:edit.Line-1], lines[edit.Line:]...)
+	} else {
+		old := lines[edit.Line-1]
+		ending := old[len(strings.TrimRight(old, "\r\n")):]
+		if ending == "" {
+			ending = "\n"
+		}
+		lines[edit.Line-1] = edit.Text + ending
+	}
+	result := strings.Join(lines, "")
+	if edit.Text != "" && len(result) > v1alpha1.MaxMemoryFile {
+		return &refusal{http.StatusRequestEntityTooLarge, v1alpha1.ErrMemoryTooLarge, "the change would leave the file past 1 MiB"}
+	}
+	files[edit.File] = result
+
+	return nil
 }

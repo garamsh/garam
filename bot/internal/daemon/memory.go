@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
@@ -74,31 +76,48 @@ func pathOf(file string) (string, error) {
 	return "", fmt.Errorf("%w: %q is neither MEMORY.md nor a file of memory/", ErrInvalidRequest, file)
 }
 
-// homeOf is the Bot's workspace, refusing a Bot with no home (MEM-1).
-func (m *memory) homeOf(ctx context.Context, bot string) (workspace.Provider, workspace.Name, error) {
-	info, ok, err := m.svc.AccessBot(bot)
+// HomeName is the name of the workspace that is the home of Bot bot, and the provider that holds it,
+// for a place whose providers isolate a Bot's workspace where isolated is true (MEM-1). It refuses a
+// Bot the place does not hold, and one with no home.
+func HomeName(svc Service, bot string, isolated bool) (provider string, name workspace.Name, err error) {
+	info, ok, err := svc.AccessBot(bot)
 	if err != nil {
-		return nil, "", err
+		return "", "", err
 	}
 	if !ok {
-		return nil, "", fmt.Errorf("%w: no object %s/%s", ErrNotFound, v1alpha1.KindBot, bot)
+		return "", "", fmt.Errorf("%w: no object %s/%s", ErrNotFound, v1alpha1.KindBot, bot)
 	}
 	if len(info.Attachments) == 0 {
-		return nil, "", fmt.Errorf("%w: %s declares no workspace", ErrNoHome, bot)
+		return "", "", fmt.Errorf("%w: %s declares no workspace", ErrNoHome, bot)
 	}
 	first := info.Attachments[0]
 	if first.Template == nil || first.Template.Lifetime != declaration.LifetimeBot {
-		return nil, "", fmt.Errorf("%w: the first workspace of %s is not a template of the Bot lifetime", ErrNoHome, bot)
+		return "", "", fmt.Errorf("%w: the first workspace of %s is not a template of the Bot lifetime", ErrNoHome, bot)
 	}
-	class, ok := m.svc.WorkspaceClass(first.Template.Class)
+	class, ok := svc.WorkspaceClass(first.Template.Class)
 	if !ok {
-		return nil, "", fmt.Errorf("%w: the place declares no WorkspaceClass %q", ErrNoHome, first.Template.Class)
+		return "", "", fmt.Errorf("%w: the place declares no WorkspaceClass %q", ErrNoHome, first.Template.Class)
 	}
-	provider, ok := m.providers[class.Provider]
+	return class.Provider, workspaceName(svc.Place().ID, bot, info.UID, first.Name, isolated && !info.Egress), nil
+}
+
+// homeOf is the Bot's workspace, refusing a Bot with no home (MEM-1).
+func (m *memory) homeOf(ctx context.Context, bot string) (workspace.Provider, workspace.Name, error) {
+	// Which provider holds the home decides whether its name is the isolated one, so the class is
+	// read first, with the public name, and the name made again for a provider that isolates.
+	providerName, name, err := HomeName(m.svc, bot, false)
+	if err != nil {
+		return nil, "", err
+	}
+	provider, ok := m.providers[providerName]
 	if !ok {
-		return nil, "", fmt.Errorf("%w: the daemon runs no %q provider", ErrNoHome, class.Provider)
+		return nil, "", fmt.Errorf("%w: the daemon runs no %q provider", ErrNoHome, providerName)
 	}
-	name := workspaceName(m.svc.Place().ID, bot, info.UID, first.Name, provider.Isolated != nil && !info.Egress)
+	if provider.Isolated != nil {
+		if _, name, err = HomeName(m.svc, bot, true); err != nil {
+			return nil, "", err
+		}
+	}
 	ws, err := provider.Provider.Get(ctx, name)
 	switch {
 	case errors.Is(err, workspace.ErrNotFound):
@@ -117,6 +136,15 @@ func read(ctx context.Context, p workspace.Provider, name workspace.Name, file s
 	if err != nil {
 		return "", false, err
 	}
+	size, found, err := sizeOf(ctx, p, name, at)
+	switch {
+	case err != nil:
+		return "", false, err
+	case !found:
+		return "", false, nil
+	case size > v1alpha1.MaxMemoryFile:
+		return "", false, fmt.Errorf("%w: %s is %d bytes, past %d", ErrMemoryTooLarge, file, size, v1alpha1.MaxMemoryFile)
+	}
 	data, err := p.ReadFile(ctx, name, at)
 	switch {
 	case errors.Is(err, workspace.ErrFileNotFound):
@@ -126,9 +154,32 @@ func read(ctx context.Context, p workspace.Provider, name workspace.Name, file s
 	case err != nil:
 		return "", false, fmt.Errorf("%w: %v", ErrNotKept, err)
 	case len(data) > v1alpha1.MaxMemoryFile:
+		// The file grew between the size and the read (MEM-3).
 		return "", false, fmt.Errorf("%w: %s is past %d bytes", ErrMemoryTooLarge, file, v1alpha1.MaxMemoryFile)
 	}
 	return string(data), true, nil
+}
+
+// sizeOf is the size in bytes of the file at at, links followed, asked of the workspace itself:
+// interface 3 offers no bounded read, so the daemon sizes the file before ReadFile buffers it
+// (MEM-3). It is false where the Bot has not written the file.
+func sizeOf(ctx context.Context, p workspace.Provider, name workspace.Name, at string) (int64, bool, error) {
+	res, err := p.Exec(ctx, name, workspace.ExecRequest{Command: []string{"stat", "-L", "-c", "%s", "--", at}, Timeout: 10 * time.Second})
+	switch {
+	case errors.Is(err, workspace.ErrNotRunning):
+		return 0, false, ErrWorkspaceStopped
+	case err != nil:
+		return 0, false, fmt.Errorf("%w: %v", ErrNotKept, err)
+	case res.ExitCode != 0 && strings.Contains(string(res.Stderr), "No such file"):
+		return 0, false, nil
+	case res.ExitCode != 0:
+		return 0, false, fmt.Errorf("%w: the size of %s is unknown: stat exited %d: %s", ErrNotKept, at, res.ExitCode, strings.TrimSpace(string(res.Stderr)))
+	}
+	size, err := strconv.ParseInt(strings.TrimSpace(string(res.Stdout)), 10, 64)
+	if err != nil || size < 0 {
+		return 0, false, fmt.Errorf("%w: the size of %s is unknown: stat printed %q", ErrNotKept, at, res.Stdout)
+	}
+	return size, true, nil
 }
 
 func (m *memory) File(ctx context.Context, bot, file string) (v1alpha1.MemoryFile, error) {
@@ -178,9 +229,21 @@ func (m *memory) Change(ctx context.Context, bot string, edit v1alpha1.MemoryEdi
 	if edit.Text == "" {
 		lines = append(lines[:edit.Line-1], lines[edit.Line:]...)
 	} else {
-		lines[edit.Line-1] = edit.Text + "\n"
+		// The line keeps its own ending, so a CRLF file stays one, and a last line with none gets one.
+		old := lines[edit.Line-1]
+		ending := old[len(strings.TrimRight(old, "\r\n")):]
+		if ending == "" {
+			ending = "\n"
+		}
+		lines[edit.Line-1] = edit.Text + ending
 	}
-	if err := p.WriteFile(ctx, name, at, []byte(strings.Join(lines, ""))); err != nil {
+	result := strings.Join(lines, "")
+	// A change past the bound is refused, so a file at the bound can always still be shortened by
+	// forgetting a line (MEM-3).
+	if edit.Text != "" && len(result) > v1alpha1.MaxMemoryFile {
+		return fmt.Errorf("%w: the change would leave %s past %d bytes", ErrMemoryTooLarge, edit.File, v1alpha1.MaxMemoryFile)
+	}
+	if err := p.WriteFile(ctx, name, at, []byte(result)); err != nil {
 		if errors.Is(err, workspace.ErrNotRunning) {
 			return ErrWorkspaceStopped
 		}

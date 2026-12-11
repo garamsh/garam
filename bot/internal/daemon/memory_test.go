@@ -3,6 +3,7 @@ package daemon
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -11,7 +12,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -24,9 +28,59 @@ import (
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
 )
 
+// statting is the fake provider with the one command the memory routes ask of a workspace: stat -L
+// -c %s, which sizes a file as a workspace image's stat does. It counts the reads that overlap, to
+// show the daemon orders its changes.
+type statting struct {
+	*workspacefake.Provider
+	// reading is the changes between their read and their write now, and most is its highest.
+	reading, most atomic.Int32
+	// pause holds a read for this long, so overlapping changes would show.
+	pause time.Duration
+	// reads is the files read whole.
+	reads atomic.Int32
+}
+
+func (s *statting) Exec(ctx context.Context, name workspace.Name, req workspace.ExecRequest) (workspace.ExecResult, error) {
+	if len(req.Command) != 6 || req.Command[0] != "stat" {
+		return s.Provider.Exec(ctx, name, req)
+	}
+	data, err := s.Provider.ReadFile(ctx, name, req.Command[5])
+	switch {
+	case errors.Is(err, workspace.ErrFileNotFound):
+		return workspace.ExecResult{ExitCode: 1, Stderr: []byte("stat: can't stat '" + req.Command[5] + "': No such file or directory\n")}, nil
+	case err != nil:
+		return workspace.ExecResult{}, err
+	}
+	return workspace.ExecResult{Stdout: []byte(strconv.Itoa(len(data)) + "\n")}, nil
+}
+
+func (s *statting) ReadFile(ctx context.Context, name workspace.Name, path string) ([]byte, error) {
+	s.reads.Add(1)
+	if s.pause > 0 {
+		n := s.reading.Add(1)
+		for {
+			m := s.most.Load()
+			if n <= m || s.most.CompareAndSwap(m, n) {
+				break
+			}
+		}
+		time.Sleep(s.pause)
+	}
+	return s.Provider.ReadFile(ctx, name, path)
+}
+
+func (s *statting) WriteFile(ctx context.Context, name workspace.Name, path string, content []byte) error {
+	err := s.Provider.WriteFile(ctx, name, path, content)
+	if s.pause > 0 {
+		s.reading.Add(-1)
+	}
+	return err
+}
+
 // memoryOf is the place with the Bot ada, whose workspace the fake provider runs, and the memory
 // over it.
-func memoryOf(t *testing.T) (Memory, workspace.Provider, workspace.Name, Service) {
+func memoryOf(t *testing.T) (Memory, *statting, workspace.Name, Service) {
 	t.Helper()
 	dir := t.TempDir()
 	svc, err := NewService(Options{
@@ -42,7 +96,7 @@ func memoryOf(t *testing.T) (Memory, workspace.Provider, workspace.Name, Service
 	held, ok, err := svc.AccessBot("ada")
 	require.NoError(t, err)
 	require.True(t, ok)
-	provider := workspacefake.New(workspace.Capabilities{Labels: true})
+	provider := &statting{Provider: workspacefake.New(workspace.Capabilities{Labels: true})}
 	name := workspaceName(svc.Place().ID, "ada", held.UID, "main", false)
 	_, _, err = provider.Create(t.Context(), name, workspace.Spec{
 		Image:     "registry.example/claude-code@sha256:0000000000000000000000000000000000000000000000000000000000000000",
@@ -98,12 +152,95 @@ func TestMemory_MEM1_RefusesABotWithNoHomeOrNoWorkspaceRunning(t *testing.T) {
 	assert.ErrorIs(t, err, ErrNoHome, "the Bot's workspace is not made yet")
 }
 
-func TestMemory_MEM3_RefusesAFilePastTheBound(t *testing.T) {
+func TestMemory_MEM3_RefusesAFilePastTheBoundBeforeReadingIt(t *testing.T) {
 	memory, provider, name, _ := memoryOf(t)
 	put(t, provider, name, "/workspace/MEMORY.md", strings.Repeat("x", v1alpha1.MaxMemoryFile+1))
+	provider.reads.Store(0)
 	_, err := memory.File(t.Context(), "ada", "MEMORY.md")
 	assert.ErrorIs(t, err, ErrMemoryTooLarge)
 	assert.ErrorIs(t, memory.Change(t.Context(), "ada", v1alpha1.MemoryEdit{File: "MEMORY.md", Line: 1, Was: "x"}), ErrMemoryTooLarge)
+	assert.Zero(t, provider.reads.Load(), "the file is sized first, and a file past the bound is not read")
+
+	put(t, provider, name, "/workspace/MEMORY.md", strings.Repeat("x", v1alpha1.MaxMemoryFile))
+	_, err = memory.File(t.Context(), "ada", "MEMORY.md")
+	assert.NoError(t, err, "a file at the bound is read")
+}
+
+func TestMemory_MEM3_ARefusedSizeIsNotGuessedAt(t *testing.T) {
+	memory, _, name, svc := memoryOf(t)
+	// A workspace whose image has no stat cannot be sized, so its file is not read.
+	bare := workspacefake.New(workspace.Capabilities{Labels: true})
+	_, _, err := bare.Create(t.Context(), name, workspace.Spec{
+		Image:     "registry.example/claude-code@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+		Resources: workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30},
+	})
+	require.NoError(t, err)
+	require.NoError(t, bare.WriteFile(t.Context(), name, "/workspace/MEMORY.md", []byte("- one\n")))
+	_, err = NewMemory(svc, []WorkspaceProvider{{Name: "container", Provider: bare}}).File(t.Context(), "ada", "MEMORY.md")
+	assert.ErrorIs(t, err, ErrNotKept)
+	_ = memory
+}
+
+func TestMemory_MEM3_AnEditThatLeavesTheFilePastTheBoundIsRefusedAndAForgetStillWorks(t *testing.T) {
+	memory, provider, name, _ := memoryOf(t)
+	filler := strings.Repeat("y", 1000) + "\n"
+	head := "- a\n"
+	content := head + strings.Repeat(filler, (v1alpha1.MaxMemoryFile-len(head))/len(filler))
+	content += strings.Repeat("z", v1alpha1.MaxMemoryFile-len(content)-1) + "\n" // exactly the bound
+	require.Len(t, content, v1alpha1.MaxMemoryFile)
+	put(t, provider, name, "/workspace/MEMORY.md", content)
+
+	err := memory.Change(t.Context(), "ada", v1alpha1.MemoryEdit{File: "MEMORY.md", Line: 1, Was: "- a", Text: "- a longer line"})
+	assert.ErrorIs(t, err, ErrMemoryTooLarge)
+	got, rerr := provider.ReadFile(t.Context(), name, "/workspace/MEMORY.md")
+	require.NoError(t, rerr)
+	assert.Equal(t, content, string(got), "a refused change writes nothing")
+
+	require.NoError(t, memory.Change(t.Context(), "ada", v1alpha1.MemoryEdit{File: "MEMORY.md", Line: 1, Was: "- a"}))
+	got, rerr = provider.ReadFile(t.Context(), name, "/workspace/MEMORY.md")
+	require.NoError(t, rerr)
+	assert.Equal(t, content[len(head):], string(got), "the owner can still forget a line of a file at the bound")
+}
+
+func TestMemory_MEM5_AnEditKeepsTheLinesOwnEnding(t *testing.T) {
+	memory, provider, name, _ := memoryOf(t)
+	put(t, provider, name, "/workspace/MEMORY.md", "- one\r\n- two\r\n")
+	require.NoError(t, memory.Change(t.Context(), "ada", v1alpha1.MemoryEdit{File: "MEMORY.md", Line: 1, Was: "- one", Text: "- 1"}))
+	got, err := provider.ReadFile(t.Context(), name, "/workspace/MEMORY.md")
+	require.NoError(t, err)
+	assert.Equal(t, "- 1\r\n- two\r\n", string(got))
+}
+
+func TestMemory_MEM7_TheDaemonOrdersItsOwnChanges(t *testing.T) {
+	memory, provider, name, _ := memoryOf(t)
+	const n = 8
+	var seed strings.Builder
+	for i := range n {
+		fmt.Fprintf(&seed, "- %d\n", i)
+	}
+	put(t, provider, name, "/workspace/MEMORY.md", seed.String())
+	provider.pause = 10 * time.Millisecond
+
+	var wg sync.WaitGroup
+	errs := make([]error, n)
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			errs[i] = memory.Change(t.Context(), "ada", v1alpha1.MemoryEdit{File: "MEMORY.md", Line: i + 1, Was: fmt.Sprintf("- %d", i), Text: fmt.Sprintf("- %d changed", i)})
+		}()
+	}
+	wg.Wait()
+	for i, err := range errs {
+		assert.NoError(t, err, "change %d", i)
+	}
+	assert.EqualValues(t, 1, provider.most.Load(), "no change reads while another has read and not yet written")
+	provider.pause = 0
+	got, err := provider.ReadFile(t.Context(), name, "/workspace/MEMORY.md")
+	require.NoError(t, err)
+	for i := range n {
+		assert.Contains(t, string(got), fmt.Sprintf("- %d changed\n", i), "no change is lost to another")
+	}
 }
 
 func TestMemory_MEM5_EditsOneLineAndKeepsTheRest(t *testing.T) {

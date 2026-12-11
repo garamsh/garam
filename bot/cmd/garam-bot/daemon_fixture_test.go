@@ -13,7 +13,9 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -24,6 +26,8 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
 	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
@@ -76,6 +80,8 @@ type fixturePlace struct {
 	login *loginStandin
 	// tasks is the identifier of the task each Bot's host last began.
 	tasks map[string]string
+	// homes is the workspaces of the Bots the fixture gave a home (MEM-1), which outlive a restart.
+	homes *homeProvider
 	// offset moves the place's clock, so a task is recorded as ended in the past.
 	offset atomic.Int64
 }
@@ -88,6 +94,9 @@ func (f *fixturePlace) now() time.Time { return time.Now().Add(time.Duration(f.o
 
 // start starts the place from what dir keeps, its host child running as a new instance each start.
 func (f *fixturePlace) start(ctx context.Context) error {
+	if f.homes == nil {
+		f.homes = &homeProvider{Provider: workspacefake.New(workspace.Capabilities{Labels: true})}
+	}
 	if f.login == nil {
 		f.login = &loginStandin{harness: reference.LoginHarness, state: v1alpha1.LoginUnknown}
 	}
@@ -109,6 +118,8 @@ func (f *fixturePlace) start(ctx context.Context) error {
 		Now:             f.now,
 		LoginHarnesses:  []daemon.LoginHarness{f.login},
 		LoginOwners:     []int{os.Geteuid()},
+		// The class a Bot's home is made from, which the fixture's own provider holds (MEM-1).
+		WorkspaceProviders: map[string]map[string]string{"container": {"claude-code": fixtureImage}},
 		// The fixture drives the checks itself, since it keeps a stand-in for the harness (LOGIN-2).
 		LoginChecks: false,
 	})
@@ -129,9 +140,10 @@ func (f *fixturePlace) start(ctx context.Context) error {
 		f.stopRun()
 	}
 	f.svc, f.stopRun, f.tasks = svc, stopRun, map[string]string{}
-	f.api = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{os.Geteuid()}, f.logger)
-	f.denied = daemon.NewHandler(svc, func() []int { return nil }, nil, f.logger)
-	f.controller = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{fixtureControllerOwner()}, f.logger)
+	memory := daemon.WithMemory(daemon.NewMemory(svc, []daemon.WorkspaceProvider{{Name: "container", Provider: f.homes}}))
+	f.api = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{os.Geteuid()}, f.logger, memory)
+	f.denied = daemon.NewHandler(svc, func() []int { return nil }, nil, f.logger, memory)
+	f.controller = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{fixtureControllerOwner()}, f.logger, memory)
 	return nil
 }
 
@@ -210,6 +222,14 @@ func (f *fixturePlace) control(ctx context.Context) http.Handler {
 		if err == nil {
 			svc, _, _, _ := f.current()
 			err = svc.PutWorkspace(ws)
+		}
+		done(w, err)
+	})
+	mux.HandleFunc("PUT /memory", func(w http.ResponseWriter, r *http.Request) {
+		data, err := io.ReadAll(r.Body)
+		if err == nil {
+			q := r.URL.Query()
+			err = f.putMemory(r.Context(), q.Get("bot"), q.Get("file"), data)
 		}
 		done(w, err)
 	})
@@ -541,4 +561,43 @@ func newFixtureInstance() string {
 	_, _ = rand.Read(b)
 	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
+}
+
+// putMemory gives a Bot a home, running, if it has none, and writes the memory file in it, as the Bot
+// would have (MEM-1, MEM-2). The Bot declares a workspace of the Bot lifetime of the class "standard".
+func (f *fixturePlace) putMemory(ctx context.Context, bot, file string, content []byte) error {
+	svc, _, _, _ := f.current()
+	_, name, err := daemon.HomeName(svc, bot, false)
+	if err != nil {
+		return err
+	}
+	if _, _, err := f.homes.Create(ctx, name, workspace.Spec{
+		Image:     fixtureImage,
+		Resources: workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30},
+	}); err != nil {
+		return err
+	}
+	at := path.Join("/workspace", "memory", file)
+	if file == v1alpha1.MemoryIndex {
+		at = path.Join("/workspace", file)
+	}
+	return f.homes.WriteFile(ctx, name, at, content)
+}
+
+// homeProvider is the fake provider with the one command the memory routes ask a workspace of: stat -L
+// -c %s -- FILE, which sizes a file as a workspace image's stat does (MEM-3).
+type homeProvider struct{ *workspacefake.Provider }
+
+func (h *homeProvider) Exec(ctx context.Context, name workspace.Name, req workspace.ExecRequest) (workspace.ExecResult, error) {
+	if len(req.Command) != 6 || req.Command[0] != "stat" {
+		return h.Provider.Exec(ctx, name, req)
+	}
+	data, err := h.Provider.ReadFile(ctx, name, req.Command[5])
+	switch {
+	case errors.Is(err, workspace.ErrFileNotFound):
+		return workspace.ExecResult{ExitCode: 1, Stderr: []byte("stat: can't stat '" + req.Command[5] + "': No such file or directory\n")}, nil
+	case err != nil:
+		return workspace.ExecResult{}, err
+	}
+	return workspace.ExecResult{Stdout: []byte(strconv.Itoa(len(data)) + "\n")}, nil
 }

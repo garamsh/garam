@@ -85,9 +85,11 @@ type Server struct {
 	logins        map[string]*login
 	// messages holds each Bot's messages by identifier, nil where taken, which a restart keeps (MSG-6).
 	messages map[string]map[string]*v1alpha1.Message
-	tools    tools
-	key      *ecdsa.PrivateKey
-	kid      string
+	// homes holds the memory files of the Bots the fixture gave a home, by Bot and then file.
+	homes map[string]map[string]string
+	tools tools
+	key   *ecdsa.PrivateKey
+	kid   string
 }
 
 // changeKey is one resource of the watch feed.
@@ -130,6 +132,7 @@ func New(opts Options) *Server {
 		bindings:   map[string]v1alpha1.Binding{},
 		logins:     map[string]*login{},
 		messages:   map[string]map[string]*v1alpha1.Message{},
+		homes:      map[string]map[string]string{},
 		tools:      newTools(),
 	}
 	checked := s.now()

@@ -6,6 +6,7 @@ import (
 	"crypto/ecdsa"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -219,24 +220,72 @@ func TestAccessServer_WaitsForABotThatDeclaresAToolWithAServer(t *testing.T) {
 }
 
 // A workspace the provider holds without the socket directory, made before the daemon served tool
-// sockets, is kept with its data, and its garam-mode tools are unavailable until it is made again.
-func TestAccessServer_KeepsAWorkspaceMadeWithoutTheSocketDirectoryAndAnswersNoTool(t *testing.T) {
+// sockets, is made again at the first acquire after the upgrade, with its data deleted and the
+// remake logged, so its Bot reaches its garam-mode tools at once; a later acquire keeps it.
+func TestAccessServer_RemakesAWorkspaceMadeWithoutTheSocketDirectoryOnce(t *testing.T) {
 	s, place, provider, _ := socketAccess(t, v1alpha1.PlacePC, hubBot)
 	tools := s.tools
 	s.tools = nil
 	key := newKey(t)
 	acquired(t, s, place, key)
-	s.tools = tools
-
-	ws := acquired(t, s, place, key)
-	assert.Empty(t, ws.Tools)
 	made, err := provider.List(t.Context())
 	require.NoError(t, err)
 	require.Len(t, made, 1)
-	assert.Empty(t, made[0].Spec.SocketDirs, "the held workspace is not made again")
+	require.Empty(t, made[0].Spec.SocketDirs)
+	name := made[0].Name
+	require.NoError(t, provider.WriteFile(t.Context(), name, "/workspace/notes.txt", []byte("before")))
+	var log bytes.Buffer
+	s.log = slog.New(slog.NewTextHandler(&log, nil))
+	s.tools = tools
+
+	ws := acquired(t, s, place, key)
+	assert.Equal(t, []access.Tool{{Name: "hub", Socket: ToolSocketDir + "/hub"}}, ws.Tools)
+	made, err = provider.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, made, 1, "the workspace is made again, not added")
+	assert.Equal(t, []workspace.SocketDir{{Host: s.tools.dirOf(name), Path: ToolSocketDir}}, made[0].Spec.SocketDirs)
+	_, err = provider.ReadFile(t.Context(), name, "/workspace/notes.txt")
+	require.ErrorIs(t, err, workspace.ErrFileNotFound, "the data goes with the old workspace")
+	assert.Equal(t, 1, strings.Count(log.String(), "made without the tool socket directory is made again"), "%s", log.String())
+	assert.Contains(t, log.String(), "bot=ada")
+	assert.Contains(t, log.String(), "workspace="+string(name))
+
+	require.NoError(t, provider.WriteFile(t.Context(), name, "/workspace/notes.txt", []byte("after")))
+	acquired(t, s, place, key)
+	content, err := provider.ReadFile(t.Context(), name, "/workspace/notes.txt")
+	require.NoError(t, err, "a workspace that binds the directory is kept")
+	assert.Equal(t, "after", string(content))
+	assert.Equal(t, 1, strings.Count(log.String(), "made again"), "%s", log.String())
 	status, body := sessionTokens(t, s, place, key)
 	require.Equal(t, http.StatusOK, status, "tokens: %s", body)
-	assert.JSONEq(t, `{"tools":{}}`, string(body))
+	var session access.SessionTokens
+	require.NoError(t, json.Unmarshal(body, &session))
+	assert.Contains(t, session.Tools, "hub")
+}
+
+// A workspace made while the daemon served tool sockets is kept, with its data and the directory it
+// binds, when the daemon serves none.
+func TestAccessServer_KeepsAWorkspaceThatBindsTheSocketDirectoryWhereNoneIsServed(t *testing.T) {
+	s, place, provider, _ := socketAccess(t, v1alpha1.PlacePC, hubBot)
+	key := newKey(t)
+	acquired(t, s, place, key)
+	made, err := provider.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, made, 1)
+	bound := made[0].Spec.SocketDirs
+	require.NotEmpty(t, bound)
+	require.NoError(t, provider.WriteFile(t.Context(), made[0].Name, "/workspace/notes.txt", []byte("kept")))
+	s.tools = nil
+
+	ws := acquired(t, s, place, key)
+	assert.Empty(t, ws.Tools)
+	made, err = provider.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, made, 1)
+	assert.Equal(t, bound, made[0].Spec.SocketDirs)
+	content, err := provider.ReadFile(t.Context(), made[0].Name, "/workspace/notes.txt")
+	require.NoError(t, err)
+	assert.Equal(t, "kept", string(content))
 }
 
 // The sockets of an entry no longer declared close, and those of a Bot that is gone close with their

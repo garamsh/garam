@@ -68,8 +68,8 @@ type Repository interface {
 	// Taken records that the daemon holds the task id no longer.
 	Taken(ctx context.Context, id string) error
 
-	// Unnotified answers the replies and the sent hand-offs to a person
-	// nobody was told of, in order.
+	// Unnotified answers the chats sent to a person by another, replies
+	// and hand-offs among them, nobody was told of, in order.
 	Unnotified(ctx context.Context) ([]Message, error)
 	// Notified records that the person was told of the message id. It
 	// reports false for one that was recorded before.

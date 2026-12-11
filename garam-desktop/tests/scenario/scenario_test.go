@@ -325,7 +325,7 @@ func (s *story) listed(t *testing.T, bot string) []string {
 	return names
 }
 
-// notify is one pass of the app's notifier of replies and hand-offs,
+// notify is one pass of the app's notifier of chats and hand-offs,
 // answering what it told the owner.
 func (s *story) notify(t *testing.T) []app.Notification {
 	t.Helper()
@@ -428,8 +428,22 @@ func TestFirstRelease_TheOwnerWorksWithBotsFromChatToAFinishedProduct(t *testing
 		assert.Empty(t, s.notify(t), "a reply is told of once")
 	})
 
-	// A bot's own chat to the owner tells the owner nothing, against
-	// ADR-0219 decision 10, so the story leaves it out until #2452.
+	t.Run("a bot's own chat to the owner is told of once, as the bot writing", func(t *testing.T) {
+		asked := s.chat(t, "mira", "Tell me when the plan is ready.")
+		task := s.wake(t, "mira")
+		require.Equal(t, asked.ID, task.id)
+		id, state := sent(t, s.call(t, "mira", bottool.SendChat, map[string]string{
+			"to": participant.OwnerID, "text": "The plan is ready.",
+		}))
+		assert.Equal(t, message.StateSent, state, "a chat to the owner goes")
+
+		assert.Equal(t, []app.Notification{
+			{ID: id, Bot: "mira", Title: "mira wrote to you", Body: "Open garam to read it."},
+		}, s.notify(t))
+		assert.Empty(t, s.notify(t), "a chat is told of once")
+		s.end(t, "mira", task.id, "")
+	})
+
 	t.Run("a bot's mail to the owner piles up in the inbox and tells nobody", func(t *testing.T) {
 		asked := s.chat(t, "mira", "Mail me the plan.")
 		task := s.wake(t, "mira")

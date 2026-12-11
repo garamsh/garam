@@ -87,6 +87,7 @@ function fake(first: Bot, { tooOld = false } = {}) {
     })),
     admit: vi.fn(async () => ({ outcome: AdmitOutcome.Admitted, detail: "" })),
     onOpenBot: () => () => {},
+    onOpenItem: () => () => {},
     copy: vi.fn(async () => {}),
     stop: vi.fn(async (_: string, mode: StopMode) => {
       if (tooOld && mode === StopMode.StopAfterCurrent) {

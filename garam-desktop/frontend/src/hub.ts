@@ -47,6 +47,76 @@ export type SignIn = connectors.SignIn;
 export type SignInProgress = connectors.SignInProgress;
 export type Tool = connectors.Tool;
 
+// Page-local until #2438's bindings land: the shapes of its contract.
+export interface Group {
+  id: string;
+  name: string;
+  lead: string;
+  members: string[] | null;
+}
+export interface NewGroup {
+  name: string;
+  lead: string;
+  members: string[] | null;
+}
+export type ItemState = "" | "open" | "waiting" | "done";
+export type Woken = "" | "woken" | "notified" | "held" | "denied" | "not-woken";
+export interface Product {
+  id: string;
+  name: string;
+  manager: string;
+}
+export interface ProductDraft {
+  name: string;
+  manager: string;
+}
+export interface Process {
+  id: string;
+  product: string;
+  name: string;
+  owner: string;
+  next: string[] | null;
+}
+export interface ProcessDraft {
+  name: string;
+  owner: string;
+  next: string[] | null;
+}
+export interface Item {
+  id: string;
+  product: string;
+  process: string;
+  parent: string;
+  title: string;
+  content: string;
+  state: ItemState;
+  subItems: string[] | null;
+  changedAt: string;
+}
+export interface ItemDraft {
+  product: string;
+  process: string;
+  title: string;
+  content: string;
+}
+export interface Move {
+  item: string;
+  from: string;
+  to: string[] | null;
+  by: string;
+  at: string;
+  woken: Woken;
+}
+export interface ItemFilter {
+  product: string;
+  process: string;
+  owner: string;
+  state: ItemState;
+}
+const unbound = async (): Promise<never> => {
+  throw new Error("not bound yet");
+};
+
 // The owner's participant id, as the core fixes it.
 export const OWNER = "owner";
 
@@ -138,6 +208,40 @@ export const hubCore = {
   cancelConnectorSignIn: async (id: string) => {
     await ConnectorService.CancelSignIn(id);
   },
+  // The groups, ordered by id.
+  groups: unbound as () => Promise<Group[]>,
+  createGroup: unbound as (group: NewGroup) => Promise<Group>,
+  products: unbound as () => Promise<Product[]>,
+  // A product with its processes.
+  product: unbound as (
+    id: string,
+  ) => Promise<{ product: Product; processes: Process[] }>,
+  createProduct: unbound as (draft: ProductDraft) => Promise<Product>,
+  changeProduct: unbound as (
+    id: string,
+    draft: ProductDraft,
+  ) => Promise<Product>,
+  // Removes the product with its processes and items.
+  removeProduct: unbound as (id: string) => Promise<void>,
+  addProcess: unbound as (
+    product: string,
+    draft: ProcessDraft,
+  ) => Promise<Process>,
+  changeProcess: unbound as (
+    id: string,
+    draft: ProcessDraft,
+  ) => Promise<Process>,
+  removeProcess: unbound as (id: string) => Promise<void>,
+  // The items the filter's non-empty fields match; owner matches a
+  // group's lead too.
+  items: unbound as (filter: Partial<ItemFilter>) => Promise<Item[]>,
+  // An item with its moves, the oldest first.
+  item: unbound as (id: string) => Promise<{ item: Item; moves: Move[] }>,
+  createItem: unbound as (draft: ItemDraft) => Promise<Item>,
+  changeItem: unbound as (id: string, draft: ItemDraft) => Promise<Item>,
+  // Hands the item to one next process, or to several as sub-items.
+  handOn: unbound as (item: string, next: string[]) => Promise<Item>,
+  finishItem: unbound as (id: string) => Promise<Item>,
 };
 
 export type HubCore = typeof hubCore;

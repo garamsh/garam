@@ -8,12 +8,13 @@ import {
 import { ChevronLeftIcon, EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 
+import { ClaudeLogin } from "./ClaudeLogin";
 import { Dot } from "./Dot";
 import { message } from "./message";
 import { PauseDialog } from "./PauseDialog";
 import type { Bot, Core, FinishedTask } from "./place";
 import { RestartDialog } from "./RestartDialog";
-import { age, clock, stateOf, WORDS } from "./state";
+import { age, clock, stateOf, waitsForModel, WORDS } from "./state";
 import { TaskSummary } from "./TaskSummary";
 import type { Undoable } from "./Toast";
 
@@ -103,6 +104,7 @@ export function BotScreen({
       {bot ? (
         <>
           <Now bot={bot} now={now} resume={start} />
+          {waitsForModel(bot) && <ClaudeLogin core={core} waiting />}
           <Today bot={bot} openLink={core.openLink} />
           {asking === "pause" && (
             <PauseDialog

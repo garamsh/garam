@@ -7,6 +7,7 @@ import { AccountMenu } from "./AccountMenu";
 import { BotScreen } from "./BotScreen";
 import { Chat } from "./Chat";
 import { ConnectDialog } from "./ConnectDialog";
+import { ClaudeLogin } from "./ClaudeLogin";
 import { Dashboard } from "./Dashboard";
 import { HubSettings } from "./HubSettings";
 import { Inbox } from "./Inbox";
@@ -15,7 +16,7 @@ import type { Bot, Core, Listing } from "./place";
 import { NotAdmitted, ServiceDown, Unsupported } from "./PlaceState";
 import { Shell } from "./Shell";
 import { SignIn } from "./SignIn";
-import { clock } from "./state";
+import { clock, waitsForModel } from "./state";
 import { Toast, type Undoable } from "./Toast";
 import { type PcConnection, useConnection } from "./useConnection";
 
@@ -352,13 +353,16 @@ function Content({
         </p>
       )}
       {open === undefined ? (
-        <Dashboard
-          bots={read.bots}
-          checked={checked}
-          now={Date.now()}
-          open={setOpen}
-          empty={empty}
-        />
+        <>
+          <ClaudeLogin core={core} waiting={read.bots.some(waitsForModel)} />
+          <Dashboard
+            bots={read.bots}
+            checked={checked}
+            now={Date.now()}
+            open={setOpen}
+            empty={empty}
+          />
+        </>
       ) : (
         <BotScreen
           name={open}

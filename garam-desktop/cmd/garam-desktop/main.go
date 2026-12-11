@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"io/fs"
 	"log"
+	"log/slog"
 	"os"
 	"os/user"
 	"time"
@@ -61,8 +62,12 @@ func main() {
 	}}
 	wails = application.New(application.Options{
 		Name: "garam",
+		// Wails logs a bound call's arguments at debug, and the Claude
+		// sign-in's code is one: the app never logs at debug (LOGIN-7).
+		LogLevel: slog.LevelInfo,
 		Services: []application.Service{
 			application.NewService(app.NewPlaceService(local)),
+			application.NewService(app.NewLoginService(local)),
 			application.NewService(app.NewAccountService(signedIn)),
 			application.NewService(app.NewRegistrationService(registration.New(signedIn, local))),
 			application.NewService(app.NewParticipantService(participants)),

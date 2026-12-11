@@ -1,0 +1,114 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+)
+
+// LoginService signs the place's Bots in to Claude: it reads and drives
+// the place's claude-code login over interface 12 (LOGIN-1 to LOGIN-8).
+// The code the person pastes passes through it to the daemon once and
+// is kept nowhere; the token the sign-in makes never reaches the app,
+// since the daemon writes it to the place's store (LOGIN-7, ADR 0058).
+type LoginService struct {
+	client *place.Client
+}
+
+// NewLoginService returns the service over client.
+func NewLoginService(client *place.Client) *LoginService {
+	return &LoginService{client: client}
+}
+
+// loginWait bounds a login call: the daemon holds a start's or a code's
+// answer up to a minute (LOGIN-4, LOGIN-6).
+const loginWait = 70 * time.Second
+
+// LoginState says what reading or driving the login came to.
+type LoginState string
+
+// The states of a LoginAnswer.
+const (
+	// LoginRead carries the login as the daemon answered it.
+	LoginRead LoginState = "read"
+	// LoginDaemonOlder is a daemon older than the logins' release.
+	LoginDaemonOlder LoginState = "daemonOlder"
+	// LoginNone is a place that keeps no login: a daemon started
+	// without a login store.
+	LoginNone LoginState = "none"
+	// LoginForbidden is a login the daemon serves to another account,
+	// or to none.
+	LoginForbidden LoginState = "forbidden"
+	// LoginBusy is a start while another sign-in runs.
+	LoginBusy LoginState = "busy"
+	// LoginNotWaiting is a code for a sign-in that waits for none.
+	LoginNotWaiting LoginState = "notWaiting"
+)
+
+// LoginAnswer is the place's Claude login, or why the step cannot run.
+type LoginAnswer struct {
+	State LoginState `json:"state"`
+	// Login is set where State is read.
+	Login *place.Login `json:"login,omitempty"`
+	// Detail is the core's error, where State is not read.
+	Detail string `json:"detail"`
+}
+
+// Login reads the place's Claude login.
+func (s *LoginService) Login(ctx context.Context) (LoginAnswer, error) {
+	return s.answer(ctx, func(ctx context.Context) (place.Login, error) {
+		return s.client.Login(ctx, place.ClaudeCode)
+	})
+}
+
+// Start starts a sign-in and answers the address to open.
+func (s *LoginService) Start(ctx context.Context) (LoginAnswer, error) {
+	return s.answer(ctx, func(ctx context.Context) (place.Login, error) {
+		return s.client.StartLogin(ctx, place.ClaudeCode)
+	})
+}
+
+// Answer hands the sign-in id the code the person pasted, and answers
+// the login once the daemon has verified it.
+func (s *LoginService) Answer(ctx context.Context, id, code string) (LoginAnswer, error) {
+	return s.answer(ctx, func(ctx context.Context) (place.Login, error) {
+		return s.client.AnswerLogin(ctx, place.ClaudeCode, id, code)
+	})
+}
+
+// Cancel ends the running sign-in.
+func (s *LoginService) Cancel(ctx context.Context) (LoginAnswer, error) {
+	return s.answer(ctx, func(ctx context.Context) (place.Login, error) {
+		return s.client.CancelLogin(ctx, place.ClaudeCode)
+	})
+}
+
+// answer makes call and reads a refusal the page acts on as an answer;
+// any other failure is an error.
+func (s *LoginService) answer(ctx context.Context,
+	call func(context.Context) (place.Login, error)) (LoginAnswer, error) {
+	ctx, cancel := context.WithTimeout(ctx, loginWait)
+	defer cancel()
+	login, err := call(ctx)
+	if err == nil {
+		return LoginAnswer{State: LoginRead, Login: &login}, nil
+	}
+	answer := LoginAnswer{Detail: err.Error()}
+	switch {
+	case errors.Is(err, place.ErrUnsupported):
+		answer.State = LoginDaemonOlder
+	case errors.Is(err, place.ErrNoLogin):
+		answer.State = LoginNone
+	case errors.Is(err, place.ErrLoginForbidden):
+		answer.State = LoginForbidden
+	case errors.Is(err, place.ErrLoginInProgress):
+		answer.State = LoginBusy
+	case errors.Is(err, place.ErrLoginNotWaiting):
+		answer.State = LoginNotWaiting
+	default:
+		return LoginAnswer{}, err
+	}
+	return answer, nil
+}

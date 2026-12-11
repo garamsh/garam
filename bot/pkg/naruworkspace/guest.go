@@ -7,7 +7,7 @@ import (
 	"net"
 	"slices"
 
-	"github.com/garamsh/naru/lib/machineapi"
+	"github.com/garamsh/mvmd/lib/machineapi"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
@@ -61,7 +61,7 @@ func (p *Provider) WriteFile(ctx context.Context, name v1alpha1.Name, path strin
 	return translate("write "+path+" in the Machine "+string(name), p.api.WriteFile(ctx, string(name), path, content))
 }
 
-// Dial opens TLS to naru-proxy with the SNI of the port's service, which the proxy terminates and
+// Dial opens TLS to mvm-proxy with the SNI of the port's service, which the proxy terminates and
 // carries on to the Machine as plain TCP (DIAL-1). The proxy authenticates no caller, so the
 // listener behind the port authenticates each connection itself.
 func (p *Provider) Dial(ctx context.Context, name v1alpha1.Name, port uint16) (net.Conn, error) {
@@ -95,7 +95,7 @@ func (p *Provider) Dial(ctx context.Context, name v1alpha1.Name, port uint16) (n
 	d := tls.Dialer{Config: &tls.Config{ServerName: host, RootCAs: p.cfg.ProxyRoots, MinVersion: tls.VersionTLS12}}
 	conn, err := d.DialContext(ctx, "tcp", p.cfg.ProxyAddress)
 	if err != nil {
-		return nil, fmt.Errorf("dial port %d of the Machine %s through naru-proxy: %v", port, name, err)
+		return nil, fmt.Errorf("dial port %d of the Machine %s through mvm-proxy: %v", port, name, err)
 	}
 
 	return conn, nil

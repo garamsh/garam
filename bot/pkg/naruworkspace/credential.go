@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/garamsh/naru/lib/machineapi"
+	"github.com/garamsh/mvmd/lib/machineapi"
 )
 
 // renewWindow is the end of a caller certificate's life in which it renews (naru ADR 0116 item 5).

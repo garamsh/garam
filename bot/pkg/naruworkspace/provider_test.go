@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/naru/lib/machineapi"
-	"github.com/garamsh/naru/lib/machineapi/machineapifake"
+	"github.com/garamsh/mvmd/lib/machineapi"
+	"github.com/garamsh/mvmd/lib/machineapi/machineapifake"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/pkg/naruworkspace"
@@ -253,7 +253,7 @@ func TestDial_SendsTheServiceNameOfThePort(t *testing.T) {
 		conn, err := p.Dial(t.Context(), "dialled", port)
 		require.NoError(t, err)
 		tlsConn, ok := conn.(*tls.Conn)
-		require.True(t, ok, "Dial answers the TLS connection to naru-proxy")
+		require.True(t, ok, "Dial answers the TLS connection to mvm-proxy")
 		want := fmt.Sprintf("m-p%d--%s.%s", port, m.ID, zone)
 		if port == spec.Ports[0] {
 			want = fmt.Sprintf("m-%s.%s", m.ID, zone)

@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/garamsh/naru/lib/machineapi"
+	"github.com/garamsh/mvmd/lib/machineapi"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
@@ -90,7 +90,7 @@ func diskBytes(m machineapi.Spec) uint64 {
 // serviceName is the Machine service a workspace port is: p<port>.
 func serviceName(port uint16) string { return "p" + strconv.Itoa(int(port)) }
 
-// serviceHost is the name naru-proxy routes a Machine's service by, the SNI Dial sends. The first of
+// serviceHost is the name mvm-proxy routes a Machine's service by, the SNI Dial sends. The first of
 // ports is the Machine's default service, m-<id>.<zone>; another is m-p<port>--<id>.<zone> (naru ADR
 // 0120). The zone is the one the Machine's stable name is under.
 func serviceHost(id string, address machineapi.Address, ports []uint16, port uint16) (string, error) {

@@ -24,7 +24,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/naru/lib/machineapi"
+	"github.com/garamsh/mvmd/lib/machineapi"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/conformance"
@@ -307,7 +307,7 @@ func echo(conn net.Conn) error {
 	return nil
 }
 
-// aliasAnswers dials naru-proxy with the alias as SNI, requires the certificate given for it, and
+// aliasAnswers dials mvm-proxy with the alias as SNI, requires the certificate given for it, and
 // echoes through it.
 func (s *liveSettings) aliasAnswers(ctx context.Context) error {
 	d := tls.Dialer{Config: &tls.Config{ServerName: s.alias.hostname, RootCAs: s.alias.roots, MinVersion: tls.VersionTLS12}}
@@ -324,7 +324,7 @@ func (s *liveSettings) aliasAnswers(ctx context.Context) error {
 }
 
 // liveLifecycle is naru#378's criterion 7 on the fleet s names, through p: a workspace is created,
-// stopped, started and deleted, its stable name answers through naru-proxy, and so does the alias
+// stopped, started and deleted, its stable name answers through mvm-proxy, and so does the alias
 // where s names one. Each step it passed is logged on a line starting "criterion7:".
 func liveLifecycle(t *testing.T, s *liveSettings, p *naruworkspace.Provider) {
 	t.Helper()
@@ -367,7 +367,7 @@ func liveLifecycle(t *testing.T, s *liveSettings, p *naruworkspace.Provider) {
 			return
 		}
 		eventually(t, "the alias answering", 2*time.Second, s.aliasAnswers)
-		passed("alias %s answered through naru-proxy with its certificate", s.alias.hostname)
+		passed("alias %s answered through mvm-proxy with its certificate", s.alias.hostname)
 	}
 
 	_, created, err := p.Create(t.Context(), name, v1alpha1.Spec{
@@ -383,7 +383,7 @@ func liveLifecycle(t *testing.T, s *liveSettings, p *naruworkspace.Provider) {
 	// The one port of the run is the default service of the Machine.
 	sni := machineapi.StableName(m.ID, "", s.zone)
 	stableName()
-	passed("stable name %s answered through naru-proxy", sni)
+	passed("stable name %s answered through mvm-proxy", sni)
 
 	if s.alias == nil {
 		passed("alias: SKIPPED, %sALIAS_HOSTNAME, _CERT_FILE and _KEY_FILE are not set", livePrefix)

@@ -33,8 +33,8 @@ github.com/fsnotify/fsnotify v1.9.0 h1:2Ml+OJNzbYCTzsxtv8vKSFD9PbJjmhYF14k/jKC7S
 github.com/fsnotify/fsnotify v1.9.0/go.mod h1:8jBTzvmWwFyi3Pb8djgCCO5IBqzKJ/Jwo8TRcHyHii0=
 github.com/fxamacker/cbor/v2 v2.9.1 h1:2rWm8B193Ll4VdjsJY28jxs70IdDsHRWgQYAI80+rMQ=
 github.com/fxamacker/cbor/v2 v2.9.1/go.mod h1:vM4b+DJCtHn+zz7h3FFp/hDAI9WNWCsZj23V5ytsSxQ=
-github.com/garamsh/naru/lib/machineapi v0.0.0-20261204231715-2307b7df5640 h1:72OdSxGgN7N3c3op9HvXn3XTd9ZgZh1XLbIn3z78Q8I=
-github.com/garamsh/naru/lib/machineapi v0.0.0-20261204231715-2307b7df5640/go.mod h1:weQo9k6m2qn5apvT7JKHyWnZmTzvjJh3DJmQur7C4sM=
+github.com/garamsh/mvmd/lib/machineapi v0.0.0-20261211053433-440481049cb7 h1:TOelTlNGDKC/SoiilnyazEcNjUvsWKsH1oPhCgsYKXQ=
+github.com/garamsh/mvmd/lib/machineapi v0.0.0-20261211053433-440481049cb7/go.mod h1:d3jEI9mbQAuYUWmQKd5a68FEHB05wio5NfB3ZbGbZXk=
 github.com/gkampitakis/ciinfo v0.3.2 h1:JcuOPk8ZU7nZQjdUhctuhQofk7BGHuIy0c9Ez8BNhXs=
 github.com/gkampitakis/ciinfo v0.3.2/go.mod h1:1NIwaOcFChN4fa/B0hEBdAb6npDlFL8Bwx4dfRLRqAo=
 github.com/gkampitakis/go-diff v1.3.2 h1:Qyn0J9XJSDTgnsgHRdz9Zp24RaJeKMUHg2+PDZZdC4M=

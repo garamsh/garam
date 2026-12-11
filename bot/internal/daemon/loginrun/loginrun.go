@@ -221,7 +221,10 @@ func (h *harness) call(ctx context.Context, script string, stdin []byte, mounts 
 	if err != nil {
 		if ctx.Err() != nil {
 			// The harness reached no verdict in time, as when it cannot reach its provider.
-			return daemon.LoginFinding{Token: daemon.TokenPresent, Verdict: daemon.VerdictInconclusive}, nil
+			return daemon.LoginFinding{
+				Token: daemon.TokenPresent, Verdict: daemon.VerdictInconclusive,
+				Reason: "the harness's call ran past " + verifyTimeout.String() + " with no answer, as when it cannot reach its provider",
+			}, nil
 		}
 		return daemon.LoginFinding{}, err
 	}
@@ -229,7 +232,7 @@ func (h *harness) call(ctx context.Context, script string, stdin []byte, mounts 
 	if finding.Token != daemon.TokenPresent {
 		return finding, nil
 	}
-	finding.Verdict = verdictOf(code, rest)
+	finding.Verdict, finding.Reason = verdictOf(code, rest)
 	return finding, nil
 }
 
@@ -252,7 +255,9 @@ func parseStore(out []byte) (daemon.LoginFinding, []byte) {
 // verifies the token; only the provider's 401, or an authentication_error, refuses it; anything else,
 // such as an overloaded or unreachable provider, is no verdict (LOGIN-2). A 403 is no verdict too: no
 // live run has shown whether the provider answers a dead token or a refused model or plan with it.
-func verdictOf(code int, out []byte) daemon.LoginVerdict {
+// For no verdict it answers why, naming no more of the output than the exit status and the
+// provider's error status and type, which carry no part of the token (LOGIN-7).
+func verdictOf(code int, out []byte) (daemon.LoginVerdict, string) {
 	var result struct {
 		Type      string `json:"type"`
 		IsError   bool   `json:"is_error"`
@@ -260,17 +265,31 @@ func verdictOf(code int, out []byte) daemon.LoginVerdict {
 		ErrorType string `json:"api_error_type"`
 	}
 	line := lastJSONLine(out)
-	if line == nil || json.Unmarshal(line, &result) != nil || result.Type != "result" {
-		return daemon.VerdictInconclusive
-	}
 	switch {
+	case line == nil:
+		return daemon.VerdictInconclusive, fmt.Sprintf("the harness exited %d and printed no JSON result", code)
+	case json.Unmarshal(line, &result) != nil || result.Type != "result":
+		return daemon.VerdictInconclusive, fmt.Sprintf("the harness exited %d and its last JSON line is no result", code)
 	case code == 0 && !result.IsError:
-		return daemon.VerdictVerified
+		return daemon.VerdictVerified, ""
 	case result.Status == 401 || result.ErrorType == "authentication_error":
-		return daemon.VerdictRefused
+		return daemon.VerdictRefused, ""
+	case !result.IsError:
+		return daemon.VerdictInconclusive, fmt.Sprintf("the harness exited %d with a result that is no error", code)
 	}
-	return daemon.VerdictInconclusive
+	reason := "the provider answered an error"
+	if result.Status != 0 {
+		reason += fmt.Sprintf(", status %d", result.Status)
+	}
+	if errorType.MatchString(result.ErrorType) {
+		reason += ", type " + result.ErrorType
+	}
+	return daemon.VerdictInconclusive, reason
 }
+
+// errorType is a provider's error type that a reason may name: a short lower-case word, so no other
+// text the harness printed reaches the log.
+var errorType = regexp.MustCompile(`^[a-z_]{1,40}$`)
 
 // lastJSONLine is the last line of out that holds a JSON object, nil where none does.
 func lastJSONLine(out []byte) []byte {
@@ -492,6 +511,7 @@ func (s *signIn) Code(code string) (string, error) {
 	case finding.Verdict == daemon.VerdictRefused:
 		return "", errors.New("the provider refused the token the harness printed")
 	case finding.Verdict != daemon.VerdictVerified:
+		s.harness.log().Warn("the sign-in's token reached no verdict", "reason", finding.Reason)
 		return "", errors.New("the token could not be verified: the harness reached no verdict, as when it cannot reach its provider")
 	}
 	// From here a cancel no longer stops the session: it ends as the write does (LOGIN-8).

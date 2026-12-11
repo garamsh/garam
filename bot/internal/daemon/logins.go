@@ -81,6 +81,10 @@ type LoginFinding struct {
 	Token   LoginToken
 	Digest  string
 	Verdict LoginVerdict
+	// Reason says why a call reached no verdict, as display text: it names the cause, such as the
+	// provider's error status and type or a call that ran out of time, and carries no part of the token
+	// or of the harness's other output (LOGIN-7). It is empty for a verdict.
+	Reason string
 }
 
 // VerifyEvery is the longest a signed-in login goes without an authenticated call of the harness
@@ -397,8 +401,19 @@ func (s *service) verifyLogin(ctx context.Context, l *login) {
 		l.Message = "the harness's provider refused the store's token at " + now.Format(time.RFC3339) + ": sign in again"
 	default:
 		// No verdict: the state stays what the last verdict found, unknown where there was none
-		// since the start.
-		l.Message = "the verification at " + now.Format(time.RFC3339) + " reached no verdict" + l.sinceVerified()
+		// since the start. The log and the message say why, so a login that stays unknown can be
+		// told from one whose provider cannot be reached.
+		reason := finding.Reason
+		if err != nil {
+			reason = "the harness's call could not be run"
+			s.log.Warn("a login's verification reached no verdict", "harness", l.Harness, "reason", reason, "error", err)
+		} else {
+			if reason == "" {
+				reason = "the harness gave no reason"
+			}
+			s.log.Warn("a login's verification reached no verdict", "harness", l.Harness, "reason", reason)
+		}
+		l.Message = "the verification at " + now.Format(time.RFC3339) + " reached no verdict: " + reason + l.sinceVerified()
 	}
 	s.changed(v1alpha1.ChangeLogin, l.Harness)
 	s.refreshLoginBotsLocked(l.Harness)
@@ -426,6 +441,7 @@ func (s *service) checkLogin(ctx context.Context, l *login) {
 	l.CheckedAt = &now
 	switch {
 	case err != nil:
+		s.log.Warn("a login's store could not be checked", "harness", l.Harness, "error", err)
 		l.State, l.Message = v1alpha1.LoginUnknown, "the check of the store failed"+l.sinceVerified()
 	case finding.Token == TokenNone:
 		s.storeEmptyLocked(l, "the store holds no token")

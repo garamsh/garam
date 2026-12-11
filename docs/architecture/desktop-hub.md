@@ -110,15 +110,21 @@ The app around them is [desktop-app.md](./desktop-app.md).
   changes neither.
 - `internal/automation/` holds the owner's automations, with its SQLite
   code in `sqlite/`, and `internal/app/` binds creating, listing,
-  changing and removing them to the page, which no screen calls yet.
-  While the app runs it looks for due ones every 5 seconds and sends
-  each as the owner's chat to its bot. A schedule is every N minutes or
-  hours, daily at a time, or weekly on chosen days at a time, in the
-  computer's local time. Due times missed while the app was closed fire
-  once for each automation. A due time is recorded as fired before it is
-  sent, so a crash or restart sends none twice, and one whose send fails
-  is not sent again. A schedule newly set or turned on is due only from
-  then.
+  changing and removing them to the page. The page's automations
+  screen lists each one's bot, schedule in words, text, last firing
+  and next firing, which the hub works out as it answers and keeps
+  nowhere; it creates one for a chosen bot, changes it, turns it off
+  and on, and removes it once the owner confirms. A text longer than a
+  message to a bot takes is refused when it is set, since every firing
+  of it would fail. While the app runs it looks for due ones every 5
+  seconds and sends each as the owner's chat to its bot, and the app
+  waits for that loop to stop before it closes the database. A
+  schedule is every N minutes or hours, daily at a time, or weekly on
+  chosen days at a time, in the computer's local time. Due times
+  missed while the app was closed fire once for each automation. A due
+  time is recorded as fired before it is sent, so a crash or restart
+  sends none twice, and one whose send fails is not sent again. A
+  schedule newly set or turned on is due only from then.
 - `internal/connectors/` holds the personal connectors the owner adds
   by hand: an identifier made from the name as a bot's is, a name, a
   server URL and a keyring reference, with its SQLite code in

@@ -1,5 +1,3 @@
-import * as Y from "yjs";
-
 // What changed between two texts: the span of before that is replaced,
 // and by what. Equal texts change nothing.
 export interface TextChange {
@@ -23,26 +21,66 @@ export function changeBetween(before: string, after: string): TextChange {
   return { start, end, inserted: after.slice(start, stop) };
 }
 
-// Makes text read as next, by the change between them alone, so what
-// others typed elsewhere in it stays.
-export function writeText(text: Y.Text, next: string) {
-  const { start, end, inserted } = changeBetween(text.toString(), next);
-  if (start === end && !inserted) return;
-  text.doc?.transact(() => {
-    if (end > start) text.delete(start, end - start);
-    if (inserted) text.insert(start, inserted);
-  });
+// The changes that turn before into after, one for each run of lines
+// that differs, so edits far apart stay apart. Their spans are in
+// before, in order, and none touch.
+export function changesBetween(before: string, after: string): TextChange[] {
+  const a = linesOf(before);
+  const b = linesOf(after);
+  // Past this many cells the lines are not compared one by one.
+  if (a.length * b.length > LINE_CELLS) {
+    const whole = changeBetween(before, after);
+    return whole.start === whole.end && !whole.inserted ? [] : [whole];
+  }
+  // same[i][j] is how many lines a[i..] and b[j..] share, in order.
+  const same = Array.from({ length: a.length + 1 }, () =>
+    new Array<number>(b.length + 1).fill(0),
+  );
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      same[i][j] =
+        a[i] === b[j]
+          ? same[i + 1][j + 1] + 1
+          : Math.max(same[i + 1][j], same[i][j + 1]);
+
+  const offsets = (lines: string[]) => {
+    const at = [0];
+    for (const line of lines) at.push(at[at.length - 1] + line.length);
+    return at;
+  };
+  const from = offsets(a);
+  const into = offsets(b);
+  const changes: TextChange[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i] === b[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    const [i0, j0] = [i, j];
+    while (
+      (i < a.length || j < b.length) &&
+      !(i < a.length && j < b.length && a[i] === b[j])
+    ) {
+      if (j >= b.length || (i < a.length && same[i + 1][j] >= same[i][j + 1]))
+        i++;
+      else j++;
+    }
+    const was = before.slice(from[i0], from[i]);
+    const now = after.slice(into[j0], into[j]);
+    const inner = changeBetween(was, now);
+    changes.push({
+      start: from[i0] + inner.start,
+      end: from[i0] + inner.end,
+      inserted: inner.inserted,
+    });
+  }
+  return changes.filter((c) => c.start !== c.end || c.inserted);
 }
 
-// A selection kept through other editors' changes, as positions in the
-// Yjs text that move with it.
-export function holdSelection(text: Y.Text, start: number, end: number) {
-  const at = (i: number) => Y.createRelativePositionFromTypeIndex(text, i);
-  const [a, b] = [at(start), at(end)];
-  return () => {
-    const doc = text.doc;
-    const index = (p: Y.RelativePosition) =>
-      doc ? Y.createAbsolutePositionFromRelativePosition(p, doc)?.index : null;
-    return { start: index(a) ?? start, end: index(b) ?? end };
-  };
-}
+const LINE_CELLS = 4_000_000;
+
+// The lines of text, each with the line break that ends it.
+const linesOf = (text: string) => text.match(/[^\n]*\n|[^\n]+$/g) ?? [];

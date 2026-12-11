@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import * as Y from "yjs";
 
-import { changeBetween, holdSelection, writeText } from "./textSync";
+import { changeBetween, changesBetween } from "./textSync";
 
 describe("changeBetween", () => {
   it("finds the one span that changed", () => {
@@ -42,41 +41,32 @@ describe("changeBetween", () => {
   });
 });
 
-describe("writeText", () => {
-  it("changes only the span that differs, so another editor's change stays", () => {
-    const doc = new Y.Doc();
-    const text = doc.getText("content");
-    text.insert(0, "Plan: ship it.");
-    const other = new Y.Doc();
-    Y.applyUpdate(other, Y.encodeStateAsUpdate(doc));
-    other.getText("content").insert(0, "# ");
-
-    writeText(text, "Plan: ship it today.");
-    Y.applyUpdate(other, Y.encodeStateAsUpdate(doc));
-    Y.applyUpdate(doc, Y.encodeStateAsUpdate(other));
-
-    expect(doc.getText("content").toString()).toBe("# Plan: ship it today.");
-    expect(other.getText("content").toString()).toBe("# Plan: ship it today.");
+describe("changesBetween", () => {
+  it("keeps edits on distant lines apart", () => {
+    const before = "one\ntwo\nthree\nfour\nfive\nsix\n";
+    const after = "ONE\ntwo\nthree\nfour\nfive\nSIX\n";
+    expect(changesBetween(before, after)).toEqual([
+      { start: 0, end: 3, inserted: "ONE" },
+      { start: 24, end: 27, inserted: "SIX" },
+    ]);
   });
 
-  it("sends nothing for the same text", () => {
-    const doc = new Y.Doc();
-    const text = doc.getText("content");
-    text.insert(0, "x");
-    let updates = 0;
-    doc.on("update", () => updates++);
-    writeText(text, "x");
-    expect(updates).toBe(0);
+  it("finds an added last line that has no line break before it", () => {
+    expect(changesBetween("x", "x\ny")).toEqual([
+      { start: 1, end: 1, inserted: "\ny" },
+    ]);
   });
-});
 
-describe("holdSelection", () => {
-  it("moves a selection with what is typed before it", () => {
-    const doc = new Y.Doc();
-    const text = doc.getText("content");
-    text.insert(0, "hello world");
-    const held = holdSelection(text, 6, 11);
-    text.insert(0, ">> ");
-    expect(held()).toEqual({ start: 9, end: 14 });
+  it("finds nothing between equal texts", () => {
+    expect(changesBetween("a\nb", "a\nb")).toEqual([]);
+  });
+
+  it("applied in reverse order, the changes make the new text", () => {
+    const before = "a\nb\nc\nd\ne\n";
+    const after = "a\nB\nc\nd\nE\nf\n";
+    let text = before;
+    for (const c of changesBetween(before, after).reverse())
+      text = text.slice(0, c.start) + c.inserted + text.slice(c.end);
+    expect(text).toBe(after);
   });
 });

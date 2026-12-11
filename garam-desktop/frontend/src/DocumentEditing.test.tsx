@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { EditorView } from "@codemirror/view";
 import { afterEach, expect, test, vi } from "vitest";
 import * as Y from "yjs";
 
@@ -20,6 +21,7 @@ import {
   type HubDocument,
   Kind,
   ReviewState,
+  type NewSuggestion,
   type Suggestion,
   VersionKind,
 } from "./hub";
@@ -71,6 +73,22 @@ const open = async (core: HubCore, link?: DocumentLink) => {
 
 const view = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
+
+// The editor of the document being edited live, found from its text.
+const editorOf = async () => {
+  const content = await screen.findByLabelText("Content");
+  const found = EditorView.findFromDOM(
+    content.closest(".cm-editor") as HTMLElement,
+  );
+  if (!found) throw new Error("no editor");
+  return found;
+};
+
+const typed = (at: EditorView, from: number, insert: string, to = from) =>
+  at.dispatch({
+    changes: { from, to, insert },
+    userEvent: "input.type",
+  });
 
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 
@@ -128,6 +146,7 @@ test("shows the access in a few words and who is editing, people and bots alike"
   await screen.findByText("Access: Suggest only");
   const editing = await screen.findByLabelText("Editing now");
   expect(editing.textContent).toBe("Editing: Ada, Bo");
+  expect(editing.querySelectorAll('[data-slot="bot-avatar"]')).toHaveLength(2);
 });
 
 test("edits live: what is typed is pushed and what a bot types shows as it is typed", async () => {
@@ -135,18 +154,45 @@ test("edits live: what is typed is pushed and what a bot types shows as it is ty
   await open(hubOf(), hub.link);
   view("Edit");
 
-  const area = (await screen.findByLabelText("Content")) as HTMLTextAreaElement;
-  await waitFor(() => expect(area.value).toBe("Ship it now."));
-  fireEvent.change(area, { target: { value: "Ship it now. Today." } });
+  const editor = await editorOf();
+  await waitFor(() => expect(editor.state.doc.toString()).toBe("Ship it now."));
+  typed(editor, 12, " Today.");
   await waitFor(() =>
     expect(hub.held.getText("content").toString()).toBe("Ship it now. Today."),
   );
 
   hub.bot((t) => t.insert(0, "# "));
-  await waitFor(() => expect(area.value).toBe("# Ship it now. Today."));
+  await waitFor(() =>
+    expect(editor.state.doc.toString()).toBe("# Ship it now. Today."),
+  );
 
   view("Read");
   await waitFor(() => expect(hub.link.leave).toHaveBeenCalledWith("s1"));
+});
+
+test("typing goes on where it was while another editor types elsewhere", async () => {
+  const hub = liveHub("Ship it now.");
+  await open(hubOf(), hub.link);
+  view("Edit");
+
+  const editor = await editorOf();
+  await waitFor(() => expect(editor.state.doc.toString()).toBe("Ship it now."));
+  editor.dispatch({ selection: { anchor: 8, head: 11 } });
+  typed(editor, 11, "!");
+  hub.bot((t) => t.insert(0, "# "));
+  hub.bot((t) => t.insert(t.length, " Done."));
+  typed(editor, 14, "?");
+
+  await waitFor(() =>
+    expect(editor.state.doc.toString()).toBe("# Ship it now!?. Done."),
+  );
+  expect(editor.state.selection.main.from).toBe(10);
+  expect(editor.state.selection.main.to).toBe(13);
+  await waitFor(() =>
+    expect(hub.held.getText("content").toString()).toBe(
+      "# Ship it now!?. Done.",
+    ),
+  );
 });
 
 test("a session the hub ended is told, and joined again", async () => {
@@ -158,9 +204,9 @@ test("a session the hub ended is told, and joined again", async () => {
   await open(hubOf(), { ...hub.link, push });
   view("Edit");
 
-  const area = (await screen.findByLabelText("Content")) as HTMLTextAreaElement;
-  await waitFor(() => expect(area.value).toBe("x"));
-  fireEvent.change(area, { target: { value: "xy" } });
+  const editor = await editorOf();
+  await waitFor(() => expect(editor.state.doc.toString()).toBe("x"));
+  typed(editor, 1, "y");
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Lost the document: the session ended",
   );
@@ -214,6 +260,97 @@ const suggestion = (over: Partial<Suggestion>): Suggestion => ({
   place: { start: 8, end: 11 },
   createdAt: "2026-12-12T10:00:00Z",
   ...over,
+});
+
+test("suggestions stand inside the document, to accept or refuse there", async () => {
+  const hub = liveHub("Ship it now.");
+  const decide = vi.fn(async () => suggestion({}));
+  await open(
+    hubOf({
+      documentSuggestions: async () => [
+        suggestion({}),
+        suggestion({ id: "s2", old: "Ship", new: "Send", place: null }),
+        suggestion({ id: "s3", old: "zzz", place: { start: 0, end: 4 } }),
+        suggestion({ id: "s4", state: ReviewState.StateRefused }),
+      ],
+      decideDocumentSuggestion: decide,
+    }),
+    hub.link,
+  );
+  view("Edit");
+
+  const editor = await editorOf();
+  const accept = await screen.findByRole("button", {
+    name: "Accept the suggestion from Ada",
+  });
+  expect(screen.getAllByRole("button", { name: /^Accept/ })).toHaveLength(1);
+  expect(editor.dom.querySelector("ins")?.textContent).toBe("later");
+  expect(editor.dom.querySelector(".line-through")?.textContent).toBe("now");
+
+  typed(editor, 0, "So ");
+  expect(editor.dom.querySelector(".line-through")?.textContent).toBe("now");
+  fireEvent.click(accept);
+  await waitFor(() => expect(decide).toHaveBeenCalledWith("s1", true));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Refuse the suggestion from Ada" }),
+  );
+  await waitFor(() => expect(decide).toHaveBeenCalledWith("s1", false));
+});
+
+test("a suggestion that cannot be decided says so", async () => {
+  const hub = liveHub("Ship it now.");
+  await open(
+    hubOf({
+      documentSuggestions: async () => [suggestion({})],
+      decideDocumentSuggestion: async () => {
+        throw new Error("gone");
+      },
+    }),
+    hub.link,
+  );
+  view("Edit");
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Accept the suggestion from Ada",
+    }),
+  );
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t accept the suggestion: gone",
+  );
+});
+
+test("the access follows the folder's permissions while the document is open", async () => {
+  const levels = [DocumentLevel.LevelEdit, DocumentLevel.LevelSuggest];
+  const documentAccess = vi.fn(
+    async () => levels[Math.min(documentAccess.mock.calls.length - 1, 1)],
+  );
+  await open(hubOf({ documentAccess }));
+  await screen.findByText("Access: Edit directly");
+  await screen.findByText("Access: Suggest only", {}, { timeout: 5000 });
+}, 10000);
+
+test("a suggestion made over several places is sent as one for each", async () => {
+  const suggestDocumentChange = vi.fn(
+    async (_: NewSuggestion) => ({}) as Suggestion,
+  );
+  const long = { ...doc, content: "one\ntwo\nthree\nfour\nfive\nsix\n" };
+  await open(
+    hubOf({
+      document: async () => long,
+      documentAccess: async () => DocumentLevel.LevelSuggest,
+      suggestDocumentChange,
+    }),
+  );
+  view("Edit");
+  fireEvent.change(await screen.findByLabelText("Content"), {
+    target: { value: "ONE\ntwo\nthree\nfour\nfive\nSIX\n" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Suggest" }));
+  await waitFor(() => expect(suggestDocumentChange).toHaveBeenCalledTimes(2));
+  expect(suggestDocumentChange.mock.calls.map(([s]) => [s.new, s.at])).toEqual([
+    ["ONE", { start: 0, end: 3 }],
+    ["SIX", { start: 24, end: 27 }],
+  ]);
 });
 
 test("accepts or refuses each suggestion, and cannot accept one that no longer merges", async () => {
@@ -301,10 +438,43 @@ test("writes a draft copy, reads its difference and applies it", async () => {
   const diff = await screen.findByLabelText("Difference");
   expect(diff.querySelector("del")?.textContent).toBe("now");
   expect(diff.querySelector("ins")?.textContent).toBe("in March");
+  expect(diff.querySelector("ins")?.className).toContain("underline");
   fireEvent.click(screen.getByRole("button", { name: "Apply" }));
   await waitFor(() =>
     expect(decideDocumentCopy).toHaveBeenCalledWith("c1", true),
   );
+});
+
+test("a copy's difference folds the unchanged lines away until asked", async () => {
+  const lines = Array.from({ length: 12 }, (_, i) => `line ${i}\n`).join("");
+  await open(
+    hubOf({
+      documentCopies: async () => [copy()],
+      documentCopy: async () => ({
+        ...copy(),
+        merges: true,
+        diff: [
+          { op: "equal", text: lines },
+          { op: "delete", text: "old\n" },
+          { op: "insert", text: "new\n" },
+          { op: "equal", text: lines },
+        ],
+      }),
+    }),
+  );
+  view("Copies");
+  fireEvent.click(await screen.findByRole("button", { name: /Ada/ }));
+
+  const diff = await screen.findByLabelText("Difference");
+  expect(diff.textContent).not.toContain("line 5");
+  expect(diff.textContent).toContain("line 11");
+  expect(
+    screen.getAllByRole("button", { name: "10 unchanged lines" }),
+  ).toHaveLength(2);
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "10 unchanged lines" })[0],
+  );
+  expect(diff.textContent).toContain("line 5");
 });
 
 test("a copy that no longer merges is left, not applied", async () => {
@@ -370,6 +540,7 @@ test("the history tells who made each version and undoes any but the first", asy
   const list = await screen.findByRole("list", { name: "History" });
   const rows = within(list).getAllByRole("listitem");
   expect(rows[1].textContent).toContain("Suggestion accepted from Ada");
+  expect(rows[1].querySelector('[data-slot="bot-avatar"]')).toBeTruthy();
   expect(rows[2].textContent).toContain("Ada");
   expect(rows[2].textContent).toContain("bot");
   expect(rows[3].textContent).toContain("person");

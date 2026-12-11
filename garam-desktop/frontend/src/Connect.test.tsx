@@ -79,6 +79,7 @@ const coreOf = (over: Partial<Core> = {}, bots: Bot[] = []): Core => ({
   startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
   onOpenBot: () => () => {},
+  onOpenChat: () => () => {},
   onOpenItem: () => () => {},
   copy: async () => {},
   stop: async () => ({ afterCurrentUnsupported: false }),

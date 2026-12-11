@@ -1,6 +1,6 @@
 import { Button } from "@garam/design/ui/button";
 import { ChevronRightIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { BotConversations } from "./BotConversations";
 import { BotInbox } from "./BotInbox";
@@ -9,23 +9,51 @@ import type { HubCore, Participant } from "./hub";
 import { message } from "./message";
 import { nameOf } from "./names";
 import { NewBotForm } from "./NewBotForm";
+import type { OpenedChat } from "./place";
 
 // The hub's participants, the conversation with the one opened and the
-// form of a new bot.
-export function Chat({ core }: { core: HubCore }) {
+// form of a new bot. opened is a chat to open at its message, as a
+// clicked notification asks, a new object each click.
+export function Chat({ core, opened }: { core: HubCore; opened?: OpenedChat }) {
   // Absent until the core answers.
   const [all, setAll] = useState<Participant[]>();
   const [failure, setFailure] = useState<string>();
   const [open, setOpen] = useState<Participant>();
+  // The message of the open chat a click asked to show.
+  const [shown, setShown] = useState<OpenedChat>();
+  // The participant a click named whom the hub does not hold.
+  const [missing, setMissing] = useState<string>();
   const [creating, setCreating] = useState(false);
   const [mailing, setMailing] = useState(false);
   const [reading, setReading] = useState(false);
+  // The opened last acted on, so a later read of the participants
+  // does not open it again.
+  const acted = useRef<OpenedChat>(undefined);
 
   const read = useCallback(() => {
     setFailure(undefined);
     core.participants().then(setAll, (error) => setFailure(message(error)));
   }, [core]);
   useEffect(read, [read]);
+  useEffect(() => {
+    if (!opened || !all || acted.current === opened) return;
+    acted.current = opened;
+    const other = all.find(
+      (one) => one.kind === "bot" && one.id === opened.participant,
+    );
+    setCreating(false);
+    setMailing(false);
+    setReading(false);
+    setOpen(other);
+    setShown(other && opened);
+    setMissing(other ? undefined : opened.participant);
+  }, [opened, all]);
+  // Opens one as the owner chooses, with no message a click named.
+  const choose = (one?: Participant) => {
+    setShown(undefined);
+    setMissing(undefined);
+    setOpen(one);
+  };
 
   if (creating) {
     return (
@@ -33,7 +61,7 @@ export function Chat({ core }: { core: HubCore }) {
         core={core}
         created={(bot) => {
           setCreating(false);
-          setOpen(bot);
+          choose(bot);
           read();
         }}
         cancel={() => setCreating(false)}
@@ -71,7 +99,8 @@ export function Chat({ core }: { core: HubCore }) {
         key={open.id}
         core={core}
         other={open}
-        back={() => setOpen(undefined)}
+        shown={shown}
+        back={() => choose(undefined)}
         mail={() => setMailing(true)}
         bots={() => setReading(true)}
       />
@@ -83,6 +112,11 @@ export function Chat({ core }: { core: HubCore }) {
         <h1 className="text-2xl font-bold tracking-tight">Chat</h1>
         <Button onClick={() => setCreating(true)}>New bot</Button>
       </div>
+      {missing && (
+        <p role="alert" className="text-xs text-danger">
+          Couldn’t open the chat with {missing}: no such bot is here.
+        </p>
+      )}
       {failure && (
         <div className="flex flex-col items-start gap-2">
           <p role="alert" className="text-xs text-danger">
@@ -103,7 +137,7 @@ export function Chat({ core }: { core: HubCore }) {
               {one.kind === "bot" ? (
                 <button
                   type="button"
-                  onClick={() => setOpen(one)}
+                  onClick={() => choose(one)}
                   className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50"
                 >
                   <Name one={one} />

@@ -16,7 +16,7 @@ import { Documents } from "./Documents";
 import { Groups } from "./Groups";
 import { Inbox } from "./Inbox";
 import { message } from "./message";
-import type { Bot, Core, Listing } from "./place";
+import type { Bot, Core, Listing, OpenedChat } from "./place";
 import { NotAdmitted, ServiceDown, Unsupported } from "./PlaceState";
 import { Products, WaitingCount } from "./Products";
 import { Shell } from "./Shell";
@@ -58,6 +58,8 @@ export function App({ core }: { core: Core }) {
   const [open, setOpen] = useState<string>();
   // The item a clicked notification opened, a new object each click.
   const [openedItem, setOpenedItem] = useState<{ item: string }>();
+  // The chat a clicked notification opened, a new object each click.
+  const [openedChat, setOpenedChat] = useState<OpenedChat>();
   const [undo, setUndo] = useState<Undoable>();
   const [undoFailure, setUndoFailure] = useState<string>();
   const [state, setState] = useState<State>({ busy: true });
@@ -187,6 +189,16 @@ export function App({ core }: { core: Core }) {
       }),
     [onOpenBot],
   );
+  const { onOpenChat } = core;
+  useEffect(
+    () =>
+      onOpenChat((chat) => {
+        setSigningIn(false);
+        setView("chat");
+        setOpenedChat({ ...chat });
+      }),
+    [onOpenChat],
+  );
   const { onOpenItem } = core;
   useEffect(
     () =>
@@ -224,6 +236,7 @@ export function App({ core }: { core: Core }) {
           onClick={() => {
             setSigningIn(false);
             setOpenedItem(undefined);
+            setOpenedChat(undefined);
             setView(to);
           }}
         >
@@ -262,7 +275,7 @@ export function App({ core }: { core: Core }) {
           }
         />
       ) : view === "chat" ? (
-        <Chat core={core} />
+        <Chat core={core} opened={openedChat} />
       ) : view === "products" ? (
         <Products core={core} opened={openedItem} />
       ) : view === "inbox" ? (

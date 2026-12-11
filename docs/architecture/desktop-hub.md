@@ -101,8 +101,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   reply among them, by the system's notification service the app
   already tells a Bot's fault by: as "the bot replied" where the chat
   answers a message and "the bot wrote to you" where it answers none,
-  and a click raises the window and has the page open the bot
-  (`open-bot`). Mail tells nobody. The hub records the chat as told
+  and a click raises the window and has the page open the chat between
+  the bot and the person, scrolled to that message and marking it
+  (`open-chat`, carrying the bot and the message). A bot the hub no
+  longer holds leaves the chat's list open with a line saying so, and
+  a message the conversation does not show leaves it at its end, as
+  opened by hand. Mail tells nobody. The hub records the chat as told
   before it sends, so a restart tells none twice, and one whose send
   fails is not sent again. A reply nobody
   was told of, as one made at start from a result produced while the app

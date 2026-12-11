@@ -371,8 +371,9 @@ account's places and bots are is the platform's.
   distributions are unmeasured, and the packages the default build
   needs decide which releases the `.deb`, the `.rpm` and the Arch
   package can name.
-- **That a notification appears on a desktop and its click opens the
-  Bot.** The tests stop at the core's sender.
+- **That a notification appears on a desktop and its click opens what
+  it tells of:** the Bot, the chat at its message or the item. The
+  tests stop at the core's sender and at the event the page takes.
 - **That `pkexec` starts the unit or admits the account from the app on
   an installed PC.** The tests put a fake in the command runner's
   place.

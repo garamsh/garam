@@ -39,9 +39,35 @@ export type LoginAnswer = app.LoginAnswer;
 // The event the core sends when a notification is clicked, which
 // cmd/garam-desktop spells too.
 const OPEN_BOT = "open-bot";
+// The event the core sends when a chat's notification is clicked, with
+// an OpenedChat.
+const OPEN_CHAT = "open-chat";
 // The event the core sends when a hand-off's notification is clicked,
 // with the item's id.
 const OPEN_ITEM = "open-item";
+
+// The chat a clicked notification names: the participant whose chat
+// with the owner it is, and the message in it told of.
+export interface OpenedChat {
+  participant: string;
+  message: string;
+}
+
+// The OpenedChat an open-chat event carries, or undefined where it
+// carries anything else.
+export function openedChat(data: unknown): OpenedChat | undefined {
+  if (
+    typeof data !== "object" ||
+    data === null ||
+    !("participant" in data) ||
+    !("message" in data)
+  )
+    return undefined;
+  const { participant, message } = data;
+  if (typeof participant !== "string" || typeof message !== "string")
+    return undefined;
+  return { participant, message };
+}
 
 // What the page asks of the core. The page holds no socket and no
 // token: the core reaches the daemon.
@@ -55,6 +81,13 @@ export const core = {
   // what ends that.
   onOpenBot: (open: (name: string) => void) =>
     Events.On(OPEN_BOT, (event) => open(event.data as string)),
+  // Calls open with the chat a clicked notification names, and answers
+  // what ends that.
+  onOpenChat: (open: (chat: OpenedChat) => void) =>
+    Events.On(OPEN_CHAT, (event) => {
+      const chat = openedChat(event.data);
+      if (chat) open(chat);
+    }),
   // Calls open with the item a clicked notification names, and answers
   // what ends that.
   onOpenItem: (open: (item: string) => void) =>

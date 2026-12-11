@@ -423,7 +423,7 @@ func TestFirstRelease_TheOwnerWorksWithBotsFromChatToAFinishedProduct(t *testing
 		}
 		assert.ElementsMatch(t, []string{"Hello, mira.", "Hello, Ada."}, bodies)
 		assert.Equal(t, []app.Notification{
-			{ID: reply.ID, Bot: "mira", Title: "mira replied", Body: "Open garam to read it."},
+			{ID: reply.ID, Chat: "mira", Title: "mira replied", Body: "Open garam to read it."},
 		}, s.notify(t))
 		assert.Empty(t, s.notify(t), "a reply is told of once")
 	})
@@ -438,7 +438,7 @@ func TestFirstRelease_TheOwnerWorksWithBotsFromChatToAFinishedProduct(t *testing
 		assert.Equal(t, message.StateSent, state, "a chat to the owner goes")
 
 		assert.Equal(t, []app.Notification{
-			{ID: id, Bot: "mira", Title: "mira wrote to you", Body: "Open garam to read it."},
+			{ID: id, Chat: "mira", Title: "mira wrote to you", Body: "Open garam to read it."},
 		}, s.notify(t))
 		assert.Empty(t, s.notify(t), "a chat is told of once")
 		s.end(t, "mira", task.id, "")

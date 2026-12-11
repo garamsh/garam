@@ -41,7 +41,7 @@ func main() {
 	}
 	var window *application.WebviewWindow
 	var wails *application.App
-	botNotes := &botNotifications{list: local.Bots, messages: hub.Messages, titles: app.ItemTitles(hub.Products), open: func(event, data string) {
+	botNotes := &botNotifications{list: local.Bots, messages: hub.Messages, titles: app.ItemTitles(hub.Products), open: func(event string, data any) {
 		window.Show()
 		window.UnMinimise()
 		window.Focus()

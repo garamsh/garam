@@ -42,7 +42,7 @@ func (n *ReplyNotifier) Run(ctx context.Context, failed func(error)) {
 			title = reply.Sender + " replied"
 		}
 		return n.send(Notification{
-			ID: reply.ID, Bot: reply.Sender, Title: title, Body: "Open garam to read it.",
+			ID: reply.ID, Chat: reply.Sender, Title: title, Body: "Open garam to read it.",
 		})
 	}
 	for ctx.Err() == nil {

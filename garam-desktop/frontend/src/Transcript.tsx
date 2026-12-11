@@ -1,29 +1,39 @@
+import type { Ref } from "react";
+
 import type { Entry } from "./hub";
 import type { Names } from "./names";
 
 // The messages of a chat in order: left's on the left, the other one's
-// on the right.
+// on the right. The message marked, where there is one, stands out and
+// takes markedRef.
 export function Transcript({
   entries,
   left,
   names,
+  marked,
+  markedRef,
 }: {
   entries: Entry[];
   left: string;
   names: Names;
+  marked?: string;
+  markedRef?: Ref<HTMLLIElement>;
 }) {
   return (
     <ol aria-label="Conversation" className="flex flex-col gap-3">
       {entries.map((entry) => {
         const theirs = entry.sender === left;
+        const isMarked = entry.id === marked;
         return (
           <li
             key={entry.id}
+            ref={isMarked ? markedRef : undefined}
+            aria-current={isMarked || undefined}
             className={`flex flex-col gap-1 ${theirs ? "items-start" : "items-end"}`}
           >
             <span className="sr-only">{names(entry.sender)} said</span>
             <p
-              className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm break-words whitespace-pre-wrap ${theirs ? "border bg-card" : "bg-muted"}`}
+              className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm break-words whitespace-pre-wrap ${theirs ? "border bg-card" : "bg-muted"} ${isMarked ? "ring-2 ring-ring" : ""}`}
             >
               {entry.body}
             </p>

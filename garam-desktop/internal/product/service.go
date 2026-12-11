@@ -5,10 +5,10 @@ import (
 	"time"
 )
 
-// Service is what the hub does with products. An actor is a participant,
-// the owner or a bot, never a group; a task is the bot's task in hand as
-// the daemon names it, empty for the owner. Everyone reads everything;
-// who changes what is acts.go's rule.
+// Service is what the hub does with products. An actor is a
+// participant, the owner or a bot, never a group; a task is the bot's
+// task in hand as the daemon names it, empty for the owner. Everyone
+// reads everything; who changes what is acts.go's rule.
 type Service interface {
 	// Products answers every product, ordered by name.
 	Products(ctx context.Context) ([]Product, error)

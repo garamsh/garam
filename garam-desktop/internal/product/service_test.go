@@ -38,8 +38,8 @@ func (w *waker) Wake(_ context.Context, wake product.Wake) (product.Woken, error
 }
 
 // hub is products over a hub.db that outlives a run of the app, with
-// the owner, the bots mira, noor and kai, and the group crew, which mira
-// leads and noor is in.
+// the owner, the bots mira, noor and kai, and the group crew, which
+// mira leads and noor is in.
 type hub struct {
 	t     *testing.T
 	path  string
@@ -88,7 +88,8 @@ func (h *hub) product(manager string) product.Product {
 	return p
 }
 
-// process adds a process of p owned by owner, before next, as the owner.
+// process adds a process of p owned by owner, before next, as the
+// owner.
 func (h *hub) process(p product.Product, name, owner string, next ...string) product.Process {
 	h.t.Helper()
 	process, err := h.AddProcess(h.t.Context(), participant.OwnerID, p.ID,

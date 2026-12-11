@@ -194,6 +194,11 @@ func TestHandOn_SplitsSubItemsInTurn(t *testing.T) {
 	act(func() (product.Item, error) { return h.HandOn(ctx, participant.OwnerID, "", i.ID, []string{end.ID}) })
 	done := act(func() (product.Item, error) { return h.Finish(ctx, "kai", "", i.ID) })
 	assert.Equal(t, product.StateDone, done.State)
+
+	require.NoError(t, h.RemoveProduct(ctx, participant.OwnerID, p.ID), "sub-items and their moves go too")
+	left, err := h.Items(ctx, product.Filter{})
+	require.NoError(t, err)
+	assert.Empty(t, left)
 }
 
 func TestItem_DoneRefusesChangeAndHandOn(t *testing.T) {

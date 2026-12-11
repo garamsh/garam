@@ -2,8 +2,8 @@ package product
 
 import "context"
 
-// Repository keeps products, their processes, their items and the items'
-// moves. Every list it answers is non-nil.
+// Repository keeps products, their processes, their items and the
+// items' moves. Every list it answers is non-nil.
 type Repository interface {
 	// AddProduct keeps p.
 	AddProduct(ctx context.Context, p Product) error

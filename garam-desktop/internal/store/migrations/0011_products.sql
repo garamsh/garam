@@ -45,8 +45,8 @@ CREATE INDEX items_parent ON items (parent);
 -- How an item flowed: from a process, empty for its creation, to the
 -- processes named as a JSON array, by whom and when, with the wake the
 -- move asks of the next owner (process owners as they were, the
--- actor's task, the text) and its outcome, NULL until the waker answers.
--- A move's processes may since have been removed.
+-- actor's task, the text) and its outcome, NULL until the waker
+-- answers. A move's processes may since have been removed.
 CREATE TABLE moves (
 	seq          INTEGER PRIMARY KEY,
 	id           TEXT NOT NULL UNIQUE,
@@ -59,7 +59,8 @@ CREATE TABLE moves (
 	from_owner   TEXT NOT NULL,
 	to_owner     TEXT NOT NULL,
 	wake_text    TEXT NOT NULL,
-	woken        TEXT CHECK (woken IN ('woken', 'notified', 'held', 'denied', 'not-woken'))
+	woken        TEXT
+		CHECK (woken IN ('woken', 'notified', 'held', 'denied', 'not-woken'))
 );
 CREATE INDEX moves_item ON moves (item);
 CREATE INDEX moves_unwoken ON moves (seq) WHERE woken IS NULL;

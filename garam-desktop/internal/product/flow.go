@@ -56,8 +56,8 @@ func (s *service) HandOn(ctx context.Context, actor, task, id string, next []str
 	return moved, err
 }
 
-// handOn answers the change that moves item from its process to the one
-// next, or splits it into a sub-item in each of several next, the parent
+// handOn answers the change that moves item from its process to the
+// one next, or splits it into a sub-item in each of several, the parent
 // waiting. The parent's move of a split wakes nobody: its sub-items'
 // moves wake their owners.
 func handOn(

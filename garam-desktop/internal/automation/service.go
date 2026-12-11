@@ -19,6 +19,8 @@ type Participants interface {
 // Sender sends a firing. message.Service is it.
 type Sender interface {
 	Send(ctx context.Context, d message.Draft) (message.Message, error)
+	// Fits says whether Send takes body as a message's text.
+	Fits(body string) bool
 }
 
 // Service is what the hub does with automations.
@@ -27,6 +29,7 @@ type Service interface {
 	// one after now.
 	Create(ctx context.Context, d Draft) (Automation, error)
 	// List answers every automation, in the order they were created.
+	// Create, List and Change answer each with when it fires next.
 	List(ctx context.Context) ([]Automation, error)
 	// Change makes the automation id what d says. Setting another
 	// schedule, or turning it on, forgets the due times before now.
@@ -60,11 +63,21 @@ func (s *service) Create(ctx context.Context, d Draft) (Automation, error) {
 	a := Automation{
 		ID: rand.Text(), Bot: d.Bot, Schedule: d.Schedule, Text: d.Text, On: d.On, Since: s.now(),
 	}
-	return a, s.repository.Add(ctx, a)
+	if err := s.repository.Add(ctx, a); err != nil {
+		return Automation{}, err
+	}
+	return s.shown(a), nil
 }
 
 func (s *service) List(ctx context.Context) ([]Automation, error) {
-	return s.repository.List(ctx)
+	all, err := s.repository.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range all {
+		all[i] = s.shown(all[i])
+	}
+	return all, nil
 }
 
 func (s *service) Change(ctx context.Context, id string, d Draft) (Automation, error) {
@@ -72,13 +85,27 @@ func (s *service) Change(ctx context.Context, id string, d Draft) (Automation, e
 	if err != nil {
 		return Automation{}, err
 	}
-	return s.repository.Update(ctx, id, func(a *Automation) bool {
+	a, err := s.repository.Update(ctx, id, func(a *Automation) bool {
 		if !a.Schedule.equal(d.Schedule) || d.On && !a.On {
 			a.Since = s.now()
 		}
 		a.Bot, a.Schedule, a.Text, a.On = d.Bot, d.Schedule, d.Text, d.On
 		return true
 	})
+	if err != nil {
+		return Automation{}, err
+	}
+	return s.shown(a), nil
+}
+
+// shown answers a with when it fires next as of now.
+func (s *service) shown(a Automation) Automation {
+	a.NextAt = nil
+	if a.On {
+		next := a.Schedule.upcoming(a.Since, s.now())
+		a.NextAt = &next
+	}
+	return a
 }
 
 func (s *service) Remove(ctx context.Context, id string) error {
@@ -94,6 +121,9 @@ func (s *service) valid(ctx context.Context, d Draft) (Draft, error) {
 	d.Schedule = schedule
 	if d.Text == "" {
 		return Draft{}, ErrText
+	}
+	if !s.sender.Fits(d.Text) {
+		return Draft{}, ErrLong
 	}
 	p, err := s.participants.Resolve(ctx, d.Bot)
 	if err != nil {

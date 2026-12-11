@@ -11,6 +11,13 @@ Documentation lives in [`docs/`](./docs/).
 - [docs/plans/roadmap.md](./docs/plans/roadmap.md) — where it is going
 - [docs/convention/](./docs/convention/) — how we write code here
 
+## Download
+
+Released garam packages (`.deb`, `.rpm`, Arch), the desktop app
+included, are downloaded from [garam.sh/download](https://garam.sh/download),
+with the signing key's fingerprint and how to check a download. Releases
+are not published on GitHub Releases (ADR-0230).
+
 ## Contents
 - Repository layout
 - Module path

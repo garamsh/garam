@@ -260,6 +260,55 @@ jobs:
           CHART_VERSION: ${{ needs.images.outputs.version }}
         run: make -C deploy/charts chart-publish
 
+  # ADR-0230: the release's packages are published on garam.sh's
+  # release storage, not as GitHub release assets. The bucket and the
+  # role that writes it are repository variables, so no address or ARN
+  # is written here; the job fails at its first step while either is
+  # unset, and re-running it once they are set publishes the packages.
+  # The packages go up before `index.json` does, so the index never
+  # names a file the storage lacks. `mvmd` builds and uploads its own
+  # packages under the same prefix from its own repository.
+  packages:
+    needs: images
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RELEASES_BUCKET: ${{ vars.RELEASES_BUCKET }}
+      RELEASES_ROLE_ARN: ${{ vars.RELEASES_ROLE_ARN }}
+      VERSION: ${{ needs.images.outputs.version }}
+      PRERELEASE: ${{ needs.images.outputs.prerelease }}
+    steps:
+      - run: |
+          test -n "$RELEASES_BUCKET" && test -n "$RELEASES_ROLE_ARN" \
+            || { echo 'packages: the RELEASES_BUCKET and RELEASES_ROLE_ARN repository variables are unset: nothing published (ADR-0230)' >&2; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: tooling/record-runner-image.sh
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: platform/go.mod
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          package-json-file: package.json
+          install: false
+          node-version-file: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: platform-web/.nvmrc
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: make package VERSION="$VERSION"
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.RELEASES_ROLE_ARN }}
+          aws-region: ap-northeast-2
+      - run: |
+          aws s3 cp packaging/out/dist/ "s3://$RELEASES_BUCKET/$VERSION/" --recursive
+          aws s3 cp "s3://$RELEASES_BUCKET/index.json" current-index.json || : >current-index.json
+          node tooling/release-index.mjs "$VERSION" "$PRERELEASE" packaging/out/dist current-index.json >index.json
+          aws s3 cp index.json "s3://$RELEASES_BUCKET/index.json" --content-type application/json --cache-control 'max-age=60'
+
   release:
     needs: images
     runs-on: ubuntu-24.04

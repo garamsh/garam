@@ -3,14 +3,19 @@ package connectors
 import (
 	"context"
 	"encoding/json"
+	"errors"
 )
 
 func (s *service) Tools(ctx context.Context, id string) ([]Tool, error) {
-	c, token, err := s.server(ctx, id)
+	var tools []Tool
+	err := s.withToken(ctx, id, func(c Connector, token Token) (err error) {
+		tools, err = s.client.Tools(ctx, c.ServerURL, token)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
-	return s.client.Tools(ctx, c.ServerURL, token)
+	return tools, nil
 }
 
 func (s *service) Call(ctx context.Context, id string, call Call) (Answer, error) {
@@ -20,11 +25,30 @@ func (s *service) Call(ctx context.Context, id string, call Call) (Answer, error
 			return Answer{}, ErrArguments
 		}
 	}
+	var answer Answer
+	err := s.withToken(ctx, id, func(c Connector, token Token) (err error) {
+		answer, err = s.client.Call(ctx, c.ServerURL, token, call)
+		return err
+	})
+	return answer, err
+}
+
+// withToken makes call with the connector id and its token, read from
+// the keyring now. Where its server refuses the token of a provider's
+// connector, the token is refreshed and call made once again.
+func (s *service) withToken(ctx context.Context, id string, call func(Connector, Token) error) error {
 	c, token, err := s.server(ctx, id)
 	if err != nil {
-		return Answer{}, err
+		return err
 	}
-	return s.client.Call(ctx, c.ServerURL, token, call)
+	err = call(c, token)
+	if c.Provider == "" || !errors.Is(err, ErrSignInAgain) {
+		return err
+	}
+	if token, err = s.refresh(ctx, c, token); err != nil {
+		return err
+	}
+	return call(c, token)
 }
 
 // server answers the connector id and its token, read from the keyring
@@ -42,4 +66,36 @@ func (s *service) server(ctx context.Context, id string) (Connector, Token, erro
 		return Connector{}, "", err
 	}
 	return c, token, nil
+}
+
+// refresh answers a token for c in place of refused, which its server
+// refused: one another call refreshed meanwhile, or else one its
+// provider issues for its refresh token. A connector with no refresh
+// token, or one its provider no longer accepts, needs signing in again.
+func (s *service) refresh(ctx context.Context, c Connector, refused Token) (Token, error) {
+	s.refreshing.Lock()
+	defer s.refreshing.Unlock()
+	now, err := s.keyring.Get(ctx, c.KeyringRef)
+	if err != nil {
+		return "", err
+	}
+	if now != refused {
+		return now, nil
+	}
+	p, ok := s.provider(c.Provider)
+	if !ok {
+		return "", ErrSignInAgain
+	}
+	refresh, err := s.keyring.Get(ctx, refreshRef(c))
+	if err != nil {
+		return "", err
+	}
+	tokens, err := s.authorizer.Refresh(ctx, p, refresh)
+	if err != nil {
+		return "", err
+	}
+	if err := s.keep(ctx, c, tokens); err != nil {
+		return "", err
+	}
+	return tokens.Access, nil
 }

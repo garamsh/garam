@@ -131,8 +131,28 @@ export interface Connector {
   id: string;
   name: string;
   serverUrl: string;
+  // The service signed in to for it, such as "github", or empty for one
+  // added by hand.
+  provider: string;
   // The bots given it.
   bots: string[];
+}
+
+// A sign-in the owner finishes at the service: the code to enter there,
+// and the page to enter it at.
+export interface SignIn {
+  id: string;
+  provider: string;
+  userCode: string;
+  verificationUri: string;
+  expiresAt: string;
+}
+
+// How far a sign-in has come. Detail says why one failed.
+export interface SignInProgress {
+  state: "waiting" | "done" | "refused" | "expired" | "cancelled" | "failed";
+  connector?: Connector;
+  detail: string;
 }
 
 // What the owner gives to add a connector by hand. The token is optional,
@@ -161,6 +181,7 @@ export type ConnectorAnswer = {
     | "noAnswer";
   connector?: Connector;
   tools?: Tool[];
+  signIn?: SignIn;
   detail: string;
 };
 
@@ -280,6 +301,17 @@ export const hubCore = {
   },
   takeBackConnector: async (id: string, bot: string) => {
     await Call.ByName(`${CONNECTORS}.TakeBack`, id, bot);
+  },
+  // Starts signing in to a service, such as "github", for its connector.
+  startConnectorSignIn: async (provider: string) =>
+    (await Call.ByName(
+      `${CONNECTORS}.StartSignIn`,
+      provider,
+    )) as ConnectorAnswer,
+  connectorSignInProgress: async (id: string) =>
+    (await Call.ByName(`${CONNECTORS}.SignInProgress`, id)) as SignInProgress,
+  cancelConnectorSignIn: async (id: string) => {
+    await Call.ByName(`${CONNECTORS}.CancelSignIn`, id);
   },
 };
 

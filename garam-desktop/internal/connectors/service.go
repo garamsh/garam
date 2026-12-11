@@ -1,6 +1,9 @@
 package connectors
 
-import "context"
+import (
+	"context"
+	"sync"
+)
 
 // Service is the owner's connectors, the bots given each and the tools
 // of each.
@@ -29,6 +32,20 @@ type Service interface {
 	// as Tools reads it. A tool that reports failing is a failed
 	// Answer, not an error.
 	Call(ctx context.Context, id string, c Call) (Answer, error)
+
+	// StartSignIn starts signing the owner in to the provider of that
+	// key and answers the code they enter at it. The hub then waits for
+	// the sign-in on its own until it ends, and keeps the provider's
+	// connector, with its tokens in the keyring, once the owner
+	// approves it. A connector of that provider kept before keeps its
+	// identifier and its grants, and takes the new tokens. A sign-in
+	// already waiting for the same provider is cancelled. It answers
+	// ErrNoKeyring where no keyring answers, and starts nothing.
+	StartSignIn(ctx context.Context, provider string) (SignIn, error)
+	// SignInProgress answers how far the sign-in id has come.
+	SignInProgress(ctx context.Context, id string) (SignInProgress, error)
+	// CancelSignIn stops waiting for the sign-in id.
+	CancelSignIn(ctx context.Context, id string) error
 }
 
 type service struct {
@@ -37,11 +54,27 @@ type service struct {
 	grants     Grants
 	requests   Requests
 	client     Client
+	authorizer Authorizer
+	providers  []Provider
+
+	// mu guards signIns, the sign-ins started since the app started.
+	mu      sync.Mutex
+	signIns map[string]*signIn
+	// refreshing lets one refresh run at a time, since a provider takes
+	// a refresh token back once it is used.
+	refreshing sync.Mutex
 }
 
 // NewService returns the Service over repository, with tokens in
 // keyring, the bots given a connector in grants and their requests for
-// one in requests, its server spoken to through client.
-func NewService(repository Repository, keyring Keyring, grants Grants, requests Requests, client Client) Service {
-	return &service{repository: repository, keyring: keyring, grants: grants, requests: requests, client: client}
+// one in requests, its server spoken to through client. The owner signs
+// in to providers through authorizer.
+func NewService(
+	repository Repository, keyring Keyring, grants Grants, requests Requests, client Client,
+	authorizer Authorizer, providers ...Provider,
+) Service {
+	return &service{
+		repository: repository, keyring: keyring, grants: grants, requests: requests, client: client,
+		authorizer: authorizer, providers: providers, signIns: map[string]*signIn{},
+	}
 }

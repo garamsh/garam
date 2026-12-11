@@ -26,6 +26,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
 	connectormcp "github.com/garamsh/garam/garam-desktop/internal/connectors/mcp"
+	"github.com/garamsh/garam/garam-desktop/internal/connectors/oauth"
 	connectorsqlite "github.com/garamsh/garam/garam-desktop/internal/connectors/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	documentsqlite "github.com/garamsh/garam/garam-desktop/internal/document/sqlite"
@@ -59,7 +60,7 @@ func main() {
 	automations := automation.NewService(automationsqlite.New(hub), participants, messages, time.Now)
 	documents := document.NewService(documentsqlite.New(hub), participants, time.Now)
 	connected := connectors.NewService(connectorsqlite.New(hub), keyring.Keyring{}, permissions, messages,
-		connectormcp.New())
+		connectormcp.New(), oauth.New(), connectors.GitHub)
 	var window *application.WebviewWindow
 	var wails *application.App
 	botNotes := &botNotifications{list: local.Bots, messages: messages, open: func(bot string) {

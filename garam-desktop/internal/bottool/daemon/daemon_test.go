@@ -25,6 +25,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/bottool/daemon"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	connectormcp "github.com/garamsh/garam/garam-desktop/internal/connectors/mcp"
+	"github.com/garamsh/garam/garam-desktop/internal/connectors/oauth"
 	connectorsqlite "github.com/garamsh/garam/garam-desktop/internal/connectors/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	documentsqlite "github.com/garamsh/garam/garam-desktop/internal/document/sqlite"
@@ -95,7 +96,8 @@ func placeHub(t *testing.T, bots ...string) *hub {
 	h.permissions = permission.NewService(permissionsqlite.New(db), h.participants, kept, time.Now)
 	h.messages = message.NewService(kept, h.participants, h.permissions, messagedaemon.New(local), time.Now)
 	h.documents = document.NewService(documentsqlite.New(db), h.participants, time.Now)
-	h.connectors = connectors.NewService(connectorsqlite.New(db), h.keys, h.permissions, h.messages, connectormcp.New())
+	h.connectors = connectors.NewService(connectorsqlite.New(db), h.keys, h.permissions, h.messages, connectormcp.New(),
+		oauth.New())
 	for _, name := range bots {
 		_, err := h.participants.CreateBot(t.Context(),
 			participant.NewBot{Name: name, Role: "Writer", Harness: "claude-code"})

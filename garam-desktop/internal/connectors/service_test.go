@@ -87,16 +87,21 @@ func (daemon) Read(context.Context, string, string) (message.Result, error) {
 
 func (daemon) Take(context.Context, string, string) error { return nil }
 
-// client is a connector's server that notes what it is asked.
+// client is a connector's server that notes what it is asked, and
+// refuses the tokens in refused.
 type client struct {
 	servers []string
 	tokens  []connectors.Token
 	calls   []connectors.Call
+	refused map[connectors.Token]bool
 }
 
 func (c *client) Tools(_ context.Context, server string, token connectors.Token) ([]connectors.Tool, error) {
 	c.servers = append(c.servers, server)
 	c.tokens = append(c.tokens, token)
+	if c.refused[token] {
+		return nil, connectors.ErrSignInAgain
+	}
 	return []connectors.Tool{{Name: "search", Schema: json.RawMessage(`{"type":"object"}`)}}, nil
 }
 
@@ -106,6 +111,9 @@ func (c *client) Call(
 	c.servers = append(c.servers, server)
 	c.tokens = append(c.tokens, token)
 	c.calls = append(c.calls, call)
+	if c.refused[token] {
+		return connectors.Answer{}, connectors.ErrSignInAgain
+	}
 	return connectors.Answer{Text: "found"}, nil
 }
 
@@ -115,6 +123,7 @@ type hub struct {
 	messages    message.Service
 	keyring     *keyring
 	client      *client
+	authorizer  *authorizer
 }
 
 func open(t *testing.T, path string, k *keyring) hub {
@@ -127,13 +136,15 @@ func open(t *testing.T, path string, k *keyring) hub {
 	permissions := permission.NewService(
 		permissionsqlite.New(db), participants, messagesqlite.New(db), time.Now)
 	messages := message.NewService(messagesqlite.New(db), participants, permissions, daemon{}, time.Now)
-	c := &client{}
+	c := &client{refused: map[connectors.Token]bool{}}
+	a := newAuthorizer()
 	return hub{
-		connectors:  connectors.NewService(sqlite.New(db), k, permissions, messages, c),
+		connectors:  connectors.NewService(sqlite.New(db), k, permissions, messages, c, a, provider),
 		permissions: permissions,
 		messages:    messages,
 		keyring:     k,
 		client:      c,
+		authorizer:  a,
 	}
 }
 

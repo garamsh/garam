@@ -54,4 +54,9 @@ export const stubHub: HubCore = {
   removeConnector: async () => ({ state: "done", detail: "" }),
   giveConnector: async () => {},
   takeBackConnector: async () => {},
+  startConnectorSignIn: async () => {
+    throw new Error("no hub");
+  },
+  connectorSignInProgress: async () => ({ state: "waiting", detail: "" }),
+  cancelConnectorSignIn: async () => {},
 };

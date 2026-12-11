@@ -49,6 +49,8 @@ type ConnectorAnswer struct {
 	Connector *connectors.Connector `json:"connector,omitempty"`
 	// Tools is set where Tools is done.
 	Tools []connectors.Tool `json:"tools,omitempty"`
+	// SignIn is set where StartSignIn is done.
+	SignIn *connectors.SignIn `json:"signIn,omitempty"`
 	// Detail is the core's error, where State is not done. It holds no
 	// token.
 	Detail string `json:"detail"`
@@ -93,6 +95,27 @@ func (s *ConnectorService) Remove(ctx context.Context, id string) (ConnectorAnsw
 		return keyringAnswer(err)
 	}
 	return ConnectorAnswer{State: ConnectorDone}, nil
+}
+
+// StartSignIn starts signing the owner in to the provider of that key,
+// such as github, and answers the code to enter and where. The page
+// opens that address in the system's browser.
+func (s *ConnectorService) StartSignIn(ctx context.Context, provider string) (ConnectorAnswer, error) {
+	started, err := s.connectors.StartSignIn(ctx, provider)
+	if err != nil {
+		return keyringAnswer(err)
+	}
+	return ConnectorAnswer{State: ConnectorDone, SignIn: &started}, nil
+}
+
+// SignInProgress answers how far a sign-in has come.
+func (s *ConnectorService) SignInProgress(ctx context.Context, id string) (connectors.SignInProgress, error) {
+	return s.connectors.SignInProgress(ctx, id)
+}
+
+// CancelSignIn stops waiting for a sign-in.
+func (s *ConnectorService) CancelSignIn(ctx context.Context, id string) error {
+	return s.connectors.CancelSignIn(ctx, id)
 }
 
 // Give gives a bot a connector.

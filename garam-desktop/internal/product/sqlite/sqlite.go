@@ -33,7 +33,10 @@ type querier interface {
 // AddProduct implements product.Repository.
 func (r *Repository) AddProduct(ctx context.Context, p product.Product) error {
 	if _, err := r.db.ExecContext(ctx,
-		"INSERT INTO products (id, name, manager) VALUES (?, ?, ?)", p.ID, p.Name, p.Manager); err != nil {
+		`INSERT INTO products (id, name, manager, organization, promotion_title, promotion_summary,
+			promotion_introduction, promotion_image, published) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.ID, p.Name, p.Manager, p.Organization, p.Promotion.Title, p.Promotion.Summary,
+		p.Promotion.Introduction, p.Promotion.Image, p.Published); err != nil {
 		return errorx.Wrap(err, "keep the product")
 	}
 	return nil
@@ -47,6 +50,36 @@ func (r *Repository) ChangeProduct(ctx context.Context, p product.Product) error
 		return errorx.Wrap(err, "change the product")
 	}
 	return changed(result, product.ErrUnknownProduct, "change the product")
+}
+
+// SetPromotion implements product.Repository.
+func (r *Repository) SetPromotion(ctx context.Context, id string, p product.Promotion) error {
+	result, err := r.db.ExecContext(ctx,
+		`UPDATE products SET promotion_title = ?, promotion_summary = ?, promotion_introduction = ?,
+			promotion_image = ? WHERE id = ?`,
+		p.Title, p.Summary, p.Introduction, p.Image, id)
+	if err != nil {
+		return errorx.Wrap(err, "keep the promotion")
+	}
+	return changed(result, product.ErrUnknownProduct, "keep the promotion")
+}
+
+// SetPublished implements product.Repository.
+func (r *Repository) SetPublished(ctx context.Context, id string, published bool) error {
+	result, err := r.db.ExecContext(ctx, "UPDATE products SET published = ? WHERE id = ?", published, id)
+	if err != nil {
+		return errorx.Wrap(err, "change whether the product is published")
+	}
+	return changed(result, product.ErrUnknownProduct, "change whether the product is published")
+}
+
+// Adopt implements product.Repository.
+func (r *Repository) Adopt(ctx context.Context, organization string) error {
+	if _, err := r.db.ExecContext(ctx,
+		"UPDATE products SET organization = ? WHERE organization = ''", organization); err != nil {
+		return errorx.Wrap(err, "give the products an organization")
+	}
+	return nil
 }
 
 // RemoveProduct implements product.Repository.
@@ -71,16 +104,17 @@ func (r *Repository) RemoveProduct(ctx context.Context, id string) error {
 }
 
 // Products implements product.Repository.
-func (r *Repository) Products(ctx context.Context) (all []product.Product, err error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT id, name, manager FROM products ORDER BY name, seq")
+func (r *Repository) Products(ctx context.Context, organization string) (all []product.Product, err error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT "+productColumns+
+		" FROM products WHERE organization = ? ORDER BY name, seq", organization)
 	if err != nil {
 		return nil, errorx.Wrap(err, "list the products")
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	all = []product.Product{}
 	for rows.Next() {
-		var p product.Product
-		if err := rows.Scan(&p.ID, &p.Name, &p.Manager); err != nil {
+		p, err := scanProduct(rows)
+		if err != nil {
 			return nil, errorx.Wrap(err, "list the products")
 		}
 		all = append(all, p)
@@ -204,9 +238,22 @@ func keepNext(ctx context.Context, tx *sql.Tx, p product.Process) error {
 	return nil
 }
 
+// productColumns are the columns scanProduct reads, in its order.
+const productColumns = `id, name, manager, organization, promotion_title, promotion_summary,
+	promotion_introduction, promotion_image, published`
+
+// scanner is a row or the rows' current row.
+type scanner interface{ Scan(dest ...any) error }
+
+func scanProduct(row scanner) (product.Product, error) {
+	var p product.Product
+	err := row.Scan(&p.ID, &p.Name, &p.Manager, &p.Organization, &p.Promotion.Title, &p.Promotion.Summary,
+		&p.Promotion.Introduction, &p.Promotion.Image, &p.Published)
+	return p, err
+}
+
 func productRow(ctx context.Context, q querier, id string) (product.Product, error) {
-	p := product.Product{ID: id}
-	err := q.QueryRowContext(ctx, "SELECT name, manager FROM products WHERE id = ?", id).Scan(&p.Name, &p.Manager)
+	p, err := scanProduct(q.QueryRowContext(ctx, "SELECT "+productColumns+" FROM products WHERE id = ?", id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return product.Product{}, product.ErrUnknownProduct
 	}

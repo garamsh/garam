@@ -83,9 +83,25 @@ test("shows lists the core answers as null as empty", async () => {
         ...stubHub,
         ...stubOrganization,
         participants: async () => PEOPLE,
-        products: async () => [{ id: "p1", name: "Website", manager: "ada" }],
+        products: async () => [
+          {
+            id: "p1",
+            name: "Website",
+            manager: "ada",
+            organization: "acme",
+            promotion: { title: "", summary: "", introduction: "", image: "" },
+            published: false,
+          },
+        ],
         product: async () => ({
-          product: { id: "p1", name: "Website", manager: "ada" },
+          product: {
+            id: "p1",
+            name: "Website",
+            manager: "ada",
+            organization: "acme",
+            promotion: { title: "", summary: "", introduction: "", image: "" },
+            published: false,
+          },
           processes: [
             {
               id: "s1",
@@ -125,7 +141,16 @@ test("keeps the last list and says why where a later read fails", async () => {
   vi.useFakeTimers();
   const products = vi
     .fn<HubCore["products"]>()
-    .mockResolvedValueOnce([{ id: "p1", name: "Website", manager: "ada" }])
+    .mockResolvedValueOnce([
+      {
+        id: "p1",
+        name: "Website",
+        manager: "ada",
+        organization: "acme",
+        promotion: { title: "", summary: "", introduction: "", image: "" },
+        published: false,
+      },
+    ])
     .mockRejectedValue(new Error("the hub is closed"));
   render(
     <Products

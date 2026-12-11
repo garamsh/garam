@@ -374,7 +374,14 @@ function coreWithAHandOff() {
       return () => {};
     },
     product: async () => ({
-      product: { id: "p1", name: "Website", manager: "owner" },
+      product: {
+        id: "p1",
+        name: "Website",
+        manager: "owner",
+        organization: "acme",
+        promotion: { title: "", summary: "", introduction: "", image: "" },
+        published: false,
+      },
       processes: [
         { id: "a", product: "p1", name: "Draft", owner: "owner", next: null },
       ],

@@ -101,7 +101,6 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		return Hub{}, err
 	}
 	documents := document.NewService(documentsqlite.New(db), participants, engine, parts.Now)
-	products := product.NewService(productsqlite.New(db), participants, Waker{Messages: messages}, parts.Now)
 	connected := connectors.NewService(connectorsqlite.New(db), parts.Keyring, permissions, messages,
 		connectormcp.New(), oauth.New(), connectors.GitHub)
 	account := parts.Account
@@ -110,8 +109,11 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	}
 	secrets = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
 		agent.ReservedEnvironmentName)
+	organizations := organization.NewService(organizationsqlite.New(db), participants, account, parts.Now)
+	products := product.NewService(productsqlite.New(db), participants,
+		ProductOrganizations{Organizations: organizations}, Waker{Messages: messages}, parts.Now)
 	return Hub{
-		Organizations: organization.NewService(organizationsqlite.New(db), participants, account, parts.Now),
+		Organizations: organizations,
 		Participants:  participants,
 		Permissions:   permissions,
 		Messages:      messages,

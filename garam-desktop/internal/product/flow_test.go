@@ -302,7 +302,8 @@ func TestResume_AsksAgainOnceTheWakesNeverAnswered(t *testing.T) {
 	_, firstMoves := h.get(lost.ID)
 	h.waker.answer = nil
 	h.Service = product.NewService(killed{sqlite.New(h.db)},
-		participant.NewService(participantsqlite.New(h.db), noDaemon{}), h.waker, func() time.Time { return h.now })
+		participant.NewService(participantsqlite.New(h.db), noDaemon{}), h.orgs, h.waker,
+		func() time.Time { return h.now })
 	_, err := h.HandOn(ctx, "noor", "task-1", lost.ID, []string{b.ID})
 	require.NoError(t, err)
 	_, moves := h.get(lost.ID)

@@ -32,6 +32,12 @@ type Service interface {
 	// Overview answers the current organization, the joined ones and,
 	// while an account is signed in, those it could join.
 	Overview(ctx context.Context) (Overview, error)
+	// Current answers the organization the app works in, empty for this
+	// PC only. It reads no account.
+	Current(ctx context.Context) (string, error)
+	// IDs answers the identifiers of the joined organizations, in the
+	// order they were joined. It reads no account.
+	IDs(ctx context.Context) ([]string, error)
 	// Join joins id, one of the signed-in account's organizations, and
 	// makes it current. Joining one already joined makes it current.
 	Join(ctx context.Context, id string) (Joined, error)
@@ -60,6 +66,22 @@ type service struct {
 // by now.
 func NewService(repository Repository, participants Participants, account Account, now func() time.Time) Service {
 	return &service{repository: repository, participants: participants, account: account, now: now}
+}
+
+func (s *service) Current(ctx context.Context) (string, error) {
+	return s.repository.Current(ctx)
+}
+
+func (s *service) IDs(ctx context.Context) ([]string, error) {
+	records, err := s.repository.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(records))
+	for _, r := range records {
+		ids = append(ids, r.ID)
+	}
+	return ids, nil
 }
 
 func (s *service) Role(ctx context.Context, id string) (string, error) {

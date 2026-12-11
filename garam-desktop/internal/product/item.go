@@ -15,6 +15,10 @@ func (s *service) Items(ctx context.Context, f Filter) ([]Item, error) {
 	if f.State != "" && !slices.Contains([]State{StateOpen, StateWaiting, StateDone}, f.State) {
 		return nil, ErrState
 	}
+	var err error
+	if _, f.Organizations, err = s.joined(ctx); err != nil {
+		return nil, err
+	}
 	items, err := s.repository.Items(ctx, f)
 	if err != nil || f.Owner == "" {
 		return items, err
@@ -62,6 +66,9 @@ func (s *service) Item(ctx context.Context, id string) (Item, []Move, error) {
 	i, moves, err := s.repository.Item(ctx, id)
 	if err != nil {
 		return Item{}, nil, err
+	}
+	if _, _, err := s.within(ctx, i.Product); err != nil {
+		return Item{}, nil, ErrUnknownItem
 	}
 	for n, m := range moves {
 		if m.Woken != WokenHeld {
@@ -158,7 +165,7 @@ func (s *service) ChangeItem(ctx context.Context, actor, id string, d ItemDraft)
 
 // layout answers the product id with its processes by identifier.
 func (s *service) layout(ctx context.Context, id string) (Product, map[string]Process, error) {
-	p, processes, err := s.repository.Product(ctx, id)
+	p, processes, err := s.within(ctx, id)
 	if err != nil {
 		return Product{}, nil, err
 	}

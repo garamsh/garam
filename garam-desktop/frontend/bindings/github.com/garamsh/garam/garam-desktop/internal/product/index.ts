@@ -14,5 +14,6 @@ export type {
     Process,
     ProcessDraft,
     Product,
-    ProductDraft
+    ProductDraft,
+    Promotion
 } from "./models.js";

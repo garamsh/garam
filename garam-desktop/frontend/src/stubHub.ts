@@ -159,6 +159,15 @@ export const stubHub: HubCore = {
   changeProduct: async () => {
     throw new Error("no hub");
   },
+  setPromotion: async () => {
+    throw new Error("no hub");
+  },
+  publish: async () => {
+    throw new Error("no hub");
+  },
+  unpublish: async () => {
+    throw new Error("no hub");
+  },
   removeProduct: async () => {},
   addProcess: async () => {
     throw new Error("no hub");
@@ -252,7 +261,14 @@ export function productHub(participants: Participant[]): HubCore {
     }),
     createProduct: async ({ name, manager }) => {
       if (!resolves(manager)) throw new Error("a product needs a manager");
-      const product = { id: id("p"), name, manager };
+      const product = {
+        id: id("p"),
+        name,
+        manager,
+        organization: "acme",
+        promotion: { title: "", summary: "", introduction: "", image: "" },
+        published: false,
+      };
       products.push(product);
       return product;
     },
@@ -260,6 +276,12 @@ export function productHub(participants: Participant[]): HubCore {
       if (!resolves(manager)) throw new Error("a product needs a manager");
       return Object.assign(found(products, product), { name, manager });
     },
+    setPromotion: async (product, promotion) =>
+      Object.assign(found(products, product), { promotion }),
+    publish: async (product) =>
+      Object.assign(found(products, product), { published: true }),
+    unpublish: async (product) =>
+      Object.assign(found(products, product), { published: false }),
     removeProduct: async (product) => {
       products.splice(products.indexOf(found(products, product)), 1);
     },

@@ -5,6 +5,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
+	"github.com/garamsh/garam/garam-desktop/internal/product"
 )
 
 // OrganizationService is the organizations this PC joined, the one the
@@ -59,6 +60,23 @@ func (s *OrganizationService) Leave(ctx context.Context, id string) error {
 // does not list it.
 func (s *OrganizationService) Role(ctx context.Context, id string) (string, error) {
 	return s.organizations.Role(ctx, id)
+}
+
+// ProductOrganizations is the organizations as products belong to them.
+type ProductOrganizations struct {
+	Organizations organization.Service
+}
+
+var _ product.Organizations = ProductOrganizations{}
+
+// Current implements product.Organizations.
+func (o ProductOrganizations) Current(ctx context.Context) (string, error) {
+	return o.Organizations.Current(ctx)
+}
+
+// Joined implements product.Organizations.
+func (o ProductOrganizations) Joined(ctx context.Context) ([]string, error) {
+	return o.Organizations.IDs(ctx)
 }
 
 // AccountOrganizations is the signed-in account's organizations as

@@ -33,6 +33,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
@@ -187,7 +188,11 @@ func begin(t *testing.T) *story {
 	c := &clock{now: time.Date(2026, time.December, 14, 9, 0, 0, 0, time.Local)}
 	hub, err := app.NewHub(t.Context(), db, "Ada", app.HubParts{
 		Daemon: place.New(nil), Keyring: &keys{tokens: map[string]string{}}, Now: c.Now, Sleep: place.ClockSleep,
+		Account: signedIn{},
 	})
+	require.NoError(t, err)
+	// The products of the story belong to the organization acme.
+	_, err = hub.Organizations.Join(t.Context(), "acme")
 	require.NoError(t, err)
 	return &story{hub: hub, daemon: d, clock: c, connector: serveConnector(t)}
 }
@@ -934,3 +939,14 @@ func TestEngine_ABotRunsOnTheEngineItsOwnerPicksAndKeepsItsSOULWhenItChanges(t *
 	require.NoError(t, err)
 	assert.Equal(t, "claude-code", all[0].Harness)
 }
+
+// signedIn is an account that belongs to the organization acme.
+type signedIn struct{}
+
+func (signedIn) SignedIn(context.Context) bool { return true }
+
+func (signedIn) Organizations(context.Context) ([]organization.Organization, error) {
+	return []organization.Organization{{ID: "acme", Name: "Acme"}}, nil
+}
+
+func (signedIn) Role(context.Context, string) (string, error) { return "owner", nil }

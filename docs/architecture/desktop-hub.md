@@ -383,8 +383,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `ask_for_connector` asks the owner for one it is not, refused with
   `needs-grant` until the owner gives it.
 - `internal/product/` holds the products, their processes and their
-  items, with its SQLite code in `sqlite/`: a product's name and
-  manager, a process's name, owner and next processes, an item's
+  items, with its SQLite code in `sqlite/`: a product's name, manager,
+  organization, promotion and whether it is published, a process's name, owner and next processes, an item's
   process, parent, title, content and state, and each item's moves
   (from which process, to which, by whom, when, and what came of the
   wake). Names are at most 200 characters, and an item's title and
@@ -402,7 +402,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   refuses, through the `Waker`, the wakes still held about its items
   before it removes them. `internal/app/` binds the products, processes
   and items to the page, as the owner, and the rules are under Products
-  below.
+  below. A product belongs to an organization this PC joined
+  ([ADR 0230](./adr/0230-a-product-belongs-to-the-organization-it-was-made-in-and-carries-the-promotion-its-manager-publishes-in-the-store.md)):
+  `Products` lists the current organization's and none for this PC
+  only, `SetPromotion`, `Publish` and `Unpublish` keep what the Store
+  shows, and `list_products` tells a bot each product's organization
+  and whether it is published.
 - The app's `Waker` is `internal/message/`'s `Wake`, which keeps a
   move's wake as the actor's chat to the owner of the process reached,
   a group's lead for a group, naming the group and the item, under the
@@ -500,11 +505,25 @@ a Bot, a task's result, and the Bot's tool calls carried to the hub
 
 ## Products
 
-A product has a manager: a person, a bot or a group. Processes form
+A product belongs to one organization, the one current when it was
+made, and has a manager: a person, a bot or a group. Processes form
 chains and branches; items move along them and may split into sub-items,
 and handing an item on wakes the next owner (decisions 14 and 15).
 Where the ADR is silent the hub decides (#2438):
 
+- **Organization.** A product is made in the current organization and
+  never moves; with this PC only chosen none is made and none is
+  listed. A product, its items and their actions are opened in every
+  joined organization; one of an organization this PC left is kept and
+  answered as no such product until it joins again. Products kept
+  before they had one go to the current organization, else the first
+  joined, else the first one chosen (ADR 0230 decisions 1 to 3).
+- **Promotion and publishing.** The manager (a group through its lead)
+  and the owner write a promotion: a title (200 characters), a short
+  intro (300), an introduction (128 KiB) and a cover image as a
+  PNG, JPEG, WebP or GIF `data:` URL of at most 512 KiB, never SVG. A
+  product is published with a title, a short intro and a process, and
+  while published keeps them (ADR 0230 decisions 4 and 5).
 - **Who acts.** The owner does everything, and only the owner creates a
   product. A product's manager changes and removes the product, adds,
   changes and removes its processes, and creates, changes, hands on and
@@ -620,6 +639,8 @@ Where the ADR is silent the hub decides (#2438):
 - [ADR 0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md)
   — joining an organization as a record of the hub, its representative
   bot and the current organization, amending 0219 decision 3 in part
+- [ADR 0230](./adr/0230-a-product-belongs-to-the-organization-it-was-made-in-and-carries-the-promotion-its-manager-publishes-in-the-store.md)
+  — a product belongs to an organization and carries the Store's promotion
 - [ADR 0226](./adr/0226-a-bot-runs-on-the-engine-its-owner-picks-from-the-desktop-cores-catalog-and-a-change-of-engine-carries-the-conversation-by-a-hand-off-file.md)
   — the catalog of engines, a bot's engine and the hand-off that
   carries a conversation across a change of it, amending 0219

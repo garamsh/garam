@@ -98,10 +98,18 @@ export function Product(id: string): $CancellablePromise<$models.ProductDetail> 
 }
 
 /**
- * Products lists the products, ordered by name.
+ * Products lists the current organization's products, ordered by name:
+ * none while the app works for this PC only.
  */
 export function Products(): $CancellablePromise<product$0.Product[] | null> {
     return $Call.ByID(4111612734);
+}
+
+/**
+ * Publish has the Store show the product.
+ */
+export function Publish(id: string): $CancellablePromise<product$0.Product> {
+    return $Call.ByID(1395425393, id);
 }
 
 /**
@@ -117,4 +125,19 @@ export function RemoveProcess(id: string): $CancellablePromise<void> {
  */
 export function RemoveProduct(id: string): $CancellablePromise<void> {
     return $Call.ByID(2520412629, id);
+}
+
+/**
+ * SetPromotion keeps what the Store shows of the product: its title,
+ * short intro, introduction and cover image.
+ */
+export function SetPromotion(id: string, promotion: product$0.Promotion): $CancellablePromise<product$0.Product> {
+    return $Call.ByID(3260571435, id, promotion);
+}
+
+/**
+ * Unpublish has the Store stop showing the product.
+ */
+export function Unpublish(id: string): $CancellablePromise<product$0.Product> {
+    return $Call.ByID(2199058068, id);
 }

@@ -45,15 +45,22 @@ func (s *service) RemoveProcess(ctx context.Context, actor, id string) error {
 	if err != nil {
 		return err
 	}
-	if err := s.manages(ctx, actor, kept.Product); err != nil {
+	p, processes, err := s.within(ctx, kept.Product)
+	if err != nil {
 		return err
+	}
+	if err := s.allow(ctx, actor, p.Manager); err != nil {
+		return err
+	}
+	if p.Published && len(processes) == 1 {
+		return ErrPublished
 	}
 	return s.repository.RemoveProcess(ctx, id)
 }
 
 // manages answers nil where actor may change the product's processes.
 func (s *service) manages(ctx context.Context, actor, product string) error {
-	p, _, err := s.repository.Product(ctx, product)
+	p, _, err := s.within(ctx, product)
 	if err != nil {
 		return err
 	}

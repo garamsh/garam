@@ -23,9 +23,11 @@ const whoActs = "Only the item's process's owner, its product's manager or the o
 
 var productTools = [...]Tool{
 	{
-		Name:        ListProducts,
-		Description: "List the hub's products, which every participant reads, each with its manager.",
-		Schema:      json.RawMessage(`{"type":"object","additionalProperties":false}`),
+		Name: ListProducts,
+		Description: "List the current organization's products, which every participant reads, each with its " +
+			"manager, its organization and whether the Store shows it. There are none while the app works " +
+			"for this PC only.",
+		Schema: json.RawMessage(`{"type":"object","additionalProperties":false}`),
 	},
 	{
 		Name: ReadProduct,
@@ -109,10 +111,16 @@ type managed struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Manager string `json:"manager"`
+	// Organization is the organization the product belongs to.
+	Organization string `json:"organization"`
+	// Published says whether the Store shows the product.
+	Published bool `json:"published"`
 }
 
 func managedOf(p product.Product) managed {
-	return managed{ID: p.ID, Name: p.Name, Manager: p.Manager}
+	return managed{
+		ID: p.ID, Name: p.Name, Manager: p.Manager, Organization: p.Organization, Published: p.Published,
+	}
 }
 
 // step is one of a product's processes as a bot reads it.

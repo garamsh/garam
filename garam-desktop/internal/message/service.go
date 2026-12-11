@@ -44,7 +44,8 @@ type Service interface {
 	Outcome(ctx context.Context, id string) (Woken, error)
 	// RefuseHandOffs refuses every held wake about one of items.
 	RefuseHandOffs(ctx context.Context, items []string) error
-	// Conversation answers the chat between the two participants.
+	// Conversation answers the chat between the two participants, a
+	// task's result to a bot, which is mail, included.
 	Conversation(ctx context.Context, a, b string) ([]Entry, error)
 	// Conversations answers every chat the participant takes part in,
 	// the latest first.

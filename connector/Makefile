@@ -1,5 +1,6 @@
 # garam's connectors (ADR-0196, ADR-0210).
 include ../tooling/make/go.mk
+include ../tooling/make/test-images.mk
 
 # `make -C connector package` builds the host connector's .deb, .rpm
 # and Arch package into packaging/out/, `test-packages` installs the
@@ -30,12 +31,10 @@ build:
 VERSION ?= 0.0.0+$(shell git rev-list --count HEAD).$(shell git rev-parse --short=12 HEAD)
 OUT := packaging/out
 
-# No bot proposes a bump of nfpm or the three test images and no
-# scheduled review is named, so they are the PM's to move.
+# No bot proposes a bump of nfpm and no scheduled review is named, so it
+# is the PM's to move. The Debian, Fedora and Arch test images are in
+# tooling/make/test-images.mk, which records the same for them.
 NFPM := go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
-DEBIAN_TEST_IMAGE := debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
-FEDORA_TEST_IMAGE := fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e
-ARCH_TEST_IMAGE := archlinux:base@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
 DEBIAN_TEST_SETUP := apt-get update -q && apt-get install -y -q --no-install-recommends systemd && exec /lib/systemd/systemd
 FEDORA_TEST_SETUP := dnf install -y -q systemd util-linux && exec /usr/lib/systemd/systemd
 

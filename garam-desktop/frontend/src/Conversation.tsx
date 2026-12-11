@@ -7,6 +7,7 @@ import {
   DropdownMenuTrigger,
 } from "@garam/design/ui/dropdown-menu";
 import { EllipsisIcon, SettingsIcon } from "lucide-react";
+import { Input } from "@garam/design/ui/input";
 import {
   type Dispatch,
   type SetStateAction,
@@ -16,7 +17,12 @@ import {
   useState,
 } from "react";
 
-import type { HubCore, Participant } from "./hub";
+import {
+  DEFAULT_THREAD,
+  type HubCore,
+  type Participant,
+  type Thread,
+} from "./hub";
 import { HubAvatar } from "./HubAvatar";
 import { message } from "./message";
 import { StarButton } from "./StarButton";
@@ -28,6 +34,9 @@ import { usePolled } from "./usePolled";
 export function Conversation({
   core,
   other,
+  thread,
+  rename,
+  close,
   shown,
   working,
   draft,
@@ -40,6 +49,11 @@ export function Conversation({
 }: {
   core: HubCore;
   other: Participant;
+  // The topic this is, absent for the bot's default conversation.
+  thread?: Thread;
+  // Retitles and closes the topic; the screen refreshes its list.
+  rename: (title: string) => Promise<void>;
+  close: () => Promise<void>;
   shown?: { message: string };
   // The other has a task in hand; absent where that is not known.
   working?: boolean;
@@ -57,7 +71,18 @@ export function Conversation({
   // Opens the other's chats with other bots.
   bots: () => void;
 }) {
-  const read = useCallback(() => core.conversation(other.id), [core, other.id]);
+  const threadId = thread?.id ?? DEFAULT_THREAD;
+  const read = useCallback(
+    () => core.conversation(other.id, threadId),
+    [core, other.id, threadId],
+  );
+  // The new title while the topic is being renamed.
+  const [title, setTitle] = useState<string>();
+  const [topicFailure, setTopicFailure] = useState<string>();
+  const change = (action: Promise<void>, done?: () => void) => {
+    setTopicFailure(undefined);
+    action.then(done, (error) => setTopicFailure(message(error)));
+  };
   const { data: entries, failure: readFailure, refresh } = usePolled(read);
   // Whether the draft goes as a mail, which the other reads in its
   // inbox, and not as a chat message.
@@ -93,7 +118,7 @@ export function Conversation({
     setMailed(false);
     (asMail
       ? core.sendMail(other.id, draft, "")
-      : core.send(other.id, draft)
+      : core.send(other.id, draft, threadId)
     ).then(
       () => {
         // What was typed meanwhile stays.
@@ -114,9 +139,36 @@ export function Conversation({
       <div className="flex items-center gap-3">
         <HubAvatar id={other.id} size={36} />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-lg font-bold tracking-tight">
-            {other.name}
-          </h1>
+          {title === undefined ? (
+            <h1 className="truncate text-lg font-bold tracking-tight">
+              {other.name}
+              {thread && " · "}
+              {thread && (
+                <span className="font-normal text-muted-foreground">
+                  {thread.title}
+                </span>
+              )}
+            </h1>
+          ) : (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!title.trim()) return;
+                change(rename(title), () => setTitle(undefined));
+              }}
+            >
+              <Input
+                autoFocus
+                aria-label="Topic title"
+                value={title}
+                maxLength={80}
+                onChange={(event) => setTitle(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") setTitle(undefined);
+                }}
+              />
+            </form>
+          )}
           <p className="truncate text-xs text-muted-foreground">
             {[working === undefined ? "" : working ? "Working" : "Idle", where]
               .filter(Boolean)
@@ -138,9 +190,24 @@ export function Conversation({
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={bots}>With bots</DropdownMenuItem>
             <DropdownMenuItem onSelect={mail}>Inbox</DropdownMenuItem>
+            {thread && (
+              <>
+                <DropdownMenuItem onSelect={() => setTitle(thread.title)}>
+                  Rename topic
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => change(close())}>
+                  Close topic
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {topicFailure && (
+        <p role="alert" className="text-xs text-danger">
+          Couldn’t change the topic: {topicFailure}
+        </p>
+      )}
       {readFailure && (
         <p role="alert" className="text-xs text-danger">
           Couldn’t read the conversation: {readFailure}

@@ -12,7 +12,12 @@ import { BotConversations } from "./BotConversations";
 import { BotInbox } from "./BotInbox";
 import { ChatList } from "./ChatList";
 import { Conversation } from "./Conversation";
-import type { HubCore, Participant } from "./hub";
+import {
+  DEFAULT_THREAD,
+  type HubCore,
+  type Participant,
+  type Thread,
+} from "./hub";
 import { message } from "./message";
 import { nameOf } from "./names";
 import type { Core, OpenedChat } from "./place";
@@ -42,11 +47,20 @@ export function Chat({
   const [all, setAll] = useState<Participant[]>();
   const [failure, setFailure] = useState<string>();
   const [open, setOpen] = useState<Participant>();
+  // The open conversation of that bot: DEFAULT_THREAD or a topic's id.
+  const [threadId, setThreadId] = useState(DEFAULT_THREAD);
+  // Each bot's open conversations, by bot id.
+  const [threads, setThreads] = useState<ReadonlyMap<string, Thread[]>>(
+    new Map(),
+  );
+  const [threadFailure, setThreadFailure] = useState<string>();
+  const [createFailure, setCreateFailure] = useState<string>();
   // The message of the open chat a click asked to show.
   const [shown, setShown] = useState<OpenedChat>();
   // The participant a click named whom the hub does not hold.
   const [missing, setMissing] = useState<string>();
-  // What was typed in each conversation and not sent, by bot id.
+  // What was typed in each conversation and not sent, by bot id and
+  // conversation.
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
   const [mailing, setMailing] = useState(false);
   const [reading, setReading] = useState(false);
@@ -107,6 +121,45 @@ export function Chat({
       (error) => setEnginesFailure(message(error)),
     );
   }, [core]);
+  const readThreads = useCallback(async () => {
+    if (!bots) return;
+    const results = await Promise.allSettled(
+      bots.map(async (bot) => [bot.id, await core.threads(bot.id)] as const),
+    );
+    setThreads(
+      new Map(
+        results.flatMap((one) =>
+          one.status === "fulfilled" ? [one.value] : [],
+        ),
+      ),
+    );
+    const failed = results.find((one) => one.status === "rejected");
+    setThreadFailure(failed && message(failed.reason));
+  }, [core, bots]);
+  useEffect(() => {
+    void readThreads();
+  }, [readThreads]);
+  const topics = useMemo(
+    () =>
+      new Map(
+        [...threads].map(([bot, list]) => [
+          bot,
+          list.filter((one) => one.id !== DEFAULT_THREAD),
+        ]),
+      ),
+    [threads],
+  );
+  const topic =
+    threadId === DEFAULT_THREAD
+      ? undefined
+      : open && topics.get(open.id)?.find((one) => one.id === threadId);
+  // A topic that is no longer listed, as one closed, shows the bot's
+  // default conversation.
+  useEffect(() => {
+    if (open && threadId !== DEFAULT_THREAD && threads.has(open.id) && !topic) {
+      setThreadId(DEFAULT_THREAD);
+    }
+  }, [open, threadId, threads, topic]);
   const working = useMemo(
     () =>
       new Set(
@@ -129,16 +182,36 @@ export function Chat({
     setMailing(false);
     setReading(false);
     setOpen(other);
+    setThreadId(DEFAULT_THREAD);
     setShown(other && opened);
     setMissing(other ? undefined : opened.participant);
   }, [opened, all]);
   // Opens one as the owner chooses, with no message a click named.
-  const choose = (one?: Participant) => {
+  const choose = (one?: Participant, thread = DEFAULT_THREAD) => {
     setShown(undefined);
     setMissing(undefined);
     setOpen(one);
+    setThreadId(thread);
+  };
+  // Opens a topic with the bot, named New topic until it is renamed.
+  const create = (bot: Participant) => {
+    setCreateFailure(undefined);
+    core.createThread(bot.id, "New topic").then(
+      (made) => {
+        void readThreads().then(() => {
+          setMailing(false);
+          setReading(false);
+          choose(bot, made.id);
+        });
+      },
+      (error) =>
+        setCreateFailure(
+          `Couldn’t start a topic with ${bot.name}: ${message(error)}`,
+        ),
+    );
   };
 
+  const draftKey = (bot: string) => `${bot}/${threadId}`;
   const draftOf = (id: string) => (next: SetStateAction<string>) =>
     setDrafts((all) => ({
       ...all,
@@ -172,14 +245,26 @@ export function Chat({
     if (open) {
       return (
         <Conversation
-          key={open.id}
+          key={draftKey(open.id)}
           core={core}
           other={open}
+          thread={topic || undefined}
+          rename={async (title) => {
+            if (!topic) return;
+            await core.renameThread(topic.id, title);
+            await readThreads();
+          }}
+          close={async () => {
+            if (!topic) return;
+            await core.closeThread(topic.id);
+            await readThreads();
+            setThreadId(DEFAULT_THREAD);
+          }}
           shown={shown}
           // Unknown until the place has answered once.
           working={listing.data ? working.has(open.id) : undefined}
-          draft={drafts[open.id] ?? ""}
-          setDraft={draftOf(open.id)}
+          draft={drafts[draftKey(open.id)] ?? ""}
+          setDraft={draftOf(draftKey(open.id))}
           where={where.get(open.id)}
           engine={open.harness ? engines.get(open.harness) : undefined}
           settings={() => botSettings(open.id)}
@@ -201,14 +286,17 @@ export function Chat({
     <div className="flex gap-4">
       <ChatList
         bots={bots ?? []}
+        topics={topics}
         open={open?.id}
+        openThread={threadId}
         working={working}
         where={where}
-        choose={(bot) => {
+        choose={(bot, thread) => {
           setMailing(false);
           setReading(false);
-          choose(bot);
+          choose(bot, thread);
         }}
+        create={create}
       />
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         {missing && (
@@ -220,6 +308,7 @@ export function Chat({
           whereFailure && `where the bots run: ${whereFailure}`,
           enginesFailure && `which engines there are: ${enginesFailure}`,
           listing.failure && `which bots are working: ${listing.failure}`,
+          threadFailure && `the topics: ${threadFailure}`,
         ]
           .filter((line) => line)
           .map((line) => (
@@ -227,6 +316,11 @@ export function Chat({
               Couldn’t read {line}
             </p>
           ))}
+        {createFailure && (
+          <p role="alert" className="text-xs text-danger">
+            {createFailure}
+          </p>
+        )}
         {failure && (
           <div className="flex flex-col items-start gap-2">
             <p role="alert" className="text-xs text-danger">

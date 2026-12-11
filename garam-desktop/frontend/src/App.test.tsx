@@ -514,7 +514,7 @@ test("opens the chat a clicked chat names at its message, from any screen", asyn
     (await screen.findByRole("heading", { level: 1, name: "Ada" })).textContent,
   ).toBe("Ada");
   // The read is an effect, which may run after the heading shows.
-  await waitFor(() => expect(conversation).toHaveBeenCalledWith("ada"));
+  await waitFor(() => expect(conversation).toHaveBeenCalledWith("ada", "default"));
   expect(
     within(nav)
       .getByRole("button", { name: "Chat" })

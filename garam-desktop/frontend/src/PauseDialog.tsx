@@ -40,6 +40,7 @@ export function PauseDialog({
             ? `${bot.name} will pause after this task`
             : `${bot.name} is paused`,
         });
+        close();
       },
       (error: unknown) => {
         setFailure(message(error));

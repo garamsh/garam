@@ -131,7 +131,7 @@ const press = (name: string) =>
     fireEvent.click(screen.getByRole("button", { name }));
   });
 
-const row = () => screen.getByRole("list", { name: "On this PC" }).textContent;
+const row = () => screen.getByRole("navigation", { name: "Bots" }).textContent;
 
 test("shows the task in hand and the finished ones with outcomes", async () => {
   const core = fake(busy);
@@ -225,15 +225,13 @@ test("pauses after the task by default, and undoes it", async () => {
   expect(screen.getByRole("status").textContent).toBe(
     "reviewer will pause after this taskUndo",
   );
-  expect(row()).toContain(
-    "Pausing · after the current task (Reviewing PR #412)",
-  );
+  expect(row()).toContain("Pausing");
 
   await press("Undo");
 
   expect(core.start).toHaveBeenCalledWith("reviewer");
   expect(screen.queryByRole("status")).toBeNull();
-  expect(row()).toContain("Working · Reviewing PR #412");
+  expect(row()).toContain("Working");
 });
 
 test("pauses now when chosen", async () => {
@@ -245,7 +243,7 @@ test("pauses now when chosen", async () => {
 
   expect(core.stop).toHaveBeenCalledWith("reviewer", "now");
   expect(screen.getByRole("status").textContent).toBe("reviewer is pausedUndo");
-  expect(row()).toContain("Paused · since 14:02");
+  expect(row()).toContain("Paused");
 });
 
 test("says an old daemon cannot wait, and offers only now", async () => {

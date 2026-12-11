@@ -25,11 +25,16 @@ const draftOf = ({ bot, schedule, text, on }: Automation): AutomationDraft => ({
 
 // The owner's automations: each one's bot, schedule and text, when it
 // last fired and fires next, and the forms that create and change one.
-export function Automations({ core }: { core: HubCore }) {
+// With a bot, only that bot's, which are the ones its screen shows.
+export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
   const participants = usePolled(core.participants).data;
   const names = nameOf(participants);
-  const bots = participants?.filter((one) => one.kind === "bot");
-  const { data: all, failure, refresh } = usePolled(core.automations);
+  const bots = participants?.filter(
+    (one) => one.kind === "bot" && (bot === undefined || one.id === bot),
+  );
+  const { data: every, failure, refresh } = usePolled(core.automations);
+  const all =
+    bot === undefined ? every : every?.filter((one) => one.bot === bot);
   // "new" for the form of a new one.
   const [editing, setEditing] = useState<Automation | "new">();
   const [removing, setRemoving] = useState<Automation>();
@@ -68,13 +73,17 @@ export function Automations({ core }: { core: HubCore }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-4 pt-2">
-        <h1 className="text-2xl font-bold tracking-tight">Automations</h1>
+      <div
+        className={`flex items-center gap-4 ${bot === undefined ? "justify-between pt-2" : "justify-end"}`}
+      >
+        {bot === undefined && (
+          <h1 className="text-2xl font-bold tracking-tight">Automations</h1>
+        )}
         <Button onClick={() => setEditing("new")} disabled={!bots?.length}>
           New automation
         </Button>
       </div>
-      {bots?.length === 0 && (
+      {bot === undefined && bots?.length === 0 && (
         <p className="text-sm text-muted-foreground">
           An automation is for a bot. Create one in Chat first.
         </p>

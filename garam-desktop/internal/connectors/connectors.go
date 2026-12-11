@@ -17,11 +17,14 @@ import (
 // token: KeyringRef names the keyring entry that does, and is empty
 // where the connector has none.
 type Connector struct {
-	ID         string   `json:"id"`
-	Name       string   `json:"name"`
-	ServerURL  string   `json:"serverUrl"`
-	KeyringRef string   `json:"keyringRef"`
-	Bots       []string `json:"bots"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	ServerURL  string `json:"serverUrl"`
+	KeyringRef string `json:"keyringRef"`
+	// Provider is the key of the service the owner signed in to for
+	// it, empty for one added by hand.
+	Provider string   `json:"provider"`
+	Bots     []string `json:"bots"`
 }
 
 // NewConnector is what the owner gives to add a connector. Token is

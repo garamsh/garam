@@ -221,6 +221,7 @@ test("says who asks for what and grants or refuses it", async () => {
             id: "calendar",
             name: "Calendar",
             serverUrl: "https://calendar.example/mcp",
+            provider: "",
             bots: [],
           },
         ],

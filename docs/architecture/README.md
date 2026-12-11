@@ -1918,3 +1918,10 @@ ADRs:
   override it, and an unsandboxed host only in developer mode; amends
   bot ADRs 0034, 0039, 0055 and 0056 and ADR-0219; accepted, not yet
   built
+- [0222](./adr/0222-a-personal-connector-signs-in-with-the-device-flow-of-a-client-garamsh-registers-and-keeps-its-refresh-token-in-the-keyring.md)
+  — a personal connector of a service is signed in to with OAuth's
+  device flow through a public client the garamsh organization
+  registers (GitHub's OAuth App "Garam Desktop" first), with no
+  listener; its refresh token is kept in the keyring and a refused
+  token is refreshed once; supersedes ADR-0219 decisions 16 and 1 in
+  part; accepted, built

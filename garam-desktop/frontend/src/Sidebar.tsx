@@ -44,8 +44,8 @@ export function Sidebar({
   openStar: (star: Star) => void;
   orgSettings: () => void;
   settings: () => void;
-  // The count of what waits, beside the Store.
-  waiting: React.ReactNode;
+  // How many items wait in the Store.
+  waiting: number;
   account: React.ReactNode;
 }) {
   const compact = prefs.collapsed;

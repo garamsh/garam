@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { WaitingCount } from "./Products";
 import { MENU, type MenuId, moved, type SidebarPrefs } from "./sidebarPrefs";
 
 export const MENU_ITEMS: Record<MenuId, { label: string; Icon: LucideIcon }> = {
@@ -87,12 +88,17 @@ export function SidebarMenu({
   go: (id: MenuId) => void;
   change: (to: Partial<SidebarPrefs>) => void;
   hasStore: boolean;
-  // The count of what waits, beside the Store.
-  waiting: React.ReactNode;
+  // How many items wait in the Store.
+  waiting: number;
 }) {
   const [editing, setEditing] = useState(false);
   const order = prefs.order.filter(inMenu(hasStore));
-  const hidden = order.filter((id) => prefs.hidden.includes(id)).length;
+  // A hidden Store is back while something waits in it, so the count is
+  // never out of reach.
+  const listed = order.filter(
+    (id) => !prefs.hidden.includes(id) || (id === "store" && waiting > 0),
+  );
+  const hidden = order.length - listed.length;
 
   if (editing && !compact)
     return (
@@ -106,19 +112,17 @@ export function SidebarMenu({
   return (
     <div className="flex flex-col gap-0.5">
       <div role="group" aria-label="Menu" className="flex flex-col gap-0.5">
-        {order
-          .filter((id) => !prefs.hidden.includes(id))
-          .map((id) => (
-            <SidebarEntry
-              key={id}
-              {...MENU_ITEMS[id]}
-              current={current === id}
-              compact={compact}
-              onClick={() => go(id)}
-            >
-              {id === "store" && waiting}
-            </SidebarEntry>
-          ))}
+        {listed.map((id) => (
+          <SidebarEntry
+            key={id}
+            {...MENU_ITEMS[id]}
+            current={current === id}
+            compact={compact}
+            onClick={() => go(id)}
+          >
+            {id === "store" && waiting > 0 && <WaitingCount count={waiting} />}
+          </SidebarEntry>
+        ))}
       </div>
       {!compact && (
         <button

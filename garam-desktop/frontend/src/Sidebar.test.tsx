@@ -200,18 +200,18 @@ test("keeps nothing under another name while who is signed in is unread", async 
   );
 });
 
+const waiting = {
+  id: "i1",
+  product: "p1",
+  process: "a",
+  parent: "",
+  title: "Launch",
+  content: "",
+  state: ItemState.StateOpen,
+  subItems: null,
+  changedAt: "2026-12-11T10:00:00Z",
+};
 test("reads out what waits in the collapsed rail", async () => {
-  const waiting = {
-    id: "i1",
-    product: "p1",
-    process: "a",
-    parent: "",
-    title: "Launch",
-    content: "",
-    state: ItemState.StateOpen,
-    subItems: null,
-    changedAt: "2026-12-11T10:00:00Z",
-  };
   await show(
     stubCore({
       me: async () => ({ name: "sam", orgs }),
@@ -227,6 +227,34 @@ test("reads out what waits in the collapsed rail", async () => {
       name: /^Store\s*1 waiting for you$/,
     }),
   ).toBeDefined();
+});
+
+test("keeps a hidden Store in the menu while something waits in it", async () => {
+  let items = [waiting];
+  await show(
+    stubCore({
+      me: async () => ({ name: "sam", orgs }),
+      items: async () => items,
+    }),
+  );
+  await within(main()).findByLabelText("1 waiting for you");
+
+  click("Edit menu");
+  click("Hide Store");
+  click("Done");
+
+  expect(menu()).toContain("Store1");
+  expect(screen.getByRole("button", { name: "Edit menu" })).toBeDefined();
+
+  items = [];
+  cleanup();
+  await show(
+    stubCore({
+      me: async () => ({ name: "sam", orgs }),
+      items: async () => items,
+    }),
+  );
+  expect(menu()).toEqual(["Chat", "Documents", "Bots", "Inbox"]);
 });
 
 test("reorders and hides menu items, and keeps that for the user", async () => {

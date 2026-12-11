@@ -60,7 +60,6 @@ test("refuses a product without a manager before asking the core", async () => {
   const createProduct = vi.fn(stubHub.createProduct);
   render(
     <Products
-      organization="Acme"
       core={{ ...stubHub, participants: async () => PEOPLE, createProduct }}
     />,
   );
@@ -75,31 +74,9 @@ test("refuses a product without a manager before asking the core", async () => {
   expect(createProduct).not.toHaveBeenCalled();
 });
 
-test("lists each product as a card with the organization it is in", async () => {
-  render(
-    <Products
-      organization="Acme"
-      core={{
-        ...stubHub,
-        products: async () => [
-          { id: "p1", name: "Website", manager: "crew" },
-          { id: "p2", name: "Shop", manager: "ada" },
-        ],
-      }}
-    />,
-  );
-
-  const list = await screen.findByRole("list", { name: "Products" });
-  expect([...list.children].map((card) => card.textContent)).toEqual([
-    "WebsiteAcme",
-    "ShopAcme",
-  ]);
-});
-
 test("shows lists the core answers as null as empty", async () => {
   render(
     <Products
-      organization="Acme"
       core={{
         ...stubHub,
         participants: async () => PEOPLE,
@@ -149,7 +126,6 @@ test("keeps the last list and says why where a later read fails", async () => {
     .mockRejectedValue(new Error("the hub is closed"));
   render(
     <Products
-      organization="Acme"
       core={{ ...stubHub, participants: async () => PEOPLE, products }}
     />,
   );
@@ -164,13 +140,13 @@ test("keeps the last list and says why where a later read fails", async () => {
     [...screen.getByRole("list", { name: "Products" }).children].map(
       (row) => row.textContent,
     ),
-  ).toEqual(["WebsiteAcme"]);
+  ).toEqual(["Website"]);
 });
 
 test("builds a product managed by a new group and runs an item through a branch", async () => {
   const core = productHub(PEOPLE);
   const handOn = vi.spyOn(core, "handOn");
-  render(<Products organization="Acme" core={core} />);
+  render(<Products core={core} />);
 
   // A group, made from the manager's picker, manages the product.
   await click("New product");
@@ -259,7 +235,7 @@ test("removes a product with its processes and items once the owner confirms", a
     content: "",
   });
   const removeProduct = vi.spyOn(core, "removeProduct");
-  render(<Products organization="Acme" core={core} />);
+  render(<Products core={core} />);
 
   await click(/^Website/);
   await screen.findByRole("region", { name: "Draft" });
@@ -292,7 +268,7 @@ test("says in words why the core keeps a process that holds items", async () => 
     title: "Logo",
     content: "",
   });
-  render(<Products organization="Acme" core={core} />);
+  render(<Products core={core} />);
 
   await click(/^Website/);
   await click("Remove Draft");

@@ -14,7 +14,7 @@ import { Inbox } from "./Inbox";
 import { message } from "./message";
 import type { Bot, Core, Listing, OpenedChat } from "./place";
 import { NotAdmitted, ServiceDown, Unsupported } from "./PlaceState";
-import { Products, WaitingCount } from "./Products";
+import { Products, useWaitingCount } from "./Products";
 import { Settings, type SettingsSection } from "./Settings";
 import { Shell } from "./Shell";
 import { Sidebar } from "./Sidebar";
@@ -90,6 +90,7 @@ export function App({ core }: { core: Core }) {
     [changePrefs],
   );
   const stars = useStoredStars(user && `${user}:stars`);
+  const waiting = useWaitingCount(core);
   const orgs = (signedIn && person?.orgs) || [];
   // The first organization until the user chooses; "" chooses none.
   const org =
@@ -237,11 +238,16 @@ export function App({ core }: { core: Core }) {
         setSigningIn(false);
         setView("store");
         setOpenedItem({ item });
-        // This PC only has no Store: back to the first organization.
-        setPrefs((old) => (old.org === "" ? { ...old, org: undefined } : old));
       }),
-    [onOpenItem, setPrefs],
+    [onOpenItem],
   );
+  // This PC only has no Store, so an opened item goes back to the first
+  // organization. A click from before it is known whose sidebar this is
+  // waits for that, or the stored choice would undo it.
+  useEffect(() => {
+    if (openedItem && user !== undefined)
+      setPrefs((old) => (old.org === "" ? { ...old, org: undefined } : old));
+  }, [openedItem, user, setPrefs]);
 
   // Leaving for another screen forgets what a click had opened.
   const go = (to: MenuId | "settings") => {
@@ -250,6 +256,12 @@ export function App({ core }: { core: Core }) {
     setOpenedChat(undefined);
     setOpenedDocument(undefined);
     setView(to);
+  };
+  // Choosing This PC only leaves the Store for good: choosing an
+  // organization again does not go back to it.
+  const changeSidebar = (to: Partial<SidebarPrefs>) => {
+    if (to.org === "" && view === "store") go("bots");
+    changePrefs(to);
   };
   const showSection = (to: SettingsSection) => {
     go("settings");
@@ -292,7 +304,7 @@ export function App({ core }: { core: Core }) {
         sidebar={
           <Sidebar
             prefs={prefs}
-            change={changePrefs}
+            change={changeSidebar}
             orgs={orgs}
             org={org}
             current={shown}
@@ -300,7 +312,7 @@ export function App({ core }: { core: Core }) {
             openStar={openStar}
             orgSettings={() => showSection("groups")}
             settings={() => go("settings")}
-            waiting={<WaitingCount core={core} />}
+            waiting={waiting}
             account={
               signedIn !== undefined &&
               (signedIn || !onSignIn) && (
@@ -348,7 +360,7 @@ export function App({ core }: { core: Core }) {
         ) : shown === "documents" ? (
           <Documents core={core} opened={openedDocument} />
         ) : shown === "store" && org ? (
-          <Products core={core} organization={org.name} opened={openedItem} />
+          <Products core={core} opened={openedItem} />
         ) : shown === "settings" ? (
           <Settings
             core={core}

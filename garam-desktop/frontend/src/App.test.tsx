@@ -346,11 +346,9 @@ test("carries no bot's failure to the next bot opened", async () => {
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-test.each([
-  ["with the organization chosen", false],
-  ["from This PC only", true],
-])("opens the item a clicked hand-off names, %s", async (_, thisPcOnly) => {
-  let openItem: (item: string) => void = () => {};
+// A core holding one item that waits, whose notification click is
+// open(item).
+function coreWithAHandOff() {
   const launch = {
     id: "i1",
     product: "p1",
@@ -362,57 +360,97 @@ test.each([
     subItems: null,
     changedAt: "2026-12-11T10:00:00Z",
   };
-  render(
-    <App
-      core={{
-        ...coreOf(async () => []),
-        me: async () => ({ name: "sam", orgs: [{ id: "o1", name: "Acme" }] }),
-        onOpenItem: (open) => {
-          openItem = open;
-          return () => {};
-        },
-        product: async () => ({
-          product: { id: "p1", name: "Website", manager: "owner" },
-          processes: [
-            {
-              id: "a",
-              product: "p1",
-              name: "Draft",
-              owner: "owner",
-              next: null,
-            },
-          ],
-        }),
-        items: async () => [launch],
-        item: async () => ({ item: launch, moves: [] }),
-      }}
-    />,
+  const clicked = { open: (_: string) => {} };
+  const core = {
+    ...coreOf(async () => []),
+    me: async () => ({ name: "sam", orgs: [{ id: "o1", name: "Acme" }] }),
+    onOpenItem: (open: (item: string) => void) => {
+      clicked.open = open;
+      return () => {};
+    },
+    product: async () => ({
+      product: { id: "p1", name: "Website", manager: "owner" },
+      processes: [
+        { id: "a", product: "p1", name: "Draft", owner: "owner", next: null },
+      ],
+    }),
+    items: async () => [launch],
+    item: async () => ({ item: launch, moves: [] }),
+  };
+  return { core, clicked };
+}
+
+const mainNav = () => screen.getByRole("navigation", { name: "Main" });
+
+async function chooseOrganization(from: string, to: string) {
+  fireEvent.keyDown(
+    screen.getByRole("button", { name: `Organization: ${from}` }),
+    { key: "Enter" },
   );
-  const nav = screen.getByRole("navigation", { name: "Main" });
-  await within(nav).findByLabelText("1 waiting for you");
+  fireEvent.click(await screen.findByRole("menuitem", { name: to }));
+}
+
+const itemShown = () =>
+  screen.findByRole("heading", { level: 1, name: "Launch" });
+
+test.each([
+  ["with the organization chosen", false],
+  ["from This PC only", true],
+])("opens the item a clicked hand-off names, %s", async (_, thisPcOnly) => {
+  const { core, clicked } = coreWithAHandOff();
+  render(<App core={core} />);
+  await within(mainNav()).findByLabelText("1 waiting for you");
   if (thisPcOnly) {
-    fireEvent.keyDown(
-      screen.getByRole("button", { name: "Organization: Acme" }),
-      { key: "Enter" },
-    );
-    fireEvent.click(
-      await screen.findByRole("menuitem", { name: "This PC only" }),
-    );
-    expect(within(nav).queryByRole("button", { name: /^Store/ })).toBeNull();
+    await chooseOrganization("Acme", "This PC only");
+    expect(
+      within(mainNav()).queryByRole("button", { name: /^Store/ }),
+    ).toBeNull();
   }
 
-  act(() => openItem("i1"));
+  act(() => clicked.open("i1"));
 
-  expect(
-    (await screen.findByRole("heading", { level: 1, name: "Launch" }))
-      .textContent,
-  ).toBe("Launch");
+  expect(await itemShown()).toBeDefined();
   expect(screen.getByText("In Draft of Website")).toBeDefined();
   expect(
-    within(nav)
+    within(mainNav())
       .getByRole("button", { name: /^Store/ })
       .getAttribute("aria-current"),
   ).toBe("page");
+});
+
+test("opens a hand-off clicked before the core says who is signed in", async () => {
+  localStorage.setItem(
+    "garam-desktop:user:sam:sidebar",
+    JSON.stringify({ org: "" }),
+  );
+  const { core, clicked } = coreWithAHandOff();
+  let answer: () => void = () => {};
+  const me = new Promise<void>((resolve) => (answer = resolve));
+  render(<App core={{ ...core, me: () => me.then(core.me) }} />);
+  await within(mainNav()).findByRole("button", { name: "Settings" });
+
+  act(() => clicked.open("i1"));
+  await act(async () => answer());
+
+  expect(await itemShown()).toBeDefined();
+});
+
+test("does not go back to the Store when an organization is chosen again", async () => {
+  const { core, clicked } = coreWithAHandOff();
+  render(<App core={core} />);
+  await within(mainNav()).findByLabelText("1 waiting for you");
+  act(() => clicked.open("i1"));
+  await itemShown();
+
+  await chooseOrganization("Acme", "This PC only");
+  await chooseOrganization("This PC only", "Acme");
+
+  expect(
+    within(mainNav())
+      .getByRole("button", { name: "Bots" })
+      .getAttribute("aria-current"),
+  ).toBe("page");
+  expect(screen.queryByRole("heading", { name: "Launch" })).toBeNull();
 });
 
 test("opens the chat a clicked chat names at its message, from any screen", async () => {

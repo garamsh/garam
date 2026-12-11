@@ -31,12 +31,9 @@ type Showing =
 // notification asks.
 export function Products({
   core,
-  organization,
   opened,
 }: {
   core: HubCore;
-  // The chosen organization's name, which each product's card bears.
-  organization: string;
   opened?: { item: string };
 }) {
   const participants = usePolled(core.participants).data;
@@ -88,7 +85,6 @@ export function Products({
   return (
     <ProductList
       core={core}
-      organization={organization}
       open={openProduct}
       openItem={openItem}
       create={() => setShowing({ at: "writing" })}
@@ -100,11 +96,14 @@ export function Products({
 const waitingFor = (core: HubCore) =>
   core.items({ owner: OWNER, state: ItemState.StateOpen });
 
-// How many items wait for the owner, beside the menu's Store.
-export function WaitingCount({ core }: { core: HubCore }) {
+// How many items wait for the owner.
+export function useWaitingCount(core: HubCore) {
   const read = useCallback(() => waitingFor(core), [core]);
-  const count = usePolled(read).data?.length ?? 0;
-  if (count === 0) return null;
+  return usePolled(read).data?.length ?? 0;
+}
+
+// That count, beside the menu's Store.
+export function WaitingCount({ count }: { count: number }) {
   return (
     <Badge
       aria-label={`${count} waiting for you`}
@@ -117,13 +116,11 @@ export function WaitingCount({ core }: { core: HubCore }) {
 
 function ProductList({
   core,
-  organization,
   open,
   openItem,
   create,
 }: {
   core: HubCore;
-  organization: string;
   open: (id: string) => void;
   openItem: (id: string) => void;
   create: () => void;
@@ -161,9 +158,6 @@ function ProductList({
               >
                 <span className="text-sm font-semibold break-words">
                   {product.name}
-                </span>
-                <span className="mt-auto text-xs text-muted-foreground">
-                  {organization}
                 </span>
               </button>
             </li>

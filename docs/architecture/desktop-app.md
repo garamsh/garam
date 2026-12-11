@@ -58,7 +58,7 @@ The sidebar holds the current organization, which a list changes; Chat,
 Documents, Bots, Inbox and Store; the starred chats, documents and Bots;
 Settings; and the account. The Store, which holds the products, is there
 only with an organization chosen. The person reorders and hides the
-entries. The sidebar is dragged between 200 and 360 pixels, collapses
+entries, and a hidden Store is shown while an item waits in it. The sidebar is dragged between 200 and 360 pixels, collapses
 to a 64-pixel rail of icons, and Ctrl+B hides it. The order, what is
 hidden, the width, the collapsed and hidden states, the chosen
 organization and the stars are kept in the web view's local storage,

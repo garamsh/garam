@@ -104,7 +104,8 @@ export const core = {
     await PlaceService.Restart(name);
   },
   readBot: async (name: string) => await PlaceService.Settings(name),
-  // Changes the Bot to the form after its current task.
+  // Changes the Bot to the form. A running Bot restarts, which cancels
+  // the task in hand.
   updateBot: async (name: string, form: place.Settings) =>
     await PlaceService.UpdateBot(name, form),
   login: async () => await LoginService.Login(),

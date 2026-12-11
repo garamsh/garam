@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
+import { AskDialog } from "./AskDialog";
 import { message } from "./message";
-import type { BotSettings, Core } from "./place";
+import type { Bot, BotSettings, Core } from "./place";
 
 // The names engines go by, by the core's id. An id with none shows as
 // it is.
@@ -18,79 +19,97 @@ const TOO_OLD =
 
 // The engine a bot runs on, and the choice of another. What it can be
 // changed to is what the core reports: the engine the place keeps a
-// login for. With nothing else to pick, it is only shown.
+// login for. With nothing else to pick, it is only shown. A change
+// restarts the bot, so it is asked about first.
 export function EngineSetting({
   core,
-  name,
+  bot,
+  now,
   changed,
 }: {
   core: Core;
-  name: string;
+  bot: Bot;
+  now: number;
   // The Bot was changed: the list is read again.
   changed: () => void;
 }) {
-  const [bot, setBot] = useState<BotSettings>();
-  const [signedIn, setSignedIn] = useState<string>();
-  const [saving, setSaving] = useState<string>();
+  const { name } = bot;
+  const [declared, setDeclared] = useState<BotSettings>();
+  const [loginEngine, setLoginEngine] = useState<string>();
+  const [unread, setUnread] = useState<string>();
+  // The engine chosen and not yet confirmed or saved.
+  const [picked, setPicked] = useState<string>();
+  const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const id = useId();
+  const hint = useId();
 
   useEffect(() => {
-    core.readBot(name).then(setBot, (error: unknown) => {
-      setFailure(`Couldn’t read the engine: ${message(error)}`);
+    core.readBot(name).then(setDeclared, (error: unknown) => {
+      setUnread(`Couldn’t read the engine: ${message(error)}`);
     });
     core.login().then(
-      (answer) => setSignedIn(answer.login?.harness),
+      (answer) => setLoginEngine(answer.login?.harness),
       // The bot's own engine still shows; there is none to add to it.
-      () => setSignedIn(undefined),
+      () => setLoginEngine(undefined),
     );
   }, [core, name]);
 
   const save = async (harness: string) => {
-    setSaving(harness);
+    setSaving(true);
     setFailure(undefined);
     try {
       // Read again, so the write carries what changed since the screen
       // opened.
-      const { settings } = await core.readBot(name);
-      const answer = await core.updateBot(name, {
-        ...settings,
-        definition: { ...settings.definition, harness },
-      });
+      const read = await core.readBot(name);
+      const settings = {
+        ...read.settings,
+        definition: { ...read.settings.definition, harness },
+      };
+      const answer = await core.updateBot(name, settings);
       if (answer.afterCurrentUnsupported) {
         setFailure(TOO_OLD);
       } else {
-        setBot(await core.readBot(name));
+        setDeclared({ ...read, settings });
+        setPicked(undefined);
         changed();
       }
     } catch (error) {
       setFailure(`Couldn’t change the engine: ${message(error)}`);
     } finally {
-      setSaving(undefined);
+      setSaving(false);
     }
   };
 
-  const current = bot?.settings.definition.harness;
-  const engines = [...new Set([current, signedIn])].filter(
+  const current = declared?.settings.definition.harness;
+  const engines = [...new Set([current, loginEngine])].filter(
     (engine): engine is string => Boolean(engine),
   );
-  const writable = bot?.owner === OWN && bot.origin !== Origin.OriginFile;
+  const writable =
+    declared?.owner === OWN && declared.origin !== Origin.OriginFile;
   const choosable = writable && engines.length > 1;
   return (
     <>
       {current && (
         <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 text-sm">
           {choosable ? (
-            <label className="flex flex-1 items-center justify-between gap-3">
-              <span className="flex flex-col">
-                <span className="font-semibold">Engine</span>
-                <span className="text-xs text-muted-foreground">
-                  Changes after the current task.
+            <div className="flex flex-1 items-center justify-between gap-3">
+              <div className="flex flex-col">
+                <label htmlFor={id} className="font-semibold">
+                  Engine
+                </label>
+                <span id={hint} className="text-xs text-muted-foreground">
+                  Changing it restarts the bot and stops its current task.
                 </span>
-              </span>
+              </div>
               <select
-                value={saving ?? current}
-                disabled={saving !== undefined}
-                onChange={(event) => void save(event.target.value)}
+                id={id}
+                aria-describedby={hint}
+                value={current}
+                onChange={(event) => {
+                  setFailure(undefined);
+                  setPicked(event.target.value);
+                }}
                 className="h-8 rounded-md border bg-background px-2 text-sm"
               >
                 {engines.map((engine) => (
@@ -99,7 +118,7 @@ export function EngineSetting({
                   </option>
                 ))}
               </select>
-            </label>
+            </div>
           ) : (
             <dl className="flex flex-1 justify-between gap-3">
               <dt className="font-semibold">Engine</dt>
@@ -108,10 +127,28 @@ export function EngineSetting({
           )}
         </div>
       )}
-      {failure && (
+      {unread && (
         <p role="alert" className="text-xs text-danger">
-          {failure}
+          {unread}
         </p>
+      )}
+      {picked && (
+        <AskDialog
+          bot={bot}
+          now={now}
+          title={`Change ${name} to ${nameOf(picked)}?`}
+          action={saving ? "Changing…" : "Change engine"}
+          working={saving}
+          failure={failure}
+          confirm={() => void save(picked)}
+          close={() => setPicked(undefined)}
+        >
+          <p className="text-sm">
+            {bot.activity.current
+              ? "Changing the engine restarts the bot and stops this task."
+              : "Changing the engine restarts the bot."}
+          </p>
+        </AskDialog>
       )}
     </>
   );

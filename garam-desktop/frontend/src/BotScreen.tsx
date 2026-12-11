@@ -112,7 +112,13 @@ export function BotScreen({
         <>
           <Now bot={bot} now={now} resume={start} />
           {waitsForModel(bot) && <ClaudeLogin core={core} waiting />}
-          <EngineSetting key={name} core={core} name={name} changed={changed} />
+          <EngineSetting
+            key={name}
+            core={core}
+            bot={bot}
+            now={now}
+            changed={changed}
+          />
           <Today bot={bot} openLink={core.openLink} />
           {asking === "pause" && (
             <PauseDialog

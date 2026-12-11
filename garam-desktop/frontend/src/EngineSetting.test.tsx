@@ -4,12 +4,13 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { EngineSetting } from "./EngineSetting";
-import type { BotSettings, Core } from "./place";
+import { type Bot, type BotSettings, type Core, Fault } from "./place";
 import { stubCore } from "./stubCore";
 import { botSettings } from "./stubSettings";
 
@@ -30,18 +31,53 @@ function fake(first: BotSettings, over: Partial<Core> = {}) {
 
 const changed = vi.fn();
 
-const open = async (core: Core) => {
+const AT = "2026-12-05T14:02:00";
+
+const busy: Bot = {
+  name: "reviewer",
+  owner: "cluster",
+  origin: Origin.OriginAPI,
+  revision: "1",
+  role: "Reviews pull requests",
+  stopped: false,
+  stopping: false,
+  available: { status: "True", reason: "Available", since: AT },
+  fault: Fault.NoFault,
+  activity: {
+    current: { summary: "Reviewing PR #412", startedAt: AT },
+    finished: [],
+  },
+};
+
+const idle: Bot = { ...busy, activity: { finished: [] } };
+
+const open = async (core: Core, bot = busy) => {
   await act(async () => {
-    render(<EngineSetting core={core} name="reviewer" changed={changed} />);
+    render(
+      <EngineSetting
+        core={core}
+        bot={bot}
+        now={Date.parse(AT)}
+        changed={changed}
+      />,
+    );
   });
 };
 
+const select = () =>
+  screen.getByRole<HTMLSelectElement>("combobox", { name: "Engine" });
+
 const pick = (engine: string) =>
   act(async () => {
-    fireEvent.change(screen.getByRole("combobox"), {
-      target: { value: engine },
-    });
+    fireEvent.change(select(), { target: { value: engine } });
   });
+
+const press = (name: string) =>
+  act(async () => {
+    fireEvent.click(screen.getByRole("button", { name }));
+  });
+
+const dialog = () => screen.getByRole("alertdialog");
 
 const options = () =>
   screen.getAllByRole("option").map((option) => option.textContent);
@@ -53,6 +89,15 @@ test("only shows the engine where the core reports no other", async () => {
   expect(screen.queryByRole("combobox")).toBeNull();
 });
 
+test("names the choice Engine and describes what a change does", async () => {
+  await open(fake(botSettings("other-engine")).core);
+
+  const hint = select().getAttribute("aria-describedby")!;
+  expect(document.getElementById(hint)?.textContent).toBe(
+    "Changing it restarts the bot and stops its current task.",
+  );
+});
+
 test("saves another engine and keeps the rest of the bot", async () => {
   const before = botSettings("other-engine");
   const { core, updateBot } = fake(before);
@@ -60,11 +105,61 @@ test("saves another engine and keeps the rest of the bot", async () => {
   expect(options()).toEqual(["other-engine", "Claude Code"]);
 
   await pick("claude-code");
+  await press("Change engine");
 
   expect(updateBot).toHaveBeenCalledWith("reviewer", {
     ...before.settings,
     definition: { ...before.settings.definition, harness: "claude-code" },
   });
+  expect(changed).toHaveBeenCalled();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.getByRole("definition").textContent).toBe("Claude Code");
+});
+
+test.each([
+  [
+    "busy",
+    busy,
+    "Changing the engine restarts the bot and stops this task.",
+    "Reviewing PR #412",
+  ],
+  ["idle", idle, "Changing the engine restarts the bot.", "no task"],
+])("asks before changing a %s bot", async (_, bot, warning, doing) => {
+  const { core, updateBot } = fake(botSettings("other-engine"));
+  await open(core, bot);
+
+  await pick("claude-code");
+
+  expect(within(dialog()).getByText(warning)).toBeTruthy();
+  expect(dialog().textContent).toContain(doing);
+  expect(updateBot).not.toHaveBeenCalled();
+
+  await press("Cancel");
+
+  expect(updateBot).not.toHaveBeenCalled();
+  expect(select().value).toBe("other-engine");
+});
+
+test("reports a change as made though the bot cannot be read after", async () => {
+  let written = false;
+  await open(
+    stubCore({
+      readBot: async () => {
+        if (written) throw new Error("the place is down");
+        return botSettings("other-engine");
+      },
+      updateBot: async () => {
+        written = true;
+        return { afterCurrentUnsupported: false };
+      },
+    }),
+  );
+  changed.mockClear();
+
+  await pick("claude-code");
+  await press("Change engine");
+
+  expect(screen.queryByRole("alert")).toBeNull();
   expect(changed).toHaveBeenCalled();
   expect(screen.getByRole("definition").textContent).toBe("Claude Code");
 });
@@ -86,11 +181,11 @@ test("says the service is too old and keeps the engine", async () => {
   await open(core);
 
   await pick("claude-code");
+  await press("Change engine");
 
   expect(screen.getByRole("alert").textContent).toContain("too old");
-  expect(screen.getByRole<HTMLSelectElement>("combobox").value).toBe(
-    "other-engine",
-  );
+  await press("Cancel");
+  expect(select().value).toBe("other-engine");
 });
 
 test("says why a change failed", async () => {
@@ -102,6 +197,7 @@ test("says why a change failed", async () => {
   await open(core);
 
   await pick("claude-code");
+  await press("Change engine");
 
   expect(screen.getByRole("alert").textContent).toBe(
     "Couldn’t change the engine: the place is down",

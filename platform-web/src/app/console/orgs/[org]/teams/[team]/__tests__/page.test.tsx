@@ -47,7 +47,7 @@ function renderTeam() {
 
 /** Opens the choice of whom to add and answers what it offers. */
 async function offered(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("combobox", { name: "Person or agent" }));
+  await user.click(screen.getByRole("combobox", { name: "Member or agent" }));
   const options = await screen.findAllByRole("option");
   return options.map((option) => option.textContent);
 }
@@ -143,7 +143,7 @@ describe("team page", () => {
     await user.click(within(rows[1]).getByRole("button", { name: /^Remove / }));
     const dialog = screen.getByRole("alertdialog");
     expect(within(dialog).queryByText(/0a1b2c3d4e5f6071/)).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Remove from team" }));
+    await user.click(screen.getByRole("button", { name: "Remove from group" }));
 
     await vi.waitFor(() => expect(removed).toEqual([second]));
     // The removal answered closes the dialog, which is what hands the
@@ -382,7 +382,7 @@ describe("team page", () => {
     const user = userEvent.setup();
     const allowed = await renderTeam();
     expect(
-      screen.getByRole("combobox", { name: "Person or agent" }),
+      screen.getByRole("combobox", { name: "Member or agent" }),
     ).toBeInTheDocument();
     expect(
       screen.getAllByRole("button", { name: /^Remove / }).length,
@@ -443,7 +443,7 @@ describe("team page", () => {
     await renderTeam();
 
     expect(
-      screen.getByRole("combobox", { name: "Person or agent" }),
+      screen.getByRole("combobox", { name: "Member or agent" }),
     ).toBeInTheDocument();
     expect(
       screen.getAllByRole("button", { name: /^Remove / }).length,
@@ -530,7 +530,7 @@ describe("team page", () => {
     const user = userEvent.setup();
     await renderTeam();
 
-    await user.click(screen.getByRole("combobox", { name: "Person or agent" }));
+    await user.click(screen.getByRole("combobox", { name: "Member or agent" }));
     // Presence: an option's name goes on to carry the identifier.
     await user.click(
       await screen.findByRole("option", { name: /^1c3d5e7f90a2b4c6 / }),
@@ -543,7 +543,7 @@ describe("team page", () => {
     await user.click(screen.getByRole("tab", { name: "Overview" }));
     // Presence: the trigger shows the option's name and identifier.
     expect(
-      screen.getByRole("combobox", { name: "Person or agent" }),
+      screen.getByRole("combobox", { name: "Member or agent" }),
     ).toHaveTextContent(/^1c3d5e7f90a2b4c6/);
     await user.click(screen.getByRole("tab", { name: "Settings" }));
     expect(screen.getByLabelText("Team name")).toHaveValue("Platform");

@@ -313,7 +313,7 @@ describe("create policy form, the role form", () => {
 
     expect(
       screen.getByText(
-        "This organization's teams, agents and bots are not listed to you, so none of them can be chosen here.",
+        "This organization's groups, agents and bots are not listed to you, so none of them can be chosen here.",
       ),
     ).toBeVisible();
     expect(

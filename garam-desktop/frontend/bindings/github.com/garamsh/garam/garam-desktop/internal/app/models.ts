@@ -13,6 +13,9 @@ import * as place$0 from "../place/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as product$0 from "../product/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as secret$0 from "../secret/models.js";
 
 /**
  * AdmitOutcome says what asking for this account's admission came to.
@@ -323,6 +326,59 @@ export interface ProductDetail {
     "manager": string;
     "processes": product$0.Process[] | null;
 }
+
+/**
+ * SecretAnswer is what a step on a secret came to, where the owner acts
+ * on why it was not taken.
+ */
+export interface SecretAnswer {
+    "state": SecretState;
+
+    /**
+     * Secret is set where Add or Change is done.
+     */
+    "secret"?: secret$0.Secret | null;
+
+    /**
+     * Detail is the core's error, where State is not done. It holds no
+     * value.
+     */
+    "detail": string;
+}
+
+/**
+ * SecretState says what a step on a secret came to.
+ */
+export enum SecretState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The states of a SecretAnswer.
+     *
+     * SecretDone is a step that was taken.
+     */
+    SecretDone = "done",
+
+    /**
+     * SecretNoKeyring is a computer where no Secret Service keyring
+     * answers.
+     */
+    SecretNoKeyring = "noKeyring",
+
+    /**
+     * SecretKeyringLocked is a keyring that stayed locked.
+     */
+    SecretKeyringLocked = "keyringLocked",
+
+    /**
+     * SecretKeyringRefused is a keyring that refused to keep or delete
+     * a value.
+     */
+    SecretKeyringRefused = "keyringRefused",
+};
 
 /**
  * StartOutcome says what asking for the daemon's start came to.

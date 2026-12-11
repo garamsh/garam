@@ -218,6 +218,19 @@ func TestCheck_ToolCallAsksForTheConnectorsGrant(t *testing.T) {
 	assert.Equal(t, permission.AnswerNeedsGrant, check(t, restarted, "ann", permission.ActionToolCall, "mail-server", permission.About{}))
 }
 
+func TestCheck_SecretUseAsksForTheSecretsGrant(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	h := seeded(t, path)
+
+	assert.Equal(t, permission.AnswerNeedsGrant, check(t, h, "bob", permission.ActionSecretUse, "api-key", permission.About{}))
+	grant(t, h, "bob", permission.ActionSecretUse, "api-key")
+
+	restarted := open(t, path)
+	assert.Equal(t, permission.AnswerAllow, check(t, restarted, "bob", permission.ActionSecretUse, "api-key", permission.About{}))
+	assert.Equal(t, permission.AnswerNeedsGrant, check(t, restarted, "bob", permission.ActionToolCall, "api-key", permission.About{}))
+	assert.Equal(t, permission.AnswerNeedsGrant, check(t, restarted, "ann", permission.ActionSecretUse, "api-key", permission.About{}))
+}
+
 // broken is a store that answers nothing.
 type broken struct{ permission.Repository }
 

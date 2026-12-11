@@ -150,7 +150,7 @@ func (p *products) Finish(_ context.Context, actor, task, id string) (product.It
 }
 
 func newProductTools(p *products) bottool.Service {
-	return bottool.NewService(&messages{}, participants{}, newDocuments(), p, &servers{})
+	return bottool.NewService(&messages{}, participants{}, newDocuments(), p, &servers{}, nil)
 }
 
 func TestCall_ListsProductsWithTheirManagers(t *testing.T) {

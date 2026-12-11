@@ -1,0 +1,164 @@
+package secret
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
+)
+
+// suffixes bounds the search for a free identifier.
+const suffixes = 1000
+
+// refPrefix starts the keyring reference of a secret's value.
+const refPrefix = "secret/"
+
+// ref is the keyring reference of the value of the secret id.
+func ref(id string) string { return refPrefix + id }
+
+func (s *service) Add(ctx context.Context, n NewSecret) (Secret, error) {
+	name, err := checkName(n.Name)
+	if err != nil {
+		return Secret{}, err
+	}
+	if n.Value == "" || len(n.Value) > MaxValueBytes {
+		return Secret{}, ErrNoValue
+	}
+	kept, err := sites(n.Sites)
+	if err != nil {
+		return Secret{}, err
+	}
+	if err := s.keyring.Available(ctx); err != nil {
+		return Secret{}, err
+	}
+	base := participant.Slug(name, "secret")
+	for i := 1; i <= suffixes; i++ {
+		added := Secret{ID: participant.Suffixed(base, i), Name: name, Sites: kept, Uses: []Use{}}
+		err := s.repository.Add(ctx, added)
+		if errors.Is(err, ErrTaken) {
+			continue
+		}
+		if err != nil {
+			return Secret{}, err
+		}
+		if err := s.settle(ctx, added.ID, Value(n.Value)); err != nil {
+			if removeErr := s.repository.Remove(ctx, added.ID); removeErr != nil {
+				return Secret{}, errors.Join(err, removeErr)
+			}
+			return Secret{}, err
+		}
+		return added, nil
+	}
+	return Secret{}, ErrTaken
+}
+
+// settle forgets what an earlier secret of the identifier id left on
+// it, then keeps value in the keyring.
+func (s *service) settle(ctx context.Context, id string, value Value) error {
+	if err := s.forget(ctx, id); err != nil {
+		return err
+	}
+	return s.keyring.Set(ctx, ref(id), value)
+}
+
+// forget closes the open grant requests for the secret id, then takes
+// back every grant of it: a request granted before the first step is
+// taken back by the second, and one answered after it is no longer
+// open.
+func (s *service) forget(ctx context.Context, id string) error {
+	if err := s.requests.DeclineAll(ctx, permission.ActionSecretUse, id); err != nil {
+		return err
+	}
+	return s.grants.RevokeAll(ctx, permission.ActionSecretUse, id)
+}
+
+func (s *service) List(ctx context.Context) ([]Secret, error) {
+	kept, err := s.repository.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range kept {
+		if kept[i].Uses, err = s.uses(ctx, kept[i].ID); err != nil {
+			return nil, err
+		}
+	}
+	return kept, nil
+}
+
+// uses answers the bots given the secret id, each with the variable its
+// code is given the value as, where it has one.
+func (s *service) uses(ctx context.Context, id string) ([]Use, error) {
+	bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, id)
+	if err != nil {
+		return nil, err
+	}
+	variables, err := s.repository.Variables(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	uses := []Use{}
+	for _, bot := range bots {
+		uses = append(uses, Use{Bot: bot, Env: variables[bot], Protected: variables[bot] == ""})
+	}
+	return uses, nil
+}
+
+// Change keeps the new value first, so a keyring that refuses it leaves
+// the secret as it was.
+func (s *service) Change(ctx context.Context, id string, c Change) (Secret, error) {
+	name, err := checkName(c.Name)
+	if err != nil {
+		return Secret{}, err
+	}
+	if len(c.Value) > MaxValueBytes {
+		return Secret{}, ErrNoValue
+	}
+	kept, err := sites(c.Sites)
+	if err != nil {
+		return Secret{}, err
+	}
+	if _, err := s.repository.Get(ctx, id); err != nil {
+		return Secret{}, err
+	}
+	if c.Value != "" {
+		if err := s.keyring.Set(ctx, ref(id), Value(c.Value)); err != nil {
+			return Secret{}, err
+		}
+	}
+	changed := Secret{ID: id, Name: name, Sites: kept}
+	if err := s.repository.Change(ctx, changed); err != nil {
+		return Secret{}, err
+	}
+	if changed.Uses, err = s.uses(ctx, id); err != nil {
+		return Secret{}, err
+	}
+	return changed, nil
+}
+
+// Remove deletes the keyring entry, then the grant requests and the
+// grants, then the secret, so a removal that stops part way is finished
+// by removing again.
+func (s *service) Remove(ctx context.Context, id string) error {
+	if _, err := s.repository.Get(ctx, id); err != nil {
+		return err
+	}
+	if err := s.keyring.Delete(ctx, ref(id)); err != nil {
+		return err
+	}
+	if err := s.forget(ctx, id); err != nil {
+		return err
+	}
+	return s.repository.Remove(ctx, id)
+}
+
+// checkName answers name trimmed, or ErrNoName.
+func checkName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || utf8.RuneCountInString(name) > MaxNameRunes {
+		return "", ErrNoName
+	}
+	return name, nil
+}

@@ -9,7 +9,8 @@ decides it for the first release (#2343) and holds the tables of
 packages, rules and records; its decision numbers are cited below.
 **Built is what §What is built lists**: the database, the participants
 and groups, chat, mail and permission, automations, documents,
-connectors, the bots' tools and products, with their screens. The
+connectors, secrets, the bots' tools and products, with their
+screens. The
 sections after it hold the decisions they follow, and §Open questions
 what is not decided.
 The app around them is [desktop-app.md](./desktop-app.md).
@@ -124,7 +125,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   for what was already said, which `internal/message/sqlite/` answers.
   A group's lead acting on itself gets nothing from leading it. A
   connector's tool call is decided through `internal/message/`, whose
-  `UseTool` asks the owner once for a grant it needs. The page lists no
+  `UseTool` asks the owner once for a grant it needs, and a secret's
+  use through its `UseSecret` the same way. The page lists no
   standing grant and revokes and changes none. It lists the groups and
   creates one, under Settings and from the picker of a product's
   manager or a process's owner, and changes and removes none.
@@ -224,8 +226,30 @@ The app around them is [desktop-app.md](./desktop-app.md).
   token. A listing or a call ends after a minute and after 8 MiB read.
   A tool that reports failing is a failed answer, not an error. The
   connectors screen lists them, and the bots call them, below.
+- `internal/secret/` holds the owner's secrets (ADR-0227): a name, the
+  sites the value may be sent to and the value, with its SQLite code in
+  `sqlite/` and its keyring in `keyring/`. `hub.db` keeps the name and
+  the sites, the Secret Service keyring the value under `secret/` and
+  the identifier, and a computer where no keyring answers keeps no
+  secret; no value reaches `hub.db`, a log, an error or the page, which
+  sets one and never reads it back. A site is a host, or `*.` and a
+  domain, with a port where it is not 443. The bots given a secret are
+  its `secret.use` grants, and a bot given it with an environment
+  variable's name is listed with that variable and not protected.
+  Removing a secret deletes its keyring entry, then closes the requests
+  and takes back the grants on it, as removing a connector does.
+  `internal/app/` binds adding, listing, changing, removing, giving and
+  taking back to the page, and answers a keyring that is missing,
+  locked or refusing as a state the page acts on. `Send` puts the value
+  where the bot wrote `{{secret}}` in an https URL, a header or a body,
+  only after `UseSecret` allows the bot the daemon names and the host
+  and port are one of the secret's sites; it follows no redirect, waits
+  a minute at most, and answers the status, the headers and at most
+  128 KiB of the body with the value cut out, raw or URL-escaped,
+  wherever the site echoed it.
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
   `send_mail`, `list_inbox`, `read_mail`, `list_participants`,
+  `list_secrets`, `send_with_secret`,
   `list_documents`, `read_document`, `create_document`,
   `change_document`, `list_products`, `read_product`, `list_items`,
   `read_item`, `create_item`, `change_item`, `hand_on_item` and
@@ -373,10 +397,11 @@ a Bot, a task's result, and the Bot's tool calls carried to the hub
 
 - Chat wakes a bot as a task and notifies a person; mail piles up
   (decisions 10 and 11).
-- Every message, wake and connector call passes `Check(principal,
-  action, resource, about)`, answering `allow`, `deny` or
-  `needs-grant`. A message or wake needing a grant is held; a connector
-  call is refused and the owner gets a grant request (decision 12).
+- Every message, wake, connector call and secret use passes
+  `Check(principal, action, resource, about)`, answering `allow`,
+  `deny` or `needs-grant`. A message or wake needing a grant is held; a
+  connector call or a secret use is refused and the owner gets a grant
+  request (decision 12, ADR-0227).
 - The bot-to-bot switch, the mail limit and the wake chain's limits are
   the owner's settings (decision 13).
 
@@ -433,6 +458,11 @@ Where the ADR is silent the hub decides (#2438):
   organization registers, and its refresh token is in the keyring too
   (ADR-0222). An organization's apps stay with
   [bot ADR 0038](../../bot/docs/architecture/adr/0038-garam-brokers-external-apps-through-one-official-app-per-service-scopes-in-garam-iam-and-short-narrowed-tokens.md).
+- A secret is a value in the keyring that the hub sends, for a bot
+  given it, to the secret's sites alone, so the bot never sees it; a
+  bot whose code must have it is given it as an environment variable,
+  listed as not protected (ADR-0227). Putting that variable in the
+  workspace waits on `bot/`'s interfaces (#2507).
 - Automations are chat from the owner on a schedule (decision 17).
 - Documents are readable and writable by every participant, and their
   HTML runs no script (decision 18): it is kept to an allowlist and
@@ -458,3 +488,6 @@ Where the ADR is silent the hub decides (#2438):
 - [ADR 0223](./adr/0223-a-bot-lists-the-tools-of-each-connector-it-was-given-under-the-connectors-name-and-the-hub-checks-every-call.md)
   — a connector's tools in the lists of the bots given it, and the
   check of each call
+- [ADR 0227](./adr/0227-a-desktop-secret-is-a-keyring-value-with-its-sites-and-a-bot-sends-with-it-through-the-hub-or-is-given-it-as-an-unprotected-environment-variable.md)
+  — a secret in the keyring with its sites, sent with by the hub or
+  given as an unprotected environment variable

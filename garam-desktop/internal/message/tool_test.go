@@ -45,3 +45,19 @@ func TestDeclineAll_ClosesEveryRequestForTheResourceAlone(t *testing.T) {
 	assert.ErrorIs(t, h.Grant(t.Context(), requests[0].ID), message.ErrUnknown)
 	require.NoError(t, h.Grant(t.Context(), open[0].ID))
 }
+
+func TestUseSecret_AsksTheOwnerForTheSecretAlone(t *testing.T) {
+	h := team(t)
+	require.ErrorIs(t, h.UseSecret(t.Context(), "mira", "api-key"), message.ErrNeedsGrant)
+	requests, err := h.Requests(t.Context())
+	require.NoError(t, err)
+	require.Len(t, requests, 1)
+	assert.Equal(t, permission.ActionSecretUse, requests[0].Action)
+	assert.Equal(t, "api-key", requests[0].Resource)
+
+	require.NoError(t, h.Grant(t.Context(), requests[0].ID))
+
+	assert.NoError(t, h.UseSecret(t.Context(), "mira", "api-key"))
+	assert.ErrorIs(t, h.UseTool(t.Context(), "mira", "api-key"), message.ErrNeedsGrant,
+		"a secret's grant gives no connector of the same identifier")
+}

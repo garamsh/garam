@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"database/sql"
+	"net/http"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
@@ -26,6 +27,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/product"
 	productsqlite "github.com/garamsh/garam/garam-desktop/internal/product/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
+	secretsqlite "github.com/garamsh/garam/garam-desktop/internal/secret/sqlite"
 )
 
 // Hub is the hub's services as the app wires them (ADR-0219): the one
@@ -38,6 +41,7 @@ type Hub struct {
 	Documents    document.Service
 	Products     product.Service
 	Connectors   connectors.Service
+	Secrets      secret.Service
 	// Tools serves the bots' calls of the hub's tools over the daemon
 	// while it runs.
 	Tools *bottooldaemon.Server
@@ -49,6 +53,11 @@ type HubParts struct {
 	Daemon *place.Client
 	// Keyring keeps the connectors' tokens.
 	Keyring connectors.Keyring
+	// Values keeps the secrets' values.
+	Values secret.Keyring
+	// Sites carries the requests bots send with a secret, and
+	// http.DefaultTransport where it is nil.
+	Sites http.RoundTripper
 	// Now tells the time, and Sleep paces the tools' server.
 	Now   func() time.Time
 	Sleep place.Sleep
@@ -68,6 +77,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	products := product.NewService(productsqlite.New(db), participants, Waker{Messages: messages}, parts.Now)
 	connected := connectors.NewService(connectorsqlite.New(db), parts.Keyring, permissions, messages,
 		connectormcp.New(), oauth.New(), connectors.GitHub)
+	secrets := secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites)
 	return Hub{
 		Participants: participants,
 		Permissions:  permissions,
@@ -76,7 +86,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Documents:    documents,
 		Products:     products,
 		Connectors:   connected,
-		Tools: bottooldaemon.New(bottool.NewService(messages, participants, documents, products, connected),
+		Secrets:      secrets,
+		Tools: bottooldaemon.New(bottool.NewService(messages, participants, documents, products, connected, secrets),
 			participants, parts.Daemon, parts.Sleep),
 	}, nil
 }

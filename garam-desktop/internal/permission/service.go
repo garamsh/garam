@@ -13,7 +13,7 @@ const mailWindow = time.Hour
 type Service interface {
 	Checker
 	// Grant keeps a standing grant. A group in it, other than as a
-	// connector, is its lead.
+	// connector or a secret, is its lead.
 	Grant(ctx context.Context, g Grant) error
 	// Revoke takes a standing grant back, resolved as Grant resolves
 	// it. A grant not kept is no error.
@@ -72,7 +72,7 @@ func (s *service) Principals(ctx context.Context, action Action, resource string
 }
 
 // resolve names g's principal, and its recipient other than a
-// connector, by the participant a group resolves to.
+// connector or a secret, by the participant a group resolves to.
 func (s *service) resolve(ctx context.Context, g Grant) (Grant, error) {
 	principal, err := s.participants.Resolve(ctx, g.Principal)
 	if err != nil {
@@ -86,7 +86,7 @@ func (s *service) resolve(ctx context.Context, g Grant) (Grant, error) {
 			return Grant{}, fmt.Errorf("grant on %q: %w", g.Resource, err)
 		}
 		g.Resource = recipient.ID
-	case ActionToolCall:
+	case ActionToolCall, ActionSecretUse:
 	default:
 		return Grant{}, ErrAction
 	}

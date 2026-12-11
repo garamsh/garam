@@ -11,24 +11,35 @@ import (
 
 // UseTool implements Service.
 func (s *service) UseTool(ctx context.Context, bot, tool string) error {
-	answer, err := s.permission.Check(ctx, bot, permission.ActionToolCall, tool, permission.About{})
+	return s.use(ctx, bot, permission.ActionToolCall, tool, "call")
+}
+
+// UseSecret implements Service.
+func (s *service) UseSecret(ctx context.Context, bot, secret string) error {
+	return s.use(ctx, bot, permission.ActionSecretUse, secret, "use")
+}
+
+// use checks bot's action on resource, and asks the owner for the
+// grant it needs. verb names the action in an error.
+func (s *service) use(ctx context.Context, bot string, action permission.Action, resource, verb string) error {
+	answer, err := s.permission.Check(ctx, bot, action, resource, permission.About{})
 	if err != nil {
-		return errorx.Wrap(err, fmt.Sprintf("check the call of %q", tool))
+		return errorx.Wrap(err, fmt.Sprintf("check the %s of %q", verb, resource))
 	}
 	switch answer {
 	case permission.AnswerAllow:
 		return nil
 	case permission.AnswerNeedsGrant:
 		err := s.repository.Ask(ctx, Request{
-			ID: rand.Text(), Principal: bot, Action: permission.ActionToolCall, Resource: tool,
+			ID: rand.Text(), Principal: bot, Action: action, Resource: resource,
 			State: RequestOpen, AskedAt: s.now().UTC(),
 		})
 		if err != nil {
 			return err
 		}
-		return errorx.Wrap(ErrNeedsGrant, fmt.Sprintf("call %q", tool))
+		return errorx.Wrap(ErrNeedsGrant, fmt.Sprintf("%s %q", verb, resource))
 	}
-	return errorx.Wrap(ErrDenied, fmt.Sprintf("call %q", tool))
+	return errorx.Wrap(ErrDenied, fmt.Sprintf("%s %q", verb, resource))
 }
 
 // Requests implements Service.

@@ -1,0 +1,109 @@
+package app
+
+import (
+	"context"
+	"errors"
+
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
+)
+
+// SecretService is the owner's secrets. A value goes in with Add or
+// Change and never comes back out.
+type SecretService struct {
+	secrets secret.Service
+}
+
+// NewSecretService returns the service over kept.
+func NewSecretService(kept secret.Service) *SecretService {
+	return &SecretService{secrets: kept}
+}
+
+// SecretState says what a step on a secret came to.
+type SecretState string
+
+// The states of a SecretAnswer.
+const (
+	// SecretDone is a step that was taken.
+	SecretDone SecretState = "done"
+	// SecretNoKeyring is a computer where no Secret Service keyring
+	// answers.
+	SecretNoKeyring SecretState = "noKeyring"
+	// SecretKeyringLocked is a keyring that stayed locked.
+	SecretKeyringLocked SecretState = "keyringLocked"
+	// SecretKeyringRefused is a keyring that refused to keep or delete
+	// a value.
+	SecretKeyringRefused SecretState = "keyringRefused"
+)
+
+// SecretAnswer is what a step on a secret came to, where the owner acts
+// on why it was not taken.
+type SecretAnswer struct {
+	State SecretState `json:"state"`
+	// Secret is set where Add or Change is done.
+	Secret *secret.Secret `json:"secret,omitempty"`
+	// Detail is the core's error, where State is not done. It holds no
+	// value.
+	Detail string `json:"detail"`
+}
+
+// Add keeps a secret, its value in the keyring.
+func (s *SecretService) Add(ctx context.Context, n secret.NewSecret) (SecretAnswer, error) {
+	added, err := s.secrets.Add(ctx, n)
+	if err != nil {
+		return secretKeyringAnswer(err)
+	}
+	return SecretAnswer{State: SecretDone, Secret: &added}, nil
+}
+
+// Secrets lists the secrets with their sites and the bots given each,
+// and no value.
+func (s *SecretService) Secrets(ctx context.Context) ([]secret.Secret, error) {
+	return s.secrets.List(ctx)
+}
+
+// Change renames a secret and sets its sites, and its value where one
+// is given.
+func (s *SecretService) Change(ctx context.Context, id string, c secret.Change) (SecretAnswer, error) {
+	changed, err := s.secrets.Change(ctx, id, c)
+	if err != nil {
+		return secretKeyringAnswer(err)
+	}
+	return SecretAnswer{State: SecretDone, Secret: &changed}, nil
+}
+
+// Remove forgets a secret, its value and every grant of it.
+func (s *SecretService) Remove(ctx context.Context, id string) (SecretAnswer, error) {
+	if err := s.secrets.Remove(ctx, id); err != nil {
+		return secretKeyringAnswer(err)
+	}
+	return SecretAnswer{State: SecretDone}, nil
+}
+
+// Give gives a bot a secret. env is the environment variable the bot's
+// code is given the value as, which the page shows as not protected;
+// empty, the bot uses the secret only through the hub.
+func (s *SecretService) Give(ctx context.Context, id, bot, env string) error {
+	return s.secrets.Give(ctx, id, bot, env)
+}
+
+// TakeBack takes a secret back from a bot.
+func (s *SecretService) TakeBack(ctx context.Context, id, bot string) error {
+	return s.secrets.TakeBack(ctx, id, bot)
+}
+
+// secretKeyringAnswer reads a keyring's failure, which the owner acts
+// on, as an answer; any other failure is an error.
+func secretKeyringAnswer(err error) (SecretAnswer, error) {
+	answer := SecretAnswer{Detail: err.Error()}
+	switch {
+	case errors.Is(err, secret.ErrNoKeyring):
+		answer.State = SecretNoKeyring
+	case errors.Is(err, secret.ErrKeyringLocked):
+		answer.State = SecretKeyringLocked
+	case errors.Is(err, secret.ErrKeyring):
+		answer.State = SecretKeyringRefused
+	default:
+		return SecretAnswer{}, err
+	}
+	return answer, nil
+}

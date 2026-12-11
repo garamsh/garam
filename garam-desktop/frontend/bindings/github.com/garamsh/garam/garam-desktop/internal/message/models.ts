@@ -143,7 +143,8 @@ export interface Message {
 }
 
 /**
- * Request asks the owner for the grant a bot's tool call lacked.
+ * Request asks the owner for the grant a bot's tool call, or its use of
+ * a secret, lacked.
  */
 export interface Request {
     "id": string;

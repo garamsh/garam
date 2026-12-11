@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -20,6 +21,8 @@ const (
 	ListParticipants = "list_participants"
 	ListConnectors   = "list_connectors"
 	AskForConnector  = "ask_for_connector"
+	ListSecrets      = "list_secrets"
+	SendWithSecret   = "send_with_secret"
 	ListDocuments    = "list_documents"
 	ReadDocument     = "read_document"
 	CreateDocument   = "create_document"
@@ -89,7 +92,7 @@ var tools = append([]Tool{
 			`"connector":{"type":"string","description":"The connector's id, from list_connectors"}},` +
 			`"required":["connector"],"additionalProperties":false}`),
 	},
-}, append(documentTools[:], productTools[:]...)...)
+}, slices.Concat(secretTools[:], documentTools[:], productTools[:])...)
 
 func (s *service) Call(ctx context.Context, c Call) Answer {
 	var (
@@ -111,6 +114,10 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 		value, err = s.listConnectors(ctx, c)
 	case AskForConnector:
 		value, err = s.askForConnector(ctx, c)
+	case ListSecrets:
+		value, err = s.listSecrets(ctx, c)
+	case SendWithSecret:
+		value, err = s.sendWithSecret(ctx, c)
 	case ListDocuments:
 		value, err = s.listDocuments(ctx, c)
 	case ReadDocument:
@@ -144,10 +151,10 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 	if err != nil {
 		return failed(err.Error())
 	}
-	if c.Name == ReadDocument || c.Name == ReadItem {
-		// A document's or an item's content is carried once, so the
-		// largest one fits in what the daemon carries
-		// (document.MaxContentBytes).
+	if c.Name == ReadDocument || c.Name == ReadItem || c.Name == SendWithSecret {
+		// A document's or an item's content, and an answer's body, is
+		// carried once, so the largest one fits in what the daemon
+		// carries (document.MaxContentBytes, secret.MaxBodyBytes).
 		return Answer{Text: answered(value).Text}
 	}
 	return answered(value)

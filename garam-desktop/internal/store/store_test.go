@@ -2,8 +2,10 @@ package store_test
 
 import (
 	"database/sql"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -131,4 +133,48 @@ func TestOpen_RecordsAsToldTheChatsKeptBeforeVersion13(t *testing.T) {
 	require.NoError(t, rows.Err())
 	assert.Equal(t, map[string]bool{"chat": true, "reply": false, "handoff": false}, told,
 		"a chat kept before is in the conversation already; a reply or a hand-off still waits to be told")
+}
+
+func TestOpen_KeepsTheGrantsAndRequestsKeptBeforeSecrets(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	before := slices.Index(files, "migrations/0017_secrets.sql")
+	require.Positive(t, before)
+	for _, file := range files[:before] {
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		_, err = db.Exec(string(statements))
+		require.NoError(t, err, file)
+	}
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO participants VALUES
+		('owner', 'person', 'Ada', '', ''), ('mira', 'bot', 'mira', 'Writer', '')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO grants VALUES ('mira', 'wake', 'owner'), ('mira', 'tool.call', 'github')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO grant_requests VALUES ('r1', 'mira', 'tool.call', 'linear', 'open', 1)`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	db, err = store.Open(t.Context(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	var grants, requests int
+	require.NoError(t, db.QueryRow("SELECT count(*) FROM grants").Scan(&grants))
+	require.NoError(t, db.QueryRow("SELECT count(*) FROM grant_requests WHERE state = 'open'").Scan(&requests))
+	assert.Equal(t, 2, grants)
+	assert.Equal(t, 1, requests)
+	_, err = db.Exec(`INSERT INTO grants VALUES ('mira', 'secret.use', 'api-key')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO grant_requests VALUES ('r2', 'mira', 'secret.use', 'api-key', 'open', 2)`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO grant_requests VALUES ('r3', 'mira', 'tool.call', 'linear', 'open', 3)`)
+	require.Error(t, err, "one open request for a principal, an action and a resource")
+	_, err = db.Exec(`INSERT INTO grants VALUES ('mira', 'page.read', 'x')`)
+	require.Error(t, err, "an action that is none of the five")
 }

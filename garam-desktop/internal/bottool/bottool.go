@@ -2,8 +2,9 @@
 // mail, reading its inbox, listing whom it can address, listing,
 // reading, creating and changing documents, reading products and moving
 // their items along a process (ADR-0219 decisions 8 to 10, 14, 15 and
-// 18), and the tools of each connector the owner gave it (decisions 12
-// and 16, ADR-0223). It dispatches each call to the domains as the
+// 18), the tools of each connector the owner gave it (decisions 12
+// and 16, ADR-0223), and the requests it sends with the owner's
+// secrets (ADR-0227). It dispatches each call to the domains as the
 // bot that made it, from the task it has in hand, and knows no
 // transport: bottool/daemon carries the calls over interface 12.
 package bottool
@@ -105,14 +106,17 @@ type service struct {
 	documents    Documents
 	products     Products
 	connectors   Connectors
+	secrets      Secrets
 }
 
 // NewService returns the tools over messages, participants, documents,
-// products and connectors.
+// products, connectors and secrets.
 func NewService(
 	messages Messages, participants Participants, documents Documents, products Products, connectors Connectors,
+	secrets Secrets,
 ) Service {
 	return &service{
-		messages: messages, participants: participants, documents: documents, products: products, connectors: connectors,
+		messages: messages, participants: participants, documents: documents, products: products,
+		connectors: connectors, secrets: secrets,
 	}
 }

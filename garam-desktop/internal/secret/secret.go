@@ -1,0 +1,167 @@
+// Package secret keeps the owner's secrets: each a name, the sites its
+// value may go to and the bots given it, its value in the Secret
+// Service keyring and nowhere else (ADR-0227, ADR-0036). The bots given
+// a secret are the secret.use grants on its identifier. A bot sends a
+// request through the hub, which puts the value in and sends it only to
+// the secret's sites, so the bot never sees the value; a bot whose code
+// must have it is given it as an environment variable, a use the owner
+// sees as not protected.
+package secret
+
+import (
+	"log/slog"
+
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// Placeholder is what a bot writes in a request where the hub puts the
+// secret's value.
+const Placeholder = "{{secret}}"
+
+// Limits of a secret and of a request through the hub.
+const (
+	// MaxNameRunes bounds a secret's name.
+	MaxNameRunes = 200
+	// MaxValueBytes bounds a secret's value.
+	MaxValueBytes = 16 << 10
+	// MaxSites bounds a secret's sites.
+	MaxSites = 64
+	// MaxBodyBytes bounds a request's body and the part of an answer's
+	// body a bot is given, which is carried once within the 1 MiB
+	// interface 12 carries, as a document's content is.
+	MaxBodyBytes = 128 << 10
+)
+
+// Secret is one of the owner's secrets. It never holds the value.
+type Secret struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Sites are where the hub sends the value: a host, or *. and a
+	// domain for its subdomains, each with :port where it is not 443.
+	Sites []string `json:"sites"`
+	// Uses are the bots given the secret, in identifier order.
+	Uses []Use `json:"uses"`
+}
+
+// Use is one bot given a secret.
+type Use struct {
+	Bot string `json:"bot"`
+	// Env is the environment variable the bot's code is given the value
+	// as, empty where the bot uses the secret only through the hub.
+	Env string `json:"env"`
+	// Protected is a use in which the bot never sees the value: one
+	// with no Env.
+	Protected bool `json:"protected"`
+}
+
+// NewSecret is what the owner gives to add a secret. Value goes only to
+// the keyring.
+type NewSecret struct {
+	Name  string   `json:"name"`
+	Value string   `json:"value"`
+	Sites []string `json:"sites"`
+}
+
+// Change is what the owner changes of a secret. An empty Value keeps
+// the value the keyring holds.
+type Change struct {
+	Name  string   `json:"name"`
+	Value string   `json:"value"`
+	Sites []string `json:"sites"`
+}
+
+// Value is a secret's value as the keyring answers it. It prints as
+// [secret], so an error or a log formatted from it holds none.
+type Value string
+
+// String implements fmt.Stringer.
+func (Value) String() string { return "[secret]" }
+
+// GoString implements fmt.GoStringer.
+func (Value) GoString() string { return "[secret]" }
+
+// LogValue implements slog.LogValuer.
+func (Value) LogValue() slog.Value { return slog.StringValue("[secret]") }
+
+// Request is a request a bot sends with a secret through the hub. The
+// hub puts the value where the URL, a header or the body holds
+// Placeholder.
+type Request struct {
+	Secret string `json:"secret"`
+	// Method is GET where it is empty.
+	Method  string            `json:"method"`
+	URL     string            `json:"url"`
+	Headers map[string]string `json:"headers"`
+	Body    string            `json:"body"`
+}
+
+// Response is what a site answered a Request, the value cut out of it
+// wherever the site echoed it.
+type Response struct {
+	Status  int               `json:"status"`
+	Headers map[string]string `json:"headers"`
+	// Body is the answer's body, base64 where Encoding says so.
+	Body string `json:"body"`
+	// Encoding is base64 for a body that is not UTF-8 text, and empty
+	// otherwise.
+	Encoding string `json:"encoding,omitempty"`
+	// Truncated is a body longer than MaxBodyBytes, of which Body is
+	// the start.
+	Truncated bool `json:"truncated,omitempty"`
+}
+
+var (
+	// ErrNoName is a secret without a name, or one longer than
+	// MaxNameRunes.
+	ErrNoName = errorx.New(errorx.KindInvalidArgument, "a secret needs a name of at most 200 characters")
+	// ErrNoValue is a secret added without a value, or with one longer
+	// than MaxValueBytes.
+	ErrNoValue = errorx.New(errorx.KindInvalidArgument, "a secret needs a value of at most 16 KiB")
+	// ErrSite is a site that is not a host, or *. and a domain, with an
+	// optional port, or more sites than MaxSites.
+	ErrSite = errorx.New(errorx.KindInvalidArgument,
+		"a site is a host name or address, or *. and a domain, with :port where it is not 443; at most 64")
+	// ErrEnv is an environment variable's name that is not a letter or
+	// _ and then letters, digits or _, at most 128.
+	ErrEnv = errorx.New(errorx.KindInvalidArgument,
+		"an environment variable is named by a letter or _, then letters, digits or _, at most 128")
+	// ErrNotFound is a secret the hub does not hold.
+	ErrNotFound = errorx.New(errorx.KindNotFound, "no such secret")
+	// ErrTaken is an identifier another secret holds.
+	ErrTaken = errorx.New(errorx.KindAlreadyExists, "the identifier is taken")
+
+	// ErrNoKeyring is a computer where no Secret Service keyring
+	// answers, which keeps no secret.
+	ErrNoKeyring = errorx.New(errorx.KindUnavailable,
+		"no Secret Service keyring answers on this computer, and a secret is kept only with one")
+	// ErrKeyringLocked is a keyring that stayed locked.
+	ErrKeyringLocked = errorx.New(errorx.KindUnavailable, "the Secret Service keyring is locked")
+	// ErrKeyring is a keyring that refused to keep, read or delete a
+	// value.
+	ErrKeyring = errorx.New(errorx.KindUnavailable, "the Secret Service keyring refused")
+	// ErrValueGone is a secret whose value the keyring no longer holds.
+	ErrValueGone = errorx.New(errorx.KindFailedPrecondition,
+		"the keyring no longer holds the secret's value; the owner sets it again")
+
+	// ErrURL is a request's URL that is not an https URL with a host and
+	// no user or fragment, or holds Placeholder in its host.
+	ErrURL = errorx.New(errorx.KindInvalidArgument,
+		"the URL is not an https URL with a host and no user or fragment")
+	// ErrNotASite is a request to a host that is none of the secret's
+	// sites.
+	ErrNotASite = errorx.New(errorx.KindPermissionDenied, "the URL's host is none of the secret's sites")
+	// ErrMethod is a method that is none of GET, HEAD, POST, PUT, PATCH
+	// and DELETE.
+	ErrMethod = errorx.New(errorx.KindInvalidArgument, "the method is none of GET, HEAD, POST, PUT, PATCH and DELETE")
+	// ErrNoPlaceholder is a request that holds Placeholder nowhere, so
+	// no value would go in it.
+	ErrNoPlaceholder = errorx.New(errorx.KindInvalidArgument,
+		"the request holds "+Placeholder+" nowhere: write it in the URL, a header or the body where the value goes")
+	// ErrBody is a request's body longer than MaxBodyBytes.
+	ErrBody = errorx.New(errorx.KindInvalidArgument, "the body is longer than 128 KiB")
+	// ErrTimeout is a site that did not answer in time.
+	ErrTimeout = errorx.New(errorx.KindDeadlineExceeded, "the site did not answer in time")
+	// ErrUnreachable is a request the hub could not send or whose answer
+	// it could not read.
+	ErrUnreachable = errorx.New(errorx.KindUnavailable, "the site could not be reached")
+)

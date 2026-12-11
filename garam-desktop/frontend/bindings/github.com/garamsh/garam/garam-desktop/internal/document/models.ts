@@ -183,6 +183,18 @@ export interface Hunk {
 }
 
 /**
+ * Image is the bytes of one image of a canvas, named by the fileId of the
+ * elements that show it.
+ */
+export interface Image {
+    "document": string;
+    "id": string;
+    "mime": string;
+    "data": string | null;
+    "createdAt": string;
+}
+
+/**
  * Kind says what made a version.
  */
 export enum Kind {

@@ -6,11 +6,13 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 
 import { CanvasLive } from "./CanvasLive";
+import { canvasImagesOf } from "./canvasImages";
 import {
   type DocumentLink,
   type SyncedDocument,
@@ -40,12 +42,14 @@ const AREA = "min-h-96 w-full font-mono text-sm font-normal";
 // session ends, and its edits become one version, where the editor is
 // left.
 export function LiveEditor({
+  core,
   link,
   id,
   format,
   suggestions,
   decide,
 }: {
+  core: HubCore;
   link: DocumentLink;
   id: string;
   format: DocumentFormat;
@@ -53,6 +57,7 @@ export function LiveEditor({
   decide: (suggestion: Suggestion, accept: boolean) => void;
 }) {
   const [synced, setSynced] = useState<SyncedDocument>();
+  const images = useMemo(() => canvasImagesOf(core, id), [core, id]);
   const [failure, setFailure] = useState<string>();
   // Counted up to join again after a session the hub ended.
   const [joined, setJoined] = useState(0);
@@ -98,7 +103,9 @@ export function LiveEditor({
           </Button>
         </div>
       )}
-      {synced && format === "canvas" && <CanvasLive text={synced.text} />}
+      {synced && format === "canvas" && (
+        <CanvasLive text={synced.text} images={images} />
+      )}
       {synced && format !== "canvas" && (
         <Suspense fallback={null}>
           <DocumentText

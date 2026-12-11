@@ -4,6 +4,7 @@ import type * as Y from "yjs";
 import { CanvasEditor } from "./CanvasEditor";
 import { CanvasUnreadable } from "./CanvasUnreadable";
 import { type CanvasPage, canvasOf, encodeCanvas } from "./canvasDocument";
+import type { CanvasImages } from "./canvasImages";
 import { changesBetween } from "./textSync";
 
 // The origin of what this editor writes, so the observer tells it from
@@ -13,7 +14,13 @@ const LOCAL = Symbol("canvas");
 // A canvas edited live: the pages are the document's text, so what
 // another editor, person or bot, draws appears here and what is drawn
 // here is sent as the lines it changes.
-export function CanvasLive({ text }: { text: Y.Text }) {
+export function CanvasLive({
+  text,
+  images,
+}: {
+  text: Y.Text;
+  images?: CanvasImages;
+}) {
   // Undefined where the text does not read as a canvas: it is then shown
   // as it is and nothing is written over it.
   const [pages, setPages] = useState<CanvasPage[] | undefined>(() =>
@@ -44,5 +51,5 @@ export function CanvasLive({ text }: { text: Y.Text }) {
   };
 
   if (!pages) return <CanvasUnreadable content={text.toString()} />;
-  return <CanvasEditor pages={pages} change={write} />;
+  return <CanvasEditor pages={pages} change={write} images={images} />;
 }

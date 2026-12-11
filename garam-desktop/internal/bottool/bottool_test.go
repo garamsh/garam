@@ -147,6 +147,10 @@ func (d *documents) List(context.Context) ([]document.Summary, error) {
 	return []document.Summary{d.held.Summary}, nil
 }
 
+func (d *documents) Images(context.Context, string) ([]document.Image, error) {
+	return nil, nil
+}
+
 func (d *documents) Get(_ context.Context, id string) (document.Document, error) {
 	if id != d.held.ID {
 		return document.Document{}, document.ErrUnknown

@@ -247,7 +247,11 @@ func (s *service) exportCanvasPage(ctx context.Context, c Call) Answer {
 	if err != nil {
 		return failed(err.Error())
 	}
-	svg, err := document.CanvasSVG(d.Content, a.Page)
+	images, err := s.documents.Images(ctx, a.ID)
+	if err != nil {
+		return failed(err.Error())
+	}
+	svg, err := document.CanvasSVG(d.Content, a.Page, images)
 	if err != nil {
 		return failed(err.Error())
 	}

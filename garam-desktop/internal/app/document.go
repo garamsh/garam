@@ -76,7 +76,25 @@ func (s *DocumentService) DocumentHTML(ctx context.Context, id string) (string, 
 	if err != nil {
 		return "", err
 	}
-	return document.HTML(d)
+	var images []document.Image
+	if d.Format == document.FormatCanvas {
+		if images, err = s.documents.Images(ctx, id); err != nil {
+			return "", err
+		}
+	}
+	return document.HTML(d, images)
+}
+
+// PutCanvasImage keeps an image of the canvas document id, as the owner:
+// a png, jpeg, gif or webp of at most 2 MiB, named by the fileId of the
+// elements that show it (ADR-0233).
+func (s *DocumentService) PutCanvasImage(ctx context.Context, id string, image document.Image) error {
+	return s.documents.PutImage(ctx, participant.OwnerID, id, image)
+}
+
+// CanvasImages answers the images of the canvas document id.
+func (s *DocumentService) CanvasImages(ctx context.Context, id string) ([]document.Image, error) {
+	return s.documents.Images(ctx, id)
 }
 
 // CreateDocument keeps a new document the owner wrote.

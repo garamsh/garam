@@ -75,6 +75,10 @@ type Service interface {
 	SetRule(ctx context.Context, actor string, r Rule) error
 	// Move puts the document id in folder, as actor, who is the owner.
 	Move(ctx context.Context, actor, id, folder string) (Summary, error)
+	// PutImage keeps an image of the canvas document id as editor, who
+	// edits it (ADR-0233), and Images answers the images it keeps.
+	PutImage(ctx context.Context, editor, id string, i Image) error
+	Images(ctx context.Context, id string) ([]Image, error)
 	// Access answers participant's level in the document id.
 	Access(ctx context.Context, participant, id string) (Level, error)
 

@@ -177,6 +177,12 @@ export const hubCore = {
   // A document's content as the HTML the core kept for the sandboxed
   // frame.
   documentHtml: async (id: string) => await DocumentService.DocumentHTML(id),
+  // The images of a canvas document, and one put in it (ADR-0233).
+  canvasImages: async (id: string) =>
+    (await DocumentService.CanvasImages(id)) ?? [],
+  putCanvasImage: async (id: string, image: document.Image) => {
+    await DocumentService.PutCanvasImage(id, image);
+  },
   createDocument: async (draft: DocumentDraft) =>
     await DocumentService.CreateDocument(draft),
   changeDocument: async (id: string, draft: DocumentDraft) =>

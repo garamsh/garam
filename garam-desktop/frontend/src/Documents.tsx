@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CopyWriter, LiveEditor, SuggestEditor } from "./DocumentEditor";
 import { CanvasRead } from "./CanvasUnreadable";
 import { emptyCanvas, encodeCanvas } from "./canvasDocument";
+import { canvasImagesOf } from "./canvasImages";
 import { DocumentFrame } from "./DocumentFrame";
 import { Copies, History, Suggestions } from "./DocumentPanels";
 import { type DocumentLink, hubDocumentLink } from "./documentSync";
@@ -323,6 +324,7 @@ function DocumentView({
     useCallback(() => core.documentAccess(id), [core, id]),
   );
   const level = access.data ?? shown?.level;
+  const canvasImages = useMemo(() => canvasImagesOf(core, id), [core, id]);
   const inline = useMemo(
     () =>
       (suggestions.data ?? [])
@@ -430,7 +432,10 @@ function DocumentView({
           )}
           {view === "read" &&
             (shown.document.format === "canvas" ? (
-              <CanvasRead content={shown.document.content} />
+              <CanvasRead
+                content={shown.document.content}
+                images={canvasImages}
+              />
             ) : shown.document.format === "txt" ? (
               <pre className="rounded-xl border bg-card p-4 text-sm whitespace-pre-wrap break-words">
                 {shown.document.content}
@@ -441,6 +446,7 @@ function DocumentView({
           {view === "edit" &&
             (level === DocumentLevel.LevelEdit ? (
               <LiveEditor
+                core={core}
                 link={link}
                 id={id}
                 format={shown.document.format}

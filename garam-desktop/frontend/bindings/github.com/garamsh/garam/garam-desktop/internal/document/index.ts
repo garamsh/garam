@@ -16,6 +16,7 @@ export type {
     Editor,
     Folder,
     Hunk,
+    Image,
     NewCopy,
     NewFolder,
     NewSuggestion,

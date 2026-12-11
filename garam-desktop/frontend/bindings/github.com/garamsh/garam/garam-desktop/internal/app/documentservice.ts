@@ -20,6 +20,13 @@ import * as document$0 from "../document/models.js";
 import * as $models from "./models.js";
 
 /**
+ * CanvasImages answers the images of the canvas document id.
+ */
+export function CanvasImages(id: string): $CancellablePromise<document$0.Image[] | null> {
+    return $Call.ByID(1455411930, id);
+}
+
+/**
  * ChangeDocument makes the document what the owner wrote, over the
  * draft's version.
  */
@@ -178,6 +185,15 @@ export function MoveDocument(id: string, folder: string): $CancellablePromise<do
  */
 export function PushDocumentUpdate(session: string, update: string | null): $CancellablePromise<void> {
     return $Call.ByID(1811340584, session, update);
+}
+
+/**
+ * PutCanvasImage keeps an image of the canvas document id, as the owner:
+ * a png, jpeg, gif or webp of at most 2 MiB, named by the fileId of the
+ * elements that show it (ADR-0233).
+ */
+export function PutCanvasImage(id: string, image: document$0.Image): $CancellablePromise<void> {
+    return $Call.ByID(1025847886, id, image);
 }
 
 /**

@@ -86,6 +86,7 @@ type Documents interface {
 	Create(ctx context.Context, author string, d document.Draft) (document.Document, error)
 	Change(ctx context.Context, editor, id string, d document.Draft) (document.Document, error)
 	Access(ctx context.Context, participant, id string) (document.Level, error)
+	Images(ctx context.Context, id string) ([]document.Image, error)
 	Folders(ctx context.Context) ([]document.Folder, []document.Rule, error)
 	Version(ctx context.Context, id string, number int) (document.Version, error)
 	History(ctx context.Context, id string) ([]document.Version, error)

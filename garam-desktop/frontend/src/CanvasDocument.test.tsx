@@ -20,7 +20,10 @@ import {
 } from "./hub";
 import { stubHub } from "./stubHub";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  added = [];
+});
 
 // Excalidraw draws on a real canvas, which jsdom has none of: this
 // stands in for it. It shows the ids of its scene, gives the editor the
@@ -28,12 +31,18 @@ afterEach(cleanup);
 // asks for.
 type Element = { id: string; version: number; isDeleted: boolean };
 let scene: Element[] = [];
+type Files = Record<
+  string,
+  { id: string; mimeType: string; dataURL: string; created: number }
+>;
 let report:
   | ((
       elements: Element[],
-      state?: { newElement: object | null; multiElement?: object | null },
+      state?: { newElement?: object | null; multiElement?: object | null },
+      files?: Files,
     ) => void)
   | undefined;
+let added: { id: string }[] = [];
 vi.mock("@excalidraw/excalidraw", () => ({
   Excalidraw: ({
     initialData,
@@ -47,7 +56,8 @@ vi.mock("@excalidraw/excalidraw", () => ({
     excalidrawAPI?: (api: unknown) => void;
     onChange?: (
       elements: Element[],
-      state?: { newElement: object | null; multiElement?: object | null },
+      state?: { newElement?: object | null; multiElement?: object | null },
+      files?: Files,
     ) => void;
     UIOptions: { tools: { image: boolean } };
   }) => {
@@ -60,6 +70,9 @@ vi.mock("@excalidraw/excalidraw", () => ({
         getSceneElements: () => scene,
         updateScene: ({ elements }: { elements: Element[] }) =>
           setShown(elements),
+        addFiles: (files: { id: string }[]) => {
+          added = files;
+        },
       });
     }, []);
     return (
@@ -123,6 +136,14 @@ const hubOf = (
   documentHtml: async () => "",
   documentAccess: async () => DocumentLevel.LevelEdit,
   ...over,
+});
+
+const PNG = "data:image/png;base64,iVBORw0KGgo=";
+const file = (id: string, dataURL = PNG) => ({
+  id,
+  mimeType: dataURL.slice(5, dataURL.indexOf(";")),
+  dataURL,
+  created: 1,
 });
 
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
@@ -196,12 +217,13 @@ test("the owner makes a canvas with a first page", async () => {
   );
 });
 
-test("a canvas reads as a board of its pages, with no image tool", async () => {
+test("a canvas reads as a board of its pages, with the image tool in Edit only", async () => {
   const hub = liveHub(canvas(line("e1"), line("e2")));
   await open(hubOf(doc(canvas(line("e1"), line("e2")))), hub.link);
 
   const board = await screen.findByTestId("board", {}, { timeout: 5000 });
   expect(board.getAttribute("data-view")).toBe("true");
+  expect(board.getAttribute("data-images")).toBe("false");
   expect(board.textContent).toBe("e1,e2");
   expect(screen.getByRole("tab", { name: "Cover" })).toBeTruthy();
   expect(screen.queryByText(/garam-canvas/)).toBeNull();
@@ -210,7 +232,7 @@ test("a canvas reads as a board of its pages, with no image tool", async () => {
   await waitFor(() =>
     expect(screen.getByTestId("board").getAttribute("data-view")).toBe("false"),
   );
-  expect(screen.getByTestId("board").getAttribute("data-images")).toBe("false");
+  expect(screen.getByTestId("board").getAttribute("data-images")).toBe("true");
 });
 
 test("what is drawn is sent as the lines it changes, and what a bot draws appears", async () => {
@@ -364,4 +386,112 @@ test("a line still being drawn is not sent until it is done", async () => {
   expect(hub.text()).toBe(canvas(line("e1")));
   report!([el("e1"), el("e2")], { newElement: null, multiElement: null });
   await waitFor(() => expect(hub.text()).toBe(canvas(line("e1"), line("e2"))));
+});
+
+test("the images the hub keeps are given to the board", async () => {
+  const hub = liveHub(canvas(line("e1", { type: "image", fileId: "f1" })));
+  const canvasImages = vi.fn(async () => [
+    {
+      document: "c1",
+      id: "f1",
+      mime: "image/png",
+      data: "iVBORw0KGgo=",
+      createdAt: "2026-12-12T10:00:00Z",
+    },
+  ]);
+  await open(
+    hubOf(doc(canvas(line("e1", { type: "image", fileId: "f1" }))), {
+      canvasImages,
+    }),
+    hub.link,
+  );
+
+  await waitFor(() => expect(added.map((f) => f.id)).toEqual(["f1"]));
+  expect(canvasImages).toHaveBeenCalledWith("c1");
+});
+
+test("an image is put in the hub before the element that names it is written", async () => {
+  const hub = liveHub(canvas(line("e1")));
+  const order: string[] = [];
+  const putCanvasImage = vi.fn(async () => {
+    order.push(`put:${hub.text().includes("f1")}`);
+  });
+  await open(hubOf(doc(canvas(line("e1"))), { putCanvasImage }), hub.link);
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  await waitFor(() =>
+    expect(screen.getByTestId("board").textContent).toBe("e1"),
+  );
+
+  const image = el("e2", { type: "image", fileId: "f1" });
+  report!([el("e1"), image], { newElement: null }, { f1: file("f1") });
+
+  await waitFor(() => expect(hub.text()).toContain('"fileId":"f1"'));
+  expect(putCanvasImage).toHaveBeenCalledTimes(1);
+  expect(putCanvasImage).toHaveBeenCalledWith(
+    "c1",
+    expect.objectContaining({
+      document: "c1",
+      id: "f1",
+      mime: "image/png",
+      data: "iVBORw0KGgo=",
+    }),
+  );
+  expect(order).toEqual(["put:false"]);
+
+  // The same image again is not put again.
+  report!(
+    [el("e1"), image, el("e3")],
+    { newElement: null },
+    { f1: file("f1") },
+  );
+  await waitFor(() => expect(hub.text()).toContain('"id":"e3"'));
+  expect(putCanvasImage).toHaveBeenCalledTimes(1);
+});
+
+test("an image the hub refuses is told, and the board goes back without its element", async () => {
+  const hub = liveHub(canvas(line("e1")));
+  const putCanvasImage = vi.fn(async () => {
+    throw new Error("a canvas holds at most 32 images");
+  });
+  await open(hubOf(doc(canvas(line("e1"))), { putCanvasImage }), hub.link);
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  await waitFor(() =>
+    expect(screen.getByTestId("board").textContent).toBe("e1"),
+  );
+
+  report!(
+    [el("e1"), el("e2", { type: "image", fileId: "f1" })],
+    { newElement: null },
+    { f1: file("f1") },
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "a canvas holds at most 32 images",
+  );
+  expect(hub.text()).toBe(canvas(line("e1")));
+  await waitFor(() =>
+    expect(screen.getByTestId("board").textContent).toBe("e1"),
+  );
+});
+
+test("an image of a type the hub does not keep is not sent", async () => {
+  const hub = liveHub(canvas(line("e1")));
+  const putCanvasImage = vi.fn(async () => {});
+  await open(hubOf(doc(canvas(line("e1"))), { putCanvasImage }), hub.link);
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  await waitFor(() =>
+    expect(screen.getByTestId("board").textContent).toBe("e1"),
+  );
+
+  report!(
+    [el("e1"), el("e2", { type: "image", fileId: "f2" })],
+    { newElement: null },
+    { f2: file("f2", "data:image/svg+xml;base64,PHN2Zy8+") },
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "An image is a png, jpeg, gif or webp of at most 2 MiB.",
+  );
+  expect(putCanvasImage).not.toHaveBeenCalled();
+  expect(hub.text()).toBe(canvas(line("e1")));
 });

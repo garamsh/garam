@@ -74,9 +74,17 @@ GOLANGCI_LINT = $(GOLANGCI_LINT_DIR)/golangci-lint
 $(GOLANGCI_LINT):
 	GOBIN="$(GOLANGCI_LINT_DIR)" go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
 
+# The repository's shared tidy check (go-tidy-check), which reads
+# GO_TIDY_EXCLUDE. It names a module by the folder make runs in, so it runs in
+# a make of its own in each module's folder, reading go.mk alone.
+go_mk = $(CURDIR)/../tooling/make/go.mk
+
 lint: $(GOLANGCI_LINT)
 	@for module in $(go_modules); do \
 		(cd $$module && $(go_packages); echo "go vet ./... under $$PWD"; go vet ./...) || exit $$?; \
+	done
+	@for module in $(go_modules); do \
+		$(MAKE) --no-print-directory -C $$module -f $(go_mk) --eval 'tidy-check: ; $$(go-tidy-check)' tidy-check || exit $$?; \
 	done
 	@for module in $(go_modules); do \
 		(cd $$module && echo "golangci-lint $(GOLANGCI_LINT_VERSION) run ./... under $$PWD" && $(GOLANGCI_LINT) run ./...) || exit $$?; \

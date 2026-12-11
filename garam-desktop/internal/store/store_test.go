@@ -259,3 +259,35 @@ func TestOpen_KeepsWhatReferToADocumentWhenItsFormatCheckGainsCanvas(t *testing.
 		VALUES ('d3', 'Other', '', 'pdf', '', 'owner', 'owner', 1, 1)`)
 	require.Error(t, err, "a format the check does not name is still refused")
 }
+
+func TestOpen_KeepsTheMessagesKeptBeforeVersion21InTheDefaultConversation(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	before := len(files) - 1
+	for _, file := range files[:before] {
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		_, err = db.Exec(string(statements))
+		require.NoError(t, err, file)
+	}
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role, soul) VALUES
+		('owner', 'person', 'Ada', '', ''), ('mira', 'bot', 'mira', 'Writer', '')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO messages (id, sender, recipient, body, sent_at) VALUES
+		('old', 'owner', 'mira', 'before topics', 1)`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	db, err = store.Open(t.Context(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	var thread string
+	require.NoError(t, db.QueryRow("SELECT thread FROM messages WHERE id = 'old'").Scan(&thread))
+	assert.Equal(t, "default", thread)
+}

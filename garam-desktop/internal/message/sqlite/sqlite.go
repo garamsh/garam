@@ -25,11 +25,11 @@ func New(db *sql.DB) *Repository {
 }
 
 const insert = "INSERT INTO messages " +
-	"(id, kind, sender, recipient, group_id, body, replied_to, sent_at, state, chain, depth, result, item) " +
-	"VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?)"
+	"(id, kind, sender, recipient, group_id, body, replied_to, sent_at, state, chain, depth, result, item, thread) " +
+	"VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?)"
 
 const columns = "m.id, m.kind, m.sender, m.recipient, m.group_id, m.body, COALESCE(m.replied_to, ''), " +
-	"m.sent_at, m.state, m.chain, m.depth, m.result, m.item"
+	"m.sent_at, m.state, m.chain, m.depth, m.result, m.item, m.thread"
 
 // Add implements message.Repository.
 func (r *Repository) Add(ctx context.Context, m message.Message, bot string) error {
@@ -58,11 +58,12 @@ func addTask(ctx context.Context, tx *sql.Tx, id, bot string) error {
 
 // Conversation implements message.Repository. It shows chat, and a
 // task's result, which to a bot is mail (ADR-0219 decision 11).
-func (r *Repository) Conversation(ctx context.Context, a, b string) (all []message.Entry, err error) {
+func (r *Repository) Conversation(ctx context.Context, a, b, thread string) (all []message.Entry, err error) {
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT "+columns+", COALESCE(t.state, '') FROM messages m LEFT JOIN tasks t ON t.message = m.id "+
 			"WHERE (m.kind = 'chat' OR m.result = 1) AND m.state = 'sent' AND "+
-			"((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) ORDER BY m.seq", a, b)
+			"((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) AND m.thread = ?3 "+
+			"ORDER BY m.seq", a, b, thread)
 	if err != nil {
 		return nil, fmt.Errorf("read the conversation: %w", err)
 	}
@@ -85,7 +86,7 @@ func (r *Repository) Conversations(
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT "+columns+" FROM messages m WHERE m.seq IN (SELECT MAX(seq) FROM messages "+
 			"WHERE (kind = 'chat' OR result = 1) AND state = 'sent' AND (sender = ?1 OR recipient = ?1) "+
-			"GROUP BY CASE WHEN sender = ?1 THEN recipient ELSE sender END) ORDER BY m.seq DESC",
+			"GROUP BY CASE WHEN sender = ?1 THEN recipient ELSE sender END, thread) ORDER BY m.seq DESC",
 		participant)
 	if err != nil {
 		return nil, errorx.Wrap(err, "list the conversations")
@@ -96,7 +97,7 @@ func (r *Repository) Conversations(
 		if err := scan(rows, &c.Last); err != nil {
 			return nil, errorx.Wrap(err, "list the conversations")
 		}
-		c.With = c.Last.Sender
+		c.With, c.Thread = c.Last.Sender, c.Last.Thread
 		if c.With == participant {
 			c.With = c.Last.Recipient
 		}
@@ -192,8 +193,16 @@ func (r *Repository) write(ctx context.Context, change func(*sql.Tx) error) erro
 func values(m message.Message) []any {
 	return []any{
 		m.ID, m.Kind, m.Sender, m.Recipient, m.Group, m.Body, m.RepliedTo, m.SentAt.UnixMilli(),
-		m.State, m.Chain, m.Depth, m.Result, m.Item,
+		m.State, m.Chain, m.Depth, m.Result, m.Item, thread(m),
 	}
+}
+
+// thread is the thread m is in, the default one unless it names one.
+func thread(m message.Message) string {
+	if m.Thread == "" {
+		return message.DefaultThread
+	}
+	return m.Thread
 }
 
 // scan reads the columns of one message, and then more.
@@ -201,7 +210,7 @@ func scan(row interface{ Scan(...any) error }, m *message.Message, more ...any) 
 	var sentAt int64
 	into := append([]any{
 		&m.ID, &m.Kind, &m.Sender, &m.Recipient, &m.Group, &m.Body, &m.RepliedTo, &sentAt,
-		&m.State, &m.Chain, &m.Depth, &m.Result, &m.Item,
+		&m.State, &m.Chain, &m.Depth, &m.Result, &m.Item, &m.Thread,
 	}, more...)
 	if err := row.Scan(into...); err != nil {
 		return err

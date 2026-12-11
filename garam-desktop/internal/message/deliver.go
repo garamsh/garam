@@ -52,7 +52,11 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		if err != nil {
 			return nil, err
 		}
-		err = s.bots.Give(ctx, task.Bot, id, input(task.Message.Sender, task.Message.Body, unread))
+		content, err := s.taskInput(ctx, task, unread)
+		if err != nil {
+			return nil, err
+		}
+		err = s.bots.Give(ctx, task.Bot, id, content)
 		switch {
 		// A given identifier is one an earlier run gave and did not
 		// record.
@@ -104,6 +108,7 @@ func (s *service) reply(ctx context.Context, task Task, text string) (Message, e
 	}
 	m := s.message(kind, task.Bot, to.ID, text, task.Message.ID)
 	m.Chain, m.Depth, m.Result = task.Message.Chain, task.Message.Depth+1, true
+	m.Thread = task.Message.Thread
 	return m, nil
 }
 

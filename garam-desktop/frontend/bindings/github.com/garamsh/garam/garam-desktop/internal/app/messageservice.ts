@@ -30,6 +30,13 @@ export function ApproveMessage(id: string, forGood: boolean): $CancellablePromis
 }
 
 /**
+ * CloseThread closes a topic conversation, which stays readable.
+ */
+export function CloseThread(thread: string): $CancellablePromise<void> {
+    return $Call.ByID(2868034282, thread);
+}
+
+/**
  * Conversation answers the chat between the owner and the bot.
  */
 export function Conversation(bot: string): $CancellablePromise<message$0.Entry[] | null> {
@@ -45,11 +52,26 @@ export function ConversationBetween(a: string, b: string): $CancellablePromise<m
 }
 
 /**
+ * ConversationIn answers the chat of the owner with the bot in one of
+ * its conversations, a closed one included.
+ */
+export function ConversationIn(bot: string, thread: string): $CancellablePromise<message$0.Entry[] | null> {
+    return $Call.ByID(1127277746, bot, thread);
+}
+
+/**
  * Conversations answers every chat the participant takes part in, the
  * latest first.
  */
 export function Conversations(participant: string): $CancellablePromise<message$0.Conversation[] | null> {
     return $Call.ByID(2882628262, participant);
+}
+
+/**
+ * CreateThread opens a topic conversation with the bot.
+ */
+export function CreateThread(bot: string, title: string): $CancellablePromise<message$0.Thread> {
+    return $Call.ByID(1980959058, bot, title);
 }
 
 /**
@@ -95,6 +117,13 @@ export function RefuseMessage(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * RenameThread retitles a topic conversation.
+ */
+export function RenameThread(thread: string, title: string): $CancellablePromise<void> {
+    return $Call.ByID(452595892, thread, title);
+}
+
+/**
  * SendMail keeps the owner's mail to recipient, answering the message
  * repliedTo where that is one.
  */
@@ -108,4 +137,20 @@ export function SendMail(recipient: string, body: string, repliedTo: string): $C
  */
 export function SendMessage(bot: string, body: string): $CancellablePromise<message$0.Message> {
     return $Call.ByID(910731495, bot, body);
+}
+
+/**
+ * SendMessageIn keeps the owner's chat to the bot in a conversation of
+ * it: "default" or a topic's id from Threads.
+ */
+export function SendMessageIn(bot: string, thread: string, body: string): $CancellablePromise<message$0.Message> {
+    return $Call.ByID(2743827148, bot, thread, body);
+}
+
+/**
+ * Threads answers the bot's open conversations with the owner: the
+ * default one first, then the topics.
+ */
+export function Threads(bot: string): $CancellablePromise<message$0.Thread[] | null> {
+    return $Call.ByID(93958815, bot);
 }

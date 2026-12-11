@@ -60,6 +60,31 @@ type Message struct {
 	// Item is the item a hand-off's wake is about, empty for any other
 	// message. A hand-off is chat: it wakes a bot or notifies a person.
 	Item string `json:"item,omitempty"`
+	// Thread is the conversation of the owner and a bot the chat is in:
+	// DefaultThread or the identifier of one of the bot's topic threads.
+	Thread string `json:"thread,omitempty"`
+}
+
+// DefaultThread is the identifier of a bot's default conversation. Every
+// message is in one thread; the default has no record, each topic thread
+// has one.
+const DefaultThread = "default"
+
+// ThreadTitleMax is the most runes of a topic thread's title.
+const ThreadTitleMax = 80
+
+// Thread is one conversation of the owner with a bot: its default one,
+// or a topic of its own. A thread keeps its own messages and, in the
+// bot's hand-off, its own context; SOUL and memory are the bot's.
+type Thread struct {
+	// ID is DefaultThread for a bot's default conversation.
+	ID  string `json:"id"`
+	Bot string `json:"bot"`
+	// Title is empty for the default thread.
+	Title     string    `json:"title"`
+	CreatedAt time.Time `json:"createdAt"`
+	// Closed is true for a topic thread that takes no new message.
+	Closed bool `json:"closed"`
 }
 
 // Draft is a message to be sent. Recipient names a participant, or a
@@ -70,6 +95,11 @@ type Draft struct {
 	Recipient string
 	Body      string
 	RepliedTo string
+	// Thread is the thread of the owner's chat with a bot, and for a
+	// bot's chat to the owner the thread it answers. Empty is the default
+	// thread, except for a bot's chat to the owner from a task the owner
+	// sent in a thread: that answers the task's thread.
+	Thread string
 	// Task is the task a bot sends from, the one it has in hand: what it
 	// sends is in that task's wake chain (ADR-0219 decision 9). The
 	// owner sends from none.
@@ -172,8 +202,11 @@ type Entry struct {
 // Conversation is the chat a participant has with another: who that
 // is, and the last message either sent.
 type Conversation struct {
-	With string  `json:"with"`
-	Last Message `json:"last"`
+	With string `json:"with"`
+	// Thread is the thread of the chat; a bot's chats with the owner are
+	// one conversation for each thread.
+	Thread string  `json:"thread,omitempty"`
+	Last   Message `json:"last"`
 }
 
 // Result is how the daemon says a task stands.
@@ -190,6 +223,16 @@ var (
 	ErrBody = errorx.New(errorx.KindInvalidArgument, "a message is empty or longer than the daemon takes")
 	// ErrKind is a message that is neither chat nor mail.
 	ErrKind = errorx.New(errorx.KindInvalidArgument, "a message is chat or mail")
+	// ErrThread is a thread the chat cannot be in: none, another bot's,
+	// or one given to a chat that is not between the owner and a bot.
+	ErrThread = errorx.New(errorx.KindNotFound, "no such conversation of that bot with the owner")
+	// ErrThreadClosed is a topic thread that was closed.
+	ErrThreadClosed = errorx.New(errorx.KindFailedPrecondition, "the conversation is closed")
+	// ErrThreadTitle is a title that is empty or too long.
+	ErrThreadTitle = errorx.New(errorx.KindInvalidArgument, "a conversation's title is 1 to 80 characters")
+	// ErrDefaultThread is a change to the default conversation, which is
+	// neither renamed nor closed.
+	ErrDefaultThread = errorx.New(errorx.KindFailedPrecondition, "the default conversation is neither renamed nor closed")
 	// ErrNoTask is a bot's send that names no task, or one the bot does
 	// not have in hand: it would escape the wake chain's limits.
 	ErrNoTask = errorx.New(errorx.KindFailedPrecondition, "a bot sends only from the task it has in hand")

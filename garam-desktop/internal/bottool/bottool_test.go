@@ -337,6 +337,17 @@ func TestCall_SendsAsTheCallFromItsTask(t *testing.T) {
 	assert.JSONEq(t, `{"id":"m1","state":"sent"}`, string(answer.Structured))
 }
 
+func TestCall_ChatsToTheConversationItNames(t *testing.T) {
+	sent := &messages{}
+	s := bottool.NewService(sent, participants{}, newDocuments(), newProducts(), &servers{}, nil)
+
+	answer := s.Call(t.Context(), call(bottool.SendChat, `{"to":"owner","text":"hi","conversation":"c1"}`))
+
+	require.False(t, answer.Failed, answer.Text)
+	require.Len(t, sent.drafts, 1)
+	assert.Equal(t, "c1", sent.drafts[0].Thread)
+}
+
 func TestCall_TellsTheBotWhyItFailed(t *testing.T) {
 	for name, c := range map[string]struct {
 		call   bottool.Call

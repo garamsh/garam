@@ -48,8 +48,11 @@ func TestWorkspacesOf_TakesALoginFolderAtAPCWithAClaudeCodeImageAlone(t *testing
 	other.workspaceImages = map[string]string{"codex": fixtureImage}
 	_, _, err = workspacesOf(t.Context(), other, "place")
 	assert.ErrorContains(t, err, "needs --workspace-image claude-code=IMAGE")
-	_, _, err = workspacesOf(t.Context(), daemonConfig{userLoginDir: "/var/lib/login", options: cfg.options}, "place")
-	assert.ErrorContains(t, err, "--user-login-dir needs", "a login with no workspaces")
+	// With no container provider the login is signed in on the host (ADR 0062), and no image takes it.
+	none, closeNone, err := workspacesOf(t.Context(), daemonConfig{userLoginDir: "/var/lib/login", options: cfg.options}, "place")
+	require.NoError(t, err)
+	assert.Nil(t, none)
+	assert.NoError(t, closeNone())
 
 	// The control: at a PC with the image, the provider is linked.
 	provider, closeProvider, err := workspacesOf(t.Context(), cfg, "place")

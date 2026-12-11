@@ -15,7 +15,6 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
-	"github.com/garamsh/garam/bot/internal/daemon/loginrun"
 	"github.com/garamsh/garam/bot/pkg/containerworkspace"
 )
 
@@ -37,6 +36,8 @@ type daemonConfig struct {
 	userLoginDir string
 	// The uids the place names as its login's (T-5); none, no peer reaches a login.
 	loginUIDs []int
+	// The host's claude program a login on the host runs (ADR 0062); empty, claude on the PATH.
+	loginClaude string
 }
 
 // loginHarness is the one harness whose workspaces get the user's login folder, which holds a
@@ -74,7 +75,8 @@ func newDaemonCommand() *cobra.Command {
 	flags.StringToStringVar(&cfg.workspaceImages, "workspace-image", nil, "the image of a harness's workspaces, harness=image, repeated for each; with --container-host and --workspace-helper-image, or none of the three, and then the daemon serves no workspaces")
 
 	flags.BoolVar(&cfg.workspaceNetwork, "workspace-network", false, "give each workspace made from then on the public IPv4 internet, and no private, link-local or host address; off, a workspace has no network")
-	flags.StringVar(&cfg.userLoginDir, "user-login-dir", "", "the place's login store, a folder of the engine's host the daemon writes the place owner's long-lived Claude token to, mounted read-only into each claude-code workspace made from then on, whose processes can read the token; only at a pc")
+	flags.StringVar(&cfg.userLoginDir, "user-login-dir", "", "the place's login store, a folder of the host the daemon writes the place owner's long-lived Claude token to, mounted read-only into each claude-code workspace made from then on, whose processes can read the token; only at a pc")
+	flags.StringVar(&cfg.loginClaude, "login-claude", "", "the host's claude program the daemon signs the place's login in with where it links no container provider, in a sandbox of its own; empty, claude on the daemon's PATH")
 	flags.IntSliceVar(&cfg.loginUIDs, "login-uid", nil, "a uid the place names as its login's, repeated for each (T-5); a login is served to these uids alone, and the connector's own uid is refused")
 
 	return command
@@ -111,8 +113,9 @@ func loginImageOf(cfg daemonConfig, set int) (string, error) {
 	if cfg.options.Kind != v1alpha1.PlacePC {
 		return "", errors.New("--user-login-dir is a pc's alone")
 	}
+	// With no container provider the daemon signs the login in on the host, and no image takes it.
 	if set == 0 {
-		return "", errors.New("--user-login-dir needs --container-host, --workspace-helper-image and --workspace-image")
+		return "", nil
 	}
 	image := cfg.workspaceImages[loginHarness]
 	if image == "" && set == 3 {
@@ -207,11 +210,7 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 	}
 	opts.LoginOwners = cfg.loginUIDs
 	if cfg.userLoginDir != "" {
-		runner, err := loginrun.New(loginrun.Config{
-			Harness: loginHarness, Image: cfg.workspaceImages[loginHarness],
-			Store: cfg.userLoginDir, EngineHost: cfg.containerHost,
-			Logger: cfg.options.Logger,
-		})
+		runner, err := loginRunner(cfg)
 		if err != nil {
 			return daemon.Options{}, err
 		}

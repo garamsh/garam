@@ -61,3 +61,29 @@ func TestDaemonOptions_KeepsNoLoginWithoutAFolder(t *testing.T) {
 	assert.Empty(t, opts.LoginHarnesses)
 	assert.False(t, opts.LoginChecks)
 }
+
+// TestDaemonOptions_SignsInOnTheHostWithNoContainerProvider holds that a place with a login folder
+// and no container provider signs it in on the host (ADR 0062), whose runner makes the store as the
+// daemon's account; the control, with the container provider, leaves the store to the engine and
+// makes nothing.
+func TestDaemonOptions_SignsInOnTheHostWithNoContainerProvider(t *testing.T) {
+	host := daemonConfig{userLoginDir: filepath.Join(t.TempDir(), "login"), loginUIDs: []int{1000}}
+	host.options.Kind = v1alpha1.PlacePC
+	// The host's sandbox may be refused here, as to root or without bubblewrap; the runner makes the
+	// store before it asks for the sandbox.
+	_, _ = daemonOptions(host)
+	assert.DirExists(t, host.userLoginDir, "the host runner made the store")
+
+	container := daemonConfig{
+		userLoginDir:    filepath.Join(t.TempDir(), "login"),
+		containerHost:   "unix:///run/user/1000/podman/podman.sock",
+		helperImage:     "helper@sha256:0",
+		workspaceImages: map[string]string{loginHarness: "claude-code@sha256:0"},
+		loginUIDs:       []int{1000},
+	}
+	container.options.Kind = v1alpha1.PlacePC
+	opts, err := daemonOptions(container)
+	require.NoError(t, err)
+	require.Len(t, opts.LoginHarnesses, 1)
+	assert.NoDirExists(t, container.userLoginDir, "the container runner makes no store")
+}

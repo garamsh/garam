@@ -108,6 +108,18 @@ Know what this grants:
 - A workspace made before the setting holds no login. Remove its containers and volumes, named `garam-<place>-gb-...`, so that it is made again.
 - Removing the flag and restarting the daemon stops the workspaces that hold the login. To end the login itself, remove the folder's `oauth-token`.
 
+### On the host, with no container engine
+
+Where the daemon is given none of `--container-host`, `--workspace-helper-image` and `--workspace-image`, it signs the folder in on the host instead, for Bots in the host sandbox ([ADR 0062](../architecture/adr/0062-the-places-claude-login-is-signed-in-on-the-host-in-a-sandbox-of-its-own-where-the-daemon-links-no-container-provider.md)). It runs the host's own `claude setup-token` and its verification as its own account, each in a sandbox of its own that sees the folder and the `claude` install and nothing else of yours, and reaches Anthropic's hosts alone; it writes the token as its own account, which the Bots in the host sandbox run as. What changes from the steps above:
+
+- The folder belongs to the account the daemon runs as, not to uid `65532`; the daemon makes it, mode 0700, where it can. A folder signed in through containers holds a token the daemon cannot read, and its check fails: remove its `oauth-token` and sign in again.
+- Install Claude Code where that account reads it, and give `--login-claude=/path/to/claude` unless `claude` is on the daemon's `PATH`. A `claude` that npm installed runs with the `node` beside it or under `/usr`.
+- Leave out `--workspace-network`, which needs the container provider; the sign-in reaches Anthropic through its sandbox's own proxy.
+- The host needs bubblewrap and unprivileged user namespaces, as the host sandbox does.
+- The package's unit does not allow it yet. By systemd.exec(5), `RestrictNamespaces=yes` refuses bubblewrap its namespaces, `ProtectSystem=strict` keeps the folder read-only to the daemon, and `MemoryDenyWriteExecute=yes` refuses the JIT `claude` runs with. Run the daemon as your own account, as a user service or by hand, until the unit is changed.
+
+A headless install signs in by hand: run `claude setup-token`, and write the token it prints as the daemon's account, with `umask 077`, to the folder's `oauth-token`.
+
 ## Start
 
 ```sh

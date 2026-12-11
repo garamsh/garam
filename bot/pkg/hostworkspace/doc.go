@@ -26,4 +26,9 @@
 // namespace of its own, so that two workspaces' ports do not meet, and its own folder, /tmp and /run.
 // It enforces no egress rule, so it takes none, and it is not a conforming implementation of
 // interface 3: it exists for development alone.
+//
+// A Sandbox runs one Command outside any workspace, in a sandbox built as a workspace's is, on its
+// caller's standard streams, a terminal among them: the guest helper's run stage takes the serve
+// stage's place. It sends out only to the host names it lists, on port 443, through a proxy of its
+// own. The daemon's login run on the host is its one caller (bot ADR 0062).
 package hostworkspace

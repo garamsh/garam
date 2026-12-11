@@ -1,6 +1,6 @@
 # ADR 0058: The place's Claude login is signed in through the daemon and read-only in its Bots
 
-> Status: accepted; decisions 3 and 4 replace ADR 0056's read-write mount; ADR 0059 decides what decision 4's data volume holds and what removes it
+> Status: accepted; decisions 3 and 4 replace ADR 0056's read-write mount; ADR 0059 decides what decision 4's data volume holds and what removes it; where the daemon links no container provider, ADR 0062 replaces decision 2's container runs, decision 1's owner uid 65532 and decision 8's network with runs on the host in a sandbox of their own
 > Date: 2026-12-06
 
 ## Context

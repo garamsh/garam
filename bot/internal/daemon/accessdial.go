@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -23,6 +25,8 @@ import (
 type dialed struct {
 	subject, pin, bot, uid string
 	workspace              workspace.Name
+	// provider holds the workspace.
+	provider *WorkspaceProvider
 
 	// The fields below are held under dials.mu.
 	// conns are the process's and the workspace's ends, nil while the dial is reserved.
@@ -139,7 +143,7 @@ func (s *accessServer) dial(w http.ResponseWriter, r *http.Request, c caller) er
 	if err != nil {
 		return err
 	}
-	d := &dialed{subject: c.subject, pin: c.pin, bot: c.name, uid: c.bot.UID, workspace: t.name}
+	d := &dialed{subject: c.subject, pin: c.pin, bot: c.name, uid: c.bot.UID, workspace: t.name, provider: t.provider}
 	if err := s.dials.reserve(d); err != nil {
 		return err
 	}
@@ -185,7 +189,7 @@ func (s *accessServer) connect(ctx context.Context, c caller, t target) (net.Con
 	}
 	done := make(chan result, 1)
 	go func() {
-		conn, err := s.workspace.Provider.Dial(ctx, t.name, agent.Port)
+		conn, err := t.provider.Provider.Dial(ctx, t.name, agent.Port)
 		done <- result{conn, err}
 	}()
 	select {
@@ -272,16 +276,18 @@ func (s *accessServer) watchProvider(ctx context.Context) {
 	}
 }
 
-// report tells the place whether the provider answers (PLACE-1).
+// report tells the place whether each provider answers (PLACE-1).
 func (s *accessServer) report(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(ctx, s.providerTimeout)
-	defer cancel()
-	provider := v1alpha1.Provider{Name: s.workspace.Name, Ready: true}
-	if _, err := s.workspace.Provider.List(ctx); err != nil {
-		s.log.Warn("the workspace provider does not answer", "provider", s.workspace.Name, "error", err)
-		provider.Ready, provider.Message = false, "the provider does not answer"
+	for _, name := range slices.Sorted(maps.Keys(s.providers)) {
+		call, cancel := context.WithTimeout(ctx, s.providerTimeout)
+		provider := v1alpha1.Provider{Name: name, Ready: true}
+		if _, err := s.providers[name].Provider.List(call); err != nil {
+			s.log.Warn("the workspace provider does not answer", "provider", name, "error", err)
+			provider.Ready, provider.Message = false, "the provider does not answer"
+		}
+		cancel()
+		s.place(provider)
 	}
-	s.place(provider)
 }
 
 // closeEnded closes each dial that passed no byte for DialIdle (DIAL-3), and each whose instance
@@ -306,17 +312,22 @@ func (s *accessServer) closeEnded() {
 // closeStopped closes the dials of each workspace that is gone or does not run (DIAL-4). A provider
 // that fails to answer says nothing of the workspace, so its dials stay.
 func (s *accessServer) closeStopped(ctx context.Context) {
-	dialedTo := map[workspace.Name]bool{}
-	for _, d := range s.dials.snapshot() {
-		dialedTo[d.workspace] = true
+	type held struct {
+		provider *WorkspaceProvider
+		name     workspace.Name
 	}
-	for name := range dialedTo {
+	dialedTo := map[held]bool{}
+	for _, d := range s.dials.snapshot() {
+		dialedTo[held{d.provider, d.workspace}] = true
+	}
+	for to := range dialedTo {
+		name := to.name
 		call, cancel := context.WithTimeout(ctx, s.providerTimeout)
-		ws, err := s.workspace.Provider.Get(call, name)
+		ws, err := to.provider.Provider.Get(call, name)
 		cancel()
 		switch {
 		case errors.Is(err, workspace.ErrNotFound), err == nil && ws.Status.Phase != workspace.PhaseRunning:
-			s.dials.closeWhere(func(d *dialed) bool { return d.workspace == name })
+			s.dials.closeWhere(func(d *dialed) bool { return d.provider == to.provider && d.workspace == name })
 		case err != nil && ctx.Err() == nil:
 			s.log.Warn("a dialed workspace is not read; keeping its dials", "workspace", name, "error", err)
 		}

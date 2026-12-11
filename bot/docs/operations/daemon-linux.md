@@ -9,10 +9,12 @@ The packages are built from a checkout of this repository and installed on a mac
 | Path | What it is |
 |---|---|
 | `/usr/bin/garam-bot` | The binary |
+| `/usr/lib/garam-bot/claude-adapter` | The `claude-code` adapter each host sandbox workspace starts |
 | `/usr/lib/garam-bot/daemon-start` | The unit's start script, which gives the daemon its socket group and the uids of the group's members |
 | `/usr/lib/systemd/system/garam-bot-daemon.service` | The system unit, `garam-bot-daemon.service` |
 | `/etc/garam-bot/daemon.env` | The daemon's flags |
-| `/etc/garam-bot/declarations/workspaceclass-standard.yaml` | The WorkspaceClass `standard`, provider `container` |
+| `/etc/garam-bot/declarations/workspaceclass-standard.yaml` | The WorkspaceClass `standard`, provider `host-sandbox`, the class the app's forms give a Bot |
+| `/etc/garam-bot/declarations/workspaceclass-container.yaml` | The WorkspaceClass `container`, provider `container` |
 | `/etc/garam-bot/bindings/` | The daemon's bindings directory, empty |
 | `/etc/garam-bot/admit.d/` | Who is admitted: one file per uid |
 | `/usr/lib/sysusers.d/garam-bot.conf` | The account and groups `systemd-sysusers` makes |
@@ -36,9 +38,50 @@ sudo pacman -U ./dist/packages/*.pkg.tar.zst # Arch
 
 The packages are for the building machine's architecture. Installing neither enables nor starts the service.
 
-## Give the daemon workspaces
+## The host sandbox
 
-The daemon runs the images of the engine it reaches, so build them on that machine, from a clean checkout:
+Every Bot's workspace runs on this computer in a sandbox by default ([garam ADR-0220](../../../docs/architecture/adr/0220-a-bots-work-runs-on-the-host-in-an-os-sandbox-by-default-and-a-container-or-a-microvm-is-a-choice.md)): bubblewrap and Landlock, as the `garam-bot` account. The Bot writes only in its own folder under `/var/lib/garam-bot-daemon/host-sandbox`, sees the system's folders (`/usr`, `/etc`, `/opt`) read-only and nothing else of the host, no home folder among them, and reaches the network only through the daemon's proxy, which lets out what its rules allow. What it does not stop is in [security.md](../architecture/security.md).
+
+It needs three things of the computer, and needs no flag:
+
+1. **bubblewrap**, which the package recommends: `sudo apt-get install bubblewrap`, `sudo dnf install bubblewrap` or `sudo pacman -S bubblewrap`.
+2. **Unprivileged user namespaces for bubblewrap.** Ubuntu 23.10 and later refuse them to a program AppArmor does not allow. Check, as the daemon's account:
+
+   ```sh
+   sysctl kernel.apparmor_restrict_unprivileged_userns   # 1 on such an Ubuntu
+   sudo -u garam-bot bwrap --unshare-all --die-with-parent --ro-bind / / true && echo works
+   ```
+
+   Where the second line fails with `setting up uid map: Permission denied`, give bubblewrap a profile that allows them, and check again:
+
+   ```sh
+   sudo tee /etc/apparmor.d/bwrap <<'PROFILE'
+   abi <abi/4.0>,
+   include <tunables/global>
+   profile bwrap /usr/bin/bwrap flags=(unconfined) {
+     userns,
+     include if exists <local/bwrap>
+   }
+   PROFILE
+   sudo apparmor_parser -r /etc/apparmor.d/bwrap
+   ```
+
+   The profile lets every account's bubblewrap make user namespaces, which is what bubblewrap is for; the package does not install it for you.
+3. **Claude Code where the sandbox sees it.** The adapter runs the `claude` command it finds on `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`, so install Claude Code system-wide, for example with Node.js and `sudo npm install -g @anthropic-ai/claude-code`, which puts it under `/usr/local`. One installed in a home folder is hidden from the sandbox. To use one installed elsewhere, outside `/home`, name its folder with `--sandbox-read-only=PATH` in `DAEMON_EXTRA_FLAGS`, and link it into `/usr/local/bin`.
+
+Where one of these is missing, the daemon starts all the same, logs `the host sandbox is not linked` with the reason, and reports the provider `host-sandbox` not ready with it; a Bot of the class `standard` then waits with no workspace.
+
+The daemon logs at its start whether it is on. `--no-host-sandbox` turns it off.
+
+**Developer mode.** `--sandbox-developer-mode` runs the host sandbox's workspaces with no sandbox: every file and network address the `garam-bot` account reaches is open to each Bot's harness, which runs with its permission prompts off. It is off unless the flag is given, no declaration can turn it on, and the daemon logs a warning at every start while it is on. It is for developing garam itself, not for getting a Bot's work done.
+
+**Upgrading from a release that ran `standard` in a container.** The package's `standard` class now names the host sandbox, where the old class file was not changed by hand; one changed by hand is kept, and the new one is written beside it as the package manager does for a changed configuration file. A Bot of the class gets a new, empty workspace at its next task, and where the container flags are still given the daemon deletes its container and the container's volume, with the Bot's files in it. To keep a Bot in its container, give it the class `container` before the upgrade, and keep the container flags below.
+
+**The Claude login** is signed in on the host, as the daemon's account, which the sandbox's Bots run as ([Log in once](#log-in-once)).
+
+## Give the daemon containers
+
+A Bot whose class is `container` runs in a container instead. The daemon runs the images of the engine it reaches, so build them on that machine, from a clean checkout:
 
 ```sh
 make local-images
@@ -46,23 +89,25 @@ make local-images
 
 It ends by printing a `DAEMON_WORKSPACE_FLAGS=` line. Put that line in `/etc/garam-bot/daemon.env` in place of the commented one. The line names both images by digest, as interface 3 requires, which an image that was never pushed has only on Docker's containerd image store (`docker info` lists `io.containerd.snapshotter.v1`); on another store `make local-images` fails and says so.
 
-Without that line the daemon starts, and a Bot it runs has no workspace.
+Without that line the daemon starts, and a Bot whose class is `container` has no workspace.
 
 A workspace has no network. To give it the public internet, uncomment `DAEMON_EXTRA_FLAGS=--workspace-network` in the same file; what that reaches and what it needs of the host kernel is [runtime.md](../architecture/runtime.md) §A host of several Bots.
 
-The internet reaches only a Bot that declares `permissions.egress`: the daemon runs a second container provider with no network, and a Bot that declares none has its workspace there, even with the flag on. A Bot that declares egress has its workspace narrowed to the hosts it names: the daemon resolves them and writes the addresses the place's rule allows into the workspace's spec, and its `EgressNarrowed` condition is `True` with the reason `HostsEnforced`, naming any host the rule drops. Where every declared host is outside the rule the daemon acquires no workspace, and the condition is `False` with the reason `NoAllowedHosts`. Changing whether a Bot declares egress, or which hosts it declares, makes its workspace again, and its data in the old one is lost until interface 3 has an operation that keeps it (garam-bot#1473); so does the first start after an upgrade of a Bot that declares none, where the flag is on.
+The internet reaches only a Bot that declares `permissions.egress`: the daemon runs a second provider beside each, the host sandbox and the container, with no network, and a Bot that declares none has its workspace there, even with the flag on. A Bot that declares egress has its workspace narrowed to the hosts it names: the daemon resolves them and writes the addresses the place's rule allows into the workspace's spec, and its `EgressNarrowed` condition is `True` with the reason `HostsEnforced`, naming any host the rule drops. Where every declared host is outside the rule the daemon acquires no workspace, and the condition is `False` with the reason `NoAllowedHosts`. Changing whether a Bot declares egress, or which hosts it declares, makes its workspace again, and its data in the old one is lost until interface 3 has an operation that keeps it (garam-bot#1473); so does the first start after an upgrade of a Bot that declares none, where the flag is on.
 
 ## Log in once
 
-This gives the Bots' `claude-code` workspaces your own Claude login. Do it after `make local-images` and before the first Bot runs. Everything stays on this computer: garam never receives, stores or relays the login, and the daemon reaches the folder only by running the harness's own login ([ADR 0058](../architecture/adr/0058-the-places-claude-login-is-signed-in-through-the-daemon-and-kept-outside-every-workspace.md)).
+This gives the Bots' `claude-code` workspaces your own Claude login. Do it before the first Bot runs. Everything stays on this computer: garam never receives, stores or relays the login, and the daemon reaches the folder only by running the harness's own login ([ADR 0058](../architecture/adr/0058-the-places-claude-login-is-signed-in-through-the-daemon-and-kept-outside-every-workspace.md), [ADR 0062](../architecture/adr/0062-the-places-claude-login-is-signed-in-on-the-host-in-a-sandbox-of-its-own-wherever-the-daemon-runs-the-host-sandbox.md)).
 
-Use a folder made for this, not your `~/.claude`. Keep it outside `/home`. It belongs to uid `65532`, the user the workspace image runs as, and nobody else on the host reads it:
+Where the daemon runs the host sandbox, the default, it signs the folder in on the host: it runs the host's own `claude setup-token` and its verification as its own account, each in a sandbox of its own that sees the folder and the `claude` install and nothing else, and reaches Anthropic's hosts alone. It writes the token as its own account, which the Bots in the host sandbox run as. Bots whose class is `container` then get no login; with `--no-host-sandbox` the daemon signs in through containers instead ([below](#with---no-host-sandbox-in-containers)). One folder serves one of the two.
+
+Use a folder made for this, not your `~/.claude`. Keep it outside `/home`. It belongs to the daemon's account, and nobody else on the host reads it; the package's unit lets the daemon write `/var/lib/garam-bot-login` alone:
 
 ```sh
-sudo install -d -m 0700 -o 65532 -g 65532 /var/lib/garam-bot-login
+sudo install -d -m 0700 -o garam-bot -g garam-bot /var/lib/garam-bot-login
 ```
 
-In `/etc/garam-bot/daemon.env`, beside the `DAEMON_WORKSPACE_FLAGS` line, set:
+Install Claude Code where the daemon's account reads it, under the system paths, as for the host sandbox's Bots ([above](#the-host-sandbox)), or name it with `--login-claude=/path/to/claude`. In `/etc/garam-bot/daemon.env`, set:
 
 ```sh
 DAEMON_EXTRA_FLAGS="--workspace-network --user-login-dir=/var/lib/garam-bot-login --login-uid=1000"
@@ -70,7 +115,7 @@ DAEMON_EXTRA_FLAGS="--workspace-network --user-login-dir=/var/lib/garam-bot-logi
 
 `--login-uid` names the uids a login is served to; it is the person's own uid, which `id -u` prints, never the daemon's account and never the `garam-connector` account's, which the daemon refuses. Repeat it for each owner. systemd reads the file literally, so write the number, not a command. `--workspace-network` is needed: without it the harness cannot reach its model. Then restart the daemon where it runs already.
 
-Sign in from the app or the CLI, which runs the harness's own long-lived-token flow in its image and writes the token it prints to the folder:
+Sign in from the app or the CLI, which runs the harness's own long-lived-token flow and writes the token it prints to the folder:
 
 ```sh
 curl --unix-socket /run/garam-bot-daemon/api.sock -X POST \
@@ -79,46 +124,45 @@ curl --unix-socket /run/garam-bot-daemon/api.sock -X POST \
 
 Open the `url` it answers, sign in, and paste the code back with `POST .../logins/claude-code/session/code`. The daemon writes the token only once one small call of the harness with it succeeds, and `GET .../logins/claude-code` then answers `loggedIn`. It makes that call again at its start, when the token in the folder changes, after a task of a Bot that uses it fails, and at least every 12 hours; between calls it reads the folder alone every 15 minutes. Each call is one short request on your subscription. A call that reaches no verdict, such as one that cannot reach Anthropic, leaves the state as the last call found it, and `message` says why and when the token was last verified. The daemon also logs one line for it, `a login's verification reached no verdict`, with the reason: the provider's error status and type, a call that ran out of time, or the harness's exit status where it printed no result. Neither carries any part of the token.
 
-A headless install signs in by hand instead. Run the harness's own flow in the image you built, from the checkout you ran `make local-images` in, and write the token it prints to the folder:
+A headless install signs in by hand instead: run `claude setup-token`, copy the token it prints, whole (it begins `sk-ant-oat`, and a terminal narrower than the token wraps it), and write it as the daemon's account, with nothing else in the file:
 
 ```sh
-sudo docker run --rm -it --user 65532:65532 \
-  -e HOME=/tmp -e CLAUDE_CONFIG_DIR=/tmp \
-  --entrypoint claude "garam-bot-claude-code:$(git rev-parse HEAD)" setup-token
-```
-
-Open the address it prints, sign in, and copy the token it prints, whole: it begins `sk-ant-oat`, and a terminal narrower than the token wraps it. Write it to the folder as the image's user, with nothing else in the file:
-
-```sh
-sudo sh -c 'umask 077; cat > /var/lib/garam-bot-login/oauth-token; chown 65532:65532 /var/lib/garam-bot-login/oauth-token'
+sudo -u garam-bot sh -c 'umask 077; cat > /var/lib/garam-bot-login/oauth-token'
 ```
 
 The daemon reports a token it has not verified as `unknown`, and verifies it within 15 minutes, or at once when it restarts.
 
 The folder's check takes one line of the shape `claude setup-token` prints: `sk-ant-oat`, two digits, `-` and at least 20 more letters, digits, `_` or `-`. Anything else is `missing`. Whether Anthropic then takes the token is decided only by the daemon's call with it. A `claude setup-token` token is the one this guide signs in with. An access token copied from an interactive Claude Code login passes the check where it has that shape, but no call has yet reached a verdict on one: the one tried so far stayed `unknown`. Use `claude setup-token`; where a token stays `unknown`, the reason in `message` and in the daemon's log says what the call met.
 
-An install signed in by hand before this release holds `.credentials.json` in the folder and no `oauth-token`. The daemon reports it `missing`, and its Bots wait. Sign in again as above; then remove the old file with `sudo rm /var/lib/garam-bot-login/.credentials.json`.
+A folder signed in through containers before this release holds a token owned by uid `65532`, which the host runs cannot read, and its check fails: give the folder to the daemon's account and sign in again (`sudo rm /var/lib/garam-bot-login/oauth-token; sudo chown garam-bot:garam-bot /var/lib/garam-bot-login`). One signed in by hand earlier still holds `.credentials.json` and no `oauth-token`; remove that file too.
 
 Know what this grants:
 
-- Every process of every `claude-code` Bot on this computer can read the token and use your account with it, and no Bot can change it. Each Bot mounts the folder read-only, as the uid that owns the token file, and its adapter puts the token in the harness's environment as `CLAUDE_CODE_OAUTH_TOKEN`, which every command the harness runs inherits.
+- Every process of every `claude-code` Bot on this computer that gets the folder can read the token and use your account with it, and no Bot can change it. Each Bot sees the folder read-only, as the account that owns the token file, and its adapter puts the token in the harness's environment as `CLAUDE_CODE_OAUTH_TOKEN`, which every command the harness runs inherits.
 - A Bot that a prompt turns can therefore send the token off this computer, where its workspace has a network. If you suspect that, revoke the token in your Claude account's settings and sign in again.
 - The token is in no answer of the daemon's API, no log of the daemon's, no Bot's status, and no container's configuration. Each Bot's own `CLAUDE_CONFIG_DIR` holds its records, separate from the folder.
 - A Bot whose login is not signed in is reported `Available` `False` with the reason `WaitingForGateway`, so the app asks you to sign in before it takes a task.
-- A workspace made before the setting holds no login. Remove its containers and volumes, named `garam-<place>-gb-...`, so that it is made again.
+- A workspace made before the setting holds no login, and is made again with it once deleted.
 - Removing the flag and restarting the daemon stops the workspaces that hold the login. To end the login itself, remove the folder's `oauth-token`.
 
-### On the host, with no container engine
+### With `--no-host-sandbox`, in containers
 
-Where the daemon is given none of `--container-host`, `--workspace-helper-image` and `--workspace-image`, it signs the folder in on the host instead, for Bots in the host sandbox ([ADR 0062](../architecture/adr/0062-the-places-claude-login-is-signed-in-on-the-host-in-a-sandbox-of-its-own-where-the-daemon-links-no-container-provider.md)). It runs the host's own `claude setup-token` and its verification as its own account, each in a sandbox of its own that sees the folder and the `claude` install and nothing else of yours, and reaches Anthropic's hosts alone; it writes the token as its own account, which the Bots in the host sandbox run as. What changes from the steps above:
+With the host sandbox off and the container flags given, the daemon signs the folder in through containers of the harness's image instead, and the Bots whose class is `container` get it. The folder then belongs to uid `65532`, the user the workspace image runs as; the sign-in and the "Know what this grants" points above are the same. Make it so, after `make local-images`, and add `--no-host-sandbox` to the flags:
 
-- The folder belongs to the account the daemon runs as, not to uid `65532`; the daemon makes it, mode 0700, where it can. A folder signed in through containers holds a token the daemon cannot read, and its check fails: remove its `oauth-token` and sign in again.
-- Install Claude Code where that account reads it, and give `--login-claude=/path/to/claude` unless `claude` is on the daemon's `PATH`. A `claude` that npm installed runs with the `node` beside it or under `/usr`.
-- Leave out `--workspace-network`, which needs the container provider; the sign-in reaches Anthropic through its sandbox's own proxy.
-- The host needs bubblewrap and unprivileged user namespaces, as the host sandbox does.
-- The package's unit does not allow it yet. By systemd.exec(5), `RestrictNamespaces=yes` refuses bubblewrap its namespaces, `ProtectSystem=strict` keeps the folder read-only to the daemon, and `MemoryDenyWriteExecute=yes` refuses the JIT `claude` runs with. Run the daemon as your own account, as a user service or by hand, until the unit is changed.
+```sh
+sudo install -d -m 0700 -o 65532 -g 65532 /var/lib/garam-bot-login
+```
 
-A headless install signs in by hand: run `claude setup-token`, and write the token it prints as the daemon's account, with `umask 077`, to the folder's `oauth-token`.
+A headless install runs the harness's own flow in the image you built, from the checkout you ran `make local-images` in, and writes the token as the image's user:
+
+```sh
+sudo docker run --rm -it --user 65532:65532 \
+  -e HOME=/tmp -e CLAUDE_CONFIG_DIR=/tmp \
+  --entrypoint claude "garam-bot-claude-code:$(git rev-parse HEAD)" setup-token
+sudo sh -c 'umask 077; cat > /var/lib/garam-bot-login/oauth-token; chown 65532:65532 /var/lib/garam-bot-login/oauth-token'
+```
+
+A container workspace made before the setting holds no login. Remove its containers and volumes, named `garam-<place>-gb-...`, so that it is made again.
 
 ## Start
 

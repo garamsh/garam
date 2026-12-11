@@ -21,15 +21,15 @@ func TestWorkspacesOf_RefusesSomeOfTheContainerProvidersFlags(t *testing.T) {
 		"no engine":        {helperImage: fixtureImage, workspaceImages: images},
 		"no image":         {containerHost: "unix:///engine.sock", helperImage: fixtureImage},
 	} {
-		_, _, err := workspacesOf(t.Context(), cfg, "place")
+		_, _, _, err := workspacesOf(t.Context(), cfg, "place")
 		assert.ErrorContains(t, err, "are set together", name)
 	}
-	_, _, err := workspacesOf(t.Context(), daemonConfig{workspaceNetwork: true}, "place")
+	_, _, _, err := workspacesOf(t.Context(), daemonConfig{workspaceNetwork: true}, "place")
 	assert.ErrorContains(t, err, "--workspace-network needs", "a network with no workspaces")
 	// The control: with none of them the daemon links no provider.
-	provider, closeProvider, err := workspacesOf(t.Context(), daemonConfig{}, "place")
+	provider, closeProvider, _, err := workspacesOf(t.Context(), daemonConfig{}, "place")
 	require.NoError(t, err)
-	assert.Nil(t, provider)
+	assert.Empty(t, provider)
 	assert.NoError(t, closeProvider())
 }
 
@@ -38,26 +38,27 @@ func TestWorkspacesOf_TakesALoginFolderAtAPCWithAClaudeCodeImageAlone(t *testing
 		containerHost: "unix:///engine.sock", helperImage: fixtureImage,
 		workspaceImages: map[string]string{"claude-code": fixtureImage}, userLoginDir: "/var/lib/login",
 	}
+	// Without the host sandbox the login is the container provider's.
+	cfg.sandbox.off = true
 	cfg.options.Logger = slog.New(slog.DiscardHandler)
 	cfg.options.Kind = "naruHost"
-	_, _, err := workspacesOf(t.Context(), cfg, "place")
+	_, _, _, err := workspacesOf(t.Context(), cfg, "place")
 	assert.ErrorContains(t, err, "pc's alone")
 
 	cfg.options.Kind = "pc"
 	other := cfg
 	other.workspaceImages = map[string]string{"codex": fixtureImage}
-	_, _, err = workspacesOf(t.Context(), other, "place")
+	_, _, _, err = workspacesOf(t.Context(), other, "place")
 	assert.ErrorContains(t, err, "needs --workspace-image claude-code=IMAGE")
-	// With no container provider the login is signed in on the host (ADR 0062), and no image takes it.
-	none, closeNone, err := workspacesOf(t.Context(), daemonConfig{userLoginDir: "/var/lib/login", options: cfg.options}, "place")
-	require.NoError(t, err)
-	assert.Nil(t, none)
-	assert.NoError(t, closeNone())
+	// Without the host sandbox, a login needs the container provider.
+	off := daemonConfig{userLoginDir: "/var/lib/login", options: cfg.options, sandbox: cfg.sandbox}
+	_, _, _, err = workspacesOf(t.Context(), off, "place")
+	assert.ErrorContains(t, err, "--user-login-dir with --no-host-sandbox needs", "a login with no workspaces")
 
 	// The control: at a PC with the image, the provider is linked.
-	provider, closeProvider, err := workspacesOf(t.Context(), cfg, "place")
+	provider, closeProvider, _, err := workspacesOf(t.Context(), cfg, "place")
 	require.NoError(t, err)
-	assert.NotNil(t, provider)
+	assert.Len(t, provider, 1)
 	assert.NoError(t, closeProvider())
 }
 
@@ -83,7 +84,7 @@ func TestWorkspacesOf_StopsAnOffPlacesHoldersOnceItsEngineAnswers(t *testing.T) 
 	cfg := daemonConfig{containerHost: "tcp://" + engine.Listener.Addr().String(), helperImage: fixtureImage, workspaceImages: map[string]string{"claude-code": fixtureImage}}
 	cfg.options.Logger = slog.New(slog.DiscardHandler)
 
-	_, closeProvider, err := workspacesOf(t.Context(), cfg, "place")
+	_, closeProvider, _, err := workspacesOf(t.Context(), cfg, "place")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = closeProvider() })
 
@@ -96,16 +97,18 @@ func TestWorkspacesOf_LinksAProviderWithNoNetworkBesideOneWhoseNetworkIsOn(t *te
 		workspaceImages: map[string]string{"claude-code": fixtureImage},
 	}
 	cfg.options.Logger = slog.New(slog.DiscardHandler)
-	off, closeOff, err := workspacesOf(t.Context(), cfg, "place")
+	off, closeOff, _, err := workspacesOf(t.Context(), cfg, "place")
 	require.NoError(t, err)
-	assert.Nil(t, off.Isolated, "a place with no network has the one provider")
+	require.Len(t, off, 1)
+	assert.Nil(t, off[0].Isolated, "a place with no network has the one provider")
 	require.NoError(t, closeOff())
 
 	cfg.workspaceNetwork = true
-	on, closeOn, err := workspacesOf(t.Context(), cfg, "place")
+	on, closeOn, _, err := workspacesOf(t.Context(), cfg, "place")
 	require.NoError(t, err)
-	assert.NotNil(t, on.Isolated, "a Bot that declares no egress has its workspace from it")
-	caps, err := on.Isolated.Capabilities(t.Context())
+	require.Len(t, on, 1)
+	assert.NotNil(t, on[0].Isolated, "a Bot that declares no egress has its workspace from it")
+	caps, err := on[0].Isolated.Capabilities(t.Context())
 	require.NoError(t, err)
 	assert.False(t, caps.PublicNetwork, "the provider beside the one whose network is on has no network")
 	assert.NoError(t, closeOn())

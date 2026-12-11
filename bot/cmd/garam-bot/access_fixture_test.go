@@ -161,9 +161,9 @@ func serveAccessFixture(ctx context.Context, dir string, stdout, stderr io.Write
 	server, err := daemon.NewAccessServer(daemon.AccessOptions{
 		Places: places, Origin: origin, Logger: places.logger, Now: places.now,
 		MaxDials: func() int { return int(places.maxDials.Load()) },
-		Workspaces: daemon.WorkspaceProvider{
+		Workspaces: []daemon.WorkspaceProvider{{
 			Name: "container", Provider: places.provider, Images: map[string]string{"reference": fixtureImage},
-		},
+		}},
 	})
 	if err != nil {
 		return err

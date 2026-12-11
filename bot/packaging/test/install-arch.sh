@@ -17,9 +17,11 @@ pacman -U --noconfirm "$package"
 for file in \
 	/usr/bin/garam-bot \
 	/usr/lib/garam-bot/daemon-start \
+	/usr/lib/garam-bot/claude-adapter \
 	"$unit" \
 	/etc/garam-bot/daemon.env \
 	/etc/garam-bot/declarations/workspaceclass-standard.yaml \
+	/etc/garam-bot/declarations/workspaceclass-container.yaml \
 	/etc/garam-bot/bindings \
 	/etc/garam-bot/admit.d \
 	/usr/lib/sysusers.d/garam-bot.conf \

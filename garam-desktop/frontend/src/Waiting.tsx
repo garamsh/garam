@@ -7,10 +7,17 @@ import type { Names } from "./names";
 import { Transcript } from "./Transcript";
 import { usePolled } from "./usePolled";
 
+// The action of a bot's call of a connector's tool, whose resource is the
+// connector.
+const TOOL_CALL = "tool.call";
+
 // What waits for the owner: the grant requests and the held messages.
 export function Waiting({ core, names }: { core: HubCore; names: Names }) {
   const requests = usePolled(core.grantRequests);
   const held = usePolled(core.heldMessages);
+  const connectors = usePolled(core.connectors).data;
+  const connectorName = (id: string) =>
+    connectors?.find((one) => one.id === id)?.name ?? id;
   // The one answer being given: another waits for it.
   const [busy, setBusy] = useState(false);
   // Kept here, as what failed may be gone from the next read.
@@ -53,10 +60,17 @@ export function Waiting({ core, names }: { core: HubCore; names: Names }) {
             aria-label={`Grant request from ${who}`}
             className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3"
           >
-            <p className="text-sm break-words">
-              <strong>{who}</strong> asks for <code>{request.action}</code> on{" "}
-              <strong>{names(request.resource)}</strong>
-            </p>
+            {request.action === TOOL_CALL ? (
+              <p className="text-sm break-words">
+                <strong>{who}</strong> asks to use the connector{" "}
+                <strong>{connectorName(request.resource)}</strong>
+              </p>
+            ) : (
+              <p className="text-sm break-words">
+                <strong>{who}</strong> asks for <code>{request.action}</code> on{" "}
+                <strong>{names(request.resource)}</strong>
+              </p>
+            )}
             <div className="flex justify-end gap-2">
               <Button
                 variant="outline"

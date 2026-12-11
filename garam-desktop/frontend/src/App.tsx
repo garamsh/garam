@@ -8,6 +8,7 @@ import { Automations } from "./Automations";
 import { BotScreen } from "./BotScreen";
 import { Chat } from "./Chat";
 import { ConnectDialog } from "./ConnectDialog";
+import { Connectors } from "./Connectors";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { Dashboard } from "./Dashboard";
 import { HubSettings } from "./HubSettings";
@@ -42,6 +43,7 @@ const VIEWS = {
   inbox: "Inbox",
   automations: "Automations",
   documents: "Documents",
+  connectors: "Connectors",
   settings: "Settings",
 } as const;
 
@@ -247,6 +249,8 @@ export function App({ core }: { core: Core }) {
         <Automations core={core} />
       ) : view === "documents" ? (
         <Documents core={core} />
+      ) : view === "connectors" ? (
+        <Connectors core={core} />
       ) : view === "settings" ? (
         <HubSettings core={core} />
       ) : (

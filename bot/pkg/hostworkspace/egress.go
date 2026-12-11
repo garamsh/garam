@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/garamsh/garam/bot/api/publicaddr"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
@@ -62,12 +63,10 @@ func (r egressRules) allowsHost(host string) bool {
 	return false
 }
 
-// cgnat is the shared address space of RFC 6598, which NET-1 counts as private.
-var cgnat = netip.MustParsePrefix("100.64.0.0/10")
-
 // allows reports whether the workspace may open a TCP connection to addr on port. A spec with
-// rules is held to them; a rule-less one on the public network reaches a public address that is not
-// the host's own (NET-1). UDP leaves no workspace, so a UDP rule allows nothing here.
+// rules is held to them; a rule-less one on the public network reaches a public address
+// (publicaddr.Is) that is not the host's own (NET-1). UDP leaves no workspace, so a UDP rule allows
+// nothing here.
 func (r egressRules) allows(addr netip.Addr, port uint16) bool {
 	addr = addr.Unmap()
 	if r.any {
@@ -84,7 +83,7 @@ func (r egressRules) allows(addr netip.Addr, port uint16) bool {
 		}
 		return false
 	}
-	if !r.public || !addr.IsGlobalUnicast() || addr.IsPrivate() || cgnat.Contains(addr) {
+	if !r.public || !publicaddr.Is(addr) {
 		return false
 	}
 

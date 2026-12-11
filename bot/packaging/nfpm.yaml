@@ -25,6 +25,10 @@ contents:
     dst: /usr/lib/garam-bot/claude-adapter
     file_info:
       mode: 0755
+  - src: dist/packages/acp-adapter
+    dst: /usr/lib/garam-bot/acp-adapter
+    file_info:
+      mode: 0755
   - src: packaging/daemon-start.sh
     dst: /usr/lib/garam-bot/daemon-start
     file_info:

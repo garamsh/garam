@@ -17,8 +17,9 @@ const hostProvider = "host-sandbox"
 // The host sandbox's defaults, where the package installs the adapter and the unit makes its
 // runtime folder.
 const (
-	defaultSandboxEntrypoint = "/usr/lib/garam-bot/claude-adapter"
-	defaultSandboxRuntimeDir = "/run/garam-bot-daemon/sandbox"
+	defaultSandboxEntrypoint    = "/usr/lib/garam-bot/claude-adapter"
+	defaultSandboxACPEntrypoint = "/usr/lib/garam-bot/acp-adapter"
+	defaultSandboxRuntimeDir    = "/run/garam-bot-daemon/sandbox"
 )
 
 // sandboxConfig is what the daemon's flags set of the host sandbox.
@@ -27,6 +28,11 @@ type sandboxConfig struct {
 	off bool
 	// entrypoint is the harness's adapter each workspace starts.
 	entrypoint string
+	// acpEntrypoint is the ACP adapter the other harnesses' workspaces start, given the harness's
+	// name.
+	acpEntrypoint string
+	// engineLoginDir holds the owner's login for each of those harnesses, in a folder of its name.
+	engineLoginDir string
 	// readOnly are host paths each workspace sees read-only at the same path, such as the folder
 	// the harness is installed in.
 	readOnly []string
@@ -36,9 +42,36 @@ type sandboxConfig struct {
 	developerMode bool
 }
 
-// hostImages is the host sandbox's one harness, run from the host's own tools with no image: its
+// engineHarnesses are the harnesses the host sandbox runs through the ACP adapter, in the order of
+// the engine catalog (ADR-0226).
+var engineHarnesses = []string{"codex", "opencode", "antigravity"}
+
+// hostImages is the host sandbox's harnesses, each run from the host's own tools with no image: its
 // entrypoint is that harness's adapter.
-func hostImages() map[string]string { return map[string]string{loginHarness: ""} }
+func hostImages() map[string]string {
+	images := map[string]string{loginHarness: ""}
+	for _, h := range engineHarnesses {
+		images[h] = ""
+	}
+
+	return images
+}
+
+// hostEngines is each other harness's adapter, and where the place keeps the owner's login for it
+// where --engine-login-dir is given (ADR 0064).
+func hostEngines(sb sandboxConfig) map[string]hostworkspace.Engine {
+	engines := map[string]hostworkspace.Engine{}
+	for _, h := range engineHarnesses {
+		e := hostworkspace.Engine{Entrypoint: []string{sb.acpEntrypoint, h}}
+		if sb.engineLoginDir != "" {
+			where := hostworkspace.EnginePath[h]
+			e.Login = &hostworkspace.EngineLogin{Store: filepath.Join(sb.engineLoginDir, h), Path: where.Path, Account: where.Account}
+		}
+		engines[h] = e
+	}
+
+	return engines
+}
 
 // hostSandboxOf reports whether the daemon links the host sandbox, and why not where it is on and
 // this host cannot run it. It refuses flags that contradict each other.
@@ -65,8 +98,10 @@ func hostSandboxMissing(sb sandboxConfig) string {
 	if err := hostworkspace.Check(""); err != nil {
 		return err.Error()
 	}
-	if info, err := os.Stat(sb.entrypoint); err != nil || info.IsDir() || info.Mode()&0o111 == 0 {
-		return fmt.Sprintf("the adapter %s is not an executable file", sb.entrypoint)
+	for _, adapter := range []string{sb.entrypoint, sb.acpEntrypoint} {
+		if info, err := os.Stat(adapter); err != nil || info.IsDir() || info.Mode()&0o111 == 0 {
+			return fmt.Sprintf("the adapter %s is not an executable file", adapter)
+		}
 	}
 	// One sandbox built as a workspace's is, so that a kernel or a unit that refuses it is reported
 	// at the daemon's start and not at a workspace's.
@@ -97,6 +132,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			RuntimeDir:    sb.runtimeDir,
 			HelperArgs:    []string{guestCommand},
 			Entrypoint:    []string{sb.entrypoint},
+			Engines:       hostEngines(sb),
 			ReadOnly:      sb.readOnly,
 			PublicNetwork: network,
 			LoginDir:      cfg.userLoginDir,

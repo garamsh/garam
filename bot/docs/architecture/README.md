@@ -103,6 +103,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0061` — A Bot's tool calls reach the daemon's owner client over interface 12, which serves the tools a Bot declares in garam mode
 - `0062` — The place's Claude login is signed in on the host, in a sandbox of its own, wherever the daemon runs the host sandbox
 - `0063` — A workspace binds the daemon's tool sockets through interface 3, and a harness at a PC is answered no model token
+- `0064` — A host sandbox workspace of Codex, opencode or Antigravity runs the ACP adapter on a private copy of the owner's engine login
 - `0065` — The daemon reads a Bot's memory for its owner and changes or forgets one line of it, in the Bot's home through interface 3
 
 ### Modules

@@ -40,6 +40,7 @@ for file in \
 	/usr/lib/sysusers.d/garam-connector.conf \
 	/usr/bin/garam-bot \
 	/usr/lib/garam-bot/claude-adapter \
+	/usr/lib/garam-bot/acp-adapter \
 	/usr/lib/garam-bot/daemon-start \
 	/usr/lib/garam-bot/docker-group \
 	/usr/lib/garam-bot/containers.conf \
@@ -77,6 +78,7 @@ connector_uid=$(id -u garam-connector)
 	fail "post_install did not admit garam-connector"
 
 mode /usr/lib/garam-bot/claude-adapter "755 root:root"
+mode /usr/lib/garam-bot/acp-adapter "755 root:root"
 mode /etc/garam/connector.env "644 root:root"
 grep -qx 'GARAM_CONNECTOR_SERVER_URL=https://machine.garam.sh:8443' /etc/garam/connector.env ||
 	fail "connector.env names another server"

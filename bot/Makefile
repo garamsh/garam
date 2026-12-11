@@ -689,6 +689,7 @@ packages:
 	mkdir -p $(PACKAGE_DIR)
 	CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags="-s -w -X main.version=$(PACKAGE_VERSION)" -o $(PACKAGE_DIR)/garam-bot ./cmd/garam-bot
 	CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags="-s -w" -o $(PACKAGE_DIR)/claude-adapter ./cmd/claude-adapter
+	CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags="-s -w" -o $(PACKAGE_DIR)/acp-adapter ./cmd/acp-adapter
 	@arch=$$(go env GOARCH) && for format in deb rpm archlinux; do \
 		VERSION='$(PACKAGE_VERSION)' ARCH=$$arch $(NFPM) package --config packaging/nfpm.yaml --packager $$format --target $(PACKAGE_DIR)/ || exit $$?; \
 	done

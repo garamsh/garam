@@ -14,6 +14,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/api/publicaddr"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
@@ -48,23 +49,6 @@ const (
 	egressBackoffFirst = 5 * time.Second
 	egressBackoffMax   = 5 * time.Minute
 )
-
-// refusedRanges are the IPv4 ranges the place's network rule refuses, matching the container
-// provider's own (pkg/containerworkspace): this network, RFC 1918, carrier-grade NAT, link-local
-// with the cloud metadata addresses, the protocol and benchmarking assignments, multicast and the
-// reserved block. The place has no IPv6 rule, so every IPv6 address is outside it too.
-var refusedRanges = []netip.Prefix{
-	netip.MustParsePrefix("0.0.0.0/8"),
-	netip.MustParsePrefix("10.0.0.0/8"),
-	netip.MustParsePrefix("100.64.0.0/10"),
-	netip.MustParsePrefix("169.254.0.0/16"),
-	netip.MustParsePrefix("172.16.0.0/12"),
-	netip.MustParsePrefix("192.0.0.0/24"),
-	netip.MustParsePrefix("192.168.0.0/16"),
-	netip.MustParsePrefix("198.18.0.0/15"),
-	netip.MustParsePrefix("224.0.0.0/4"),
-	netip.MustParsePrefix("240.0.0.0/4"),
-}
 
 // egressEntry is one Bot's resolved egress, kept so that the condition and acquire answer from one
 // resolution. failed names the hosts that did not resolve, and retryAt is when to try them again.
@@ -226,14 +210,10 @@ func (s *service) resolveEgress(egress []declaration.EgressPermission) ([]worksp
 }
 
 // placeAllows reports whether the place's rule lets a workspace reach addr: a public IPv4 address
-// that is none of the host's own. IPv6 is outside the rule whole.
+// (publicaddr.Is) that is none of the host's own. IPv6 is outside the rule whole: the place has no
+// IPv6 rule, as the container provider's filter refuses every IPv6 destination.
 func placeAllows(addr netip.Addr, host []netip.Addr) bool {
-	if !addr.Is4() || addr.IsLoopback() || addr.IsLinkLocalUnicast() || addr.IsLinkLocalMulticast() ||
-		addr.IsMulticast() || addr.IsUnspecified() || slices.Contains(host, addr) {
-		return false
-	}
-
-	return !slices.ContainsFunc(refusedRanges, func(p netip.Prefix) bool { return p.Contains(addr) })
+	return addr.Is4() && publicaddr.Is(addr) && !slices.Contains(host, addr)
 }
 
 // hostAddresses are the host's own non-loopback IPv4 addresses, which the place's rule refuses.

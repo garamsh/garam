@@ -8,11 +8,20 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "./App";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
 import { stubHub } from "./stubHub";
-import type { Bot, Core, StopMode } from "./place";
+import {
+  AdmitOutcome,
+  type Bot,
+  type Core,
+  Fault,
+  ListingState,
+  StartOutcome,
+  StopMode,
+} from "./place";
 
 // jsdom implements neither, and the menu calls both while opening.
 Element.prototype.hasPointerCapture = () => false;
@@ -24,11 +33,14 @@ const AT = "2026-12-05T14:02:00";
 
 const busy: Bot = {
   name: "reviewer",
+  owner: "",
+  origin: Origin.OriginFile,
+  revision: "",
   role: "Reviews pull requests",
   stopped: false,
   stopping: false,
   available: { status: "True", reason: "Available", since: AT },
-  fault: "",
+  fault: Fault.NoFault,
   activity: {
     current: { summary: "Reviewing PR #412", startedAt: AT },
     finished: [
@@ -62,20 +74,28 @@ function fake(first: Bot, { tooOld = false } = {}) {
     ...stubAccount,
     ...stubLogin,
     ...stubHub,
-    listBots: vi.fn(async () => ({ state: "read" as const, bots: [bot] })),
+    listBots: vi.fn(async () => ({
+      state: ListingState.ListingRead,
+      bots: [bot],
+      detail: "",
+      user: "",
+      daemonOlder: false,
+    })),
     startService: vi.fn(async () => ({
-      outcome: "started" as const,
+      outcome: StartOutcome.Started,
       detail: "",
     })),
-    admit: vi.fn(async () => ({ outcome: "admitted" as const, detail: "" })),
+    admit: vi.fn(async () => ({ outcome: AdmitOutcome.Admitted, detail: "" })),
     onOpenBot: () => () => {},
     copy: vi.fn(async () => {}),
     stop: vi.fn(async (_: string, mode: StopMode) => {
-      if (tooOld && mode === "after-current") {
+      if (tooOld && mode === StopMode.StopAfterCurrent) {
         return { afterCurrentUnsupported: true };
       }
       bot =
-        mode === "now" ? stopped : { ...bot, stopping: true, stopped: false };
+        mode === StopMode.StopNow
+          ? stopped
+          : { ...bot, stopping: true, stopped: false };
       return { afterCurrentUnsupported: false };
     }),
     start: vi.fn(async () => {

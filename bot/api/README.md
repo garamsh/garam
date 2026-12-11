@@ -17,3 +17,5 @@ This directory is a Go module of its own, so a consumer imports an interface wit
 | 9. Hosting: how a host of Bots takes the Bots its place assigns it and reports each one's availability and tasks | `hosting/` | `v1alpha1` |
 | 12. Daemon local API: how a program on the same computer reads and drives `garam-bot daemon`'s place, over a Unix socket (ADR 0053) | `daemon/` | `v1alpha1` |
 
+`publicaddr/` is no interface and states no requirement: it is the function that decides whether an address is a public destination, which implementations of interface 3's NET-1 and interface 8's SEC-4 in garam-bot decide it with.
+

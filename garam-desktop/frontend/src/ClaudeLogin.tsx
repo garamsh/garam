@@ -70,8 +70,9 @@ export function ClaudeLogin({
     void read();
   }, [read, waiting]);
 
-  const login = answer?.state === "read" ? answer.login : undefined;
-  const session = login?.session;
+  const login =
+    answer?.state === "read" ? (answer.login ?? undefined) : undefined;
+  const session = login?.session ?? undefined;
   const following =
     session?.state === "starting" || session?.state === "verifying";
   useEffect(() => {
@@ -105,7 +106,7 @@ export function ClaudeLogin({
   };
   const start = () =>
     void act(core.startLogin).then((next) => {
-      const url = next?.state === "read" && next.login.session?.url;
+      const url = next?.state === "read" && next.login?.session?.url;
       if (url) core.openLink(url);
     });
   const submit = (event: FormEvent) => {
@@ -215,7 +216,7 @@ function Status({ login }: { login: Login }) {
   const { session } = login;
   return (
     <p role="status" className="text-sm">
-      {sessionWords(session) ?? loginWords(login)}
+      {sessionWords(session ?? undefined) ?? loginWords(login)}
       {session?.message ? ` ${session.message}` : ""}
     </p>
   );

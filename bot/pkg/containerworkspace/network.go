@@ -13,26 +13,25 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
+	"github.com/garamsh/garam/bot/api/publicaddr"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // holderBinary is the file helper's path in its own image.
 const holderBinary = "/workspacefile"
 
-// refusedRanges are the IPv4 ranges a networked workspace does not reach: this network, RFC 1918,
-// carrier-grade NAT (RFC 6598), link-local with the cloud metadata addresses, the protocol and
-// benchmarking assignments, multicast and the reserved block with broadcast. IPv6 is refused whole.
-var refusedRanges = []string{
-	"0.0.0.0/8",
-	"10.0.0.0/8",
-	"100.64.0.0/10",
-	"169.254.0.0/16",
-	"172.16.0.0/12",
-	"192.0.0.0/24",
-	"192.168.0.0/16",
-	"198.18.0.0/15",
-	"224.0.0.0/4",
-	"240.0.0.0/4",
+// refusedRanges are the IPv4 ranges of publicaddr.Refused, which a networked workspace does not
+// reach. The filter refuses every IPv6 destination, since the place's network has no IPv6, so the
+// list's IPv6 ranges and the IPv4 addresses IPv6 embeds have nothing to refuse here.
+func refusedRanges() []string {
+	var prefixes []string
+	for _, prefix := range publicaddr.Refused {
+		if prefix.Addr().Is4() {
+			prefixes = append(prefixes, prefix.String())
+		}
+	}
+
+	return prefixes
 }
 
 // resolvers answer a networked workspace's DNS. The engine would otherwise hand it the host's
@@ -42,7 +41,7 @@ var resolvers = []netip.Addr{netip.MustParseAddr("1.1.1.1"), netip.MustParseAddr
 // refused is what a holder's filter is given: the ranges, and each IPv4 address of this host, which
 // a public address of its own is in none of them. The daemon and its engine are on one host.
 func refused(host []net.Addr) []string {
-	prefixes := append([]string(nil), refusedRanges...)
+	prefixes := refusedRanges()
 	for _, address := range host {
 		ipnet, ok := address.(*net.IPNet)
 		if !ok {

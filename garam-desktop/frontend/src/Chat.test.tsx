@@ -8,8 +8,18 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import {
+  Kind as MessageKind,
+  State,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 import { Chat } from "./Chat";
-import type { Entry, HubCore, Participant } from "./hub";
+import {
+  type Entry,
+  type HubCore,
+  Kind,
+  type Participant,
+  TaskState,
+} from "./hub";
 import { stubHub } from "./stubHub";
 
 afterEach(() => {
@@ -25,17 +35,20 @@ const who = (id: string, kind: Participant["kind"], name: string) => ({
   soul: "",
 });
 
-const owner = who("owner", "person", "Sam");
-const ada = who("ada", "bot", "Ada");
+const owner = who("owner", Kind.KindPerson, "Sam");
+const ada = who("ada", Kind.KindBot, "Ada");
 
 const entry = (over: Partial<Entry>): Entry => ({
   id: "1",
+  kind: MessageKind.KindChat,
   sender: "owner",
   recipient: "ada",
+  group: "",
   body: "Hello",
   repliedTo: "",
   sentAt: "2026-12-11T10:00:00Z",
-  task: "",
+  state: State.StateSent,
+  task: TaskState.$zero,
   ...over,
 });
 
@@ -74,6 +87,8 @@ test("creates a bot from a name and a SOUL and opens its chat", async () => {
     name: "Ada",
     soul: "A reviewer.",
     role: "",
+    harness: "",
+    internet: null,
     size: "",
     sessionFiles: false,
   });
@@ -100,7 +115,7 @@ test("keeps the form and says why a bot was not created", async () => {
 test("sends a message, waits and shows the reply as it arrives", async () => {
   let said: Entry[] = [];
   const send = vi.fn(async (_bot: string, body: string) => {
-    said = [entry({ body, task: "given" })];
+    said = [entry({ body, task: TaskState.TaskGiven })];
   });
   render(<Chat core={hubOf({ send, conversation: async () => said })} />);
   fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
@@ -114,7 +129,7 @@ test("sends a message, waits and shows the reply as it arrives", async () => {
   expect(screen.getByRole("status").textContent).toBe("Waiting for Ada…");
 
   said = [
-    entry({ task: "done" }),
+    entry({ task: TaskState.TaskDone }),
     entry({
       id: "2",
       sender: "ada",
@@ -130,7 +145,7 @@ test("sends a message, waits and shows the reply as it arrives", async () => {
 });
 
 test("says which message got no answer", async () => {
-  const conversation = async () => [entry({ task: "failed" })];
+  const conversation = async () => [entry({ task: TaskState.TaskFailed })];
   render(<Chat core={hubOf({ conversation })} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
@@ -171,7 +186,7 @@ test("keeps what was typed while a message was being sent", async () => {
 });
 
 test("shows a bot's chats with other bots, which the owner only reads", async () => {
-  const bo = who("bo", "bot", "Bo");
+  const bo = who("bo", Kind.KindBot, "Bo");
   const conversations = vi.fn(async () => [
     {
       with: "bo",

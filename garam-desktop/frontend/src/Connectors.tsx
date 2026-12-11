@@ -2,12 +2,14 @@ import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { useCallback, useEffect, useState } from "react";
 
-import type {
-  Connector,
-  ConnectorAnswer,
-  HubCore,
-  Participant,
-  SignIn,
+import {
+  type Connector,
+  type ConnectorAnswer,
+  ConnectorState,
+  type HubCore,
+  type Participant,
+  type SignIn,
+  SignInState,
 } from "./hub";
 import { message } from "./message";
 import { usePolled } from "./usePolled";
@@ -27,18 +29,21 @@ const PROVIDERS = { github: "GitHub" } as const;
 // in words they act on.
 export const unanswered = (answer: ConnectorAnswer) => {
   switch (answer.state) {
-    case "noKeyring":
+    case ConnectorState.ConnectorNoKeyring:
       return "This computer has no keyring to keep a connector’s token in. Install and start a Secret Service keyring, such as GNOME Keyring, then try again.";
-    case "keyringLocked":
+    case ConnectorState.ConnectorKeyringLocked:
       return "The keyring is locked. Unlock it when your computer asks, then try again.";
-    case "keyringRefused":
+    case ConnectorState.ConnectorKeyringRefused:
       return `The keyring refused: ${answer.detail}`;
-    case "signInAgain":
+    case ConnectorState.ConnectorSignInAgain:
       return "Its server refused the token, or the keyring no longer holds it. Remove the connector and add it again with a token the server accepts.";
-    case "noAnswer":
+    case ConnectorState.ConnectorNoAnswer:
       return `Its server doesn’t answer: ${answer.detail}`;
-    case "done":
+    case ConnectorState.ConnectorDone:
       return "";
+    default:
+      // Go's zero value, which the core never answers.
+      return answer.state satisfies ConnectorState.$zero;
   }
 };
 
@@ -103,7 +108,8 @@ function ConnectorCard({
   const [removing, setRemoving] = useState(false);
   const [chosen, setChosen] = useState("");
   const nameOf = (id: string) => bots.find((bot) => bot.id === id)?.name ?? id;
-  const others = bots.filter((bot) => !connector.bots.includes(bot.id));
+  const given = connector.bots ?? [];
+  const others = bots.filter((bot) => !given.includes(bot.id));
 
   const step = (what: string, call: () => Promise<string | void>) => {
     setBusy(true);
@@ -165,12 +171,12 @@ function ConnectorCard({
       />
       <section aria-label="Bots given it" className="flex flex-col gap-2">
         <h3 className="text-xs font-semibold">Bots given it</h3>
-        {connector.bots.length === 0 && (
+        {given.length === 0 && (
           <p className="text-xs text-muted-foreground">No bot has it yet.</p>
         )}
-        {connector.bots.length > 0 && (
+        {given.length > 0 && (
           <ul className="flex flex-col gap-1">
-            {connector.bots.map((bot) => (
+            {given.map((bot) => (
               <li key={bot} className="flex items-center gap-2 text-sm">
                 {nameOf(bot)}
                 <Button
@@ -595,12 +601,18 @@ function SignInWaiting({
 
   const state = progress?.state;
   useEffect(() => {
-    if (!progress || progress.state === "waiting") return;
+    // Go's zero value, which the core never answers, ends nothing.
+    if (
+      !progress ||
+      progress.state === SignInState.SignInWaiting ||
+      progress.state === SignInState.$zero
+    )
+      return;
     switch (progress.state) {
-      case "done":
+      case SignInState.SignInDone:
         end(`Connected ${progress.connector?.name ?? service}.`);
         return;
-      case "failed":
+      case SignInState.SignInFailed:
         end(`Couldn’t sign in to ${service}: ${progress.detail}`);
         return;
       default:

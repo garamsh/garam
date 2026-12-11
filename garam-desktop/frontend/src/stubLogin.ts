@@ -1,4 +1,4 @@
-import type { Core } from "./place";
+import { type Core, LoginState } from "./place";
 
 // A place whose bots are signed in to Claude, for a test to override.
 export const stubLogin: Pick<
@@ -6,8 +6,13 @@ export const stubLogin: Pick<
   "login" | "startLogin" | "answerLogin" | "cancelLogin"
 > = {
   login: async () => ({
-    state: "read",
-    login: { state: "loggedIn", account: "sam@example.com" },
+    state: LoginState.LoginRead,
+    login: {
+      harness: "claude-code",
+      state: "loggedIn",
+      account: "sam@example.com",
+    },
+    detail: "",
   }),
   startLogin: () => new Promise(() => {}),
   answerLogin: () => new Promise(() => {}),

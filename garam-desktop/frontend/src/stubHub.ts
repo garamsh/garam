@@ -1,4 +1,4 @@
-import type { HubCore } from "./hub";
+import { ConnectorState, type HubCore, SignInState } from "./hub";
 
 // A hub that holds nobody, for the tests of what is no chat.
 export const stubHub: HubCore = {
@@ -50,13 +50,23 @@ export const stubHub: HubCore = {
   addConnector: async () => {
     throw new Error("no hub");
   },
-  connectorTools: async () => ({ state: "done", tools: [], detail: "" }),
-  removeConnector: async () => ({ state: "done", detail: "" }),
+  connectorTools: async () => ({
+    state: ConnectorState.ConnectorDone,
+    tools: [],
+    detail: "",
+  }),
+  removeConnector: async () => ({
+    state: ConnectorState.ConnectorDone,
+    detail: "",
+  }),
   giveConnector: async () => {},
   takeBackConnector: async () => {},
   startConnectorSignIn: async () => {
     throw new Error("no hub");
   },
-  connectorSignInProgress: async () => ({ state: "waiting", detail: "" }),
+  connectorSignInProgress: async () => ({
+    state: SignInState.SignInWaiting,
+    detail: "",
+  }),
   cancelConnectorSignIn: async () => {},
 };

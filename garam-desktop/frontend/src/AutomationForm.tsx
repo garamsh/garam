@@ -3,16 +3,22 @@ import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
 import { useState } from "react";
 
-import type { Automation, AutomationDraft, Participant, Schedule } from "./hub";
+import {
+  type Automation,
+  type AutomationDraft,
+  Every,
+  type Participant,
+  type Schedule,
+} from "./hub";
 import { message } from "./message";
 import { WEEKDAYS } from "./schedule";
 
 // The schedule's kinds, in the form's words.
 const KINDS: [Schedule["every"], string][] = [
-  ["minutes", "Every so many minutes"],
-  ["hours", "Every so many hours"],
-  ["daily", "Every day"],
-  ["weekly", "On days of the week"],
+  [Every.EveryMinutes, "Every so many minutes"],
+  [Every.EveryHours, "Every so many hours"],
+  [Every.EveryDay, "Every day"],
+  [Every.EveryWeek, "On days of the week"],
 ];
 
 const SELECT = "h-9 rounded-md border bg-background px-2 text-sm font-normal";
@@ -32,7 +38,7 @@ export function AutomationForm({
 }) {
   const [bot, setBot] = useState(editing?.bot ?? bots[0]?.id ?? "");
   const [every, setEvery] = useState<Schedule["every"]>(
-    editing?.schedule.every ?? "daily",
+    editing?.schedule.every ?? Every.EveryDay,
   );
   const [interval, setCount] = useState(
     editing?.schedule.interval ? String(editing.schedule.interval) : "",

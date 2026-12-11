@@ -30,7 +30,7 @@ interface State {
   // The last list read, kept while later reads fail.
   read?: { bots: Bot[]; at: number };
   // Why the daemon answers no list, as the latest read found it.
-  blocked?: Exclude<Listing, { state: "read" }>;
+  blocked?: Listing;
   // Why the latest read failed.
   failure?: string;
   busy: boolean;
@@ -84,7 +84,10 @@ export function App({ core }: { core: Core }) {
             current &&
             setState(
               listing.state === "read"
-                ? { read: { bots: listing.bots, at: Date.now() }, busy: false }
+                ? {
+                    read: { bots: listing.bots ?? [], at: Date.now() },
+                    busy: false,
+                  }
                 : { blocked: listing, busy: false },
             ),
           (error: unknown) =>

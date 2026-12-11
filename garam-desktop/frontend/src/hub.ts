@@ -205,7 +205,7 @@ export const hubCore = {
     )) as Automation,
   removeAutomation: async (id: string) => {
     await Call.ByName(`${AUTOMATIONS}.RemoveAutomation`, id);
-    },
+  },
   // The documents without their content, the one changed last first.
   documents: async () =>
     ((await Call.ByName(`${DOCUMENTS}.Documents`)) ?? []) as DocumentSummary[],

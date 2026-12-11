@@ -61,7 +61,12 @@ entries. The sidebar is dragged between 200 and 360 pixels, collapses
 to a 64-pixel rail of icons, and Ctrl+B hides it. The order, what is
 hidden, the width, the collapsed and hidden states, the chosen
 organization and the stars are kept in the web view's local storage,
-under the signed-in person's nickname, and in no other place.
+under the signed-in person's nickname. The core keeps the organizations
+this PC joined and the current one, and binds them through
+`OrganizationService`
+([desktop-hub.md](./desktop-hub.md) §Organizations, ADR-0225); the
+list does not read that service yet, so its choice is the page's
+alone until it does (#2460).
 
 Settings is two groups of sections. The current organization's, or
 this PC only where none is chosen: groups and leads, and products. This
@@ -415,3 +420,6 @@ account's places and bots are is the platform's.
   — the folder is named `<service>-<surface>`
 - [ADR-0219](./adr/0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)
   — the local hub, which supersedes decision 6 of ADR-0202 in part
+- [ADR-0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md)
+  — joining an organization as a record of the hub, and the current
+  organization the core keeps

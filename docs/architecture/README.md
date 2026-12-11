@@ -522,7 +522,8 @@ Responsibility documents:
   the account path, the PC's registration and the packages are built
 - [desktop-hub.md](./desktop-hub.md) — the desktop app's local hub:
   participants, a bot's creation, chat, mail and the permission check,
-  products, connectors, automations and documents; not yet built
+  products, connectors, automations, documents and the organizations
+  a PC joined; not yet built
 
 ADRs:
 
@@ -1937,3 +1938,11 @@ ADRs:
   current within 2 seconds of a grant; the hub checks every call as the
   bot the daemon names, and a bot asks for a connector it lacks with a
   tool; accepted, built (#2386)
+- [0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md)
+  — a PC joins an organization of the signed-in garam.sh account as one
+  row of its hub, which stays this PC's: a representative bot (the
+  owner's choice, else the first assistant, else the first bot), the
+  bots published to it, and the current organization the core keeps;
+  leaving forgets the row and keeps the PC's bots and documents;
+  amends ADR-0219 decision 3 in part; accepted, built in part (#2481;
+  the organization's mail to the representative is #2501)

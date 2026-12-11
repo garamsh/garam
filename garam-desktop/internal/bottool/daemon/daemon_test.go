@@ -2,6 +2,7 @@ package daemon_test
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"io"
 	"net"
@@ -21,6 +22,9 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool/daemon"
+	"github.com/garamsh/garam/garam-desktop/internal/connectors"
+	connectormcp "github.com/garamsh/garam/garam-desktop/internal/connectors/mcp"
+	connectorsqlite "github.com/garamsh/garam/garam-desktop/internal/connectors/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
@@ -39,10 +43,18 @@ import (
 type hub struct {
 	api          *reference.Server
 	socket       string
+	db           *sql.DB
 	messages     message.Service
 	participants participant.Service
 	permissions  permission.Service
-	failures     chan error
+	connectors   connectors.Service
+	keys         *keys
+	// traffic is every byte the hub and the daemon exchange.
+	traffic  *traffic
+	failures chan error
+	// check is how often the server reads which connectors the bots are
+	// given, where it is set.
+	check time.Duration
 }
 
 func newHub(t *testing.T, bots ...string) *hub {
@@ -55,7 +67,7 @@ func newHub(t *testing.T, bots ...string) *hub {
 // placeHub is the hub of bots, its tools' server not started.
 func placeHub(t *testing.T, bots ...string) *hub {
 	t.Helper()
-	h := &hub{failures: make(chan error, 16)}
+	h := &hub{failures: make(chan error, 16), traffic: &traffic{}, keys: &keys{tokens: map[string]string{}}}
 	dir, err := os.MkdirTemp("", "tool-")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
@@ -63,7 +75,7 @@ func placeHub(t *testing.T, bots ...string) *hub {
 	listener, err := v1alpha1.Listen(h.socket, -1)
 	require.NoError(t, err)
 	h.api = reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}})
-	server := &http.Server{Handler: h.api.Handler(), ConnContext: v1alpha1.ConnContext}
+	server := &http.Server{Handler: h.traffic.record(h.api.Handler()), ConnContext: v1alpha1.ConnContext}
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close() })
 	t.Setenv(v1alpha1.SocketEnv, h.socket)
@@ -71,12 +83,14 @@ func placeHub(t *testing.T, bots ...string) *hub {
 	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
+	h.db = db
 	local := place.New(nil)
 	h.participants = participant.NewService(participantsqlite.New(db), participantdaemon.New(local))
 	require.NoError(t, h.participants.EnsureOwner(t.Context(), "Ada"))
 	kept := messagesqlite.New(db)
 	h.permissions = permission.NewService(permissionsqlite.New(db), h.participants, kept, time.Now)
 	h.messages = message.NewService(kept, h.participants, h.permissions, messagedaemon.New(local), time.Now)
+	h.connectors = connectors.NewService(connectorsqlite.New(db), h.keys, h.permissions, h.messages, connectormcp.New())
 	for _, name := range bots {
 		_, err := h.participants.CreateBot(t.Context(),
 			participant.NewBot{Name: name, Role: "Writer", Harness: "claude-code"})
@@ -91,9 +105,13 @@ func placeHub(t *testing.T, bots ...string) *hub {
 func (h *hub) run(t *testing.T, republish time.Duration) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	tools := daemon.New(bottool.NewService(h.messages, h.participants), h.participants, place.New(nil), place.ClockSleep)
+	tools := daemon.New(bottool.NewService(h.messages, h.participants, h.connectors), h.participants, place.New(nil),
+		place.ClockSleep)
 	if republish > 0 {
 		daemon.SetRepublish(tools, republish)
+	}
+	if h.check > 0 {
+		daemon.SetCheck(tools, h.check)
 	}
 	done := make(chan struct{})
 	go func() {
@@ -398,7 +416,7 @@ func TestServer_WaitsQuietlyForADaemonWithoutTools(t *testing.T) {
 	client := &unserved{}
 	waited := make(chan time.Duration, 1)
 	ctx, cancel := context.WithCancel(t.Context())
-	server := daemon.New(bottool.NewService(h.messages, h.participants), h.participants, client,
+	server := daemon.New(bottool.NewService(h.messages, h.participants, h.connectors), h.participants, client,
 		func(_ context.Context, d time.Duration) error {
 			waited <- d
 			cancel()

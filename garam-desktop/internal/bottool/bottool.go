@@ -1,8 +1,10 @@
 // Package bottool owns the tools the hub serves a bot: sending chat and
-// mail, reading its inbox and listing whom it can address (ADR-0219
-// decisions 8 to 10). It dispatches each call to the domains as the bot
-// that made it, from the task it has in hand, and knows no transport:
-// bottool/daemon carries the calls over interface 12.
+// mail, reading its inbox, listing whom it can address (ADR-0219
+// decisions 8 to 10), and the tools of each connector the owner gave it
+// (decisions 12 and 16, ADR-0223). It dispatches each call to the
+// domains as the bot that made it, from the task it has in hand, and
+// knows no transport: bottool/daemon carries the calls over interface
+// 12.
 package bottool
 
 import (
@@ -47,18 +49,24 @@ type Answer struct {
 
 // Service is the hub's tools.
 type Service interface {
-	// Tools answers the tools the hub serves.
-	Tools() []Tool
+	// Lists answers the tools the hub serves each bot now: its own, and
+	// the tools of each connector the bot is given.
+	Lists(ctx context.Context) (Lists, error)
+	// Given answers the connectors each bot is given now, which Lists
+	// follows: where it changed, the lists are out of date.
+	Given(ctx context.Context) (Given, error)
 	// Call answers c. What it cannot do is a failed answer, never an
 	// error: the call ends, and not the task.
 	Call(ctx context.Context, c Call) Answer
 }
 
-// Messages is what the tools do with messages. message.Service is it.
+// Messages is what the tools do with messages, and the check of a
+// connector's call. message.Service is it.
 type Messages interface {
 	Send(ctx context.Context, d message.Draft) (message.Message, error)
 	Inbox(ctx context.Context, participant string) ([]message.Mail, error)
 	MarkRead(ctx context.Context, participant, id string) error
+	UseTool(ctx context.Context, bot, tool string) error
 }
 
 // Participants is who a bot can address. participant.Service is it.
@@ -69,9 +77,11 @@ type Participants interface {
 type service struct {
 	messages     Messages
 	participants Participants
+	connectors   Connectors
 }
 
-// NewService returns the tools over messages and participants.
-func NewService(messages Messages, participants Participants) Service {
-	return &service{messages: messages, participants: participants}
+// NewService returns the tools over messages, participants and
+// connectors.
+func NewService(messages Messages, participants Participants, connectors Connectors) Service {
+	return &service{messages: messages, participants: participants, connectors: connectors}
 }

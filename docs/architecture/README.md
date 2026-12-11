@@ -1918,3 +1918,9 @@ ADRs:
   override it, and an unsandboxed host only in developer mode; amends
   bot ADRs 0034, 0039, 0055 and 0056 and ADR-0219; accepted, not yet
   built
+- [0223](./adr/0223-a-bot-lists-the-tools-of-each-connector-it-was-given-under-the-connectors-name-and-the-hub-checks-every-call.md)
+  — a bot's tool list holds, after the hub's own, the tools of each
+  connector the owner gave it, named after the connector and kept
+  current within 2 seconds of a grant; the hub checks every call as the
+  bot the daemon names, and a bot asks for a connector it lacks with a
+  tool; accepted, built (#2386)

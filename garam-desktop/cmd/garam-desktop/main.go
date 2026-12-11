@@ -55,6 +55,8 @@ func main() {
 		log.Fatal(err)
 	}
 	automations := automation.NewService(automationsqlite.New(hub), participants, messages, time.Now)
+	connected := connectors.NewService(connectorsqlite.New(hub), keyring.Keyring{}, permissions, messages,
+		connectormcp.New())
 	var window *application.WebviewWindow
 	var wails *application.App
 	botNotes := &botNotifications{list: local.Bots, messages: messages, open: func(bot string) {
@@ -76,11 +78,9 @@ func main() {
 			application.NewService(app.NewParticipantService(participants)),
 			application.NewService(app.NewMessageService(messages)),
 			application.NewService(app.NewSettingsService(permissions)),
-			application.NewService(app.NewConnectorService(
-				connectors.NewService(connectorsqlite.New(hub), keyring.Keyring{}, permissions, messages,
-					connectormcp.New()))),
+			application.NewService(app.NewConnectorService(connected)),
 			application.NewService(&delivery{messages: messages, tools: bottooldaemon.New(
-				bottool.NewService(messages, participants), participants, local, place.ClockSleep)}),
+				bottool.NewService(messages, participants, connected), participants, local, place.ClockSleep)}),
 			application.NewService(&repair{participants: participants}),
 			application.NewService(app.NewAutomationService(automations)),
 			application.NewService(&scheduler{automations: automations}),

@@ -27,7 +27,9 @@ The package's types are the schema, as `garamsh/mvmd`'s `lib/machineapi` holds i
 |---|---|---|
 | `agentfake` | none: it echoes a task's input and calls no model | the reference implementation, built, passing the suite |
 | claude-code | Claude Code | first production implementation, `internal/claudeadapter/`, built; passes the suite against its image with `make test-claude-code` |
-| codex | Codex, through `agentclientprotocol/codex-acp` | second production implementation: the ACP bridge, `internal/acpadapter/`, which drives any ACP agent as its harness (garam-bot ADR 0048); to build |
+| codex | Codex, through `agentclientprotocol/codex-acp` | second production implementation: the ACP bridge, `internal/acpadapter/`, which drives any ACP agent as its harness (garam-bot ADR 0048), run as `acp-adapter codex`; built; passes the suite with the real agent and stand-ins of its provider and a tool with `make test-acp-engines` |
+| opencode | opencode, `opencode acp` | the ACP bridge, `acp-adapter opencode`; built; passes the suite as Codex does |
+| antigravity | Google Antigravity, `agy acp` | the ACP bridge, `acp-adapter antigravity`; built; reaches its model only with the user's login (`model.userLogin`), so its run is a PC's |
 
 The first two implementations the suite runs against are `agentfake` and the claude-code adapter.
 

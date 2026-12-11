@@ -27,11 +27,13 @@ const (
 var Formats = []Format{FormatMarkdown, FormatHTML, FormatText}
 
 // The limits on what a document says. Content is counted in bytes of
-// UTF-8, so that a bot reading the largest document in one tool answer
-// still stays within what the daemon carries; a title and a description
-// in characters.
+// UTF-8 and holds no control character but a tab or a line break, so
+// that a bot reads even the largest document in one tool answer: its
+// content is carried once, escaped as JSON twice, at most six bytes for
+// each byte, within the 1 MiB interface 12 carries. A title and a
+// description are counted in characters.
 const (
-	MaxContentBytes  = 256 << 10
+	MaxContentBytes  = 128 << 10
 	MaxTitleRunes    = 200
 	MaxDescribeRunes = 1000
 )
@@ -78,8 +80,10 @@ var (
 	// ErrTooLarge is content over MaxContentBytes.
 	ErrTooLarge = errorx.New(errorx.KindInvalidArgument,
 		fmt.Sprintf("a document's content is at most %d bytes (%d KiB)", MaxContentBytes, MaxContentBytes>>10))
-	// ErrEncoding is content, a title or a description that is not UTF-8.
-	ErrEncoding = errorx.New(errorx.KindInvalidArgument, "a document is text in UTF-8")
+	// ErrEncoding is content, a title or a description that is not UTF-8,
+	// or that holds a control character but a tab or a line break.
+	ErrEncoding = errorx.New(errorx.KindInvalidArgument,
+		"a document is text in UTF-8, with no control character but a tab or a line break")
 	// ErrAuthor is a writer that is no participant of the hub.
 	ErrAuthor = errorx.New(errorx.KindInvalidArgument, "a document is written by a participant")
 	// ErrUnknown is a document the hub does not hold.
@@ -88,7 +92,7 @@ var (
 
 // valid answers d with its title trimmed, or why it cannot be kept.
 func (d Draft) valid() (Draft, error) {
-	if !utf8.ValidString(d.Title) || !utf8.ValidString(d.Description) || !utf8.ValidString(d.Content) {
+	if !text(d.Title) || !text(d.Description) || !text(d.Content) {
 		return Draft{}, ErrEncoding
 	}
 	d.Title = strings.TrimSpace(d.Title)
@@ -105,4 +109,12 @@ func (d Draft) valid() (Draft, error) {
 		return Draft{}, ErrTooLarge
 	}
 	return d, nil
+}
+
+// text reports whether s is UTF-8 with no control character but a tab
+// or a line break.
+func text(s string) bool {
+	return utf8.ValidString(s) && !strings.ContainsFunc(s, func(r rune) bool {
+		return r < ' ' && r != '\t' && r != '\n' && r != '\r' || r == 0x7f
+	})
 }

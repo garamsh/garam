@@ -159,6 +159,8 @@ func TestDocument_RefusesWhatItCannotKeep(t *testing.T) {
 		"no format":              {func(d *document.Draft) { d.Format = "" }, document.ErrFormat},
 		"content over the limit": {func(d *document.Draft) { d.Content = strings.Repeat("x", document.MaxContentBytes+1) }, document.ErrTooLarge},
 		"content not UTF-8":      {func(d *document.Draft) { d.Content = "\xff" }, document.ErrEncoding},
+		"a control character":    {func(d *document.Draft) { d.Content = "a\x00b" }, document.ErrEncoding},
+		"an escape in a title":   {func(d *document.Draft) { d.Title = "Plan\x1b[31m" }, document.ErrEncoding},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := draft("Plan")
@@ -174,9 +176,9 @@ func TestDocument_RefusesWhatItCannotKeep(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, kept, got, "a refused change keeps nothing")
 
-	t.Run("content at the limit", func(t *testing.T) {
+	t.Run("content at the limit, with tabs and line breaks", func(t *testing.T) {
 		d := draft("Large")
-		d.Content = strings.Repeat("x", document.MaxContentBytes)
+		d.Content = strings.Repeat("x\t\r\n", document.MaxContentBytes/4)
 		_, err := h.Create(ctx, participant.OwnerID, d)
 		require.NoError(t, err)
 	})

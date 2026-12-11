@@ -124,7 +124,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   the participant that created it and the one that last changed it,
   each the caller's identity and never the content's. A title is
   required and at most 200 characters, a description at most 1000,
-  the content at most 256 KiB of UTF-8, and another format is refused.
+  the content at most 128 KiB of UTF-8 with no control character but a
+  tab or a line break, so a bot reads the largest in one tool answer,
+  and another format is refused.
   A list carries no content, the document changed last first.
   `internal/app/` binds listing, reading, creating, changing and
   removing to the page, as the owner, which no screen calls yet.

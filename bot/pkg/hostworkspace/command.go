@@ -1,20 +1,13 @@
 package hostworkspace
 
 import (
-	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"maps"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"sync"
 	"syscall"
-
-	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
 // SandboxConfig is what runs a Command in the host sandbox, outside any workspace.
@@ -38,9 +31,9 @@ type SandboxConfig struct {
 // paths read-only, a private /tmp and /run, and its binds; Landlock lets it write under /tmp and its
 // writable binds alone (bot ADR 0062).
 type Sandbox struct {
-	cfg   SandboxConfig
-	bwrap string
-	log   *slog.Logger
+	cfg        SandboxConfig
+	bubblewrap bubblewrap
+	log        *slog.Logger
 }
 
 // Command is one command a Sandbox runs, with no workspace around it.
@@ -74,43 +67,19 @@ type Bind struct {
 // commandHostname is the host name a Command's sandbox has.
 const commandHostname = "sandbox"
 
-// NewSandbox returns a Sandbox, refusing what it cannot run: a host other than Linux, the root
-// account, no bubblewrap, or a runtime folder whose path is too long.
+// NewSandbox returns a Sandbox, refusing what it cannot run: what Check refuses, or a runtime folder
+// whose path is too long.
 func NewSandbox(cfg SandboxConfig) (*Sandbox, error) {
-	if err := supported(); err != nil {
-		return nil, err
-	}
-	if os.Getuid() == 0 {
-		return nil, errors.New("hostworkspace: the host sandbox does not run as root")
-	}
-	if !filepath.IsAbs(cfg.RuntimeDir) {
-		return nil, fmt.Errorf("hostworkspace: the runtime folder %q is not an absolute path", cfg.RuntimeDir)
-	}
 	// A run's folder is MkdirTemp's: the pattern and up to 10 digits.
-	if len(filepath.Join(cfg.RuntimeDir, "cmd-0123456789", egressSocketName)) > maxSocketPath {
-		return nil, fmt.Errorf("hostworkspace: the runtime folder %q is too long for a socket's path", cfg.RuntimeDir)
-	}
-	bwrap := cfg.Bwrap
-	if bwrap == "" {
-		bwrap = "bwrap"
-	}
-	bwrap, err := exec.LookPath(bwrap)
+	box, err := preflight(cfg.RuntimeDir, filepath.Join(cfg.RuntimeDir, "cmd-0123456789", egressSocketName), cfg.Bwrap, cfg.Helper, cfg.HelperArgs)
 	if err != nil {
-		return nil, fmt.Errorf("hostworkspace: bubblewrap: %w", err)
-	}
-	if cfg.Helper == "" {
-		if cfg.Helper, err = os.Executable(); err != nil {
-			return nil, fmt.Errorf("hostworkspace: the helper: %w", err)
-		}
-	}
-	if cfg.Helper, err = filepath.Abs(cfg.Helper); err != nil {
-		return nil, fmt.Errorf("hostworkspace: the helper: %w", err)
+		return nil, err
 	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
 	}
 
-	return &Sandbox{cfg: cfg, bwrap: bwrap, log: cfg.Logger}, nil
+	return &Sandbox{cfg: cfg, bubblewrap: box, log: cfg.Logger}, nil
 }
 
 // Process is a Command running in its sandbox.
@@ -135,78 +104,32 @@ func (p *Process) Kill() {
 	p.once.Do(func() { _ = syscall.Kill(-p.pid, syscall.SIGKILL) })
 }
 
-// commandEnv is a Command's whole environment.
-func commandEnv(c Command, egress bool) map[string]string {
-	env := map[string]string{
-		"PATH":   workspacePath,
-		"HOME":   "/tmp",
-		"TMPDIR": "/tmp",
-		"LANG":   "C.UTF-8",
+// sandbox is a Command's sandbox, egressDir the folder of its proxy's socket, empty where it sends
+// nothing out: a private /tmp and /run, its binds and links, and the helper's run stage running its
+// argv in /tmp.
+func (s *Sandbox) sandbox(c Command, egressDir string) sandboxSpec {
+	spec := sandboxSpec{
+		hostname:  commandHostname,
+		home:      "/tmp",
+		env:       []map[string]string{c.Env},
+		egressDir: egressDir,
+		folders:   []string{"--tmpfs", "/tmp", "--tmpfs", "/run"},
+		workdir:   "/tmp",
+		stage:     []string{"run", "--workdir", "/tmp"},
+		writable:  []string{"/tmp"},
+		argv:      c.Argv,
 	}
-	maps.Copy(env, c.Env)
-	if egress {
-		proxy := "http://127.0.0.1:" + strconv.Itoa(guest.ProxyPort)
-		for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"} {
-			env[k] = proxy
-		}
-		for _, k := range []string{"NO_PROXY", "no_proxy"} {
-			env[k] = "localhost,127.0.0.1,::1"
-		}
-	}
-
-	return env
-}
-
-// commandArgs is a Command's sandbox's command line, egressDir the folder of its proxy's socket,
-// empty where it sends nothing out.
-func (s *Sandbox) commandArgs(c Command, egressDir string) []string {
-	outer := []string{
-		s.bwrap,
-		"--unshare-user", "--unshare-net", "--uid", "0", "--gid", "0", "--cap-add", "ALL",
-		"--die-with-parent", "--bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
-		"--", s.cfg.Helper,
-	}
-	outer = append(outer, s.cfg.HelperArgs...)
-	outer = append(outer, "net", "--", s.bwrap)
-
-	inner := []string{
-		"--unshare-user", "--uid", strconv.Itoa(os.Getuid()), "--gid", strconv.Itoa(os.Getgid()),
-		"--die-with-parent", "--clearenv",
-		"--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-cgroup-try",
-		"--new-session", "--cap-drop", "ALL", "--hostname", commandHostname,
-	}
-	env := commandEnv(c, egressDir != "")
-	for _, k := range slices.Sorted(maps.Keys(env)) {
-		inner = append(inner, "--setenv", k, env[k])
-	}
-	inner = append(inner, systemMounts()...)
-	inner = append(inner, "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/run")
-	if egressDir != "" {
-		inner = append(inner, "--ro-bind", egressDir, egressMount)
-	}
-	writable := []string{"/tmp"}
 	for _, b := range c.Binds {
 		if b.Writable {
-			inner = append(inner, "--bind", b.Source, b.Target)
-			writable = append(writable, b.Target)
+			spec.binds = append(spec.binds, "--bind", b.Source, b.Target)
+			spec.writable = append(spec.writable, b.Target)
 		} else {
-			inner = append(inner, "--ro-bind", b.Source, b.Target)
+			spec.binds = append(spec.binds, "--ro-bind", b.Source, b.Target)
 		}
 	}
 	for _, path := range slices.Sorted(maps.Keys(c.Links)) {
-		inner = append(inner, "--symlink", c.Links[path], path)
+		spec.binds = append(spec.binds, "--symlink", c.Links[path], path)
 	}
-	inner = append(inner, "--ro-bind", s.cfg.Helper, guestHelperPath, "--chdir", "/tmp", "--", guestHelperPath)
-	inner = append(inner, s.cfg.HelperArgs...)
-	inner = append(inner, "run", "--workdir", "/tmp")
-	for _, path := range writable {
-		inner = append(inner, "--writable", path)
-	}
-	if egressDir != "" {
-		inner = append(inner, "--egress", egressMount+"/"+egressSocketName)
-	}
-	inner = append(inner, "--")
-	inner = append(inner, c.Argv...)
 
-	return append(outer, inner...)
+	return spec
 }

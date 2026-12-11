@@ -1,0 +1,219 @@
+package hostworkspace
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+
+	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
+)
+
+// Check reports why this host cannot run the host sandbox with the bubblewrap program bwrap, looked
+// up on PATH, or "bwrap" where it is empty: a host other than Linux, the root account, or no such
+// program. New and NewSandbox refuse what it refuses.
+func Check(bwrap string) error {
+	if err := checkHost(); err != nil {
+		return err
+	}
+	_, err := lookBwrap(bwrap)
+
+	return err
+}
+
+// checkHost refuses a host other than Linux, and the root account: a sandbox runs as the account
+// that starts it, mapped back in its own user namespace, and the harness refuses to run unattended as
+// root; the place's daemon runs as the person's account or a system account of its own.
+func checkHost() error {
+	if err := supported(); err != nil {
+		return err
+	}
+	if os.Getuid() == 0 {
+		return errors.New("hostworkspace: the host sandbox does not run as root")
+	}
+
+	return nil
+}
+
+func lookBwrap(bwrap string) (string, error) {
+	if bwrap == "" {
+		bwrap = "bwrap"
+	}
+	path, err := exec.LookPath(bwrap)
+	if err != nil {
+		return "", fmt.Errorf("hostworkspace: bubblewrap: %w", err)
+	}
+
+	return path, nil
+}
+
+// bubblewrap builds every sandbox of the host sandbox, a workspace's and a Command's alike, so that
+// what bounds them is written once: an outer bubblewrap for a network namespace with nothing but
+// loopback, which runs the helper's net stage, and an inner one for the rest, which runs the
+// helper's serve or run stage with the sandbox's command.
+type bubblewrap struct {
+	// path is the bubblewrap program and helper the guest helper's, both absolute; helperArgs come
+	// before a stage's name.
+	path       string
+	helper     string
+	helperArgs []string
+}
+
+// preflight is what New and NewSandbox check before they run anything: the host (checkHost), a
+// runtime folder that is absolute and whose longest socket path under it, socket, fits a socket's,
+// and where bubblewrap and the helper are, the running program where helper is empty.
+func preflight(runtimeDir, socket, bwrap, helper string, helperArgs []string) (bubblewrap, error) {
+	if err := checkHost(); err != nil {
+		return bubblewrap{}, err
+	}
+	if !filepath.IsAbs(runtimeDir) {
+		return bubblewrap{}, fmt.Errorf("hostworkspace: the runtime folder %q is not an absolute path", runtimeDir)
+	}
+	if len(socket) > maxSocketPath {
+		return bubblewrap{}, fmt.Errorf("hostworkspace: the runtime folder %q is too long for a socket's path", runtimeDir)
+	}
+	path, err := lookBwrap(bwrap)
+	if err != nil {
+		return bubblewrap{}, err
+	}
+	if helper == "" {
+		if helper, err = os.Executable(); err != nil {
+			return bubblewrap{}, fmt.Errorf("hostworkspace: the helper: %w", err)
+		}
+	}
+	if helper, err = filepath.Abs(helper); err != nil {
+		return bubblewrap{}, fmt.Errorf("hostworkspace: the helper: %w", err)
+	}
+
+	return bubblewrap{path: path, helper: helper, helperArgs: helperArgs}, nil
+}
+
+// sandboxSpec is what one sandbox has that another does not.
+type sandboxSpec struct {
+	// hostname is its host name.
+	hostname string
+	// home is its HOME, and env is laid over the environment it starts with, in order.
+	home string
+	env  []map[string]string
+	// egressDir is the host folder of its egress proxy's socket, empty where it sends nothing out.
+	egressDir string
+	// folders lay its own folders, /tmp and /run among them, over the host's system paths.
+	folders []string
+	// binds are laid over everything else, after the egress proxy's folder.
+	binds []string
+	// workdir is the folder its command starts in, and stage the helper's stage, serve or run, with
+	// the stage's own flags; writable are the folders Landlock lets it write under.
+	workdir  string
+	stage    []string
+	writable []string
+	// argv is the command the stage runs.
+	argv []string
+	// noLandlock leaves Landlock off.
+	noLandlock bool
+	// unsandboxed is developer mode: no namespace but the user's, the mounts' and the network's, and
+	// folders are its files whole, the system paths not laid out beneath them.
+	unsandboxed bool
+}
+
+// environment is a sandbox's whole environment, built from nothing: none of its caller's own reaches it,
+// so no agent socket, session bus or display of the host's is named there (ADR 0220).
+func (s sandboxSpec) environment() map[string]string {
+	env := map[string]string{
+		"PATH":   workspacePath,
+		"HOME":   s.home,
+		"TMPDIR": "/tmp",
+		"LANG":   "C.UTF-8",
+	}
+	for _, layer := range s.env {
+		maps.Copy(env, layer)
+	}
+	if s.egressDir != "" {
+		proxy := "http://127.0.0.1:" + strconv.Itoa(guest.ProxyPort)
+		for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"} {
+			env[k] = proxy
+		}
+		for _, k := range []string{"NO_PROXY", "no_proxy"} {
+			env[k] = "localhost,127.0.0.1,::1"
+		}
+	}
+
+	return env
+}
+
+// args is the sandbox's command line.
+func (b bubblewrap) args(s sandboxSpec) []string {
+	outer := []string{
+		b.path,
+		"--unshare-user", "--unshare-net", "--uid", "0", "--gid", "0", "--cap-add", "ALL",
+		"--die-with-parent", "--bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
+		"--", b.helper,
+	}
+	outer = append(outer, b.helperArgs...)
+	outer = append(outer, "net", "--", b.path)
+
+	inner := []string{
+		"--unshare-user", "--uid", strconv.Itoa(os.Getuid()), "--gid", strconv.Itoa(os.Getgid()),
+		"--die-with-parent", "--clearenv",
+	}
+	if !s.unsandboxed {
+		inner = append(inner,
+			"--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-cgroup-try",
+			"--new-session", "--cap-drop", "ALL", "--hostname", s.hostname,
+		)
+	}
+	env := s.environment()
+	for _, k := range slices.Sorted(maps.Keys(env)) {
+		inner = append(inner, "--setenv", k, env[k])
+	}
+	if !s.unsandboxed {
+		inner = append(inner, systemMounts()...)
+		inner = append(inner, "--dev", "/dev", "--proc", "/proc")
+	}
+	inner = append(inner, s.folders...)
+	if s.egressDir != "" {
+		inner = append(inner, "--ro-bind", s.egressDir, egressMount)
+	}
+	inner = append(inner, s.binds...)
+	inner = append(inner, "--ro-bind", b.helper, guestHelperPath, "--chdir", s.workdir, "--", guestHelperPath)
+	inner = append(inner, b.helperArgs...)
+	inner = append(inner, s.stage...)
+	for _, path := range s.writable {
+		inner = append(inner, "--writable", path)
+	}
+	if s.noLandlock {
+		inner = append(inner, "--landlock=false")
+	}
+	if s.egressDir != "" {
+		inner = append(inner, "--egress", egressMount+"/"+egressSocketName)
+	}
+	inner = append(inner, "--")
+	inner = append(inner, s.argv...)
+
+	return append(outer, inner...)
+}
+
+// systemMounts binds the host's system paths read-only, and makes each that is a link, such as
+// /bin on a merged /usr, the same link.
+func systemMounts() []string {
+	var out []string
+	for _, path := range systemPaths {
+		info, err := os.Lstat(path)
+		switch {
+		case err != nil:
+			continue
+		case info.Mode()&os.ModeSymlink != 0:
+			target, err := os.Readlink(path)
+			if err == nil {
+				out = append(out, "--symlink", target, path)
+			}
+		case info.IsDir():
+			out = append(out, "--ro-bind", path, path)
+		}
+	}
+
+	return out
+}

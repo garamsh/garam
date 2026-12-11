@@ -1,14 +1,11 @@
 package hostworkspace
 
 import (
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
 // The paths inside a workspace that its sandbox lays out.
@@ -65,100 +62,56 @@ func (p *Provider) sendsOut(spec v1alpha1.Spec) bool {
 	return p.cfg.Unsandboxed || len(spec.Egress) > 0 || p.cfg.PublicNetwork
 }
 
-// env is the workspace's whole environment, built from nothing: none of the provider's own reaches
-// it, so no agent socket, session bus or display of the host's is named there (ADR 0220).
-func (p *Provider) env(spec v1alpha1.Spec, egress bool) map[string]string {
-	env := map[string]string{
-		"PATH":   workspacePath,
-		"HOME":   homePath,
-		"TMPDIR": "/tmp",
-		"LANG":   "C.UTF-8",
-	}
-	if p.cfg.LoginDir != "" {
-		env["CLAUDE_CONFIG_DIR"] = configPath
-		env["CLAUDE_CODE_OAUTH_TOKEN_FILE"] = LoginPath + "/oauth-token"
-	}
-	maps.Copy(env, p.cfg.Env)
-	maps.Copy(env, spec.Env)
-	if egress {
-		proxy := "http://127.0.0.1:" + strconv.Itoa(guest.ProxyPort)
-		for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"} {
-			env[k] = proxy
-		}
-		for _, k := range []string{"NO_PROXY", "no_proxy"} {
-			env[k] = "localhost,127.0.0.1,::1"
-		}
-	}
-
-	return env
-}
-
-// args is the sandbox's command line: the outer stage, which makes the network namespace, the
-// helper's net stage, and the inner stage, which makes everything else and runs the helper's serve
-// stage with the entrypoint.
-func (p *Provider) args(name v1alpha1.Name, spec v1alpha1.Spec, l layout) []string {
-	outer := []string{
-		p.bwrap,
-		"--unshare-user", "--unshare-net", "--uid", "0", "--gid", "0", "--cap-add", "ALL",
-		"--die-with-parent", "--bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
-		"--", p.cfg.Helper,
-	}
-	outer = append(outer, p.cfg.HelperArgs...)
-	outer = append(outer, "net", "--", p.bwrap)
-
-	inner := []string{
-		"--unshare-user", "--uid", strconv.Itoa(os.Getuid()), "--gid", strconv.Itoa(os.Getgid()),
-		"--die-with-parent", "--clearenv",
-	}
-	env := p.env(spec, l.egress != "")
-	for _, k := range slices.Sorted(maps.Keys(env)) {
-		inner = append(inner, "--setenv", k, env[k])
-	}
-	if p.cfg.Unsandboxed {
-		inner = append(inner, p.unsandboxedMounts(l)...)
-	} else {
-		inner = append(inner,
-			"--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-cgroup-try",
-			"--new-session", "--cap-drop", "ALL", "--hostname", string(name),
-		)
-		inner = append(inner, systemMounts()...)
-		inner = append(inner,
-			"--dev", "/dev", "--proc", "/proc",
+// sandbox is the workspace's sandbox: its folders, its socket directories, the login folder and
+// the read-only paths bound in, and the helper's serve stage running the entrypoint.
+func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout) sandboxSpec {
+	s := sandboxSpec{
+		hostname:  string(name),
+		home:      homePath,
+		env:       []map[string]string{p.loginEnv(), p.cfg.Env, spec.Env},
+		egressDir: l.egress,
+		folders: []string{
 			"--bind", l.data, v1alpha1.DataPath,
 			"--bind", l.tmp, "/tmp",
 			"--bind", l.run, "/run",
-		)
+		},
+		workdir:     v1alpha1.DataPath,
+		stage:       []string{"serve"},
+		writable:    []string{v1alpha1.DataPath, "/tmp", "/run"},
+		argv:        p.cfg.Entrypoint,
+		noLandlock:  p.noLandlock || p.cfg.Unsandboxed,
+		unsandboxed: p.cfg.Unsandboxed,
 	}
-	if l.egress != "" {
-		inner = append(inner, "--ro-bind", l.egress, egressMount)
+	if p.cfg.Unsandboxed {
+		s.folders = p.unsandboxedMounts(l)
 	}
 	// Each socket directory is bound as it stands, so a socket its caller makes again is reached
 	// (SOCK-1).
 	for _, d := range spec.SocketDirs {
-		inner = append(inner, "--ro-bind", d.Host, d.Path)
+		s.binds = append(s.binds, "--ro-bind", d.Host, d.Path)
+		s.stage = append(s.stage, "--socket-dir", d.Path)
 	}
 	if p.cfg.LoginDir != "" {
-		inner = append(inner, "--ro-bind", p.cfg.LoginDir, LoginPath)
+		s.binds = append(s.binds, "--ro-bind", p.cfg.LoginDir, LoginPath)
 	}
 	for _, path := range p.cfg.ReadOnly {
-		inner = append(inner, "--ro-bind", path, path)
+		s.binds = append(s.binds, "--ro-bind", path, path)
 	}
-	inner = append(inner, "--ro-bind", p.cfg.Helper, guestHelperPath, "--chdir", v1alpha1.DataPath, "--", guestHelperPath)
-	inner = append(inner, p.cfg.HelperArgs...)
-	inner = append(inner, "serve", "--writable", v1alpha1.DataPath, "--writable", "/tmp", "--writable", "/run")
-	if p.noLandlock || p.cfg.Unsandboxed {
-		inner = append(inner, "--landlock=false")
-	}
-	if l.egress != "" {
-		inner = append(inner, "--egress", egressMount+"/"+egressSocketName)
-	}
-	for _, d := range spec.SocketDirs {
-		inner = append(inner, "--socket-dir", d.Path)
-	}
-	inner = append(inner, "--")
-	inner = append(inner, p.cfg.Entrypoint...)
 
-	return append(outer, inner...)
+	return s
+}
+
+// loginEnv names the login folder's token and a configuration folder of the workspace's own where
+// the place names a login folder, and nothing where it names none.
+func (p *Provider) loginEnv() map[string]string {
+	if p.cfg.LoginDir == "" {
+		return nil
+	}
+
+	return map[string]string{
+		"CLAUDE_CONFIG_DIR":            configPath,
+		"CLAUDE_CODE_OAUTH_TOKEN_FILE": LoginPath + "/oauth-token",
+	}
 }
 
 // unsandboxedMounts lays developer mode's files out: the host's as they are, devices and all, with
@@ -196,28 +149,6 @@ func hostEntries(dir string, except ...string) []string {
 			continue
 		}
 		out = append(out, "--dev-bind", path, path)
-	}
-
-	return out
-}
-
-// systemMounts binds the host's system paths read-only, and makes each that is a link, such as
-// /bin on a merged /usr, the same link.
-func systemMounts() []string {
-	var out []string
-	for _, path := range systemPaths {
-		info, err := os.Lstat(path)
-		switch {
-		case err != nil:
-			continue
-		case info.Mode()&os.ModeSymlink != 0:
-			target, err := os.Readlink(path)
-			if err == nil {
-				out = append(out, "--symlink", target, path)
-			}
-		case info.IsDir():
-			out = append(out, "--ro-bind", path, path)
-		}
 	}
 
 	return out

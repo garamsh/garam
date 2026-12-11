@@ -4,9 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
@@ -61,16 +59,11 @@ func hostSandboxOf(cfg daemonConfig) (bool, string, error) {
 }
 
 // hostSandboxMissing is what this host lacks to run the host sandbox, empty where it lacks nothing
-// the daemon can see before it links it.
+// the daemon can see before it links it: what the provider itself checks of the host, and the
+// adapter.
 func hostSandboxMissing(sb sandboxConfig) string {
-	switch {
-	case runtime.GOOS != "linux":
-		return "the host sandbox runs on Linux alone"
-	case os.Geteuid() == 0:
-		return "the host sandbox does not run as root"
-	}
-	if _, err := exec.LookPath("bwrap"); err != nil {
-		return "bubblewrap (bwrap) is not installed"
+	if err := hostworkspace.Check(""); err != nil {
+		return err.Error()
 	}
 	if info, err := os.Stat(sb.entrypoint); err != nil || info.IsDir() || info.Mode()&0o111 == 0 {
 		return fmt.Sprintf("the adapter %s is not an executable file", sb.entrypoint)

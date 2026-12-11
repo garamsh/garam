@@ -87,7 +87,7 @@ func main() {
 			application.NewService(app.NewSettingsService(permissions)),
 			application.NewService(app.NewConnectorService(connected)),
 			application.NewService(&delivery{messages: messages, tools: bottooldaemon.New(
-				bottool.NewService(messages, participants, documents, connected), participants, local,
+				bottool.NewService(messages, participants, documents, products, connected), participants, local,
 				place.ClockSleep)}),
 			application.NewService(&repair{participants: participants}),
 			application.NewService(app.NewAutomationService(automations)),

@@ -30,6 +30,8 @@ export type Listing = app.Listing;
 export type DaemonStart = app.DaemonStart;
 export type DaemonAdmit = app.DaemonAdmit;
 export type StopAnswer = app.StopAnswer;
+// A Bot of the place read whole, which a change is written from.
+export type BotSettings = place.Described;
 export type LoginSession = daemon.LoginSession;
 // The place's Claude login, which the PC's bots use. It holds no
 // credential: the daemon keeps the token, and the app never sees it.
@@ -101,6 +103,11 @@ export const core = {
   restart: async (name: string) => {
     await PlaceService.Restart(name);
   },
+  readBot: async (name: string) => await PlaceService.Settings(name),
+  // Changes the Bot to the form. A running Bot restarts, which cancels
+  // the task in hand.
+  updateBot: async (name: string, form: place.Settings) =>
+    await PlaceService.UpdateBot(name, form),
   login: async () => await LoginService.Login(),
   startLogin: async () => await LoginService.Start(),
   // Hands the daemon the code the person pasted. The page keeps it

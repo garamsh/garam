@@ -11,6 +11,7 @@ import { useState } from "react";
 import { BotLookSetting } from "./BotLookSetting";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { Dot } from "./Dot";
+import { EngineSetting } from "./EngineSetting";
 import { HubAvatar } from "./HubAvatar";
 import { message } from "./message";
 import { PauseDialog } from "./PauseDialog";
@@ -111,6 +112,13 @@ export function BotScreen({
         <>
           <Now bot={bot} now={now} resume={start} />
           {waitsForModel(bot) && <ClaudeLogin core={core} waiting />}
+          <EngineSetting
+            key={name}
+            core={core}
+            bot={bot}
+            now={now}
+            changed={changed}
+          />
           <Today bot={bot} openLink={core.openLink} />
           {asking === "pause" && (
             <PauseDialog

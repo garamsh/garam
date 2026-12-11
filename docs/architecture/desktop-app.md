@@ -191,9 +191,13 @@ without actions can report a dismissal as a click.
   written (IMG-1). A name any Bot of the place holds, the app's or
   garam's, is refused. The `standard` WorkspaceClass is created when
   the place holds none, and one it holds, from a file or from the app,
-  is left as it is. A change stops the Bot after its current task,
-  replaces it at the revision it then has (the pending stop moved it),
-  and starts it again; a Bot that was stopped stays so. A delete stops
+  is left as it is. A change asks for a stop after the current
+  task, then replaces the Bot at the revision it then has (the pending
+  stop moved it) without waiting, and starts it again; the host
+  restarts the Bot on the new spec and the task in hand is cancelled
+  (garamsh/garam#2514). A Bot that was stopped stays so. The page asks
+  before a change of engine, and says it restarts the bot and stops
+  its current task. A delete stops
   the Bot after its task and deletes it once stopped; a start before
   then undoes it, and an app that quits first leaves the Bot stopped.
   Neither touches a Bot read from a file or owned by another.

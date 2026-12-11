@@ -11,6 +11,7 @@ import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1al
 import { App } from "./App";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
+import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
 import {
   AdmitOutcome,
@@ -44,6 +45,7 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
   return {
     ...stubAccount,
     ...stubLogin,
+    ...stubSettings,
     ...stubHub,
     listBots: async () => listing,
     startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),

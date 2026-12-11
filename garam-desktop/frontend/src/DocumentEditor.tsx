@@ -2,9 +2,10 @@ import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -14,27 +15,46 @@ import {
   type SyncedDocument,
   syncDocument,
 } from "./documentSync";
-import type { HubCore, HubDocument } from "./hub";
+import {
+  type DocumentFormat,
+  type HubCore,
+  type HubDocument,
+  type Suggestion,
+} from "./hub";
+import type { InlineSuggestion } from "./DocumentText";
 import { message } from "./message";
-import { changeBetween, holdSelection, writeText } from "./textSync";
+import { changesBetween } from "./textSync";
+
+// The editor and its languages are the largest part of the page, so
+// they are fetched when a document is first edited.
+const DocumentText = lazy(() =>
+  import("./DocumentText").then((m) => ({ default: m.DocumentText })),
+);
 
 const AREA = "min-h-96 w-full font-mono text-sm font-normal";
 
 // A document's text edited live: it shows what every other editor,
-// person or bot, types as they type it, and sends what is typed here.
-// The session ends, and its edits become one version, where the editor
-// is left.
-export function LiveEditor({ link, id }: { link: DocumentLink; id: string }) {
-  const area = useRef<HTMLTextAreaElement>(null);
+// person or bot, types where they type it, and sends what is typed here.
+// The suggestions made to it stand inside it, to accept or refuse. The
+// session ends, and its edits become one version, where the editor is
+// left.
+export function LiveEditor({
+  link,
+  id,
+  format,
+  suggestions,
+  decide,
+}: {
+  link: DocumentLink;
+  id: string;
+  format: DocumentFormat;
+  suggestions: InlineSuggestion[];
+  decide: (suggestion: Suggestion, accept: boolean) => void;
+}) {
   const [synced, setSynced] = useState<SyncedDocument>();
-  const [value, setValue] = useState("");
   const [failure, setFailure] = useState<string>();
   // Counted up to join again after a session the hub ended.
   const [joined, setJoined] = useState(0);
-  // Where the selection goes once the text another editor changed is
-  // drawn.
-  const selection = useRef<{ start: number; end: number }>(undefined);
-  const hold = useRef<() => { start: number; end: number }>(undefined);
 
   useEffect(() => {
     let current = true;
@@ -49,12 +69,6 @@ export function LiveEditor({ link, id }: { link: DocumentLink; id: string }) {
           return;
         }
         session = made;
-        made.text.observe((event) => {
-          setValue(made.text.toString());
-          if (!event.transaction.local && hold.current)
-            selection.current = hold.current();
-        });
-        setValue(made.text.toString());
         setSynced(made);
       },
       (err) =>
@@ -66,26 +80,6 @@ export function LiveEditor({ link, id }: { link: DocumentLink; id: string }) {
       void session?.leave();
     };
   }, [link, id, joined]);
-
-  useLayoutEffect(() => {
-    if (selection.current && area.current) {
-      area.current.setSelectionRange(
-        selection.current.start,
-        selection.current.end,
-      );
-      selection.current = undefined;
-    }
-  }, [value]);
-
-  const remember = () => {
-    const el = area.current;
-    if (synced && el)
-      hold.current = holdSelection(
-        synced.text,
-        el.selectionStart,
-        el.selectionEnd,
-      );
-  };
 
   return (
     <div className="flex flex-col gap-2">
@@ -103,24 +97,23 @@ export function LiveEditor({ link, id }: { link: DocumentLink; id: string }) {
           </Button>
         </div>
       )}
-      <Textarea
-        ref={area}
-        aria-label="Content"
-        className={AREA}
-        value={value}
-        disabled={!synced}
-        onChange={(event) => {
-          if (synced) writeText(synced.text, event.target.value);
-          remember();
-        }}
-        onSelect={remember}
-      />
+      {synced && (
+        <Suspense fallback={null}>
+          <DocumentText
+            text={synced.text}
+            format={format}
+            suggestions={suggestions}
+            decide={decide}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
 
 // A document that its editor may only suggest changes to: the text is
-// changed here and sent as one suggestion over the version read.
+// changed here and sent as suggestions over the version read, one for
+// each place changed.
 export function SuggestEditor({
   core,
   document,
@@ -134,27 +127,42 @@ export function SuggestEditor({
   const [note, setNote] = useState("");
   const [working, setWorking] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const change = changeBetween(document.content, text);
   const unchanged = text === document.content;
+  // The changes already sent, so a send that failed part way and is
+  // tried again sends only what is left.
+  const done = useRef(new Set<string>());
 
-  const send = (event: React.FormEvent) => {
+  const send = async (event: React.FormEvent) => {
     event.preventDefault();
     if (unchanged) return;
     setWorking(true);
     setFailure(undefined);
-    core
-      .suggestDocumentChange({
-        document: document.id,
-        version: document.version,
-        old: "",
-        new: change.inserted,
-        at: { start: change.start, end: change.end },
-        note: note.trim(),
-      })
-      .then(sent, (error) => {
-        setFailure(`Couldn’t send the suggestion: ${message(error)}`);
-        setWorking(false);
-      });
+    try {
+      // One suggestion for each run of lines changed, so each is
+      // accepted or refused on its own.
+      for (const change of changesBetween(document.content, text)) {
+        const key = JSON.stringify([
+          document.id,
+          document.version,
+          change,
+          note.trim(),
+        ]);
+        if (done.current.has(key)) continue;
+        await core.suggestDocumentChange({
+          document: document.id,
+          version: document.version,
+          old: "",
+          new: change.inserted,
+          at: { start: change.start, end: change.end },
+          note: note.trim(),
+        });
+        done.current.add(key);
+      }
+      sent();
+    } catch (error) {
+      setFailure(`Couldn’t send the suggestion: ${message(error)}`);
+      setWorking(false);
+    }
   };
 
   return (

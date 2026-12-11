@@ -12,6 +12,7 @@ import {
 } from "./hub";
 import { message } from "./message";
 import type { Names } from "./names";
+import { HubAvatar } from "./HubAvatar";
 import { usePolled } from "./usePolled";
 
 const when = (at: string) => new Date(at).toLocaleString();
@@ -80,6 +81,7 @@ export function Suggestions({
               className="flex flex-col gap-2 rounded-xl border bg-card p-3"
             >
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <HubAvatar id={one.author} size={20} />
                 <span className="font-semibold text-foreground">
                   {names(one.author)}
                 </span>
@@ -96,7 +98,7 @@ export function Suggestions({
                   </del>
                 )}
                 {one.new && (
-                  <ins className="rounded-sm bg-ok/15 text-foreground no-underline">
+                  <ins className="rounded-sm bg-ok/15 text-foreground underline">
                     {one.new}
                   </ins>
                 )}
@@ -174,6 +176,7 @@ export function Copies({
               onClick={() => open(opened === copy.id ? undefined : copy.id)}
               className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm"
             >
+              <HubAvatar id={copy.author} size={20} />
               <span className="font-semibold">{names(copy.author)}</span>
               {copy.note && <span className="truncate">{copy.note}</span>}
               <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
@@ -227,19 +230,16 @@ function CopyDiff({
           aria-label="Difference"
           className="overflow-x-auto rounded-lg border bg-background p-3 font-mono text-sm"
         >
-          {data.diff?.map((hunk, i) =>
+          {data.diff?.map((hunk, i, all) =>
             hunk.op === "equal" ? (
-              <span
+              <Unchanged
                 key={i}
-                className="whitespace-pre-wrap text-muted-foreground"
-              >
-                {hunk.text}
-              </span>
+                text={hunk.text}
+                first={i === 0}
+                last={i === all.length - 1}
+              />
             ) : hunk.op === "insert" ? (
-              <ins
-                key={i}
-                className="bg-ok/15 whitespace-pre-wrap no-underline"
-              >
+              <ins key={i} className="bg-ok/15 whitespace-pre-wrap underline">
                 {hunk.text}
               </ins>
             ) : (
@@ -286,6 +286,49 @@ function CopyDiff({
         </div>
       )}
     </div>
+  );
+}
+
+// How many lines of an unchanged run stay beside the changes around it.
+const CONTEXT_LINES = 2;
+
+// A run the copy leaves as it is: the lines next to a change, and the
+// rest folded away until asked for.
+function Unchanged({
+  text,
+  first,
+  last,
+}: {
+  text: string;
+  first: boolean;
+  last: boolean;
+}) {
+  const [all, setAll] = useState(false);
+  const lines = text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  const kept = (first ? 0 : CONTEXT_LINES) + (last ? 0 : CONTEXT_LINES);
+  const folded = lines.length - kept;
+  if (all || folded < 2)
+    return (
+      <span className="whitespace-pre-wrap text-muted-foreground">{text}</span>
+    );
+  const head = first ? 0 : CONTEXT_LINES;
+  const tail = last ? 0 : CONTEXT_LINES;
+  return (
+    <>
+      <span className="whitespace-pre-wrap text-muted-foreground">
+        {lines.slice(0, head).join("")}
+      </span>
+      <button
+        type="button"
+        onClick={() => setAll(true)}
+        className="my-1 block w-full rounded-md bg-muted px-2 py-0.5 text-left text-xs text-muted-foreground hover:text-foreground"
+      >
+        {folded} unchanged lines
+      </button>
+      <span className="whitespace-pre-wrap text-muted-foreground">
+        {lines.slice(lines.length - tail).join("")}
+      </span>
+    </>
   );
 }
 
@@ -341,6 +384,7 @@ export function History({
             <span className="w-8 text-xs text-muted-foreground">
               v{v.number}
             </span>
+            <HubAvatar id={v.author} size={28} />
             <span className="flex min-w-0 flex-col">
               <span className="truncate">
                 <span className="font-semibold">{names(v.author)}</span>{" "}

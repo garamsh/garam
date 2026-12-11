@@ -7,7 +7,7 @@ import {
 } from "@garam/design/ui/alert-dialog";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { CopyWriter, LiveEditor, SuggestEditor } from "./DocumentEditor";
 import { DocumentFrame } from "./DocumentFrame";
@@ -23,7 +23,10 @@ import {
   type DocumentSummary,
   type HubCore,
   type HubDocument,
+  ReviewState,
+  type Suggestion,
 } from "./hub";
+import { HubAvatar } from "./HubAvatar";
 import { message } from "./message";
 import { type Names, nameOf } from "./names";
 import { StarButton } from "./StarButton";
@@ -279,6 +282,7 @@ function DocumentView({
   }>();
   const [failure, setFailure] = useState<string>();
   const [removing, setRemoving] = useState(false);
+  const [decideFailure, setDecideFailure] = useState<string>();
   const [view, setView] = useState<View>("read");
   // The copy open in the copies, or being written.
   const [copy, setCopy] = useState<string>();
@@ -307,6 +311,37 @@ function DocumentView({
     useCallback(() => core.documentSuggestions(id), [core, id]),
   );
   const open = suggestions.data?.filter((s) => s.state === "open").length;
+  // Read again as it goes, for the owner's access follows the folder's
+  // permissions, which change while the document is open.
+  const access = usePolled(
+    useCallback(() => core.documentAccess(id), [core, id]),
+  );
+  const level = access.data ?? shown?.level;
+  const inline = useMemo(
+    () =>
+      (suggestions.data ?? [])
+        .filter((s) => s.state === ReviewState.StateOpen && s.place)
+        .map((suggestion) => ({
+          suggestion,
+          author: names(suggestion.author),
+        })),
+    [suggestions.data, names],
+  );
+  const decideInline = useCallback(
+    (one: Suggestion, accept: boolean) => {
+      core.decideDocumentSuggestion(one.id, accept).then(
+        () => {
+          suggestions.refresh();
+          again();
+        },
+        (error) =>
+          setDecideFailure(
+            `Couldn’t ${accept ? "accept" : "refuse"} the suggestion: ${message(error)}`,
+          ),
+      );
+    },
+    [core, suggestions, again],
+  );
 
   return (
     <div className="flex flex-col gap-4 pt-2">
@@ -334,7 +369,7 @@ function DocumentView({
               )}
               <About document={shown.document} names={names} />
               <p className="text-xs text-muted-foreground">
-                Access: {LEVEL_WORDS[shown.level]}
+                Access: {LEVEL_WORDS[level ?? shown.level]}
               </p>
             </div>
             <div className="ml-auto flex shrink-0 gap-2">
@@ -372,10 +407,21 @@ function DocumentView({
               >
                 <span aria-hidden className="size-2 rounded-full bg-ok" />
                 Editing:{" "}
-                {editors.data.map((e) => names(e.participant)).join(", ")}
+                {editors.data.map((e, i) => (
+                  <span key={e.participant} className="flex items-center gap-1">
+                    <HubAvatar id={e.participant} size={18} />
+                    {names(e.participant)}
+                    {i < editors.data!.length - 1 && ", "}
+                  </span>
+                ))}
               </p>
             )}
           </div>
+          {decideFailure && (
+            <p role="alert" className="text-xs text-danger">
+              {decideFailure}
+            </p>
+          )}
           {view === "read" &&
             (shown.document.format === "txt" ? (
               <pre className="rounded-xl border bg-card p-4 text-sm whitespace-pre-wrap break-words">
@@ -385,8 +431,14 @@ function DocumentView({
               <DocumentFrame title={shown.document.title} html={shown.html} />
             ))}
           {view === "edit" &&
-            (shown.level === DocumentLevel.LevelEdit ? (
-              <LiveEditor link={link} id={id} />
+            (level === DocumentLevel.LevelEdit ? (
+              <LiveEditor
+                link={link}
+                id={id}
+                format={shown.document.format}
+                suggestions={inline}
+                decide={decideInline}
+              />
             ) : (
               <SuggestEditor
                 core={core}

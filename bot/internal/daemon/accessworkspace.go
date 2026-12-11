@@ -32,9 +32,10 @@ const maxFilesBody = 4 * access.MaxContentBytes
 
 // target is the workspace a caller's attachment names, and what it is made from.
 type target struct {
-	name  workspace.Name
-	class string
-	spec  declaration.WorkspaceClassSpec
+	name     workspace.Name
+	class    string
+	spec     declaration.WorkspaceClassSpec
+	provider *WorkspaceProvider
 }
 
 func unsupported(reason string) error {
@@ -52,18 +53,22 @@ func (s *accessServer) targetOf(c caller) (target, error) {
 		return target{}, unsupported("the daemon serves the Bot lifetime alone")
 	}
 	class, ok := c.place.WorkspaceClass(attachment.Template.Class)
-	switch {
-	case !ok:
+	if !ok {
 		return target{}, unsupported(fmt.Sprintf("the place declares no WorkspaceClass %q", attachment.Template.Class))
-	case class.Provider != s.workspace.Name:
+	}
+	provider, ok := s.providers[class.Provider]
+	if !ok {
 		return target{}, unsupported(fmt.Sprintf("the daemon runs no %q provider", class.Provider))
 	}
 	sum := sha256.Sum256([]byte(c.place.Place().ID + "/" + c.name + "/" + c.bot.UID + "/" + c.attachment))
 	prefix := namePrefix
-	if s.workspace.Isolated != nil && !c.bot.Egress {
+	if provider.Isolated != nil && !c.bot.Egress {
 		prefix = isolatedNamePrefix
 	}
-	return target{name: workspace.Name(prefix + hex.EncodeToString(sum[:])[:40]), class: attachment.Template.Class, spec: class}, nil
+	return target{
+		name: workspace.Name(prefix + hex.EncodeToString(sum[:])[:40]), class: attachment.Template.Class,
+		spec: class, provider: provider,
+	}, nil
 }
 
 // acquire creates, starts or recovers the workspace, and answers its state (WS-1).
@@ -75,20 +80,21 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 	if err != nil {
 		return err
 	}
-	image, ok := s.workspace.Images[c.bot.Harness]
+	image, ok := t.provider.Images[c.bot.Harness]
 	if !ok {
-		return unsupported(fmt.Sprintf("the daemon has no image for the harness %q", c.bot.Harness))
+		return unsupported(fmt.Sprintf("the %q provider has no image for the harness %q", t.provider.Name, c.bot.Harness))
 	}
 	if err := s.takeBot(c); err != nil {
 		return err
 	}
 	ctx := r.Context()
-	if s.workspace.Isolated != nil {
-		if err := s.dropOtherRoute(ctx, c, t.name); err != nil {
+	if t.provider.Isolated != nil {
+		if err := s.dropOtherRoute(ctx, c, t); err != nil {
 			return err
 		}
 	}
-	provider := s.workspace.Provider
+	s.dropAtOtherProviders(ctx, c, t)
+	provider := t.provider.Provider
 	caps, err := provider.Capabilities(ctx)
 	if err != nil {
 		return fmt.Errorf("read the provider's capabilities: %w", err)
@@ -191,7 +197,7 @@ func (s *accessServer) read(w http.ResponseWriter, r *http.Request, c caller) er
 	if err != nil {
 		return err
 	}
-	ws, err := s.workspace.Provider.Get(r.Context(), t.name)
+	ws, err := t.provider.Provider.Get(r.Context(), t.name)
 	if err != nil {
 		return providerError(err)
 	}
@@ -204,7 +210,7 @@ func (s *accessServer) read(w http.ResponseWriter, r *http.Request, c caller) er
 func (s *accessServer) writeWorkspace(w http.ResponseWriter, c caller, t target, ws workspace.Workspace) error {
 	phase := knownPhase(ws.Status.Phase)
 	if err := c.place.PutWorkspace(v1alpha1.Workspace{
-		Name: string(t.name), Provider: s.workspace.Name, Class: t.class, Phase: string(phase), Reason: ws.Status.Reason,
+		Name: string(t.name), Provider: t.provider.Name, Class: t.class, Phase: string(phase), Reason: ws.Status.Reason,
 		For: v1alpha1.Ref{Kind: v1alpha1.KindBot, Name: c.name},
 	}); err != nil {
 		return err
@@ -292,7 +298,7 @@ func (s *accessServer) files(w http.ResponseWriter, r *http.Request, c caller) e
 		return err
 	}
 	for _, f := range body.Files {
-		err := s.workspace.Provider.WriteFile(ctx, t.name, f.Path, f.Content)
+		err := t.provider.Provider.WriteFile(ctx, t.name, f.Path, f.Content)
 		if err == nil {
 			continue
 		}
@@ -315,7 +321,7 @@ func (s *accessServer) files(w http.ResponseWriter, r *http.Request, c caller) e
 
 // running refuses a workspace that is not acquired or does not run.
 func (s *accessServer) running(ctx context.Context, t target) error {
-	ws, err := s.workspace.Provider.Get(ctx, t.name)
+	ws, err := t.provider.Provider.Get(ctx, t.name)
 	if err != nil {
 		return providerError(err)
 	}
@@ -344,7 +350,7 @@ func (s *accessServer) tokens(w http.ResponseWriter, r *http.Request, c caller) 
 	if err := s.spentBot(c); err != nil {
 		return err
 	}
-	if _, err := s.workspace.Provider.Get(r.Context(), t.name); err != nil {
+	if _, err := t.provider.Provider.Get(r.Context(), t.name); err != nil {
 		return providerError(err)
 	}
 	return waiting("the place has no issuer of session tokens")

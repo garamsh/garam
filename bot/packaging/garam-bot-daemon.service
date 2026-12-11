@@ -25,7 +25,10 @@ RuntimeDirectoryMode=0710
 UMask=0077
 
 NoNewPrivileges=yes
-CapabilityBoundingSet=
+# No CapabilityBoundingSet: the host sandbox's bubblewrap holds capabilities inside the user
+# namespaces it makes for each workspace, which an empty bounding set would take away. The daemon's
+# account is not root and gains no capability on the host: AmbientCapabilities is empty and
+# NoNewPrivileges is set (ADR 0220).
 AmbientCapabilities=
 ProtectSystem=strict
 ProtectHome=yes
@@ -39,13 +42,17 @@ ProtectKernelLogs=yes
 ProtectControlGroups=yes
 ProtectProc=invisible
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
-RestrictNamespaces=yes
+# The host sandbox makes a user, mount, PID, network, IPC, UTS and cgroup namespace for each
+# workspace (ADR 0220).
+RestrictNamespaces=user mnt pid net ipc uts cgroup
 RestrictRealtime=yes
 RestrictSUIDSGID=yes
 LockPersonality=yes
-MemoryDenyWriteExecute=yes
+# No MemoryDenyWriteExecute: the host sandbox's workspaces inherit it, and the Claude Code CLI, a
+# Node.js program, compiles code at run time.
 SystemCallArchitectures=native
-SystemCallFilter=@system-service
+# bubblewrap mounts each workspace's root, moves into it and joins its namespaces.
+SystemCallFilter=@system-service @mount unshare setns pivot_root
 
 [Install]
 WantedBy=multi-user.target

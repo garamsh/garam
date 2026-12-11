@@ -83,6 +83,16 @@ export const stubHub: HubCore = {
     detail: "",
   }),
   cancelConnectorSignIn: async () => {},
+  secrets: async () => [],
+  addSecret: async () => {
+    throw new Error("no hub");
+  },
+  changeSecret: async () => {
+    throw new Error("no hub");
+  },
+  removeSecret: async () => {
+    throw new Error("no hub");
+  },
   groups: async () => [],
   createGroup: async () => {
     throw new Error("no hub");

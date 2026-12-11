@@ -9,11 +9,13 @@ import { Groups } from "./Groups";
 import { HubSettings } from "./HubSettings";
 import { type Org, OrgBadge } from "./OrgSwitcher";
 import type { Core } from "./place";
+import { Secrets } from "./Secrets";
 
 // Every section of Settings, in its words.
 const SECTIONS = {
   groups: "Groups and leads",
   connectors: "Connectors",
+  secrets: "Secrets",
   automations: "Automations",
   limits: "Bot-to-bot limits",
 } as const;
@@ -21,7 +23,12 @@ const SECTIONS = {
 export type SettingsSection = keyof typeof SECTIONS;
 
 const OF_THE_ORG: SettingsSection[] = ["groups"];
-const OF_THIS_PC: SettingsSection[] = ["connectors", "automations", "limits"];
+const OF_THIS_PC: SettingsSection[] = [
+  "connectors",
+  "secrets",
+  "automations",
+  "limits",
+];
 
 // Settings: its sections at the left, the current organization's apart
 // from this PC's, and the chosen one beside them.
@@ -97,6 +104,8 @@ function Page({ core, section }: { core: Core; section: SettingsSection }) {
       return <Groups core={core} />;
     case "connectors":
       return <Connectors core={core} />;
+    case "secrets":
+      return <Secrets core={core} />;
     case "automations":
       return <Automations core={core} />;
     case "limits":

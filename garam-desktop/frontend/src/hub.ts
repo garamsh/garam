@@ -5,6 +5,7 @@ import {
   MessageService,
   ParticipantService,
   ProductService,
+  SecretService,
   SettingsService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as automation from "../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
@@ -14,6 +15,7 @@ import type * as message from "../bindings/github.com/garamsh/garam/garam-deskto
 import type * as participant from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 import type * as permission from "../bindings/github.com/garamsh/garam/garam-desktop/internal/permission";
 import type * as product from "../bindings/github.com/garamsh/garam/garam-desktop/internal/product";
+import type * as secret from "../bindings/github.com/garamsh/garam/garam-desktop/internal/secret";
 import { State as ItemState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/product";
 
 // The types of what the hub takes and answers are generated from the
@@ -22,6 +24,8 @@ import { State as ItemState } from "../bindings/github.com/garamsh/garam/garam-d
 export {
   type ConnectorAnswer,
   ConnectorState,
+  type SecretAnswer,
+  SecretState,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 export { Every } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
 export { SignInState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/connectors";
@@ -49,6 +53,9 @@ export type NewConnector = connectors.NewConnector;
 export type SignIn = connectors.SignIn;
 export type SignInProgress = connectors.SignInProgress;
 export type Tool = connectors.Tool;
+export type Secret = secret.Secret;
+export type NewSecret = secret.NewSecret;
+export type SecretChange = secret.Change;
 export type Group = participant.Group;
 export type NewGroup = participant.NewGroup;
 export { ItemState };
@@ -157,6 +164,12 @@ export const hubCore = {
   cancelConnectorSignIn: async (id: string) => {
     await ConnectorService.CancelSignIn(id);
   },
+  // The secrets, without their values.
+  secrets: async () => (await SecretService.Secrets()) ?? [],
+  addSecret: async (secret: NewSecret) => await SecretService.Add(secret),
+  changeSecret: async (id: string, change: SecretChange) =>
+    await SecretService.Change(id, change),
+  removeSecret: async (id: string) => await SecretService.Remove(id),
   // The groups, ordered by id.
   groups: async () => (await ParticipantService.Groups()) ?? [],
   createGroup: async (group: NewGroup) =>

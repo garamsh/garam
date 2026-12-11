@@ -301,6 +301,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   a minute at most, and answers the status, the headers and at most
   128 KiB of the body with the value cut out, raw or URL-escaped,
   wherever the site echoed it.
+- The page's secrets screen, under Settings, lists each secret with its
+  sites and the bots given it, marking a use that is not protected. It
+  adds one, changes its sites and removes it once the owner confirms; it
+  changes no name and no value, and gives and takes back none.
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
   `send_mail`, `list_inbox`, `read_mail`, `list_participants`,
   `list_secrets`, `send_with_secret`,

@@ -11,7 +11,7 @@ import { Input } from "@garam/design/ui/input";
 import { useCallback, useEffect, useState } from "react";
 
 import { WhoPicker } from "./Groups";
-import { type HubCore, OWNER, type Process } from "./hub";
+import { type HubCore, ItemState, OWNER, type Process } from "./hub";
 import { ItemForm, ItemView } from "./ItemView";
 import { message } from "./message";
 import { nameOf, type Names } from "./names";
@@ -94,7 +94,7 @@ export function Products({
 
 // The open items in processes the owner owns or leads a group of.
 const waitingFor = (core: HubCore) =>
-  core.items({ owner: OWNER, state: "open" });
+  core.items({ owner: OWNER, state: ItemState.StateOpen });
 
 // How many items wait for the owner, beside the navigation's entry.
 export function WaitingCount({ core }: { core: HubCore }) {
@@ -125,7 +125,10 @@ function ProductList({
   create: () => void;
 }) {
   const { data: products, failure } = usePolled(core.products);
-  const openItems = useCallback(() => core.items({ state: "open" }), [core]);
+  const openItems = useCallback(
+    () => core.items({ state: ItemState.StateOpen }),
+    [core],
+  );
   const counted = usePolled(openItems).data;
   const openIn = (product: string) =>
     counted?.filter((item) => item.product === product).length ?? 0;

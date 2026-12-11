@@ -132,18 +132,21 @@ export function ItemView({
                 </p>
               )}
             </div>
-            {data.item.state === "open" && (
+            {/* A done item changes no more; a waiting one only in
+                its title and content. */}
+            {data.item.state !== "done" && (
               <div className="ml-auto flex shrink-0 gap-2">
                 <Button variant="outline" onClick={() => setChanging(true)}>
                   Change
                 </Button>
-                {next.length > 0 ? (
-                  <Button onClick={() => setHanding(true)}>Hand on</Button>
-                ) : (
-                  <Button onClick={finish} disabled={finishing}>
-                    Finish
-                  </Button>
-                )}
+                {data.item.state === "open" &&
+                  (next.length > 0 ? (
+                    <Button onClick={() => setHanding(true)}>Hand on</Button>
+                  ) : (
+                    <Button onClick={finish} disabled={finishing}>
+                      Finish
+                    </Button>
+                  ))}
               </div>
             )}
           </div>
@@ -254,10 +257,10 @@ function Moves({
     return <p className="text-sm text-muted-foreground">No move yet.</p>;
   return (
     <ol aria-label="Moves" className="divide-y rounded-xl border bg-card">
-      {moves.map((move, at) => {
+      {moves.map((move) => {
         const to = (move.to ?? []).map(processName).join(", ");
         return (
-          <li key={at} className="flex flex-col gap-0.5 px-4 py-2.5">
+          <li key={move.id} className="flex flex-col gap-0.5 px-4 py-2.5">
             <span className="text-sm">
               {move.from
                 ? `${processName(move.from)} → ${to}`

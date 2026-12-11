@@ -10,6 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "./App";
+import { ItemState } from "./hub";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
 import { stubHub } from "./stubHub";
@@ -316,7 +317,7 @@ test("opens the item a clicked hand-off names, and counts what waits for the own
     parent: "",
     title: "Launch",
     content: "",
-    state: "open" as const,
+    state: ItemState.StateOpen,
     subItems: null,
     changedAt: "2026-12-11T10:00:00Z",
   };

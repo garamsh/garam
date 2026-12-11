@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { HubCore, Item, Move } from "./hub";
+import { type HubCore, type Item, ItemState, type Move, Woken } from "./hub";
 import { ItemView } from "./ItemView";
 import { stubHub } from "./stubHub";
 
@@ -14,19 +14,20 @@ const item = (over: Partial<Item>): Item => ({
   parent: "",
   title: "Launch",
   content: "Ship the site",
-  state: "open",
+  state: ItemState.StateOpen,
   subItems: null,
   changedAt: "2026-12-11T10:00:00Z",
   ...over,
 });
 
 const move = (over: Partial<Move>): Move => ({
+  id: "m1",
   item: "i1",
   from: "a",
   to: ["b"],
   by: "owner",
   at: "2026-12-11T10:00:00Z",
-  woken: "woken",
+  woken: Woken.WokenTask,
   ...over,
 });
 
@@ -58,10 +59,10 @@ const show = (core: HubCore) =>
 test("lists each move with who made it and what became of telling the next owner", async () => {
   show(
     hubOf(item({ process: "b" }), [
-      move({ from: "", to: ["a"], woken: "not-woken" }),
-      move({ woken: "held" }),
-      move({ woken: "woken" }),
-      move({ woken: "notified" }),
+      move({ id: "m1", from: "", to: ["a"], woken: Woken.WokenNobody }),
+      move({ id: "m2", woken: Woken.WokenHeld }),
+      move({ id: "m3", woken: Woken.WokenTask }),
+      move({ id: "m4", woken: Woken.WokenNotified }),
     ]),
   );
 
@@ -101,7 +102,7 @@ test("offers finishing only at a final process, and nothing once done", async ()
   expect(screen.queryByRole("button", { name: "Hand on" })).toBeNull();
   cleanup();
 
-  show(hubOf(item({ process: "b", state: "done" }), []));
+  show(hubOf(item({ process: "b", state: ItemState.StateDone }), []));
   await screen.findByText("Done");
   expect(screen.queryByRole("button", { name: "Finish" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Change" })).toBeNull();

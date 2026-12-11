@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { type HubCore, Kind, type Participant } from "./hub";
+import { type HubCore, ItemState, Kind, type Participant } from "./hub";
 import { Products } from "./Products";
 import { productHub, stubHub } from "./stubHub";
 
@@ -95,7 +95,7 @@ test("lists each product with its manager and how many items are open", async ()
             parent: "",
             title: "Logo",
             content: "",
-            state: "open",
+            state: ItemState.StateOpen,
             subItems: null,
             changedAt: "",
           },
@@ -139,7 +139,7 @@ test("shows lists the core answers as null as empty", async () => {
             parent: "",
             title: "Logo",
             content: "",
-            state: "open",
+            state: ItemState.StateOpen,
             subItems: null,
             changedAt: "",
           },

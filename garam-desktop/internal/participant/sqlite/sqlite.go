@@ -272,6 +272,34 @@ func (r *Repository) Group(ctx context.Context, id string) (g participant.Group,
 	return g, rows.Err()
 }
 
+// Groups implements participant.Repository.
+func (r *Repository) Groups(ctx context.Context) ([]participant.Group, error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT id FROM groups ORDER BY id")
+	if err != nil {
+		return nil, fmt.Errorf("list the groups: %w", err)
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, errors.Join(fmt.Errorf("list the groups: %w", err), rows.Close())
+		}
+		ids = append(ids, id)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, fmt.Errorf("list the groups: %w", err)
+	}
+	all := []participant.Group{}
+	for _, id := range ids {
+		g, err := r.Group(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, g)
+	}
+	return all, nil
+}
+
 // Leads implements participant.Repository.
 func (r *Repository) Leads(ctx context.Context, lead, member string) (bool, error) {
 	var leads bool

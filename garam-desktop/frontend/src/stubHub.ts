@@ -3,12 +3,14 @@ import {
   type Group,
   type HubCore,
   type Item,
+  ItemState,
   type Move,
   OWNER,
   type Participant,
   type Process,
   type Product,
   SignInState,
+  Woken,
 } from "./hub";
 
 // A hub that holds nobody, for the tests of what is no chat.
@@ -143,12 +145,13 @@ export function productHub(participants: Participant[]): HubCore {
     groups.find((one) => one.id === who)?.lead ?? who;
   const move = (item: string, from: string, to: string[]) =>
     moves.push({
+      id: id("m"),
       item,
       from,
       to,
       by: OWNER,
       at: "2026-12-11T10:00:00Z",
-      woken: "not-woken",
+      woken: Woken.WokenNobody,
     });
   const checkNext = (product: string, self: string, next: string[]) => {
     for (const one of next) {
@@ -160,7 +163,8 @@ export function productHub(participants: Participant[]): HubCore {
   const join = (parent: string) => {
     const item = found(items, parent);
     const subs = (item.subItems ?? []).map((sub) => found(items, sub));
-    if (subs.every((sub) => sub.state === "done")) item.state = "open";
+    if (subs.every((sub) => sub.state === ItemState.StateDone))
+      item.state = ItemState.StateOpen;
   };
   return {
     ...stubHub,
@@ -236,7 +240,7 @@ export function productHub(participants: Participant[]): HubCore {
         parent: "",
         title,
         content,
-        state: "open",
+        state: ItemState.StateOpen,
         subItems: null,
         changedAt: "2026-12-11T10:00:00Z",
       };
@@ -248,14 +252,15 @@ export function productHub(participants: Participant[]): HubCore {
       Object.assign(found(items, item), { title, content }),
     handOn: async (handed, next) => {
       const item = found(items, handed);
-      if (item.state !== "open") throw new Error("the item isn't open");
+      if (item.state !== ItemState.StateOpen)
+        throw new Error("the item isn't open");
       const from = item.process;
       if (next.length === 1) item.process = next[0];
       else {
-        item.state = "waiting";
+        item.state = ItemState.StateWaiting;
         item.subItems = next.map((process) => {
           const sub = { ...item, id: id("i"), process, parent: item.id };
-          sub.state = "open";
+          sub.state = ItemState.StateOpen;
           sub.subItems = null;
           items.push(sub);
           return sub.id;
@@ -268,7 +273,7 @@ export function productHub(participants: Participant[]): HubCore {
       const item = found(items, finished);
       if ((found(processes, item.process).next ?? []).length > 0)
         throw new Error("the item isn't at a final process");
-      item.state = "done";
+      item.state = ItemState.StateDone;
       if (item.parent) join(item.parent);
       return { ...item };
     },

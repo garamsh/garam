@@ -4,6 +4,7 @@ import {
   DocumentService,
   MessageService,
   ParticipantService,
+  ProductService,
   SettingsService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as automation from "../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
@@ -12,6 +13,8 @@ import type * as document from "../bindings/github.com/garamsh/garam/garam-deskt
 import type * as message from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 import type * as participant from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 import type * as permission from "../bindings/github.com/garamsh/garam/garam-desktop/internal/permission";
+import type * as product from "../bindings/github.com/garamsh/garam/garam-desktop/internal/product";
+import { State as ItemState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/product";
 
 // The types of what the hub takes and answers are generated from the
 // core's Go types (make -C garam-desktop gen); these are the page's
@@ -46,76 +49,18 @@ export type NewConnector = connectors.NewConnector;
 export type SignIn = connectors.SignIn;
 export type SignInProgress = connectors.SignInProgress;
 export type Tool = connectors.Tool;
-
-// Page-local until #2438's bindings land: the shapes of its contract.
-export interface Group {
-  id: string;
-  name: string;
-  lead: string;
-  members: string[] | null;
-}
-export interface NewGroup {
-  name: string;
-  lead: string;
-  members: string[] | null;
-}
-export type ItemState = "" | "open" | "waiting" | "done";
-export type Woken = "" | "woken" | "notified" | "held" | "denied" | "not-woken";
-export interface Product {
-  id: string;
-  name: string;
-  manager: string;
-}
-export interface ProductDraft {
-  name: string;
-  manager: string;
-}
-export interface Process {
-  id: string;
-  product: string;
-  name: string;
-  owner: string;
-  next: string[] | null;
-}
-export interface ProcessDraft {
-  name: string;
-  owner: string;
-  next: string[] | null;
-}
-export interface Item {
-  id: string;
-  product: string;
-  process: string;
-  parent: string;
-  title: string;
-  content: string;
-  state: ItemState;
-  subItems: string[] | null;
-  changedAt: string;
-}
-export interface ItemDraft {
-  product: string;
-  process: string;
-  title: string;
-  content: string;
-}
-export interface Move {
-  item: string;
-  from: string;
-  to: string[] | null;
-  by: string;
-  at: string;
-  woken: Woken;
-}
-export interface ItemFilter {
-  product: string;
-  process: string;
-  owner: string;
-  state: ItemState;
-}
-const unbound = async (): Promise<never> => {
-  throw new Error("not bound yet");
-};
+export type Group = participant.Group;
+export type NewGroup = participant.NewGroup;
+export { ItemState };
+export { Woken } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/product";
+export type Product = product.Product;
+export type ProductDraft = product.ProductDraft;
+export type Process = product.Process;
+export type ProcessDraft = product.ProcessDraft;
+export type Item = product.Item;
+export type ItemDraft = product.ItemDraft;
+export type Move = product.Move;
+export type ItemFilter = product.Filter;
 
 // The owner's participant id, as the core fixes it.
 export const OWNER = "owner";
@@ -209,39 +154,53 @@ export const hubCore = {
     await ConnectorService.CancelSignIn(id);
   },
   // The groups, ordered by id.
-  groups: unbound as () => Promise<Group[]>,
-  createGroup: unbound as (group: NewGroup) => Promise<Group>,
-  products: unbound as () => Promise<Product[]>,
-  // A product with its processes.
-  product: unbound as (
-    id: string,
-  ) => Promise<{ product: Product; processes: Process[] }>,
-  createProduct: unbound as (draft: ProductDraft) => Promise<Product>,
-  changeProduct: unbound as (
-    id: string,
-    draft: ProductDraft,
-  ) => Promise<Product>,
+  groups: async () => (await ParticipantService.Groups()) ?? [],
+  createGroup: async (group: NewGroup) =>
+    await ParticipantService.CreateGroup(group),
+  products: async () => (await ProductService.Products()) ?? [],
+  // A product with its processes, in the order they were added.
+  product: async (id: string) => {
+    const { processes, ...product } = await ProductService.Product(id);
+    return { product, processes: processes ?? [] };
+  },
+  createProduct: async (draft: ProductDraft) =>
+    await ProductService.CreateProduct(draft),
+  changeProduct: async (id: string, draft: ProductDraft) =>
+    await ProductService.ChangeProduct(id, draft),
   // Removes the product with its processes and items.
-  removeProduct: unbound as (id: string) => Promise<void>,
-  addProcess: unbound as (
-    product: string,
-    draft: ProcessDraft,
-  ) => Promise<Process>,
-  changeProcess: unbound as (
-    id: string,
-    draft: ProcessDraft,
-  ) => Promise<Process>,
-  removeProcess: unbound as (id: string) => Promise<void>,
+  removeProduct: async (id: string) => {
+    await ProductService.RemoveProduct(id);
+  },
+  addProcess: async (product: string, draft: ProcessDraft) =>
+    await ProductService.AddProcess(product, draft),
+  changeProcess: async (id: string, draft: ProcessDraft) =>
+    await ProductService.ChangeProcess(id, draft),
+  removeProcess: async (id: string) => {
+    await ProductService.RemoveProcess(id);
+  },
   // The items the filter's non-empty fields match; owner matches a
   // group's lead too.
-  items: unbound as (filter: Partial<ItemFilter>) => Promise<Item[]>,
-  // An item with its moves, the oldest first.
-  item: unbound as (id: string) => Promise<{ item: Item; moves: Move[] }>,
-  createItem: unbound as (draft: ItemDraft) => Promise<Item>,
-  changeItem: unbound as (id: string, draft: ItemDraft) => Promise<Item>,
+  items: async (filter: Partial<ItemFilter>) =>
+    (await ProductService.Items({
+      product: "",
+      process: "",
+      owner: "",
+      state: ItemState.$zero,
+      ...filter,
+    })) ?? [],
+  // An item with its moves, the first first.
+  item: async (id: string) => {
+    const { moves, ...item } = await ProductService.Item(id);
+    return { item, moves: moves ?? [] };
+  },
+  createItem: async (draft: ItemDraft) =>
+    await ProductService.CreateItem(draft),
+  changeItem: async (id: string, draft: ItemDraft) =>
+    await ProductService.ChangeItem(id, draft),
   // Hands the item to one next process, or to several as sub-items.
-  handOn: unbound as (item: string, next: string[]) => Promise<Item>,
-  finishItem: unbound as (id: string) => Promise<Item>,
+  handOn: async (item: string, next: string[]) =>
+    await ProductService.HandOn(item, next),
+  finishItem: async (id: string) => await ProductService.FinishItem(id),
 };
 
 export type HubCore = typeof hubCore;

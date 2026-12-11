@@ -247,6 +247,22 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `list_connectors` tells a bot which connectors it is given, and
   `ask_for_connector` asks the owner for one it is not, refused with
   `needs-grant` until the owner gives it.
+- `internal/product/` holds the products, their processes and their
+  items, with its SQLite code in `sqlite/`: a product's name and
+  manager, a process's name, owner and next processes, an item's
+  process, parent, title, content and state, and each item's moves
+  (from which process, to which, by whom, when, and what came of the
+  wake). Names are at most 200 characters, and an item's title and
+  content follow a document's limits, so a bot reads the largest item
+  in one tool answer. Each hand-on, creation and join is kept with its
+  move, and the next owner is then woken through a `Waker`; a wake held,
+  denied or failing leaves the item moved, and a move no answer was
+  kept for is asked again once at the next start under the same
+  identifier. Until the wake is built (#2439) the app's waker wakes
+  nobody. `internal/app/` binds the products, processes and items to
+  the page, as the owner, and the rules are under Products below.
+- `internal/participant/` lists the groups, by identifier, and
+  `internal/app/` binds listing and creating them to the page.
 - The page's products screen, placed after the chat, lists the
   products with their manager and how many of their items are open, and
   creates, changes and removes one, the removal confirmed and naming
@@ -309,6 +325,42 @@ a Bot, a task's result, and the Bot's tool calls carried to the hub
 A product has a manager: a person, a bot or a group. Processes form
 chains and branches; items move along them and may split into sub-items,
 and handing an item on wakes the next owner (decisions 14 and 15).
+Where the ADR is silent the hub decides (#2438):
+
+- **Who acts.** The owner does everything, and only the owner creates a
+  product. A product's manager changes and removes the product, adds,
+  changes and removes its processes, and creates, changes, hands on and
+  finishes any of its items. A process's owner creates items in it and
+  changes, hands on and finishes the items in it. A group does each
+  through its lead; its other members do not. Nobody else changes
+  anything, and everyone reads everything. An actor is a participant,
+  never a group, and who acts is the caller's identity, never an
+  argument. This is the product domain's own rule, not an action of
+  `Check`.
+- **Next processes** are other processes of the same product, never the
+  process itself. A cycle through other processes is kept, so a review
+  can send an item back; the wake chain's limits stop a runaway loop of
+  bots.
+- **Handing on** names one or more of the item's process's next
+  processes. One moves the item there. Several make a sub-item in each,
+  with the same title and its content copied, and the parent waits in
+  its process; the parent's own move of the split wakes nobody, each
+  sub-item's move wakes its owner. A sub-item may be handed on and split
+  in turn.
+- **Done and the join.** An item at a final process is finished and is
+  done. A parent whose sub-items are all done is open again in its own
+  process, to be handed on again or, at a final process, finished; its
+  process's owner is woken for it as a hand-off from the owner of the
+  last sub-item's process. No other join exists.
+- **States** are open (at its process, its owner's to act on), waiting
+  (on its sub-items) and done. A done item is not changed or handed on
+  again; a waiting one is changed but neither handed on nor finished.
+- **Creating** an item wakes its process's owner with no hand-off, so a
+  bot creating an item in another's process is held unless a lead rule
+  or a grant covers it.
+- **Removing** a process needs it to hold no item and to be no
+  process's next; removing a product removes its processes, items and
+  moves.
 
 ## Connectors, automations and documents
 

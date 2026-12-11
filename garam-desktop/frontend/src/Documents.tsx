@@ -10,6 +10,8 @@ import { Input } from "@garam/design/ui/input";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { CopyWriter, LiveEditor, SuggestEditor } from "./DocumentEditor";
+import { CanvasEditor } from "./CanvasEditor";
+import { canvasOf, emptyCanvas, encodeCanvas } from "./canvasDocument";
 import { DocumentFrame } from "./DocumentFrame";
 import { Copies, History, Suggestions } from "./DocumentPanels";
 import { type DocumentLink, hubDocumentLink } from "./documentSync";
@@ -38,6 +40,7 @@ const FORMATS: Partial<Record<DocumentFormat, string>> = {
   md: "Markdown",
   html: "HTML",
   txt: "Text",
+  canvas: "Canvas",
 };
 
 // What the screen shows beside the tree: what the tree has selected, or
@@ -297,7 +300,10 @@ function DocumentView({
       .document(id)
       .then(async (document) => ({
         document,
-        html: document.format === "txt" ? "" : await core.documentHtml(id),
+        html:
+          document.format === "txt" || document.format === "canvas"
+            ? ""
+            : await core.documentHtml(id),
         level: await core.documentAccess(id),
       }))
       .then(setShown, (error) => setFailure(message(error)));
@@ -423,7 +429,11 @@ function DocumentView({
             </p>
           )}
           {view === "read" &&
-            (shown.document.format === "txt" ? (
+            (shown.document.format === "canvas" ? (
+              <CanvasEditor
+                pages={canvasOf(shown.document.content) ?? emptyCanvas()}
+              />
+            ) : shown.document.format === "txt" ? (
               <pre className="rounded-xl border bg-card p-4 text-sm whitespace-pre-wrap break-words">
                 {shown.document.content}
               </pre>
@@ -597,7 +607,11 @@ function DocumentForm({
               ? kept
               : core.moveDocument(id, draft.folder).then(() => kept),
           )
-      : core.createDocument(draft)
+      : core.createDocument(
+          draft.format === DocumentFormat.FormatCanvas
+            ? { ...draft, content: encodeCanvas(emptyCanvas()) }
+            : draft,
+        )
     ).then(
       (kept) => done(kept.id),
       (error) => {

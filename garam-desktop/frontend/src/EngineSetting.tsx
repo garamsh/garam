@@ -99,14 +99,15 @@ export function EngineSetting({
             id: current,
             name: current,
             command: "",
-            installed: true,
+            installed: false,
             signIn: { kind: SignInKind.$zero, command: "" },
             hosts: null,
           },
           ...catalog,
         ]
       : catalog;
-  const signIn = engines.find((engine) => engine.id === picked)?.signIn;
+  const target = engines.find((engine) => engine.id === picked);
+  const signIn = target?.signIn;
   const writable =
     declared?.owner === OWN && declared.origin !== Origin.OriginFile;
   const choosable = writable && engines.length > 1;
@@ -179,6 +180,12 @@ export function EngineSetting({
               ? "Changing the engine restarts the bot and stops this task."
               : "Changing the engine restarts the bot."}
           </p>
+          {signIn?.kind === SignInKind.SignInPlace &&
+            loginEngine !== picked && (
+              <p className="text-xs text-muted-foreground">
+                Sign in to {target?.name} first, from a bot’s screen.
+              </p>
+            )}
           {signIn?.kind === SignInKind.SignInCommand && (
             <p className="text-xs text-muted-foreground">
               Sign in first with <code>{signIn.command}</code> on this PC.

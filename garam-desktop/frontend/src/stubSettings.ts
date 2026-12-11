@@ -32,6 +32,7 @@ const engine = (
   command: string,
   installed: boolean,
   signIn = "",
+  hosts: string[] | null = null,
 ): Engine => ({
   id,
   name,
@@ -40,13 +41,15 @@ const engine = (
   signIn: signIn
     ? { kind: SignInKind.SignInCommand, command: signIn }
     : { kind: SignInKind.SignInPlace, command: "" },
-  hosts: null,
+  hosts,
 });
 
 // What the core's catalog holds on a PC with Claude Code and Codex.
 export const catalog: Engine[] = [
-  engine("claude-code", "Claude Code", "claude", true),
-  engine("codex", "Codex", "codex", true, "codex login"),
+  engine("claude-code", "Claude Code", "claude", true, "", [
+    "api.anthropic.com",
+  ]),
+  engine("codex", "Codex", "codex", true, "codex login", ["api.openai.com"]),
   engine("opencode", "opencode", "opencode", false, "opencode auth login"),
   engine("antigravity", "Antigravity", "agy", false, "agy"),
   engine("pi", "pi", "pi", false, "pi"),

@@ -161,6 +161,26 @@ test("tells how the chosen engine signs in", async () => {
   expect(dialog().textContent).toContain("codex login");
 });
 
+test("tells to sign in to Claude Code where the place has no login", async () => {
+  await open(
+    fake(botSettings("codex"), {
+      login: async () => ({ state: LoginState.LoginRead, detail: "" }),
+    }).core,
+  );
+
+  await pick("claude-code");
+
+  expect(dialog().textContent).toContain("Sign in to Claude Code first");
+});
+
+test("gives no sign-in hint for Claude Code where the place is signed in", async () => {
+  await open(fake(botSettings("codex")).core);
+
+  await pick("claude-code");
+
+  expect(dialog().textContent).not.toContain("Sign in");
+});
+
 test.each([
   [
     "busy",

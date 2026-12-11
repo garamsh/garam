@@ -9,12 +9,8 @@ import { type FormEvent, useEffect, useId, useState } from "react";
 import { ClaudeLogin } from "./ClaudeLogin";
 import type { Participant } from "./hub";
 import { message } from "./message";
-import type { Core, Engine } from "./place";
+import { type Core, type Engine, SignInKind } from "./place";
 
-// The engine a bot without a choice runs on, and the host it reaches
-// its model at, which a list of sites must keep.
-const DEFAULT_ENGINE = "claude-code";
-const MODEL_HOST = "api.anthropic.com";
 // The most characters of a bot's role (the Bot declaration's limit).
 const PURPOSE_MAX = 256;
 
@@ -43,7 +39,7 @@ export function NewBotCard({
   const [sites, setSites] = useState("");
   const [keepsFiles, setKeepsFiles] = useState(true);
   const [engines, setEngines] = useState<Engine[]>([]);
-  const [engine, setEngine] = useState(DEFAULT_ENGINE);
+  const [picked, setPicked] = useState<string>();
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -58,23 +54,24 @@ export function NewBotCard({
       () => setEngines([]),
     );
   }, [core]);
-  const onClaude = engine === DEFAULT_ENGINE;
-  const ready = name.trim() && purpose.trim() && !(onClaude && needsSignIn);
+  // The engine picked, else the first the PC holds, which the catalog
+  // lists the core's default before. With none, the core decides.
+  const engine = engines.find((each) => each.id === picked) ?? engines[0];
+  const signsInHere = !engine || engine.signIn.kind === SignInKind.SignInPlace;
+  const ready = name.trim() && purpose.trim() && !(signsInHere && needsSignIn);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!ready || busy) return;
     setBusy(true);
     setFailure(undefined);
     const others = sites.split(/[\s,]+/).filter(Boolean);
-    const own = onClaude
-      ? [MODEL_HOST]
-      : (engines.find((each) => each.id === engine)?.hosts ?? []);
+    const own = engine?.hosts ?? [];
     core
       .createBot({
         name,
         role: purpose.trim(),
         soul: [purpose.trim(), note.trim()].filter(Boolean).join("\n\n"),
-        harness: engine,
+        harness: engine?.id ?? "",
         internet: others.length ? [...new Set([...own, ...others])] : null,
         size: "",
         sessionFiles: !keepsFiles,
@@ -123,7 +120,7 @@ export function NewBotCard({
           className="min-h-20 font-normal"
         />
       </label>
-      {onClaude && (
+      {signsInHere && (
         <ClaudeLogin core={core} waiting={false} choose={setNeedsSignIn} />
       )}
       <BotLookPicker value={look} onChange={setLook} />
@@ -143,8 +140,8 @@ export function NewBotCard({
             <label className="flex flex-col gap-1.5 text-sm font-medium">
               Engine
               <select
-                value={engine}
-                onChange={(event) => setEngine(event.target.value)}
+                value={engine?.id}
+                onChange={(event) => setPicked(event.target.value)}
                 className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
               >
                 {engines.map((each) => (

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Person } from "./account";
 import { AccountMenu } from "./AccountMenu";
+import { Automations } from "./Automations";
 import { BotScreen } from "./BotScreen";
 import { Chat } from "./Chat";
 import { ConnectDialog } from "./ConnectDialog";
@@ -38,6 +39,7 @@ const VIEWS = {
   pc: "This PC",
   chat: "Chat",
   inbox: "Inbox",
+  automations: "Automations",
   settings: "Settings",
 } as const;
 
@@ -239,6 +241,8 @@ export function App({ core }: { core: Core }) {
         <Chat core={core} />
       ) : view === "inbox" ? (
         <Inbox core={core} />
+      ) : view === "automations" ? (
+        <Automations core={core} />
       ) : view === "settings" ? (
         <HubSettings core={core} />
       ) : (

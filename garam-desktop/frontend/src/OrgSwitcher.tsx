@@ -73,10 +73,14 @@ export function OrgSwitcher({
             )}
           </DropdownMenuItem>
         ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={settings}>
-          Organization settings
-        </DropdownMenuItem>
+        {current && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={settings}>
+              Organization settings
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

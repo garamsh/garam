@@ -405,9 +405,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   item (`open-item`).
 - `internal/participant/` lists the groups, by identifier, and
   `internal/app/` binds listing and creating them to the page.
-- The page's products screen, placed after the chat, lists the
-  products with their manager and how many of their items are open, and
-  creates, changes and removes one, the removal confirmed and naming
+- The page's products screen, the sidebar's Store, lists the
+  products as cards, each with its name. It creates, changes and removes one, the removal confirmed and naming
   the processes and items it takes. A product shows its processes as a
   flow in columns by their distance from the first, a branch stacked
   in one column, each with its owner, what follows it and its items as
@@ -419,9 +418,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   changed, handed on to one or more next processes, the dialog saying
   first that several make a sub-item in each, and finished at a final
   process. The open items of processes the owner owns or leads are
-  listed at the top, and counted beside Settings in the sidebar and
-  beside Products in Settings;
-  the `open-item` event a clicked notification sends opens that item.
+  listed at the top, and counted beside Store in the sidebar; the
+  `open-item` event a clicked notification sends opens that item there,
+  choosing the first organization where This PC only was chosen, also
+  for a click from before the core said who is signed in. A person in no organization has no Store, and the click only raises the
+  window.
   A manager or owner is chosen from the participants and groups by
   name, and no product, process, item or picker view shows whether a
   participant is a person or a bot (decision 3). All of it reads the

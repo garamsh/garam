@@ -1,4 +1,4 @@
-export const MENU = ["chat", "documents", "bots", "inbox"] as const;
+export const MENU = ["chat", "documents", "bots", "inbox", "store"] as const;
 export type MenuId = (typeof MENU)[number];
 
 export const WIDTH = 248;

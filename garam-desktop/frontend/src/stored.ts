@@ -22,11 +22,15 @@ function save(key: string, value: unknown) {
 
 // useStored holds a value kept under a key across runs. parse takes
 // whatever was stored, so it answers for what an older build wrote.
+// With no key, it reads nothing and keeps nothing past the run.
 export function useStored<T>(
-  key: string,
+  key: string | undefined,
   parse: (stored: unknown) => T,
 ): [T, (change: (old: T) => T) => void] {
-  const read = () => ({ key, value: parse(load(key)) });
+  const read = () => ({
+    key,
+    value: parse(key === undefined ? undefined : load(key)),
+  });
   const [held, setHeld] = useState(read);
   let current = held;
   if (held.key !== key) {
@@ -37,7 +41,7 @@ export function useStored<T>(
     (to: (old: T) => T) =>
       setHeld((old) => {
         const value = to(old.value);
-        save(old.key, value);
+        if (old.key !== undefined) save(old.key, value);
         return { key: old.key, value };
       }),
     [],

@@ -83,16 +83,27 @@ func main() {
 			Handler: application.AssetFileServerFS(dist),
 		},
 	})
-	window = wails.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "garam",
-		URL:   "/",
-	})
+	window = wails.Window.NewWithOptions(windowOptions())
 	err = wails.Run()
 	if closeErr := db.Close(); closeErr != nil {
 		log.Print(closeErr)
 	}
 	if err != nil {
 		log.Fatal(err)
+	}
+}
+
+// windowOptions is the app's one window.
+func windowOptions() application.WebviewWindowOptions {
+	return application.WebviewWindowOptions{
+		Title:  "garam",
+		URL:    "/",
+		Width:  1100,
+		Height: 750,
+		// Narrower, Settings' list leaves its page too little room beside
+		// the sidebar.
+		MinWidth:  900,
+		MinHeight: 600,
 	}
 }
 

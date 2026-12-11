@@ -14,7 +14,7 @@ import { Inbox } from "./Inbox";
 import { message } from "./message";
 import type { Bot, Core, Listing, OpenedChat } from "./place";
 import { NotAdmitted, ServiceDown, Unsupported } from "./PlaceState";
-import { WaitingCount } from "./Products";
+import { Products, useWaitingCount } from "./Products";
 import { Settings, type SettingsSection } from "./Settings";
 import { Shell } from "./Shell";
 import { Sidebar } from "./Sidebar";
@@ -63,17 +63,24 @@ export function App({ core }: { core: Core }) {
   const [connecting, setConnecting] = useState(false);
   const [accountFailure, setAccountFailure] = useState<string>();
   const connection = useConnection(core);
-  // Who is signed in, absent where the core could not read it.
+  // Who is signed in, absent until the core could read it.
   const [person, setPerson] = useState<Person>();
+  const [personFailure, setPersonFailure] = useState<string>();
   // Whether the daemon holds this PC's finished registration, absent
   // until the core answers.
   const [connected, setConnected] = useState<boolean>();
   // Whether the page has already asked the system to admit this
   // account, which it does at most once for the run.
   const admitAsked = useRef(false);
-  // The sidebar and the stars are kept for each user apart.
-  const user = signedIn && person ? `user:${person.name}` : "local";
-  const [prefs, setPrefs] = useStored(`${user}:sidebar`, parsePrefs);
+  // The sidebar and the stars are kept for each user apart, so nothing
+  // is read or kept until it is known whose they are.
+  const user =
+    signedIn === false
+      ? "local"
+      : signedIn && person
+        ? `user:${person.name}`
+        : undefined;
+  const [prefs, setPrefs] = useStored(user && `${user}:sidebar`, parsePrefs);
   const changePrefs = useCallback(
     (to: Partial<SidebarPrefs>) => setPrefs((old) => ({ ...old, ...to })),
     [setPrefs],
@@ -82,13 +89,16 @@ export function App({ core }: { core: Core }) {
     (closed: boolean) => changePrefs({ closed }),
     [changePrefs],
   );
-  const stars = useStoredStars(`${user}:stars`);
+  const stars = useStoredStars(user && `${user}:stars`);
+  const waiting = useWaitingCount(core);
   const orgs = (signedIn && person?.orgs) || [];
   // The first organization until the user chooses; "" chooses none.
   const org =
     prefs.org === ""
       ? undefined
       : (orgs.find((one) => one.id === prefs.org) ?? orgs[0]);
+  // With no organization there is no Store to be on.
+  const shown = view === "store" && !org ? "bots" : view;
 
   useEffect(() => {
     let current = true;
@@ -135,15 +145,27 @@ export function App({ core }: { core: Core }) {
   useEffect(() => {
     if (!signedIn) return;
     let current = true;
-    core.me().then(
-      (answer) => current && setPerson(answer),
-      (error: unknown) =>
-        current &&
-        setAccountFailure(`Couldn’t read who is signed in: ${message(error)}`),
-    );
+    let next: ReturnType<typeof setTimeout>;
+    const read = () => {
+      core.me().then(
+        (answer) => {
+          if (!current) return;
+          setPerson(answer);
+          setPersonFailure(undefined);
+        },
+        (error: unknown) => {
+          if (!current) return;
+          setPersonFailure(`Couldn’t read who is signed in: ${message(error)}`);
+          next = setTimeout(read, REFRESH_MS);
+        },
+      );
+    };
+    read();
     return () => {
       current = false;
+      clearTimeout(next);
       setPerson(undefined);
+      setPersonFailure(undefined);
     };
   }, [core, signedIn]);
 
@@ -188,7 +210,7 @@ export function App({ core }: { core: Core }) {
     signedIn === false &&
     !state.blocked &&
     state.read?.bots.length === 0;
-  const onSignIn = signingIn || (view === "bots" && signInOnly);
+  const onSignIn = signingIn || (shown === "bots" && signInOnly);
 
   const { onOpenBot } = core;
   useEffect(
@@ -214,12 +236,18 @@ export function App({ core }: { core: Core }) {
     () =>
       onOpenItem((item) => {
         setSigningIn(false);
-        setView("settings");
-        setSection("products");
+        setView("store");
         setOpenedItem({ item });
       }),
     [onOpenItem],
   );
+  // This PC only has no Store, so an opened item goes back to the first
+  // organization. A click from before it is known whose sidebar this is
+  // waits for that, or the stored choice would undo it.
+  useEffect(() => {
+    if (openedItem && user !== undefined)
+      setPrefs((old) => (old.org === "" ? { ...old, org: undefined } : old));
+  }, [openedItem, user, setPrefs]);
 
   // Leaving for another screen forgets what a click had opened.
   const go = (to: MenuId | "settings") => {
@@ -228,6 +256,12 @@ export function App({ core }: { core: Core }) {
     setOpenedChat(undefined);
     setOpenedDocument(undefined);
     setView(to);
+  };
+  // Choosing This PC only leaves the Store for good: choosing an
+  // organization again does not go back to it.
+  const changeSidebar = (to: Partial<SidebarPrefs>) => {
+    if (to.org === "" && view === "store") go("bots");
+    changePrefs(to);
   };
   const showSection = (to: SettingsSection) => {
     go("settings");
@@ -266,19 +300,19 @@ export function App({ core }: { core: Core }) {
       <Shell
         closed={prefs.closed}
         setClosed={setClosed}
-        wide={view === "settings" && !onSignIn}
+        wide={(shown === "settings" || shown === "store") && !onSignIn}
         sidebar={
           <Sidebar
             prefs={prefs}
-            change={changePrefs}
+            change={changeSidebar}
             orgs={orgs}
             org={org}
-            current={view}
+            current={shown}
             go={go}
             openStar={openStar}
             orgSettings={() => showSection("groups")}
             settings={() => go("settings")}
-            waiting={<WaitingCount core={core} />}
+            waiting={waiting}
             account={
               signedIn !== undefined &&
               (signedIn || !onSignIn) && (
@@ -299,6 +333,11 @@ export function App({ core }: { core: Core }) {
             {accountFailure}
           </p>
         )}
+        {personFailure && (
+          <p role="alert" className="text-xs text-danger">
+            {personFailure}
+          </p>
+        )}
         {undoFailure && (
           <p role="alert" className="text-xs text-danger">
             {undoFailure}
@@ -309,24 +348,25 @@ export function App({ core }: { core: Core }) {
             core={core}
             done={signedInNow}
             back={
-              view === "bots" && signInOnly
+              shown === "bots" && signInOnly
                 ? undefined
                 : () => setSigningIn(false)
             }
           />
-        ) : view === "chat" ? (
+        ) : shown === "chat" ? (
           <Chat core={core} opened={openedChat} />
-        ) : view === "inbox" ? (
+        ) : shown === "inbox" ? (
           <Inbox core={core} />
-        ) : view === "documents" ? (
+        ) : shown === "documents" ? (
           <Documents core={core} opened={openedDocument} />
-        ) : view === "settings" ? (
+        ) : shown === "store" && org ? (
+          <Products core={core} opened={openedItem} />
+        ) : shown === "settings" ? (
           <Settings
             core={core}
             section={section}
             show={showSection}
             org={org}
-            openedItem={openedItem}
           />
         ) : (
           <Content
@@ -453,6 +493,7 @@ function Content({
         </>
       ) : (
         <BotScreen
+          key={open}
           name={open}
           bot={read.bots.find((bot) => bot.name === open)}
           now={Date.now()}

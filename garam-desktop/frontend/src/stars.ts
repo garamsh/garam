@@ -31,7 +31,7 @@ function parseStars(stored: unknown): Star[] {
   );
 }
 
-export function useStoredStars(key: string): Stars {
+export function useStoredStars(key: string | undefined): Stars {
   const [all, change] = useStored(key, parseStars);
   return useMemo(
     () => ({

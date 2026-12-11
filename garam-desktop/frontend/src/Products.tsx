@@ -26,8 +26,9 @@ type Showing =
   | { at: "item"; id: string }
   | { at: "writing"; id?: string };
 
-// The products, their processes and items, as the owner builds and
-// runs them. opened is an item to show, as a clicked notification asks.
+// The Store: the products, their processes and items, as the owner
+// builds and runs them. opened is an item to show, as a clicked
+// notification asks.
 export function Products({
   core,
   opened,
@@ -84,7 +85,6 @@ export function Products({
   return (
     <ProductList
       core={core}
-      names={names}
       open={openProduct}
       openItem={openItem}
       create={() => setShowing({ at: "writing" })}
@@ -96,11 +96,14 @@ export function Products({
 const waitingFor = (core: HubCore) =>
   core.items({ owner: OWNER, state: ItemState.StateOpen });
 
-// How many items wait for the owner, beside the navigation's entry.
-export function WaitingCount({ core }: { core: HubCore }) {
+// How many items wait for the owner.
+export function useWaitingCount(core: HubCore) {
   const read = useCallback(() => waitingFor(core), [core]);
-  const count = usePolled(read).data?.length ?? 0;
-  if (count === 0) return null;
+  return usePolled(read).data?.length ?? 0;
+}
+
+// That count, beside the menu's Store.
+export function WaitingCount({ count }: { count: number }) {
   return (
     <Badge
       aria-label={`${count} waiting for you`}
@@ -113,30 +116,21 @@ export function WaitingCount({ core }: { core: HubCore }) {
 
 function ProductList({
   core,
-  names,
   open,
   openItem,
   create,
 }: {
   core: HubCore;
-  names: Names;
   open: (id: string) => void;
   openItem: (id: string) => void;
   create: () => void;
 }) {
   const { data: products, failure } = usePolled(core.products);
-  const openItems = useCallback(
-    () => core.items({ state: ItemState.StateOpen }),
-    [core],
-  );
-  const counted = usePolled(openItems).data;
-  const openIn = (product: string) =>
-    counted?.filter((item) => item.product === product).length ?? 0;
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3 pt-2">
-        <h1 className="text-2xl font-bold tracking-tight">Products</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Store</h1>
         <Button className="ml-auto" onClick={create}>
           New product
         </Button>
@@ -153,21 +147,17 @@ function ProductList({
       {products && products.length > 0 && (
         <ul
           aria-label="Products"
-          className="divide-y rounded-xl border bg-card"
+          className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3"
         >
           {products.map((product) => (
             <li key={product.id}>
               <button
                 type="button"
                 onClick={() => open(product.id)}
-                className="flex w-full flex-col gap-0.5 px-4 py-3 text-left hover:bg-muted/50"
+                className="flex h-full w-full flex-col gap-2 overflow-hidden rounded-xl border bg-card p-4 text-left hover:bg-muted/50"
               >
-                <span className="truncate text-sm font-semibold">
+                <span className="text-sm font-semibold break-words">
                   {product.name}
-                </span>
-                <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-                  <span>Managed by {names(product.manager)}</span>
-                  {counted && <span>· {openIn(product.id)} open</span>}
                 </span>
               </button>
             </li>

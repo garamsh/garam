@@ -74,44 +74,6 @@ test("refuses a product without a manager before asking the core", async () => {
   expect(createProduct).not.toHaveBeenCalled();
 });
 
-test("lists each product with its manager and how many items are open", async () => {
-  render(
-    <Products
-      core={{
-        ...stubHub,
-        participants: async () => PEOPLE,
-        groups: async () => [
-          { id: "crew", name: "Crew", lead: "ada", members: ["ada"] },
-        ],
-        products: async () => [
-          { id: "p1", name: "Website", manager: "crew" },
-          { id: "p2", name: "Shop", manager: "ada" },
-        ],
-        items: async () => [
-          {
-            id: "i1",
-            product: "p1",
-            process: "s1",
-            parent: "",
-            title: "Logo",
-            content: "",
-            state: ItemState.StateOpen,
-            subItems: null,
-            changedAt: "",
-          },
-        ],
-      }}
-    />,
-  );
-
-  const list = await screen.findByRole("list", { name: "Products" });
-  await within(list).findByText("Managed by Crew");
-  expect([...list.children].map((row) => row.textContent)).toEqual([
-    "WebsiteManaged by Crew· 1 open",
-    "ShopManaged by Ada· 0 open",
-  ]);
-});
-
 test("shows lists the core answers as null as empty", async () => {
   render(
     <Products
@@ -178,7 +140,7 @@ test("keeps the last list and says why where a later read fails", async () => {
     [...screen.getByRole("list", { name: "Products" }).children].map(
       (row) => row.textContent,
     ),
-  ).toEqual(["WebsiteManaged by Ada· 0 open"]);
+  ).toEqual(["Website"]);
 });
 
 test("builds a product managed by a new group and runs an item through a branch", async () => {

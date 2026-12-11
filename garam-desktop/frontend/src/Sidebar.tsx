@@ -44,8 +44,8 @@ export function Sidebar({
   openStar: (star: Star) => void;
   orgSettings: () => void;
   settings: () => void;
-  // The count of what waits, beside Settings.
-  waiting: React.ReactNode;
+  // How many items wait in the Store.
+  waiting: number;
   account: React.ReactNode;
 }) {
   const compact = prefs.collapsed;
@@ -98,6 +98,8 @@ export function Sidebar({
           compact={compact}
           go={go}
           change={change}
+          hasStore={org !== undefined}
+          waiting={waiting}
         />
         {compact ? (
           <SidebarEntry
@@ -121,9 +123,7 @@ export function Sidebar({
           current={current === "settings"}
           compact={compact}
           onClick={settings}
-        >
-          {waiting}
-        </SidebarEntry>
+        />
         {account}
       </div>
       <ResizeHandle prefs={prefs} change={change} />

@@ -13,5 +13,6 @@ export type {
     Entry,
     Mail,
     Message,
-    Request
+    Request,
+    Thread
 } from "./models.js";

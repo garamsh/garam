@@ -17,10 +17,23 @@ type Repository interface {
 	Received(ctx context.Context, recipient, id string) (sender string, replied bool, err error)
 	// Conversation answers what the two chatted, the results of the
 	// tasks it gave among it, in order.
-	Conversation(ctx context.Context, a, b string) ([]Entry, error)
-	// Conversations answers every chat participant takes part in, the
-	// latest first.
+	// It is that of the thread.
+	Conversation(ctx context.Context, a, b, thread string) ([]Entry, error)
+	// Conversations answers every chat participant takes part in, a
+	// thread of its own each, the latest first.
 	Conversations(ctx context.Context, participant string) ([]Conversation, error)
+	// AddThread keeps the topic thread t.
+	AddThread(ctx context.Context, t Thread) error
+	// Thread answers the topic thread id, or ErrThread.
+	Thread(ctx context.Context, id string) (Thread, error)
+	// Threads answers bot's topic threads, closed ones included, oldest
+	// first.
+	Threads(ctx context.Context, bot string) ([]Thread, error)
+	// RenameThread retitles the topic thread id, or answers ErrThread.
+	RenameThread(ctx context.Context, id, title string) error
+	// CloseThread closes the topic thread id, or answers ErrThread. A
+	// closed thread stays closed.
+	CloseThread(ctx context.Context, id string) error
 	// Inbox answers the mail recipient received, in order.
 	Inbox(ctx context.Context, recipient string) ([]Mail, error)
 	// Unread counts the mail recipient has not read.

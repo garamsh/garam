@@ -26,6 +26,39 @@ func (s *MessageService) SendMessage(ctx context.Context, bot, body string) (mes
 	return s.send(ctx, message.Draft{Kind: message.KindChat, Recipient: bot, Body: body})
 }
 
+// SendMessageIn keeps the owner's chat to the bot in a conversation of
+// it: "default" or a topic's id from Threads.
+func (s *MessageService) SendMessageIn(ctx context.Context, bot, thread, body string) (message.Message, error) {
+	return s.send(ctx, message.Draft{Kind: message.KindChat, Recipient: bot, Body: body, Thread: thread})
+}
+
+// Threads answers the bot's open conversations with the owner: the
+// default one first, then the topics.
+func (s *MessageService) Threads(ctx context.Context, bot string) ([]message.Thread, error) {
+	return s.messages.Threads(ctx, bot)
+}
+
+// CreateThread opens a topic conversation with the bot.
+func (s *MessageService) CreateThread(ctx context.Context, bot, title string) (message.Thread, error) {
+	return s.messages.CreateThread(ctx, bot, title)
+}
+
+// RenameThread retitles a topic conversation.
+func (s *MessageService) RenameThread(ctx context.Context, thread, title string) error {
+	return s.messages.RenameThread(ctx, thread, title)
+}
+
+// CloseThread closes a topic conversation, which stays readable.
+func (s *MessageService) CloseThread(ctx context.Context, thread string) error {
+	return s.messages.CloseThread(ctx, thread)
+}
+
+// ConversationIn answers the chat of the owner with the bot in one of
+// its conversations, a closed one included.
+func (s *MessageService) ConversationIn(ctx context.Context, bot, thread string) ([]message.Entry, error) {
+	return s.messages.ConversationIn(ctx, participant.OwnerID, bot, thread)
+}
+
 // SendMail keeps the owner's mail to recipient, answering the message
 // repliedTo where that is one.
 func (s *MessageService) SendMail(

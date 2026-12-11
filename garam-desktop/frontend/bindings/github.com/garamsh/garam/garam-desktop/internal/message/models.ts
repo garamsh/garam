@@ -11,6 +11,12 @@ import * as permission$0 from "../permission/models.js";
  */
 export interface Conversation {
     "with": string;
+
+    /**
+     * Thread is the thread of the chat; a bot's chats with the owner are
+     * one conversation for each thread.
+     */
+    "thread": string;
     "last": Message;
 }
 
@@ -45,6 +51,12 @@ export interface Entry {
      * message. A hand-off is chat: it wakes a bot or notifies a person.
      */
     "item"?: string;
+
+    /**
+     * Thread is the conversation of the owner and a bot the chat is in:
+     * DefaultThread or the identifier of one of the bot's topic threads.
+     */
+    "thread": string;
 
     /**
      * Task is the state of the message's task, empty for a message that
@@ -106,6 +118,12 @@ export interface Mail {
      * message. A hand-off is chat: it wakes a bot or notifies a person.
      */
     "item"?: string;
+
+    /**
+     * Thread is the conversation of the owner and a bot the chat is in:
+     * DefaultThread or the identifier of one of the bot's topic threads.
+     */
+    "thread": string;
     "read": boolean;
 }
 
@@ -140,6 +158,12 @@ export interface Message {
      * message. A hand-off is chat: it wakes a bot or notifies a person.
      */
     "item"?: string;
+
+    /**
+     * Thread is the conversation of the owner and a bot the chat is in:
+     * DefaultThread or the identifier of one of the bot's topic threads.
+     */
+    "thread": string;
 }
 
 /**
@@ -217,3 +241,27 @@ export enum TaskState {
     TaskDone = "done",
     TaskFailed = "failed",
 };
+
+/**
+ * Thread is one conversation of the owner with a bot: its default one,
+ * or a topic of its own. A thread keeps its own messages and, in the
+ * bot's hand-off, its own context; SOUL and memory are the bot's.
+ */
+export interface Thread {
+    /**
+     * ID is DefaultThread for a bot's default conversation.
+     */
+    "id": string;
+    "bot": string;
+
+    /**
+     * Title is empty for the default thread.
+     */
+    "title": string;
+    "createdAt": string;
+
+    /**
+     * Closed is true for a topic thread that takes no new message.
+     */
+    "closed": boolean;
+}

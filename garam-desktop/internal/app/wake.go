@@ -1,23 +1,23 @@
-package main
+package app
 
 import (
 	"context"
 	"fmt"
 
-	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/product"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// waker is the product.Waker of the hub's messages: a move's wake is
+// Waker is the product.Waker of the hub's messages: a move's wake is
 // the actor's chat to the next owner (ADR-0219 decision 15).
-type waker struct {
-	messages message.Service
+type Waker struct {
+	Messages message.Service
 }
 
-func (w waker) Wake(ctx context.Context, wake product.Wake) (product.Woken, error) {
-	woken, err := w.messages.Wake(ctx, message.Wake{
+// Wake implements product.Waker.
+func (w Waker) Wake(ctx context.Context, wake product.Wake) (product.Woken, error) {
+	woken, err := w.Messages.Wake(ctx, message.Wake{
 		ID: wake.ID, Actor: wake.Actor, Task: wake.Task, From: wake.From, To: wake.To,
 		Item: wake.Item, Text: wake.Text,
 	})
@@ -39,8 +39,8 @@ func (w waker) Wake(ctx context.Context, wake product.Wake) (product.Woken, erro
 	return "", errorx.New(errorx.KindInternal, fmt.Sprintf("the wake came to %q", woken))
 }
 
-// titles names a handed item by its title in products.
-func titles(products product.Service) app.Titles {
+// ItemTitles names a handed item by its title in products.
+func ItemTitles(products product.Service) Titles {
 	return func(ctx context.Context, id string) (string, error) {
 		item, _, err := products.Item(ctx, id)
 		return item.Title, err

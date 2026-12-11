@@ -1,4 +1,4 @@
-package main
+package app_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/product"
 )
@@ -36,7 +37,7 @@ func TestWaker_AsksTheHubsMessagesAndAnswersWhatTheWakeCameTo(t *testing.T) {
 	} {
 		messages := &waking{woken: woken}
 
-		got, err := waker{messages: messages}.Wake(t.Context(), wake)
+		got, err := app.Waker{Messages: messages}.Wake(t.Context(), wake)
 
 		require.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -44,7 +45,7 @@ func TestWaker_AsksTheHubsMessagesAndAnswersWhatTheWakeCameTo(t *testing.T) {
 			ID: "move", Actor: "mira", Task: "task", From: "mira", To: "crew", Item: "draft", Text: "yours now",
 		}}, messages.asked)
 	}
-	_, err := waker{messages: &waking{woken: "lost"}}.Wake(t.Context(), wake)
+	_, err := app.Waker{Messages: &waking{woken: "lost"}}.Wake(t.Context(), wake)
 	assert.Error(t, err, "an outcome the waker does not know")
 }
 
@@ -58,11 +59,11 @@ func (titled) Item(_ context.Context, id string) (product.Item, []product.Move, 
 	return product.Item{ID: id, Title: "Launch post"}, nil, nil
 }
 
-func TestTitles_NameAnItemByItsTitle(t *testing.T) {
-	title, err := titles(titled{})(t.Context(), "draft")
+func TestItemTitles_NameAnItemByItsTitle(t *testing.T) {
+	title, err := app.ItemTitles(titled{})(t.Context(), "draft")
 	require.NoError(t, err)
 	assert.Equal(t, "Launch post", title)
 
-	_, err = titles(titled{})(t.Context(), "gone")
+	_, err = app.ItemTitles(titled{})(t.Context(), "gone")
 	assert.ErrorIs(t, err, product.ErrUnknownItem)
 }

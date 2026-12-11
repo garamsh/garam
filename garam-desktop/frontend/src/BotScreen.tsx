@@ -14,6 +14,7 @@ import { message } from "./message";
 import { PauseDialog } from "./PauseDialog";
 import type { Bot, Core, FinishedTask } from "./place";
 import { RestartDialog } from "./RestartDialog";
+import { StarButton } from "./StarButton";
 import { age, clock, stateOf, waitsForModel, WORDS } from "./state";
 import { TaskSummary } from "./TaskSummary";
 import type { Undoable } from "./Toast";
@@ -64,7 +65,7 @@ export function BotScreen({
         className="flex items-center gap-1 self-start text-sm text-muted-foreground hover:text-foreground"
       >
         <ChevronLeftIcon aria-hidden className="size-4" />
-        This PC
+        Bots
       </button>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
@@ -73,6 +74,7 @@ export function BotScreen({
             {[bot?.role, "on this PC"].filter(Boolean).join(" · ")}
           </p>
         </div>
+        <StarButton kind="bot" id={name} name={name} />
         {bot && !bot.stopped && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

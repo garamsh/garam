@@ -336,7 +336,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   changed, handed on to one or more next processes, the dialog saying
   first that several make a sub-item in each, and finished at a final
   process. The open items of processes the owner owns or leads are
-  listed at the top, and counted beside the screen's navigation entry;
+  listed at the top, and counted beside Settings in the sidebar and
+  beside Products in Settings;
   the `open-item` event a clicked notification sends opens that item.
   A manager or owner is chosen from the participants and groups by
   name, and no product, process, item or picker view shows whether a

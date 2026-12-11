@@ -20,6 +20,7 @@ import {
 } from "./hub";
 import { message } from "./message";
 import { type Names, nameOf } from "./names";
+import { StarButton } from "./StarButton";
 import { usePolled } from "./usePolled";
 
 // The formats, in the words the screen shows them in. Go's zero value,
@@ -38,13 +39,24 @@ type Showing =
   | { at: "writing"; id?: string };
 
 // The hub's documents, which the owner, like any bot, reads and writes.
-export function Documents({ core }: { core: HubCore }) {
+export function Documents({
+  core,
+  opened,
+}: {
+  core: HubCore;
+  // A document to show, a new object each time it is asked for.
+  opened?: { id: string };
+}) {
   const names = nameOf(usePolled(core.participants).data);
   const [showing, setShowing] = useState<Showing>({ at: "list" });
+  useEffect(() => {
+    if (opened) setShowing({ at: "document", id: opened.id });
+  }, [opened]);
 
   if (showing.at === "document")
     return (
       <DocumentView
+        key={showing.id}
         core={core}
         id={showing.id}
         names={names}
@@ -212,6 +224,7 @@ function DocumentView({
               <About document={shown.document} names={names} />
             </div>
             <div className="ml-auto flex shrink-0 gap-2">
+              <StarButton kind="document" id={id} name={shown.document.title} />
               <Button variant="outline" onClick={edit}>
                 Edit
               </Button>

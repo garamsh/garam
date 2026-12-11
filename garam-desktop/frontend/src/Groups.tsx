@@ -27,7 +27,7 @@ export function Groups({ core }: { core: HubCore }) {
   return (
     <section aria-label="Groups" className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
-        <h2 className="text-lg font-semibold">Groups</h2>
+        <h1 className="text-2xl font-bold tracking-tight">Groups</h1>
         {!creating && (
           <Button
             variant="outline"

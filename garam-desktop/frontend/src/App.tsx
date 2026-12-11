@@ -4,24 +4,25 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Person } from "./account";
 import { AccountMenu } from "./AccountMenu";
-import { Automations } from "./Automations";
 import { BotScreen } from "./BotScreen";
 import { Chat } from "./Chat";
 import { ConnectDialog } from "./ConnectDialog";
-import { Connectors } from "./Connectors";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { Dashboard } from "./Dashboard";
-import { HubSettings } from "./HubSettings";
 import { Documents } from "./Documents";
-import { Groups } from "./Groups";
 import { Inbox } from "./Inbox";
 import { message } from "./message";
 import type { Bot, Core, Listing, OpenedChat } from "./place";
 import { NotAdmitted, ServiceDown, Unsupported } from "./PlaceState";
-import { Products, WaitingCount } from "./Products";
+import { WaitingCount } from "./Products";
+import { Settings, type SettingsSection } from "./Settings";
 import { Shell } from "./Shell";
+import { Sidebar } from "./Sidebar";
+import { type MenuId, parsePrefs, type SidebarPrefs } from "./sidebarPrefs";
 import { SignIn } from "./SignIn";
+import { type Star, StarsContext, useStoredStars } from "./stars";
 import { clock, waitsForModel } from "./state";
+import { useStored } from "./stored";
 import { Toast, type Undoable } from "./Toast";
 import { type PcConnection, useConnection } from "./useConnection";
 
@@ -38,28 +39,19 @@ interface State {
   busy: boolean;
 }
 
-// What the navigation leads to, in its words.
-const VIEWS = {
-  pc: "This PC",
-  chat: "Chat",
-  products: "Products",
-  inbox: "Inbox",
-  automations: "Automations",
-  documents: "Documents",
-  connectors: "Connectors",
-  settings: "Settings",
-} as const;
-
-// The window: the shell holding the dashboard of this PC's Bots or the
-// screen of the one opened from it, the chat, or the sign-in.
+// The window: the shell holding the sidebar and the screen it names,
+// or the sign-in.
 export function App({ core }: { core: Core }) {
   const { listBots } = core;
-  const [view, setView] = useState<keyof typeof VIEWS>("pc");
+  const [view, setView] = useState<MenuId | "settings">("bots");
+  const [section, setSection] = useState<SettingsSection>("groups");
   const [open, setOpen] = useState<string>();
   // The item a clicked notification opened, a new object each click.
   const [openedItem, setOpenedItem] = useState<{ item: string }>();
   // The chat a clicked notification opened, a new object each click.
   const [openedChat, setOpenedChat] = useState<OpenedChat>();
+  // The document a star opened, a new object each click.
+  const [openedDocument, setOpenedDocument] = useState<{ id: string }>();
   const [undo, setUndo] = useState<Undoable>();
   const [undoFailure, setUndoFailure] = useState<string>();
   const [state, setState] = useState<State>({ busy: true });
@@ -79,6 +71,24 @@ export function App({ core }: { core: Core }) {
   // Whether the page has already asked the system to admit this
   // account, which it does at most once for the run.
   const admitAsked = useRef(false);
+  // The sidebar and the stars are kept for each user apart.
+  const user = signedIn && person ? `user:${person.name}` : "local";
+  const [prefs, setPrefs] = useStored(`${user}:sidebar`, parsePrefs);
+  const changePrefs = useCallback(
+    (to: Partial<SidebarPrefs>) => setPrefs((old) => ({ ...old, ...to })),
+    [setPrefs],
+  );
+  const setClosed = useCallback(
+    (closed: boolean) => changePrefs({ closed }),
+    [changePrefs],
+  );
+  const stars = useStoredStars(`${user}:stars`);
+  const orgs = (signedIn && person?.orgs) || [];
+  // The first organization until the user chooses; "" chooses none.
+  const org =
+    prefs.org === ""
+      ? undefined
+      : (orgs.find((one) => one.id === prefs.org) ?? orgs[0]);
 
   useEffect(() => {
     let current = true;
@@ -178,13 +188,13 @@ export function App({ core }: { core: Core }) {
     signedIn === false &&
     !state.blocked &&
     state.read?.bots.length === 0;
-  const onSignIn = signingIn || (view === "pc" && signInOnly);
+  const onSignIn = signingIn || (view === "bots" && signInOnly);
 
   const { onOpenBot } = core;
   useEffect(
     () =>
       onOpenBot((name) => {
-        setView("pc");
+        setView("bots");
         setOpen(name);
       }),
     [onOpenBot],
@@ -204,11 +214,37 @@ export function App({ core }: { core: Core }) {
     () =>
       onOpenItem((item) => {
         setSigningIn(false);
-        setView("products");
+        setView("settings");
+        setSection("products");
         setOpenedItem({ item });
       }),
     [onOpenItem],
   );
+
+  // Leaving for another screen forgets what a click had opened.
+  const go = (to: MenuId | "settings") => {
+    setSigningIn(false);
+    setOpenedItem(undefined);
+    setOpenedChat(undefined);
+    setOpenedDocument(undefined);
+    setView(to);
+  };
+  const showSection = (to: SettingsSection) => {
+    go("settings");
+    setSection(to);
+  };
+  const openStar = ({ kind, id }: Star) => {
+    if (kind === "chat") {
+      go("chat");
+      setOpenedChat({ participant: id, message: "" });
+    } else if (kind === "document") {
+      go("documents");
+      setOpenedDocument({ id });
+    } else {
+      go("bots");
+      setOpen(id);
+    }
+  };
 
   // A pause leaves for the dashboard, where its row says what follows.
   const paused = (done: Undoable) => {
@@ -226,95 +262,97 @@ export function App({ core }: { core: Core }) {
   };
 
   return (
-    <Shell
-      nav={(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map((to) => (
-        <Button
-          key={to}
-          variant={view === to ? "secondary" : "ghost"}
-          size="sm"
-          aria-current={view === to ? "page" : undefined}
-          onClick={() => {
-            setSigningIn(false);
-            setOpenedItem(undefined);
-            setOpenedChat(undefined);
-            setView(to);
-          }}
-        >
-          {VIEWS[to]}
-          {to === "products" && <WaitingCount core={core} />}
-        </Button>
-      ))}
-      account={
-        signedIn !== undefined &&
-        (signedIn || !onSignIn) && (
-          <AccountMenu
-            signedIn={signedIn}
-            person={person}
-            signIn={() => setSigningIn(true)}
-            signOut={signOut}
+    <StarsContext.Provider value={stars}>
+      <Shell
+        closed={prefs.closed}
+        setClosed={setClosed}
+        wide={view === "settings" && !onSignIn}
+        sidebar={
+          <Sidebar
+            prefs={prefs}
+            change={changePrefs}
+            orgs={orgs}
+            org={org}
+            current={view}
+            go={go}
+            openStar={openStar}
+            orgSettings={() => showSection("groups")}
+            settings={() => go("settings")}
+            waiting={<WaitingCount core={core} />}
+            account={
+              signedIn !== undefined &&
+              (signedIn || !onSignIn) && (
+                <AccountMenu
+                  signedIn={signedIn}
+                  person={person}
+                  compact={prefs.collapsed}
+                  signIn={() => setSigningIn(true)}
+                  signOut={signOut}
+                />
+              )
+            }
           />
-        )
-      }
-    >
-      {accountFailure && (
-        <p role="alert" className="text-xs text-danger">
-          {accountFailure}
-        </p>
-      )}
-      {undoFailure && (
-        <p role="alert" className="text-xs text-danger">
-          {undoFailure}
-        </p>
-      )}
-      {onSignIn ? (
-        <SignIn
-          core={core}
-          done={signedInNow}
-          back={
-            view === "pc" && signInOnly ? undefined : () => setSigningIn(false)
-          }
-        />
-      ) : view === "chat" ? (
-        <Chat core={core} opened={openedChat} />
-      ) : view === "products" ? (
-        <Products core={core} opened={openedItem} />
-      ) : view === "inbox" ? (
-        <Inbox core={core} />
-      ) : view === "automations" ? (
-        <Automations core={core} />
-      ) : view === "documents" ? (
-        <Documents core={core} />
-      ) : view === "connectors" ? (
-        <Connectors core={core} />
-      ) : view === "settings" ? (
-        <>
-          <HubSettings core={core} />
-          <Groups core={core} />
-        </>
-      ) : (
-        <Content
-          state={state}
-          retry={retry}
-          core={core}
-          open={open}
-          setOpen={setOpen}
-          paused={paused}
-          signedIn={signedIn}
-          connection={connection}
-          connected={connected}
-          connect={() => setConnecting(true)}
-          admitAsked={admitAsked}
-        />
-      )}
-      {connecting && (
-        <ConnectDialog
-          core={core}
-          connection={connection}
-          close={() => setConnecting(false)}
-        />
-      )}
-      {undo && <Toast done={undo} undo={takeBack} dismiss={dismiss} />}
-    </Shell>
+        }
+      >
+        {accountFailure && (
+          <p role="alert" className="text-xs text-danger">
+            {accountFailure}
+          </p>
+        )}
+        {undoFailure && (
+          <p role="alert" className="text-xs text-danger">
+            {undoFailure}
+          </p>
+        )}
+        {onSignIn ? (
+          <SignIn
+            core={core}
+            done={signedInNow}
+            back={
+              view === "bots" && signInOnly
+                ? undefined
+                : () => setSigningIn(false)
+            }
+          />
+        ) : view === "chat" ? (
+          <Chat core={core} opened={openedChat} />
+        ) : view === "inbox" ? (
+          <Inbox core={core} />
+        ) : view === "documents" ? (
+          <Documents core={core} opened={openedDocument} />
+        ) : view === "settings" ? (
+          <Settings
+            core={core}
+            section={section}
+            show={showSection}
+            org={org}
+            openedItem={openedItem}
+          />
+        ) : (
+          <Content
+            state={state}
+            retry={retry}
+            core={core}
+            open={open}
+            setOpen={setOpen}
+            paused={paused}
+            signedIn={signedIn}
+            connection={connection}
+            connected={connected}
+            connect={() => setConnecting(true)}
+            admitAsked={admitAsked}
+          />
+        )}
+        {connecting && (
+          <ConnectDialog
+            core={core}
+            connection={connection}
+            close={() => setConnecting(false)}
+          />
+        )}
+        {undo && <Toast done={undo} undo={takeBack} dismiss={dismiss} />}
+      </Shell>
+    </StarsContext.Provider>
   );
 }
 

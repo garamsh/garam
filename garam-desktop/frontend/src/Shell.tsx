@@ -1,41 +1,60 @@
-import { BrandMark } from "@garam/design/components/brand-mark";
-import type { ReactNode } from "react";
+import { Button } from "@garam/design/ui/button";
+import { cn } from "@garam/design/lib/utils";
+import { PanelLeftOpenIcon } from "lucide-react";
+import { useEffect } from "react";
 
-// The window's one route, so the brand's link home is a plain anchor.
-function Home(props: {
-  href: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  return <a {...props} />;
-}
-
-// Shell is the frame every screen sits in: the top bar with the brand
-// and the navigation, and the content column under it.
+// The app's frame: the sidebar at the left and the screen beside it.
 export function Shell({
-  nav,
-  account,
+  sidebar,
+  closed,
+  setClosed,
+  wide,
   children,
 }: {
-  nav?: ReactNode;
-  account?: ReactNode;
-  children: ReactNode;
+  sidebar: React.ReactNode;
+  closed: boolean;
+  setClosed: (closed: boolean) => void;
+  // A screen with a list of its own beside it takes more room.
+  wide?: boolean;
+  children: React.ReactNode;
 }) {
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "b")
+        return;
+      event.preventDefault();
+      setClosed(!closed);
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, [closed, setClosed]);
+
   return (
-    <div className="flex h-screen flex-col">
-      <header className="flex h-topbar shrink-0 items-center gap-4 border-b px-4">
-        <nav aria-label="Main" className="flex items-center gap-4">
-          <BrandMark
-            linkComponent={Home}
-            wordmark="garam"
-            className="text-xl"
-          />
-          {nav}
-        </nav>
-        <div className="ml-auto">{account}</div>
-      </header>
-      <main className="flex-1 overflow-y-auto px-4 py-6">
-        <div className="mx-auto flex max-w-2xl flex-col gap-4">{children}</div>
+    <div className="flex h-screen">
+      {closed ? (
+        <div className="p-2">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Show sidebar"
+            title="Show sidebar (Ctrl+B)"
+            onClick={() => setClosed(false)}
+          >
+            <PanelLeftOpenIcon aria-hidden />
+          </Button>
+        </div>
+      ) : (
+        sidebar
+      )}
+      <main className="min-w-0 flex-1 overflow-y-auto px-4 py-6">
+        <div
+          className={cn(
+            "mx-auto flex flex-col gap-4",
+            wide ? "max-w-4xl" : "max-w-2xl",
+          )}
+        >
+          {children}
+        </div>
       </main>
     </div>
   );

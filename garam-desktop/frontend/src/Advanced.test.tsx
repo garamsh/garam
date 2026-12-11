@@ -1,6 +1,11 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { Advanced } from "./Advanced";
 import type { Update } from "./hub";
@@ -20,17 +25,18 @@ const core = (answer: () => Promise<Update>) => ({
 });
 
 beforeEach(() => localStorage.clear());
+afterEach(cleanup);
 
 it("tells a newer version is out, opens garam.sh and says how to verify", async () => {
   const c = core(async () => update());
   render(<Advanced core={c} />);
   expect(
     await screen.findByText("garam 0.1.1 is available. You have 0.1.0."),
-  ).toBeInTheDocument();
+  ).toBeDefined();
   expect(
     screen.getByText(/key fingerprint shown on the download page/),
-  ).toBeInTheDocument();
-  await userEvent.click(
+  ).toBeDefined();
+  fireEvent.click(
     screen.getByRole("button", { name: "Download from garam.sh" }),
   );
   expect(c.openLink).toHaveBeenCalledWith("https://garam.sh/download");
@@ -41,8 +47,8 @@ it("says the app is current, and checks again on request", async () => {
   render(<Advanced core={c} />);
   expect(
     await screen.findByText("garam 0.1.0 is the newest version."),
-  ).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "Check now" }));
+  ).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Check now" }));
   await waitFor(() => expect(c.checkUpdate).toHaveBeenCalledTimes(2));
 });
 
@@ -54,7 +60,7 @@ it("says a development build asks nothing", async () => {
       )}
     />,
   );
-  expect(await screen.findByText(/development build/)).toBeInTheDocument();
+  expect(await screen.findByText(/development build/)).toBeDefined();
 });
 
 it("reports a check that failed", async () => {
@@ -65,7 +71,7 @@ it("reports a check that failed", async () => {
       })}
     />,
   );
-  expect(await screen.findByRole("alert")).toHaveTextContent(
+  expect((await screen.findByRole("alert")).textContent).toContain(
     "garam.sh answered 503",
   );
 });
@@ -74,7 +80,7 @@ it("asks nothing once the check is turned off, and keeps it off", async () => {
   const c = core(async () => update());
   const { unmount } = render(<Advanced core={c} />);
   await screen.findByText(/is available/);
-  await userEvent.click(
+  fireEvent.click(
     screen.getByRole("checkbox", { name: "Check garam.sh for a new version" }),
   );
   expect(screen.queryByText(/is available/)).toBeNull();
@@ -90,12 +96,10 @@ it("asks nothing once the check is turned off, and keeps it off", async () => {
 it("shows a notice for a new version and lets the person put it off", async () => {
   const c = core(async () => update());
   render(<UpdateNotice core={c} />);
-  expect(
-    await screen.findByText("garam 0.1.1 is available."),
-  ).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "Download" }));
+  expect(await screen.findByText("garam 0.1.1 is available.")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Download" }));
   expect(c.openLink).toHaveBeenCalledWith("https://garam.sh/download");
-  await userEvent.click(screen.getByRole("button", { name: "Later" }));
+  fireEvent.click(screen.getByRole("button", { name: "Later" }));
   expect(screen.queryByText("garam 0.1.1 is available.")).toBeNull();
 });
 

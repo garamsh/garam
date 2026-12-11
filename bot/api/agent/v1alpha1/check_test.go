@@ -44,6 +44,9 @@ func TestCheckSession_SES1(t *testing.T) {
 	login := valid()
 	login.Model = v1alpha1.Model{UserLogin: true, Name: "a-model"}
 	require.NoError(t, v1alpha1.CheckSession("s", login), "control: the user's login without a gateway")
+	socket := valid()
+	socket.Tools[0].URL, socket.Tools[0].Socket = "", "/run/garam-tools/memory"
+	require.NoError(t, v1alpha1.CheckSession("s", socket), "control: a tool named by its socket")
 	assert.Error(t, v1alpha1.CheckSession("S", valid()), "an identifier that is not a DNS label")
 	for name, change := range map[string]func(*v1alpha1.SessionSpec){
 		"the user's login with a gateway URL": func(s *v1alpha1.SessionSpec) {
@@ -69,10 +72,24 @@ func TestCheckSession_SES1(t *testing.T) {
 		"a relative tool trust file": func(s *v1alpha1.SessionSpec) {
 			s.Tools[0].URL, s.Tools[0].TrustFile = "https://tools.example/memory", "trust.pem"
 		},
-		"a tool trust file for http": func(s *v1alpha1.SessionSpec) { s.Tools[0].TrustFile = "/run/garam-bot/tools/memory/trust.pem" },
-		"a tool without a name":      func(s *v1alpha1.SessionSpec) { s.Tools[0].Name = "" },
-		"a tool repeated":            func(s *v1alpha1.SessionSpec) { s.Tools = append(s.Tools, s.Tools[0]) },
-		"a relative working dir":     func(s *v1alpha1.SessionSpec) { s.WorkingDir = "work" },
+		"a tool trust file for http":   func(s *v1alpha1.SessionSpec) { s.Tools[0].TrustFile = "/run/garam-bot/tools/memory/trust.pem" },
+		"a tool without a name":        func(s *v1alpha1.SessionSpec) { s.Tools[0].Name = "" },
+		"a tool repeated":              func(s *v1alpha1.SessionSpec) { s.Tools = append(s.Tools, s.Tools[0]) },
+		"a tool of a url and a socket": func(s *v1alpha1.SessionSpec) { s.Tools[0].Socket = "/run/garam-tools/memory" },
+		"a relative tool socket": func(s *v1alpha1.SessionSpec) {
+			s.Tools[0].URL, s.Tools[0].Socket = "", "garam-tools/memory"
+		},
+		"an unclean tool socket": func(s *v1alpha1.SessionSpec) {
+			s.Tools[0].URL, s.Tools[0].Socket = "", "/run/garam-tools/../memory"
+		},
+		"a socket tool's relative token file": func(s *v1alpha1.SessionSpec) {
+			s.Tools[0].URL, s.Tools[0].Socket, s.Tools[0].TokenFile = "", "/run/garam-tools/memory", "token"
+		},
+		"a socket tool's trust file": func(s *v1alpha1.SessionSpec) {
+			s.Tools[0].URL, s.Tools[0].Socket = "", "/run/garam-tools/memory"
+			s.Tools[0].TrustFile = "/run/garam-bot/tools/memory/trust.pem"
+		},
+		"a relative working dir": func(s *v1alpha1.SessionSpec) { s.WorkingDir = "work" },
 		"a service of no name in the release": func(s *v1alpha1.SessionSpec) {
 			s.Services = []v1alpha1.Service{codehub()}
 			s.Services[0].Name = "gitea"

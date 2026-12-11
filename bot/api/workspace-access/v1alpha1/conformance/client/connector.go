@@ -86,10 +86,12 @@ type connector struct {
 	clk    *clock
 	server *httptest.Server
 
-	mu       sync.Mutex
-	script   []step
-	answers  []answer
-	trust    string
+	mu      sync.Mutex
+	script  []step
+	answers []answer
+	trust   string
+	// socket answers a garam tool, hub, at a socket beside search.
+	socket   bool
 	modelTTL int64
 	toolTTL  int64
 	requests []request
@@ -192,20 +194,28 @@ func (c *connector) workspace(w http.ResponseWriter, read bool) {
 	if next.RetryAfter > 0 {
 		w.Header().Set(v1alpha1.HeaderRetryAfter, strconv.Itoa(next.RetryAfter))
 	}
+	tools := []v1alpha1.Tool{{Name: "search", URL: "https://tools.test/search"}}
+	if c.socket {
+		tools = append(tools, v1alpha1.Tool{Name: "hub", Socket: "/run/garam-tools/hub"})
+	}
 	reply(w, http.StatusOK, v1alpha1.Workspace{
 		Attachment: attachment, Phase: next.Phase,
 		Model: v1alpha1.Model{BaseURL: "https://gateway.test/", Trust: c.trust},
-		Tools: []v1alpha1.Tool{{Name: "search", URL: "https://tools.test/search"}},
+		Tools: tools,
 	})
 }
 
 func (c *connector) tokens(w http.ResponseWriter) {
 	c.issued++
 	n := strconv.Itoa(c.issued)
-	reply(w, http.StatusOK, v1alpha1.SessionTokens{
+	tokens := v1alpha1.SessionTokens{
 		Model: v1alpha1.Token{Token: "model-token-" + n, ExpiresIn: c.modelTTL},
 		Tools: map[string]v1alpha1.Token{"search": {Token: "search-token-" + n, ExpiresIn: c.toolTTL}},
-	})
+	}
+	if c.socket {
+		tokens.Tools["hub"] = v1alpha1.Token{Token: "hub-token-" + n, ExpiresIn: c.toolTTL}
+	}
+	reply(w, http.StatusOK, tokens)
 }
 
 func (c *connector) files(w http.ResponseWriter, r *http.Request) {
@@ -282,6 +292,13 @@ func (c *connector) trusts(trust string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.trust = trust
+}
+
+// answersASocketTool has the workspace answer a garam tool at a socket from now on.
+func (c *connector) answersASocketTool() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.socket = true
 }
 
 // lives sets the lives of the tokens issued from now on.

@@ -51,6 +51,10 @@ func Cases() []Case {
 			Requirement: "TOOL-2", Name: "tool requests verify each server against its trust file's roots alone, read again when it changes",
 			run: toolTrust,
 		},
+		{
+			Requirement: "TOOL-3", Name: "the harness reaches a tool named by its socket at the socket's root, with its token file's token",
+			run: socketToolCalls,
+		},
 		{Requirement: "SVC-2", Name: "a session names only services info presents", run: servicesPresented},
 	}
 }
@@ -190,6 +194,43 @@ func toolCalls(t *testing.T, s *Subject) {
 		for _, tool := range s.Session.Tools {
 			if !reached[tool.Name] {
 				t.Fatalf("task %s made no request to %s", task, tool.Name)
+			}
+		}
+	}
+}
+
+// socketToolCalls runs two tasks in a session whose one tool is named by its socket, with its token
+// file rewritten between them, and asserts each request the socket's stub took was at its root with
+// the token its file held then.
+func socketToolCalls(t *testing.T, s *Subject) {
+	tool := s.SocketTool
+	if tool.Socket == "" || s.SocketServer == nil || s.WriteToolToken == nil {
+		t.Skip("the subject gives no tool named by its socket, no MCP server stub at it, or no way to write a tool's token file")
+	}
+	session := s.Session
+	session.Tools = []v1alpha1.Tool{tool}
+	session.Bot.Name = "conformance-sockettool"
+	t.Cleanup(func() { _, _ = s.send(context.Background(), s.Token, http.MethodDelete, "sessions/sockettool", nil) })
+	s.call(t, http.MethodPut, "sessions/sockettool", session).want(t, "PUT the session", http.StatusCreated, "")
+	for round := range 2 {
+		token := fmt.Sprintf("conformance-%s-%d-%s", tool.Name, round, rand.Text())
+		if err := s.WriteToolToken(tool.Name, token); err != nil {
+			t.Fatal(err)
+		}
+		before := len(s.SocketServer.Requests())
+		task := fmt.Sprintf("socket-%d", round)
+		s.task(t, "sockettool", task, "Call the echo tool of each MCP server you have, with the text ready.")
+		s.until(t, "sockettool", 0, doneOf(task))
+		taken := s.SocketServer.Requests()[before:]
+		if len(taken) == 0 {
+			t.Fatalf("task %s made no request to the tool at its socket", task)
+		}
+		for _, c := range taken {
+			if c.Path != "/" {
+				t.Fatalf("task %s reached %s at the socket, not its root", task, c.Path)
+			}
+			if c.Token != token {
+				t.Fatalf("a request of task %s to the socket carried another token than its token file held", task)
 			}
 		}
 	}

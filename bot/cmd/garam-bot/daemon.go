@@ -27,6 +27,8 @@ type daemonConfig struct {
 	admitUIDs   []int
 	admitDir    string
 	hostDir     string
+	// The directory each workspace's tool sockets are made under, none where empty (ADR 0063).
+	toolSocketDir string
 	// The host sandbox, linked at a PC by default (ADR 0220).
 	sandbox sandboxConfig
 	// The container provider the daemon links: none where all are unset.
@@ -73,6 +75,7 @@ func newDaemonCommand() *cobra.Command {
 	flags.StringVar(&cfg.options.Namespace, "namespace", "default", "the one namespace the place holds (OBJ-1)")
 	flags.StringVar(&cfg.options.Kind, "kind", v1alpha1.PlacePC, "the place's kind: pc or naruHost (PLACE-1)")
 	flags.StringVar(&cfg.hostDir, "host-dir", "/run/garam-bot-daemon/host", "the directory of the host child's files: the trust and credential it reaches the daemon with, and its status; the daemon's account's alone")
+	flags.StringVar(&cfg.toolSocketDir, "tool-socket-dir", "/run/garam-bot-daemon/tools", "the directory the daemon makes each workspace's tool sockets under, a directory each that the workspace binds at /run/garam-tools, where its Bot reaches its garam-mode tools; empty, a Bot reaches none")
 	flags.StringVar(&cfg.containerHost, "container-host", "", "the container engine's socket, such as unix:///run/user/1000/podman/podman.sock, that the Bots' workspaces run on")
 	flags.StringVar(&cfg.helperImage, "workspace-helper-image", "", "the workspace file helper's image, repository@sha256:<digest>")
 	flags.StringToStringVar(&cfg.workspaceImages, "workspace-image", nil, "the image of a harness's workspaces, harness=image, repeated for each; with --container-host and --workspace-helper-image, or none of the three, and then the daemon serves no workspaces")
@@ -324,9 +327,10 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		svc.SetProvider(v1alpha1.Provider{Name: hostProvider, Message: unlinked})
 	}
 	host, err := daemon.NewHostRunner(svc, daemon.HostRunnerOptions{
-		Workspaces: workspaces,
-		Executable: executable,
-		Dir:        cfg.hostDir,
+		Workspaces:  workspaces,
+		ToolSockets: cfg.toolSocketDir,
+		Executable:  executable,
+		Dir:         cfg.hostDir,
 		// Messages waiting for a Bot outlive a restart, so they are not among the runtime files.
 		InboxDir:    daemon.InboxDir(cfg.options.StateDir),
 		MessagesDir: daemon.MessagesDir(cfg.options.StateDir),

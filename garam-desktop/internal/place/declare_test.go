@@ -75,6 +75,16 @@ func TestCreateBot_WritesTheFormAndTheStandardClassTheBotNames(t *testing.T) {
 	assert.Equal(t, "host-sandbox", classes[0].Spec.Provider, "the PC's default is the host sandbox")
 }
 
+func TestCreateBot_DeclaresTheHubsToolsEntry(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+
+	require.NoError(t, err)
+	assert.Equal(t, []declared.ToolPermission{{Name: place.HubEntry}}, rawBot(t, "mira").Spec.Permissions.Tools)
+}
+
 func TestCreateBot_LeavesAClassThePlaceAlreadyHolds(t *testing.T) {
 	daemon := serve(t)
 	client := place.New(nil)
@@ -146,7 +156,8 @@ func TestUpdateBot_ReplacesTheFormAndKeepsWhatItDoesNotEdit(t *testing.T) {
 	assert.Equal(t, "Engineer", got.Spec.Persona.Role)
 	assert.Empty(t, got.Spec.Permissions.Egress)
 	assert.Equal(t, declared.LifetimeSession, got.Spec.Workspaces[0].Template.Lifetime)
-	assert.Equal(t, []declared.ToolPermission{{Name: "garam"}}, got.Spec.Permissions.Tools)
+	assert.Equal(t, []declared.ToolPermission{{Name: "garam"}, {Name: place.HubEntry}}, got.Spec.Permissions.Tools,
+		"the entries are kept, and the hub's added")
 	after, err := client.Describe(t.Context(), "mira")
 	require.NoError(t, err)
 	assert.False(t, after.Stopped)
@@ -210,6 +221,66 @@ func TestUpdateBot_OfABotThePlaceDoesNotHoldIsNotFound(t *testing.T) {
 	err := place.New(nil).UpdateBot(t.Context(), "ghost", settings("Engineer"))
 
 	require.ErrorIs(t, err, place.ErrNotFound)
+}
+
+// withoutHub writes the Bot name again declaring no tools entry, as the
+// app wrote a Bot before it declared the hub's.
+func withoutHub(t *testing.T, client *place.Client, name string) {
+	t.Helper()
+	bot := rawBot(t, name)
+	bot.Spec.Permissions.Tools = nil
+	described, err := client.Describe(t.Context(), name)
+	require.NoError(t, err)
+	_, err = client.Replace(t.Context(), place.OfBot(bot), described.Revision)
+	require.NoError(t, err)
+}
+
+func TestDeclareHub_AddsTheEntryToABotWithoutItAndKeepsItsTaskInHand(t *testing.T) {
+	daemon := serve(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	withoutHub(t, client, "mira")
+	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
+
+	require.NoError(t, client.DeclareHub(t.Context(), "mira"))
+
+	got := rawBot(t, "mira")
+	assert.Equal(t, []declared.ToolPermission{{Name: place.HubEntry}}, got.Spec.Permissions.Tools)
+	assert.Equal(t, "Game Lead", got.Spec.Persona.Role, "nothing else changed")
+	after, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.False(t, after.Stopped)
+	assert.False(t, after.Stopping)
+	bots, err := client.Bots(t.Context())
+	require.NoError(t, err)
+	require.NotNil(t, bots[0].Activity.Current, "the task in hand was not cut off")
+}
+
+func TestDeclareHub_LeavesABotThatDeclaresIt(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	before, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+
+	require.NoError(t, client.DeclareHub(t.Context(), "mira"))
+
+	after, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, before.Revision, after.Revision, "a stop and a start would have moved the revision")
+}
+
+func TestDeclareHub_RefusesABotReadFromAFile(t *testing.T) {
+	daemon := serve(t)
+	client := place.New(nil)
+	addBot(t, daemon, "kai", "Engineer")
+
+	err := client.DeclareHub(t.Context(), "kai")
+
+	require.ErrorIs(t, err, place.ErrReadOnly)
+	assert.Empty(t, rawBot(t, "kai").Spec.Permissions.Tools)
 }
 
 func TestDeleteAfterTask_DeletesAnIdleBotAtOnce(t *testing.T) {

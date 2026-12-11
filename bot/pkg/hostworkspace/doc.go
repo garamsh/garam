@@ -7,8 +7,10 @@
 // loopback up there. An inner bubblewrap then makes the workspace's own user, mount, PID, IPC and UTS
 // namespaces with every capability dropped and an environment built from nothing: the host's system
 // paths read-only, its own folder at v1alpha1.DataPath, a private /tmp and /run, and no other host
-// path, so no home folder, agent socket or display is there. The guest helper's serve stage confines
-// itself with Landlock to write under those folders alone, starts the entrypoint and serves Exec,
+// path, so no home folder, agent socket or display is there, but the spec's socket directories, each
+// bound read-only at its path (SOCK-1). The guest helper's serve stage confines itself with Landlock
+// to write under those folders alone and to connect to no Unix socket outside its domain but its
+// egress proxy's and those of the socket directories, starts the entrypoint and serves Exec,
 // ReadFile, WriteFile and Dial on a Unix socket the provider made.
 //
 // The workspace sends out only through an HTTP proxy of the provider on the host, reached at

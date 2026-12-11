@@ -235,6 +235,9 @@ func (p *passing) Write(b []byte) (int, error) {
 
 func (s *accessServer) Run(ctx context.Context) {
 	defer s.dials.closeWhere(func(*dialed) bool { return true })
+	if s.tools != nil {
+		defer s.tools.closeAll()
+	}
 	// The provider is asked apart from the checks that need none, so one that stalls delays no close
 	// those checks make (DIAL-3, DIAL-4).
 	var asking sync.WaitGroup
@@ -253,6 +256,9 @@ func (s *accessServer) Run(ctx context.Context) {
 		case <-check.C:
 			s.closeEnded()
 			s.forgetEnded()
+			if s.tools != nil {
+				s.tools.prune()
+			}
 		}
 	}
 }

@@ -28,10 +28,15 @@ const standardProvider = "host-sandbox"
 // homeWorkspace is the name of the one workspace a form's bot has.
 const homeWorkspace = "home"
 
+// HubEntry is the garam-mode tools entry of the hub's tools, which
+// every Bot the app writes declares (bot ADR 0063). bottool.Entry
+// names the same entry.
+const HubEntry = "hub"
+
 // The work environment's image and runtime, which a bot's declaration
 // cannot set (IMG-1) and a form shows and does not edit.
 const (
-	StandardImage = "Standard image"
+	StandardImage      = "Standard image"
 	RuntimeHostSandbox = "Host sandbox"
 )
 
@@ -141,8 +146,10 @@ func settingsOf(spec declared.BotSpec) Settings {
 }
 
 // apply writes s onto spec and leaves what a form does not edit as it
-// was: tools, secrets, services, placement and any other workspace.
+// was: secrets, services, placement, any other workspace and every
+// tools entry, to which it adds the hub's where the Bot declares none.
 func apply(spec *declared.BotSpec, s Settings) {
+	declareHub(spec)
 	spec.Persona.Role = s.Definition.Role
 	spec.Persona.Instructions = s.Definition.Instructions
 	spec.Agent.Harness = s.Definition.Harness
@@ -160,6 +167,20 @@ func apply(spec *declared.BotSpec, s Settings) {
 		}
 	}
 	spec.Workspaces = append(spec.Workspaces, home)
+}
+
+// declaresHub reports whether spec declares the hub's tools entry.
+func declaresHub(spec declared.BotSpec) bool {
+	return slices.ContainsFunc(spec.Permissions.Tools, func(t declared.ToolPermission) bool { return t.Name == HubEntry })
+}
+
+// declareHub adds the hub's tools entry to spec where it declares none.
+// The entry names no server: its tools are the hub's, which the place
+// serves in the garam mode.
+func declareHub(spec *declared.BotSpec) {
+	if !declaresHub(*spec) {
+		spec.Permissions.Tools = append(spec.Permissions.Tools, declared.ToolPermission{Name: HubEntry})
+	}
 }
 
 // standardClass is the class the packaged place declares.
@@ -261,6 +282,31 @@ func (d Described) own() error {
 // daemon too old to wait for the task is ErrUnsupported and the Bot is
 // left alone. Whatever fails after the stop starts the Bot again.
 func (c *Client) UpdateBot(ctx context.Context, name string, s Settings) error {
+	return c.edit(ctx, name, func() error { return c.ensureClass(ctx, s.Environment.Size) },
+		func(spec *declared.BotSpec) { apply(spec, s) })
+}
+
+// DeclareHub makes the Bot name declare the hub's tools entry, as
+// every Bot the app writes does, by an update after its current task as
+// UpdateBot's: a Bot written before the app declared the entry gains it.
+// A Bot that declares it is left alone, and one the app may not write
+// is ErrReadOnly or ErrOwnerConflict.
+func (c *Client) DeclareHub(ctx context.Context, name string) error {
+	bot, err := c.Describe(ctx, name)
+	if err != nil {
+		return err
+	}
+	if declaresHub(bot.object.Spec) {
+		return nil
+	}
+	return c.edit(ctx, name, nil, declareHub)
+}
+
+// edit changes the Bot name's object by change after its current task:
+// it refuses a Bot the app may not write, runs ready where it is given,
+// stops the Bot after the task, changes the object at the revision it
+// then has, and starts it again. A Bot that was stopped stays so.
+func (c *Client) edit(ctx context.Context, name string, ready func() error, change func(*declared.BotSpec)) error {
 	before, err := c.Describe(ctx, name)
 	if err != nil {
 		return err
@@ -268,15 +314,17 @@ func (c *Client) UpdateBot(ctx context.Context, name string, s Settings) error {
 	if err := before.own(); err != nil {
 		return err
 	}
-	if err := c.ensureClass(ctx, s.Environment.Size); err != nil {
-		return err
+	if ready != nil {
+		if err := ready(); err != nil {
+			return err
+		}
 	}
 	if !before.Stopped {
 		if _, err := c.Stop(ctx, name, StopAfterCurrent); err != nil {
 			return err
 		}
 	}
-	err = c.replaceBot(ctx, name, s)
+	err = c.replaceBot(ctx, name, change)
 	if before.Stopped {
 		return err
 	}
@@ -287,14 +335,14 @@ func (c *Client) UpdateBot(ctx context.Context, name string, s Settings) error {
 }
 
 // replaceBot reads the Bot again, since a pending stop changed its
-// revision (ACT-7), and replaces it at that revision.
-func (c *Client) replaceBot(ctx context.Context, name string, s Settings) error {
+// revision (ACT-7), and replaces it, changed by change, at that revision.
+func (c *Client) replaceBot(ctx context.Context, name string, change func(*declared.BotSpec)) error {
 	now, err := c.Describe(ctx, name)
 	if err != nil {
 		return err
 	}
 	bot := now.object
-	apply(&bot.Spec, s)
+	change(&bot.Spec)
 	_, err = c.Replace(ctx, OfBot(bot), now.Revision)
 	return err
 }

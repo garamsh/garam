@@ -23,7 +23,7 @@ func run(args []string) error {
 		return errors.New("run: no command")
 	}
 	if cfg.landlock {
-		if err := confine(cfg.writable, cfg.egress); err != nil {
+		if err := confine(cfg.writable, cfg.egress, cfg.socketDirs); err != nil {
 			return fmt.Errorf("run: confine: %w", err)
 		}
 	}

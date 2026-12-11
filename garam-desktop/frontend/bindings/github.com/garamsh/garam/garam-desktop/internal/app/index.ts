@@ -8,6 +8,7 @@ import * as DaemonService from "./daemonservice.js";
 import * as DocumentService from "./documentservice.js";
 import * as LoginService from "./loginservice.js";
 import * as MessageService from "./messageservice.js";
+import * as OrganizationService from "./organizationservice.js";
 import * as ParticipantService from "./participantservice.js";
 import * as PlaceService from "./placeservice.js";
 import * as ProductService from "./productservice.js";
@@ -21,6 +22,7 @@ export {
     DocumentService,
     LoginService,
     MessageService,
+    OrganizationService,
     ParticipantService,
     PlaceService,
     ProductService,

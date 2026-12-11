@@ -162,22 +162,30 @@ func read(ctx context.Context, p workspace.Provider, name workspace.Name, file s
 
 // sizeOf is the size in bytes of the file at at, links followed, asked of the workspace itself:
 // interface 3 offers no bounded read, so the daemon sizes the file before ReadFile buffers it
-// (MEM-3). It is false where the Bot has not written the file.
+// (MEM-3). It is false where the Bot has not written the file. Only a regular file has a size that
+// bounds a read, since stat gives 0 for a link to /dev/zero, a /proc file or a FIFO, which ReadFile
+// would read without end, so anything else is refused as no memory file (ErrNotFound).
 func sizeOf(ctx context.Context, p workspace.Provider, name workspace.Name, at string) (int64, bool, error) {
-	res, err := p.Exec(ctx, name, workspace.ExecRequest{Command: []string{"stat", "-L", "-c", "%s", "--", at}, Timeout: 10 * time.Second})
+	// LC_ALL=C makes stat's own words the same in any image, since the absence of the file is read
+	// from its exit status and its message.
+	res, err := p.Exec(ctx, name, workspace.ExecRequest{Command: []string{"env", "LC_ALL=C", "stat", "-L", "-c", "%F|%s", "--", at}, Timeout: 10 * time.Second})
 	switch {
 	case errors.Is(err, workspace.ErrNotRunning):
 		return 0, false, ErrWorkspaceStopped
 	case err != nil:
 		return 0, false, fmt.Errorf("%w: %v", ErrNotKept, err)
-	case res.ExitCode != 0 && strings.Contains(string(res.Stderr), "No such file"):
+	case res.ExitCode != 0 && strings.Contains(string(res.Stderr), "No such file or directory"):
 		return 0, false, nil
 	case res.ExitCode != 0:
 		return 0, false, fmt.Errorf("%w: the size of %s is unknown: stat exited %d: %s", ErrNotKept, at, res.ExitCode, strings.TrimSpace(string(res.Stderr)))
 	}
-	size, err := strconv.ParseInt(strings.TrimSpace(string(res.Stdout)), 10, 64)
+	kind, num, _ := strings.Cut(strings.TrimSpace(string(res.Stdout)), "|")
+	size, err := strconv.ParseInt(num, 10, 64)
 	if err != nil || size < 0 {
 		return 0, false, fmt.Errorf("%w: the size of %s is unknown: stat printed %q", ErrNotKept, at, res.Stdout)
+	}
+	if kind != "regular file" && kind != "regular empty file" {
+		return 0, false, fmt.Errorf("%w: %s is a %s, not a regular file the daemon reads", ErrNotFound, at, kind)
 	}
 	return size, true, nil
 }

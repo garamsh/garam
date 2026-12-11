@@ -26,7 +26,7 @@ func ownerMemory(owners []int, h http.HandlerFunc) http.HandlerFunc {
 
 // SetMemory gives a Bot a home, if it has none, in which the memory file holds content: the fixture's
 // stand-in for the Bot having written it (MEM-1, MEM-2).
-func (s *Server) SetMemory(bot, file, content string) error {
+func (s *Server) SetMemory(bot, file, content string, fifo bool) error {
 	if file != v1alpha1.MemoryIndex && !topicFile.MatchString(file) {
 		return fmt.Errorf("%q is neither MEMORY.md nor a file of memory/", file)
 	}
@@ -36,6 +36,10 @@ func (s *Server) SetMemory(bot, file, content string) error {
 		s.homes[bot] = map[string]string{}
 	}
 	s.homes[bot][file] = content
+	// A FIFO is a file the daemon does not read, whatever size it is sized at (MEM-3).
+	if fifo {
+		s.fifos[bot+"/"+file] = true
+	}
 
 	return nil
 }
@@ -82,14 +86,17 @@ func (s *Server) getMemory(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	files, err := s.home(r.PathValue("name"))
-	content, found := "", false
+	content, found, fifo := "", false, false
 	if err == nil {
 		content, found = files[file]
+		fifo = s.fifos[r.PathValue("name")+"/"+file]
 	}
 	s.mu.Unlock()
 	switch {
 	case err != nil:
 		failMemory(w, err)
+	case fifo:
+		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "the memory file is not a regular file")
 	case len(content) > v1alpha1.MaxMemoryFile:
 		fail(w, http.StatusRequestEntityTooLarge, v1alpha1.ErrMemoryTooLarge, "the memory file is past 1 MiB")
 	case !found && file != v1alpha1.MemoryIndex:
@@ -134,6 +141,8 @@ func (s *Server) change(bot string, edit v1alpha1.MemoryEdit) error {
 	switch {
 	case !found:
 		return &refusal{http.StatusNotFound, v1alpha1.ErrNotFound, "the Bot holds no such memory file"}
+	case s.fifos[bot+"/"+edit.File]:
+		return &refusal{http.StatusNotFound, v1alpha1.ErrNotFound, "the memory file is not a regular file"}
 	case len(content) > v1alpha1.MaxMemoryFile:
 		return &refusal{http.StatusRequestEntityTooLarge, v1alpha1.ErrMemoryTooLarge, "the memory file is past 1 MiB"}
 	}

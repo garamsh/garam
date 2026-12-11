@@ -229,7 +229,7 @@ func (f *fixturePlace) control(ctx context.Context) http.Handler {
 		data, err := io.ReadAll(r.Body)
 		if err == nil {
 			q := r.URL.Query()
-			err = f.putMemory(r.Context(), q.Get("bot"), q.Get("file"), data)
+			err = f.putMemory(r.Context(), q.Get("bot"), q.Get("file"), data, q.Get("kind") == "fifo")
 		}
 		done(w, err)
 	})
@@ -565,7 +565,7 @@ func newFixtureInstance() string {
 
 // putMemory gives a Bot a home, running, if it has none, and writes the memory file in it, as the Bot
 // would have (MEM-1, MEM-2). The Bot declares a workspace of the Bot lifetime of the class "standard".
-func (f *fixturePlace) putMemory(ctx context.Context, bot, file string, content []byte) error {
+func (f *fixturePlace) putMemory(ctx context.Context, bot, file string, content []byte, fifo bool) error {
 	svc, _, _, _ := f.current()
 	_, name, err := daemon.HomeName(svc, bot, false)
 	if err != nil {
@@ -581,23 +581,41 @@ func (f *fixturePlace) putMemory(ctx context.Context, bot, file string, content 
 	if file == v1alpha1.MemoryIndex {
 		at = path.Join("/workspace", file)
 	}
+	if fifo {
+		// The path is one stat names a FIFO of size 0, as it does a link to /dev/zero (MEM-3).
+		if f.homes.special == nil {
+			f.homes.special = map[string]bool{}
+		}
+		f.homes.special[at] = true
+	}
 	return f.homes.WriteFile(ctx, name, at, content)
 }
 
 // homeProvider is the fake provider with the one command the memory routes ask a workspace of: stat -L
 // -c %s -- FILE, which sizes a file as a workspace image's stat does (MEM-3).
-type homeProvider struct{ *workspacefake.Provider }
+type homeProvider struct {
+	*workspacefake.Provider
+	// special is the paths stat names a FIFO of size 0 (MEM-3).
+	special map[string]bool
+}
 
 func (h *homeProvider) Exec(ctx context.Context, name workspace.Name, req workspace.ExecRequest) (workspace.ExecResult, error) {
-	if len(req.Command) != 6 || req.Command[0] != "stat" {
+	if len(req.Command) != 8 || req.Command[0] != "env" || req.Command[1] != "LC_ALL=C" || req.Command[2] != "stat" {
 		return h.Provider.Exec(ctx, name, req)
 	}
-	data, err := h.Provider.ReadFile(ctx, name, req.Command[5])
+	if h.special[req.Command[7]] {
+		return workspace.ExecResult{Stdout: []byte("fifo|0\n")}, nil
+	}
+	data, err := h.Provider.ReadFile(ctx, name, req.Command[7])
 	switch {
 	case errors.Is(err, workspace.ErrFileNotFound):
-		return workspace.ExecResult{ExitCode: 1, Stderr: []byte("stat: can't stat '" + req.Command[5] + "': No such file or directory\n")}, nil
+		return workspace.ExecResult{ExitCode: 1, Stderr: []byte("stat: can't stat '" + req.Command[7] + "': No such file or directory\n")}, nil
 	case err != nil:
 		return workspace.ExecResult{}, err
 	}
-	return workspace.ExecResult{Stdout: []byte(strconv.Itoa(len(data)) + "\n")}, nil
+	kind := "regular file"
+	if len(data) == 0 {
+		kind = "regular empty file"
+	}
+	return workspace.ExecResult{Stdout: []byte(kind + "|" + strconv.Itoa(len(data)) + "\n")}, nil
 }

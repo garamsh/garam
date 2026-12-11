@@ -39,20 +39,29 @@ type statting struct {
 	pause time.Duration
 	// reads is the files read whole.
 	reads atomic.Int32
+	// special is the paths that stat names a FIFO of size 0, as it does for a link to /dev/zero.
+	special map[string]bool
 }
 
 func (s *statting) Exec(ctx context.Context, name workspace.Name, req workspace.ExecRequest) (workspace.ExecResult, error) {
-	if len(req.Command) != 6 || req.Command[0] != "stat" {
+	if len(req.Command) != 8 || req.Command[0] != "env" || req.Command[1] != "LC_ALL=C" || req.Command[2] != "stat" {
 		return s.Provider.Exec(ctx, name, req)
 	}
-	data, err := s.Provider.ReadFile(ctx, name, req.Command[5])
+	if s.special[req.Command[7]] {
+		return workspace.ExecResult{Stdout: []byte("fifo|0\n")}, nil
+	}
+	data, err := s.Provider.ReadFile(ctx, name, req.Command[7])
 	switch {
 	case errors.Is(err, workspace.ErrFileNotFound):
-		return workspace.ExecResult{ExitCode: 1, Stderr: []byte("stat: can't stat '" + req.Command[5] + "': No such file or directory\n")}, nil
+		return workspace.ExecResult{ExitCode: 1, Stderr: []byte("stat: can't stat '" + req.Command[7] + "': No such file or directory\n")}, nil
 	case err != nil:
 		return workspace.ExecResult{}, err
 	}
-	return workspace.ExecResult{Stdout: []byte(strconv.Itoa(len(data)) + "\n")}, nil
+	kind := "regular file"
+	if len(data) == 0 {
+		kind = "regular empty file"
+	}
+	return workspace.ExecResult{Stdout: []byte(kind + "|" + strconv.Itoa(len(data)) + "\n")}, nil
 }
 
 func (s *statting) ReadFile(ctx context.Context, name workspace.Name, path string) ([]byte, error) {
@@ -164,6 +173,19 @@ func TestMemory_MEM3_RefusesAFilePastTheBoundBeforeReadingIt(t *testing.T) {
 	put(t, provider, name, "/workspace/MEMORY.md", strings.Repeat("x", v1alpha1.MaxMemoryFile))
 	_, err = memory.File(t.Context(), "ada", "MEMORY.md")
 	assert.NoError(t, err, "a file at the bound is read")
+}
+
+func TestMemory_MEM3_RefusesAFileThatIsNotRegularWithoutReadingIt(t *testing.T) {
+	memory, provider, name, _ := memoryOf(t)
+	// stat gives 0 for a link to /dev/zero, a /proc file or a FIFO, so a size of 0 bounds nothing.
+	put(t, provider, name, "/workspace/MEMORY.md", "- one\n")
+	provider.special = map[string]bool{"/workspace/MEMORY.md": true}
+	provider.reads.Store(0)
+	_, err := memory.File(t.Context(), "ada", "MEMORY.md")
+	assert.ErrorIs(t, err, ErrNotFound)
+	assert.ErrorContains(t, err, "not a regular file")
+	assert.ErrorIs(t, memory.Change(t.Context(), "ada", v1alpha1.MemoryEdit{File: "MEMORY.md", Line: 1, Was: "- one"}), ErrNotFound)
+	assert.Zero(t, provider.reads.Load(), "a file that is not regular is not read")
 }
 
 func TestMemory_MEM3_ARefusedSizeIsNotGuessedAt(t *testing.T) {

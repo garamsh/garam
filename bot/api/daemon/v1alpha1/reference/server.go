@@ -87,6 +87,8 @@ type Server struct {
 	messages map[string]map[string]*v1alpha1.Message
 	// homes holds the memory files of the Bots the fixture gave a home, by Bot and then file.
 	homes map[string]map[string]string
+	// fifos holds the memory files, by Bot and file, that are not regular files.
+	fifos map[string]bool
 	tools tools
 	key   *ecdsa.PrivateKey
 	kid   string
@@ -133,6 +135,7 @@ func New(opts Options) *Server {
 		logins:     map[string]*login{},
 		messages:   map[string]map[string]*v1alpha1.Message{},
 		homes:      map[string]map[string]string{},
+		fifos:      map[string]bool{},
 		tools:      newTools(),
 	}
 	checked := s.now()

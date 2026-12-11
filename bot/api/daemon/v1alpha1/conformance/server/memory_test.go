@@ -207,6 +207,16 @@ func memoryHoldsTheBound(t *testing.T) {
 		assert.Equal(t, v1alpha1.ErrMemoryTooLarge, got.code, "MEM-3: %s", route)
 	}
 
+	// A file that is not regular has no size that bounds a read (a FIFO, or a link to /dev/zero), so
+	// it is not read, for a read or for a change.
+	special := memoryHome(t, nil)
+	runFile(t, []byte("- one\n"), "memory", "special", special, "MEMORY.md")
+	fifo := memoryOf(t, special, "MEMORY.md")
+	assert.Equal(t, http.StatusNotFound, fifo.status, "MEM-3: %s", fifo.raw)
+	assert.Equal(t, v1alpha1.ErrNotFound, fifo.code, "MEM-3: a file that is not regular")
+	notRegular := memoryChange(t, special, "forget", `{"file":"MEMORY.md","line":1,"was":"- one"}`)
+	assert.Equal(t, http.StatusNotFound, notRegular.status, "MEM-3: %s", notRegular.raw)
+
 	read := memoryOf(t, bot, "MEMORY.md")
 	assert.Equal(t, http.StatusOK, read.status, "MEM-3: a file at the bound is read")
 	grow := memoryChange(t, bot, "edit", `{"file":"MEMORY.md","line":1,"was":"- a line","text":"- a longer line"}`)

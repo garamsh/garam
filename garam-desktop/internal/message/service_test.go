@@ -170,3 +170,53 @@ func TestSend_CountsEveryMailAgainstTheHour(t *testing.T) {
 	assert.Equal(t, 5, denied)
 	assert.Len(t, h.inbox(t, "noor"), 3)
 }
+
+func TestConversations_ShowTheChatBetweenAnyTwo(t *testing.T) {
+	h := team(t)
+	h.grant(t, "mira", permission.ActionChatSend, "noor")
+	h.grant(t, "mira", permission.ActionMailSend, "noor")
+	started, err := h.ask(t, "mira", "start")
+	require.NoError(t, err)
+	asked, err := h.post(t, message.KindChat, "mira", "noor", "what is it", "")
+	require.NoError(t, err)
+	_, err = h.post(t, message.KindMail, "mira", "noor", "a mail", "")
+	require.NoError(t, err)
+	_, err = h.post(t, message.KindChat, "noor", "mira", "it is this", asked.ID)
+	require.NoError(t, err)
+	held, err := h.post(t, message.KindChat, "noor", "mira", "and more", asked.ID)
+	require.NoError(t, err)
+	require.Equal(t, message.StateHeld, held.State)
+
+	assert.Equal(t, []string{"what is it", "it is this"}, h.between(t, "noor", "mira"))
+	assert.Equal(t, h.between(t, "noor", "mira"), h.between(t, "mira", "noor"))
+	assert.Equal(t, []string{"start"}, h.between(t, participant.OwnerID, "mira"))
+
+	assert.Equal(t, [][2]string{{"noor", "it is this"}, {participant.OwnerID, started.Body}},
+		h.conversations(t, "mira"))
+	assert.Equal(t, [][2]string{{"mira", "it is this"}}, h.conversations(t, "noor"))
+}
+
+// between is the bodies of the chat between a and b.
+func (h *hub) between(t *testing.T, a, b string) []string {
+	t.Helper()
+	all, err := h.Conversation(t.Context(), a, b)
+	require.NoError(t, err)
+	bodies := make([]string, 0, len(all))
+	for _, e := range all {
+		bodies = append(bodies, e.Body)
+	}
+	return bodies
+}
+
+// conversations is each chat of the participant as the other one and
+// the last body.
+func (h *hub) conversations(t *testing.T, of string) [][2]string {
+	t.Helper()
+	all, err := h.Conversations(t.Context(), of)
+	require.NoError(t, err)
+	got := make([][2]string, 0, len(all))
+	for _, c := range all {
+		got = append(got, [2]string{c.With, c.Last.Body})
+	}
+	return got
+}

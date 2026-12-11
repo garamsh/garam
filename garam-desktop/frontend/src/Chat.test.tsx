@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -167,4 +168,43 @@ test("keeps what was typed while a message was being sent", async () => {
   await act(async () => sent());
 
   expect(box.value).toBe("And one more");
+});
+
+test("shows a bot's chats with other bots, which the owner only reads", async () => {
+  const bo = who("bo", "bot", "Bo");
+  const conversations = vi.fn(async () => [
+    {
+      with: "bo",
+      last: { ...entry({ sender: "bo", recipient: "ada", body: "Done" }) },
+    },
+    { with: "owner", last: entry({}) },
+  ]);
+  const conversationBetween = vi.fn(async () => [
+    entry({ sender: "ada", recipient: "bo", body: "Check the report" }),
+    entry({ id: "2", sender: "bo", recipient: "ada", body: "Done" }),
+  ]);
+  render(
+    <Chat
+      core={hubOf({
+        participants: async () => [ada, bo, owner],
+        conversations,
+        conversationBetween,
+      })}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
+  fireEvent.click(screen.getByRole("button", { name: "With bots" }));
+
+  const list = await screen.findByRole("list", { name: "Conversations" });
+  expect(conversations).toHaveBeenCalledWith("ada");
+  expect([...list.children].map((row) => row.textContent)).toEqual([
+    "BoBo: Done",
+  ]);
+
+  fireEvent.click(within(list).getByRole("button"));
+
+  const said = await screen.findByRole("list", { name: "Conversation" });
+  expect(conversationBetween).toHaveBeenCalledWith("ada", "bo");
+  expect(said.textContent).toBe("Ada saidCheck the reportBo saidDone");
+  expect(screen.queryByRole("textbox")).toBeNull();
 });

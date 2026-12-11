@@ -75,6 +75,33 @@ func (r *Repository) Conversation(ctx context.Context, a, b string) (all []messa
 	return all, rows.Err()
 }
 
+// Conversations implements message.Repository.
+func (r *Repository) Conversations(
+	ctx context.Context, participant string,
+) (all []message.Conversation, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT "+columns+" FROM messages m WHERE m.seq IN (SELECT MAX(seq) FROM messages "+
+			"WHERE kind = 'chat' AND state = 'sent' AND (sender = ?1 OR recipient = ?1) "+
+			"GROUP BY CASE WHEN sender = ?1 THEN recipient ELSE sender END) ORDER BY m.seq DESC",
+		participant)
+	if err != nil {
+		return nil, fmt.Errorf("list the conversations: %w", err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var c message.Conversation
+		if err := scan(rows, &c.Last); err != nil {
+			return nil, fmt.Errorf("list the conversations: %w", err)
+		}
+		c.With = c.Last.Sender
+		if c.With == participant {
+			c.With = c.Last.Recipient
+		}
+		all = append(all, c)
+	}
+	return all, rows.Err()
+}
+
 // Heads implements message.Repository.
 func (r *Repository) Heads(ctx context.Context) ([]message.Task, error) {
 	return r.tasks(ctx, "t.message = (SELECT n.message FROM tasks n JOIN messages o ON o.id = n.message "+

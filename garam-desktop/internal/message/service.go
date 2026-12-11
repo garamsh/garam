@@ -25,8 +25,11 @@ type Service interface {
 	// owner's grant, and answers ErrDenied for one it refuses. A chat to
 	// a bot becomes its task.
 	Send(ctx context.Context, d Draft) (Message, error)
-	// Conversation answers the chat between the owner and the bot.
-	Conversation(ctx context.Context, bot string) ([]Entry, error)
+	// Conversation answers the chat between the two participants.
+	Conversation(ctx context.Context, a, b string) ([]Entry, error)
+	// Conversations answers every chat the participant takes part in,
+	// the latest first.
+	Conversations(ctx context.Context, participant string) ([]Conversation, error)
 	// Inbox answers the mail the participant received, read and unread.
 	Inbox(ctx context.Context, participant string) ([]Mail, error)
 	// MarkRead marks one mail of the participant's inbox read.
@@ -183,8 +186,12 @@ func (s *service) about(ctx context.Context, m Message) (permission.About, error
 	}, nil
 }
 
-func (s *service) Conversation(ctx context.Context, bot string) ([]Entry, error) {
-	return s.repository.Conversation(ctx, participant.OwnerID, bot)
+func (s *service) Conversation(ctx context.Context, a, b string) ([]Entry, error) {
+	return s.repository.Conversation(ctx, a, b)
+}
+
+func (s *service) Conversations(ctx context.Context, participant string) ([]Conversation, error) {
+	return s.repository.Conversations(ctx, participant)
 }
 
 func (s *service) Inbox(ctx context.Context, participant string) ([]Mail, error) {

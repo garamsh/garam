@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -18,15 +19,9 @@ const IDMax = 63
 // suffixes bounds the search for a free identifier.
 const suffixes = 1000
 
-// What a bot gets when it is given none. A bot of this PC reaches its
-// model with the user's own login, so the model's host is what it may
-// reach. The daemon refuses a Bot with no role, and the page asks for
-// none.
-const (
-	defaultRole    = "assistant"
-	defaultHarness = "claude-code"
-	defaultHost    = "api.anthropic.com"
-)
+// defaultRole is the role a bot gets when it is given none: the daemon
+// refuses a Bot with no role, and the page asks for none.
+const defaultRole = "assistant"
 
 func (s *service) EnsureOwner(ctx context.Context, name string) error {
 	err := s.repository.Add(ctx, Participant{ID: OwnerID, Kind: KindPerson, Name: name})
@@ -58,14 +53,25 @@ func (s *service) create(ctx context.Context, bot NewBot) (Participant, error) {
 		bot.Role = defaultRole
 	}
 	if bot.Harness == "" {
-		bot.Harness = defaultHarness
+		bot.Harness = engine.Default
+	}
+	runsOn, err := engine.Lookup(bot.Harness)
+	if err != nil {
+		return Participant{}, err
+	}
+	// A bot of this PC reaches its model with the user's own login, so
+	// the model's hosts are what it may reach.
+	if len(bot.Internet) == 0 {
+		bot.Internet = runsOn.Hosts
 	}
 	if len(bot.Internet) == 0 {
-		bot.Internet = []string{defaultHost}
+		return Participant{}, errorx.Wrap(ErrNoHosts, fmt.Sprintf("engine %q", bot.Harness))
 	}
 	base := Slug(name, "bot")
 	for n := 1; n <= suffixes; n++ {
-		p := Participant{ID: Suffixed(base, n), Kind: KindBot, Name: name, Role: bot.Role, SOUL: bot.SOUL}
+		p := Participant{
+			ID: Suffixed(base, n), Kind: KindBot, Name: name, Role: bot.Role, SOUL: bot.SOUL, Harness: bot.Harness,
+		}
 		if p.ID == OwnerID {
 			continue
 		}

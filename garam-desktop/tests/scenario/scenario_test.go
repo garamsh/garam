@@ -905,3 +905,32 @@ func TestHandOff_WakesOnlyFromAHubTaskAndReadsWhatTheOwnerMadeOfIt(t *testing.T)
 			"no approval can wake a bot about an item gone")
 	})
 }
+
+func TestEngine_ABotRunsOnTheEngineItsOwnerPicksAndKeepsItsSOULWhenItChanges(t *testing.T) {
+	s := begin(t)
+	ctx := t.Context()
+
+	mira, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{
+		Name: "Mira", SOUL: "You write.", Harness: "codex", Internet: []string{"api.openai.com"},
+	})
+	require.NoError(t, err)
+	described, err := place.New(nil).Describe(ctx, mira.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "codex", described.Settings.Definition.Harness,
+		"the daemon holds the Bot on the engine its owner picked")
+
+	moved, err := s.hub.Participants.SetEngine(ctx, mira.ID, "claude-code")
+	require.NoError(t, err)
+	assert.Equal(t, "claude-code", moved.Harness)
+	after, err := place.New(nil).Describe(ctx, mira.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "claude-code", after.Settings.Definition.Harness)
+	assert.Equal(t, described.Settings.Definition.Instructions, after.Settings.Definition.Instructions,
+		"the SOUL, the memory note and the hand-off it asks for stay")
+	assert.Equal(t, []string{"api.openai.com", "api.anthropic.com"}, after.Settings.Environment.Internet)
+	assert.Equal(t, described.Settings.Environment.Files, after.Settings.Environment.Files,
+		"the home, which holds the memory and the hand-offs, stays")
+	all, err := s.hub.Participants.List(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, "claude-code", all[0].Harness)
+}

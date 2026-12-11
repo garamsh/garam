@@ -25,4 +25,8 @@ type Bots interface {
 	// Holds reports whether the Bot named d.Name is the one d wrote.
 	// Where d has no ID, it is one defined as d is.
 	Holds(ctx context.Context, d Declaration) (bool, error)
+	// SetHarness has the Bot name run on harness after its current
+	// task, adding to the hosts it may reach those of hosts it lacks.
+	// Whatever else it declares is kept.
+	SetHarness(ctx context.Context, name, harness string, hosts []string) error
 }

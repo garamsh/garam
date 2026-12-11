@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
@@ -23,6 +24,22 @@ type bots struct {
 	fail     error
 	// foreign is the names held by a Bot of another definition.
 	foreign map[string]bool
+	// set is each change of engine, in order.
+	set []harnessSet
+}
+
+// harnessSet is one SetHarness.
+type harnessSet struct {
+	name, harness string
+	hosts         []string
+}
+
+func (b *bots) SetHarness(_ context.Context, name, harness string, hosts []string) error {
+	if b.fail != nil {
+		return b.fail
+	}
+	b.set = append(b.set, harnessSet{name: name, harness: harness, hosts: hosts})
+	return nil
 }
 
 func (b *bots) Holds(_ context.Context, d participant.Declaration) (bool, error) {
@@ -145,4 +162,35 @@ func TestCreateBot_FillsTheRoleHarnessAndHostNotGiven(t *testing.T) {
 	assert.Equal(t, []string{"api.anthropic.com"}, daemon.declared[0].Internet)
 	assert.Equal(t, "codex", daemon.declared[1].Harness)
 	assert.Equal(t, []string{"api.openai.com"}, daemon.declared[1].Internet)
+}
+
+func TestCreateBot_RefusesAnEngineTheCatalogDoesNotHold(t *testing.T) {
+	daemon := &bots{held: map[string]bool{}}
+	s := serviceOver(t, daemon)
+
+	_, err := s.CreateBot(t.Context(), participant.NewBot{
+		Name: "Mira", Harness: "gravity", Internet: []string{"example.com"},
+	})
+
+	assert.ErrorIs(t, err, engine.ErrUnknown)
+	assert.Empty(t, daemon.declared)
+}
+
+func TestCreateBot_RefusesABotOnAnEngineWithNoHostsWhenGivenNone(t *testing.T) {
+	daemon := &bots{held: map[string]bool{}}
+	s := serviceOver(t, daemon)
+
+	_, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira", Harness: "opencode"})
+	require.ErrorIs(t, err, participant.ErrNoHosts)
+	assert.Empty(t, daemon.declared, "a bot that could reach no model is not declared")
+
+	bot, err := s.CreateBot(t.Context(), participant.NewBot{
+		Name: "Mira", Harness: "opencode", Internet: []string{"openrouter.ai"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "opencode", bot.Harness)
+	assert.Equal(t, "opencode", daemon.declared[0].Harness, "the Bot is declared on the engine chosen")
+	all, err := s.List(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "opencode", all[0].Harness, "the hub keeps the engine with the bot")
 }

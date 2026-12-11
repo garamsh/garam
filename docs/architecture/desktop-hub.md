@@ -8,8 +8,9 @@ check every message passes.
 decides it for the first release (#2343) and holds the tables of
 packages, rules and records; its decision numbers are cited below.
 **Built is what §What is built lists**: the database, the participants
-and groups, chat, mail and permission, automations, documents,
-connectors, the bots' tools and products, with their screens. The
+and groups, the engines a bot runs on, chat, mail and permission,
+automations, documents, connectors, the bots' tools and products, with
+their screens. The
 sections after it hold the decisions they follow, and §Open questions
 what is not decided.
 The app around them is [desktop-app.md](./desktop-app.md).
@@ -42,6 +43,22 @@ The app around them is [desktop-app.md](./desktop-app.md).
   with the Bot it is to be, and then declares the Bot, with the SOUL
   followed by the memory note. A name the hub or the daemon holds gets
   the next suffix; a failed declaration removes the participant.
+- `internal/engine/` holds the catalog of engines a bot runs on
+  (ADR-0225): Claude Code, Codex, opencode, Google Antigravity and pi,
+  each with the program it runs as, whether `PATH` holds that program,
+  how it signs in, and the hosts it reaches its model at, which only
+  Claude Code's names yet. `internal/app/`'s `EngineService` binds it.
+  A participant keeps its bot's engine, which the Bot declares as
+  `spec.agent.harness`; an engine the catalog does not hold is refused,
+  and so is a bot given no hosts whose engine names none. Bots kept
+  before the catalog run on `claude-code`.
+- Changing a bot's engine replaces its Bot's harness after the current
+  task and adds the new engine's hosts it lacks, keeping its
+  instructions and its home, then keeps the choice; the participant
+  service binds it as `SetEngine`. The memory note also asks the bot to
+  keep a hand-off of each conversation in `/workspace/handoff/`, up to
+  date at the end of each task, and to read it when it starts without
+  the conversation, so a new engine takes the conversation up.
 - An app killed between the two is repaired at the next start by
   declaring the Bot again from what the hub kept; the Bot's declaration
   is forgotten once it is made. While the daemon cannot be reached the
@@ -89,9 +106,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   and does not write in. A bot it creates has the standard
   size. The hub gives a bot created with no role `assistant`, since the
   daemon refuses a Bot without one and the page asks for none, one with
-  no harness `claude-code`, and one with no host `api.anthropic.com` as
-  its only one; it reaches it where the PC's daemon gives workspaces a
-  network.
+  no engine `claude-code`, and one with no host its engine's hosts; it
+  reaches them where the PC's daemon gives workspaces a network.
 - The page's inbox shows what waits for the owner, the grant requests
   and the held messages, above the owner's mail, which opening marks
   read and a reply answers. A held message shows, on the owner's
@@ -360,6 +376,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
 - A bot is a participant and a Bot declared at the PC's daemon under
   the same name. Its SOUL is the declared instructions; it writes its
   own memory on its data volume (decision 6).
+- It runs on the engine its owner picks from the core's catalog, and a
+  change of engine keeps its SOUL and memory and carries each
+  conversation by the hand-off file the bot keeps (ADR-0225).
 - Its workers are its harness's helpers, with its authority and no
   other (decision 7).
 
@@ -458,3 +477,6 @@ Where the ADR is silent the hub decides (#2438):
 - [ADR 0223](./adr/0223-a-bot-lists-the-tools-of-each-connector-it-was-given-under-the-connectors-name-and-the-hub-checks-every-call.md)
   — a connector's tools in the lists of the bots given it, and the
   check of each call
+- [ADR 0225](./adr/0225-a-bot-runs-on-the-engine-its-owner-picks-from-the-desktop-cores-catalog-and-a-change-of-engine-carries-the-conversation-by-a-hand-off-file.md)
+  — the catalog of engines, a bot's engine and the hand-off that
+  carries a conversation across a change of it, amending 0219

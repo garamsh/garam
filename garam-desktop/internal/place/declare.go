@@ -302,6 +302,22 @@ func (c *Client) DeclareHub(ctx context.Context, name string) error {
 	return c.edit(ctx, name, nil, declareHub)
 }
 
+// SetHarness has the Bot name run on harness, adding to its egress the
+// hosts it lacks, by an update after its current task as UpdateBot's.
+// Its instructions, its workspaces and the rest of its spec stay, so
+// its home, and the memory in it, does too.
+func (c *Client) SetHarness(ctx context.Context, name, harness string, hosts []string) error {
+	return c.edit(ctx, name, nil, func(spec *declared.BotSpec) {
+		spec.Agent.Harness = harness
+		for _, host := range hosts {
+			if !slices.ContainsFunc(spec.Permissions.Egress,
+				func(e declared.EgressPermission) bool { return e.Host == host }) {
+				spec.Permissions.Egress = append(spec.Permissions.Egress, declared.EgressPermission{Host: host})
+			}
+		}
+	})
+}
+
 // edit changes the Bot name's object by change after its current task:
 // it refuses a Bot the app may not write, runs ready where it is given,
 // stops the Bot after the task, changes the object at the revision it

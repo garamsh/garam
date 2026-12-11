@@ -37,3 +37,9 @@ func (s *ParticipantService) CreateGroup(ctx context.Context, group participant.
 func (s *ParticipantService) CreateBot(ctx context.Context, bot participant.NewBot) (participant.Participant, error) {
 	return s.participants.CreateBot(ctx, bot)
 }
+
+// SetEngine has the bot run on engine, a catalog ID, after its current
+// task, and answers the bot. Its SOUL and its memory stay.
+func (s *ParticipantService) SetEngine(ctx context.Context, bot, engine string) (participant.Participant, error) {
+	return s.participants.SetEngine(ctx, bot, engine)
+}

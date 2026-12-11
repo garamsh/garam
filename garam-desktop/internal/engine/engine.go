@@ -1,0 +1,98 @@
+// Package engine is the catalog of the engines a bot can run on: the
+// agent harnesses garam supports, each named as a Bot's
+// spec.agent.harness names it (ADR-0225).
+package engine
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// Default is the engine a bot runs on when it is given none.
+const Default = "claude-code"
+
+// SignInKind says how an engine is signed in to on this PC.
+type SignInKind string
+
+// The kinds of a SignIn.
+const (
+	// SignInPlace is a login the app signs in to through the PC's
+	// daemon, which keeps it outside every workspace.
+	SignInPlace SignInKind = "place"
+	// SignInCommand is a login the owner signs in to once by running
+	// the engine's own command in a terminal.
+	SignInCommand SignInKind = "command"
+)
+
+// SignIn is how the owner's own account reaches an engine.
+type SignIn struct {
+	Kind SignInKind `json:"kind"`
+	// Command is what the owner runs for a SignInCommand, empty for a
+	// SignInPlace.
+	Command string `json:"command"`
+}
+
+// Engine is one engine of the catalog.
+type Engine struct {
+	// ID is the name a Bot's spec.agent.harness takes.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Command is the program the engine runs as on the host.
+	Command string `json:"command"`
+	// Installed reports whether Command is found on this PC.
+	Installed bool   `json:"installed"`
+	SignIn    SignIn `json:"signIn"`
+	// Hosts are the hosts the engine reaches its model at, which a bot
+	// on it may reach when it is given none. Empty is an engine whose
+	// hosts depend on the provider its owner signs in with.
+	Hosts []string `json:"hosts"`
+}
+
+// ErrUnknown is an engine the catalog does not hold.
+var ErrUnknown = errorx.New(errorx.KindInvalidArgument, "garam supports no such engine")
+
+// catalog is every engine, in the order the page lists them.
+var catalog = []Engine{
+	{
+		ID: "claude-code", Name: "Claude Code", Command: "claude",
+		SignIn: SignIn{Kind: SignInPlace},
+		Hosts:  []string{"api.anthropic.com"},
+	},
+	{
+		ID: "codex", Name: "Codex", Command: "codex",
+		SignIn: SignIn{Kind: SignInCommand, Command: "codex login"},
+	},
+	{
+		ID: "opencode", Name: "opencode", Command: "opencode",
+		SignIn: SignIn{Kind: SignInCommand, Command: "opencode auth login"},
+	},
+	{
+		ID: "antigravity", Name: "Google Antigravity", Command: "agy",
+		SignIn: SignIn{Kind: SignInCommand, Command: "agy"},
+	},
+	{
+		// pi signs in from inside its own session, by its /login.
+		ID: "pi", Name: "pi", Command: "pi",
+		SignIn: SignIn{Kind: SignInCommand, Command: "pi"},
+	},
+}
+
+// Lookup answers the engine id as the catalog holds it, Installed
+// unread, or ErrUnknown.
+func Lookup(id string) (Engine, error) {
+	i := slices.IndexFunc(catalog, func(e Engine) bool { return e.ID == id })
+	if i < 0 {
+		return Engine{}, errorx.Wrap(ErrUnknown, fmt.Sprintf("engine %q", id))
+	}
+	return clone(catalog[i]), nil
+}
+
+func clone(e Engine) Engine {
+	e.Hosts = slices.Clone(e.Hosts)
+	if e.Hosts == nil {
+		e.Hosts = []string{}
+	}
+	return e
+}

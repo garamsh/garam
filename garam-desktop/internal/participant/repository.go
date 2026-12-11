@@ -15,8 +15,12 @@ type Repository interface {
 	Pending(ctx context.Context) ([]Declaration, error)
 	// Declared forgets the pending Bot of the participant id.
 	Declared(ctx context.Context, id string) error
-	// Lock waits until no creation or repair, of this process or
-	// another, holds the repository, and holds it until unlock.
+	// SetHarness keeps harness as the engine of the participant id.
+	// None is ErrUnknown.
+	SetHarness(ctx context.Context, id, harness string) error
+	// Lock waits until no creation, repair or change of engine, of this
+	// process or another, holds the repository, and holds it until
+	// unlock.
 	Lock(ctx context.Context) (unlock func() error, err error)
 	// Remove forgets a participant that never came to exist.
 	Remove(ctx context.Context, id string) error

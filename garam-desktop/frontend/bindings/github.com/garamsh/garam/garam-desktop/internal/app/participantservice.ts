@@ -43,3 +43,11 @@ export function Groups(): $CancellablePromise<participant$0.Group[] | null> {
 export function Participants(): $CancellablePromise<participant$0.Participant[] | null> {
     return $Call.ByID(2129615278);
 }
+
+/**
+ * SetEngine has the bot run on engine, a catalog ID, after its current
+ * task, and answers the bot. Its SOUL and its memory stay.
+ */
+export function SetEngine(bot: string, engine: string): $CancellablePromise<participant$0.Participant> {
+    return $Call.ByID(3951214798, bot, engine);
+}

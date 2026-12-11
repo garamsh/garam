@@ -486,7 +486,7 @@ docker-build-tool-proxy: ## Build docker image with the tool proxy.
 # here (delivery.md, ADR 0051): the manager's from Dockerfile, the connector's from
 # build/connector.Dockerfile, the model gateway's from build/model-gateway.Dockerfile
 # and the tool proxy's from build/tool-proxy.Dockerfile, each one linux/amd64
-# manifest, tagged locally garam-bot/operator-<image>:<REVISION> and labelled with
+# manifest, tagged locally garam/bot/operator-<image>:<REVISION> and labelled with
 # REVISION. The release workflow and the manual procedure for a
 # development image both build through this target, then tag and push what it built.
 #
@@ -509,13 +509,13 @@ build-images: ## Build the manager's, the connector's, the model gateway's and t
 	BUILDX_NO_DEFAULT_ATTESTATIONS=1 $(CONTAINER_TOOL) build --platform=$(IMAGE_PLATFORM) --build-arg REVISION="$(REVISION)" -f build/tool-proxy.Dockerfile -t garam-bot/operator-tool-proxy:$(REVISION) ..
 
 # Refuses IMAGE_REF where ADR 0078's tag rule forbids its push: under
-# garam-bot/operator-<image>, a release version tag (0.1.0-dev.N, 0.1.0-rc.N or 0.1.0, ADR 0081)
+# garam/bot/operator-<image>, a release version tag (0.1.0-dev.N, 0.1.0-rc.N or 0.1.0, ADR 0081)
 # outside operator-release.yml's run for that version, and any tag but those or the 12-hex commit
 # hash (#401). Every target that pushes runs it
 # first, and so does operator-release.yml. It stops mistakes, not a determined pusher, since a
 # local shell can export GITHUB_WORKFLOW_REF; IAM stops the rest.
 .PHONY: verify-image-ref
-verify-image-ref: ## Refuse an IMAGE_REF under garam-bot/operator-<image> unless it is the 12-hex commit hash, or a release version (0.1.0-dev.N, 0.1.0-rc.N, 0.1.0) in its release run.
+verify-image-ref: ## Refuse an IMAGE_REF under garam/bot/operator-<image> unless it is the 12-hex commit hash, or a release version (0.1.0-dev.N, 0.1.0-rc.N, 0.1.0) in its release run.
 	go run ./hack/imageref "$(IMAGE_REF)"
 
 # Departs from the scaffold, and a regeneration restores the scaffold's form: it

@@ -11,8 +11,8 @@ import (
 const (
 	registry = "486152169996.dkr.ecr.ap-northeast-2.amazonaws.com/"
 	// manager and connector are two images' repositories.
-	manager   = registry + "garam-bot/operator-manager"
-	connector = registry + "garam-bot/operator-connector"
+	manager   = registry + "garam/bot/operator-manager"
+	connector = registry + "garam/bot/operator-connector"
 	// workflows is the prefix GITHUB_WORKFLOW_REF carries for every workflow of this repository.
 	workflows = "garamsh/garam/.github/workflows/"
 	// releaseRun is GITHUB_WORKFLOW_REF in operator-release.yml's run for the tag operator/v0.1.0-dev.5.
@@ -54,7 +54,7 @@ func TestCheck_AcceptsEachReleaseFormOnlyInTheReleaseWorkflowsRunForThatVersion(
 		t.Run(name, func(t *testing.T) {
 			_, err := check(c.ref, c.workflowRef)
 			require.Error(t, err)
-			assert.Contains(t, err.Error(), "garam-bot/operator-manager:<12-hex commit hash> instead")
+			assert.Contains(t, err.Error(), "garam/bot/operator-manager:<12-hex commit hash> instead")
 			assert.Contains(t, err.Error(), "ADR 0078")
 		})
 	}
@@ -97,7 +97,7 @@ func TestCheck_AcceptsADevelopmentImageOnlyUnderItsTwelveHexHashAlone(t *testing
 		t.Run(name, func(t *testing.T) {
 			_, err := check(ref, "")
 			require.Error(t, err)
-			assert.Contains(t, err.Error(), "garam-bot/operator-connector:<12-hex commit hash> instead")
+			assert.Contains(t, err.Error(), "garam/bot/operator-connector:<12-hex commit hash> instead")
 			assert.Contains(t, err.Error(), "ADR 0078")
 		})
 	}
@@ -120,10 +120,11 @@ func TestCheck_AppliesNoRuleOutsideThePublishingRepository(t *testing.T) {
 	for _, ref := range []string{
 		"controller:latest",
 		"control:latest",
-		registry + "garam-bot/operatormanager:dev-1",
+		registry + "garam/bot/operatormanager:dev-1",
 		registry + "garam-agent-operator/manager:dev-1",
-		registry + "garam-bot/runtime:dev-1",
+		registry + "garam/bot/runtime:dev-1",
 		registry + "garam-bot:0.1.0",
+		registry + "garam-bot/operator-manager:dev-1",
 		registry + "garam/test:0.1.0-dev.5",
 		registry + "garam-dev/garam-test:dev-1",
 	} {

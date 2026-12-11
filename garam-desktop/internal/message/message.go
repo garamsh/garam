@@ -59,7 +59,7 @@ type Message struct {
 	Result bool `json:"-"`
 	// Item is the item a hand-off's wake is about, empty for any other
 	// message. A hand-off is chat: it wakes a bot or notifies a person.
-	Item string `json:"item"`
+	Item string `json:"item,omitempty"`
 }
 
 // Draft is a message to be sent. Recipient names a participant, or a

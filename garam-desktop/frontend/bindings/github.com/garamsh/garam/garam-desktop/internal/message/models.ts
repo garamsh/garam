@@ -41,6 +41,12 @@ export interface Entry {
     "state": State;
 
     /**
+     * Item is the item a hand-off's wake is about, empty for any other
+     * message. A hand-off is chat: it wakes a bot or notifies a person.
+     */
+    "item"?: string;
+
+    /**
      * Task is the state of the message's task, empty for a message that
      * wakes nobody.
      */
@@ -94,6 +100,12 @@ export interface Mail {
     "repliedTo": string;
     "sentAt": string;
     "state": State;
+
+    /**
+     * Item is the item a hand-off's wake is about, empty for any other
+     * message. A hand-off is chat: it wakes a bot or notifies a person.
+     */
+    "item"?: string;
     "read": boolean;
 }
 
@@ -122,6 +134,12 @@ export interface Message {
     "repliedTo": string;
     "sentAt": string;
     "state": State;
+
+    /**
+     * Item is the item a hand-off's wake is about, empty for any other
+     * message. A hand-off is chat: it wakes a bot or notifies a person.
+     */
+    "item"?: string;
 }
 
 /**

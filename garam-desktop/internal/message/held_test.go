@@ -7,16 +7,17 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
-	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 )
 
 func TestSend_HoldsWhatNeedsAGrantUntilTheOwnerAnswers(t *testing.T) {
 	h := team(t)
-	once, err := h.post(t, message.KindChat, "mira", "noor", "may I", "")
+	start, err := h.ask(t, "mira", "start")
+	require.NoError(t, err)
+	once, err := h.act(t, start, message.KindChat, "noor", "may I", "")
 	require.NoError(t, err)
 	assert.Equal(t, message.StateHeld, once.State)
-	refused, err := h.post(t, message.KindMail, "mira", "noor", "and this", "")
+	refused, err := h.act(t, start, message.KindMail, "noor", "and this", "")
 	require.NoError(t, err)
 	h.deliver(t)
 	assert.False(t, h.content(t, "noor", once.ID), "a held chat wakes nobody")
@@ -33,20 +34,20 @@ func TestSend_HoldsWhatNeedsAGrantUntilTheOwnerAnswers(t *testing.T) {
 	assert.ErrorIs(t, h.Approve(t.Context(), once.ID, false), message.ErrUnknown)
 	assert.ErrorIs(t, h.Refuse(t.Context(), refused.ID), message.ErrUnknown)
 
-	again, err := h.post(t, message.KindChat, "mira", "noor", "again", "")
+	again, err := h.act(t, start, message.KindChat, "noor", "again", "")
 	require.NoError(t, err)
 	assert.Equal(t, message.StateHeld, again.State, "approved once only")
 	require.NoError(t, h.Approve(t.Context(), again.ID, true))
-	after, err := h.post(t, message.KindChat, "mira", "noor", "now freely", "")
+	after, err := h.act(t, start, message.KindChat, "noor", "now freely", "")
 	require.NoError(t, err)
 	assert.Equal(t, message.StateSent, after.State)
 }
 
 func TestApprove_WakesNobodyPastTheChainsLimit(t *testing.T) {
 	h := team(t)
-	_, err := h.post(t, message.KindChat, participant.OwnerID, "mira", "start", "")
+	start, err := h.ask(t, "mira", "start")
 	require.NoError(t, err)
-	held, err := h.post(t, message.KindChat, "mira", "noor", "wake", "")
+	held, err := h.act(t, start, message.KindChat, "noor", "wake", "")
 	require.NoError(t, err)
 	h.limits(t, permission.Settings{BotToBot: true, MailsPerHour: 30, WakeDepth: 8, Wakes: 1})
 

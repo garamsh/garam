@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -34,6 +35,8 @@ type hub struct {
 	path   string
 	// lost drops the answer of that many gives, which the daemon took.
 	lost int
+	// inputs is what each task was given, by its identifier.
+	inputs sync.Map
 	message.Service
 	participants participant.Service
 	permissions  permission.Service
@@ -44,6 +47,7 @@ type hub struct {
 // lost on the way back while lost lasts.
 func (h *hub) Give(ctx context.Context, bot, id, content string) error {
 	err := daemon.New(place.New(nil)).Give(ctx, bot, id, content)
+	h.inputs.Store(id, content)
 	if h.lost > 0 {
 		h.lost--
 		return message.ErrUnreachable
@@ -288,7 +292,9 @@ func TestSend_RefusesWhatIsNoMessage(t *testing.T) {
 func TestDeliver_KeepsABotsResultForABotAsMail(t *testing.T) {
 	h := team(t)
 	h.grant(t, "mira", permission.ActionChatSend, "noor")
-	asked, err := h.post(t, message.KindChat, "mira", "noor", "do it", "")
+	start, err := h.ask(t, "mira", "start")
+	require.NoError(t, err)
+	asked, err := h.act(t, start, message.KindChat, "noor", "do it", "")
 	require.NoError(t, err)
 	h.deliver(t)
 	require.NoError(t, h.api.FinishMessage("noor", asked.ID, v1alpha1.OutcomeDone, "did it"))
@@ -303,7 +309,29 @@ func TestDeliver_KeepsABotsResultForABotAsMail(t *testing.T) {
 	assert.Equal(t, asked.Depth+1, replies[0].Depth)
 	h.deliver(t)
 	assert.False(t, h.content(t, "mira", replies[0].ID), "a result wakes no bot")
-	answer, err := h.post(t, message.KindChat, "noor", "mira", "done", asked.ID)
+	carry, err := h.ask(t, "noor", "carry on")
+	require.NoError(t, err)
+	answer, err := h.act(t, carry, message.KindChat, "mira", "done", asked.ID)
 	require.NoError(t, err)
 	assert.Equal(t, message.StateSent, answer.State, "the result is not the one reply")
+}
+
+func TestDeliver_TellsATaskHowMuchMailIsUnread(t *testing.T) {
+	h := newHub(t)
+	var mail []message.Message
+	for _, body := range []string{"one", "two", "three"} {
+		m, err := h.Send(t.Context(), message.Draft{
+			Kind: message.KindMail, Sender: participant.OwnerID, Recipient: "mira", Body: body,
+		})
+		require.NoError(t, err)
+		mail = append(mail, m)
+	}
+	require.NoError(t, h.MarkRead(t.Context(), "mira", mail[1].ID))
+	asked := h.send(t, "look")
+
+	h.deliver(t)
+
+	given, ok := h.inputs.Load(asked.ID)
+	require.True(t, ok)
+	assert.Equal(t, "look\n\n(Unread mail in your inbox: 2)", given, "read mail is not counted")
 }

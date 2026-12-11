@@ -66,6 +66,10 @@ type Draft struct {
 	Recipient string
 	Body      string
 	RepliedTo string
+	// Task is the task a bot sends from, the one it has in hand: what it
+	// sends is in that task's wake chain (ADR-0219 decision 9). The
+	// owner sends from none.
+	Task string
 }
 
 // Mail is one mail of an inbox.
@@ -144,6 +148,9 @@ var (
 	ErrBody = errorx.New(errorx.KindInvalidArgument, "a message is empty or longer than the daemon takes")
 	// ErrKind is a message that is neither chat nor mail.
 	ErrKind = errorx.New(errorx.KindInvalidArgument, "a message is chat or mail")
+	// ErrNoTask is a bot's send that names no task, or one the bot does
+	// not have in hand: it would escape the wake chain's limits.
+	ErrNoTask = errorx.New(errorx.KindFailedPrecondition, "a bot sends only from the task it has in hand")
 	// ErrSender is a sender that is no participant but a group.
 	ErrSender = errorx.New(errorx.KindInvalidArgument, "a group sends nothing")
 	// ErrUnknown is a message, or a request, the hub does not hold as

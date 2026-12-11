@@ -8,11 +8,15 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { stubLocalStorage } from "@garam/design/testing/storage";
+
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "./App";
 import { type HubCore, Kind, type NewBot, type Participant } from "./hub";
 import { type Bot, type Core, Fault, ListingState, LoginState } from "./place";
 import { stubCore } from "./stubCore";
+
+stubLocalStorage();
 
 afterEach(() => {
   cleanup();

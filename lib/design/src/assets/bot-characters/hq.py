@@ -1,5 +1,9 @@
-# garam bot kit A, high quality. blender -b --python hq.py -- <outdir> [prefix]
-import bpy,bmesh,sys,math
+# garam bot kit A, high quality.
+# blender -b --python hq.py -- <outdir> [prefix] [resolution] [samples]
+# Writes the app's layers to <outdir>/body and <outdir>/parts, and the
+# renders they are made of to <outdir>.
+import bpy,bmesh,sys,math,os
+import numpy as np
 from mathutils import Vector
 argv=sys.argv[sys.argv.index("--")+1:]; OUT=argv[0]; ONLY=argv[1] if len(argv)>1 else None
 RES=int(argv[2]) if len(argv)>2 else 1024; SAMP=int(argv[3]) if len(argv)>3 else 160
@@ -73,7 +77,6 @@ def body(c):
     head=sphere((0,0,1.25),(0.92,0.82,0.8),sh)
     sphere((0,-0.34,1.2),(0.72,0.46,0.5),mat("screen",(.008,.009,.012),.55))            # inner screen
     sphere((0,-0.36,1.2),(0.8,0.52,0.56),mat("glass",(.3,.33,.38),.02,trans=1))         # glass dome
-    torus((0,-0.6,1.2),0.0,0.0,SHELL()) if False else None
     for x in (-0.27,0.27): sphere((x,-0.785,1.25),(0.13,0.035,0.14),mat("eye",c,.4,emit=3.5))
     torus((0,-0.8,1.06),0.08,0.014,mat("eye",c,.4,emit=3.5),rot=(math.pi/2,0,0),keep=lambda v:v.z<0.0)
     for s in (-1,1):
@@ -112,14 +115,44 @@ def pencil():
     bpy.ops.mesh.primitive_cone_add(vertices=6,radius1=0.05,depth=0.12,location=p1-d*0.06); c=bpy.context.object; c.rotation_euler=(-d).to_track_quat("Z","Y").to_euler(); fin(c,mat("wood",(.9,.74,.55),.6),False)
     return b
 CH={"loa":("indigo","headset",None,None),"reviewer":("amber",None,"glasses","clipboard"),"researcher":("teal","antenna",None,"magnifier"),"ops":("orange","hardhat",None,"wrench"),"writer":("rose","beanie",None,"pencil"),"guide":("lime","cap",None,None)}
-def floor():
-    bpy.ops.mesh.primitive_plane_add(size=2.6,location=(0,0,-0.2)); bpy.context.object.is_shadow_catcher=True
 def render(path):
     bpy.context.scene.render.filepath=path; bpy.ops.render.render(write_still=True)
+# The images below are arrays of straight-alpha sRGB, rows from the
+# bottom up as Blender keeps them.
+def load(path):
+    i=bpy.data.images.load(path); i.colorspace_settings.name="Non-Color"; i.alpha_mode="STRAIGHT"
+    x=np.empty(RES*RES*4,np.float32); i.pixels.foreach_get(x); return x.reshape(RES,RES,4)
+def over(top,under):
+    a=top[...,3:]; b=under[...,3:]*(1-a); al=a+b
+    return np.concatenate([(top[...,:3]*a+under[...,:3]*b)/np.maximum(al,1e-6),al],-1)
+def blur(img,sigma):
+    r=int(4*sigma)+1; k=np.exp(-np.arange(-r,r+1)**2/(2*sigma**2)); k/=k.sum()
+    for axis in (0,1): img=np.apply_along_axis(lambda v:np.convolve(v,k,"same"),axis,img)
+    return img
+# The body's floor shadow is drawn, not rendered: a blurred ellipse
+# under the soles, measured in pixels of a 1024px canvas.
+def floor_shadow():
+    u=RES/1024; y,x=np.mgrid[0:RES,0:RES]+0.5; y=RES-y
+    inside=sum((((x+dx-512*u)/(176*u))**2+((y+dy-916*u)/(26*u))**2<=1) for dx in (-.25,.25) for dy in (-.25,.25))/4
+    img=np.empty((RES,RES,4),np.float32); img[...,:3]=(30/255,34/255,44/255); img[...,3]=blur(inside,14*u)*110/255
+    return img
+# Saves img at half the render's size as lossless WebP, averaging with
+# the colour weighted by alpha.
+def save(img,path):
+    os.makedirs(os.path.dirname(path),exist_ok=True); n=RES//2
+    pm=np.concatenate([img[...,:3]*img[...,3:],img[...,3:]],-1).reshape(n,2,n,2,4).mean((1,3))
+    small=np.concatenate([pm[...,:3]/np.maximum(pm[...,3:],1e-6),pm[...,3:]],-1)
+    i=bpy.data.images.new("out",n,n,alpha=True); i.colorspace_settings.name="Non-Color"; i.alpha_mode="STRAIGHT"
+    i.pixels.foreach_set(np.clip(small,0,1).astype(np.float32).ravel())
+    i.file_format="WEBP"; i.save(filepath=path,quality=100)
 def go(name,f):
     if ONLY and not name.startswith(ONLY): return
     reset(); MATS.clear(); f()
-for c in COL: go("body-"+c,lambda c=c:(body(COL[c]),render(f"{OUT}/body-{c}.png")))
+for c in COL:
+    def whole(c=c):
+        body(COL[c]); render(f"{OUT}/body-{c}.png")
+        save(over(load(f"{OUT}/body-{c}.png"),floor_shadow()),f"{OUT}/body/body-{c}.webp")
+    go("body-"+c,whole)
 for slot,P in (("head",HEAD),("face",FACE),("hand",HAND)):
     for k,fn in P.items():
         def part(slot=slot,k=k,fn=fn):
@@ -130,6 +163,7 @@ for slot,P in (("head",HEAD),("face",FACE),("hand",HAND)):
             for o in b: o.is_shadow_catcher=False; o.is_holdout=True
             for o in parts: o.visible_camera=True
             render(f"{OUT}/_pt-{slot}-{k}.png")
+            save(over(load(f"{OUT}/_pt-{slot}-{k}.png"),load(f"{OUT}/_sh-{slot}-{k}.png")),f"{OUT}/parts/{slot}-{k}.webp")
         go(f"{slot}-{k}",part)
 for n,(c,h,fc,t) in CH.items():
     go("char-"+n,lambda c=c,h=h,fc=fc,t=t,n=n:(body(COL[c]),h and HEAD[h](),fc and FACE[fc](),t and HAND[t](),render(f"{OUT}/char-{n}.png")))

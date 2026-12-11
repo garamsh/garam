@@ -1,3 +1,4 @@
+import { Button } from "@garam/design/ui/button";
 import {
   CheckIcon,
   ChevronRightIcon,
@@ -8,6 +9,7 @@ import {
 import type { ReactNode } from "react";
 
 import { Dot } from "./Dot";
+import { HubAvatar } from "./HubAvatar";
 import type { Bot } from "./place";
 import {
   age,
@@ -31,12 +33,14 @@ export function Dashboard({
   checked,
   now,
   open,
+  newBot,
   empty,
 }: {
   bots: Bot[];
   checked: string;
   now: number;
   open: (name: string) => void;
+  newBot: () => void;
   // What follows the verdict where the PC holds no bot.
   empty: { detail: string; action?: ReactNode };
 }) {
@@ -47,6 +51,9 @@ export function Dashboard({
     return (
       <>
         <Verdict rows={rows} checked={checked} none={empty.detail} />
+        <Button className="self-start" onClick={newBot}>
+          New bot
+        </Button>
         {empty.action}
       </>
     );
@@ -54,6 +61,9 @@ export function Dashboard({
   return (
     <>
       <Verdict rows={rows} checked={checked} />
+      <Button className="self-end" onClick={newBot}>
+        New bot
+      </Button>
       {waiting.length > 0 && (
         <Section title="Needs you">
           <Rows label="Needs you" rows={waiting} now={now} open={open} />
@@ -176,6 +186,7 @@ function Rows({
             onClick={() => open(row.name)}
             className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50"
           >
+            <HubAvatar id={row.name} size={28} />
             <Dot kind={row.kind} />
             <span className="block min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold">

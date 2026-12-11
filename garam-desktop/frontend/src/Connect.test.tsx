@@ -95,6 +95,17 @@ const heading = (name: string) => screen.findByRole("heading", { name });
 const click = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
 
+// The app opens on making the first bot: connecting is on the Bots
+// screen.
+const toBots = () => click("Bots");
+
+// Opens the sign-in from the sidebar.
+async function openSignIn() {
+  toBots();
+  fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+  await heading("Sign in to garam");
+}
+
 test("signs in by the device grant from the signed-out screen", async () => {
   let approve = () => {};
   const openLink = vi.fn();
@@ -108,7 +119,7 @@ test("signs in by the device grant from the signed-out screen", async () => {
       })}
     />,
   );
-  await heading("Sign in to garam");
+  await openSignIn();
 
   click("Sign in");
 
@@ -134,7 +145,7 @@ test("says why a sign-in failed and offers it again", async () => {
       })}
     />,
   );
-  await heading("Sign in to garam");
+  await openSignIn();
 
   click("Sign in");
 
@@ -158,7 +169,7 @@ test("ends the core's wait when the sign-in is cancelled", async () => {
       })}
     />,
   );
-  await heading("Sign in to garam");
+  await openSignIn();
   click("Sign in");
   await screen.findByText("WDJB-MJHT");
 
@@ -170,6 +181,7 @@ test("ends the core's wait when the sign-in is cancelled", async () => {
 
 test("keeps the bots of a signed-out PC and offers signing in", async () => {
   render(<App core={coreOf({ signedIn: async () => false }, [BOT])} />);
+  toBots();
   await heading("Nothing needs you");
 
   click("Sign in");
@@ -182,6 +194,7 @@ test("keeps the bots of a signed-out PC and offers signing in", async () => {
 test("signs out from the account menu", async () => {
   const signOut = vi.fn(async () => {});
   render(<App core={coreOf({ signOut })} />);
+  toBots();
   await heading("No bots on this PC yet");
 
   fireEvent.keyDown(await screen.findByRole("button", { name: "Account" }), {
@@ -189,12 +202,13 @@ test("signs out from the account menu", async () => {
   });
   fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
 
-  await heading("Sign in to garam");
+  expect(await screen.findByRole("button", { name: "Sign in" })).toBeDefined();
   expect(signOut).toHaveBeenCalled();
 });
 
 async function openDialog(over: Partial<Core> = {}) {
   render(<App core={coreOf(over)} />);
+  toBots();
   fireEvent.click(
     await screen.findByRole("button", { name: "Connect this PC" }),
   );

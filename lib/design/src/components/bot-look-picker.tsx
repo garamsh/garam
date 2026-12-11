@@ -48,8 +48,8 @@ function sameLook(a: BotLook, b: BotLook): boolean {
 
 /**
  * Decorates a bot: pick a ready-made character, or swap its colour and
- * parts one at a time. Each choice is drawn as the bot would look with
- * it, so none carries visible text.
+ * parts one at a time, each kind in a row of its own. Each choice is
+ * drawn as the bot would look with it, so only the rows carry text.
  */
 export function BotLookPicker({
   value,
@@ -98,11 +98,14 @@ export function BotLookPicker({
             key={group.label}
             // A rule sets the ready-made characters off the parts.
             className={cn(
-              "flex flex-wrap gap-1.5",
+              "flex flex-wrap items-center gap-1.5",
               index === 0 && "border-b border-border pb-3",
             )}
           >
             <legend className="sr-only">{group.label}</legend>
+            <span aria-hidden className="w-20 text-xs text-muted-foreground">
+              {group.label}
+            </span>
             {group.options.map((option) => (
               <label
                 key={option.label}

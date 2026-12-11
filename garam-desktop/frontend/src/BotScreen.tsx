@@ -8,8 +8,10 @@ import {
 import { ChevronLeftIcon, EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 
+import { BotLookSetting } from "./BotLookSetting";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { Dot } from "./Dot";
+import { HubAvatar } from "./HubAvatar";
 import { message } from "./message";
 import { PauseDialog } from "./PauseDialog";
 import type { Bot, Core, FinishedTask } from "./place";
@@ -68,6 +70,7 @@ export function BotScreen({
         Bots
       </button>
       <div className="flex items-start gap-3">
+        <HubAvatar id={name} size={48} />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-2xl font-bold tracking-tight">{name}</h1>
           <p className="text-sm text-muted-foreground">
@@ -103,6 +106,7 @@ export function BotScreen({
           {failure}
         </p>
       )}
+      <BotLookSetting core={core} id={name} saved={changed} />
       {bot ? (
         <>
           <Now bot={bot} now={now} resume={start} />

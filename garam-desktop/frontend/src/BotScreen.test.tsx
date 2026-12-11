@@ -111,6 +111,7 @@ function fake(first: Bot, { tooOld = false } = {}) {
 
 async function openBot(core: Core) {
   render(<App core={core} />);
+  fireEvent.click(screen.getByRole("button", { name: "Bots" }));
   fireEvent.click(await screen.findByRole("button", { name: /^reviewer/ }));
 }
 

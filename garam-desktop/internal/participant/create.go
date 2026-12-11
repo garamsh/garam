@@ -49,6 +49,9 @@ func (s *service) create(ctx context.Context, bot NewBot) (Participant, error) {
 	if name == "" {
 		return Participant{}, ErrNoName
 	}
+	if len(bot.Look) > LookMax {
+		return Participant{}, ErrLongLook
+	}
 	bot.Role = strings.TrimSpace(bot.Role)
 	if bot.Role == "" {
 		bot.Role = DefaultRole
@@ -72,6 +75,7 @@ func (s *service) create(ctx context.Context, bot NewBot) (Participant, error) {
 	for n := 1; n <= suffixes; n++ {
 		p := Participant{
 			ID: Suffixed(base, n), Kind: KindBot, Name: name, Role: bot.Role, SOUL: bot.SOUL, Harness: bot.Harness,
+			Look: bot.Look,
 		}
 		if p.ID == OwnerID {
 			continue

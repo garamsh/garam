@@ -19,6 +19,7 @@ export const stubHub: HubCore = {
   createBot: async () => {
     throw new Error("no hub");
   },
+  setLook: async () => {},
   conversation: async () => [],
   conversationBetween: async () => [],
   conversations: async () => [],

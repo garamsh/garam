@@ -49,6 +49,9 @@ type Participant struct {
 	// Harness is the engine a bot runs on, by its catalog ID, which
 	// its Bot declares as spec.agent.harness. The owner has none.
 	Harness string `json:"harness,omitempty"`
+	// Look is how the page draws a bot, as the page wrote it; the hub
+	// reads nothing in it. Empty where nobody decorated one.
+	Look string `json:"look"`
 }
 
 // GRN is the participant's resource name. The store holds the ID alone,
@@ -75,11 +78,18 @@ type NewBot struct {
 	Size string `json:"size"`
 	// SessionFiles drops the bot's files with each task.
 	SessionFiles bool `json:"sessionFiles"`
+	// Look is how the page draws the bot.
+	Look string `json:"look"`
 }
+
+// LookMax is the most bytes of a bot's look.
+const LookMax = 256
 
 var (
 	// ErrNoName is a bot without a display name.
 	ErrNoName = errorx.New(errorx.KindInvalidArgument, "a bot needs a name")
+	// ErrLongLook is a look over LookMax.
+	ErrLongLook = errorx.New(errorx.KindInvalidArgument, "the bot's look is too long")
 	// ErrTaken is an identifier that is already held.
 	ErrTaken = errorx.New(errorx.KindAlreadyExists, "the identifier is taken")
 	// ErrNoHosts is a bot given no host whose engine names none, which

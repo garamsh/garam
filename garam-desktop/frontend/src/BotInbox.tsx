@@ -5,6 +5,7 @@ import { useCallback } from "react";
 import type { HubCore, Participant } from "./hub";
 import { MailForm } from "./MailForm";
 import { MailList } from "./MailList";
+import { HubAvatar } from "./HubAvatar";
 import type { Names } from "./names";
 import { usePolled } from "./usePolled";
 
@@ -29,6 +30,7 @@ export function BotInbox({
         <Button variant="ghost" size="icon" aria-label="Back" onClick={back}>
           <ArrowLeftIcon aria-hidden />
         </Button>
+        <HubAvatar id={bot.id} size={36} />
         <h1 className="min-w-0 truncate text-2xl font-bold tracking-tight">
           {bot.name}’s inbox
         </h1>

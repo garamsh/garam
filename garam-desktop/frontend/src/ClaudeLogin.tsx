@@ -35,16 +35,22 @@ const REFUSALS: Partial<Record<LoginAnswer["state"], string>> = {
 };
 
 // The step that signs the PC's bots in to Claude. It shows where the
-// login needs a sign-in, or where a bot waits for one. The code the
-// person pastes lives in this component's state until it is sent, and
-// nowhere after: the daemon keeps the token it makes.
+// login needs a sign-in, or where a bot waits for one; where a bot is
+// being made it always shows, and offers this PC's login or another
+// account's. The code the person pastes lives in this component's state
+// until it is sent, and nowhere after: the daemon keeps the token it
+// makes.
 export function ClaudeLogin({
   core,
   waiting,
+  choose,
 }: {
   core: Core;
   // A bot reports it waits for its model (WaitingForGateway).
   waiting: boolean;
+  // Given where a bot is being made: told whether the daemon holds no
+  // usable login, which the new bot would wait for.
+  choose?: (needsSignIn: boolean) => void;
 }) {
   const [answer, setAnswer] = useState<LoginAnswer>();
   const [failure, setFailure] = useState<string>();
@@ -54,6 +60,8 @@ export function ClaudeLogin({
   const [ran, setRan] = useState(false);
   // Why the daemon refused the latest start or code.
   const [refusal, setRefusal] = useState<string>();
+  // Whether another account was chosen over the PC's login.
+  const [another, setAnother] = useState(false);
 
   const read = useCallback(
     () =>
@@ -73,6 +81,12 @@ export function ClaudeLogin({
   const login =
     answer?.state === "read" ? (answer.login ?? undefined) : undefined;
   const session = login?.session ?? undefined;
+  const needsSignIn = login?.state === "missing" || login?.state === "expired";
+  useEffect(() => choose?.(needsSignIn), [choose, needsSignIn]);
+  // A sign-in that went through is now this PC's login.
+  useEffect(() => {
+    if (session?.state === "succeeded") setAnother(false);
+  }, [session?.state]);
   const following =
     session?.state === "starting" || session?.state === "verifying";
   useEffect(() => {
@@ -119,22 +133,66 @@ export function ClaudeLogin({
   };
   const cancel = () => void act(core.cancelLogin);
 
+  const Frame = choose ? Choice : Step;
   if (answer === undefined || answer.state !== "read") {
-    if (!waiting) return null;
+    if (!waiting && !choose) return null;
     const why = answer && UNAVAILABLE[answer.state];
     if (!why && !failure) return null;
     return (
-      <Step>
+      <Frame>
         <p className="text-sm text-muted-foreground">{why ?? failure}</p>
-      </Step>
+      </Frame>
     );
   }
   const signedIn = login?.state === "loggedIn";
-  if (signedIn && !running(session) && !ran && !waiting) return null;
+  if (!choose && signedIn && !running(session) && !ran && !waiting) return null;
 
+  const signIn = (
+    <Button
+      type="button"
+      className="self-start"
+      onClick={start}
+      disabled={busy}
+    >
+      {busy ? "Starting…" : "Sign in to Claude"}
+    </Button>
+  );
   return (
-    <Step>
-      {login && <Status login={login} />}
+    <Frame>
+      {choose && signedIn && !running(session) ? (
+        <fieldset className="flex flex-col gap-2 text-sm">
+          <legend className="sr-only">Claude account</legend>
+          <label className="flex items-center gap-2">
+            <input
+              type="radio"
+              checked={!another}
+              onChange={() => setAnother(false)}
+              className="accent-primary"
+            />
+            Use this PC’s login
+            {login?.account && (
+              <span className="text-muted-foreground">{login.account}</span>
+            )}
+          </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="radio"
+              checked={another}
+              onChange={() => setAnother(true)}
+              className="accent-primary"
+            />
+            Sign in with another account
+          </label>
+          {another && (
+            <>
+              {session && sessionWords(session) && <Status login={login!} />}
+              {signIn}
+            </>
+          )}
+        </fieldset>
+      ) : (
+        login && <Status login={login} />
+      )}
       {session?.state === "waitingForCode" ? (
         <>
           <p className="text-sm">
@@ -175,11 +233,7 @@ export function ClaudeLogin({
           Cancel
         </Button>
       ) : (
-        !signedIn && (
-          <Button className="self-start" onClick={start} disabled={busy}>
-            {busy ? "Starting…" : "Sign in to Claude"}
-          </Button>
-        )
+        !signedIn && signIn
       )}
       {refusal && (
         <p role="alert" className="text-sm text-danger">
@@ -191,7 +245,20 @@ export function ClaudeLogin({
           {failure}
         </p>
       )}
-    </Step>
+    </Frame>
+  );
+}
+
+// The step as part of the card a bot is made with.
+function Choice({ children }: { children: ReactNode }) {
+  return (
+    <section aria-label="Claude login" className="flex flex-col gap-2">
+      <h2 className="text-sm font-medium">Claude login</h2>
+      {children}
+      <p className="text-xs text-muted-foreground">
+        Every bot on this PC uses the same one.
+      </p>
+    </section>
   );
 }
 

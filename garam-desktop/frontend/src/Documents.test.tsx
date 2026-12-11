@@ -28,6 +28,7 @@ const who = (id: string, kind: Participant["kind"], name: string) => ({
   name,
   role: "",
   soul: "",
+  look: "",
 });
 
 const summary = (over: Partial<DocumentSummary>): DocumentSummary => ({

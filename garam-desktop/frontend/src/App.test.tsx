@@ -92,9 +92,15 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   openLink: () => {},
 });
 
+// The app opens on the chats or on making the first bot: these tests
+// are of the Bots screen.
+const toBots = () =>
+  fireEvent.click(screen.getByRole("button", { name: "Bots" }));
+
 function show(bots: Bot[]) {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   render(<App core={coreOf(async () => bots)} />);
+  toBots();
   return screen.findByRole("heading", { level: 1 });
 }
 
@@ -164,8 +170,8 @@ test("does not call a bot fine that is neither working nor ready", async () => {
 test("offers nothing on a row but opening the bot", async () => {
   await show([bot("helper")]);
 
-  const content = within(screen.getByRole("main"));
-  expect(content.getAllByRole("button")).toHaveLength(1);
+  const list = within(screen.getByRole("list", { name: "On this PC" }));
+  expect(list.getAllByRole("button")).toHaveLength(1);
 });
 
 test("says how to get a first bot where the place holds none", async () => {
@@ -185,6 +191,7 @@ test("offers no connect where the daemon knows this PC is connected", async () =
   render(
     <App core={{ ...coreOf(async () => []), connected: async () => true }} />,
   );
+  toBots();
 
   expect(
     await screen.findByText(
@@ -206,6 +213,7 @@ test.each([
   "warns against a second connect where the daemon %s",
   async (_, connected) => {
     render(<App core={{ ...coreOf(async () => []), connected }} />);
+    toBots();
 
     expect(
       await screen.findByRole("button", { name: "Connect this PC" }),
@@ -227,6 +235,7 @@ test("says who is signed in and where, in the account menu", async () => {
     ],
   });
   render(<App core={{ ...coreOf(async () => []), me }} />);
+  toBots();
 
   fireEvent.keyDown(await screen.findByRole("button", { name: "Account" }), {
     key: "Enter",
@@ -250,6 +259,7 @@ test("shows the core's error and reads again on request", async () => {
     .mockRejectedValueOnce(new Error("the daemon cannot be reached"))
     .mockResolvedValue([bot("helper")]);
   render(<App core={coreOf(listBots)} />);
+  toBots();
 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "the daemon cannot be reached",
@@ -270,6 +280,7 @@ test("reads again by itself and keeps the last list where that fails", async () 
     .mockResolvedValueOnce([bot("helper")])
     .mockRejectedValue(new Error("the daemon cannot be reached"));
   render(<App core={coreOf(listBots)} />);
+  toBots();
   await act(() => vi.advanceTimersByTimeAsync(0));
 
   await act(() => vi.advanceTimersByTimeAsync(5_000));
@@ -283,13 +294,10 @@ test("reads again by itself and keeps the last list where that fails", async () 
   expect(screen.getByText(/last checked at/)).toBeDefined();
 });
 
-test("goes back to the chat from its sign-in, and not from this PC's", async () => {
+test("goes back to the chat from its sign-in", async () => {
   render(
     <App core={{ ...coreOf(async () => []), signedIn: async () => false }} />,
   );
-
-  await screen.findByRole("button", { name: /sign in/i });
-  expect(screen.queryByRole("button", { name: "Not now" })).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: "Chat" }));
   fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
@@ -303,8 +311,8 @@ test("opens the chat with no account, where this PC holds no bot", async () => {
     <App core={{ ...coreOf(async () => []), signedIn: async () => false }} />,
   );
 
-  // The sign-in is up: this PC's page has nothing else to show.
-  await screen.findByRole("button", { name: /sign in/i });
+  // The first bot is made here: it needs no account.
+  await screen.findByText("Make your personal assistant");
   fireEvent.click(screen.getByRole("button", { name: "Chat" }));
 
   expect(await screen.findByRole("button", { name: "New bot" })).toBeDefined();
@@ -336,6 +344,7 @@ test("carries no bot's failure to the next bot opened", async () => {
       }}
     />,
   );
+  await toBots();
   fireEvent.click(await screen.findByRole("button", { name: /^first/ }));
   fireEvent.click(screen.getByRole("button", { name: "Resume" }));
   expect((await screen.findByRole("alert")).textContent).toBe("no room");
@@ -476,7 +485,14 @@ test("opens the chat a clicked chat names at its message, from any screen", asyn
       core={{
         ...coreOf(async () => []),
         participants: async () => [
-          { id: "ada", kind: Kind.KindBot, name: "Ada", role: "", soul: "" },
+          {
+            id: "ada",
+            kind: Kind.KindBot,
+            name: "Ada",
+            role: "",
+            soul: "",
+            look: "",
+          },
         ],
         conversation,
         onOpenChat: (open) => {

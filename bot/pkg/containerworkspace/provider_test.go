@@ -54,7 +54,7 @@ func TestCapabilities_ReportsWhatTheEngineCannotDoAsFalse(t *testing.T) {
 	caps, err := provider(t).Capabilities(t.Context())
 
 	require.NoError(t, err)
-	assert.Equal(t, v1alpha1.Capabilities{Stdin: true, Labels: true}, caps)
+	assert.Equal(t, v1alpha1.Capabilities{Stdin: true, Labels: true, Sockets: true}, caps)
 }
 
 func TestCapabilities_ReportsThePublicNetworkWhereThePlaceTurnsItOn(t *testing.T) {
@@ -64,7 +64,7 @@ func TestCapabilities_ReportsThePublicNetworkWhereThePlaceTurnsItOn(t *testing.T
 	caps, err := p.Capabilities(t.Context())
 
 	require.NoError(t, err)
-	assert.Equal(t, v1alpha1.Capabilities{Stdin: true, Labels: true, Egress: true, PublicNetwork: true}, caps)
+	assert.Equal(t, v1alpha1.Capabilities{Stdin: true, Labels: true, Sockets: true, Egress: true, PublicNetwork: true}, caps)
 }
 
 func TestCheckEgress_RefusesARuleOutsideThePlacesRule(t *testing.T) {
@@ -157,6 +157,7 @@ func TestContainerFor_IsolatesTheWorkspaceAndRecordsItsSpec(t *testing.T) {
 	s := spec()
 	s.Env = map[string]string{"B": "2", "A": "1"}
 	s.Labels = map[string]string{"owner": "me"}
+	s.SocketDirs = []v1alpha1.SocketDir{{Host: "/run/garam-bot-daemon/tools/ws", Path: "/run/garam-tools"}}
 
 	config, host, err := p.containerFor("ws", s, container.NetworkMode("none"))
 	require.NoError(t, err)
@@ -173,7 +174,8 @@ func TestContainerFor_IsolatesTheWorkspaceAndRecordsItsSpec(t *testing.T) {
 	assert.Equal(t, []mount.Mount{
 		{Type: mount.TypeVolume, Source: "garam-test-ws-data", Target: v1alpha1.DataPath},
 		{Type: mount.TypeVolume, Source: "garam-test-ws-helper", Target: helperDir, ReadOnly: true},
-	}, host.Mounts)
+		{Type: mount.TypeBind, Source: "/run/garam-bot-daemon/tools/ws", Target: "/run/garam-tools", ReadOnly: true},
+	}, host.Mounts, "the socket directory is bound read-only (SOCK-1)")
 	assert.Equal(t, "me", config.Labels["owner"])
 	assert.Equal(t, "test", config.Labels[labelPlace])
 	assert.Equal(t, "ws", config.Labels[labelWorkspace])

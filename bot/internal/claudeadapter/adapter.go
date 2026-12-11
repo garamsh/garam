@@ -232,7 +232,12 @@ func (a *Adapter) newSession(id string, spec v1alpha1.SessionSpec) (s *session, 
 	}
 	servers := map[string]any{}
 	for _, t := range spec.Tools {
-		p, err := startProxy(t.URL, t.TokenFile, t.TrustFile, true, a.cfg.Log)
+		var p *proxy
+		if t.Socket != "" {
+			p, err = startSocketProxy(t.Socket, t.TokenFile, a.cfg.Log)
+		} else {
+			p, err = startProxy(t.URL, t.TokenFile, t.TrustFile, true, a.cfg.Log)
+		}
 		if err != nil {
 			return nil, err
 		}

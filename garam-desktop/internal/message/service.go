@@ -52,6 +52,9 @@ type Service interface {
 	Grant(ctx context.Context, id string) error
 	// Decline closes the request id without a grant.
 	Decline(ctx context.Context, id string) error
+	// DeclineAll closes every open request for action on resource
+	// without a grant.
+	DeclineAll(ctx context.Context, action permission.Action, resource string) error
 
 	// Deliver moves every bot's task one step on and answers the replies
 	// it kept. A daemon that cannot be asked is no error: the tasks wait.

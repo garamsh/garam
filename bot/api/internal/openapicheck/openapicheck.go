@@ -71,7 +71,7 @@ func (c *Checker) problem(format string, args ...any) {
 }
 
 // Struct checks the schema name against the Go struct v: the same members, under their JSON names,
-// required where the Go member is not omitempty, each of the kind its Go type has.
+// required where the Go member is neither omitempty nor omitzero, each of the kind its Go type has.
 func (c *Checker) Struct(name string, v any) {
 	c.checked[name] = true
 	schema, ok := c.schema(name)
@@ -100,7 +100,7 @@ func (c *Checker) Struct(name string, v any) {
 			member = f.Name
 		}
 		fields[member] = f
-		if !strings.Contains(","+opts+",", ",omitempty,") {
+		if !strings.Contains(","+opts+",", ",omitempty,") && !strings.Contains(","+opts+",", ",omitzero,") {
 			required = append(required, member)
 		}
 	}
@@ -126,7 +126,7 @@ func (c *Checker) Struct(name string, v any) {
 	slices.Sort(required)
 	slices.Sort(declared)
 	if !slices.Equal(required, declared) {
-		c.problem("%s: required is %v in the schema and %v in the Go type (members without omitempty)", name, declared, required)
+		c.problem("%s: required is %v in the schema and %v in the Go type (members without omitempty or omitzero)", name, declared, required)
 	}
 }
 

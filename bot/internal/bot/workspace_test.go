@@ -604,6 +604,45 @@ func writtenFiles(c *trustingConnector) map[string]string {
 	return files
 }
 
+// TestWorkspace_OfAUserLoginWritesASocketToolsTokenWithNoModelToken holds a PC's session: its tools at
+// sockets have their tokens from the place's own issuer, with no model token and no issuer of one
+// (interface 7's TOK-1, release 0.7.0).
+func TestWorkspace_OfAUserLoginWritesASocketToolsTokenWithNoModelToken(t *testing.T) {
+	p := startPlace(t)
+	var placed reference.BotAnswer
+	p.fixture(&placed, "bot", team, "mira", "--attachment", attachment, "--user-login", "--socket-tool", "hub")
+	var started reference.InstanceAnswer
+	p.fixture(&started, "instance", team, "mira")
+	credential := filepath.Join(t.TempDir(), "credential")
+	p.credential(credential, started.Instance)
+	p.fixture(nil, "issuer", "--off")
+	key, err := bot.NewKey()
+	require.NoError(t, err)
+	w, err := bot.NewWorkspace(bot.WorkspaceConfig{
+		URL: p.url, TrustFile: filepath.Join(p.dir, reference.TrustFile), CredentialFile: credential,
+		Attachment: attachment, Key: key, Sleep: (&sleeps{}).sleep, UserLogin: true,
+	})
+	require.NoError(t, err)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		w.Run(ctx, func(error) {})
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+
+	require.Eventually(t, func() bool { _, ready := w.Session(); return ready }, 10*time.Second, 5*time.Millisecond)
+	space, _ := w.Session()
+	require.Len(t, space.Tools, 1)
+	assert.Equal(t, "/run/garam-tools/hub", space.Tools[0].Socket)
+	assert.True(t, p.file(placed.UID, bot.ToolTokenPath("hub")).Exists, "the socket tool's token is written")
+	assert.False(t, p.file(placed.UID, bot.ToolTrustPath("hub")).Exists, "a socket tool has no trust")
+	assert.False(t, p.file(placed.UID, bot.ModelTokenPath).Exists)
+}
+
 func TestWorkspace_WritesEachToolsTrustToItsOwnFile(t *testing.T) {
 	c := &trustingConnector{}
 	first, second := selfSignedRoot(t), selfSignedRoot(t)

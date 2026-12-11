@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -87,7 +88,9 @@ func TestServer(t *testing.T) {
 		{"WS-1/a tool the place obtains by exchange names its audience", federatedAnswered},
 		{"WS-1/a tool the place holds unavailable is absent, and session tokens wait on none", unavailableAbsent},
 		{"WS-1/a bot whose tools the place holds no view of yet waits, its workspace and its session tokens alike", toolsNotKnown},
+		{"WS-1/a garam tool the place serves at a socket names its socket, and no url, trust or audience", socketToolAnswered},
 		{"TOK-1/session tokens name the model and every tool", tokensAnswered},
+		{"TOK-1/where the harness reaches its model by the place owner's login, session tokens name no model, and a socket tool's token", tokensAtUserLogin},
 		{"TOK-1/a federated tool's token is answered for its subject, and waits without one", tokensForSubject},
 		{"TOK-1/a subject for another tool, empty, too long, of another audience, too long-lived, expired or another bot's is refused", subjectRefused},
 		{"TOK-1/a subject for one of two federated tools waits", subjectForOneOfTwo},
@@ -924,6 +927,39 @@ func tokensAnswered(t *testing.T) {
 		assert.NotEmpty(t, tokens.Tools[name].Token, name)
 		assert.LessOrEqual(t, tokens.Tools[name].ExpiresIn, int64(3600), name)
 	}
+}
+
+func socketToolAnswered(t *testing.T) {
+	b := newBot(t, "--socket-tool", "hub")
+	acquired := b.acquire(t, "main")
+	require.Equal(t, http.StatusOK, acquired.status, acquired.raw)
+	tools := workspaceOf(t, acquired).Tools
+	require.Len(t, tools, 1, acquired.raw)
+	hub := tools[0]
+	assert.Equal(t, "hub", hub.Name)
+	assert.True(t, path.IsAbs(hub.Socket) && path.Clean(hub.Socket) == hub.Socket, "the socket %q is not an absolute, clean path", hub.Socket)
+	assert.Empty(t, hub.URL, "a tool answered at a socket names a url")
+	assert.Empty(t, hub.Trust, "a tool answered at a socket names a trust")
+	assert.Nil(t, hub.Federated, "a tool answered at a socket names an audience")
+	read := b.call(t, http.MethodGet, ws("main"), nil)
+	require.Equal(t, http.StatusOK, read.status, read.raw)
+	assert.Equal(t, tools, workspaceOf(t, read).Tools, "a read answers other tools than the acquire before it")
+}
+
+func tokensAtUserLogin(t *testing.T) {
+	b := newBot(t, "--user-login", "--socket-tool", "hub")
+	b.running(t)
+	a := b.call(t, http.MethodPost, ws("main")+v1alpha1.TokensSuffix, nil)
+	require.Equal(t, http.StatusOK, a.status, a.raw)
+	var members map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal([]byte(a.raw), &members))
+	assert.NotContains(t, members, "model", "session tokens name a model token where the owner's login reaches the model")
+	var tokens v1alpha1.SessionTokens
+	require.NoError(t, json.Unmarshal([]byte(a.raw), &tokens))
+	require.Len(t, tokens.Tools, 1, a.raw)
+	assert.NotEmpty(t, tokens.Tools["hub"].Token)
+	assert.Positive(t, tokens.Tools["hub"].ExpiresIn)
+	assert.LessOrEqual(t, tokens.Tools["hub"].ExpiresIn, int64(3600))
 }
 
 func tokensNoIssuer(t *testing.T) {

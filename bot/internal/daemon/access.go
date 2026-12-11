@@ -89,13 +89,16 @@ func (h hostWorkspaces) Resolve(subject string) (AccessSession, error) {
 	return AccessSession{Pin: subject, Assigned: assigned, Place: h.svc}, nil
 }
 
-// WorkspaceProvider is the workspace provider the daemon links, as a WorkspaceClass names it, the
+// WorkspaceProvider is a workspace provider the daemon links, as a WorkspaceClass names it, the
 // image it runs each harness's workspaces from (WS-1), and the no-network provider beside it where
 // the place's network is on.
 type WorkspaceProvider struct {
 	Name     string
 	Provider workspace.Provider
-	Images   map[string]string
+	// Images is the image of each harness's workspaces. A harness it names no image for has no
+	// workspace from the provider; an empty image is the host's own tools, for a provider that
+	// reports interface 3's HostTools.
+	Images map[string]string
 	// Isolated is the provider, made beside Provider, whose workspaces have no network. It is set
 	// where Provider's place has its network on, and a Bot that declares no permissions.egress has
 	// its workspace from it, so that the place's network reaches a Bot only where the Bot declares
@@ -105,8 +108,14 @@ type WorkspaceProvider struct {
 
 // AccessOptions configure interface 7's server.
 type AccessOptions struct {
-	Places     AccessPlaces
-	Workspaces WorkspaceProvider
+	Places AccessPlaces
+	// Workspaces are the providers the daemon links, each named apart. A Bot's workspace is from the
+	// one its attachment's WorkspaceClass names.
+	Workspaces []WorkspaceProvider
+	// ToolSockets is the host directory the daemon makes each workspace's tool sockets under, one
+	// directory per workspace that its provider binds into it (ADR 0063). Empty, or with a provider
+	// that binds none (interface 3's SOCK-1), a Bot's garam-mode tools are unavailable to it.
+	ToolSockets string
 	// Origin is the URL the server is reached at, which a proof's htu names (PROOF-1).
 	Origin string
 	// MaxDials answers the most dials held open at once; DefaultMaxDials where nil.
@@ -121,14 +130,16 @@ type AccessOptions struct {
 type AccessServer interface {
 	http.Handler
 	// Run closes each dial whose authority ended or that passed no byte (DIAL-3, DIAL-4), and tells
-	// each place whether the provider answers, until ctx ends, when it closes every dial. It also drops
-	// the pins and limits of instances and Bots that are gone (PIN-1).
+	// each place whether the provider answers, until ctx ends, when it closes every dial and tool
+	// socket. It also drops the pins and limits of instances and Bots that are gone (PIN-1), and the
+	// tool sockets of Bots gone or of entries no longer declared.
 	Run(ctx context.Context)
 }
 
 type accessServer struct {
-	places    AccessPlaces
-	workspace WorkspaceProvider
+	places AccessPlaces
+	// providers are the linked providers by name, each one already routing its Isolated beside it.
+	providers map[string]*WorkspaceProvider
 	log       *slog.Logger
 	now       func() time.Time
 	auth      *placeAuth
@@ -137,6 +148,8 @@ type accessServer struct {
 	// place is the daemon's own, where Run reports the provider.
 	place           func(v1alpha1.Provider)
 	providerTimeout time.Duration
+	// tools serves the Bots' garam-mode tools at sockets, and is nil where the daemon serves none.
+	tools *toolSockets
 
 	mu        sync.Mutex
 	botLimits map[string]*rate.Limiter
@@ -212,12 +225,21 @@ func NewAccessServer(opts AccessOptions) (AccessServer, error) {
 		return nil, err
 	}
 	s := &accessServer{
-		places: opts.Places, workspace: opts.Workspaces, log: opts.Logger, now: opts.Now, auth: auth,
+		places: opts.Places, providers: map[string]*WorkspaceProvider{}, log: opts.Logger, now: opts.Now, auth: auth,
 		dials: newDials(opts.MaxDials, opts.Now), botLimits: map[string]*rate.Limiter{},
 		seen: map[seenCaller]bool{}, providerTimeout: providerTimeout,
 	}
-	if s.workspace.Isolated != nil {
-		s.workspace.Provider = routed{public: s.workspace.Provider, isolated: s.workspace.Isolated}
+	for _, p := range opts.Workspaces {
+		if p.Name == "" || s.providers[p.Name] != nil {
+			return nil, fmt.Errorf("each workspace provider needs a name of its own, and %q is not one", p.Name)
+		}
+		if p.Isolated != nil {
+			p.Provider = routed{public: p.Provider, isolated: p.Isolated}
+		}
+		s.providers[p.Name] = &p
+	}
+	if opts.ToolSockets != "" {
+		s.tools = newToolSockets(opts.ToolSockets, s.log)
 	}
 	mux := http.NewServeMux()
 	ws := access.WorkspacesPath + "{attachment}"

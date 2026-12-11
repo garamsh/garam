@@ -36,12 +36,11 @@ type Options struct {
 	// EgressResolver resolves a declared egress host to its addresses; the host's own resolver where
 	// nil. The conformance fixture names a stand-in, so no test reaches DNS.
 	EgressResolver func(host string) ([]netip.Addr, error)
-	// WorkspaceProviderName is the name of the workspace provider the daemon links, as a
-	// WorkspaceClass names it; empty where it links none, and then no Bot has a workspace from it.
-	WorkspaceProviderName string
-	// WorkspaceImages is the image of each harness's workspaces, as the provider runs them; a Bot
-	// whose harness has none has no workspace from it.
-	WorkspaceImages map[string]string
+	// WorkspaceProviders are the workspace providers the daemon links, by the name a WorkspaceClass
+	// names, each with the image of each harness's workspaces as it runs them. A Bot has a workspace
+	// where its class's provider is among them and names an image, empty for the host's own tools,
+	// for its harness. Empty, the daemon links none and no Bot has a workspace.
+	WorkspaceProviders map[string]map[string]string
 	// LoginHarnesses are the harnesses whose login the place keeps, each with its check of the store,
 	// its authenticated call and its sign-in run (LOGIN-1). Empty, the place keeps no login.
 	LoginHarnesses []LoginHarness

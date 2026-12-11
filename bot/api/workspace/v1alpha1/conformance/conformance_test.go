@@ -22,7 +22,7 @@ func TestReference(t *testing.T) {
 		caps  v1alpha1.Capabilities
 		image string
 	}{
-		{"every capability", v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: true, Labels: true, PublicNetwork: true, HostTools: true}, ""},
+		{"every capability", v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: true, Labels: true, PublicNetwork: true, HostTools: true, Sockets: true}, ""},
 		{"no capability", v1alpha1.Capabilities{}, image},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

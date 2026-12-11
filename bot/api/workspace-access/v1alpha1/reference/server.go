@@ -20,6 +20,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -480,6 +481,10 @@ func (s *server) answer(c caller, sp *space) v1alpha1.Workspace {
 	tools := []v1alpha1.Tool{}
 	for _, name := range c.bot.sortedTools() {
 		tool := v1alpha1.Tool{Name: name, URL: toolProxy + name, Trust: s.trust}
+		if slices.Contains(c.bot.sockets, name) {
+			// A garam tool at a socket the place binds into the workspace (interface 8's GARAM-2).
+			tool = v1alpha1.Tool{Name: name, Socket: SocketDir + name}
+		}
 		if audience, ok := c.bot.exchanged(name); ok {
 			tool.Federated = &v1alpha1.Federated{Audience: audience}
 		}
@@ -583,7 +588,7 @@ func (s *server) tokens(w http.ResponseWriter, r *http.Request, c caller) {
 	case !acquired:
 		refuse(w, http.StatusNotFound, v1alpha1.CodeNotFound, "the workspace is not acquired")
 		return
-	case !issuer:
+	case !issuer && c.bot.needsIssuer():
 		refuse(w, http.StatusServiceUnavailable, v1alpha1.CodeWaitingForGateway, "the place has no issuer of session tokens")
 		return
 	}
@@ -598,7 +603,10 @@ func (s *server) tokens(w http.ResponseWriter, r *http.Request, c caller) {
 		return
 	}
 	life := int64(tokenLife / time.Second)
-	answer := v1alpha1.SessionTokens{Model: v1alpha1.Token{Token: "reference_model_" + newID(), ExpiresIn: life}, Tools: map[string]v1alpha1.Token{}}
+	answer := v1alpha1.SessionTokens{Tools: map[string]v1alpha1.Token{}}
+	if !c.bot.userLogin {
+		answer.Model = v1alpha1.Token{Token: "reference_model_" + newID(), ExpiresIn: life}
+	}
 	for _, name := range c.bot.sortedTools() {
 		answer.Tools[name] = v1alpha1.Token{Token: "reference_tool_" + newID(), ExpiresIn: life}
 	}

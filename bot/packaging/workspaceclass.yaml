@@ -1,9 +1,11 @@
+# The WorkspaceClass a Bot of the app's forms works in: the host sandbox, which runs the Bot's work
+# on this computer in a bubblewrap and Landlock sandbox (ADR 0220).
 apiVersion: bot.garam.sh/v1alpha1
 kind: WorkspaceClass
 metadata:
   name: standard
 spec:
-  provider: container
+  provider: host-sandbox
   resources:
     cpu: "2"
     memory: 4Gi

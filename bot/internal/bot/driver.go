@@ -251,7 +251,7 @@ func (d *Driver) serve(ctx context.Context, progressed func()) error {
 // each with the token file the workspace's tokens are written to. Where the place gives the model's or
 // a tool's trust, its file is named to an adapter that knows the member, of release 0.2.0 or later for
 // the model and 0.3.0 or later for a tool (MODEL-2, TOOL-2, WIRE-1); an earlier one verifies against
-// its system's roots.
+// its system's roots. A tool at a socket is named to an adapter of 0.7.0 or later alone (TOOL-3).
 // A service the place does not hold unavailable is named to an adapter that answers it, with its
 // token file (SVC-2 of interfaces 1 and 2).
 func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec {
@@ -269,6 +269,14 @@ func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec
 	}
 	for _, tool := range space.Tools {
 		named := agent.Tool{Name: tool.Name, URL: tool.URL, TokenFile: ToolTokenPath(tool.Name)}
+		if tool.Socket != "" {
+			// A tool at a socket is named to an adapter that knows the member alone (TOOL-3); an
+			// earlier one would refuse the session, so its harness goes without the tool.
+			if !releaseAtLeast(info.SpecRelease, 0, 7) {
+				continue
+			}
+			named.URL, named.Socket = "", tool.Socket
+		}
 		if tool.Trust != "" && releaseAtLeast(info.SpecRelease, 0, 3) {
 			named.TrustFile = ToolTrustPath(tool.Name)
 		}

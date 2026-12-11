@@ -10,6 +10,7 @@ import (
 	"encoding/pem"
 	"math/big"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,6 +24,7 @@ const (
 	modelToken = v1alpha1.TokenDir + "model/token"
 	modelTrust = v1alpha1.TokenDir + "model/trust.pem"
 	toolToken  = v1alpha1.TokenDir + "tools/search/token"
+	hubToken   = v1alpha1.TokenDir + "tools/hub/token"
 )
 
 // scene is a client started against a scripted connector and a clock the suite moves.
@@ -210,6 +212,22 @@ func writesTokensAndRenews(t *testing.T, c Client) {
 	}
 	if again, _ := second.content(agent.TokenPath); again == adapter {
 		t.Fatal("TOK-2: the adapter's token is written again unchanged")
+	}
+}
+
+func writesASocketToolsToken(t *testing.T, c Client) {
+	s := start(t, c, func(c *connector) { c.answersASocketTool() })
+	first := s.tokenWrite(1)
+	if got, _ := first.content(hubToken); got != "hub-token-1" {
+		t.Fatalf("TOK-2: the token file of the tool answered at a socket holds %q: %v", got, paths(first))
+	}
+	if got, _ := first.content(toolToken); got != "search-token-1" {
+		t.Fatalf("TOK-2: control: the tool answered at a URL has its token file hold %q", got)
+	}
+	for _, p := range paths(first) {
+		if strings.HasPrefix(p, v1alpha1.TokenDir+"tools/hub/") && p != hubToken {
+			t.Fatalf("TOK-2: the client wrote %s for a tool answered at a socket, which names no trust", p)
+		}
 	}
 }
 

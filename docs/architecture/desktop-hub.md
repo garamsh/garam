@@ -125,6 +125,17 @@ The app around them is [desktop-app.md](./desktop-app.md).
   time is recorded as fired before it is sent, so a crash or restart
   sends none twice, and one whose send fails is not sent again. A
   schedule newly set or turned on is due only from then.
+- `internal/document/` holds the documents, with its SQLite code in
+  `sqlite/`: a title, a description, content in `md`, `html` or `txt`,
+  the participant that created it and the one that last changed it,
+  each the caller's identity and never the content's. A title is
+  required and at most 200 characters, a description at most 1000,
+  the content at most 128 KiB of UTF-8 with no control character but a
+  tab or a line break, so a bot reads the largest in one tool answer,
+  and another format is refused.
+  A list carries no content, the document changed last first.
+  `internal/app/` binds listing, reading, creating, changing and
+  removing to the page, as the owner, which no screen calls yet.
 - `internal/connectors/` holds the personal connectors the owner adds
   by hand: an identifier made from the name as a bot's is, a name, a
   server URL and a keyring reference, with its SQLite code in

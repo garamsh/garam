@@ -303,6 +303,92 @@ test("says who asks for what and grants or refuses it", async () => {
   expect(refuseGrantRequest).toHaveBeenCalledWith("r1");
 });
 
+test("takes a held mail off the list once it is allowed or denied", async () => {
+  for (const [name, call] of [
+    ["Allow once", "approveMessage"],
+    ["Deny", "refuseMessage"],
+  ] as const) {
+    let waiting = [held];
+    const answer = vi.fn(async () => {
+      waiting = [];
+    });
+    render(
+      <Inbox
+        core={hubOf({ heldMessages: async () => waiting, [call]: answer })}
+      />,
+    );
+    await openHeld();
+    fireEvent.click(screen.getByRole("button", { name }));
+
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByText(/Held/)).toBeNull());
+    expect(screen.queryByText("No rule allows this mail.")).toBeNull();
+    cleanup();
+  }
+});
+
+test("says why a held mail was not denied and keeps it", async () => {
+  render(
+    <Inbox
+      core={hubOf({ heldMessages: async () => [held], refuseMessage: refusal })}
+    />,
+  );
+  await openHeld();
+  fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t deny the mail: denied: over the wake chain's",
+  );
+  expect(screen.getByText("No rule allows this mail.")).toBeDefined();
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "Deny" }).disabled,
+  ).toBe(false);
+});
+
+test("moves focus into an opened mail and back to its row", async () => {
+  render(<Inbox core={hubOf({ inbox: async () => [mail({ read: true })] })} />);
+  const row = await screen.findByRole("button", {
+    name: /The report is ready/,
+  });
+  fireEvent.click(row);
+
+  const pane = screen.getByRole("region", { name: "Opened mail" });
+  await waitFor(() => expect(document.activeElement).toBe(pane));
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Back to the mail list" }),
+  );
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: /The report is ready/ }),
+    ),
+  );
+});
+
+test("clears the alert about a mail not marked read once another opens", async () => {
+  let fail = true;
+  const all = [
+    mail({ id: "m0", body: "Earlier", read: true }),
+    mail({ id: "m1" }),
+  ];
+  render(
+    <Inbox
+      core={hubOf({
+        inbox: async () => all,
+        markRead: async () => {
+          if (fail) throw new Error("locked");
+        },
+      })}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: /The report/ }));
+  expect((await screen.findByRole("alert")).textContent).toContain("locked");
+
+  fail = false;
+  fireEvent.click(screen.getByRole("button", { name: /Earlier/ }));
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+});
+
 test("says why a held mail was not allowed", async () => {
   render(
     <Inbox

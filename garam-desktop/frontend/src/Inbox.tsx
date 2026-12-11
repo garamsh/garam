@@ -1,6 +1,6 @@
 import { Button } from "@garam/design/ui/button";
 import { ArrowLeftIcon } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { HeldMail } from "./HeldMail";
 import { HubAvatar } from "./HubAvatar";
@@ -36,10 +36,34 @@ export function Inbox({ core }: { core: HubCore }) {
   ];
   const chosen = rows.find((row) => key(row) === selected);
 
+  // Focus follows the opened mail where one pane shows at a time: into the
+  // mail as it opens, back to its row as it closes.
+  const pane = useRef<HTMLElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const closed = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (selected) {
+      if (!window.matchMedia?.("(min-width: 768px)").matches) {
+        pane.current?.focus();
+      }
+      return;
+    }
+    if (!closed.current) return;
+    const rows = list.current?.querySelectorAll<HTMLElement>("[data-key]");
+    [...(rows ?? [])]
+      .find((one) => one.dataset.key === closed.current)
+      ?.focus();
+    closed.current = undefined;
+  }, [selected]);
+  const close = () => {
+    closed.current = selected;
+    setSelected(undefined);
+  };
+
   const open = (row: Row) => {
     setSelected(key(row));
-    if ("held" in row || row.mail.read) return;
     setMarkFailure(undefined);
+    if ("held" in row || row.mail.read) return;
     core
       .markRead(row.mail.id)
       .then(refresh, (error) =>
@@ -67,6 +91,7 @@ export function Inbox({ core }: { core: HubCore }) {
       {rows.length > 0 && (
         <div className="flex items-start gap-6">
           <ul
+            ref={list}
             aria-label="Mail"
             className={`w-full flex-col gap-0.5 md:flex md:w-72 md:shrink-0 ${chosen ? "hidden" : "flex"}`}
           >
@@ -79,6 +104,7 @@ export function Inbox({ core }: { core: HubCore }) {
                 <li key={key(row)}>
                   <button
                     type="button"
+                    data-key={key(row)}
                     onClick={() => open(row)}
                     aria-current={key(row) === selected || undefined}
                     className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-muted/50 ${key(row) === selected ? "bg-muted" : ""}`}
@@ -122,6 +148,8 @@ export function Inbox({ core }: { core: HubCore }) {
             })}
           </ul>
           <section
+            ref={pane}
+            tabIndex={-1}
             aria-label="Opened mail"
             className={`min-w-0 flex-1 flex-col gap-3 md:flex ${chosen ? "flex" : "hidden"}`}
           >
@@ -129,7 +157,8 @@ export function Inbox({ core }: { core: HubCore }) {
               variant="ghost"
               size="sm"
               className="self-start md:hidden"
-              onClick={() => setSelected(undefined)}
+              aria-label="Back to the mail list"
+              onClick={close}
             >
               <ArrowLeftIcon aria-hidden /> Mail
             </Button>
@@ -140,10 +169,10 @@ export function Inbox({ core }: { core: HubCore }) {
                 held={chosen.held}
                 names={names}
                 done={() => {
-                  setSelected(undefined);
+                  close();
                   held.refresh();
                 }}
-                leave={() => setSelected(undefined)}
+                leave={close}
               />
             )}
             {chosen && "mail" in chosen && (

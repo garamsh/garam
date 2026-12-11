@@ -26,4 +26,12 @@ export const stubHub: HubCore = {
     wakes: 32,
   }),
   setSettings: async () => {},
+  connectors: async () => [],
+  addConnector: async () => {
+    throw new Error("no hub");
+  },
+  connectorTools: async () => ({ state: "done", tools: [], detail: "" }),
+  removeConnector: async () => ({ state: "done", detail: "" }),
+  giveConnector: async () => {},
+  takeBackConnector: async () => {},
 };

@@ -136,8 +136,21 @@ The app around them is [desktop-app.md](./desktop-app.md).
   removes the connector, so a removal that stops part way is finished
   by removing again. Adding one closes and takes back the same first,
   so nothing left on its identifier by an earlier connector passes to
-  it. `internal/app/` binds adding, listing, removing, giving and
-  taking back to the page, which has no screen for them yet.
+  it. `internal/app/` binds adding, listing, removing, giving, taking
+  back and listing a connector's tools to the page, and answers a
+  keyring that is missing, locked or refusing, and a server that
+  refuses the token or does not answer, as states the page words for
+  the owner to act on.
+- The page's connectors screen lists each connector with its server
+  URL, whether its server answers, its tools' names and the bots given
+  it, and gives a bot a connector, takes it back and removes one once
+  the owner confirms. It reads the list again 2 seconds after each
+  answer, and a server's tools as the screen opens and on the owner's
+  asking, since each listing is a call to the server. Adding a server
+  by hand sits under an advanced option: a name, a URL and an optional
+  token in a masked field, cleared once the connector is kept and
+  never filled from the core. The inbox names the connector a bot's
+  grant request is for, and granting it gives the bot that connector.
 - The hub lists a connector's tools (name, description and the JSON
   Schema of their arguments) and calls one with arguments, through
   `internal/connectors/mcp/` over MCP's streamable HTTP transport
@@ -148,8 +161,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   that answers 401 or 403 is said to need signing in again, as is a
   token gone from the keyring; no error the hub answers holds the
   token. A listing or a call ends after a minute and after 8 MiB read.
-  A tool that reports failing is a failed answer, not an error. No bot
-  and no screen calls them yet.
+  A tool that reports failing is a failed answer, not an error. The
+  connectors screen lists them; no bot calls them yet.
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
   `send_mail`, `list_inbox`, `read_mail` and `list_participants`. The
   sender is the Bot the call came from and the task the daemon names,

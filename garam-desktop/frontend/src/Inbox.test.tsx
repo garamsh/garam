@@ -216,6 +216,14 @@ test("says who asks for what and grants or refuses it", async () => {
     <Inbox
       core={hubOf({
         grantRequests: async () => [request],
+        connectors: async () => [
+          {
+            id: "calendar",
+            name: "Calendar",
+            serverUrl: "https://calendar.example/mcp",
+            bots: [],
+          },
+        ],
         approveGrantRequest,
         refuseGrantRequest,
       })}
@@ -224,7 +232,11 @@ test("says who asks for what and grants or refuses it", async () => {
   const card = await screen.findByRole("article", {
     name: "Grant request from Ada",
   });
-  expect(card.textContent).toContain("Ada asks for tool.call on calendar");
+  await waitFor(() =>
+    expect(card.textContent).toContain(
+      "Ada asks to use the connector Calendar",
+    ),
+  );
 
   for (const name of ["Grant", "Refuse"]) {
     const button = within(card).getByRole<HTMLButtonElement>("button", {

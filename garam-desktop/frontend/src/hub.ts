@@ -70,6 +70,44 @@ export interface Settings {
   wakes: number;
 }
 
+// A remote MCP server the owner added. The page never holds its token.
+export interface Connector {
+  id: string;
+  name: string;
+  serverUrl: string;
+  // The bots given it.
+  bots: string[];
+}
+
+// What the owner gives to add a connector by hand. The token is optional,
+// goes to the keyring and is never read back.
+export interface NewConnector {
+  name: string;
+  serverUrl: string;
+  token: string;
+}
+
+// One tool a connector's server offers.
+export interface Tool {
+  name: string;
+  description: string;
+}
+
+// What a step on a connector came to: done, or why the owner has to act
+// first. Detail is the core's own words, which hold no token.
+export type ConnectorAnswer = {
+  state:
+    | "done"
+    | "noKeyring"
+    | "keyringLocked"
+    | "keyringRefused"
+    | "signInAgain"
+    | "noAnswer";
+  connector?: Connector;
+  tools?: Tool[];
+  detail: string;
+};
+
 // The owner's participant id, as the core fixes it.
 export const OWNER = "owner";
 
@@ -79,6 +117,8 @@ const MESSAGES =
   "github.com/garamsh/garam/garam-desktop/internal/app.MessageService";
 const SETTINGS =
   "github.com/garamsh/garam/garam-desktop/internal/app.SettingsService";
+const CONNECTORS =
+  "github.com/garamsh/garam/garam-desktop/internal/app.ConnectorService";
 
 // What the page asks of the hub.
 export const hubCore = {
@@ -131,6 +171,21 @@ export const hubCore = {
   settings: async () => (await Call.ByName(`${SETTINGS}.Settings`)) as Settings,
   setSettings: async (settings: Settings) => {
     await Call.ByName(`${SETTINGS}.SetSettings`, settings);
+  },
+  connectors: async () =>
+    ((await Call.ByName(`${CONNECTORS}.Connectors`)) ?? []) as Connector[],
+  addConnector: async (connector: NewConnector) =>
+    (await Call.ByName(`${CONNECTORS}.Add`, connector)) as ConnectorAnswer,
+  // The tools of a connector's server, which say whether it answers.
+  connectorTools: async (id: string) =>
+    (await Call.ByName(`${CONNECTORS}.Tools`, id)) as ConnectorAnswer,
+  removeConnector: async (id: string) =>
+    (await Call.ByName(`${CONNECTORS}.Remove`, id)) as ConnectorAnswer,
+  giveConnector: async (id: string, bot: string) => {
+    await Call.ByName(`${CONNECTORS}.Give`, id, bot);
+  },
+  takeBackConnector: async (id: string, bot: string) => {
+    await Call.ByName(`${CONNECTORS}.TakeBack`, id, bot);
   },
 };
 

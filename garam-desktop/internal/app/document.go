@@ -29,6 +29,17 @@ func (s *DocumentService) Document(ctx context.Context, id string) (document.Doc
 	return s.documents.Get(ctx, id)
 }
 
+// DocumentHTML answers one document's content as the HTML the page shows
+// in its sandboxed frame, kept to what may neither run, load from
+// elsewhere nor navigate (ADR-0221).
+func (s *DocumentService) DocumentHTML(ctx context.Context, id string) (string, error) {
+	d, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	return document.HTML(d)
+}
+
 // CreateDocument keeps a new document the owner wrote.
 func (s *DocumentService) CreateDocument(ctx context.Context, draft document.Draft) (document.Document, error) {
 	return s.documents.Create(ctx, participant.OwnerID, draft)

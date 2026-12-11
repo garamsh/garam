@@ -225,7 +225,7 @@ test("shows the core's error and reads again on request", async () => {
   );
   expect(screen.queryByRole("list")).toBeNull();
   expect(screen.getByRole("navigation", { name: "Main" }).textContent).toBe(
-    "garamThis PCChatInboxSettings",
+    "garamThis PCChatInboxDocumentsSettings",
   );
 
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));

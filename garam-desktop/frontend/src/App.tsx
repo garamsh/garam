@@ -10,6 +10,7 @@ import { ConnectDialog } from "./ConnectDialog";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { Dashboard } from "./Dashboard";
 import { HubSettings } from "./HubSettings";
+import { Documents } from "./Documents";
 import { Inbox } from "./Inbox";
 import { message } from "./message";
 import type { Bot, Core, Listing } from "./place";
@@ -38,6 +39,7 @@ const VIEWS = {
   pc: "This PC",
   chat: "Chat",
   inbox: "Inbox",
+  documents: "Documents",
   settings: "Settings",
 } as const;
 
@@ -239,6 +241,8 @@ export function App({ core }: { core: Core }) {
         <Chat core={core} />
       ) : view === "inbox" ? (
         <Inbox core={core} />
+      ) : view === "documents" ? (
+        <Documents core={core} />
       ) : view === "settings" ? (
         <HubSettings core={core} />
       ) : (

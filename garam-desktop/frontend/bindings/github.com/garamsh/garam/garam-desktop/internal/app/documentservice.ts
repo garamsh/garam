@@ -190,7 +190,7 @@ export function PushDocumentUpdate(session: string, update: string | null): $Can
 /**
  * PutCanvasImage keeps an image of the canvas document id, as the owner:
  * a png, jpeg, gif or webp of at most 2 MiB, named by the fileId of the
- * elements that show it (ADR-0233).
+ * elements that show it (ADR-0238).
  */
 export function PutCanvasImage(id: string, image: document$0.Image): $CancellablePromise<void> {
     return $Call.ByID(1025847886, id, image);

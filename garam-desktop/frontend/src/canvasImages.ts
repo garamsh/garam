@@ -3,7 +3,7 @@ import type { BinaryFileData, DataURL } from "@excalidraw/excalidraw/types";
 import type { HubCore } from "./hub";
 import { message } from "./message";
 
-// What the hub keeps an image of a canvas within (ADR-0233).
+// What the hub keeps an image of a canvas within (ADR-0238).
 export const MAX_IMAGE_BYTES = 2 << 20;
 export const IMAGE_MIMES = [
   "image/png",

@@ -1,4 +1,4 @@
--- The bytes of the images a canvas holds (ADR-0233): an image element
+-- The bytes of the images a canvas holds (ADR-0238): an image element
 -- names its file by id, and the bytes live here, beside the document and
 -- outside its 128 KiB. They go with the document.
 CREATE TABLE canvas_images (

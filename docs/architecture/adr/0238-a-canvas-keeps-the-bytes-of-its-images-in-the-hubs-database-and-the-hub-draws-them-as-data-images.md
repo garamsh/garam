@@ -1,4 +1,4 @@
-# ADR 0233: A canvas keeps the bytes of its images in the hub's database, and the hub draws them as data images
+# ADR 0238: A canvas keeps the bytes of its images in the hub's database, and the hub draws them as data images
 
 > Status: accepted
 > Date: 2026-12-12

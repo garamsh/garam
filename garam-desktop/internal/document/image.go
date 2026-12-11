@@ -11,7 +11,7 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// The limits on the images of a canvas (ADR-0233): they live in the hub's
+// The limits on the images of a canvas (ADR-0238): they live in the hub's
 // database beside the document, outside its MaxContentBytes.
 const (
 	MaxImageBytes       = 2 << 20

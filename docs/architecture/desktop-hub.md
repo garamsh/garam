@@ -331,7 +331,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   (ADR 0229): the hub refuses one that does not read, draws each page
   as SVG, and a bot reads its pages with `read_canvas` and exports one
   with `export_canvas_page`. Its images' bytes are rows of
-  `canvas_images` (ADR 0233), put by whoever edits it and drawn into the
+  `canvas_images` (ADR 0238), put by whoever edits it and drawn into the
   SVG as `data:` images.
   `read_document` and `read_draft` carry the content once, in the
   text, so the largest document fits in one answer. A bot acts on items
@@ -633,5 +633,5 @@ Where the ADR is silent the hub decides (#2438):
 - [ADR 0233](./adr/0233-the-app-shows-a-bots-memory-and-changes-or-forgets-one-line-of-it-through-the-daemon-which-writes-the-file-the-bot-reads-next.md)
   — a bot's memory read and changed through the daemon, which writes
   the file; the hub writes nothing in the volume
-- [ADR 0233](./adr/0233-a-canvas-keeps-the-bytes-of-its-images-in-the-hubs-database-and-the-hub-draws-them-as-data-images.md)
+- [ADR 0238](./adr/0238-a-canvas-keeps-the-bytes-of-its-images-in-the-hubs-database-and-the-hub-draws-them-as-data-images.md)
   — a canvas's images are kept in `hub.db` and drawn as data images

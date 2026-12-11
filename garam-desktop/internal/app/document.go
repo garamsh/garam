@@ -87,7 +87,7 @@ func (s *DocumentService) DocumentHTML(ctx context.Context, id string) (string, 
 
 // PutCanvasImage keeps an image of the canvas document id, as the owner:
 // a png, jpeg, gif or webp of at most 2 MiB, named by the fileId of the
-// elements that show it (ADR-0233).
+// elements that show it (ADR-0238).
 func (s *DocumentService) PutCanvasImage(ctx context.Context, id string, image document.Image) error {
 	return s.documents.PutImage(ctx, participant.OwnerID, id, image)
 }

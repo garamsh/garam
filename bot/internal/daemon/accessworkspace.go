@@ -60,15 +60,21 @@ func (s *accessServer) targetOf(c caller) (target, error) {
 	if !ok {
 		return target{}, unsupported(fmt.Sprintf("the daemon runs no %q provider", class.Provider))
 	}
-	sum := sha256.Sum256([]byte(c.place.Place().ID + "/" + c.name + "/" + c.bot.UID + "/" + c.attachment))
+	return target{
+		name:  workspaceName(c.place.Place().ID, c.name, c.bot.UID, c.attachment, provider.Isolated != nil && !c.bot.Egress),
+		class: attachment.Template.Class, spec: class, provider: provider,
+	}, nil
+}
+
+// workspaceName is the name the daemon gives the workspace of a Bot's attachment, from the place, the
+// Bot's identity and the attachment (WS-1). isolated names the one of the provider with no network.
+func workspaceName(placeID, bot, uid, attachment string, isolated bool) workspace.Name {
+	sum := sha256.Sum256([]byte(placeID + "/" + bot + "/" + uid + "/" + attachment))
 	prefix := namePrefix
-	if provider.Isolated != nil && !c.bot.Egress {
+	if isolated {
 		prefix = isolatedNamePrefix
 	}
-	return target{
-		name: workspace.Name(prefix + hex.EncodeToString(sum[:])[:40]), class: attachment.Template.Class,
-		spec: class, provider: provider,
-	}, nil
+	return workspace.Name(prefix + hex.EncodeToString(sum[:])[:40])
 }
 
 // acquire creates, starts or recovers the workspace, and answers its state (WS-1).

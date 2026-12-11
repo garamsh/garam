@@ -280,3 +280,33 @@ type ToolAnswer struct {
 	StructuredContent json.RawMessage   `json:"structuredContent,omitempty"`
 	IsError           bool              `json:"isError,omitempty"`
 }
+
+// A Bot's memory (MEM-1 to MEM-8): the files its owner reads and changes through the daemon.
+const (
+	// MemoryIndex is the name of the Bot's index, MEMORY.md at the root of its home.
+	MemoryIndex = "MEMORY.md"
+	// MaxMemoryFile is the most bytes of one memory file the daemon reads or writes (MEM-3).
+	MaxMemoryFile = 1 << 20
+	// MaxMemoryLine is the most bytes of the line an edit writes (MEM-5).
+	MaxMemoryLine = 4096
+)
+
+// MemoryFile is one memory file's text. A MEMORY.md the Bot has not written answers empty (MEM-2).
+type MemoryFile struct {
+	// File is MemoryIndex, or the name of a file of memory/ (MEM-2).
+	File    string `json:"file"`
+	Content string `json:"content"`
+}
+
+// MemoryEdit changes one line of a memory file: it replaces the line with Text, or drops it where
+// Text is absent (MEM-5, MEM-6).
+type MemoryEdit struct {
+	// File is MemoryIndex, or the name of a file of memory/.
+	File string `json:"file"`
+	// Line counts from 1.
+	Line int `json:"line"`
+	// Was is the line's text as the client read it, which the line must still hold (MEM-5).
+	Was string `json:"was"`
+	// Text is the line's new text, one line and not empty; absent, the line is dropped.
+	Text string `json:"text,omitempty"`
+}

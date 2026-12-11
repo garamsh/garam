@@ -364,5 +364,6 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	// Read before the first request, so that a restart admits as the directory does.
 	admission.Refresh()
 	go admission.Run(ctx)
-	return daemon.Serve(ctx, listener, daemon.NewHandler(svc, admission.UIDs, cfg.loginUIDs, cfg.options.Logger))
+	return daemon.Serve(ctx, listener, daemon.NewHandler(svc, admission.UIDs, cfg.loginUIDs, cfg.options.Logger,
+		daemon.WithMemory(daemon.NewMemory(svc, workspaces))))
 }

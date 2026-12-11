@@ -85,9 +85,13 @@ type Server struct {
 	logins        map[string]*login
 	// messages holds each Bot's messages by identifier, nil where taken, which a restart keeps (MSG-6).
 	messages map[string]map[string]*v1alpha1.Message
-	tools    tools
-	key      *ecdsa.PrivateKey
-	kid      string
+	// homes holds the memory files of the Bots the fixture gave a home, by Bot and then file.
+	homes map[string]map[string]string
+	// fifos holds the memory files, by Bot and file, that are not regular files.
+	fifos map[string]bool
+	tools tools
+	key   *ecdsa.PrivateKey
+	kid   string
 }
 
 // changeKey is one resource of the watch feed.
@@ -130,6 +134,8 @@ func New(opts Options) *Server {
 		bindings:   map[string]v1alpha1.Binding{},
 		logins:     map[string]*login{},
 		messages:   map[string]map[string]*v1alpha1.Message{},
+		homes:      map[string]map[string]string{},
+		fifos:      map[string]bool{},
 		tools:      newTools(),
 	}
 	checked := s.now()
@@ -208,6 +214,10 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 	route(p+"/objects/Bot/{name}/messages/{id}", map[string]http.HandlerFunc{
 		http.MethodGet: s.getMessage, http.MethodPut: s.putMessage, http.MethodDelete: s.deleteMessage,
 	})
+	route(p+"/objects/Bot/{name}/memory", map[string]http.HandlerFunc{http.MethodGet: ownerMemory(owners, s.getMemory)})
+	route(p+"/objects/Bot/{name}/memory/edit", map[string]http.HandlerFunc{http.MethodPost: ownerMemory(owners, s.changeMemory(true))})
+	route(p+"/objects/Bot/{name}/memory/forget", map[string]http.HandlerFunc{http.MethodPost: ownerMemory(owners, s.changeMemory(false))})
+	route(p+"/objects/Bot/{name}/memory/{topic}", map[string]http.HandlerFunc{http.MethodGet: ownerMemory(owners, s.getMemory)})
 	route(p+"/objects/Bot/{name}/tools/{tool}", map[string]http.HandlerFunc{
 		http.MethodPut: ownerTools(owners, s.putToolList), http.MethodGet: ownerTools(owners, s.getToolList),
 		http.MethodDelete: ownerTools(owners, s.deleteToolList),

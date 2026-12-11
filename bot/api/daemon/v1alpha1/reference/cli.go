@@ -27,6 +27,8 @@ const usage = `usage: daemon-reference --dir DIR <subcommand> [arguments]
   file-binding FILE
   workspace put FILE
   workspace delete NAME
+  memory put BOT FILE CONTENT-FILE
+  memory special BOT FILE CONTENT-FILE
   restart
   task start BOT SUMMARY [--message ID]
   task end BOT OUTCOME [--link URL] [--ago DURATION]
@@ -81,6 +83,8 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		answer, err = sendFile(ctx, *dir, rest, http.MethodPost, "/file-binding")
 	case "workspace":
 		answer, err = workspace(ctx, *dir, rest)
+	case "memory":
+		answer, err = memoryFixture(ctx, *dir, rest)
 	case "task":
 		answer, err = task(ctx, *dir, rest)
 	case "message":
@@ -247,6 +251,14 @@ func (s *Server) control() http.Handler {
 		}
 		done(w, err)
 	})
+	mux.HandleFunc("PUT /memory", func(w http.ResponseWriter, r *http.Request) {
+		data, err := io.ReadAll(r.Body)
+		if err == nil {
+			q := r.URL.Query()
+			err = s.SetMemory(q.Get("bot"), q.Get("file"), string(data), q.Get("kind") == "fifo")
+		}
+		done(w, err)
+	})
 	mux.HandleFunc("DELETE /workspace/{name}", func(w http.ResponseWriter, r *http.Request) {
 		s.DeleteWorkspace(r.PathValue("name"))
 		done(w, nil)
@@ -381,6 +393,24 @@ func workspace(ctx context.Context, dir string, args []string) (any, error) {
 		return answer, err
 	}
 	return nil, usageError("workspace takes put FILE or delete NAME")
+}
+
+func memoryFixture(ctx context.Context, dir string, args []string) (any, error) {
+	if len(args) != 4 || (args[0] != "put" && args[0] != "special") {
+		return nil, usageError("memory takes put or special BOT FILE CONTENT-FILE")
+	}
+	query := url.Values{"bot": {args[1]}, "file": {args[2]}}
+	if args[0] == "special" {
+		// The file is one that is not a regular file, a FIFO (MEM-3).
+		query.Set("kind", "fifo")
+	}
+	data, err := os.ReadFile(args[3])
+	if err != nil {
+		return nil, err
+	}
+	var answer Done
+	err = call(ctx, dir, http.MethodPut, "/memory?"+query.Encode(), data, &answer)
+	return answer, err
 }
 
 func task(ctx context.Context, dir string, args []string) (any, error) {

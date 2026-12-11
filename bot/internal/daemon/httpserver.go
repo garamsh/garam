@@ -24,8 +24,11 @@ import (
 // v1alpha1.ConnContext (T-4). The login routes and the login data in state and changes are served to
 // the uids owners names alone (T-5). It is the one place a refusal of svc becomes a status and a code
 // (T-8). It logs each request's method, route and status, and never a body (DMN-6).
-func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.Logger) http.Handler {
+func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.Logger, options ...HandlerOption) http.Handler {
 	h := &handler{svc: svc, owners: owners, log: logger}
+	for _, option := range options {
+		option(h)
+	}
 	mux := http.NewServeMux()
 	route := func(pattern string, methods map[string]http.HandlerFunc) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
@@ -51,6 +54,10 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/objects/Bot/{name}/messages/{id}", map[string]http.HandlerFunc{
 		http.MethodGet: h.getMessage, http.MethodPut: h.putMessage, http.MethodDelete: h.deleteMessage,
 	})
+	route(p+"/objects/Bot/{name}/memory", map[string]http.HandlerFunc{http.MethodGet: h.memoryOwner(owners, h.getMemory)})
+	route(p+"/objects/Bot/{name}/memory/edit", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.editMemory)})
+	route(p+"/objects/Bot/{name}/memory/forget", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.forgetMemory)})
+	route(p+"/objects/Bot/{name}/memory/{topic}", map[string]http.HandlerFunc{http.MethodGet: h.memoryOwner(owners, h.getMemory)})
 	route(p+"/objects/Bot/{name}/tools/{tool}", map[string]http.HandlerFunc{
 		http.MethodPut: h.toolOwner(owners, h.putToolList), http.MethodGet: h.toolOwner(owners, h.getToolList),
 		http.MethodDelete: h.toolOwner(owners, h.deleteToolList),
@@ -106,6 +113,8 @@ type handler struct {
 	// owners are the uids the place names as its login's (T-5).
 	owners []int
 	log    *slog.Logger
+	// memory serves the Bots' memory, nil where the daemon links no workspace provider.
+	memory Memory
 }
 
 // traceKey is the context key a request's trace_id is kept under.
@@ -211,6 +220,11 @@ var refusals = []refusal{
 	{ErrMessageHeld, http.StatusConflict, v1alpha1.ErrMessageHeld},
 	{ErrMessageNotDone, http.StatusConflict, v1alpha1.ErrMessageNotDone},
 	{ErrToolNotDeclared, http.StatusConflict, v1alpha1.ErrToolNotDeclared},
+	{ErrNoHome, http.StatusNotFound, v1alpha1.ErrNoHome},
+	{ErrWorkspaceStopped, http.StatusConflict, v1alpha1.ErrWorkspaceStopped},
+	{ErrMemoryTooLarge, http.StatusRequestEntityTooLarge, v1alpha1.ErrMemoryTooLarge},
+	{ErrMemoryForbidden, http.StatusForbidden, v1alpha1.ErrMemoryForbidden},
+	{ErrMemoryChanged, http.StatusConflict, v1alpha1.ErrMemoryChanged},
 }
 
 // fail answers err with its status and code. A body past MaxBody is 413 (T-7), a failure of no
@@ -597,4 +611,93 @@ func newUUID() string {
 	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
 	h := hex.EncodeToString(b)
 	return h[:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
+}
+
+// HandlerOption adds to what NewHandler serves.
+type HandlerOption func(*handler)
+
+// WithMemory serves the Bots' memory through m (MEM-1). Without it no Bot has a home to read.
+func WithMemory(m Memory) HandlerOption { return func(h *handler) { h.memory = m } }
+
+// memoryOwner serves a memory route to the uids that name the place owner alone (MEM-4).
+func (h *handler) memoryOwner(owners []int, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !v1alpha1.Admitted(r.Context(), owners) {
+			h.fail(w, r, ErrMemoryForbidden)
+			return
+		}
+		next(w, r)
+	}
+}
+
+// getMemory answers MEMORY.md, or one file of memory/ (MEM-2).
+func (h *handler) getMemory(w http.ResponseWriter, r *http.Request) {
+	file := v1alpha1.MemoryIndex
+	if topic := r.PathValue("topic"); topic != "" {
+		file = topic
+	}
+	bot := r.PathValue("name")
+	if _, err := pathOf(file); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if h.memory == nil {
+		h.fail(w, r, h.noMemory(bot))
+		return
+	}
+	f, err := h.memory.File(r.Context(), bot, file)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	answer(w, http.StatusOK, f)
+}
+
+// editMemory replaces one line (MEM-5).
+func (h *handler) editMemory(w http.ResponseWriter, r *http.Request) {
+	h.changeMemory(w, r, true)
+}
+
+// forgetMemory drops one line (MEM-6).
+func (h *handler) forgetMemory(w http.ResponseWriter, r *http.Request) {
+	h.changeMemory(w, r, false)
+}
+
+func (h *handler) changeMemory(w http.ResponseWriter, r *http.Request, replace bool) {
+	var edit v1alpha1.MemoryEdit
+	if err := decode(r, &edit); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if replace && edit.Text == "" {
+		h.fail(w, r, fmt.Errorf("%w: an edit carries the line's new text", ErrInvalidRequest))
+		return
+	}
+	if !replace && edit.Text != "" {
+		h.fail(w, r, fmt.Errorf("%w: forgetting a line carries no text", ErrInvalidRequest))
+		return
+	}
+	bot := r.PathValue("name")
+	if _, err := checkEdit(edit); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if h.memory == nil {
+		h.fail(w, r, h.noMemory(bot))
+		return
+	}
+	if err := h.memory.Change(r.Context(), bot, edit); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// noMemory is the refusal of a daemon that links no workspace provider: a Bot of the place has no
+// home, and a name it does not hold is not found.
+func (h *handler) noMemory(bot string) error {
+	if _, err := h.svc.Object(v1alpha1.KindBot, bot); err != nil {
+		return err
+	}
+	return fmt.Errorf("%w: the daemon links no workspace provider", ErrNoHome)
 }

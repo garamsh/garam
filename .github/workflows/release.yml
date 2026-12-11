@@ -261,9 +261,11 @@ jobs:
         run: make -C deploy/charts chart-publish
 
   # ADR-0231: the release's packages are published on garam.sh's
-  # release storage, not as GitHub release assets. The bucket and the
-  # role that writes it are repository variables, so no address or ARN
-  # is written here; the job fails at its first step while either is
+  # release storage, not as GitHub release assets. The storage is
+  # reached by a plain HTTPS PUT and GET against an address and a bearer
+  # token that are the repository variable RELEASES_UPLOAD_URL and the
+  # secret RELEASES_UPLOAD_TOKEN, so no vendor, address or credential is
+  # written here; the job fails at its first step while either is
   # unset, and re-running it once they are set publishes the packages.
   # The packages go up before `index.json` does, so the index never
   # names a file the storage lacks. `mvmd` builds and uploads its own
@@ -273,16 +275,15 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      id-token: write
     env:
-      RELEASES_BUCKET: ${{ vars.RELEASES_BUCKET }}
-      RELEASES_ROLE_ARN: ${{ vars.RELEASES_ROLE_ARN }}
+      RELEASES_UPLOAD_URL: ${{ vars.RELEASES_UPLOAD_URL }}
+      RELEASES_UPLOAD_TOKEN: ${{ secrets.RELEASES_UPLOAD_TOKEN }}
       VERSION: ${{ needs.images.outputs.version }}
       PRERELEASE: ${{ needs.images.outputs.prerelease }}
     steps:
       - run: |
-          test -n "$RELEASES_BUCKET" && test -n "$RELEASES_ROLE_ARN" \
-            || { echo 'packages: the RELEASES_BUCKET and RELEASES_ROLE_ARN repository variables are unset: nothing published (ADR-0231)' >&2; exit 1; }
+          test -n "$RELEASES_UPLOAD_URL" && test -n "$RELEASES_UPLOAD_TOKEN" \
+            || { echo 'packages: the RELEASES_UPLOAD_URL variable and the RELEASES_UPLOAD_TOKEN secret are unset: nothing published (ADR-0231)' >&2; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: tooling/record-runner-image.sh
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -299,25 +300,27 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: make package VERSION="$VERSION"
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
-        with:
-          role-to-assume: ${{ vars.RELEASES_ROLE_ARN }}
-          aws-region: ap-northeast-2
+      # The token reaches curl through its config on stdin, so it is on
+      # no command line and in no log. Only a 404 on reading index.json
+      # starts an empty list; any other answer stops the job, so a
+      # refused or failed read never overwrites the release list.
       - run: |
-          aws s3 cp packaging/out/dist/ "s3://$RELEASES_BUCKET/$VERSION/" --recursive
-          # Only a clear "not found" starts an empty list; any other
-          # read error stops the job, so a denied or failed read never
-          # overwrites the release list.
-          if err=$(aws s3 cp "s3://$RELEASES_BUCKET/index.json" current-index.json 2>&1); then
-            :
-          elif printf '%s' "$err" | grep -Eq '\(404\)|NoSuchKey|does not exist'; then
-            : >current-index.json
-          else
-            printf '%s\n' "$err" >&2
-            exit 1
-          fi
+          base=${RELEASES_UPLOAD_URL%/}
+          request() {
+            printf 'header = "Authorization: Bearer %s"\n' "$RELEASES_UPLOAD_TOKEN" \
+              | curl --silent --show-error --config - "$@"
+          }
+          for file in packaging/out/dist/*; do
+            request --fail --upload-file "$file" "$base/$VERSION/${file##*/}"
+          done
+          status=$(request --output current-index.json --write-out '%{http_code}' "$base/index.json")
+          case $status in
+            200) ;;
+            404) : >current-index.json ;;
+            *) echo "packages: reading index.json answered $status: nothing published" >&2; exit 1 ;;
+          esac
           node tooling/release-index.mjs "$VERSION" "$PRERELEASE" packaging/out/dist current-index.json >index.json
-          aws s3 cp index.json "s3://$RELEASES_BUCKET/index.json" --content-type application/json --cache-control 'max-age=60'
+          request --fail --upload-file index.json --header 'Content-Type: application/json' "$base/index.json"
 
   release:
     needs: images

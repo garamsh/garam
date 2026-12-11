@@ -29,19 +29,21 @@ after 0230 in the open pull requests.
    files, `index.json` lists releases newest first, and
    `signing-key.asc` is the public key. The site reads it by address
    (`site.releasesUrl`, `GARAM_RELEASES_URL`) and holds no credential
-   for it.
-2. **A release tag's `packages` job writes it.** It builds with
-   `make package`, uploads the files, then builds the new `index.json`
-   with `tooling/release-index.mjs` from the one in storage and uploads
-   it last, so the index never names a file the storage lacks. A
+   for it. The storage is aurora's (#2554), and nothing in the code names
+   a vendor: another store replaces it by changing configuration alone.
+2. **A release tag's `packages` job writes it, over plain HTTPS.** It
+   builds with `make package`, PUTs each file, then builds the new
+   `index.json` with `tooling/release-index.mjs` from the one in
+   storage and PUTs it last, so the index never names a file the
+   storage lacks. The destination is the repository variable
+   `RELEASES_UPLOAD_URL` and the credential a bearer token in the secret
+   `RELEASES_UPLOAD_TOKEN`; while either is unset the job fails at its
+   first step, and no address or credential is in the workflow. A
    version already listed is merged per product, since garam and mvmd
    upload under one version, so a re-run repairs a partial release. Only
-   a clear not-found on reading `index.json` starts an empty list; any
-   other read error fails the job rather than overwrite the list. The bucket and the writing role are the repository
-   variables `RELEASES_BUCKET` and `RELEASES_ROLE_ARN`; while either is
-   unset the job fails at its first step, and no address or ARN is in
-   the workflow. `mvmd` uploads its own packages under the same
-   prefix from its repository and adds them to the same index.
+   a 404 on reading `index.json` starts an empty list; any other answer
+   fails the job rather than overwrite the list. `mvmd` uploads its own
+   packages under the same prefix from its repository.
 3. **The index is the release list API.** Each entry holds version,
    pre-release flag, date and files (name, product, kind, size,
    sha256, signature name). The site serves it at `/releases` with each
@@ -57,8 +59,8 @@ after 0230 in the open pull requests.
 
 ## Consequences
 
-- A release needs a bucket, a role and a fingerprint that this change
-  does not create; until they exist the `packages` job fails and the
+- A release needs a storage address, a token and a fingerprint that this
+  change does not create; until they exist the `packages` job fails and the
   page says no release is published.
 - Signing is a separate step (#863); the index records a `.sig` beside a
   package when one exists and none otherwise.

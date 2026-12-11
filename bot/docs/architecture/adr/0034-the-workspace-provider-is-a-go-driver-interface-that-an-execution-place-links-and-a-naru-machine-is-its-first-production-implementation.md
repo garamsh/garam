@@ -1,6 +1,6 @@
 # ADR 0034: The workspace provider is a Go driver interface that an execution place links, and a naru Machine is its first production implementation
 
-> Status: accepted
+> Status: accepted; a host sandbox provider added at a PC by [garam ADR-0220](../../../../docs/architecture/adr/0220-a-bots-work-runs-on-the-host-in-an-os-sandbox-by-default-and-a-container-or-a-microvm-is-a-choice.md)
 > Date: 2026-11-24
 
 ## Context

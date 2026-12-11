@@ -1,6 +1,6 @@
 # ADR 0055: A PC workspace's network is the place's opt-in: the public IPv4 internet, filtered in the workspace's own network namespace
 
-> Status: accepted
+> Status: accepted; the host sandbox's network, an allow-list proxy, decided by [garam ADR-0220](../../../../docs/architecture/adr/0220-a-bots-work-runs-on-the-host-in-an-os-sandbox-by-default-and-a-container-or-a-microvm-is-a-choice.md)
 > Date: 2026-12-05
 
 ## Context

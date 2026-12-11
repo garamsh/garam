@@ -1,6 +1,6 @@
 # ADR 0056: A PC workspace gets the user's Claude login from a folder of its own
 
-> Status: accepted; the sign-in and the mount amended by ADR 0058, the write path and the login at mvmd by ADR 0059
+> Status: accepted; the sign-in and the mount amended by ADR 0058, the write path and the login at mvmd by ADR 0059, the read-only login in a host sandbox by [garam ADR-0220](../../../../docs/architecture/adr/0220-a-bots-work-runs-on-the-host-in-an-os-sandbox-by-default-and-a-container-or-a-microvm-is-a-choice.md)
 > Date: 2026-12-06
 
 ## Context

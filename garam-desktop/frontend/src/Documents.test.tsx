@@ -35,8 +35,10 @@ const summary = (over: Partial<DocumentSummary>): DocumentSummary => ({
   title: "Plan",
   description: "What we do next",
   format: DocumentFormat.FormatMarkdown,
+  folder: "",
   author: "ada",
   editor: "ada",
+  version: 3,
   createdAt: "2026-12-11T10:00:00Z",
   changedAt: "2026-12-11T10:00:00Z",
   ...over,
@@ -202,6 +204,8 @@ test("the owner writes a new document", async () => {
       description: "for Ada",
       format: DocumentFormat.FormatHTML,
       content: "<p>hello</p>",
+      folder: "",
+      version: 0,
     }),
   );
 });
@@ -237,6 +241,8 @@ test("the owner edits a document, and reads why a change is refused", async () =
     description: "What we do next",
     format: DocumentFormat.FormatMarkdown,
     content: "# Plan",
+    folder: "",
+    version: 3,
   });
 });
 

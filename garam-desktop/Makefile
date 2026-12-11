@@ -57,17 +57,22 @@ WAILS3 = go run $(1) github.com/wailsapp/wails/v3/cmd/wails3@$$(go list -m -f '{
 # purego, which needs no GTK or WebKitGTK to generate.
 BINDINGS := frontend/bindings
 
+# The Yjs bundle engine/ builds, which the core's documents embed
+# (ADR-0228), read from its config.
+ENGINE := $(shell sed -n 's|.*outfile: "\.\./\(.*\)".*|\1|p' engine/build.mjs)
+
 gen:
 	CGO_ENABLED=0 $(call WAILS3,-tags purego) generate bindings -ts -i -noevents -f '-tags purego' -d $(BINDINGS) ./cmd/garam-desktop
+	@$(MAKE) --no-print-directory -C engine build
 
-# check-gen fails, naming what differs, when the committed bindings are
-# not what the generator writes from the bound services.
+# check-gen fails, naming what differs, when the committed bindings or
+# Yjs bundle are not what the generators write.
 check-gen:
 	@test -d '$(BINDINGS)' || { echo 'check-gen: $(BINDINGS) is missing — run make -C garam-desktop gen'; exit 1; }
 	@$(MAKE) --no-print-directory gen
-	@out="$$(git status --porcelain -- $(BINDINGS))"; \
-		test -z "$$out" || { echo "check-gen: the committed bindings are not what the bound services generate — run make -C garam-desktop gen and commit:"; echo "$$out"; git diff -- $(BINDINGS) | head -40; exit 1; }
-	@echo "check-gen: the $$(git ls-files -- $(BINDINGS) | wc -l) files under $(BINDINGS) are what the bound services generate"
+	@out="$$(git status --porcelain -- $(BINDINGS) $(ENGINE))"; \
+		test -z "$$out" || { echo "check-gen: the committed bindings or Yjs bundle are not what the generators write — run make -C garam-desktop gen and commit:"; echo "$$out"; git diff --stat -- $(BINDINGS) $(ENGINE); exit 1; }
+	@echo "check-gen: the $$(git ls-files -- $(BINDINGS) | wc -l) files under $(BINDINGS) and $(ENGINE) are what the generators write"
 
 VERSION ?= 0.0.0-dev
 OUT := packaging/out

@@ -305,8 +305,10 @@ test("stars a bot and a document from their headers, and opens them again", asyn
     title: "Plan",
     description: "",
     format: DocumentFormat.FormatText,
+    folder: "",
     author: "owner",
     editor: "owner",
+    version: 1,
     createdAt: "2026-12-11T10:00:00Z",
     changedAt: "2026-12-11T10:00:00Z",
   };

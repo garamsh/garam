@@ -15,6 +15,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/oauth"
 	connectorsqlite "github.com/garamsh/garam/garam-desktop/internal/connectors/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	documentgoja "github.com/garamsh/garam/garam-desktop/internal/document/goja"
 	documentsqlite "github.com/garamsh/garam/garam-desktop/internal/document/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
@@ -80,7 +81,11 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	kept := messagesqlite.New(db)
 	permissions := permission.NewService(permissionsqlite.New(db), participants, kept, parts.Now)
 	messages := message.NewService(kept, participants, permissions, messagedaemon.New(parts.Daemon), parts.Now)
-	documents := document.NewService(documentsqlite.New(db), participants, parts.Now)
+	engine, err := documentgoja.New()
+	if err != nil {
+		return Hub{}, err
+	}
+	documents := document.NewService(documentsqlite.New(db), participants, engine, parts.Now)
 	products := product.NewService(productsqlite.New(db), participants, Waker{Messages: messages}, parts.Now)
 	connected := connectors.NewService(connectorsqlite.New(db), parts.Keyring, permissions, messages,
 		connectormcp.New(), oauth.New(), connectors.GitHub)

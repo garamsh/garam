@@ -42,9 +42,9 @@ func (o *naruOptions) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.callerSecret, "naru-caller-secret", "",
 		"The Secret in the release namespace that holds the naru caller's key and certificate. The chart creates it empty.")
 	fs.StringVar(&o.proxyAddress, "naru-proxy-address", "",
-		"naru-proxy's host:port, which a workspace's port is dialled through.")
+		"mvm-proxy's host:port, which a workspace's port is dialled through.")
 	fs.StringVar(&o.proxyRootFile, "naru-proxy-root-file", "",
-		"PEM file holding the root naru-proxy's certificate chains to. Empty, the system's roots.")
+		"PEM file holding the root mvm-proxy's certificate chains to. Empty, the system's roots.")
 	fs.Uint64Var(&o.rootDiskBytes, "naru-root-disk-bytes", 0, "The root disk of every workspace's Machine, in bytes.")
 	fs.StringVar(&o.deployment, "connector-deployment", "",
 		"The connector's Deployment in the release namespace, which a Warning Event the provider raises names.")

@@ -12,7 +12,7 @@ import (
 const image = "registry.example.test/conformance@sha256:0000000000000000000000000000000000000000000000000000000000000000"
 
 // TestConformance_Machineapifake runs interface 3's suite against the provider on naru's
-// machineapifake, registered with a one-time token, its Dial through a stand-in for naru-proxy.
+// machineapifake, registered with a one-time token, its Dial through a stand-in for mvm-proxy.
 func TestConformance_Machineapifake(t *testing.T) {
 	f := newFleet(t)
 	p := run(t, f.config(&memoryStore{}, nil))

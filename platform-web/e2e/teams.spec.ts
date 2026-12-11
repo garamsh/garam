@@ -118,7 +118,7 @@ test.describe("teams", () => {
     await page.goto(teamUrl(signedIn.orgSlug));
     await expect(page.getByText("No members", { exact: true })).toBeVisible();
     await addMember(page, person);
-    await expect(memberRow(page, signedIn.nickname)).toContainText("Person");
+    await expect(memberRow(page, signedIn.nickname)).toContainText("Member");
     await addMember(page, agent);
     await expect(memberRow(page, signedIn.agentIdentifier)).toContainText(
       "Agent",
@@ -132,7 +132,7 @@ test.describe("teams", () => {
     ).toBeVisible();
 
     await page.reload();
-    await expect(memberRow(page, signedIn.nickname)).toContainText("Person");
+    await expect(memberRow(page, signedIn.nickname)).toContainText("Member");
 
     // Removing the agent from this team leaves its other membership.
     // The sentence names the agent without its identifier, so its row
@@ -159,7 +159,7 @@ test.describe("teams", () => {
     ).toBeVisible();
     await confirm.click();
     await expect(memberRow(page, signedIn.agentIdentifier)).toHaveCount(0);
-    await expect(memberRow(page, signedIn.nickname)).toContainText("Person");
+    await expect(memberRow(page, signedIn.nickname)).toContainText("Member");
 
     await page.goto(operations);
     await expect(memberRow(page, signedIn.agentIdentifier)).toContainText(
@@ -224,7 +224,7 @@ test.describe("teams", () => {
     await page.goto(teamUrl(signedIn.orgSlug));
     const row = memberRow(page, "departed");
     await expect(row).toContainText("Not found in this organization");
-    await expect(row).toContainText("Person");
+    await expect(row).toContainText("Member");
 
     // A pattern on purpose: the button's name goes on to name the
     // member and the team, and the row already fixes which member.

@@ -61,7 +61,7 @@ describe("team page", () => {
     ).toBeInTheDocument();
     // Presence: a row's accessible name is all of its cells.
     const person = screen.getByRole("row", { name: /Alice/ });
-    expect(within(person).getByText("Person")).toBeInTheDocument();
+    expect(within(person).getByText("Member")).toBeInTheDocument();
     // Presence, for the same reason.
     const agent = screen.getByRole("row", {
       name: new RegExp(slugFromGrn(reportedAgent.grn)),
@@ -211,7 +211,7 @@ describe("team page", () => {
     // A person nobody resolves is not given a name-shaped placeholder.
     // Rows are found by presence, as above.
     const gone = screen.getByRole("row", { name: /gone/ });
-    expect(within(gone).getByText("Unknown person")).toBeInTheDocument();
+    expect(within(gone).getByText("Unknown member")).toBeInTheDocument();
     // A GRN no known type claims is not shown as a person or an agent.
     const unknown = screen.getByRole("row", { name: /frontend/ });
     expect(within(unknown).getByText("Unknown")).toBeInTheDocument();
@@ -229,7 +229,7 @@ describe("team page", () => {
   // was not read for is not missing either.
   it.each([
     ["agents", "Agent", "agents"],
-    ["members", "Person", "people"],
+    ["members", "Member", "members"],
   ])(
     "keeps the team readable when the %s list is refused",
     async (segment, type, listed) => {
@@ -252,7 +252,9 @@ describe("team page", () => {
       ).toBeInTheDocument();
       const refused = screen
         .getAllByRole("row")
-        .find((row) => within(row).queryByText(type) !== null);
+        .find(
+          (row) => within(row).queryByRole("cell", { name: type }) !== null,
+        );
       expect(refused).toBeDefined();
       if (refused === undefined) return;
       expect(within(refused).getByText("Not checked")).toBeInTheDocument();

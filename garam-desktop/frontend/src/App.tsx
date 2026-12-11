@@ -28,6 +28,7 @@ import { type Star, StarsContext, useStoredStars } from "./stars";
 
 import { useStored } from "./stored";
 import { Toast, type Undoable } from "./Toast";
+import { UpdateNotice } from "./UpdateNotice";
 import { waitsForModel } from "./state";
 import { type PcConnection, useConnection } from "./useConnection";
 
@@ -392,6 +393,7 @@ export function App({ core }: { core: Core }) {
             />
           }
         >
+          <UpdateNotice core={core} />
           {accountFailure && (
             <p role="alert" className="text-xs text-danger">
               {accountFailure}

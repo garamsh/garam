@@ -19,6 +19,10 @@ type Automation struct {
 	On       bool     `json:"on"`
 	// LastFiredAt is when it last fired, nil for one that never did.
 	LastFiredAt *time.Time `json:"lastFiredAt"`
+	// NextAt is when it fires next, nil for one turned off: its first
+	// due time after Since, or the time it was read at where that has
+	// come. The hub answers it and keeps none.
+	NextAt *time.Time `json:"nextAt"`
 	// Since is the instant after which a due time is still to be fired:
 	// the last due time fired, or when the schedule was set or turned on.
 	Since time.Time `json:"-"`
@@ -38,6 +42,9 @@ var (
 		"a schedule is every N minutes or hours, daily at a time, or weekly on days at a time")
 	// ErrText is an automation with nothing to say.
 	ErrText = errorx.New(errorx.KindInvalidArgument, "an automation needs a text")
+	// ErrLong is a text longer than a message to a bot takes, which
+	// would fail at every firing.
+	ErrLong = errorx.New(errorx.KindInvalidArgument, "the text is longer than a message to a bot takes")
 	// ErrBot is an automation for no bot.
 	ErrBot = errorx.New(errorx.KindInvalidArgument, "an automation is for a bot")
 	// ErrUnknown is an automation the hub does not hold.

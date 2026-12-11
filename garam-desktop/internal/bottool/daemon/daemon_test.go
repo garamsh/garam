@@ -3,6 +3,7 @@ package daemon_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -21,6 +22,8 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool/daemon"
+	"github.com/garamsh/garam/garam-desktop/internal/document"
+	documentsqlite "github.com/garamsh/garam/garam-desktop/internal/document/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
@@ -42,6 +45,7 @@ type hub struct {
 	messages     message.Service
 	participants participant.Service
 	permissions  permission.Service
+	documents    document.Service
 	failures     chan error
 }
 
@@ -77,6 +81,7 @@ func placeHub(t *testing.T, bots ...string) *hub {
 	kept := messagesqlite.New(db)
 	h.permissions = permission.NewService(permissionsqlite.New(db), h.participants, kept, time.Now)
 	h.messages = message.NewService(kept, h.participants, h.permissions, messagedaemon.New(local), time.Now)
+	h.documents = document.NewService(documentsqlite.New(db), h.participants, time.Now)
 	for _, name := range bots {
 		_, err := h.participants.CreateBot(t.Context(),
 			participant.NewBot{Name: name, Role: "Writer", Harness: "claude-code"})
@@ -91,7 +96,7 @@ func placeHub(t *testing.T, bots ...string) *hub {
 func (h *hub) run(t *testing.T, republish time.Duration) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	tools := daemon.New(bottool.NewService(h.messages, h.participants), h.participants, place.New(nil), place.ClockSleep)
+	tools := daemon.New(bottool.NewService(h.messages, h.participants, h.documents), h.participants, place.New(nil), place.ClockSleep)
 	if republish > 0 {
 		daemon.SetRepublish(tools, republish)
 	}
@@ -334,6 +339,90 @@ func TestServer_ListsWhomTheBotCanAddress(t *testing.T) {
 	assert.ElementsMatch(t, []string{participant.OwnerID, "noor"}, ids)
 }
 
+func TestServer_BotsWriteAndReadEachOthersDocuments(t *testing.T) {
+	h := newHub(t, "mira", "noor")
+	owners, err := h.documents.Create(t.Context(), participant.OwnerID, document.Draft{
+		Title: "Brief", Format: document.FormatText, Content: "for the bots",
+	})
+	require.NoError(t, err)
+	h.ask(t, "mira", "write down what you found")
+	h.ask(t, "noor", "read what mira found")
+
+	answer := h.call(t, "mira", bottool.CreateDocument, map[string]string{
+		"title": "Findings", "description": "what mira found", "format": "md", "content": "# Found\n\n<b>it</b>",
+	})
+	require.False(t, answer.IsError, text(t, answer))
+	var created struct{ ID, Author string }
+	require.NoError(t, json.Unmarshal(answer.StructuredContent, &created))
+	assert.Equal(t, "mira", created.Author, "the author is the calling bot")
+
+	answer = h.call(t, "noor", bottool.ListDocuments, nil)
+	require.False(t, answer.IsError, text(t, answer))
+	var list struct {
+		Documents []struct{ ID, Title, Author string }
+	}
+	require.NoError(t, json.Unmarshal(answer.StructuredContent, &list))
+	require.Len(t, list.Documents, 2)
+	assert.Equal(t, created.ID, list.Documents[0].ID)
+	assert.Equal(t, owners.ID, list.Documents[1].ID)
+	assert.NotContains(t, text(t, answer), "for the bots", "a list carries no content")
+
+	answer = h.call(t, "noor", bottool.ReadDocument, map[string]string{"id": created.ID})
+	require.False(t, answer.IsError, text(t, answer))
+	assert.Contains(t, text(t, answer), "# Found\\n\\n<b>it</b>", "markup as it was written")
+
+	answer = h.call(t, "noor", bottool.ChangeDocument, map[string]string{"id": owners.ID, "content": "read, noor"})
+	require.False(t, answer.IsError, text(t, answer))
+	changed, err := h.documents.Get(t.Context(), owners.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "read, noor", changed.Content)
+	assert.Equal(t, "Brief", changed.Title, "what a change leaves out stays")
+	assert.Equal(t, participant.OwnerID, changed.Author)
+	assert.Equal(t, "noor", changed.Editor)
+
+	for name, c := range map[string]struct {
+		arguments map[string]string
+		says      string
+	}{
+		"another format": {map[string]string{"title": "x", "format": "pdf", "content": ""}, "md, html or txt"},
+		"no title":       {map[string]string{"title": " ", "format": "txt", "content": ""}, "needs a title"},
+		"too large": {
+			map[string]string{"title": "x", "format": "txt", "content": strings.Repeat("x", document.MaxContentBytes+1)},
+			fmt.Sprintf("at most %d bytes", document.MaxContentBytes),
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			answer := h.call(t, "mira", bottool.CreateDocument, c.arguments)
+			assert.True(t, answer.IsError)
+			assert.Contains(t, text(t, answer), c.says)
+		})
+	}
+
+	// The largest documents of the characters JSON escapes most, which
+	// the answer carries twice, once escaped twice.
+	for name, c := range map[string]struct {
+		format document.Format
+		char   string
+	}{
+		"of quotes": {document.FormatText, `"`},
+		"of markup": {document.FormatHTML, "<"},
+	} {
+		t.Run("the largest document "+name+" is read whole", func(t *testing.T) {
+			largest, err := h.documents.Create(t.Context(), participant.OwnerID, document.Draft{
+				Title: "Largest", Format: c.format, Content: strings.Repeat(c.char, document.MaxContentBytes),
+			})
+			require.NoError(t, err)
+
+			answer := h.call(t, "mira", bottool.ReadDocument, map[string]string{"id": largest.ID})
+
+			require.False(t, answer.IsError, text(t, answer))
+			var read struct{ Content string }
+			require.NoError(t, json.Unmarshal([]byte(text(t, answer)), &read))
+			assert.Equal(t, largest.Content, read.Content)
+		})
+	}
+}
+
 func TestServer_DeclaresTheHubOnABotWrittenWithoutItAndServesIt(t *testing.T) {
 	h := placeHub(t, "mira")
 	h.withoutHub(t, "mira")
@@ -398,7 +487,7 @@ func TestServer_WaitsQuietlyForADaemonWithoutTools(t *testing.T) {
 	client := &unserved{}
 	waited := make(chan time.Duration, 1)
 	ctx, cancel := context.WithCancel(t.Context())
-	server := daemon.New(bottool.NewService(h.messages, h.participants), h.participants, client,
+	server := daemon.New(bottool.NewService(h.messages, h.participants, h.documents), h.participants, client,
 		func(_ context.Context, d time.Duration) error {
 			waited <- d
 			cancel()

@@ -27,6 +27,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
 	connectormcp "github.com/garamsh/garam/garam-desktop/internal/connectors/mcp"
 	connectorsqlite "github.com/garamsh/garam/garam-desktop/internal/connectors/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/document"
+	documentsqlite "github.com/garamsh/garam/garam-desktop/internal/document/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
@@ -55,6 +57,7 @@ func main() {
 		log.Fatal(err)
 	}
 	automations := automation.NewService(automationsqlite.New(hub), participants, messages, time.Now)
+	documents := document.NewService(documentsqlite.New(hub), participants, time.Now)
 	var window *application.WebviewWindow
 	var wails *application.App
 	botNotes := &botNotifications{list: local.Bots, messages: messages, open: func(bot string) {
@@ -80,9 +83,10 @@ func main() {
 				connectors.NewService(connectorsqlite.New(hub), keyring.Keyring{}, permissions, messages,
 					connectormcp.New()))),
 			application.NewService(&delivery{messages: messages, tools: bottooldaemon.New(
-				bottool.NewService(messages, participants), participants, local, place.ClockSleep)}),
+				bottool.NewService(messages, participants, documents), participants, local, place.ClockSleep)}),
 			application.NewService(&repair{participants: participants}),
 			application.NewService(app.NewAutomationService(automations)),
+			application.NewService(app.NewDocumentService(documents)),
 			application.NewService(&scheduler{automations: automations}),
 			application.NewService(app.NewDaemonService(app.ExecRunner{})),
 			application.NewService(botNotes),

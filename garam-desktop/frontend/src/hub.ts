@@ -70,6 +70,62 @@ export interface Settings {
   wakes: number;
 }
 
+// When an automation is due: every interval minutes or hours, daily at
+// at, or weekly on days at at. at is "HH:MM" in the computer's local
+// time, and a day is 0 for Sunday to 6 for Saturday.
+export interface Schedule {
+  every: "minutes" | "hours" | "daily" | "weekly";
+  interval: number;
+  at: string;
+  days: number[] | null;
+}
+
+// What the owner says of an automation: the text the hub chats to the
+// bot on the schedule, as the owner, while on.
+export interface AutomationDraft {
+  bot: string;
+  schedule: Schedule;
+  text: string;
+  on: boolean;
+}
+
+// An automation as the hub keeps it, with when it last fired and when
+// it fires next, null for never and for one turned off.
+export interface Automation extends AutomationDraft {
+  id: string;
+  lastFiredAt: string | null;
+  nextAt: string | null;
+}
+
+// The formats a document's content is written in.
+export type DocumentFormat = "md" | "html" | "txt";
+
+// A document as a list shows it, without its content. The author
+// created it and the editor last changed it, each a participant.
+export interface DocumentSummary {
+  id: string;
+  title: string;
+  description: string;
+  format: DocumentFormat;
+  author: string;
+  editor: string;
+  createdAt: string;
+  changedAt: string;
+}
+
+// A document with its content.
+export interface HubDocument extends DocumentSummary {
+  content: string;
+}
+
+// What the owner writes of a document.
+export interface DocumentDraft {
+  title: string;
+  description: string;
+  content: string;
+  format: DocumentFormat;
+}
+
 // A remote MCP server the owner added. The page never holds its token.
 export interface Connector {
   id: string;
@@ -117,6 +173,10 @@ const MESSAGES =
   "github.com/garamsh/garam/garam-desktop/internal/app.MessageService";
 const SETTINGS =
   "github.com/garamsh/garam/garam-desktop/internal/app.SettingsService";
+const AUTOMATIONS =
+  "github.com/garamsh/garam/garam-desktop/internal/app.AutomationService";
+const DOCUMENTS =
+  "github.com/garamsh/garam/garam-desktop/internal/app.DocumentService";
 const CONNECTORS =
   "github.com/garamsh/garam/garam-desktop/internal/app.ConnectorService";
 
@@ -171,6 +231,40 @@ export const hubCore = {
   settings: async () => (await Call.ByName(`${SETTINGS}.Settings`)) as Settings,
   setSettings: async (settings: Settings) => {
     await Call.ByName(`${SETTINGS}.SetSettings`, settings);
+  },
+  // Every automation, in the order they were created.
+  automations: async () =>
+    ((await Call.ByName(`${AUTOMATIONS}.Automations`)) ?? []) as Automation[],
+  createAutomation: async (draft: AutomationDraft) =>
+    (await Call.ByName(`${AUTOMATIONS}.CreateAutomation`, draft)) as Automation,
+  changeAutomation: async (id: string, draft: AutomationDraft) =>
+    (await Call.ByName(
+      `${AUTOMATIONS}.ChangeAutomation`,
+      id,
+      draft,
+    )) as Automation,
+  removeAutomation: async (id: string) => {
+    await Call.ByName(`${AUTOMATIONS}.RemoveAutomation`, id);
+  },
+  // The documents without their content, the one changed last first.
+  documents: async () =>
+    ((await Call.ByName(`${DOCUMENTS}.Documents`)) ?? []) as DocumentSummary[],
+  document: async (id: string) =>
+    (await Call.ByName(`${DOCUMENTS}.Document`, id)) as HubDocument,
+  // A document's content as the HTML the core kept for the sandboxed
+  // frame.
+  documentHtml: async (id: string) =>
+    (await Call.ByName(`${DOCUMENTS}.DocumentHTML`, id)) as string,
+  createDocument: async (draft: DocumentDraft) =>
+    (await Call.ByName(`${DOCUMENTS}.CreateDocument`, draft)) as HubDocument,
+  changeDocument: async (id: string, draft: DocumentDraft) =>
+    (await Call.ByName(
+      `${DOCUMENTS}.ChangeDocument`,
+      id,
+      draft,
+    )) as HubDocument,
+  removeDocument: async (id: string) => {
+    await Call.ByName(`${DOCUMENTS}.RemoveDocument`, id);
   },
   connectors: async () =>
     ((await Call.ByName(`${CONNECTORS}.Connectors`)) ?? []) as Connector[],

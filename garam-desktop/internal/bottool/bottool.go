@@ -1,6 +1,7 @@
 // Package bottool owns the tools the hub serves a bot: sending chat and
-// mail, reading its inbox and listing whom it can address (ADR-0219
-// decisions 8 to 10). It dispatches each call to the domains as the bot
+// mail, reading its inbox, listing whom it can address, and listing,
+// reading, creating and changing documents (ADR-0219 decisions 8 to 10
+// and 18). It dispatches each call to the domains as the bot
 // that made it, from the task it has in hand, and knows no transport:
 // bottool/daemon carries the calls over interface 12.
 package bottool
@@ -9,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
@@ -66,12 +68,23 @@ type Participants interface {
 	List(ctx context.Context) ([]participant.Participant, error)
 }
 
+// Documents is what the tools do with documents. document.Service is
+// it.
+type Documents interface {
+	List(ctx context.Context) ([]document.Summary, error)
+	Get(ctx context.Context, id string) (document.Document, error)
+	Create(ctx context.Context, author string, d document.Draft) (document.Document, error)
+	Change(ctx context.Context, editor, id string, d document.Draft) (document.Document, error)
+}
+
 type service struct {
 	messages     Messages
 	participants Participants
+	documents    Documents
 }
 
-// NewService returns the tools over messages and participants.
-func NewService(messages Messages, participants Participants) Service {
-	return &service{messages: messages, participants: participants}
+// NewService returns the tools over messages, participants and
+// documents.
+func NewService(messages Messages, participants Participants, documents Documents) Service {
+	return &service{messages: messages, participants: participants, documents: documents}
 }

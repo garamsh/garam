@@ -19,9 +19,10 @@ const IDMax = 63
 // suffixes bounds the search for a free identifier.
 const suffixes = 1000
 
-// defaultRole is the role a bot gets when it is given none: the daemon
-// refuses a Bot with no role, and the page asks for none.
-const defaultRole = "assistant"
+// DefaultRole is the role a bot gets when it is given none, which makes
+// it the owner's assistant. The daemon refuses a Bot with no role, and
+// the page asks for none.
+const DefaultRole = "assistant"
 
 func (s *service) EnsureOwner(ctx context.Context, name string) error {
 	err := s.repository.Add(ctx, Participant{ID: OwnerID, Kind: KindPerson, Name: name})
@@ -50,7 +51,7 @@ func (s *service) create(ctx context.Context, bot NewBot) (Participant, error) {
 	}
 	bot.Role = strings.TrimSpace(bot.Role)
 	if bot.Role == "" {
-		bot.Role = defaultRole
+		bot.Role = DefaultRole
 	}
 	if bot.Harness == "" {
 		bot.Harness = engine.Default

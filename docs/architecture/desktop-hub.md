@@ -457,11 +457,38 @@ Where the ADR is silent the hub decides (#2438):
   HTML runs no script (decision 18): it is kept to an allowlist and
   shown in a sandboxed frame (ADR 0221).
 
+## Organizations
+
+- A PC joins an organization of the signed-in garam.sh account as a
+  record of the hub, and the hub stays this PC's
+  ([ADR 0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md),
+  amending ADR 0219 decision 3 in part). `internal/organization/` keeps
+  each joined organization with garam's identifier for it, its name,
+  when it was joined, the representative bot the owner chose and the
+  bots published to it, and the one organization the app works in, or
+  none for this PC only; its SQLite code is in `sqlite/`.
+- Joining reads the account's organizations at that moment and refuses
+  one it does not list; it makes the joined one current. Joining one
+  already joined takes its new name and keeps its settings.
+- The representative is the bot the owner chose, or else the first bot
+  whose role is the default assistant role, or else the first bot, by
+  identifier; a PC with no bot has none until one is made. A published
+  bot is one of this PC's bots and never the representative.
+- Leaving forgets the row, its published bots and, where it was
+  current, the choice; this PC's bots, chats and documents stay.
+- `internal/app/`'s `OrganizationService` binds the overview (current,
+  joined, joinable while signed in), joining, choosing, the
+  representative, the published bots and leaving. It reads the account
+  through `AccountOrganizations`, over `internal/account/`, which the
+  domain package does not import.
+- garam does not yet know a joined PC's representative, so the
+  organization cannot mail it (#2501); the folders a PC shares with an
+  organization wait for document folders (#2503).
+
 ## Open questions
 
 - The interface 12 releases that carry decision 8, which `bot/`'s ADRs
   decide.
-- How the hub's records move to an organization.
 
 ## Decisions this rests on
 
@@ -477,6 +504,9 @@ Where the ADR is silent the hub decides (#2438):
 - [ADR 0223](./adr/0223-a-bot-lists-the-tools-of-each-connector-it-was-given-under-the-connectors-name-and-the-hub-checks-every-call.md)
   — a connector's tools in the lists of the bots given it, and the
   check of each call
+- [ADR 0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md)
+  — joining an organization as a record of the hub, its representative
+  bot and the current organization, amending 0219 decision 3 in part
 - [ADR 0226](./adr/0226-a-bot-runs-on-the-engine-its-owner-picks-from-the-desktop-cores-catalog-and-a-change-of-engine-carries-the-conversation-by-a-hand-off-file.md)
   — the catalog of engines, a bot's engine and the hand-off that
   carries a conversation across a change of it, amending 0219

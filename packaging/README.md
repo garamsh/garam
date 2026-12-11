@@ -26,9 +26,15 @@ headless installs, and the bundle replaces them.
   replaces them and writes its files.
 - None of these is part of `make ci`: `.github/workflows/ci.yml`'s
   `bundle-package` job runs them on a pull request that selects the app
-  or the connector. Nothing uploads what they build.
+  or the connector. A pull request uploads nothing; a release tag
+  uploads the three to the release storage (ADR-0231).
 
 ## Install
+
+Released packages, the desktop app included, are downloaded from
+[garam.sh/download](https://garam.sh/download), which also shows the
+signing key's fingerprint and how to check a download. A package built
+locally installs as below.
 
 - Debian: `sudo apt install ./packaging/out/dist/*.deb`
 - Fedora: `sudo dnf install ./packaging/out/dist/*.rpm`

@@ -356,15 +356,17 @@ of the core. CI runs it on a pull request that selects the app,
 installs the `.deb` on the runner, the `.rpm` in a Fedora container and
 the Arch package in an Arch container, and uploads nothing. The files
 are not signed. They carry the name `garam-desktop`, the license
-`LicenseRef-Proprietary`, since the repository holds no license, and
+`Proprietary`, since the repository holds no license, and
 the site's icon.
 
-**Distribution waits for the owner's decision.** Nothing is publicly
-distributed until the owner says so (2026-11-29,
-[discussion 6, comment 19994151](https://github.com/garamsh/discussions/discussions/6#discussioncomment-19994151)),
-and this repository is public. So no workflow attaches a package to a
-release or keeps one as an artifact, and ADR-0202 §8's publication on a
-`v*` tag is not built.
+**Distribution is garam.sh's.** The owner decided on 2026-12-12
+([discussion 9, comment 20320894](https://github.com/garamsh/discussions/discussions/9#discussioncomment-20320894))
+that releases, the desktop app included, are published on garam.sh and
+not on GitHub Releases. A release tag uploads the `garam` package to the
+release storage and `/download` lists it with its checksum and the
+signing key's fingerprint
+([ADR-0231](./adr/0231-releases-are-published-on-garam-sh-from-a-release-storage-that-ci-writes-and-the-site-lists.md)).
+No workflow attaches a package to a GitHub release.
 
 - The `.deb`, the `.rpm` and the Arch package depend on GTK 4,
   WebKitGTK 6.0 and libsoup 3.

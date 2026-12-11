@@ -12,7 +12,7 @@ maintainer: garam
 vendor: garam
 description: A stand-in for ${NAME}, which the garam bundle replaces
 homepage: https://garam.sh
-license: LicenseRef-Proprietary
+license: Proprietary
 contents:
   - src: packaging/out/separate/dummy
     dst: ${BIN}

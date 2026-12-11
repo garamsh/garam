@@ -16,7 +16,7 @@ maintainer: garam
 vendor: garam
 description: garam's host connector, which connects this computer's bots to garam
 homepage: https://garam.sh
-license: LicenseRef-Proprietary
+license: Proprietary
 contents:
   - src: packaging/out/garam-connector
     dst: /usr/bin/garam-connector

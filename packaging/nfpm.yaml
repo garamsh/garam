@@ -21,7 +21,7 @@ maintainer: garam
 vendor: garam
 description: The garam desktop app with its host connector and the garam-bot daemon
 homepage: https://garam.sh
-license: LicenseRef-Proprietary
+license: Proprietary
 contents:
   # The desktop app.
   - src: packaging/out/files/usr/bin/garam-desktop

@@ -133,6 +133,15 @@ func (r *Repository) Woke(ctx context.Context, id string, w product.Woken) error
 	return nil
 }
 
+// Decided implements product.Repository.
+func (r *Repository) Decided(ctx context.Context, id string, w product.Woken) error {
+	if _, err := r.db.ExecContext(ctx,
+		"UPDATE moves SET woken = ? WHERE id = ? AND woken = ?", string(w), id, string(product.WokenHeld)); err != nil {
+		return errorx.Wrap(err, "keep what the owner made of the held wake")
+	}
+	return nil
+}
+
 // keepItem adds i, or makes the item it is what i says.
 func keepItem(ctx context.Context, tx *sql.Tx, i product.Item) error {
 	var parent any

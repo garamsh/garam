@@ -50,6 +50,9 @@ type Repository interface {
 	Unwoken(ctx context.Context) ([]Wake, error)
 	// Woke keeps w as the outcome of the move id, unless it has one.
 	Woke(ctx context.Context, id string, w Woken) error
+	// Decided keeps w as the outcome of the move id whose wake was
+	// held, once the owner answered it. A move not held keeps its own.
+	Decided(ctx context.Context, id string, w Woken) error
 }
 
 // Family is an item with its parent and the parent's sub-items, as

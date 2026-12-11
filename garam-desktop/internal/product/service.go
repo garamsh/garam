@@ -8,7 +8,8 @@ import (
 // Service is what the hub does with products. An actor is a
 // participant, the owner or a bot, never a group; a task is the bot's
 // task in hand as the daemon names it, empty for the owner. Everyone
-// reads everything; who changes what is acts.go's rule.
+// reads everything; who changes what is acts.go's rule. A creation, a
+// hand-on or a finish from a task the waker refuses keeps nothing.
 type Service interface {
 	// Products answers every product, ordered by name.
 	Products(ctx context.Context) ([]Product, error)
@@ -18,7 +19,8 @@ type Service interface {
 	CreateProduct(ctx context.Context, actor string, d ProductDraft) (Product, error)
 	// ChangeProduct makes the product id what d says.
 	ChangeProduct(ctx context.Context, actor, id string, d ProductDraft) (Product, error)
-	// RemoveProduct forgets the product id with its processes and items.
+	// RemoveProduct forgets the product id with its processes and items,
+	// refusing the wakes about its items still held for the owner.
 	RemoveProduct(ctx context.Context, actor, id string) error
 	// AddProcess keeps a new process of the product.
 	AddProcess(ctx context.Context, actor, product string, d ProcessDraft) (Process, error)
@@ -29,7 +31,8 @@ type Service interface {
 	RemoveProcess(ctx context.Context, actor, id string) error
 	// Items answers the items f picks, in the order they were made.
 	Items(ctx context.Context, f Filter) ([]Item, error)
-	// Item answers the item id with its moves, the first first.
+	// Item answers the item id with its moves, the first first, a held
+	// wake's as the owner has since answered it.
 	Item(ctx context.Context, id string) (Item, []Move, error)
 	// CreateItem keeps a new item in the process d names and wakes that
 	// process's owner.
@@ -43,7 +46,7 @@ type Service interface {
 	// parent's sub-items to finish opens the parent again and wakes its
 	// process's owner.
 	Finish(ctx context.Context, actor, task, item string) (Item, error)
-	// Resume asks once again the wakes the waker never answered.
+	// Resume asks again the wakes the waker never answered.
 	Resume(ctx context.Context) error
 }
 

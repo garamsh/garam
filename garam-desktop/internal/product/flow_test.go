@@ -337,9 +337,96 @@ func TestResume_ReportsAWakeItCouldNotAsk(t *testing.T) {
 	err := h.Resume(t.Context())
 
 	require.ErrorContains(t, err, "down")
-	require.Len(t, h.waker.asked, 1, "asked once at each start")
+	require.Len(t, h.waker.asked, 1, "asked once at each pass")
 	_, moves := h.get(i.ID)
 	assert.Equal(t, product.Woken(""), moves[0].Woken)
+}
+
+func TestAct_FromATaskTheWakerRefusesKeepsNothingAndWakesNobody(t *testing.T) {
+	h := newHub(t)
+	ctx := t.Context()
+	p := h.product(participant.OwnerID)
+	end := h.process(p, "End", "noor")
+	start := h.process(p, "Start", "noor", end.ID)
+	plan := h.item(start, "Plan")
+	notes := h.item(end, "Notes")
+	h.waker.asked = nil
+	h.waker.refuses = "outside"
+	draft := product.ItemDraft{Process: start.ID, Title: "Extra", Content: "more"}
+
+	_, err := h.CreateItem(ctx, "noor", "outside", draft)
+	assert.ErrorIs(t, err, errNoTask)
+	_, err = h.HandOn(ctx, "noor", "outside", plan.ID, []string{end.ID})
+	assert.ErrorIs(t, err, errNoTask)
+	_, err = h.Finish(ctx, "noor", "outside", notes.ID)
+	assert.ErrorIs(t, err, errNoTask)
+
+	all, err := h.Items(ctx, product.Filter{Product: p.ID})
+	require.NoError(t, err)
+	assert.Len(t, all, 2, "no item is created")
+	kept, moves := h.get(plan.ID)
+	assert.Equal(t, start.ID, kept.Process, "the item does not move")
+	assert.Len(t, moves, 1)
+	kept, _ = h.get(notes.ID)
+	assert.Equal(t, product.StateOpen, kept.State, "the item is not finished")
+	assert.Empty(t, h.waker.asked, "nobody is woken")
+
+	_, err = h.CreateItem(ctx, "noor", "task-1", draft)
+	require.NoError(t, err, "the control: from another task each goes")
+	_, err = h.HandOn(ctx, "noor", "task-1", plan.ID, []string{end.ID})
+	require.NoError(t, err)
+	_, err = h.Finish(ctx, "noor", "task-1", notes.ID)
+	require.NoError(t, err)
+	assert.Len(t, h.waker.asked, 2, "the creation and the hand-on")
+}
+
+func TestItem_AHeldWakeReadsWhatTheOwnerMadeOfIt(t *testing.T) {
+	for name, answer := range map[string]product.Woken{
+		"approved": product.WokenTask,
+		"refused":  product.WokenDenied,
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHub(t)
+			p := h.product(participant.OwnerID)
+			b := h.process(p, "B", "kai")
+			a := h.process(p, "A", "noor", b.ID)
+			i := h.item(a, "Plan")
+			h.waker.answer = func(product.Wake) (product.Woken, error) { return product.WokenHeld, nil }
+			_, err := h.HandOn(t.Context(), "noor", "task-1", i.ID, []string{b.ID})
+			require.NoError(t, err)
+			_, moves := h.get(i.ID)
+			require.Equal(t, product.WokenHeld, moves[1].Woken, "held until the owner answers")
+
+			h.waker.outcomes[moves[1].ID] = answer
+			_, moves = h.get(i.ID)
+			assert.Equal(t, []product.Woken{product.WokenTask, answer}, []product.Woken{moves[0].Woken, moves[1].Woken})
+
+			delete(h.waker.outcomes, moves[1].ID)
+			h.open()
+			_, moves = h.get(i.ID)
+			assert.Equal(t, answer, moves[1].Woken, "kept once read, so the waker is not asked again")
+		})
+	}
+}
+
+func TestRemoveProduct_WithdrawsTheWakesAboutEachOfItsItems(t *testing.T) {
+	h := newHub(t)
+	ctx := t.Context()
+	p := h.product(participant.OwnerID)
+	b := h.process(p, "B", "kai")
+	c := h.process(p, "C", "kai")
+	a := h.process(p, "A", "noor", b.ID, c.ID)
+	plan := h.item(a, "Plan")
+	split, err := h.HandOn(ctx, participant.OwnerID, "", plan.ID, []string{b.ID, c.ID})
+	require.NoError(t, err)
+	require.Len(t, split.SubItems, 2)
+	other := h.product(participant.OwnerID)
+	h.item(h.process(other, "D", "kai"), "Elsewhere")
+
+	require.NoError(t, h.RemoveProduct(ctx, participant.OwnerID, p.ID))
+
+	assert.ElementsMatch(t, append([]string{plan.ID}, split.SubItems...), h.waker.withdrawn,
+		"its items and sub-items, and no other product's")
 }
 
 func TestWake_TextNamesTheItemAndTheTools(t *testing.T) {

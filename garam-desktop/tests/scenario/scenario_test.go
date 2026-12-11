@@ -726,3 +726,168 @@ func TestFirstRelease_TheOwnerWorksWithBotsFromChatToAFinishedProduct(t *testing
 		assert.Equal(t, [2]string{"noor", "Short sentences."}, [2]string{written.Author, written.Content})
 	})
 }
+
+// created is the id of the item a create_item answer names.
+func created(t *testing.T, a v1alpha1.ToolAnswer) string {
+	t.Helper()
+	require.False(t, a.IsError, text(t, a))
+	var i struct{ ID string }
+	require.NoError(t, json.Unmarshal(a.StructuredContent, &i))
+	return i.ID
+}
+
+// moves reads the item id's moves as the hub keeps them.
+func (s *story) moves(t *testing.T, id string) []product.Move {
+	t.Helper()
+	_, moves, err := s.hub.Products.Item(t.Context(), id)
+	require.NoError(t, err)
+	return moves
+}
+
+// heldAbout answers the held messages about the item id.
+func (s *story) heldAbout(t *testing.T, id string) []message.Message {
+	t.Helper()
+	held, err := s.hub.Messages.Held(t.Context())
+	require.NoError(t, err)
+	var about []message.Message
+	for _, m := range held {
+		if m.Item == id {
+			about = append(about, m)
+		}
+	}
+	return about
+}
+
+func TestHandOff_WakesOnlyFromAHubTaskAndReadsWhatTheOwnerMadeOfIt(t *testing.T) {
+	s := begin(t)
+	ctx := t.Context()
+	for _, name := range []string{"mira", "noor"} {
+		_, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{
+			Name: name, Role: "Writer", SOUL: "You write.", Harness: "claude-code",
+		})
+		require.NoError(t, err)
+	}
+	crew, err := s.hub.Participants.CreateGroup(ctx, participant.NewGroup{
+		Name: "Crew", Lead: "mira", Members: []string{"mira"},
+	})
+	require.NoError(t, err)
+	s.serve(t)
+	launch, err := s.hub.Products.CreateProduct(ctx, participant.OwnerID,
+		product.ProductDraft{Name: "Launch", Manager: "noor"})
+	require.NoError(t, err)
+	process := func(name, owner string, next ...string) product.Process {
+		p, err := s.hub.Products.AddProcess(ctx, participant.OwnerID, launch.ID,
+			product.ProcessDraft{Name: name, Owner: owner, Next: next})
+		require.NoError(t, err)
+		return p
+	}
+	review := process("Review", "noor")
+	polish := process("Polish", crew.ID)
+	draft := process("Draft", "mira", review.ID, polish.ID)
+	plan, err := s.hub.Products.CreateItem(ctx, participant.OwnerID, "", product.ItemDraft{
+		Process: draft.ID, Title: "Plan", Content: "# Plan",
+	})
+	require.NoError(t, err)
+	memo, err := s.hub.Products.CreateItem(ctx, participant.OwnerID, "", product.ItemDraft{
+		Process: polish.ID, Title: "Memo", Content: "# Memo",
+	})
+	require.NoError(t, err)
+
+	t.Run("a bot's product action from a task the hub never gave is refused and keeps nothing", func(t *testing.T) {
+		require.NoError(t, s.daemon.StartMessageTask("mira", "work", "given-outside-the-hub"))
+
+		for name, arguments := range map[string]any{
+			bottool.CreateItem: map[string]string{"process": draft.ID, "title": "Extra", "content": "more"},
+			bottool.HandOnItem: map[string]any{"id": plan.ID, "next": []string{review.ID}},
+			bottool.FinishItem: map[string]string{"id": memo.ID},
+		} {
+			answer := s.call(t, "mira", name, arguments)
+			assert.True(t, answer.IsError, "%s from a task the hub never gave", name)
+			assert.Contains(t, text(t, answer), "the task it has in hand", name)
+		}
+
+		items, err := s.hub.Products.Items(ctx, product.Filter{Product: launch.ID})
+		require.NoError(t, err)
+		assert.Len(t, items, 2, "no item is created")
+		kept, moves, err := s.hub.Products.Item(ctx, plan.ID)
+		require.NoError(t, err)
+		assert.Equal(t, draft.ID, kept.Process, "the item does not move")
+		assert.Len(t, moves, 1)
+		kept, _, err = s.hub.Products.Item(ctx, memo.ID)
+		require.NoError(t, err)
+		assert.Equal(t, product.StateOpen, kept.State, "the item is not finished")
+		require.NoError(t, s.hub.Products.Resume(ctx), "no wake is left to ask again")
+		s.idle(t, "noor")
+
+		task := s.wake(t, "mira")
+		require.Contains(t, task.content, plan.ID)
+		answer := s.call(t, "mira", bottool.HandOnItem, map[string]any{"id": plan.ID, "next": []string{review.ID}})
+		require.False(t, answer.IsError, text(t, answer))
+		var moved handedOn
+		require.NoError(t, json.Unmarshal(answer.StructuredContent, &moved))
+		assert.Equal(t, []struct{ Item, Process, Woken string }{
+			{plan.ID, review.ID, string(product.WokenTask)},
+		}, moved.Went, "the control: from the task the hub gave, the same hand-on wakes noor")
+		s.end(t, "mira", task.id, "")
+	})
+
+	t.Run("a bot creating in its own process or handing on to a group it leads wakes nobody", func(t *testing.T) {
+		task := s.wake(t, "mira")
+		require.Contains(t, task.content, memo.ID)
+
+		idea := created(t, s.call(t, "mira", bottool.CreateItem,
+			map[string]string{"process": draft.ID, "title": "Idea", "content": "# Idea"}))
+		assert.Equal(t, product.WokenNobody, s.moves(t, idea)[0].Woken)
+		answer := s.call(t, "mira", bottool.HandOnItem, map[string]any{"id": idea, "next": []string{polish.ID}})
+		require.False(t, answer.IsError, text(t, answer))
+		var moved handedOn
+		require.NoError(t, json.Unmarshal(answer.StructuredContent, &moved))
+		assert.Equal(t, []struct{ Item, Process, Woken string }{
+			{idea, polish.ID, string(product.WokenNobody)},
+		}, moved.Went)
+		s.end(t, "mira", task.id, "")
+
+		assert.Empty(t, s.heldAbout(t, idea), "the owner approves no bot's wake of itself")
+		s.idle(t, "mira")
+	})
+
+	var asked [3]string
+	t.Run("a held hand-off reads woken once approved and denied once refused", func(t *testing.T) {
+		task := s.wake(t, "noor")
+		require.Contains(t, task.content, plan.ID)
+		for n, title := range []string{"Ask A", "Ask B", "Ask C"} {
+			asked[n] = created(t, s.call(t, "noor", bottool.CreateItem,
+				map[string]string{"process": draft.ID, "title": title, "content": "Will you?"}))
+			require.Equal(t, product.WokenHeld, s.moves(t, asked[n])[0].Woken,
+				"the manager creating in mira's process is held for the owner")
+			require.Len(t, s.heldAbout(t, asked[n]), 1)
+		}
+
+		require.NoError(t, s.hub.Messages.Approve(ctx, s.heldAbout(t, asked[0])[0].ID, false))
+		require.NoError(t, s.hub.Messages.Refuse(ctx, s.heldAbout(t, asked[1])[0].ID))
+
+		answer := s.call(t, "noor", bottool.ReadItem, map[string]string{"id": asked[0]})
+		require.False(t, answer.IsError, text(t, answer))
+		var read struct{ Moves []struct{ Woken string } }
+		require.NoError(t, json.Unmarshal([]byte(text(t, answer)), &read))
+		require.Len(t, read.Moves, 1)
+		assert.Equal(t, string(product.WokenTask), read.Moves[0].Woken, "read_item: approved, mira was woken")
+		page, err := app.NewProductService(s.hub.Products).Item(ctx, asked[1])
+		require.NoError(t, err)
+		require.Len(t, page.Moves, 1)
+		assert.Equal(t, product.WokenDenied, page.Moves[0].Woken, "the item page: refused, the wake was denied")
+		assert.Equal(t, product.WokenHeld, s.moves(t, asked[2])[0].Woken, "the one not yet answered is still held")
+		s.end(t, "noor", task.id, "")
+	})
+
+	t.Run("removing a product refuses the hand-offs still held about its items", func(t *testing.T) {
+		held := s.heldAbout(t, asked[2])
+		require.Len(t, held, 1)
+
+		require.NoError(t, s.hub.Products.RemoveProduct(ctx, participant.OwnerID, launch.ID))
+
+		assert.Empty(t, s.heldAbout(t, asked[2]))
+		assert.ErrorIs(t, s.hub.Messages.Approve(ctx, held[0].ID, false), message.ErrUnknown,
+			"no approval can wake a bot about an item gone")
+	})
+}

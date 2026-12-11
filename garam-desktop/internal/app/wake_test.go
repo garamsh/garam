@@ -2,7 +2,9 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -47,6 +49,73 @@ func TestWaker_AsksTheHubsMessagesAndAnswersWhatTheWakeCameTo(t *testing.T) {
 	}
 	_, err := app.Waker{Messages: &waking{woken: "lost"}}.Wake(t.Context(), wake)
 	assert.Error(t, err, "an outcome the waker does not know")
+}
+
+// deciding is the hub's messages as the waker asks them of a move's
+// task, a held wake and the items going.
+type deciding struct {
+	message.Service
+	inHand    [2]string
+	refused   []string
+	outcome   message.Woken
+	outcomeOf string
+}
+
+func (d *deciding) InHand(_ context.Context, who, task string) error {
+	d.inHand = [2]string{who, task}
+	return message.ErrNoTask
+}
+
+func (d *deciding) Outcome(_ context.Context, id string) (message.Woken, error) {
+	d.outcomeOf = id
+	return d.outcome, nil
+}
+
+func (d *deciding) RefuseHandOffs(_ context.Context, items []string) error {
+	d.refused = items
+	return nil
+}
+
+func TestWaker_ChecksTheTaskReadsAHeldWakeAndWithdrawsTheItemsWakes(t *testing.T) {
+	messages := &deciding{outcome: message.WokenDenied}
+	waker := app.Waker{Messages: messages}
+
+	assert.ErrorIs(t, waker.Acts(t.Context(), "mira", "outside"), message.ErrNoTask)
+	assert.Equal(t, [2]string{"mira", "outside"}, messages.inHand)
+	got, err := waker.Outcome(t.Context(), "move")
+	require.NoError(t, err)
+	assert.Equal(t, product.WokenDenied, got)
+	assert.Equal(t, "move", messages.outcomeOf)
+	require.NoError(t, waker.Withdraw(t.Context(), []string{"draft", "sub"}))
+	assert.Equal(t, []string{"draft", "sub"}, messages.refused)
+}
+
+// resuming counts the passes it was asked for.
+type resuming struct {
+	product.Service
+	passes int
+}
+
+func (r *resuming) Resume(context.Context) error {
+	r.passes++
+	return errors.New("busy")
+}
+
+func TestResumerRun_AsksAgainAtStartAndAfterEveryWaitWhileTheAppRuns(t *testing.T) {
+	products := &resuming{}
+	var failed, waits int
+	sleep := func(context.Context, time.Duration) error {
+		assert.Equal(t, waits+1, products.passes, "a pass comes before each wait")
+		if waits++; waits == 3 {
+			return context.Canceled
+		}
+		return nil
+	}
+
+	app.NewResumer(products, sleep).Run(t.Context(), func(error) { failed++ })
+
+	assert.Equal(t, 3, products.passes, "a wake that failed is asked again before the next start")
+	assert.Equal(t, 3, failed)
 }
 
 // titled holds the item draft.

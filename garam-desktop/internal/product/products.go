@@ -63,6 +63,22 @@ func (s *service) RemoveProduct(ctx context.Context, actor, id string) error {
 	if err := s.allow(ctx, actor, kept.Manager); err != nil {
 		return err
 	}
+	// The wakes held about its items are refused first, so that none
+	// outlives them and a removal that stops between is finished by
+	// removing again.
+	items, err := s.repository.Items(ctx, Filter{Product: id})
+	if err != nil {
+		return err
+	}
+	if len(items) > 0 {
+		about := make([]string, 0, len(items))
+		for _, i := range items {
+			about = append(about, i.ID)
+		}
+		if err := s.waker.Withdraw(ctx, about); err != nil {
+			return err
+		}
+	}
 	return s.repository.RemoveProduct(ctx, id)
 }
 

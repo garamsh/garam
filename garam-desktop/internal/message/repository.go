@@ -35,6 +35,8 @@ type Repository interface {
 	// Refuse refuses the held message id. It reports false for one that
 	// is not held.
 	Refuse(ctx context.Context, id string) (bool, error)
+	// RefuseHandOffs refuses every held message about one of items.
+	RefuseHandOffs(ctx context.Context, items []string) error
 	// Running answers bot's task in hand: the given one, or else the
 	// oldest pending one, which a tool call can come from before it is
 	// recorded as given. It reports false for a bot with none.

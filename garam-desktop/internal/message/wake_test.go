@@ -268,6 +268,72 @@ func TestWake_ThePersonHandingToThemselfIsToldNothing(t *testing.T) {
 	assert.Empty(t, h.held(t))
 }
 
+func TestWake_ABotCreatingForItselfOrAGroupItLeadsWakesNobody(t *testing.T) {
+	h := team(t)
+	crew, err := h.participants.CreateGroup(t.Context(),
+		participant.NewGroup{Name: "Crew", Lead: "mira", Members: []string{"mira"}})
+	require.NoError(t, err)
+	start, err := h.ask(t, "mira", "start")
+	require.NoError(t, err)
+	own := handOff("mira", start.ID, "", "mira")
+	led := handOff("mira", start.ID, "", crew.ID)
+
+	assert.Equal(t, message.WokenNobody, h.wake(t, own))
+	assert.Equal(t, message.WokenNobody, h.wake(t, led))
+	h.deliver(t)
+
+	assert.Empty(t, h.held(t), "the owner approves no bot's wake of itself")
+	assert.Empty(t, h.chatOf(t, "mira", "mira"))
+	other := handOff("mira", start.ID, "", "noor")
+	assert.Equal(t, message.WokenHeld, h.wake(t, other),
+		"the control: the same creation in another's process is held")
+}
+
+func TestOutcome_FollowsTheOwnersAnswerToAHeldWake(t *testing.T) {
+	h := team(t)
+	start, err := h.ask(t, "mira", "start")
+	require.NoError(t, err)
+	approved := handOff("mira", start.ID, participant.OwnerID, "noor")
+	refused := handOff("mira", start.ID, participant.OwnerID, "noor")
+	for _, w := range []message.Wake{approved, refused} {
+		require.Equal(t, message.WokenHeld, h.wake(t, w))
+		held, err := h.Outcome(t.Context(), w.ID)
+		require.NoError(t, err)
+		require.Equal(t, message.WokenHeld, held)
+	}
+
+	require.NoError(t, h.Approve(t.Context(), approved.ID, false))
+	require.NoError(t, h.Refuse(t.Context(), refused.ID))
+
+	for w, want := range map[string]message.Woken{approved.ID: message.WokenTask, refused.ID: message.WokenDenied} {
+		got, err := h.Outcome(t.Context(), w)
+		require.NoError(t, err)
+		assert.Equal(t, want, got)
+	}
+	_, err = h.Outcome(t.Context(), "never")
+	assert.ErrorIs(t, err, message.ErrUnknown)
+}
+
+func TestRefuseHandOffs_RefusesOnlyTheHeldWakesAboutTheItems(t *testing.T) {
+	h := team(t)
+	start, err := h.ask(t, "mira", "start")
+	require.NoError(t, err)
+	gone := handOff("mira", start.ID, participant.OwnerID, "noor")
+	kept := handOff("mira", start.ID, participant.OwnerID, "noor")
+	kept.Item = "staying"
+	for _, w := range []message.Wake{gone, kept} {
+		require.Equal(t, message.WokenHeld, h.wake(t, w))
+	}
+
+	require.NoError(t, h.RefuseHandOffs(t.Context(), []string{gone.Item, "other"}))
+
+	held := h.held(t)
+	require.Len(t, held, 1)
+	assert.Equal(t, kept.ID, held[0].ID, "a wake about another item stays held")
+	assert.Equal(t, message.WokenDenied, h.wake(t, gone))
+	assert.ErrorIs(t, h.Approve(t.Context(), gone.ID, false), message.ErrUnknown)
+}
+
 // chatOf is the chat between a and b.
 func (h *hub) chatOf(t *testing.T, a, b string) []message.Entry {
 	t.Helper()

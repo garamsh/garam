@@ -1,0 +1,71 @@
+package secret
+
+import (
+	"context"
+	"net/http"
+	"time"
+)
+
+// sendTimeout bounds a request through the hub, from connecting to the
+// last byte of the answer read.
+const sendTimeout = time.Minute
+
+// Service is the owner's secrets, the bots given each and the requests
+// bots send with them.
+type Service interface {
+	// Add keeps a secret under the first identifier made from its name
+	// that no other holds, its value in the keyring. It answers
+	// ErrNoKeyring where no keyring answers, and keeps nothing. No
+	// grant, and no grant request, left on its identifier by an earlier
+	// secret passes to it.
+	Add(ctx context.Context, s NewSecret) (Secret, error)
+	// List answers every secret, in identifier order, with its sites and
+	// the bots given it, and never a value.
+	List(ctx context.Context) ([]Secret, error)
+	// Change renames the secret id, sets its sites, and puts a value
+	// that is not empty in the keyring in place of the one it held.
+	Change(ctx context.Context, id string, c Change) (Secret, error)
+	// Remove forgets a secret, its value in the keyring, every grant of
+	// it and every open grant request for it.
+	Remove(ctx context.Context, id string) error
+	// Give gives a bot the secret id. env is the environment variable
+	// its code is given the value as, empty for a bot that uses the
+	// secret only through the hub.
+	Give(ctx context.Context, id, bot, env string) error
+	// TakeBack takes the secret id back from a bot.
+	TakeBack(ctx context.Context, id, bot string) error
+
+	// Send sends r as bot. It asks the hub's permission check whether
+	// the bot may use the secret, asking the owner for the grant it
+	// lacks, sends r only to one of the secret's sites with the value
+	// where r holds Placeholder, and answers what the site answered with
+	// the value cut out. No error it answers holds the value.
+	Send(ctx context.Context, bot string, r Request) (Response, error)
+}
+
+type service struct {
+	repository Repository
+	keyring    Keyring
+	grants     Grants
+	requests   Requests
+	client     *http.Client
+}
+
+// NewService returns the Service over repository, with values in
+// keyring, the bots given a secret in grants and their requests for one
+// in requests, sending requests over transport. It follows no redirect,
+// so a value goes to a site of the secret alone.
+func NewService(
+	repository Repository, keyring Keyring, grants Grants, requests Requests, transport http.RoundTripper,
+) Service {
+	return &service{
+		repository: repository, keyring: keyring, grants: grants, requests: requests,
+		client: &http.Client{
+			Transport: transport,
+			Timeout:   sendTimeout,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
+	}
+}

@@ -66,6 +66,9 @@ type Service interface {
 	// UseTool says whether bot may call tool. A call needing a grant
 	// answers ErrNeedsGrant and asks the owner for it.
 	UseTool(ctx context.Context, bot, tool string) error
+	// UseSecret says whether bot may use secret, and asks the
+	// owner for the grant as UseTool does.
+	UseSecret(ctx context.Context, bot, secret string) error
 	// Requests answers the grant requests waiting for the owner.
 	Requests(ctx context.Context) ([]Request, error)
 	// Grant adds the grant the request id asks for.

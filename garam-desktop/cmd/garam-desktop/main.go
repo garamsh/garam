@@ -24,6 +24,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/engine/lookpath"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registration"
+	secretkeyring "github.com/garamsh/garam/garam-desktop/internal/secret/keyring"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 )
 
@@ -64,6 +65,7 @@ func main() {
 			application.NewService(app.NewMessageService(hub.Messages)),
 			application.NewService(app.NewSettingsService(hub.Permissions)),
 			application.NewService(app.NewConnectorService(hub.Connectors)),
+			application.NewService(app.NewSecretService(hub.Secrets)),
 			application.NewService(&delivery{messages: hub.Messages, tools: hub.Tools}),
 			application.NewService(&repair{participants: hub.Participants}),
 			application.NewService(app.NewAutomationService(hub.Automations)),
@@ -108,7 +110,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client)
 		return nil, app.Hub{}, err
 	}
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
-		Daemon: local, Keyring: keyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
+		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Account: app.AccountOrganizations{Client: signedIn},
 	})
 	if err != nil {

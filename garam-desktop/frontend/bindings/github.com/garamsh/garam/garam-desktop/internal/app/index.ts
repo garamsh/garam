@@ -14,6 +14,7 @@ import * as ParticipantService from "./participantservice.js";
 import * as PlaceService from "./placeservice.js";
 import * as ProductService from "./productservice.js";
 import * as RegistrationService from "./registrationservice.js";
+import * as SecretService from "./secretservice.js";
 import * as SettingsService from "./settingsservice.js";
 export {
     AccountService,
@@ -29,6 +30,7 @@ export {
     PlaceService,
     ProductService,
     RegistrationService,
+    SecretService,
     SettingsService
 };
 
@@ -38,6 +40,7 @@ export {
     ListingState,
     LoginState,
     OrgsState,
+    SecretState,
     StartOutcome
 } from "./models.js";
 
@@ -51,5 +54,6 @@ export type {
     LoginAnswer,
     OrgsAnswer,
     ProductDetail,
+    SecretAnswer,
     StopAnswer
 } from "./models.js";

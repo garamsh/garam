@@ -129,7 +129,8 @@ const (
 	RequestRefused RequestState = "refused"
 )
 
-// Request asks the owner for the grant a bot's tool call lacked.
+// Request asks the owner for the grant a bot's tool call, or its use of
+// a secret, lacked.
 type Request struct {
 	ID        string            `json:"id"`
 	Principal string            `json:"principal"`
@@ -200,7 +201,8 @@ var (
 	// ErrDenied is a send or a tool call the hub refuses.
 	ErrDenied = errorx.New(errorx.KindPermissionDenied,
 		"denied: over the mail limit or the wake chain's, or bots may not message each other")
-	// ErrNeedsGrant is a tool call the owner has not granted.
+	// ErrNeedsGrant is a tool call, or a use of a secret, the owner has
+	// not granted.
 	ErrNeedsGrant = errorx.New(errorx.KindPermissionDenied,
 		"needs-grant: the owner has been asked, so call again after the grant")
 )

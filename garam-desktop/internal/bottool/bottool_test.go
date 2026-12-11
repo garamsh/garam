@@ -113,7 +113,7 @@ func names(tools []bottool.Tool) []string {
 // hubTools is the names of the hub's own tools.
 var hubTools = []string{
 	bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail, bottool.ListParticipants,
-	bottool.ListConnectors, bottool.AskForConnector,
+	bottool.ListConnectors, bottool.AskForConnector, bottool.ListSecrets, bottool.SendWithSecret,
 	bottool.ListDocuments, bottool.ReadDocument, bottool.CreateDocument, bottool.ChangeDocument,
 	bottool.ListProducts, bottool.ReadProduct, bottool.ListItems, bottool.ReadItem,
 	bottool.CreateItem, bottool.ChangeItem, bottool.HandOnItem, bottool.FinishItem,
@@ -170,7 +170,7 @@ func call(name, arguments string) bottool.Call {
 }
 
 func TestTools_AreObjectsTheDaemonAdmits(t *testing.T) {
-	lists, err := bottool.NewService(&messages{}, participants{}, newDocuments(), newProducts(), &servers{}).Lists(t.Context())
+	lists, err := bottool.NewService(&messages{}, participants{}, newDocuments(), newProducts(), &servers{}, nil).Lists(t.Context())
 	require.NoError(t, err)
 	tools := lists.For("mira")
 	for _, tool := range tools {
@@ -189,7 +189,7 @@ func TestTools_AreObjectsTheDaemonAdmits(t *testing.T) {
 }
 
 func TestLists_HoldTheToolsOfEachConnectorTheBotIsGiven(t *testing.T) {
-	lists, err := bottool.NewService(&messages{}, participants{}, newDocuments(), newProducts(), owned()).Lists(t.Context())
+	lists, err := bottool.NewService(&messages{}, participants{}, newDocuments(), newProducts(), owned(), nil).Lists(t.Context())
 	require.NoError(t, err)
 
 	mira := lists.For("mira")
@@ -207,7 +207,7 @@ func TestLists_LeaveOutAConnectorWhoseServerFails(t *testing.T) {
 	down := owned()
 	down.down = map[string]bool{"github": true}
 
-	lists, err := bottool.NewService(&messages{}, participants{}, newDocuments(), newProducts(), down).Lists(t.Context())
+	lists, err := bottool.NewService(&messages{}, participants{}, newDocuments(), newProducts(), down, nil).Lists(t.Context())
 
 	require.NoError(t, err)
 	assert.Equal(t, hubTools, names(lists.For("mira")))
@@ -217,7 +217,7 @@ func TestLists_LeaveOutAConnectorWhoseServerFails(t *testing.T) {
 }
 
 func TestGiven_ComparesTheConnectorsOfEachBot(t *testing.T) {
-	given, err := bottool.NewService(&messages{}, participants{}, newDocuments(), newProducts(), owned()).Given(t.Context())
+	given, err := bottool.NewService(&messages{}, participants{}, newDocuments(), newProducts(), owned(), nil).Given(t.Context())
 	require.NoError(t, err)
 
 	assert.True(t, given.Equal(bottool.Given{"mira": {"github"}, "noor": {"linear"}}))
@@ -228,7 +228,7 @@ func TestGiven_ComparesTheConnectorsOfEachBot(t *testing.T) {
 func TestCall_CallsAConnectorAsTheCallingBot(t *testing.T) {
 	checks := &messages{given: map[string][]string{"mira": {"github"}}}
 	servers := owned()
-	s := bottool.NewService(checks, participants{}, newDocuments(), newProducts(), servers)
+	s := bottool.NewService(checks, participants{}, newDocuments(), newProducts(), servers, nil)
 
 	answer := s.Call(t.Context(), call("github__search", `{"query":"bug","bot":"noor"}`))
 
@@ -245,7 +245,7 @@ func TestCall_CallsAConnectorAsTheCallingBot(t *testing.T) {
 func TestCall_RefusesAConnectorNotGivenWithTheReason(t *testing.T) {
 	checks := &messages{given: map[string][]string{"mira": {"github"}, "noor": {"linear"}}}
 	servers := owned()
-	s := bottool.NewService(checks, participants{}, newDocuments(), newProducts(), servers)
+	s := bottool.NewService(checks, participants{}, newDocuments(), newProducts(), servers, nil)
 
 	refused := s.Call(t.Context(), call("linear__search", `{"bot":"noor"}`))
 	allowed := s.Call(t.Context(), call("github__search", `{}`))
@@ -260,7 +260,7 @@ func TestCall_RefusesAConnectorNotGivenWithTheReason(t *testing.T) {
 func TestCall_RefusesARemovedConnectorAskingNobody(t *testing.T) {
 	checks := &messages{given: map[string][]string{"mira": {"gitlab"}}}
 	servers := owned()
-	s := bottool.NewService(checks, participants{}, newDocuments(), newProducts(), servers)
+	s := bottool.NewService(checks, participants{}, newDocuments(), newProducts(), servers, nil)
 
 	answer := s.Call(t.Context(), call("gitlab__search", `{}`))
 
@@ -274,7 +274,7 @@ func TestCall_PassesOnAFailedAnswerAndNoStructureButAnObject(t *testing.T) {
 	checks := &messages{given: map[string][]string{"mira": {"github"}}}
 	servers := owned()
 	servers.answer = connectors.Answer{Text: "the repository is archived", Failed: true}
-	s := bottool.NewService(checks, participants{}, newDocuments(), newProducts(), servers)
+	s := bottool.NewService(checks, participants{}, newDocuments(), newProducts(), servers, nil)
 
 	answer := s.Call(t.Context(), call("github__search", `{}`))
 	assert.Equal(t, bottool.Answer{Text: "the repository is archived", Failed: true}, answer)
@@ -285,7 +285,7 @@ func TestCall_PassesOnAFailedAnswerAndNoStructureButAnObject(t *testing.T) {
 }
 
 func TestListConnectors_SaysWhichTheBotIsGiven(t *testing.T) {
-	s := bottool.NewService(&messages{}, participants{}, newDocuments(), newProducts(), owned())
+	s := bottool.NewService(&messages{}, participants{}, newDocuments(), newProducts(), owned(), nil)
 
 	answer := s.Call(t.Context(), call(bottool.ListConnectors, `{}`))
 
@@ -297,7 +297,7 @@ func TestListConnectors_SaysWhichTheBotIsGiven(t *testing.T) {
 
 func TestAskForConnector_AsksTheOwnerForOneNotGiven(t *testing.T) {
 	checks := &messages{given: map[string][]string{"mira": {"github"}}}
-	s := bottool.NewService(checks, participants{}, newDocuments(), newProducts(), owned())
+	s := bottool.NewService(checks, participants{}, newDocuments(), newProducts(), owned(), nil)
 
 	refused := s.Call(t.Context(), call(bottool.AskForConnector, `{"connector":"linear"}`))
 	given := s.Call(t.Context(), call(bottool.AskForConnector, `{"connector":"github"}`))
@@ -313,7 +313,7 @@ func TestAskForConnector_AsksTheOwnerForOneNotGiven(t *testing.T) {
 
 func TestCall_SendsAsTheCallFromItsTask(t *testing.T) {
 	sent := &messages{}
-	s := bottool.NewService(sent, participants{}, newDocuments(), newProducts(), &servers{})
+	s := bottool.NewService(sent, participants{}, newDocuments(), newProducts(), &servers{}, nil)
 
 	answer := s.Call(t.Context(), call(bottool.SendChat, `{"to":"noor","text":"hi","replyTo":"m0"}`))
 
@@ -337,7 +337,7 @@ func TestCall_TellsTheBotWhyItFailed(t *testing.T) {
 		"no task in hand":    {call(bottool.SendChat, `{"to":"noor","text":"hi"}`), message.ErrNoTask, "in hand"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			s := bottool.NewService(&messages{refuse: c.refuse}, participants{}, newDocuments(), newProducts(), &servers{})
+			s := bottool.NewService(&messages{refuse: c.refuse}, participants{}, newDocuments(), newProducts(), &servers{}, nil)
 
 			answer := s.Call(t.Context(), c.call)
 
@@ -350,7 +350,7 @@ func TestCall_TellsTheBotWhyItFailed(t *testing.T) {
 
 func TestCall_WritesADocumentAsTheCallingBot(t *testing.T) {
 	docs := newDocuments()
-	s := bottool.NewService(&messages{}, participants{}, docs, newProducts(), &servers{})
+	s := bottool.NewService(&messages{}, participants{}, docs, newProducts(), &servers{}, nil)
 
 	created := s.Call(t.Context(), call(bottool.CreateDocument,
 		`{"title":"Notes","description":"what I found","format":"html","content":"<p>a & b</p>"}`))
@@ -367,7 +367,7 @@ func TestCall_WritesADocumentAsTheCallingBot(t *testing.T) {
 }
 
 func TestCall_ReadsDocuments(t *testing.T) {
-	s := bottool.NewService(&messages{}, participants{}, newDocuments(), newProducts(), &servers{})
+	s := bottool.NewService(&messages{}, participants{}, newDocuments(), newProducts(), &servers{}, nil)
 
 	list := s.Call(t.Context(), call(bottool.ListDocuments, `{}`))
 	one := s.Call(t.Context(), call(bottool.ReadDocument, `{"id":"d1"}`))
@@ -397,7 +397,7 @@ func TestCall_TellsTheBotWhyADocumentIsRefused(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			docs := newDocuments()
 			docs.refuse = c.refuse
-			s := bottool.NewService(&messages{}, participants{}, docs, newProducts(), &servers{})
+			s := bottool.NewService(&messages{}, participants{}, docs, newProducts(), &servers{}, nil)
 
 			answer := s.Call(t.Context(), c.call)
 

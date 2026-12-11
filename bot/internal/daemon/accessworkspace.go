@@ -105,6 +105,15 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 	if caps.Labels {
 		spec.Labels = map[string]string{labelBot: c.name, labelBotUID: c.bot.UID, labelAttachment: c.attachment}
 	}
+	if s.tools != nil && caps.Sockets {
+		// Every workspace binds its directory, so an entry declared later is reached with no
+		// workspace made again: SOCK-1 binds the directory as it stands.
+		dir, err := s.tools.prepare(t.name)
+		if err != nil {
+			return err
+		}
+		spec.SocketDirs = []workspace.SocketDir{dir}
+	}
 	if caps.Egress && c.bot.Egress {
 		// The Bot's declared hosts are resolved to the prefixes the place's rule allows and written
 		// as the workspace's egress (NET-1). A host that does not resolve waits: the daemon retries
@@ -122,7 +131,7 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 		}
 		spec.Egress = rules
 	}
-	remade, err := s.remakeForEgress(ctx, provider, t.name, spec)
+	remade, err := s.remakeForEgress(ctx, provider, t.name, &spec)
 	if err != nil {
 		return err
 	}
@@ -151,12 +160,14 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 // remakeForEgress deletes the workspace where the provider holds one whose egress differs from
 // spec's, so that a Bot whose declared hosts changed is made again rather than refused with
 // ErrConflict forever. The data volume goes with the workspace, as it does where a Bot's egress
-// declaration moves it between the place's two providers (dropOtherRoute).
+// declaration moves it between the place's two providers (dropOtherRoute). A workspace it keeps keeps
+// its socket directories too: one made before the daemon served tool sockets is not deleted for them,
+// and holds its garam-mode tools unavailable (WS-1) until it is made again.
 //
 // TODO(https://garam-bot#1473): interface 3's next release gains the
 // operation ADR 0059 decision 10 anticipates, which remakes a workspace keeping its data volume;
 // this then deletes the workload alone and the Bot's home survives.
-func (s *accessServer) remakeForEgress(ctx context.Context, provider workspace.Provider, name workspace.Name, spec workspace.Spec) (bool, error) {
+func (s *accessServer) remakeForEgress(ctx context.Context, provider workspace.Provider, name workspace.Name, spec *workspace.Spec) (bool, error) {
 	held, err := provider.Get(ctx, name)
 	if errors.Is(err, workspace.ErrNotFound) {
 		return false, nil
@@ -165,6 +176,7 @@ func (s *accessServer) remakeForEgress(ctx context.Context, provider workspace.P
 		return false, providerError(err)
 	}
 	if sameEgress(held.Spec.Egress, spec.Egress) {
+		spec.SocketDirs = held.Spec.SocketDirs
 		return false, nil
 	}
 	if err := provider.Delete(ctx, name); err != nil {
@@ -199,8 +211,9 @@ func (s *accessServer) read(w http.ResponseWriter, r *http.Request, c caller) er
 }
 
 // writeWorkspace records ws in the place and answers it. The daemon links no model gateway, so the
-// answer names no model URL, and no tool proxy, so it holds no view of a Bot's tools: a Bot that
-// declares any waits (WS-1).
+// answer names no model URL. It answers the Bot's garam-mode tools at the sockets it serves them at.
+// It links no tool proxy, so it holds no view of a tool with a server: a Bot that declares one
+// waits (WS-1).
 func (s *accessServer) writeWorkspace(w http.ResponseWriter, c caller, t target, ws workspace.Workspace) error {
 	phase := knownPhase(ws.Status.Phase)
 	if err := c.place.PutWorkspace(v1alpha1.Workspace{
@@ -209,17 +222,32 @@ func (s *accessServer) writeWorkspace(w http.ResponseWriter, c caller, t target,
 	}); err != nil {
 		return err
 	}
-	if c.bot.Tools {
-		return waiting("the place holds no view of the bot's tools")
+	tools, err := s.toolsOf(c, ws)
+	if err != nil {
+		return err
 	}
 	if phase == workspace.PhasePending {
 		retryAfter(w, 0)
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	answer(w, http.StatusOK, access.Workspace{
-		Attachment: c.attachment, Phase: phase, Reason: ws.Status.Reason, Tools: []access.Tool{},
+		Attachment: c.attachment, Phase: phase, Reason: ws.Status.Reason, Tools: tools,
 	})
 	return nil
+}
+
+// toolsOf is the tools the Bot reaches in ws: its garam-mode entries, each at its socket, where the
+// daemon serves tool sockets and ws binds their directory, and none otherwise, as tools the place
+// holds unavailable (WS-1). A Bot that declares a tool with a server waits: the daemon has no tool
+// proxy, and so no view of which it holds available.
+func (s *accessServer) toolsOf(c caller, ws workspace.Workspace) ([]access.Tool, error) {
+	if c.bot.ServerTools {
+		return nil, waiting("the place holds no view of the bot's tools")
+	}
+	if len(c.bot.GaramTools) == 0 || s.tools == nil || !s.tools.served(ws) {
+		return []access.Tool{}, nil
+	}
+	return s.tools.serve(c, ws.Name, c.bot.GaramTools)
 }
 
 func waiting(why string) error {
@@ -325,8 +353,10 @@ func (s *accessServer) running(ctx context.Context, t target) error {
 	return nil
 }
 
-// tokens answers waiting_for_gateway for an acquired workspace: the daemon has no issuer of session
-// tokens (TOK-1).
+// tokens answers the session's tokens at a PC, whose harness reaches its model by the owner's own
+// login: no model token, and a token of each garam-mode tool the workspace reaches, which the place
+// issues itself (TOK-1, interface 8's GARAM-1). Elsewhere it answers waiting_for_gateway: the daemon
+// has no model gateway to issue a model token.
 func (s *accessServer) tokens(w http.ResponseWriter, r *http.Request, c caller) error {
 	var body access.TokensRequest
 	if err := optionalBody(http.MaxBytesReader(w, r.Body, maxFilesBody), &body); err != nil {
@@ -340,12 +370,36 @@ func (s *accessServer) tokens(w http.ResponseWriter, r *http.Request, c caller) 
 	if err != nil {
 		return err
 	}
-	// Nothing here reaches an issuer, so the call takes nothing from the Bot's limit (LIMIT-1).
-	if err := s.spentBot(c); err != nil {
-		return err
+	if c.place.Place().Kind != v1alpha1.PlacePC {
+		// Nothing here reaches an issuer, so the call takes nothing from the Bot's limit (LIMIT-1).
+		if err := s.spentBot(c); err != nil {
+			return err
+		}
+		if _, err := s.workspace.Provider.Get(r.Context(), t.name); err != nil {
+			return providerError(err)
+		}
+		return waiting("the place has no issuer of session tokens")
 	}
-	if _, err := s.workspace.Provider.Get(r.Context(), t.name); err != nil {
+	ws, err := s.workspace.Provider.Get(r.Context(), t.name)
+	if err != nil {
 		return providerError(err)
 	}
-	return waiting("the place has no issuer of session tokens")
+	tools, err := s.toolsOf(c, ws)
+	if err != nil {
+		return err
+	}
+	if err := s.takeBot(c); err != nil {
+		return err
+	}
+	tokens := access.SessionTokens{Tools: map[string]access.Token{}}
+	for _, tool := range tools {
+		token, err := s.tools.issue(r.Context(), c, tool.Name)
+		if err != nil {
+			return err
+		}
+		tokens.Tools[tool.Name] = token
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	answer(w, http.StatusOK, tokens)
+	return nil
 }

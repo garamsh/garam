@@ -9,6 +9,7 @@ The normative specification of garam-bot's interface 8, the tool proxy, at versi
 - The issue surface
 - Federated tools
 - The tool surface
+- The garam mode
 - Limits
 - Secrets
 - Versioning and compatibility
@@ -22,11 +23,12 @@ The normative specification of garam-bot's interface 8, the tool proxy, at versi
 - **The proxy holds each tool's own credential.** It adds the credential to every call it forwards to that tool's server. No credential reaches a workspace, a harness, an answer of the proxy's own or a log (interface 1's TOOL-2, interface 2's CRED-1).
 - **What the protocol carries:** a tool token for a bot and one of its tools, and that bot's calls to the tool's MCP server over MCP's Streamable HTTP transport, passed through. The proxy reads no MCP message.
 - **The package is the schema:** its constants name `SpecRelease`, the paths, the headers, the error codes and the bounds (`doc.go`, `proxy.go`), and its types are the issue surface's bodies.
+- **The garam mode** is served by a place whose own client is the tools' server, a PC's daemon, at a socket of each entry's own rather than through the two surfaces (GARAM-1 to GARAM-3, garam-bot ADR 0062).
 
 | Implementation | Place | State |
 |---|---|---|
-| `toolproxyfake` | none: its place is a map of bots it is given, and it checks credentials of a key it is given | the reference implementation, built, passing the suite in `make test` |
-| `pkg/toolproxy` | a user's cluster, in the operator's `cmd/tool-proxy`, and later a PC's daemon | first production implementation, passing the suite over a place in memory in `make test`, and over the cluster's place in the operator's `make test` |
+| `toolproxyfake` | none: its place is a map of bots it is given, and it checks credentials of a key it is given | the reference implementation, built, passing the suite in `make test`, and its `Garam` the garam suite |
+| `pkg/toolproxy` | a user's cluster, in the operator's `cmd/tool-proxy`; its `Garam`, a PC's daemon | first production implementation, passing the suite over a place in memory in `make test`, and over the cluster's place in the operator's `make test`; its `Garam` passes the garam suite in `make test` |
 
 ## Transport
 
@@ -48,9 +50,9 @@ The normative specification of garam-bot's interface 8, the tool proxy, at versi
   - its mode:
     - `secretRef`: a bearer token the place holds, which is the tool's credential;
     - `federated`: `{tokenURL, audience, scope}`, an exchange at the tool's issuer (FED-1);
-    - `garam`: neither. A later release serves it (interface 1's TOOL-1).
+    - `garam`: neither. Its server is the place's own client, and a place whose issuer is its own serves it as the garam mode says (GARAM-1). A proxy with an issue surface serves none until B6 (interface 1's TOOL-1).
 - **DECL-2.** The proxy MUST hold a tool unavailable where its `server` or its `tokenURL` is not an `https` URL, or carries userinfo, `user:password@`, or names as its host an IP literal or a name whose last label does not begin with a letter, as `2130706433`, `127.1` and `0x7f000001` do, which some resolvers read as addresses. `CheckToolURL` is the check. Interface 1 admits none of them, so a place's declaration never names one, and a proxy that meets one is fed by a place that broke its rules. A URL with userinfo is held unavailable and never cleaned of it, since a proxy that stripped the userinfo would send where the place's declaration did not name, and one that sent it would authenticate with a credential FED-1 does not allow.
-- **A tool the place holds unavailable** is absent from interface 7's WS-1 answer, so its issuer never asks for it. Among them are a `garam` tool until B6, a `secretRef` tool whose Secret does not opt in for its server and its bot (interface 1's TOOL-2), and a `federated` tool of an audience a service of the place's own accepts.
+- **A tool the place holds unavailable** is absent from interface 7's WS-1 answer, so its issuer never asks for it. Among them are a `garam` tool at a place that does not serve the garam mode, a `secretRef` tool whose Secret does not opt in for its server and its bot (interface 1's TOOL-2), and a `federated` tool of an audience a service of the place's own accepts.
 - **How a place holds them** is the place's own. At a cluster, g4's operator ADR (garam-bot#1213) decides it. The proxy reads a `secretRef` tool's credential at the place for each call, so a credential the place changes is the one sent next.
 
 ## The issue surface
@@ -90,7 +92,7 @@ The normative specification of garam-bot's interface 8, the tool proxy, at versi
 - **ISS-2.** `POST .../tool-tokens` takes `TokenRequest`, `{"namespace": <ns>, "name": <name>, "uid": <uid>, "tool": <tool>, "subject": <token>}`. The members before `subject` are the bot's identity as the issuer resolved it, and the tool. It answers `ToolToken`, `{"token": <token>, "expiresIn": <seconds>}`.
   - **The identity and the tool are required,** and each is at most 253 bytes. A body missing one is answered 400 `invalid`.
   - **The bot is the place's.** The proxy MUST answer 422 `unknown_tool` where its place holds no bot of that namespace, name and uid, or the bot declares no tool of that name. A bot made again under its name has a new uid, so the earlier bot's tools are not the new one's.
-  - **The mode.** A `garam` tool, and a tool DECL-2 holds unavailable, is answered 422 `unsupported`.
+  - **The mode.** A `garam` tool, and a tool DECL-2 holds unavailable, is answered 422 `unsupported`. A place that serves the garam mode issues its tokens with no call of this surface (GARAM-1).
   - **The subject.** `subject` MUST be given for a `federated` tool and for no other, and is at most `MaxSubjectBytes`, 16 KiB. A body that breaks this is answered 400 `invalid`. A federated tool's token is issued as FED-1 says.
 - **ISS-3.** A call is refused in this order, the first that applies answering:
   1. a path that is no call of the table, 404 `not_found`, and a method other than `POST` to `tool-tokens`, 405 `invalid`;
@@ -173,6 +175,23 @@ The normative specification of garam-bot's interface 8, the tool proxy, at versi
   5. the body's size, 413 (CALL-5);
   6. the credential, or a tool DECL-2 holds unavailable, 503 (CALL-3, FED-2, DECL-2).
 
+## The garam mode
+
+A `garam` tool's server is the place's own client: at a PC, the daemon's, which holds the MCP tools its owner's client offers for each entry (interface 12's TOOLS-1) and hands each call to that client (CALL-6 to CALL-10 there). Its workspace may have no network, so the place serves each entry at a Unix socket, which the place binds into the workspace (interface 3's SOCK-1) and names in interface 7's WS-1 answer (garam-bot ADR 0062).
+
+| Call | Meaning |
+|---|---|
+| `POST`, `GET`, `DELETE /` of an entry's socket | MCP's Streamable HTTP transport, answered by the place (GARAM-3) |
+
+- **GARAM-1.** The place's own issuer issues a `garam` tool's token, as interface 7's TOK-1 asks of it, with no call of the issue surface. The token names one bot, by its namespace, name and uid, and one garam-mode entry it declares, and lives as TOKEN-1 says. A bot or entry the place does not hold is issued none.
+- **GARAM-2.** Each garam-mode entry a bot declares is served at a Unix socket of its own, whose MCP endpoint is its root, `/`. Any other path is answered 404 `not_found`, compared as CALL-1 compares. Every call MUST carry a token of that entry, refused as CALL-2 refuses: 401 `invalid_token`, with `WWW-Authenticate: Bearer`, to none, one not issued, altered or expired, and 403 `forbidden` to a token of another entry, or of a bot the place no longer holds or that no longer declares the entry. The socket names no bot: the token does (CALL-2). The bot's limit is LIMIT-1's, and a body's is CALL-5's.
+- **GARAM-3.** The place answers MCP itself, and reads every message:
+  - `initialize`, with the tools capability;
+  - `tools/list`, with exactly the tools the client offers for the token's bot and entry, an empty list where it offers none;
+  - `tools/call`, handed to the client as the token's bot, with the entry, the tool's name and its arguments as the harness sent them. The client's answer is passed back, its tool error a tool error. A call of a tool absent from the list is answered as MCP answers an unknown tool, a JSON-RPC error of code `-32602`, and reaches no client. A call no client takes ends with a tool error (interface 12's CALL-6).
+
+  The socket forwards nothing anywhere, so CALL-3, CALL-4, SEC-2 and SEC-4 have nothing to hold there. SEC-1 holds: no token, no call's arguments and no answer is written to a log.
+
 ## Limits
 
 - **LIMIT-1.** The proxy MUST limit each bot's calls of the tool surface. A call past the limit is answered 429 `temporarily_unavailable` with `Retry-After`, a whole number of seconds of at least 1, and is sent nowhere. No bot's calls take from another bot's.
@@ -222,13 +241,14 @@ The normative specification of garam-bot's interface 8, the tool proxy, at versi
   - CALL-3's call trailers, its `Host`, and the server's 1xx answers and trailers. No conforming caller relies on a trailer or an informational answer passing through, which MCP's Streamable HTTP does not use, and a server was never to see a `Host` that is not its own;
   - CALL-4's time running from the connection's start, which the earlier wording left open. A caller meets a 502 where a proxy waited longer on a server that stalled, which it met no answer from before;
   - DECL-2's userinfo. Interface 1 admits none, so no declaration a conforming place makes names one.
+- **Release 0.3.0** adds the garam mode (GARAM-1 to GARAM-3), served at a place whose issuer is its own. A proxy with an issue surface answers a `garam` tool 422 `unsupported` as before, so no conforming caller meets a change.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the cluster's and the daemon's.
 
 ## Open questions
 
-- **The `garam` mode.** Who presents garam's tool tokens, bound to the bot's process key (garam ADR-0191), is the broker's B6 (`bot-system.md` §External apps).
+- **The `garam` mode at a cluster.** Who presents garam's tool tokens there, bound to the bot's process key (garam ADR-0191), is the broker's B6 (`bot-system.md` §External apps). The garam mode serves a place whose client is its own, a PC.
 - **A federated token across a restart.** FED-2 answers a federated tool's calls 503 until the next renewal, up to 40 minutes, where a restart lost the exchanged token. Whether the issuer asks again sooner on a 503, or the proxy keeps exchanged tokens where a restart finds them, is not decided.
 - **Client authentication at a tool's issuer.** FED-1 sends none, so an issuer that requires it is not served in this release.
 - **A token bound to its workspace.** A tool token is a bearer within its hour, as interface 5's model token is.

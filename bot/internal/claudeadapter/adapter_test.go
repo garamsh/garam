@@ -246,6 +246,37 @@ func TestAdapter_ToolProxyServesOnlyTheToolsURL(t *testing.T) {
 	assert.Equal(t, "200 ", said(t, r.run("s", "two", askTool)), "the control: its URL is")
 }
 
+// TestAdapter_ReachesAToolNamedByItsSocketAtItsRootAlone holds TOOL-3: the harness's loopback proxy
+// of a tool named by its socket sends each request to the socket's root, with the token its file
+// holds then, and refuses another path.
+func TestAdapter_ReachesAToolNamedByItsSocketAtItsRootAlone(t *testing.T) {
+	r := newRig(t)
+	// A socket's path is short, so it is under a short folder of its own.
+	dir, err := os.MkdirTemp("", "tool")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	listener, err := net.Listen("unix", filepath.Join(dir, "stub.sock"))
+	require.NoError(t, err)
+	atSocket := &claudetest.Server{}
+	server := &http.Server{Handler: atSocket, ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+	r.spec.Tools[0].URL, r.spec.Tools[0].Socket = "", listener.Addr().String()
+	r.start("s")
+
+	assert.Equal(t, "200 ", said(t, r.run("s", "one", askTool)))
+	r.write("tool", "tool-token-2")
+	assert.Equal(t, "200 ", said(t, r.run("s", "two", askTool)))
+	assert.Equal(t, "403 ", said(t, r.run("s", "three", askToolPath)))
+
+	seen := atSocket.Seen()
+	require.Len(t, seen, 2, "the requests at the socket")
+	assert.Equal(t, "/", seen[0].Path, "the server's endpoint is the socket's root")
+	assert.Equal(t, "Bearer tool-token-1", seen[0].Authorization)
+	assert.Equal(t, "Bearer tool-token-2", seen[1].Authorization)
+	assert.Empty(t, r.tool.Seen(), "nothing reached a server at a URL")
+}
+
 func TestAdapter_AnswersNothingWhenAnUpstreamTokenCannotBeRead(t *testing.T) {
 	r := newRig(t)
 	r.start("s")

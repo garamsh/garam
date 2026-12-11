@@ -64,6 +64,20 @@ type Spec struct {
 	// written. They hold no secret, and an implementation without Capabilities.Labels refuses any
 	// (LABEL-1).
 	Labels map[string]string
+	// SocketDirs are directories of the caller's host the workspace sees, read-only, each at its
+	// Path, so that it connects to the Unix sockets the caller listens on in them. An implementation
+	// without Capabilities.Sockets refuses any (SOCK-1). Added in release 0.9.0.
+	SocketDirs []SocketDir
+}
+
+// SocketDir is a directory of the caller's host that holds the Unix sockets the caller serves one
+// workspace, and where the workspace sees it (SOCK-1).
+type SocketDir struct {
+	// Host is the directory's absolute, clean path on the caller's host.
+	Host string
+	// Path is where the workspace sees it: a path CheckPath takes, neither DataPath, under it nor
+	// above it.
+	Path string
 }
 
 // Resources are what one workspace gets, each more than zero.
@@ -174,7 +188,36 @@ func (s Spec) checkRest() error {
 		}
 	}
 
+	return checkSocketDirs(s.SocketDirs)
+}
+
+// checkSocketDirs refuses a socket directory whose host path is not absolute and clean or is "/",
+// whose path CheckPath refuses or meets DataPath, or whose path is another's, under it or above it
+// (SOCK-1).
+func checkSocketDirs(dirs []SocketDir) error {
+	for i, d := range dirs {
+		if !path.IsAbs(d.Host) || path.Clean(d.Host) != d.Host || d.Host == "/" {
+			return fmt.Errorf("%w: socket directory %q is not absolute and clean, or is /", ErrInvalid, d.Host)
+		}
+		if err := CheckPath(d.Path); err != nil {
+			return err
+		}
+		if nested(d.Path, DataPath) {
+			return fmt.Errorf("%w: socket directory path %q meets the data volume's %s", ErrInvalid, d.Path, DataPath)
+		}
+		for _, other := range dirs[:i] {
+			if nested(d.Path, other.Path) {
+				return fmt.Errorf("%w: socket directory paths %q and %q meet", ErrInvalid, other.Path, d.Path)
+			}
+		}
+	}
+
 	return nil
+}
+
+// nested reports whether a and b, absolute and clean, are one path or one is under the other.
+func nested(a, b string) bool {
+	return a == b || strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/")
 }
 
 func (r EgressRule) check() error {
@@ -194,7 +237,7 @@ func (r EgressRule) check() error {
 }
 
 // SameSpec reports whether a and b ask for the same workspace, the comparison Create's
-// idempotency makes (LIFE-1). The order of Ports and of Egress counts, as written. Every field it
+// idempotency makes (LIFE-1). The order of Ports, of Egress and of SocketDirs counts, as written. Every field it
 // compares reaches the backend unchanged, so a backend that compares what it was given, as naru's
 // Machine API does, makes the same comparison.
 func SameSpec(a, b Spec) bool {
@@ -206,7 +249,8 @@ func SameSpec(a, b Spec) bool {
 			return x.Prefix == y.Prefix && x.Protocol == y.Protocol && slices.Equal(x.Ports, y.Ports)
 		}) &&
 		a.FromSnapshot == b.FromSnapshot &&
-		maps.Equal(a.Labels, b.Labels)
+		maps.Equal(a.Labels, b.Labels) &&
+		slices.Equal(a.SocketDirs, b.SocketDirs)
 }
 
 // Phase is where a workspace is in its life. A caller reads a phase it does not know as

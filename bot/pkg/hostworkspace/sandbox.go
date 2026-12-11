@@ -132,6 +132,11 @@ func (p *Provider) args(name v1alpha1.Name, spec v1alpha1.Spec, l layout) []stri
 	if l.egress != "" {
 		inner = append(inner, "--ro-bind", l.egress, egressMount)
 	}
+	// Each socket directory is bound as it stands, so a socket its caller makes again is reached
+	// (SOCK-1).
+	for _, d := range spec.SocketDirs {
+		inner = append(inner, "--ro-bind", d.Host, d.Path)
+	}
 	if p.cfg.LoginDir != "" {
 		inner = append(inner, "--ro-bind", p.cfg.LoginDir, LoginPath)
 	}
@@ -146,6 +151,9 @@ func (p *Provider) args(name v1alpha1.Name, spec v1alpha1.Spec, l layout) []stri
 	}
 	if l.egress != "" {
 		inner = append(inner, "--egress", egressMount+"/"+egressSocketName)
+	}
+	for _, d := range spec.SocketDirs {
+		inner = append(inner, "--socket-dir", d.Path)
 	}
 	inner = append(inner, "--")
 	inner = append(inner, p.cfg.Entrypoint...)

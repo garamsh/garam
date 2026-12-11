@@ -8,6 +8,7 @@ The normative specification of garam-bot's interface 3, the workspace provider, 
 - Lifecycle
 - Guest access
 - Network
+- Socket directories
 - Snapshots
 - Errors
 - The wire
@@ -43,7 +44,7 @@ What this interface does not carry:
 ## Workspaces and names
 
 - **NAME-1.** A workspace and a snapshot are named by the caller, with a DNS label of at most 63 characters (`ParseName`). An implementation MUST refuse any other name with `ErrInvalid`. Names are the caller's own: an implementation MUST answer a name another caller holds as `ErrNotFound`.
-- **SPEC-1.** An implementation MUST refuse with `ErrInvalid` a spec that `Spec.Check` refuses: an image that is not `repository@sha256:<digest>`, a resource that is zero, port 0 or a repeated port, an env name that is empty or holds `=`, a label that LABEL-1's form refuses, or an egress rule that is malformed or whose prefix is not in canonical form. `Spec.Check` refuses at least what naru's Machine API refuses of the fields it maps to, so no spec it takes is refused there. An implementation that reports `Capabilities.HostTools` applies `Spec.CheckHost` in place of `Spec.Check` (HOST-1).
+- **SPEC-1.** An implementation MUST refuse with `ErrInvalid` a spec that `Spec.Check` refuses: an image that is not `repository@sha256:<digest>`, a resource that is zero, port 0 or a repeated port, an env name that is empty or holds `=`, a label that LABEL-1's form refuses, an egress rule that is malformed or whose prefix is not in canonical form, or a socket directory that SOCK-1's form refuses. `Spec.Check` refuses at least what naru's Machine API refuses of the fields it maps to, so no spec it takes is refused there. An implementation that reports `Capabilities.HostTools` applies `Spec.CheckHost` in place of `Spec.Check` (HOST-1).
 - **HOST-1.** An implementation that reports `Capabilities.HostTools` (release 0.8.0) runs a workspace on the host's own tools, with no image: it MUST refuse a spec that names an image with `ErrUnsupported`, and otherwise refuse with `ErrInvalid` what `Spec.CheckHost` refuses, every rule of `Spec.Check` but the image's. One that does not report it MUST refuse a spec with no image with `ErrInvalid`, as `Spec.Check` does. The caller learns which by `Capabilities`, so a caller that names an image for each harness names none for such an implementation.
 - `Resources.CPU` is whole CPUs. A caller rounds a WorkspaceClass's `cpu` up to whole CPUs before it creates, so every field of a spec reaches the backend as the caller wrote it.
 - A workspace has one data volume of `Resources.DiskBytes`, mounted at `DataPath`, `/workspace`. What survives a stop, a start, a move inside the backend and a restore is what is under it, and nothing else is promised to (DATA-1).
@@ -85,6 +86,20 @@ What this interface does not carry:
 - What reaches a workspace is a connection to one of its spec's `Ports`, and nothing else.
 - The rules are prefixes, not host names: the caller resolves what a bot's `permissions.egress` names, the model gateway and the tool endpoints of interface 2, and writes their addresses as rules.
 - **The place's own services are reached by egress too.** A workspace reaches the bot's tool proxy and the model gateway only through an egress rule to their address. So the place runs them where its workspaces can reach them. A naru host drops every connection from a Machine to the host's own addresses (naru `docs/architecture/host.md`, its Networks entry: "The input chain drops and counts a new connection from a tap … to any address of the host"), so for naru Machines they run off the host: in the cluster whose connector drives the Machines.
+
+## Socket directories
+
+- **SOCK-1.** An implementation that reports `Capabilities.Sockets` (release 0.9.0) serves a spec's `SocketDirs`: each is a directory of the caller's host, `Host`, that the workspace sees at `Path`, so that a process in the workspace connects to the Unix sockets the caller listens on in it. Such an implementation:
+  - MUST show the directory as it stands, not as it stood at `Create`: a socket the caller makes in it, or makes again after its own restart, is reached at its path in the workspace without a new `Create`;
+  - MUST show it read-only: nothing in the workspace writes, removes or renames anything in it, nor binds a socket there;
+  - MUST show nothing of the host above it, and keeps it across a stop and a start;
+  - answers it in every read, as written, and `SameSpec` compares it, so a `Create` of a name under other directories is `ErrConflict`.
+
+  One that does not report it MUST refuse a spec carrying any with `ErrUnsupported`, never run it without them.
+  - **The form.** `Host` is absolute, clean and not `/`. `Path` is a path `CheckPath` takes, neither `DataPath`, under it nor above it, and neither another directory's path, under it nor above it. `Spec.Check` refuses any other with `ErrInvalid` (SPEC-1).
+  - **Who connects.** The workspace's user is the implementation's to choose, so the caller makes the directory searchable and each socket in it connectable by every user (modes `0755` and `0666`). A socket is no authentication, as a port is not (DIAL-1): the listener behind it authenticates each connection itself.
+  - **One kernel.** A Unix socket reaches across mount namespaces of one kernel only, and `Host` is a path of the caller's host, which a provider reached over the wire shares (WIRE-1). An implementation whose workspaces run in a virtual machine, or on another host, reports it false.
+  - **What it is for.** The PC daemon serves a Bot's harness the tools its owner's client serves on a socket in such a directory, so the harness reaches them with no network (garam-bot ADR 0061 decision 7, ADR 0062).
 
 ## Snapshots
 
@@ -212,6 +227,7 @@ Each mapping is its implementation issue's to build, and this section is what th
 | `Stdin` | true: the `exec` subresource carries stdin | the engine's exec | false: Exec takes no input | true |
 | `Labels` | true: labels of the Pod, the claim and the NetworkPolicy, and the spec the claim records. The provider's own key, `garam-bot.garam.sh/workspace`, which its NetworkPolicy selects by, is refused with `ErrInvalid` | true: labels of the container and both volumes, and the spec the container records. Any key under `garam-bot.garam.sh/` is refused with `ErrInvalid` | true: the whole spec, labels with it, is recorded in the Machine's annotations, and one past mvmd's 16 KiB of them is refused with `ErrInvalid` | true: the spec the workspace's folder records |
 | `Snapshot` | a VolumeSnapshot, where the cluster serves the API | false: `Snapshot` answers `ErrUnsupported` | Snapshot disk | false: `Snapshot` answers `ErrUnsupported` |
+| `SocketDirs` | false: the Pod runs on a node, not the caller's host | true: a read-only bind of each directory | false: a Machine runs its own kernel | true: a read-only bind of each directory, whose sockets alone Landlock lets the workspace connect to beside its egress proxy's |
 
 ## Versioning and compatibility
 

@@ -31,6 +31,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -490,6 +491,10 @@ func (p *place) change(name string, key workspaceaccess.Bot) (any, error) {
 func (p *place) addBot(args []string) (any, error) {
 	if len(args) < 2 {
 		return nil, errors.New("bot takes NAMESPACE NAME and its flags")
+	}
+	// A cluster serves no garam tool until B6, and has no place owner's login.
+	if slices.Contains(args, "--socket-tool") || slices.Contains(args, "--user-login") {
+		return map[string]string{"cannotModel": "a cluster serves no garam tool at a socket, and has no place owner's login"}, nil
 	}
 	key := workspaceaccess.Bot{Namespace: args[0], Name: args[1]}
 	held := &bot{

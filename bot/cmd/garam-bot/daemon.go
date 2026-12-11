@@ -27,6 +27,8 @@ type daemonConfig struct {
 	admitUIDs   []int
 	admitDir    string
 	hostDir     string
+	// The directory each workspace's tool sockets are made under, none where empty (ADR 0062).
+	toolSocketDir string
 	// The container provider the daemon links: none where all are unset.
 	containerHost   string
 	helperImage     string
@@ -69,6 +71,7 @@ func newDaemonCommand() *cobra.Command {
 	flags.StringVar(&cfg.options.Namespace, "namespace", "default", "the one namespace the place holds (OBJ-1)")
 	flags.StringVar(&cfg.options.Kind, "kind", v1alpha1.PlacePC, "the place's kind: pc or naruHost (PLACE-1)")
 	flags.StringVar(&cfg.hostDir, "host-dir", "/run/garam-bot-daemon/host", "the directory of the host child's files: the trust and credential it reaches the daemon with, and its status; the daemon's account's alone")
+	flags.StringVar(&cfg.toolSocketDir, "tool-socket-dir", "/run/garam-bot-daemon/tools", "the directory the daemon makes each workspace's tool sockets under, a directory each that the workspace binds at /run/garam-tools, where its Bot reaches its garam-mode tools; empty, a Bot reaches none")
 	flags.StringVar(&cfg.containerHost, "container-host", "", "the container engine's socket, such as unix:///run/user/1000/podman/podman.sock, that the Bots' workspaces run on")
 	flags.StringVar(&cfg.helperImage, "workspace-helper-image", "", "the workspace file helper's image, repository@sha256:<digest>")
 	flags.StringToStringVar(&cfg.workspaceImages, "workspace-image", nil, "the image of a harness's workspaces, harness=image, repeated for each; with --container-host and --workspace-helper-image, or none of the three, and then the daemon serves no workspaces")
@@ -158,7 +161,7 @@ func workspacesOf(ctx context.Context, cfg daemonConfig, place string) (*daemon.
 		return nil, nil, fmt.Errorf("link the container provider: %w", err)
 	}
 	linked := []*containerworkspace.Provider{provider}
-	workspaces := &daemon.WorkspaceProvider{Name: containerProvider, Provider: provider, Images: cfg.workspaceImages}
+	workspaces := &daemon.WorkspaceProvider{Name: containerProvider, Provider: provider, Images: cfg.workspaceImages, ToolSockets: cfg.toolSocketDir}
 	// With the network on, a Bot that declares no permissions.egress has its workspace from a provider
 	// beside the first whose network is off: the engine takes the network off a workspace of the
 	// place alone, and the place's network reaches a Bot only where it declares egress.

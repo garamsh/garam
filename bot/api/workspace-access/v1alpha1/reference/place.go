@@ -31,10 +31,18 @@ type bot struct {
 	tools       []string
 	// federated maps each tool the place obtains by an exchange of the bot's own token to its audience.
 	federated map[string]string
-	// unavailable are tools the bot declares that the place holds unavailable, as a garam tool is
-	// until B6 (WS-1).
+	// unavailable are tools the bot declares that the place holds unavailable (WS-1).
 	unavailable []string
+	// sockets are the garam tools the place serves at a socket in the workspace (WS-1), whose tokens
+	// are its own to issue (interface 8's GARAM-1).
+	sockets []string
+	// userLogin is a bot whose harness reaches its model by the place owner's own login, as at a PC:
+	// its session tokens name no model token (TOK-1).
+	userLogin bool
 }
+
+// SocketDir is the directory in a workspace the reference answers its socket tools in.
+const SocketDir = "/run/garam-tools/"
 
 func (b *bot) key() string { return b.namespace + "/" + b.name }
 
@@ -226,6 +234,12 @@ func (b *bot) sortedTools() []string {
 		return slices.Contains(b.unavailable, name) || b.federated[name] != "" && !ok
 	})
 	return slices.Sorted(slices.Values(served))
+}
+
+// needsIssuer reports whether a token the bot's session tokens name is one the place's issuers give: a
+// model token, or a tool's at the tool proxy. A garam tool's at a socket is the place's own (TOK-1).
+func (b *bot) needsIssuer() bool {
+	return !b.userLogin || slices.ContainsFunc(b.sortedTools(), func(name string) bool { return !slices.Contains(b.sockets, name) })
 }
 
 // exchanged answers the audience of a federated tool the place serves the bot. A tool of the place's

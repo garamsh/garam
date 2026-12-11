@@ -43,6 +43,8 @@ type onePlace struct {
 	// uid is the assigned Bot's, empty where the instance is assigned none.
 	uid     string
 	stopped bool
+	// kind is the place's kind, none where a test names none.
+	kind string
 }
 
 func (p *onePlace) Trust() (string, jose.JSONWebKeySet) {
@@ -90,7 +92,7 @@ func (p *onePlace) SetEgressRemade(name string) {
 	}
 }
 
-func (p *onePlace) Place() v1alpha1.Place                 { return v1alpha1.Place{ID: "pc"} }
+func (p *onePlace) Place() v1alpha1.Place                 { return v1alpha1.Place{ID: "pc", Kind: p.kind} }
 func (p *onePlace) PutWorkspace(v1alpha1.Workspace) error { return nil }
 
 // faultyProvider is workspacefake whose Create and Get a test makes fail or hang.
@@ -139,6 +141,15 @@ func newTestAccess(t *testing.T, log *bytes.Buffer) (*accessServer, *onePlace, *
 // acquire sends the Bot's acquire as the host instance, proven by key.
 func acquire(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateKey) (int, access.Code) {
 	t.Helper()
+	response := send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")
+	var body access.ErrorBody
+	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &body))
+	return response.Code, body.Error
+}
+
+// send sends a call of the Bot's at path as the host instance, proven by key.
+func send(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateKey, method, path string) *httptest.ResponseRecorder {
+	t.Helper()
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: place.key}, (&jose.SignerOptions{}).WithHeader("kid", "k"))
 	require.NoError(t, err)
 	now := time.Now()
@@ -150,10 +161,9 @@ func acquire(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateK
 	prover, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: key},
 		(&jose.SignerOptions{EmbedJWK: true}).WithType("dpop+jwt"))
 	require.NoError(t, err)
-	path := access.WorkspacesPath + "main"
 	digest := sha256.Sum256([]byte(credential))
 	claims, err := json.Marshal(map[string]any{
-		"htm": http.MethodPut, "htu": testOrigin + path, "iat": now.Unix(), "jti": rand.Text(),
+		"htm": method, "htu": testOrigin + path, "iat": now.Unix(), "jti": rand.Text(),
 		"ath": base64.RawURLEncoding.EncodeToString(digest[:]),
 	})
 	require.NoError(t, err)
@@ -161,15 +171,13 @@ func acquire(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateK
 	require.NoError(t, err)
 	proof, err := signed.CompactSerialize()
 	require.NoError(t, err)
-	request := httptest.NewRequest(http.MethodPut, testOrigin+path, nil)
+	request := httptest.NewRequest(method, testOrigin+path, nil)
 	request.Header.Set("Authorization", "Bearer "+credential)
 	request.Header.Set("DPoP", proof)
 	request.Header.Set(access.HeaderBot, "ada")
 	response := httptest.NewRecorder()
 	s.ServeHTTP(response, request)
-	var body access.ErrorBody
-	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &body))
-	return response.Code, body.Error
+	return response
 }
 
 func newKey(t *testing.T) *ecdsa.PrivateKey {

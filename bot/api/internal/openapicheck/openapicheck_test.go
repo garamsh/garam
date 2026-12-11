@@ -35,6 +35,7 @@ type Outer struct {
 	Name  string            `json:"name"`
 	Mode  Mode              `json:"mode,omitempty"`
 	Inner Inner             `json:"inner"`
+	Later Inner             `json:"later,omitzero"`
 	Any   json.RawMessage   `json:"any,omitempty"`
 	Data  []byte            `json:"data"`
 	List  []Inner           `json:"list,omitempty"`
@@ -67,6 +68,7 @@ components:
         name: { type: string }
         mode: { $ref: "#/components/schemas/Mode" }
         inner: { $ref: "#/components/schemas/Inner" }
+        later: { $ref: "#/components/schemas/Inner" }
         any: {}
         data: { type: string, format: byte }
         list: { type: array, items: { $ref: "#/components/schemas/Inner" } }

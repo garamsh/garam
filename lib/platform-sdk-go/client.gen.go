@@ -2329,6 +2329,21 @@ type OAuthError struct {
 // OAuthErrorError `invalid_request` for a missing or malformed parameter; `invalid_client` for a `client_id` other than `garam-cli`; `invalid_grant` for a device code or refresh token garam holds nothing live for; `unsupported_grant_type` for any other grant; RFC 8628 §3.5's four while a device code is polled; and RFC 8693's `invalid_target` for an `audience` the issuer holds no service by (ADR-0141).
 type OAuthErrorError string
 
+// OAuthFormCallback defines model for OAuthFormCallback.
+type OAuthFormCallback struct {
+	// Code The authorization code.
+	Code *string `json:"code,omitempty"`
+
+	// Error The provider's refusal, such as `user_cancelled_authorize`.
+	Error *string `json:"error,omitempty"`
+
+	// State The state the login issued.
+	State *string `json:"state,omitempty"`
+
+	// User Apple's JSON of the person's name and email, sent on the first authorization alone and not signed.
+	User *string `json:"user,omitempty"`
+}
+
 // OperationAuthority defines model for OperationAuthority.
 type OperationAuthority struct {
 	// Authority Opaque. garam stores only its hash and cannot answer it again.
@@ -3212,6 +3227,9 @@ type DescribeGrnParams struct {
 	Grn string `form:"grn" json:"grn"`
 }
 
+// OauthFormCallbackFormdataRequestBody defines body for OauthFormCallback for application/x-www-form-urlencoded ContentType.
+type OauthFormCallbackFormdataRequestBody = OAuthFormCallback
+
 // RequestDeviceCodeFormdataRequestBody defines body for RequestDeviceCode for application/x-www-form-urlencoded ContentType.
 type RequestDeviceCodeFormdataRequestBody = DeviceCodeRequest
 
@@ -3422,6 +3440,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /auth/callback/{provider} (the `OauthCallback` operationId).
 	OauthCallback(ctx context.Context, provider Provider, params *OauthCallbackParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// OauthFormCallbackWithBody Take a provider's answer posted by form and continue it as the `GET` callback.
+	//
+	// For a provider that answers by form post (`response_mode=form_post`), Apple's. The post is cross-site, so it carries none of the login's `SameSite=Lax` cookies, and nothing is exchanged here: it answers 303 to this same URL with `code` and `state` in the query, a top-level `GET` that does carry them, and the `GET` callback checks the state and the PKCE verifier as for any provider (ADR-0235). A name the post carries, which Apple sends on the first authorization alone, is held in a short-lived cookie bound to the state, names the account the callback creates, and reaches no URL. A post carrying `error`, or no code or state, is refused. A provider that does not answer by form post answers 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /auth/callback/{provider} (the `OauthFormCallback` operationId).
+	OauthFormCallbackWithBody(ctx context.Context, provider Provider, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// OauthFormCallbackWithFormdataBody Take a provider's answer posted by form and continue it as the `GET` callback.
+	//
+	// For a provider that answers by form post (`response_mode=form_post`), Apple's. The post is cross-site, so it carries none of the login's `SameSite=Lax` cookies, and nothing is exchanged here: it answers 303 to this same URL with `code` and `state` in the query, a top-level `GET` that does carry them, and the `GET` callback checks the state and the PKCE verifier as for any provider (ADR-0235). A name the post carries, which Apple sends on the first authorization alone, is held in a short-lived cookie bound to the state, names the account the callback creates, and reaches no URL. A post carrying `error`, or no code or state, is refused. A provider that does not answer by form post answers 404.
+	//
+	// Takes a body of the `application/x-www-form-urlencoded` content type.
+	//
+	// Corresponds with POST /auth/callback/{provider} (the `OauthFormCallback` operationId).
+	OauthFormCallbackWithFormdataBody(ctx context.Context, provider Provider, body OauthFormCallbackFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RequestDeviceCodeWithBody Start a device sign-in for the CLI.
 	//
@@ -4765,6 +4801,44 @@ func (c *Client) GetIssuerConfiguration(ctx context.Context, reqEditors ...Reque
 // Corresponds with GET /auth/callback/{provider} (the `OauthCallback` operationId).
 func (c *Client) OauthCallback(ctx context.Context, provider Provider, params *OauthCallbackParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewOauthCallbackRequest(c.Server, provider, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// OauthFormCallbackWithBody Take a provider's answer posted by form and continue it as the `GET` callback.
+//
+// For a provider that answers by form post (`response_mode=form_post`), Apple's. The post is cross-site, so it carries none of the login's `SameSite=Lax` cookies, and nothing is exchanged here: it answers 303 to this same URL with `code` and `state` in the query, a top-level `GET` that does carry them, and the `GET` callback checks the state and the PKCE verifier as for any provider (ADR-0235). A name the post carries, which Apple sends on the first authorization alone, is held in a short-lived cookie bound to the state, names the account the callback creates, and reaches no URL. A post carrying `error`, or no code or state, is refused. A provider that does not answer by form post answers 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /auth/callback/{provider} (the `OauthFormCallback` operationId).
+func (c *Client) OauthFormCallbackWithBody(ctx context.Context, provider Provider, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewOauthFormCallbackRequestWithBody(c.Server, provider, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// OauthFormCallbackWithFormdataBody Take a provider's answer posted by form and continue it as the `GET` callback.
+//
+// For a provider that answers by form post (`response_mode=form_post`), Apple's. The post is cross-site, so it carries none of the login's `SameSite=Lax` cookies, and nothing is exchanged here: it answers 303 to this same URL with `code` and `state` in the query, a top-level `GET` that does carry them, and the `GET` callback checks the state and the PKCE verifier as for any provider (ADR-0235). A name the post carries, which Apple sends on the first authorization alone, is held in a short-lived cookie bound to the state, names the account the callback creates, and reaches no URL. A post carrying `error`, or no code or state, is refused. A provider that does not answer by form post answers 404.
+//
+// Takes a body of the `application/x-www-form-urlencoded` content type.
+//
+// Corresponds with POST /auth/callback/{provider} (the `OauthFormCallback` operationId).
+func (c *Client) OauthFormCallbackWithFormdataBody(ctx context.Context, provider Provider, body OauthFormCallbackFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewOauthFormCallbackRequestWithFormdataBody(c.Server, provider, body)
 	if err != nil {
 		return nil, err
 	}
@@ -7770,6 +7844,53 @@ func NewOauthCallbackRequest(server string, provider Provider, params *OauthCall
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewOauthFormCallbackRequestWithFormdataBody calls the generic OauthFormCallback builder with application/x-www-form-urlencoded body
+func NewOauthFormCallbackRequestWithFormdataBody(server string, provider Provider, body OauthFormCallbackFormdataRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	bodyStr, err := runtime.MarshalForm(body, nil)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = strings.NewReader(bodyStr.Encode())
+	return NewOauthFormCallbackRequestWithBody(server, provider, "application/x-www-form-urlencoded", bodyReader)
+}
+
+// NewOauthFormCallbackRequestWithBody constructs an http.Request for the OauthFormCallback method, with any body, and a specified content type
+func NewOauthFormCallbackRequestWithBody(server string, provider Provider, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider", provider, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/auth/callback/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -13585,6 +13706,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /auth/callback/{provider} (the `OauthCallback` operationId).
 	OauthCallbackWithResponse(ctx context.Context, provider Provider, params *OauthCallbackParams, reqEditors ...RequestEditorFn) (*OauthCallbackResponse, error)
 
+	// OauthFormCallbackWithBodyWithResponse Take a provider's answer posted by form and continue it as the `GET` callback.
+	//
+	// For a provider that answers by form post (`response_mode=form_post`), Apple's. The post is cross-site, so it carries none of the login's `SameSite=Lax` cookies, and nothing is exchanged here: it answers 303 to this same URL with `code` and `state` in the query, a top-level `GET` that does carry them, and the `GET` callback checks the state and the PKCE verifier as for any provider (ADR-0235). A name the post carries, which Apple sends on the first authorization alone, is held in a short-lived cookie bound to the state, names the account the callback creates, and reaches no URL. A post carrying `error`, or no code or state, is refused. A provider that does not answer by form post answers 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/callback/{provider} (the `OauthFormCallback` operationId).
+	OauthFormCallbackWithBodyWithResponse(ctx context.Context, provider Provider, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*OauthFormCallbackResponse, error)
+
+	// OauthFormCallbackWithFormdataBodyWithResponse Take a provider's answer posted by form and continue it as the `GET` callback.
+	//
+	// For a provider that answers by form post (`response_mode=form_post`), Apple's. The post is cross-site, so it carries none of the login's `SameSite=Lax` cookies, and nothing is exchanged here: it answers 303 to this same URL with `code` and `state` in the query, a top-level `GET` that does carry them, and the `GET` callback checks the state and the PKCE verifier as for any provider (ADR-0235). A name the post carries, which Apple sends on the first authorization alone, is held in a short-lived cookie bound to the state, names the account the callback creates, and reaches no URL. A post carrying `error`, or no code or state, is refused. A provider that does not answer by form post answers 404.
+	//
+	// Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/callback/{provider} (the `OauthFormCallback` operationId).
+	OauthFormCallbackWithFormdataBodyWithResponse(ctx context.Context, provider Provider, body OauthFormCallbackFormdataRequestBody, reqEditors ...RequestEditorFn) (*OauthFormCallbackResponse, error)
+
 	// RequestDeviceCodeWithBodyWithResponse Start a device sign-in for the CLI.
 	//
 	// The device authorization request of RFC 8628 §3.1, which `garam login` makes (ADR-0120). It carries no credential. `client_id` is `garam-cli`, the one client garam knows; `client_name`, where given, is what the CLI runs on, shown on the session it opens.
@@ -15154,6 +15293,68 @@ func (r OauthCallbackResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r OauthCallbackResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// OauthFormCallbackResponse303Headers the declared response headers of an HTTP 303 response for OauthFormCallback
+type OauthFormCallbackResponse303Headers struct {
+	Location *string
+}
+
+type OauthFormCallbackResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// Headers303 the parsed response headers for an HTTP 303 response
+	Headers303 *OauthFormCallbackResponse303Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r OauthFormCallbackResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r OauthFormCallbackResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r OauthFormCallbackResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r OauthFormCallbackResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r OauthFormCallbackResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r OauthFormCallbackResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r OauthFormCallbackResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -23164,6 +23365,36 @@ func (c *ClientWithResponses) OauthCallbackWithResponse(ctx context.Context, pro
 	return ParseOauthCallbackResponse(rsp)
 }
 
+// OauthFormCallbackWithBodyWithResponse Take a provider's answer posted by form and continue it as the `GET` callback.
+//
+// For a provider that answers by form post (`response_mode=form_post`), Apple's. The post is cross-site, so it carries none of the login's `SameSite=Lax` cookies, and nothing is exchanged here: it answers 303 to this same URL with `code` and `state` in the query, a top-level `GET` that does carry them, and the `GET` callback checks the state and the PKCE verifier as for any provider (ADR-0235). A name the post carries, which Apple sends on the first authorization alone, is held in a short-lived cookie bound to the state, names the account the callback creates, and reaches no URL. A post carrying `error`, or no code or state, is refused. A provider that does not answer by form post answers 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/callback/{provider} (the `OauthFormCallback` operationId).
+func (c *ClientWithResponses) OauthFormCallbackWithBodyWithResponse(ctx context.Context, provider Provider, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*OauthFormCallbackResponse, error) {
+	rsp, err := c.OauthFormCallbackWithBody(ctx, provider, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseOauthFormCallbackResponse(rsp)
+}
+
+// OauthFormCallbackWithFormdataBodyWithResponse Take a provider's answer posted by form and continue it as the `GET` callback.
+//
+// For a provider that answers by form post (`response_mode=form_post`), Apple's. The post is cross-site, so it carries none of the login's `SameSite=Lax` cookies, and nothing is exchanged here: it answers 303 to this same URL with `code` and `state` in the query, a top-level `GET` that does carry them, and the `GET` callback checks the state and the PKCE verifier as for any provider (ADR-0235). A name the post carries, which Apple sends on the first authorization alone, is held in a short-lived cookie bound to the state, names the account the callback creates, and reaches no URL. A post carrying `error`, or no code or state, is refused. A provider that does not answer by form post answers 404.
+//
+// Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/callback/{provider} (the `OauthFormCallback` operationId).
+func (c *ClientWithResponses) OauthFormCallbackWithFormdataBodyWithResponse(ctx context.Context, provider Provider, body OauthFormCallbackFormdataRequestBody, reqEditors ...RequestEditorFn) (*OauthFormCallbackResponse, error) {
+	rsp, err := c.OauthFormCallbackWithFormdataBody(ctx, provider, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseOauthFormCallbackResponse(rsp)
+}
+
 // RequestDeviceCodeWithBodyWithResponse Start a device sign-in for the CLI.
 //
 // The device authorization request of RFC 8628 §3.1, which `garam login` makes (ADR-0120). It carries no credential. `client_id` is `garam-cli`, the one client garam knows; `client_name`, where given, is what the CLI runs on, shown on the session it opens.
@@ -25669,6 +25900,62 @@ func ParseOauthCallbackResponse(rsp *http.Response) (*OauthCallbackResponse, err
 			headers.Location = &value
 		}
 		response.Headers302 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseOauthFormCallbackResponse parses an HTTP response from a OauthFormCallbackWithResponse call
+func ParseOauthFormCallbackResponse(rsp *http.Response) (*OauthFormCallbackResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &OauthFormCallbackResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 303:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 303:
+		var headers OauthFormCallbackResponse303Headers
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers303 = &headers
 	}
 
 	return response, nil

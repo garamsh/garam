@@ -11,6 +11,7 @@ exclude:
   login: a browser redirect to the provider; the CLI signs in by the device grant (ADR-0120)
   loginWithReturnPath: the same redirect, with the console path it lands on
   oauthCallback: the provider's redirect back to the browser
+  oauthFormCallback: the provider's form post back to the browser
   loginPassword: the CLI never sees a password (ADR-0120)
   registerPassword: the CLI never sees a password (ADR-0120)
   issueSessionHandoff: hands a browser's sign-in to another app's host; a bearer is refused (ADR-0131)

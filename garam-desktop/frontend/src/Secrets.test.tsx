@@ -20,8 +20,8 @@ import { stubHub } from "./stubHub";
 afterEach(cleanup);
 
 const PEOPLE = [
-  { id: "ada", kind: Kind.KindBot, name: "Ada", role: "", soul: "" },
-  { id: "bo", kind: Kind.KindBot, name: "Bo", role: "", soul: "" },
+  { id: "ada", kind: Kind.KindBot, name: "Ada", role: "", soul: "", look: "" },
+  { id: "bo", kind: Kind.KindBot, name: "Bo", role: "", soul: "", look: "" },
 ];
 
 const STRIPE: Secret = {

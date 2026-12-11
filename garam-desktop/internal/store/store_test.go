@@ -36,7 +36,7 @@ func TestOpen_ClosesTheDatabaseToOthersAndMigratesOnce(t *testing.T) {
 
 	db, err := store.Open(t.Context(), path)
 	require.NoError(t, err)
-	_, err = db.Exec("INSERT INTO participants VALUES ('owner', 'person', 'Ada', '', '')")
+	_, err = db.Exec("INSERT INTO participants (id, kind, name, role, soul) VALUES ('owner', 'person', 'Ada', '', '')")
 	require.NoError(t, err)
 	for p, mode := range map[string]os.FileMode{filepath.Dir(path): 0o700, path: 0o600, path + "-wal": 0o600} {
 		info, err := os.Stat(p)
@@ -135,13 +135,13 @@ func TestOpen_RecordsAsToldTheChatsKeptBeforeVersion13(t *testing.T) {
 		"a chat kept before is in the conversation already; a reply or a hand-off still waits to be told")
 }
 
-func TestOpen_KeepsTheGrantsAndRequestsKeptBeforeSecrets(t *testing.T) {
+func TestOpen_RunsTheBotsKeptBeforeEnginesOnClaudeCode(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "hub.db")
 	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
 	require.NoError(t, err)
 	files, err := filepath.Glob("migrations/*.sql")
 	require.NoError(t, err)
-	before := slices.Index(files, "migrations/0017_secrets.sql")
+	before := slices.Index(files, filepath.Join("migrations", "0016_bot_engines.sql"))
 	require.Positive(t, before)
 	for _, file := range files[:before] {
 		statements, err := os.ReadFile(file)
@@ -151,7 +151,46 @@ func TestOpen_KeepsTheGrantsAndRequestsKeptBeforeSecrets(t *testing.T) {
 	}
 	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
 	require.NoError(t, err)
-	_, err = db.Exec(`INSERT INTO participants VALUES
+	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role, soul) VALUES
+		('owner', 'person', 'Ada', '', ''), ('mira', 'bot', 'mira', 'Writer', '')`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	db, err = store.Open(t.Context(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	engines := map[string]string{}
+	rows, err := db.Query("SELECT id, harness FROM participants")
+	require.NoError(t, err)
+	defer func() { require.NoError(t, rows.Close()) }()
+	for rows.Next() {
+		var id, harness string
+		require.NoError(t, rows.Scan(&id, &harness))
+		engines[id] = harness
+	}
+	require.NoError(t, rows.Err())
+	assert.Equal(t, map[string]string{"owner": "", "mira": "claude-code"}, engines,
+		"a bot kept before ran on the one engine there was, and the owner runs on none")
+}
+
+func TestOpen_KeepsTheGrantsAndRequestsKeptBeforeSecrets(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	before := slices.Index(files, filepath.Join("migrations", "0017_secrets.sql"))
+	require.Positive(t, before)
+	for _, file := range files[:before] {
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		_, err = db.Exec(string(statements))
+		require.NoError(t, err, file)
+	}
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role, soul) VALUES
 		('owner', 'person', 'Ada', '', ''), ('mira', 'bot', 'mira', 'Writer', '')`)
 	require.NoError(t, err)
 	_, err = db.Exec(`INSERT INTO grants VALUES ('mira', 'wake', 'owner'), ('mira', 'tool.call', 'github')`)

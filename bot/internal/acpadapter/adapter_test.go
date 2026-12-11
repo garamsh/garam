@@ -1,0 +1,561 @@
+package acpadapter_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"encoding/pem"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1/conformance"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1/mcpfake"
+	gateway "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
+	"github.com/garamsh/garam/bot/api/model-gateway/v1alpha1/gatewayfake"
+	"github.com/garamsh/garam/bot/internal/acpadapter"
+)
+
+func TestMain(m *testing.M) {
+	if os.Getenv(fakeEnv) == "1" {
+		os.Exit(runFakeAgent(os.Stdin, os.Stdout))
+	}
+	os.Exit(m.Run())
+}
+
+// fakeProfile runs the test binary as the agent. Through the gateway, it gives the agent the proxy's
+// address and the placeholder key, as a real profile's configuration does.
+func fakeProfile(env ...string) acpadapter.Profile {
+	return acpadapter.Profile{
+		Harness: "fake",
+		Command: []string{os.Args[0]},
+		Env:     append([]string{fakeEnv + "=1"}, env...),
+		Gateway: func(_, base, _ string) ([]string, error) {
+			return []string{fakeBase + "=" + base, fakeKey + "=garam-bot-proxy"}, nil
+		},
+	}
+}
+
+// rig is a bridge running the fake agent, with interface 5's reference gateway and an MCP server
+// stub for it to reach, each over TLS, and the workspace's files in a folder of their own.
+type rig struct {
+	t       *testing.T
+	url     string
+	token   string
+	files   string
+	state   string
+	gateway *gatewayfake.Gateway
+	base    string
+	bot     gateway.TokenRequest
+	tools   *mcpfake.Server
+	spec    v1alpha1.SessionSpec
+	root    []byte
+	stubPEM []byte
+}
+
+func newRig(t *testing.T, profile acpadapter.Profile) *rig {
+	t.Helper()
+	r := &rig{t: t, token: "adapter-token", files: t.TempDir(), state: t.TempDir(), tools: &mcpfake.Server{}}
+	r.startGateway()
+	stub := httptest.NewTLSServer(r.tools)
+	t.Cleanup(stub.Close)
+	r.stubPEM = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: stub.Certificate().Raw})
+	r.write("adapter", []byte(r.token))
+	issued, err := r.gateway.Issue(r.bot)
+	require.NoError(t, err)
+	r.write("model-token", []byte(issued.Token))
+	r.write("model-trust.pem", r.root)
+	var tools []v1alpha1.Tool
+	for _, name := range []string{"memory", "search"} {
+		r.write(name+"-token", []byte("tool-token-"+name))
+		r.write(name+"-trust.pem", r.stubPEM)
+		tools = append(tools, v1alpha1.Tool{Name: name, URL: stub.URL + "/" + name, TokenFile: r.path(name + "-token"), TrustFile: r.path(name + "-trust.pem")})
+	}
+	r.spec = v1alpha1.SessionSpec{
+		Bot:          v1alpha1.Bot{Name: "bot"},
+		Instructions: "You are the bridge's test bot.",
+		Model:        v1alpha1.Model{BaseURL: r.base, TokenFile: r.path("model-token"), TrustFile: r.path("model-trust.pem")},
+		Tools:        tools,
+		WorkingDir:   t.TempDir(),
+	}
+	adapter := acpadapter.New(acpadapter.Config{
+		Profile:  profile,
+		Token:    func() ([]byte, error) { return os.ReadFile(r.path("adapter")) },
+		Version:  "9.9.9",
+		StateDir: r.state,
+	})
+	srv := httptest.NewServer(adapter)
+	t.Cleanup(srv.Close)
+	r.url = srv.URL
+
+	return r
+}
+
+func (r *rig) startGateway() {
+	provider := httptest.NewServer(&gatewayfake.Provider{})
+	r.t.Cleanup(provider.Close)
+	upstream, err := url.Parse(provider.URL)
+	require.NoError(r.t, err)
+	signing, err := gatewayfake.NewSigningKey()
+	require.NoError(r.t, err)
+	credentials, err := gatewayfake.NewSigningKey()
+	require.NoError(r.t, err)
+	r.gateway, err = gatewayfake.New(gatewayfake.Config{Upstream: upstream, Key: "sk-provider", SigningKey: signing, Credentials: &gatewayfake.Credentials{Key: credentials}})
+	require.NoError(r.t, err)
+	r.bot = gateway.TokenRequest{Namespace: "bridge", Name: "bot", UID: "uid-bot"}
+	server := httptest.NewTLSServer(r.gateway)
+	r.t.Cleanup(server.Close)
+	r.root = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
+	r.base = server.URL
+}
+
+func (r *rig) path(name string) string { return filepath.Join(r.files, name) }
+
+// write replaces the workspace file name.
+func (r *rig) write(name string, content []byte) {
+	r.t.Helper()
+	require.NoError(r.t, os.WriteFile(r.path(name), content, 0o600))
+}
+
+func (r *rig) do(method, path string, body any) (int, []byte) {
+	r.t.Helper()
+	var raw []byte
+	if body != nil {
+		var err error
+		raw, err = json.Marshal(body)
+		require.NoError(r.t, err)
+	}
+	req, err := http.NewRequest(method, r.url+v1alpha1.PathPrefix+path, bytes.NewReader(raw))
+	require.NoError(r.t, err)
+	req.Header.Set("Authorization", "Bearer "+r.token)
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(r.t, err)
+	defer resp.Body.Close()
+	var out bytes.Buffer
+	_, err = out.ReadFrom(resp.Body)
+	require.NoError(r.t, err)
+
+	return resp.StatusCode, out.Bytes()
+}
+
+func (r *rig) start(id string, spec v1alpha1.SessionSpec) {
+	r.t.Helper()
+	status, body := r.do(http.MethodPut, "sessions/"+id, spec)
+	require.Equal(r.t, http.StatusCreated, status, string(body))
+	r.t.Cleanup(func() { r.do(http.MethodDelete, "sessions/"+id, nil) })
+}
+
+// run gives the session a task of one input and returns the task's events, after it ended.
+func (r *rig) run(session, task, input string) []v1alpha1.Event {
+	r.t.Helper()
+	status, body := r.do(http.MethodPost, "sessions/"+session+"/tasks", v1alpha1.TaskRequest{ID: task, Input: []v1alpha1.Input{{Text: input}}})
+	require.Equal(r.t, http.StatusAccepted, status, string(body))
+	var events []v1alpha1.Event
+	var after uint64
+	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); {
+		status, body := r.do(http.MethodGet, "sessions/"+session+"/events?wait=5&after="+strconv.FormatUint(after, 10), nil)
+		require.Equal(r.t, http.StatusOK, status, string(body))
+		var page v1alpha1.EventPage
+		require.NoError(r.t, json.Unmarshal(body, &page))
+		after = page.Next
+		for _, e := range page.Events {
+			if e.Task == task {
+				events = append(events, e)
+			}
+			if e.Task == task && e.Type == v1alpha1.EventTaskDone {
+				return events
+			}
+		}
+	}
+	r.t.Fatalf("task %s did not end; events %+v", task, events)
+
+	return nil
+}
+
+// said returns the text of the task's only message.
+func said(t *testing.T, events []v1alpha1.Event) string {
+	t.Helper()
+	var texts []string
+	for _, e := range events {
+		if e.Type == v1alpha1.EventMessage {
+			texts = append(texts, e.Text)
+		}
+	}
+	require.Len(t, texts, 1, "events %+v", events)
+
+	return texts[0]
+}
+
+func done(t *testing.T, events []v1alpha1.Event) v1alpha1.Event {
+	t.Helper()
+	require.NotEmpty(t, events)
+	last := events[len(events)-1]
+	require.Equal(t, v1alpha1.EventTaskDone, last.Type)
+
+	return last
+}
+
+// seen asks the fake agent what it was given.
+func (r *rig) seen(session, task string) agentSeen {
+	r.t.Helper()
+	var s agentSeen
+	require.NoError(r.t, json.Unmarshal([]byte(said(r.t, r.run(session, task, askEnv))), &s))
+
+	return s
+}
+
+func envOf(env []string, name string) (string, bool) {
+	for _, kv := range env {
+		if k, v, _ := strings.Cut(kv, "="); k == name {
+			return v, true
+		}
+	}
+
+	return "", false
+}
+
+func TestAdapter_PassesTheConformanceSuite(t *testing.T) {
+	r := newRig(t, fakeProfile())
+	// A tool named by its socket, its stub served at the socket's root (TOOL-3). A socket's path is
+	// short, so it is under a short folder of its own.
+	dir, err := os.MkdirTemp("", "acp")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	listener, err := net.Listen("unix", filepath.Join(dir, "hub.sock"))
+	require.NoError(t, err)
+	socketStub := &mcpfake.Server{}
+	socketServer := &http.Server{Handler: socketStub, ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = socketServer.Serve(listener) }()
+	t.Cleanup(func() { _ = socketServer.Close() })
+	r.write("hub-token", []byte("tool-token-hub"))
+
+	conformance.Run(t, conformance.Subject{
+		BaseURL:         r.url,
+		Token:           r.token,
+		Session:         r.spec,
+		Timeout:         time.Minute,
+		Gateway:         r.gateway,
+		ModelBot:        r.bot,
+		WriteModelToken: func(token string) error { return os.WriteFile(r.path("model-token"), []byte(token+"\n"), 0o600) },
+		GatewayTrust:    r.root,
+		WriteModelTrust: func(roots []byte) error { return os.WriteFile(r.path("model-trust.pem"), roots, 0o600) },
+		Tools:           r.tools,
+		WriteToolToken: func(tool, token string) error {
+			return os.WriteFile(r.path(tool+"-token"), []byte(token+"\n"), 0o600)
+		},
+		ToolTrust: r.stubPEM,
+		WriteToolTrust: func(tool string, roots []byte) error {
+			return os.WriteFile(r.path(tool+"-trust.pem"), roots, 0o600)
+		},
+		SocketTool:   v1alpha1.Tool{Name: "hub", Socket: listener.Addr().String(), TokenFile: r.path("hub-token")},
+		SocketServer: socketStub,
+	})
+}
+
+func TestAdapter_AnswersInfoWithTheProfilesHarness(t *testing.T) {
+	r := newRig(t, fakeProfile())
+	status, body := r.do(http.MethodGet, "info", nil)
+	require.Equal(t, http.StatusOK, status)
+	var info v1alpha1.Info
+	require.NoError(t, json.Unmarshal(body, &info))
+	assert.Equal(t, v1alpha1.Info{Harness: "fake", Version: "9.9.9", SpecRelease: v1alpha1.SpecRelease, Services: []string{"codehub"}}, info)
+}
+
+// TestAdapter_GivesTheAgentEachToolAsALoopbackServerWithNoHeader holds ADR 0048 decision 4: the ACP
+// session names each tool by a loopback proxy's URL and carries no header, so no token.
+func TestAdapter_GivesTheAgentEachToolAsALoopbackServerWithNoHeader(t *testing.T) {
+	r := newRig(t, fakeProfile())
+	r.start("s", r.spec)
+	seen := r.seen("s", "env")
+
+	var servers []struct {
+		Type    string `json:"type"`
+		Name    string `json:"name"`
+		URL     string `json:"url"`
+		Headers []any  `json:"headers"`
+	}
+	require.NoError(t, json.Unmarshal(seen.MCPServers, &servers))
+	require.Len(t, servers, 2)
+	for i, name := range []string{"memory", "search"} {
+		assert.Equal(t, "http", servers[i].Type)
+		assert.Equal(t, name, servers[i].Name)
+		assert.True(t, strings.HasPrefix(servers[i].URL, "http://127.0.0.1:"), servers[i].URL)
+		assert.NotNil(t, servers[i].Headers)
+		assert.Empty(t, servers[i].Headers)
+	}
+	assert.Equal(t, r.spec.WorkingDir, seen.Cwd)
+	assert.Equal(t, 1, seen.Version, "the bridge asks for ACP version 1")
+	assert.NotContains(t, string(seen.MCPServers), "tool-token", "no token is in the session")
+}
+
+func TestAdapter_GivesTheInstructionsAsTheSystemPromptWhereTheAgentTakesOne(t *testing.T) {
+	r := newRig(t, fakeProfile())
+	r.start("s", r.spec)
+	seen := r.seen("s", "env")
+
+	assert.JSONEq(t, `{"mode":"append","content":[{"type":"text","text":"You are the bridge's test bot."}]}`, string(seen.SystemPrompt))
+	assert.Equal(t, []string{askEnv}, seen.Prompt, "the prompt carries the task alone")
+}
+
+func TestAdapter_GivesTheInstructionsAsThePromptsFirstBlockWhereTheAgentTakesNoSystemPrompt(t *testing.T) {
+	r := newRig(t, fakeProfile(fakeNoSystemPrompt+"=1"))
+	r.start("s", r.spec)
+	status, body := r.do(http.MethodPost, "sessions/s/tasks", v1alpha1.TaskRequest{ID: "env", Input: []v1alpha1.Input{{Text: "hello", From: "sauce"}, {Text: askEnv}}})
+	require.Equal(t, http.StatusAccepted, status, string(body))
+	var seen agentSeen
+	events := r.waitDone("s", "env")
+	require.NoError(t, json.Unmarshal([]byte(said(t, events)), &seen))
+
+	assert.Equal(t, "null", string(seen.SystemPrompt), "session/new carries no system prompt")
+	assert.Equal(t, []string{"You are the bridge's test bot.", "From sauce:\nhello", askEnv}, seen.Prompt)
+}
+
+// waitDone reads the session's events until task ends, and returns the task's.
+func (r *rig) waitDone(session, task string) []v1alpha1.Event {
+	r.t.Helper()
+	var events []v1alpha1.Event
+	var after uint64
+	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); {
+		_, body := r.do(http.MethodGet, "sessions/"+session+"/events?wait=5&after="+strconv.FormatUint(after, 10), nil)
+		var page v1alpha1.EventPage
+		require.NoError(r.t, json.Unmarshal(body, &page))
+		after = page.Next
+		for _, e := range page.Events {
+			if e.Task == task {
+				events = append(events, e)
+				if e.Type == v1alpha1.EventTaskDone {
+					return events
+				}
+			}
+		}
+	}
+	r.t.Fatalf("task %s did not end", task)
+
+	return nil
+}
+
+func TestAdapter_ChoosesTheSessionsModelThroughTheAgentsModelOption(t *testing.T) {
+	r := newRig(t, fakeProfile())
+	spec := r.spec
+	spec.Model.Name = "fake-large"
+	r.start("s", spec)
+
+	assert.Equal(t, "fake-large", r.seen("s", "env").Model)
+}
+
+func TestAdapter_DoesNotRunAnAgentThatOffersNoModelForASessionThatNamesOne(t *testing.T) {
+	r := newRig(t, fakeProfile(fakeNoModel+"=1"))
+	spec := r.spec
+	spec.Model.Name = "fake-large"
+	status, body := r.do(http.MethodPut, "sessions/named", spec)
+	assert.Equal(t, http.StatusInternalServerError, status)
+	assert.Contains(t, string(body), "offers no model to choose")
+
+	// The control: with no model named, the same agent runs.
+	r.start("unnamed", r.spec)
+}
+
+func TestAdapter_ReportsMessagesToolCallsAndTheirResults(t *testing.T) {
+	r := newRig(t, fakeProfile())
+	r.start("s", r.spec)
+	events := r.run("s", "calls", askToolCalls)
+
+	require.Len(t, events, 7, "events %+v", events)
+	assert.Equal(t, v1alpha1.Event{Seq: events[0].Seq, Task: "calls", Type: v1alpha1.EventMessage, Text: "let me look"}, events[0])
+	assert.Equal(t, &v1alpha1.ToolCall{ID: "call-1", Tool: "stub", Name: "echo", Input: json.RawMessage(`{"text":"hello"}`)}, events[1].Call)
+	assert.Equal(t, &v1alpha1.ToolResult{ID: "call-1", IsError: false}, events[2].Result, "a result is reported once")
+	assert.Equal(t, &v1alpha1.ToolCall{ID: "call-2", Tool: "", Name: "Run ls"}, events[3].Call, "a tool of the agent's own")
+	assert.Equal(t, &v1alpha1.ToolResult{ID: "call-2", IsError: true}, events[4].Result)
+	assert.Equal(t, "done", events[5].Text, "a thought is no event, and the chunks after a call are one message")
+	assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, events).Outcome)
+	for _, e := range events {
+		assert.NotContains(t, e.Text, "greeting", "an update outside a prompt is no task's")
+	}
+}
+
+// TestAdapter_AllowsAToolCallOnceAndRejectsItWhereNoOnceIsOffered holds ADR 0048 decision 4.
+func TestAdapter_AllowsAToolCallOnceAndRejectsItWhereNoOnceIsOffered(t *testing.T) {
+	r := newRig(t, fakeProfile())
+	r.start("s", r.spec)
+
+	assert.JSONEq(t, `{"outcome":{"outcome":"selected","optionId":"once"}}`, said(t, r.run("s", "allow", askPermission)))
+	assert.JSONEq(t, `{"outcome":{"outcome":"selected","optionId":"no"}}`, said(t, r.run("s", "reject", askNoAllow)), "allow_always is never chosen")
+}
+
+func TestAdapter_ServesTheAgentNoFile(t *testing.T) {
+	r := newRig(t, fakeProfile())
+	r.start("s", r.spec)
+	var refusal struct {
+		Code int `json:"code"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(said(t, r.run("s", "files", askFiles))), &refusal))
+
+	assert.Equal(t, -32601, refusal.Code)
+}
+
+func TestAdapter_FailsATaskTheAgentExitsOnAndStartsTheAgentAgainForTheNext(t *testing.T) {
+	r := newRig(t, fakeProfile())
+	r.start("s", r.spec)
+
+	end := done(t, r.run("s", "exit", askExit))
+	assert.Equal(t, v1alpha1.OutcomeFailed, end.Outcome)
+	assert.Contains(t, end.Reason, "the agent exited")
+	assert.Contains(t, end.Reason, "the agent fell over", "the reason carries what the agent wrote last")
+
+	events := r.run("s", "again", "Reply with the word ready.")
+	assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, events).Outcome)
+	assert.Equal(t, "echo: Reply with the word ready.", said(t, events))
+}
+
+func TestAdapter_FailsATaskTheAgentRefusesOrEndsWithARefusal(t *testing.T) {
+	r := newRig(t, fakeProfile())
+	r.start("s", r.spec)
+
+	refused := done(t, r.run("s", "error", askError))
+	assert.Equal(t, v1alpha1.OutcomeFailed, refused.Outcome)
+	assert.Contains(t, refused.Reason, "the provider is down")
+	refusal := done(t, r.run("s", "refusal", askRefusal))
+	assert.Equal(t, v1alpha1.Event{Seq: refusal.Seq, Task: "refusal", Type: v1alpha1.EventTaskDone, Outcome: v1alpha1.OutcomeFailed, Reason: "the agent stopped: refusal"}, refusal)
+}
+
+func TestAdapter_DoesNotRunAnAgentOfAnotherProtocolVersion(t *testing.T) {
+	r := newRig(t, fakeProfile(fakeProtocol+"=2"))
+	status, body := r.do(http.MethodPut, "sessions/s", r.spec)
+
+	assert.Equal(t, http.StatusInternalServerError, status)
+	assert.Contains(t, string(body), "the agent speaks ACP version 2")
+	status, _ = r.do(http.MethodGet, "sessions/s", nil)
+	assert.Equal(t, http.StatusNotFound, status, "no session lives")
+}
+
+func TestAdapter_DoesNotRunAnAgentWithoutMCPOverHTTPForASessionWithTools(t *testing.T) {
+	r := newRig(t, fakeProfile(fakeNoHTTP+"=1"))
+	status, body := r.do(http.MethodPut, "sessions/tools", r.spec)
+	assert.Equal(t, http.StatusInternalServerError, status)
+	assert.Contains(t, string(body), "takes no MCP server over HTTP")
+
+	// The control: a session with no tool runs the same agent.
+	spec := r.spec
+	spec.Tools = nil
+	r.start("none", spec)
+}
+
+func TestAdapter_DoesNotRunAnAgentThatHasNoLogin(t *testing.T) {
+	r := newRig(t, fakeProfile(fakeNeedsLogin+"=1"))
+	status, body := r.do(http.MethodPut, "sessions/s", r.spec)
+
+	assert.Equal(t, http.StatusInternalServerError, status)
+	assert.Contains(t, string(body), "the agent has no login to use")
+}
+
+// TestAdapter_RunsTheAgentThroughTheGatewayWithAHomeOfTheSessionsAndNoCredential holds MODEL-1:
+// through the gateway the agent's environment is the bridge's, with none of the adapter's own, and
+// its model calls carry the model token, which the proxy adds.
+func TestAdapter_RunsTheAgentThroughTheGatewayWithAHomeOfTheSessionsAndNoCredential(t *testing.T) {
+	t.Setenv("OPENAI_API_KEY", "sk-of-the-adapters-own")
+	t.Setenv("HTTPS_PROXY", "http://user:secret@proxy.example:3128")
+	t.Setenv("NO_PROXY", "localhost")
+	r := newRig(t, fakeProfile())
+	r.start("s", r.spec)
+	seen := r.seen("s", "env")
+
+	home, ok := envOf(seen.Env, "HOME")
+	require.True(t, ok)
+	assert.True(t, strings.HasPrefix(home, r.state), "the agent's home is the session's: %s", home)
+	_, ok = envOf(seen.Env, "OPENAI_API_KEY")
+	assert.False(t, ok, "no variable of the adapter's own reaches the agent")
+	_, ok = envOf(seen.Env, "HTTPS_PROXY")
+	assert.False(t, ok, "a proxy address carrying a password is not passed on")
+	noProxy, _ := envOf(seen.Env, "NO_PROXY")
+	assert.Equal(t, "localhost", noProxy, "the control: the workspace's proxy variables are passed on")
+	key, _ := envOf(seen.Env, fakeKey)
+	assert.Equal(t, "garam-bot-proxy", key)
+
+	before := len(r.gateway.Requests())
+	assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, r.run("s", "model", "Reply with the word ready.")).Outcome)
+	require.Len(t, r.gateway.Requests(), before+1)
+	assert.Equal(t, r.bot, r.gateway.Requests()[before].Bot, "the call carried the model token, which names the bot")
+}
+
+func TestAdapter_RunsTheAgentWithTheUsersLoginAndNoModelCredentialOrEndpoint(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
+	t.Setenv("ANTHROPIC_API_KEY", "sk-of-the-adapters-own")
+	gatewayCalled := false
+	profile := fakeProfile()
+	profile.Gateway = func(_, _, _ string) ([]string, error) { gatewayCalled = true; return nil, nil }
+	r := newRig(t, profile)
+	r.start("s", v1alpha1.SessionSpec{Bot: v1alpha1.Bot{Name: "bot"}, Model: v1alpha1.Model{UserLogin: true}, WorkingDir: r.spec.WorkingDir})
+	seen := r.seen("s", "env")
+
+	got, _ := envOf(seen.Env, "HOME")
+	assert.Equal(t, home, got, "the agent finds the login in the user's home")
+	got, _ = envOf(seen.Env, "XDG_CONFIG_HOME")
+	assert.Equal(t, filepath.Join(home, "config"), got)
+	for _, name := range []string{"ANTHROPIC_API_KEY", fakeBase, fakeKey} {
+		_, ok := envOf(seen.Env, name)
+		assert.False(t, ok, "%s reaches the agent", name)
+	}
+	assert.False(t, gatewayCalled, "the agent is not pointed at a gateway")
+}
+
+func TestAdapter_RefusesTheGatewayForAProfileThatCannotPointItsAgentAtOne(t *testing.T) {
+	profile := fakeProfile()
+	profile.Gateway = nil
+	r := newRig(t, profile)
+	status, body := r.do(http.MethodPut, "sessions/s", r.spec)
+
+	assert.Equal(t, http.StatusBadRequest, status)
+	assert.Contains(t, string(body), "only with the user's login")
+	// The control: the user's login is taken.
+	t.Setenv("HOME", t.TempDir())
+	r.start("login", v1alpha1.SessionSpec{Bot: v1alpha1.Bot{Name: "bot"}, Model: v1alpha1.Model{UserLogin: true}, WorkingDir: r.spec.WorkingDir})
+}
+
+func TestAdapter_PresentsCodehubToTheAgentAsChReadsIt(t *testing.T) {
+	r := newRig(t, fakeProfile())
+	spec := r.spec
+	spec.Services = []v1alpha1.Service{{Name: "codehub", URL: "https://codehub.example", TokenFile: "/run/garam-bot/services/codehub/token"}}
+	r.start("s", spec)
+	seen := r.seen("s", "env")
+
+	server, _ := envOf(seen.Env, "CH_SERVER")
+	tokenFile, _ := envOf(seen.Env, "CH_TOKEN_FILE")
+	assert.Equal(t, "https://codehub.example", server)
+	assert.Equal(t, "/run/garam-bot/services/codehub/token", tokenFile)
+}
+
+func TestAdapter_DeleteStopsTheAgentAndRemovesTheSessionsFiles(t *testing.T) {
+	r := newRig(t, fakeProfile())
+	status, body := r.do(http.MethodPut, "sessions/s", r.spec)
+	require.Equal(t, http.StatusCreated, status, string(body))
+	entries, err := os.ReadDir(r.state)
+	require.NoError(t, err)
+	require.Len(t, entries, 1, "the session has a folder")
+
+	status, _ = r.do(http.MethodDelete, "sessions/s", nil)
+	require.Equal(t, http.StatusNoContent, status)
+	entries, err = os.ReadDir(r.state)
+	require.NoError(t, err)
+	assert.Empty(t, entries)
+}
+
+func TestVersion_IsTheVersionTheAgentAnswersInitializeWith(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	assert.Equal(t, "1.2.3", acpadapter.Version(ctx, fakeProfile()))
+	assert.Equal(t, "unknown", acpadapter.Version(ctx, acpadapter.Profile{Command: []string{filepath.Join(t.TempDir(), "absent")}}))
+}

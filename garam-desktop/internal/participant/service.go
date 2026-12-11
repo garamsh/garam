@@ -8,6 +8,10 @@ type Service interface {
 	EnsureOwner(ctx context.Context, name string) error
 	// CreateBot keeps a new bot and declares its Bot.
 	CreateBot(ctx context.Context, bot NewBot) (Participant, error)
+	// SetEngine has the bot id run on the engine harness, by its
+	// catalog ID, after its current task, and answers the bot. Its
+	// SOUL and its memory stay. A person is ErrNotBot.
+	SetEngine(ctx context.Context, id, harness string) (Participant, error)
 	// Repair declares the Bots that interrupted creations left out.
 	Repair(ctx context.Context) error
 	// List answers every participant, ordered by ID.

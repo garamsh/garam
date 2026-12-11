@@ -1,0 +1,111 @@
+package acpadapter
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+// Profile is how the bridge runs one harness's ACP agent (ADR 0048 decision 2): its command, and
+// how it is pointed at the model.
+type Profile struct {
+	// Harness is the name Info answers, which a Bot's spec.agent.harness names.
+	Harness string
+	// Command is the agent's executable, found on PATH where it names no folder, and its arguments.
+	Command []string
+	// Env is added to the agent's environment whichever way it reaches its model.
+	Env []string
+	// LoginEnv names variables of the adapter's own environment passed on to the agent where it uses
+	// the user's login (MODEL-1), beside HOME, USER, LOGNAME and the XDG base directories: where the
+	// agent keeps its login when the user moved it.
+	LoginEnv []string
+	// Gateway points the agent at the model gateway through the loopback proxy at base, writing what
+	// it needs under home, the session's own folder that is the agent's home, and answers the
+	// variables it adds to the agent's environment. Nothing it writes or answers is a credential:
+	// the key it gives the agent is placeholderKey, which the proxy replaces. Nil, the agent cannot
+	// be pointed at a base URL, and a session through the gateway is refused (MODEL-1).
+	Gateway func(home, base, model string) ([]string, error)
+}
+
+// placeholderKey is what the agent is given as its API key through the gateway. The proxy replaces
+// it with the model token, so it is not a secret.
+const placeholderKey = "garam-bot-proxy"
+
+// keyEnv is the variable the agent reads the placeholder key from, where its configuration names
+// the variable rather than the key.
+const keyEnv = "GARAM_MODEL_KEY"
+
+// Profiles are the harnesses the bridge runs, by name (garam#2477).
+var Profiles = map[string]Profile{
+	"codex":       codex,
+	"opencode":    opencode,
+	"antigravity": antigravity,
+}
+
+// codex is Codex through @agentclientprotocol/codex-acp. Through the gateway, its configuration
+// names a provider of OpenAI's Responses API at the proxy, its key read from keyEnv.
+var codex = Profile{
+	Harness:  "codex",
+	Command:  []string{"codex-acp"},
+	LoginEnv: []string{"CODEX_HOME"},
+	Gateway: func(home, base, _ string) ([]string, error) {
+		dir := filepath.Join(home, ".codex")
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return nil, err
+		}
+		config := strings.Join([]string{
+			`model_provider = "garam"`,
+			`[model_providers.garam]`,
+			`name = "garam model gateway"`,
+			`base_url = ` + strconv.Quote(base+"/v1"),
+			`env_key = "` + keyEnv + `"`,
+			`wire_api = "responses"`,
+			"",
+		}, "\n")
+		if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(config), 0o600); err != nil {
+			return nil, err
+		}
+		return []string{"CODEX_HOME=" + dir, keyEnv + "=" + placeholderKey}, nil
+	},
+}
+
+// opencode is opencode's own `opencode acp`. Through the gateway, its configuration enables the one
+// provider model.name names, provider/model, with its base URL at the proxy, and no project's
+// configuration is read, since one could name another provider (MODEL-1).
+var opencode = Profile{
+	Harness: "opencode",
+	Command: []string{"opencode", "acp"},
+	Env:     []string{"OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_MODELS_FETCH=1", "OPENCODE_DISABLE_LSP_DOWNLOAD=1"},
+	Gateway: func(home, base, model string) ([]string, error) {
+		provider, _, ok := strings.Cut(model, "/")
+		if !ok || provider == "" {
+			return nil, errors.New("opencode through the model gateway needs model.name as provider/model, which names the provider the gateway speaks")
+		}
+		config, err := json.Marshal(map[string]any{
+			"model":             model,
+			"enabled_providers": []string{provider},
+			"provider":          map[string]any{provider: map[string]any{"options": map[string]string{"baseURL": base + "/v1", "apiKey": placeholderKey}}},
+			"autoupdate":        false,
+			"share":             "disabled",
+		})
+		if err != nil {
+			return nil, err
+		}
+		path := filepath.Join(home, "opencode.json")
+		if err := os.WriteFile(path, config, 0o600); err != nil {
+			return nil, err
+		}
+		return []string{"OPENCODE_CONFIG=" + path, "OPENCODE_DISABLE_PROJECT_CONFIG=1"}, nil
+	},
+}
+
+// antigravity is Google Antigravity's CLI, `agy acp`, which takes the MCP servers a client gives it
+// over HTTP only with a process per session. It signs in with a Google login alone and cannot be
+// pointed at a base URL, so it runs only with the user's login.
+var antigravity = Profile{
+	Harness: "antigravity",
+	Command: []string{"agy", "acp", "--process-per-session"},
+}

@@ -83,3 +83,28 @@ func TestHolds_KnowsItsOwnBotAfterAnEdit(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, held)
 }
+
+func TestSetHarness_MovesTheBotAndKeepsWhatElseItDeclares(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	bots := daemon.New(client)
+	declaration := participant.Declaration{
+		Name: "mira", Role: "Lead", Instructions: "You lead.", Harness: "claude-code",
+		Internet: []string{"api.anthropic.com", "example.com"}, SessionFiles: true,
+	}
+	require.NoError(t, bots.Declare(t.Context(), declaration))
+	before, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+
+	require.NoError(t, bots.SetHarness(t.Context(), "mira", "codex", []string{"example.com", "api.openai.com"}))
+
+	got, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	want := before.Settings
+	want.Definition.Harness = "codex"
+	want.Environment.Internet = []string{"api.anthropic.com", "example.com", "api.openai.com"}
+	assert.Equal(t, want, got.Settings,
+		"the instructions and the home stay, and only the hosts it lacked are added")
+	assert.False(t, got.Stopped, "a Bot that ran runs again")
+	assert.Equal(t, before.DeclaredAs(), got.DeclaredAs())
+}

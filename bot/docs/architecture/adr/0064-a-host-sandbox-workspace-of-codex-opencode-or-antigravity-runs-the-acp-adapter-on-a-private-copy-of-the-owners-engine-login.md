@@ -14,10 +14,16 @@
 ## Decision
 
 1. **The host sandbox runs one entrypoint per harness.** `claude-code` keeps `claude-adapter`; `codex`, `opencode` and `antigravity` run `/usr/lib/garam-bot/acp-adapter <harness>` (`--sandbox-acp-entrypoint`). `hostImages()` names all four, each with no image. The daemon passes the harness to the provider in the workspace's label `bot.garam.sh/harness`, set for every harness but `claude-code`, so a workspace made before this ADR keeps its spec. A label that names a harness the provider has no adapter for is refused as unsupported.
-2. **Each engine's login is a folder of the place's store, one per harness, and never bound into a workspace.** `--engine-login-dir` names the store, and `<dir>/<harness>/` holds what the engine keeps in its own login folder: `.codex` for Codex, `.local/share/opencode` for opencode, and `.gemini` for Antigravity (not yet read from a real run; verify-on-pc). The owner fills it with `garam-bot engine-login import HARNESS` from the folder the engine's own command made. The import copies regular files and folders only, refuses a link, a device or a folder past 64 files or 4 MiB, writes modes 0600 and 0700 and prints no content.
-3. **A workspace has a private copy.** At each start the provider copies its harness's folder, and no other's, into the workspace's own `HOME` at the engine's path, replacing what was there, so the engine reads and refreshes its login in the copy. The Claude login folder is bound into `claude-code` workspaces alone, and no engine store is bound into any.
-4. **The daemon writes a refreshed login back, after a check.** When the workspace's process ends, the provider stages a copy of the workspace's folder beside the store under the same rules as the import, reads the account of the staged copy and of the store, and replaces the store with the staged copy only where they are the same account. Another account, no login, a link, a file of another kind or a folder past the limits is refused, logged without any content, and leaves the store as it was. The account is the account id of Codex's `auth.json`, and for opencode the providers of its `auth.json` with each OAuth login's account id and a digest of each API key. Antigravity has no account reader yet, so its copy is never written back: its store is the login, and each start copies it again.
-5. **The sign-in routes are not in this ADR.** The daemon running each engine's own login (interface 12 `logins/{harness}`) is a follow-up issue; until then the owner signs in with the engine's own command and imports it.
+2. **Each engine's login is its login file, kept in a folder of the place's store, one per harness, and never bound into a workspace.** `--engine-login-dir` names the store, and `<dir>/<harness>/` holds the engine's login file or files alone: `auth.json` of `.codex` for Codex, and `auth.json` of `.local/share/opencode` for opencode. Nothing else of the engine's folder is copied in either direction, so one bot's configuration and session history never reach another's. The owner fills it with `garam-bot engine-login import HARNESS` from the folder the engine's own command made; the import reads the login files alone, refuses a link, a file past 1 MiB or a folder the account reader finds no provable account in, and prints no content.
+3. **A workspace has a private copy.** At each start, under the daemon's login lock, the provider makes the folder below the workspace's own `HOME` anew and writes its harness's login files into it, modes 0600 and 0700, and notes a digest of what it wrote. The path is walked without following a link: a link a bot planted in its writable home is removed as itself, and nothing it points at is touched. The Claude login folder is bound into `claude-code` workspaces alone, and no engine store is bound into any.
+4. **The daemon writes a refreshed login back only as a compare-and-swap, after a check.** When the workspace's process ends, under the same lock, the provider reads the login files of the copy with links refused at every step, and writes nothing where
+   - the store's digest is no longer the one the copy was seeded from (another workspace refreshed first: the newer login is kept and the skip is logged without a value);
+   - the copy is unchanged from its seed;
+   - the copy is not signed in as the store's account.
+
+   Otherwise the store is replaced from a staging folder of its own, the old store kept until the new is in place and put back at the next use if a crash left only it. The account is Codex's `account_id` of `auth.json`; for opencode it is each provider of `auth.json` with an OAuth entry's `accountId` and a digest of an API key. An opencode entry that carries no account id proves no account, so the folder is refused at import and at write-back rather than guessed.
+5. **Antigravity's login is not copied.** Antigravity's documentation (antigravity.google/docs/cli) does not name where `agy` keeps its credentials, so no path is guessed. Its workspace runs the adapter and has no login of the owner's; a follow-up issue settles the location from the CLI itself (garam#2574).
+6. **The sign-in routes are not in this ADR.** The daemon running each engine's own login (interface 12 `logins/{harness}`) is garam#2552; until then the owner signs in with the engine's own command and imports it.
 
 Rejected:
 
@@ -29,13 +35,13 @@ Rejected:
 ## Consequences
 
 - A refresh survives a workspace's stop, and a bot cannot alter the store while it runs: it changes its copy alone, and the daemon takes the copy back only for the same account.
-- Two workspaces of one harness that refresh at once write back in turn, the later one winning. Both hold the same account, and each start copies the store again.
+- Two workspaces of one harness that refresh at once: the first to end writes back and the other is skipped, since the store moved; its next start copies the store again, so the newer token is the one kept.
 - A login that is wrong or replaced in the store reaches every workspace of that harness at its next start.
 - The hosts each engine reaches its model at are not read from a run yet; the daemon's workspace network gives a Bot that declares no egress the public network. A Bot that declares egress must name them.
 - The login is a long-lived secret in the daemon's account's store and in each workspace's folder, readable by whatever runs in that workspace, as Claude's token is (security.md).
 
 ## Signs the decision was wrong
 
-- An engine keeps its login anywhere but the folder the table names, so the owner's login is imported and no workspace finds it.
+- An engine keeps its login anywhere but the file the table names, so the owner's login is imported and no workspace finds it.
 - Refresh tokens rotate so often that the write-back, taken only when a workspace ends, leaves the store holding a token an engine has already spent.
 - Owners want to sign in from the app, which this decision leaves to the sign-in routes.

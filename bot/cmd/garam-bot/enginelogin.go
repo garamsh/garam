@@ -25,7 +25,7 @@ func newEngineLoginCommand() *cobra.Command {
 			harness := args[0]
 			where, ok := hostworkspace.EnginePath[harness]
 			if !ok {
-				return fmt.Errorf("%q is not an engine: codex, opencode or antigravity", harness)
+				return fmt.Errorf("%q has no known engine login: codex or opencode", harness)
 			}
 			if from == "" {
 				home, err := os.UserHomeDir()

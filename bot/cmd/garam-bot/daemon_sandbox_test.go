@@ -94,11 +94,16 @@ func TestHostEngines_RunTheACPAdapterWithTheHarnessAndKeepEachLoginApart(t *test
 	stores := map[string]bool{}
 	for h, e := range engines {
 		assert.Equal(t, []string{defaultSandboxACPEntrypoint, h}, e.Entrypoint)
+		if h == "antigravity" {
+			assert.Nil(t, e.Login, "its login location is not known, so none is copied")
+			continue
+		}
 		require.NotNil(t, e.Login)
 		assert.Equal(t, "/var/lib/garam-bot/engines/"+h, e.Login.Store)
+		assert.Equal(t, []string{"auth.json"}, e.Login.Files)
 		stores[e.Login.Store] = true
 	}
-	assert.Len(t, stores, 3, "no two harnesses share a store")
+	assert.Len(t, stores, 2, "no two harnesses share a store")
 
 	for _, e := range hostEngines(sandboxConfig{acpEntrypoint: "/a"}) {
 		assert.Nil(t, e.Login, "no login folder, no login")

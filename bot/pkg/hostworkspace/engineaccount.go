@@ -70,9 +70,14 @@ func OpencodeAccount(dir string) (string, error) {
 	parts := make([]string, 0, len(auth))
 	for provider, a := range auth {
 		who := a.AccountID
-		if a.Type == "api" {
+		switch {
+		case a.Type == "api" && a.Key != "":
 			sum := sha256.Sum256([]byte(a.Key))
 			who = hex.EncodeToString(sum[:8])
+		case who == "":
+			// Nothing in the entry proves whose it is, and its tokens rotate, so another
+			// account's could not be told from a refresh of this one.
+			return "", fmt.Errorf("the %s entry of auth.json carries no account id, so its account cannot be proven", provider)
 		}
 		parts = append(parts, fmt.Sprintf("%s/%s/%s", provider, a.Type, who))
 	}
@@ -81,14 +86,14 @@ func OpencodeAccount(dir string) (string, error) {
 	return strings.Join(parts, "\n"), nil
 }
 
-// EnginePath is where each engine keeps its login relative to HOME, and who it is signed in as.
-// Antigravity's folder is not read from a real run yet (ADR 0064), and it has no account reader, so
-// its copy is never written back.
+// EnginePath is where each engine whose login location is known keeps it, relative to HOME: the
+// folder, its login files and who it is signed in as. Antigravity is not in it: its credential
+// folder is not documented (ADR 0064), so its login is not copied.
 var EnginePath = map[string]struct {
 	Path    string
+	Files   []string
 	Account func(string) (string, error)
 }{
-	"codex":       {".codex", CodexAccount},
-	"opencode":    {".local/share/opencode", OpencodeAccount},
-	"antigravity": {".gemini", nil},
+	"codex":    {".codex", []string{"auth.json"}, CodexAccount},
+	"opencode": {".local/share/opencode", []string{"auth.json"}, OpencodeAccount},
 }

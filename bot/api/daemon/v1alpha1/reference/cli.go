@@ -32,6 +32,7 @@ const usage = `usage: daemon-reference --dir DIR <subcommand> [arguments]
   task end BOT OUTCOME [--link URL] [--ago DURATION]
   message BOT ID OUTCOME RESULT
   tool call BOT TOOL NAME ARGUMENTS
+  tool pending BOT
   tool lapse
   credential AUDIENCE [--lifetime DURATION]
   login check HARNESS STATE
@@ -298,6 +299,9 @@ func (s *Server) control() http.Handler {
 		}
 		answer(w, http.StatusOK, result)
 	})
+	mux.HandleFunc("POST /tool/pending", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, http.StatusOK, Pending{IDs: s.PendingToolCalls(r.URL.Query().Get("bot"))})
+	})
 	mux.HandleFunc("POST /tool/lapse", func(w http.ResponseWriter, _ *http.Request) {
 		s.LapseToolCalls()
 		done(w, nil)
@@ -422,19 +426,30 @@ func message(ctx context.Context, dir string, args []string) (any, error) {
 func toolFixture(ctx context.Context, dir string, args []string) (any, error) {
 	switch {
 	case len(args) == 5 && args[0] == "call":
-		if !json.Valid([]byte(args[4])) {
+		arguments := []byte(args[4])
+		if args[4] == "-" {
+			var err error
+			if arguments, err = io.ReadAll(os.Stdin); err != nil {
+				return nil, err
+			}
+		}
+		if !json.Valid(arguments) {
 			return nil, usageError("ARGUMENTS is a JSON object")
 		}
 		query := url.Values{"bot": {args[1]}, "tool": {args[2]}, "name": {args[3]}}
 		var answer ToolResult
-		err := call(ctx, dir, http.MethodPost, "/tool/call?"+query.Encode(), []byte(args[4]), &answer)
+		err := call(ctx, dir, http.MethodPost, "/tool/call?"+query.Encode(), arguments, &answer)
+		return answer, err
+	case len(args) == 2 && args[0] == "pending":
+		var answer Pending
+		err := call(ctx, dir, http.MethodPost, "/tool/pending?"+url.Values{"bot": {args[1]}}.Encode(), nil, &answer)
 		return answer, err
 	case len(args) == 1 && args[0] == "lapse":
 		var answer Done
 		err := call(ctx, dir, http.MethodPost, "/tool/lapse", nil, &answer)
 		return answer, err
 	}
-	return nil, usageError("tool takes call BOT TOOL NAME ARGUMENTS or lapse")
+	return nil, usageError("tool takes call BOT TOOL NAME ARGUMENTS, pending BOT or lapse")
 }
 
 func noArguments(ctx context.Context, dir string, args []string, name string) (any, error) {

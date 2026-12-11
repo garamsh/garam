@@ -50,6 +50,11 @@ type RPCError struct {
 	Message string `json:"message"`
 }
 
+// Pending is the fixture's answer to tool pending: the identifiers of the calls no poll has taken.
+type Pending struct {
+	IDs []string `json:"ids"`
+}
+
 // ToolResult is how a call of the harness ended: Result, or RPCError where MCP answers one.
 type ToolResult struct {
 	Result   *v1alpha1.ToolAnswer `json:"result,omitempty"`
@@ -195,6 +200,9 @@ func (s *Server) pollToolCalls(w http.ResponseWriter, r *http.Request) {
 	timer := time.NewTimer(time.Duration(wait) * time.Second)
 	defer timer.Stop()
 	for {
+		if r.Context().Err() != nil {
+			return // a poll that ended takes no call: it could not be given it (CALL-4)
+		}
 		s.mu.Lock()
 		taken := []v1alpha1.ToolCall{}
 		for _, c := range s.tools.queue {
@@ -319,6 +327,19 @@ func (s *Server) CallTool(ctx context.Context, bot, tool, name string, arguments
 		}
 		return ToolResult{}, ctx.Err()
 	}
+}
+
+// PendingToolCalls answers the identifiers of bot's open calls no poll has taken, oldest first.
+func (s *Server) PendingToolCalls(bot string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ids := []string{}
+	for _, c := range s.tools.queue {
+		if c.Bot == bot {
+			ids = append(ids, c.ID)
+		}
+	}
+	return ids
 }
 
 // lapse ends c unanswered, as its deadline passing does (CALL-7).

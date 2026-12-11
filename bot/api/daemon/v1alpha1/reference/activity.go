@@ -55,6 +55,7 @@ func (s *Server) EndTask(name, outcome string, links []v1alpha1.Link, ago time.D
 		return errors.New("no current task")
 	}
 	s.finishLocked(name, outcome, links, s.now().Add(-ago))
+	delete(s.tools.messages, name) // a task that ended is not in hand (CALL-2)
 	if s.stopping[name] {
 		s.completeStopLocked(name)
 	}

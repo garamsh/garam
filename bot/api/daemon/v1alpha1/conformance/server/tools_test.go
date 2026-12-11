@@ -68,35 +68,52 @@ type toolResult struct {
 	RPCError *struct {
 		Code int `json:"code"`
 	} `json:"rpcError"`
+	err error // the fixture failed, or was ended
 }
 
 // callTool calls bot's hub tool name with arguments as its harness does, and answers how the call
 // ended on the channel it returns.
 func callTool(t *testing.T, bot, name, arguments string) <-chan toolResult {
 	t.Helper()
+	_, ended := startCall(t, bot, name, arguments, nil)
+	return ended
+}
+
+// startCall is callTool with the fixture's process, so a test can end the harness's request, and
+// with the arguments read from stdin where it is not nil, as a call too large for a command line is.
+func startCall(t *testing.T, bot, name, arguments string, stdin []byte) (*exec.Cmd, <-chan toolResult) {
+	t.Helper()
+	if stdin != nil {
+		arguments = "-"
+	}
+	command := exec.Command(fixture[0], append(append([]string(nil), fixture[1:]...), //nolint:gosec
+		"tool", "call", bot, hubTool, name, arguments)...)
+	if stdin != nil {
+		command.Stdin = bytes.NewReader(stdin)
+	}
+	var stdout, stderr bytes.Buffer
+	command.Stdout, command.Stderr = &stdout, &stderr
+	require.NoError(t, command.Start())
 	ended := make(chan toolResult, 1)
 	go func() {
 		var got toolResult
-		command := exec.Command(fixture[0], append(append([]string(nil), fixture[1:]...), //nolint:gosec
-			"tool", "call", bot, hubTool, name, arguments)...)
-		var stderr bytes.Buffer
-		command.Stderr = &stderr
-		out, err := command.Output()
+		err := command.Wait()
 		if err == nil {
-			err = json.Unmarshal(out, &got)
+			err = json.Unmarshal(stdout.Bytes(), &got)
 		}
 		if err != nil {
-			t.Errorf("fixture tool call: %v: %s%s", err, out, stderr.String())
+			got.err = fmt.Errorf("fixture tool call: %w: %s%s", err, stdout.String(), stderr.String())
 		}
 		ended <- got
 	}()
-	return ended
+	return command, ended
 }
 
 func ended(t *testing.T, calls <-chan toolResult, within time.Duration) toolResult {
 	t.Helper()
 	select {
 	case got := <-calls:
+		require.NoError(t, got.err)
 		return got
 	case <-time.After(within):
 		require.FailNow(t, "the call did not end", "within %s", within)
@@ -118,6 +135,19 @@ func toolErrorCode(t *testing.T, got toolResult) string {
 	code, _, found := strings.Cut(block.Text, ":")
 	assert.True(t, found, "a tool error's text starts with its code and a colon: %q", block.Text)
 	return code
+}
+
+// pendingCall waits for bot's one call no poll has taken, and answers its identifier.
+func pendingCall(t *testing.T, bot string) string {
+	t.Helper()
+	var pending struct {
+		IDs []string `json:"ids"`
+	}
+	for start := time.Now(); len(pending.IDs) == 0 && time.Since(start) < v1alpha1.ToolClaimWindow/2; {
+		require.NoError(t, json.Unmarshal(run(t, "tool", "pending", bot), &pending))
+	}
+	require.Len(t, pending.IDs, 1, "calls of %s no poll took", bot)
+	return pending.IDs[0]
 }
 
 // pollFor polls until it has taken n calls of bot, failing after within.
@@ -226,8 +256,11 @@ func toolsDeliverOnce(t *testing.T) {
 	putList(t, bot)
 	run(t, "task", "start", bot, "Uses a tool", "--message", message)
 	calls := callTool(t, bot, "echo", `{"text":"hi"}`)
+	pending := pendingCall(t, bot)
+	early := api(t, http.MethodPut, v1alpha1.ToolCallsPath+"/"+pending, []byte(`{"content":[]}`))
+	assert.Equal(t, http.StatusNotFound, early.status, "a call no poll took was given to no client (CALL-5): %s", early.raw)
 	taken := pollFor(t, bot, 1, 10*time.Second)[0]
-	assert.NotEmpty(t, taken.ID)
+	assert.Equal(t, pending, taken.ID, "the call stays open after an answer it was not given")
 	assert.Equal(t, bot, taken.Bot, "CALL-2")
 	assert.Equal(t, message, taken.Task, "CALL-2")
 	assert.Equal(t, hubTool, taken.Tool)
@@ -292,6 +325,66 @@ func toolsNoTaskOrTool(t *testing.T) {
 	unknown := ended(t, callTool(t, bot, "absent", `{}`), 10*time.Second)
 	require.NotNil(t, unknown.RPCError, "CALL-10")
 	assert.Equal(t, -32602, unknown.RPCError.Code, "CALL-10")
+
+	run(t, "task", "end", bot, v1alpha1.OutcomeDone)
+	stale := ended(t, callTool(t, bot, "echo", `{"text":"hi"}`), 10*time.Second)
+	assert.Equal(t, v1alpha1.ToolErrNoTask, toolErrorCode(t, stale), "a task that ended is not in hand (CALL-2)")
+	next := unique("task")
+	run(t, "task", "start", bot, "Uses a tool again", "--message", next)
+	calls := callTool(t, bot, "echo", `{"text":"hi"}`)
+	taken := pollFor(t, bot, 1, 10*time.Second)[0]
+	assert.Equal(t, next, taken.Task, "a call names the task in hand, not one that ended (CALL-2)")
+	answered := api(t, http.MethodPut, v1alpha1.ToolCallsPath+"/"+taken.ID, []byte(`{"content":[]}`))
+	require.Equal(t, http.StatusNoContent, answered.status, answered.raw)
+	assert.Empty(t, toolErrorCode(t, ended(t, calls, 10*time.Second)))
+}
+
+func toolsTooLarge(t *testing.T) {
+	bot := unique("tools")
+	toolBot(t, bot)
+	putList(t, bot)
+	run(t, "task", "start", bot, "Uses a tool", "--message", unique("task"))
+	large := []byte(`{"text":"` + strings.Repeat("x", v1alpha1.MaxToolPayload) + `"}`)
+	_, calls := startCall(t, bot, "echo", "", large)
+	assert.Equal(t, v1alpha1.ToolErrTooLarge, toolErrorCode(t, ended(t, calls, 10*time.Second)), "CALL-6")
+	got := api(t, http.MethodGet, v1alpha1.ToolCallsPath+"?wait=0", nil)
+	var none v1alpha1.ToolCalls
+	got.unmarshal(t, &none)
+	for _, c := range none.Calls {
+		assert.NotEqual(t, bot, c.Bot, "a call past 1 MiB is not held (CALL-6)")
+	}
+}
+
+func toolsBotDeleted(t *testing.T) {
+	bot := unique("tools")
+	toolBot(t, bot)
+	putList(t, bot)
+	run(t, "task", "start", bot, "Uses a tool", "--message", unique("task"))
+	calls := callTool(t, bot, "echo", `{"text":"hi"}`)
+	taken := pollFor(t, bot, 1, 10*time.Second)[0]
+	deleted := api(t, http.MethodDelete, "/objects/Bot/"+bot, nil)
+	require.Less(t, deleted.status, http.StatusMultipleChoices, deleted.raw)
+	assert.Equal(t, v1alpha1.ToolErrBotDeleted, toolErrorCode(t, ended(t, calls, 10*time.Second)), "CALL-7")
+	late := api(t, http.MethodPut, v1alpha1.ToolCallsPath+"/"+taken.ID, []byte(`{"content":[]}`))
+	assert.Equal(t, http.StatusNotFound, late.status, "an ended call is not open (CALL-5): %s", late.raw)
+}
+
+func toolsHarnessGone(t *testing.T) {
+	bot := unique("tools")
+	toolBot(t, bot)
+	putList(t, bot)
+	run(t, "task", "start", bot, "Uses a tool", "--message", unique("task"))
+	command, calls := startCall(t, bot, "echo", `{"text":"hi"}`, nil)
+	pendingCall(t, bot)
+	require.NoError(t, command.Process.Kill())
+	<-calls
+	var pending struct {
+		IDs []string `json:"ids"`
+	}
+	assert.Eventually(t, func() bool {
+		require.NoError(t, json.Unmarshal(run(t, "tool", "pending", bot), &pending))
+		return len(pending.IDs) == 0
+	}, v1alpha1.ToolClaimWindow/2, 100*time.Millisecond, "a call ends with the harness's request (CALL-7)")
 }
 
 func toolsHold16(t *testing.T) {

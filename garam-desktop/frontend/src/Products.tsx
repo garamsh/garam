@@ -351,7 +351,7 @@ function ProductView({
           {removing === "product" && (
             <RemoveDialog
               title={`Remove “${data.product.name}”?`}
-              description={`Its ${data.processes.length} processes and ${data.items.length} items go with it, for you and for every bot, and can’t be brought back.`}
+              description={`Its ${howMany(data.processes.length, "process", "processes")} and ${howMany(data.items.length, "item", "items")} go with it, for you and for every bot, and can’t be brought back.`}
               remove={() => core.removeProduct(id)}
               removed={back}
               close={() => setRemoving(undefined)}
@@ -374,6 +374,9 @@ function ProductView({
     </div>
   );
 }
+
+const howMany = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`;
 
 function RemoveDialog({
   title,

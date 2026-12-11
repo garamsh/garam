@@ -136,6 +136,7 @@ export function ProcessFlow({
                   <Button
                     variant="outline"
                     size="sm"
+                    aria-label={`New item in ${process.name}`}
                     onClick={() => newItem(process)}
                   >
                     New item
@@ -143,6 +144,7 @@ export function ProcessFlow({
                   <Button
                     variant="ghost"
                     size="sm"
+                    aria-label={`Change ${process.name}`}
                     onClick={() => change(process)}
                   >
                     Change
@@ -150,6 +152,7 @@ export function ProcessFlow({
                   <Button
                     variant="ghost"
                     size="sm"
+                    aria-label={`Remove ${process.name}`}
                     onClick={() => remove(process)}
                   >
                     Remove

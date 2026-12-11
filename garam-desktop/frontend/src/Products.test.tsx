@@ -212,11 +212,7 @@ test("builds a product managed by a new group and runs an item through a branch"
   await addProcess("D");
   await addProcess("A", ["B", "C", "D"]);
 
-  fireEvent.click(
-    within(screen.getByRole("region", { name: "A" })).getByRole("button", {
-      name: "New item",
-    }),
-  );
+  await click("New item in A");
   type("Title", "Launch");
   await click("Create item");
   await screen.findByRole("heading", { name: "Launch" });
@@ -260,4 +256,68 @@ test("builds a product managed by a new group and runs an item through a branch"
 
   // No view of it says who is a person and who a bot.
   expect(document.body.textContent).not.toMatch(/\b(bot|person|human)\b/i);
+});
+
+test("removes a product with its processes and items once the owner confirms", async () => {
+  const core = productHub(PEOPLE);
+  const product = await core.createProduct({ name: "Website", manager: "ada" });
+  const draft = await core.addProcess(product.id, {
+    name: "Draft",
+    owner: "owner",
+    next: null,
+  });
+  await core.createItem({
+    product: product.id,
+    process: draft.id,
+    title: "Logo",
+    content: "",
+  });
+  const removeProduct = vi.spyOn(core, "removeProduct");
+  render(<Products core={core} />);
+
+  await click(/^Website/);
+  await screen.findByRole("region", { name: "Draft" });
+  await click("Remove");
+  expect(screen.getByRole("alertdialog").textContent).toContain(
+    "Its 1 process and 1 item go with it",
+  );
+  expect(removeProduct).not.toHaveBeenCalled();
+  fireEvent.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: "Remove",
+    }),
+  );
+
+  expect(await screen.findByText("No products yet.")).toBeDefined();
+  expect(removeProduct).toHaveBeenCalledWith(product.id);
+});
+
+test("says in words why the core keeps a process that holds items", async () => {
+  const core = productHub(PEOPLE);
+  const product = await core.createProduct({ name: "Website", manager: "ada" });
+  const draft = await core.addProcess(product.id, {
+    name: "Draft",
+    owner: "owner",
+    next: null,
+  });
+  await core.createItem({
+    product: product.id,
+    process: draft.id,
+    title: "Logo",
+    content: "",
+  });
+  render(<Products core={core} />);
+
+  await click(/^Website/);
+  await click("Remove Draft");
+  fireEvent.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: "Remove",
+    }),
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t remove it: the process holds items",
+  );
+  expect(screen.getByRole("alertdialog")).toBeDefined();
 });

@@ -1908,8 +1908,9 @@ ADRs:
   — the first release is a local hub in the desktop core (Go, SQLite)
   that treats bots and the owner as one participant type: chat, mail
   and a permission check, products, personal connectors, automations
-  and documents; supersedes ADR-0202 decision 6 in part; accepted, not
-  yet built
+  and documents; supersedes ADR-0202 decision 6 in part; decisions 1
+  and 16 superseded in part by 0222 and decision 18 by 0228; accepted,
+  not yet built
 - [0220](./adr/0220-a-bots-work-runs-on-the-host-in-an-os-sandbox-by-default-and-a-container-or-a-microvm-is-a-choice.md)
   — a bot's work at a PC runs on the host inside an OS sandbox by
   default (bubblewrap with Landlock on Linux, writing only in its work
@@ -1937,3 +1938,11 @@ ADRs:
   current within 2 seconds of a grant; the hub checks every call as the
   bot the daemon names, and a bot asks for a connector it lacks with a
   tool; accepted, built (#2386)
+- [0228](./adr/0228-a-documents-yjs-state-lives-in-the-hubs-database-and-a-bot-edits-through-the-hubs-tools-over-the-version-it-read.md)
+  — a desktop document's content is a Yjs `Y.Text` kept in `hub.db`
+  and merged through Yjs in goja, edited live by the page; a bot writes
+  through the hub's tools over the version it read, merged strictly
+  into what came after; every change is a version that can be undone,
+  a folder's rules say who edits and who only suggests, and
+  suggestions and draft copies are merged the same way; supersedes
+  ADR-0219 decision 18 in part; accepted, built (#2479)

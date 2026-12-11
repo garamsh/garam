@@ -15,11 +15,30 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as document$0 from "../document/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
- * ChangeDocument makes the document what the owner wrote.
+ * ChangeDocument makes the document what the owner wrote, over the
+ * draft's version.
  */
 export function ChangeDocument(id: string, draft: document$0.Draft): $CancellablePromise<document$0.Document> {
     return $Call.ByID(1416133941, id, draft);
+}
+
+/**
+ * ChangeDocumentFolder renames the folder and puts it in its parent.
+ */
+export function ChangeDocumentFolder(id: string, f: document$0.NewFolder): $CancellablePromise<document$0.Folder> {
+    return $Call.ByID(319347533, id, f);
+}
+
+/**
+ * CheckpointDocument records the live edits up to now as a version.
+ */
+export function CheckpointDocument(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3112787967, id);
 }
 
 /**
@@ -30,10 +49,68 @@ export function CreateDocument(draft: document$0.Draft): $CancellablePromise<doc
 }
 
 /**
+ * CreateDocumentFolder keeps a folder the owner made.
+ */
+export function CreateDocumentFolder(f: document$0.NewFolder): $CancellablePromise<document$0.Folder> {
+    return $Call.ByID(3002763961, f);
+}
+
+/**
+ * DecideDocumentCopy applies or refuses a draft copy as the owner.
+ */
+export function DecideDocumentCopy(id: string, apply: boolean): $CancellablePromise<document$0.Copy> {
+    return $Call.ByID(2222935316, id, apply);
+}
+
+/**
+ * DecideDocumentSuggestion accepts or refuses a suggestion as the
+ * owner.
+ */
+export function DecideDocumentSuggestion(id: string, accept: boolean): $CancellablePromise<document$0.Suggestion> {
+    return $Call.ByID(1599526493, id, accept);
+}
+
+/**
  * Document answers one document with its content.
  */
 export function Document(id: string): $CancellablePromise<document$0.Document> {
     return $Call.ByID(3798803525, id);
+}
+
+/**
+ * DocumentAccess answers the owner's level in the document.
+ */
+export function DocumentAccess(id: string): $CancellablePromise<document$0.Level> {
+    return $Call.ByID(1531773067, id);
+}
+
+/**
+ * DocumentCopies answers the open draft copies of the document.
+ */
+export function DocumentCopies(id: string): $CancellablePromise<document$0.Copy[] | null> {
+    return $Call.ByID(2556064688, id);
+}
+
+/**
+ * DocumentCopy answers a draft copy with its difference from the latest
+ * content.
+ */
+export function DocumentCopy(id: string): $CancellablePromise<document$0.CopyView> {
+    return $Call.ByID(3405882596, id);
+}
+
+/**
+ * DocumentEditors answers who is editing the document now.
+ */
+export function DocumentEditors(id: string): $CancellablePromise<document$0.Editor[] | null> {
+    return $Call.ByID(2108685937, id);
+}
+
+/**
+ * DocumentFolders answers the folders and the rules.
+ */
+export function DocumentFolders(): $CancellablePromise<$models.FolderList> {
+    return $Call.ByID(1459211530);
 }
 
 /**
@@ -46,6 +123,28 @@ export function DocumentHTML(id: string): $CancellablePromise<string> {
 }
 
 /**
+ * DocumentHistory answers the document's versions without their
+ * content.
+ */
+export function DocumentHistory(id: string): $CancellablePromise<document$0.Version[] | null> {
+    return $Call.ByID(2153789695, id);
+}
+
+/**
+ * DocumentSuggestions answers the open suggestions on the document.
+ */
+export function DocumentSuggestions(id: string): $CancellablePromise<document$0.Suggestion[] | null> {
+    return $Call.ByID(437730682, id);
+}
+
+/**
+ * DocumentVersion answers one version with its content.
+ */
+export function DocumentVersion(id: string, $number: number): $CancellablePromise<document$0.Version> {
+    return $Call.ByID(1620554935, id, $number);
+}
+
+/**
  * Documents lists the documents without their content, the one changed
  * last first.
  */
@@ -54,8 +153,73 @@ export function Documents(): $CancellablePromise<document$0.Summary[] | null> {
 }
 
 /**
+ * JoinDocument opens the document for the owner's live editing.
+ */
+export function JoinDocument(id: string): $CancellablePromise<document$0.Session> {
+    return $Call.ByID(3000189093, id);
+}
+
+/**
+ * LeaveDocument ends the session.
+ */
+export function LeaveDocument(session: string): $CancellablePromise<void> {
+    return $Call.ByID(4125870510, session);
+}
+
+/**
+ * MoveDocument puts the document in the folder, empty for the top.
+ */
+export function MoveDocument(id: string, folder: string): $CancellablePromise<document$0.Summary> {
+    return $Call.ByID(3637060936, id, folder);
+}
+
+/**
+ * PushDocumentUpdate merges an update the session's editor made.
+ */
+export function PushDocumentUpdate(session: string, update: string | null): $CancellablePromise<void> {
+    return $Call.ByID(1811340584, session, update);
+}
+
+/**
  * RemoveDocument forgets the document.
  */
 export function RemoveDocument(id: string): $CancellablePromise<void> {
     return $Call.ByID(631570005, id);
+}
+
+/**
+ * RemoveDocumentFolder forgets the empty folder.
+ */
+export function RemoveDocumentFolder(id: string): $CancellablePromise<void> {
+    return $Call.ByID(2236129453, id);
+}
+
+/**
+ * SetDocumentRule sets a participant's level in a folder, or at the
+ * top, or removes it where the level is empty.
+ */
+export function SetDocumentRule(r: document$0.Rule): $CancellablePromise<void> {
+    return $Call.ByID(438380251, r);
+}
+
+/**
+ * SuggestDocumentChange keeps a suggestion the owner made.
+ */
+export function SuggestDocumentChange(suggestion: document$0.NewSuggestion): $CancellablePromise<document$0.Suggestion> {
+    return $Call.ByID(2385998471, suggestion);
+}
+
+/**
+ * UndoDocumentVersion undoes what the version changed, as the owner.
+ */
+export function UndoDocumentVersion(id: string, $number: number): $CancellablePromise<document$0.Document> {
+    return $Call.ByID(3181568881, id, $number);
+}
+
+/**
+ * WriteDocumentCopy makes a draft copy as the owner, or changes the
+ * owner's own.
+ */
+export function WriteDocumentCopy(c: document$0.NewCopy): $CancellablePromise<document$0.Copy> {
+    return $Call.ByID(42636315, c);
 }

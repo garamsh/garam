@@ -19,41 +19,127 @@ var limits = fmt.Sprintf("A title is required and at most %d characters, a descr
 	"and the content at most %d KiB of UTF-8.",
 	document.MaxTitleRunes, document.MaxDescribeRunes, document.MaxContentBytes>>10)
 
+// accessNote says what a bot may do in a document, so a model picks the
+// tool its access allows.
+var accessNote = "Your access to each document is edit, where you change it directly, " +
+	"or suggest, where you suggest a change or write a draft copy and someone who edits it decides. " +
+	"A folder's rules set it; without one, you edit the documents you created and suggest elsewhere."
+
+// idSchema is a document's id as a tool's schema names it.
+var idSchema = `"id":{"type":"string","description":"The document's id, from list_documents"}`
+
 var documentTools = [...]Tool{
 	{
 		Name: ListDocuments,
-		Description: "List the hub's documents, which every participant reads and writes, " +
-			"the one changed last first, with each one's title, description, format and author but not its content.",
+		Description: "List the hub's documents, the one changed last first, with each one's title, description, " +
+			"format, folder, author, latest version and your access, but not its content; and the folders. " +
+			accessNote,
 		Schema: json.RawMessage(`{"type":"object","additionalProperties":false}`),
 	},
 	{
-		Name:        ReadDocument,
-		Description: "Read one document in full, its content included.",
-		Schema: json.RawMessage(`{"type":"object","properties":{` +
-			`"id":{"type":"string","description":"The document's id, from list_documents"}},` +
+		Name: ReadDocument,
+		Description: "Read one document in full, its content included, at its latest version or an earlier one. " +
+			"Keep the version you read: a change you write goes over it.",
+		Schema: json.RawMessage(`{"type":"object","properties":{` + idSchema + `,` +
+			`"version":{"type":"integer","description":"An earlier version to read, from list_versions"}},` +
 			`"required":["id"],"additionalProperties":false}`),
 	},
 	{
 		Name:        CreateDocument,
-		Description: "Create a document, which you are the author of and every participant can read and change. " + limits,
+		Description: "Create a document, which you are the author of and may edit. " + limits,
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
 			`"title":{"type":"string","description":"What the document is called"},` +
 			`"description":{"type":"string","description":"What the document is for, in a sentence"},` +
 			`"format":` + formatSchema + `,` +
-			`"content":{"type":"string","description":"The document itself"}},` +
+			`"content":{"type":"string","description":"The document itself"},` +
+			`"folder":{"type":"string","description":"The folder to put it in, from list_documents; the top if none"}},` +
 			`"required":["title","format","content"],"additionalProperties":false}`),
 	},
 	{
 		Name: ChangeDocument,
-		Description: "Change a document: what you give replaces what it says, and what you leave out stays. " +
-			"Whoever changed it last wins. " + limits,
-		Schema: json.RawMessage(`{"type":"object","properties":{` +
-			`"id":{"type":"string","description":"The document's id, from list_documents"},` +
+		Description: "Change a document you may edit: what you give replaces what it says, and what you leave out " +
+			"stays. New content is written over the version you read and merged into what others wrote since; " +
+			"where they changed the same place, it is refused, and you read the latest version and write again. " +
+			limits,
+		Schema: json.RawMessage(`{"type":"object","properties":{` + idSchema + `,` +
+			`"version":{"type":"integer","description":"The version you read, required with content"},` +
 			`"title":{"type":"string","description":"Its new title"},` +
 			`"description":{"type":"string","description":"Its new description"},` +
 			`"format":` + formatSchema + `,` +
 			`"content":{"type":"string","description":"Its new content, in full"}},` +
 			`"required":["id"],"additionalProperties":false}`),
+	},
+	{
+		Name: SuggestChange,
+		Description: "Suggest a small change to a document: old, text that stands once in the version you read, " +
+			"replaced by new. Someone who edits the document accepts or refuses it; accepted, it is merged into " +
+			"what others wrote since.",
+		Schema: json.RawMessage(`{"type":"object","properties":{` + idSchema + `,` +
+			`"version":{"type":"integer","description":"The version you read; the latest if none"},` +
+			`"old":{"type":"string","description":"The text to replace, standing once in that version"},` +
+			`"new":{"type":"string","description":"What to put in its place; empty removes it"},` +
+			`"note":{"type":"string","description":"Why, in a sentence"}},` +
+			`"required":["id","old","new"],"additionalProperties":false}`),
+	},
+	{
+		Name: ListSuggestions,
+		Description: "List a document's open suggestions, each with where it now stands in the latest content " +
+			"(none where that place changed since and it no longer merges), and its open draft copies.",
+		Schema: json.RawMessage(`{"type":"object","properties":{` + idSchema + `},` +
+			`"required":["id"],"additionalProperties":false}`),
+	},
+	{
+		Name:        DecideSuggestion,
+		Description: "Accept or refuse a suggestion on a document you may edit, or withdraw one you made.",
+		Schema: json.RawMessage(`{"type":"object","properties":{` +
+			`"id":{"type":"string","description":"The suggestion's id, from list_suggestions"},` +
+			`"accept":{"type":"boolean","description":"True to accept it, false to refuse or withdraw it"}},` +
+			`"required":["id","accept"],"additionalProperties":false}`),
+	},
+	{
+		Name: WriteDraft,
+		Description: "Write a draft copy of a document, for a rewrite too big to suggest in pieces: " +
+			"a new copy of the version you read, or new content for a copy you wrote. " +
+			"Someone who edits the document reads its difference and applies or refuses it whole; " +
+			"applied, it is merged into what others wrote since. " + limits,
+		Schema: json.RawMessage(`{"type":"object","properties":{` +
+			`"document":{"type":"string","description":"The document's id, from list_documents, for a new copy"},` +
+			`"draft":{"type":"string","description":"The id of a copy you wrote, to change it"},` +
+			`"version":{"type":"integer","description":"The version you read; the latest if none"},` +
+			`"content":{"type":"string","description":"The copy's content, in full"},` +
+			`"note":{"type":"string","description":"What the rewrite does, in a sentence"}},` +
+			`"required":["content"],"additionalProperties":false}`),
+	},
+	{
+		Name: ReadDraft,
+		Description: "Read a draft copy in full, with its difference from the document's latest content " +
+			"and whether it still merges into it.",
+		Schema: json.RawMessage(`{"type":"object","properties":{` +
+			`"id":{"type":"string","description":"The copy's id, from list_suggestions"}},` +
+			`"required":["id"],"additionalProperties":false}`),
+	},
+	{
+		Name:        DecideDraft,
+		Description: "Apply or refuse a draft copy of a document you may edit, or withdraw one you wrote.",
+		Schema: json.RawMessage(`{"type":"object","properties":{` +
+			`"id":{"type":"string","description":"The copy's id, from list_suggestions"},` +
+			`"apply":{"type":"boolean","description":"True to apply it, false to refuse or withdraw it"}},` +
+			`"required":["id","apply"],"additionalProperties":false}`),
+	},
+	{
+		Name: ListVersions,
+		Description: "List a document's versions, the first first, with who made each and how: " +
+			"an edit, an accepted suggestion, an applied copy or an undo.",
+		Schema: json.RawMessage(`{"type":"object","properties":{` + idSchema + `},` +
+			`"required":["id"],"additionalProperties":false}`),
+	},
+	{
+		Name: UndoVersion,
+		Description: "Undo what one version of a document you may edit changed, keeping what others wrote since. " +
+			"It is refused where they changed the same place.",
+		Schema: json.RawMessage(`{"type":"object","properties":{` + idSchema + `,` +
+			`"version":{"type":"integer","description":"The version to undo, from list_versions"}},` +
+			`"required":["id","version"],"additionalProperties":false}`),
 	},
 }
 
@@ -63,16 +149,26 @@ type listed struct {
 	Title       string          `json:"title"`
 	Description string          `json:"description,omitempty"`
 	Format      document.Format `json:"format"`
+	Folder      string          `json:"folder,omitempty"`
 	Author      string          `json:"author"`
 	Editor      string          `json:"changedBy"`
+	Version     int             `json:"version"`
 	ChangedAt   time.Time       `json:"changedAt"`
+	Access      document.Level  `json:"access"`
 }
 
-func listedOf(s document.Summary) listed {
+func listedOf(s document.Summary, access document.Level) listed {
 	return listed{
-		ID: s.ID, Title: s.Title, Description: s.Description, Format: s.Format,
-		Author: s.Author, Editor: s.Editor, ChangedAt: s.ChangedAt,
+		ID: s.ID, Title: s.Title, Description: s.Description, Format: s.Format, Folder: s.Folder,
+		Author: s.Author, Editor: s.Editor, Version: s.Version, ChangedAt: s.ChangedAt, Access: access,
 	}
+}
+
+// folder is one folder as a list shows it to a bot.
+type folder struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Parent string `json:"parent,omitempty"`
 }
 
 // read is one document as a bot reads it.
@@ -92,28 +188,66 @@ func (s *service) listDocuments(ctx context.Context, c Call) (any, error) {
 	}
 	documents := []listed{}
 	for _, d := range all {
-		documents = append(documents, listedOf(d))
+		access, err := s.documents.Access(ctx, c.Bot, d.ID)
+		if err != nil {
+			return nil, err
+		}
+		documents = append(documents, listedOf(d, access))
 	}
-	return map[string][]listed{"documents": documents}, nil
+	made, _, err := s.documents.Folders(ctx)
+	if err != nil {
+		return nil, err
+	}
+	folders := []folder{}
+	for _, f := range made {
+		folders = append(folders, folder{ID: f.ID, Name: f.Name, Parent: f.Parent})
+	}
+	return map[string]any{"documents": documents, "folders": folders}, nil
 }
 
 type idArguments struct {
 	ID string `json:"id"`
 }
 
+type versionArguments struct {
+	ID      string `json:"id"`
+	Version int    `json:"version"`
+}
+
+// unknown names the document a bot asked for that the hub does not
+// know.
+func unknown(err error, id string) error {
+	if errors.Is(err, document.ErrUnknown) {
+		return fmt.Errorf("%w: %q", err, id)
+	}
+	return err
+}
+
+// readDocument answers the latest version, or the one asked for, with
+// the access the bot has to the document now.
 func (s *service) readDocument(ctx context.Context, c Call) (any, error) {
-	var a idArguments
+	var a versionArguments
 	if err := arguments(c, &a); err != nil {
 		return nil, err
 	}
 	d, err := s.documents.Get(ctx, a.ID)
-	if errors.Is(err, document.ErrUnknown) {
-		return nil, fmt.Errorf("%w: %q", err, a.ID)
+	if err != nil {
+		return nil, unknown(err, a.ID)
 	}
+	access, err := s.documents.Access(ctx, c.Bot, a.ID)
 	if err != nil {
 		return nil, err
 	}
-	return read{listed: listedOf(d.Summary), CreatedAt: d.CreatedAt, Content: d.Content}, nil
+	shown := read{listed: listedOf(d.Summary, access), CreatedAt: d.CreatedAt, Content: d.Content}
+	if a.Version != 0 && a.Version != d.Version {
+		v, err := s.documents.Version(ctx, a.ID, a.Version)
+		if err != nil {
+			return nil, err
+		}
+		shown.Title, shown.Description, shown.Format, shown.Content = v.Title, v.Description, v.Format, v.Content
+		shown.Version, shown.Editor, shown.ChangedAt = v.Number, v.Author, v.At
+	}
+	return shown, nil
 }
 
 type createArguments struct {
@@ -121,6 +255,7 @@ type createArguments struct {
 	Description string          `json:"description"`
 	Format      document.Format `json:"format"`
 	Content     string          `json:"content"`
+	Folder      string          `json:"folder"`
 }
 
 // createDocument writes as the bot that called, whatever the arguments
@@ -131,28 +266,34 @@ func (s *service) createDocument(ctx context.Context, c Call) (any, error) {
 		return nil, err
 	}
 	d, err := s.documents.Create(ctx, c.Bot, document.Draft{
-		Title: a.Title, Description: a.Description, Format: a.Format, Content: a.Content,
+		Title: a.Title, Description: a.Description, Format: a.Format, Content: a.Content, Folder: a.Folder,
 	})
 	if err != nil {
 		return nil, err
 	}
-	return listedOf(d.Summary), nil
+	return listedOf(d.Summary, document.LevelEdit), nil
 }
 
 // changeArguments is a change, each member absent left as it is.
 type changeArguments struct {
 	ID          string           `json:"id"`
+	Version     int              `json:"version"`
 	Title       *string          `json:"title"`
 	Description *string          `json:"description"`
 	Format      *document.Format `json:"format"`
 	Content     *string          `json:"content"`
 }
 
-// errNoChange is a change that names nothing to change.
-var errNoChange = errors.New("give at least one of title, description, format and content")
+var (
+	// errNoChange is a change that names nothing to change.
+	errNoChange = errors.New("give at least one of title, description, format and content")
+	// errNoVersion is new content with no version it was written over,
+	// which would write over what others wrote since unseen.
+	errNoVersion = errors.New("give version, the version you read, with content")
+)
 
-// changeDocument writes as the bot that called, over the document as it
-// is read.
+// changeDocument writes as the bot that called: new content over the
+// version it read, the rest over the document as it is now.
 func (s *service) changeDocument(ctx context.Context, c Call) (any, error) {
 	var a changeArguments
 	if err := arguments(c, &a); err != nil {
@@ -161,14 +302,16 @@ func (s *service) changeDocument(ctx context.Context, c Call) (any, error) {
 	if a.Title == nil && a.Description == nil && a.Format == nil && a.Content == nil {
 		return nil, errNoChange
 	}
+	if a.Content != nil && a.Version == 0 {
+		return nil, errNoVersion
+	}
 	d, err := s.documents.Get(ctx, a.ID)
-	if errors.Is(err, document.ErrUnknown) {
-		return nil, fmt.Errorf("%w: %q", err, a.ID)
-	}
 	if err != nil {
-		return nil, err
+		return nil, unknown(err, a.ID)
 	}
-	draft := document.Draft{Title: d.Title, Description: d.Description, Format: d.Format, Content: d.Content}
+	draft := document.Draft{
+		Title: d.Title, Description: d.Description, Format: d.Format, Folder: d.Folder, Content: d.Content,
+	}
 	if a.Title != nil {
 		draft.Title = *a.Title
 	}
@@ -179,11 +322,144 @@ func (s *service) changeDocument(ctx context.Context, c Call) (any, error) {
 		draft.Format = *a.Format
 	}
 	if a.Content != nil {
-		draft.Content = *a.Content
+		draft.Content, draft.Version = *a.Content, a.Version
 	}
 	changed, err := s.documents.Change(ctx, c.Bot, a.ID, draft)
 	if err != nil {
 		return nil, err
 	}
-	return listedOf(changed.Summary), nil
+	return listedOf(changed.Summary, document.LevelEdit), nil
+}
+
+type suggestArguments struct {
+	ID      string `json:"id"`
+	Version int    `json:"version"`
+	Old     string `json:"old"`
+	New     string `json:"new"`
+	Note    string `json:"note"`
+}
+
+func (s *service) suggestChange(ctx context.Context, c Call) (any, error) {
+	var a suggestArguments
+	if err := arguments(c, &a); err != nil {
+		return nil, err
+	}
+	made, err := s.documents.Suggest(ctx, c.Bot, document.NewSuggestion{
+		Document: a.ID, Version: a.Version, Old: a.Old, New: a.New, Note: a.Note,
+	})
+	if err != nil {
+		return nil, unknown(err, a.ID)
+	}
+	return made, nil
+}
+
+func (s *service) listSuggestions(ctx context.Context, c Call) (any, error) {
+	var a idArguments
+	if err := arguments(c, &a); err != nil {
+		return nil, err
+	}
+	suggestions, err := s.documents.Suggestions(ctx, a.ID)
+	if err != nil {
+		return nil, unknown(err, a.ID)
+	}
+	copies, err := s.documents.Copies(ctx, a.ID)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"suggestions": suggestions, "drafts": copies}, nil
+}
+
+type decideArguments struct {
+	ID     string `json:"id"`
+	Accept bool   `json:"accept"`
+}
+
+func (s *service) decideSuggestion(ctx context.Context, c Call) (any, error) {
+	var a decideArguments
+	if err := arguments(c, &a); err != nil {
+		return nil, err
+	}
+	return s.documents.DecideSuggestion(ctx, c.Bot, a.ID, a.Accept)
+}
+
+type draftArguments struct {
+	Document string `json:"document"`
+	Draft    string `json:"draft"`
+	Version  int    `json:"version"`
+	Content  string `json:"content"`
+	Note     string `json:"note"`
+}
+
+// errDraftOf is a draft copy named neither by its document nor by
+// itself.
+var errDraftOf = errors.New("give document for a new copy, or draft for one you wrote")
+
+// writeDraft writes a copy as the bot that called, and answers it
+// without its content, which the bot holds.
+func (s *service) writeDraft(ctx context.Context, c Call) (any, error) {
+	var a draftArguments
+	if err := arguments(c, &a); err != nil {
+		return nil, err
+	}
+	if (a.Document == "") == (a.Draft == "") {
+		return nil, errDraftOf
+	}
+	written, err := s.documents.WriteCopy(ctx, c.Bot, document.NewCopy{
+		ID: a.Draft, Document: a.Document, Version: a.Version, Content: a.Content, Note: a.Note,
+	})
+	if err != nil {
+		return nil, unknown(err, a.Document)
+	}
+	written.Content = ""
+	return written, nil
+}
+
+func (s *service) readDraft(ctx context.Context, c Call) (any, error) {
+	var a idArguments
+	if err := arguments(c, &a); err != nil {
+		return nil, err
+	}
+	return s.documents.ViewCopy(ctx, a.ID)
+}
+
+type applyArguments struct {
+	ID    string `json:"id"`
+	Apply bool   `json:"apply"`
+}
+
+func (s *service) decideDraft(ctx context.Context, c Call) (any, error) {
+	var a applyArguments
+	if err := arguments(c, &a); err != nil {
+		return nil, err
+	}
+	decided, err := s.documents.DecideCopy(ctx, c.Bot, a.ID, a.Apply)
+	if err != nil {
+		return nil, err
+	}
+	decided.Content = ""
+	return decided, nil
+}
+
+func (s *service) listVersions(ctx context.Context, c Call) (any, error) {
+	var a idArguments
+	if err := arguments(c, &a); err != nil {
+		return nil, err
+	}
+	versions, err := s.documents.History(ctx, a.ID)
+	if err != nil {
+		return nil, unknown(err, a.ID)
+	}
+	return map[string][]document.Version{"versions": versions}, nil
+}
+
+func (s *service) undoVersion(ctx context.Context, c Call) (any, error) {
+	var a versionArguments
+	if err := arguments(c, &a); err != nil {
+		return nil, err
+	}
+	d, err := s.documents.Undo(ctx, c.Bot, a.ID, a.Version)
+	if err != nil {
+		return nil, unknown(err, a.ID)
+	}
+	return listedOf(d.Summary, document.LevelEdit), nil
 }

@@ -9,6 +9,9 @@ import * as account$0 from "../account/models.js";
 import * as connectors$0 from "../connectors/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as document$0 from "../document/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as place$0 from "../place/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -158,6 +161,14 @@ export interface DeleteAnswer {
      * the current task, so the Bot was left as it was.
      */
     "afterCurrentUnsupported": boolean;
+}
+
+/**
+ * FolderList is the folders with their rules, and the rules at the top.
+ */
+export interface FolderList {
+    "folders": document$0.Folder[] | null;
+    "top": document$0.Rule[] | null;
 }
 
 /**

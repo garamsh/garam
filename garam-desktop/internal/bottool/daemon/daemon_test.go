@@ -28,6 +28,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/oauth"
 	connectorsqlite "github.com/garamsh/garam/garam-desktop/internal/connectors/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	documentgoja "github.com/garamsh/garam/garam-desktop/internal/document/goja"
 	documentsqlite "github.com/garamsh/garam/garam-desktop/internal/document/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
@@ -134,7 +135,9 @@ func placeHub(t *testing.T, bots ...string) *hub {
 	kept := messagesqlite.New(db)
 	h.permissions = permission.NewService(permissionsqlite.New(db), h.participants, kept, time.Now)
 	h.messages = message.NewService(kept, h.participants, h.permissions, messagedaemon.New(local), time.Now)
-	h.documents = document.NewService(documentsqlite.New(db), h.participants, time.Now)
+	engine, err := documentgoja.New()
+	require.NoError(t, err)
+	h.documents = document.NewService(documentsqlite.New(db), h.participants, engine, time.Now)
 	h.wakes = &wakes{}
 	h.products = product.NewService(productsqlite.New(db), h.participants, h.wakes, time.Now)
 	h.connectors = connectors.NewService(connectorsqlite.New(db), h.keys, h.permissions, h.messages, connectormcp.New(),
@@ -433,14 +436,55 @@ func TestServer_BotsWriteAndReadEachOthersDocuments(t *testing.T) {
 	require.False(t, answer.IsError, text(t, answer))
 	assert.Contains(t, text(t, answer), "# Found\\n\\n<b>it</b>", "markup as it was written")
 
-	answer = h.call(t, "noor", bottool.ChangeDocument, map[string]string{"id": owners.ID, "content": "read, noor"})
+	answer = h.call(t, "noor", bottool.ChangeDocument, map[string]any{"id": owners.ID, "version": 1, "content": "read"})
+	assert.True(t, answer.IsError, "a bot only suggests changes to what it did not write")
+	assert.Contains(t, text(t, answer), "suggest the change")
+
+	answer = h.call(t, "noor", bottool.SuggestChange, map[string]any{
+		"id": owners.ID, "version": 1, "old": "for the bots", "new": "read, noor", "note": "done",
+	})
 	require.False(t, answer.IsError, text(t, answer))
+	var suggested struct{ ID string }
+	require.NoError(t, json.Unmarshal(answer.StructuredContent, &suggested))
+	answer = h.call(t, "noor", bottool.DecideSuggestion, map[string]any{"id": suggested.ID, "accept": true})
+	assert.True(t, answer.IsError, "nor accepts its own suggestion")
+	_, err = h.documents.DecideSuggestion(t.Context(), participant.OwnerID, suggested.ID, true)
+	require.NoError(t, err)
 	changed, err := h.documents.Get(t.Context(), owners.ID)
 	require.NoError(t, err)
 	assert.Equal(t, "read, noor", changed.Content)
-	assert.Equal(t, "Brief", changed.Title, "what a change leaves out stays")
+	assert.Equal(t, "Brief", changed.Title, "what a suggestion leaves out stays")
 	assert.Equal(t, participant.OwnerID, changed.Author)
-	assert.Equal(t, "noor", changed.Editor)
+
+	answer = h.call(t, "noor", bottool.WriteDraft, map[string]any{
+		"document": owners.ID, "version": 2, "content": "read, noor\nand rewritten", "note": "a rewrite",
+	})
+	require.False(t, answer.IsError, text(t, answer))
+	var draft struct{ ID string }
+	require.NoError(t, json.Unmarshal(answer.StructuredContent, &draft))
+	answer = h.call(t, "mira", bottool.ReadDraft, map[string]string{"id": draft.ID})
+	require.False(t, answer.IsError, text(t, answer))
+	assert.Contains(t, text(t, answer), `"merges":true`)
+	assert.Contains(t, text(t, answer), `{"op":"insert","text":"read, noor\nand rewritten"}`)
+	_, err = h.documents.DecideCopy(t.Context(), participant.OwnerID, draft.ID, true)
+	require.NoError(t, err)
+
+	answer = h.call(t, "mira", bottool.ListVersions, map[string]string{"id": owners.ID})
+	require.False(t, answer.IsError, text(t, answer))
+	var history struct {
+		Versions []struct{ Kind, Author, AuthorKind, From string }
+	}
+	require.NoError(t, json.Unmarshal(answer.StructuredContent, &history))
+	require.Len(t, history.Versions, 3)
+	assert.Equal(t, "suggestion", history.Versions[1].Kind)
+	assert.Equal(t, "noor", history.Versions[1].From)
+	assert.Equal(t, "copy", history.Versions[2].Kind)
+	assert.Equal(t, "person", history.Versions[2].AuthorKind, "the history tells people from bots")
+
+	answer = h.call(t, "mira", bottool.ChangeDocument, map[string]any{
+		"id": created.ID, "version": 1, "content": "# Found\n\n<b>it</b> again",
+	})
+	require.False(t, answer.IsError, "a bot edits what it created: %s", text(t, answer))
 
 	for name, c := range map[string]struct {
 		arguments map[string]string

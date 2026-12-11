@@ -24,6 +24,14 @@ const (
 	ReadDocument     = "read_document"
 	CreateDocument   = "create_document"
 	ChangeDocument   = "change_document"
+	SuggestChange    = "suggest_change"
+	ListSuggestions  = "list_suggestions"
+	DecideSuggestion = "decide_suggestion"
+	WriteDraft       = "write_draft"
+	ReadDraft        = "read_draft"
+	DecideDraft      = "decide_draft"
+	ListVersions     = "list_versions"
+	UndoVersion      = "undo_version"
 	ListProducts     = "list_products"
 	ReadProduct      = "read_product"
 	ListItems        = "list_items"
@@ -119,6 +127,22 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 		value, err = s.createDocument(ctx, c)
 	case ChangeDocument:
 		value, err = s.changeDocument(ctx, c)
+	case SuggestChange:
+		value, err = s.suggestChange(ctx, c)
+	case ListSuggestions:
+		value, err = s.listSuggestions(ctx, c)
+	case DecideSuggestion:
+		value, err = s.decideSuggestion(ctx, c)
+	case WriteDraft:
+		value, err = s.writeDraft(ctx, c)
+	case ReadDraft:
+		value, err = s.readDraft(ctx, c)
+	case DecideDraft:
+		value, err = s.decideDraft(ctx, c)
+	case ListVersions:
+		value, err = s.listVersions(ctx, c)
+	case UndoVersion:
+		value, err = s.undoVersion(ctx, c)
 	case ListProducts:
 		value, err = s.listProducts(ctx, c)
 	case ReadProduct:
@@ -144,8 +168,8 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 	if err != nil {
 		return failed(err.Error())
 	}
-	if c.Name == ReadDocument || c.Name == ReadItem {
-		// A document's or an item's content is carried once, so the
+	if c.Name == ReadDocument || c.Name == ReadDraft || c.Name == ReadItem {
+		// A document's, a copy's or an item's content is carried once, so the
 		// largest one fits in what the daemon carries
 		// (document.MaxContentBytes).
 		return Answer{Text: answered(value).Text}

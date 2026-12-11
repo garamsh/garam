@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/document/goja"
 	documentsqlite "github.com/garamsh/garam/garam-desktop/internal/document/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
@@ -24,12 +25,18 @@ var start = time.Date(2026, time.December, 11, 10, 0, 0, 0, time.UTC)
 type noDaemon struct{ participant.Bots }
 
 // hub is documents over a hub.db that outlives a run of the app, with
-// the owner, the bot mira and the group crew, which mira leads.
+// the owner, the bots mira and juno and the group crew, which mira
+// leads.
 type hub struct {
-	t    *testing.T
-	path string
-	db   *sql.DB
-	now  time.Time
+	t      *testing.T
+	path   string
+	db     *sql.DB
+	now    time.Time
+	engine document.Engine
+	// events is what the service told its watcher since the last open,
+	// and see whom it is passed on to.
+	events []document.Event
+	see    []func(document.Event)
 	document.Service
 }
 
@@ -40,9 +47,11 @@ func newHub(t *testing.T) *hub {
 	ctx := context.Background()
 	participants := participant.NewService(sqlite.New(h.db), noDaemon{})
 	require.NoError(t, participants.EnsureOwner(ctx, "Noor"))
-	require.NoError(t, sqlite.New(h.db).Add(ctx, participant.Participant{
-		ID: "mira", Kind: participant.KindBot, Name: "mira",
-	}))
+	for _, bot := range []string{"mira", "juno"} {
+		require.NoError(t, sqlite.New(h.db).Add(ctx, participant.Participant{
+			ID: bot, Kind: participant.KindBot, Name: bot,
+		}))
+	}
 	_, err := participants.CreateGroup(ctx, participant.NewGroup{Name: "crew", Lead: "mira", Members: []string{"mira"}})
 	require.NoError(t, err)
 	return h
@@ -58,8 +67,17 @@ func (h *hub) open() {
 	require.NoError(h.t, err)
 	h.t.Cleanup(func() { _ = db.Close() })
 	h.db = db
+	engine, err := goja.New()
+	require.NoError(h.t, err)
+	h.engine, h.events, h.see = engine, nil, nil
 	h.Service = document.NewService(documentsqlite.New(db),
-		participant.NewService(sqlite.New(db), noDaemon{}), func() time.Time { return h.now })
+		participant.NewService(sqlite.New(db), noDaemon{}), engine, func() time.Time { return h.now })
+	h.Watch(func(e document.Event) {
+		h.events = append(h.events, e)
+		for _, see := range h.see {
+			see(e)
+		}
+	})
 }
 
 func draft(title string) document.Draft {
@@ -97,7 +115,7 @@ func TestDocument_IsKeptChangedAndRemovedAcrossARestart(t *testing.T) {
 	assert.Equal(t, changed, got)
 	assert.Equal(t, document.Document{
 		Summary: document.Summary{
-			ID: created.ID, Title: "Plan v2", Format: document.FormatText,
+			ID: created.ID, Title: "Plan v2", Format: document.FormatText, Version: 2,
 			Author: participant.OwnerID, Editor: participant.OwnerID, CreatedAt: start, ChangedAt: start.Add(2 * time.Minute),
 		},
 		Content: "plain",
@@ -106,7 +124,7 @@ func TestDocument_IsKeptChangedAndRemovedAcrossARestart(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []document.Summary{got.Summary, other.Summary}, listed, "the one changed last first")
 
-	require.NoError(t, h.Remove(ctx, created.ID))
+	require.NoError(t, h.Remove(ctx, participant.OwnerID, created.ID))
 	h.open()
 	_, err = h.Get(ctx, created.ID)
 	require.ErrorIs(t, err, document.ErrUnknown)
@@ -187,7 +205,7 @@ func TestDocument_RefusesWhatItCannotKeep(t *testing.T) {
 		require.ErrorIs(t, err, document.ErrUnknown)
 		_, err = h.Change(ctx, participant.OwnerID, "none", draft("Plan"))
 		require.ErrorIs(t, err, document.ErrUnknown)
-		require.ErrorIs(t, h.Remove(ctx, "none"), document.ErrUnknown)
+		require.ErrorIs(t, h.Remove(ctx, participant.OwnerID, "none"), document.ErrUnknown)
 	})
 }
 

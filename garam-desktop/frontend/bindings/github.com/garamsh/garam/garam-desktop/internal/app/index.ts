@@ -42,6 +42,7 @@ export type {
     DaemonAdmit,
     DaemonStart,
     DeleteAnswer,
+    FolderList,
     ItemDetail,
     Listing,
     LoginAnswer,

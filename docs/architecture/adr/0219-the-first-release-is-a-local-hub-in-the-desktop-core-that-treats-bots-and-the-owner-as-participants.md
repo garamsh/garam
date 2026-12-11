@@ -4,7 +4,9 @@
 > by default, amended by
 > [ADR-0220](./0220-a-bots-work-runs-on-the-host-in-an-os-sandbox-by-default-and-a-container-or-a-microvm-is-a-choice.md); decision 16's sign-in and decision 1's listener for it superseded in
 > part by
-> [ADR-0222](./0222-a-personal-connector-signs-in-with-the-device-flow-of-a-client-garamsh-registers-and-keeps-its-refresh-token-in-the-keyring.md)
+> [ADR-0222](./0222-a-personal-connector-signs-in-with-the-device-flow-of-a-client-garamsh-registers-and-keeps-its-refresh-token-in-the-keyring.md);
+> decision 18's writing by every participant superseded in part by
+> [ADR-0228](./0228-a-documents-yjs-state-lives-in-the-hubs-database-and-a-bot-edits-through-the-hubs-tools-over-the-version-it-read.md)
 > Date: 2026-12-10
 
 Drafted for #2343, which reserves no number: 0219 is the next free one

@@ -7,5 +7,8 @@ func (s *service) List(ctx context.Context) ([]Summary, error) {
 }
 
 func (s *service) Get(ctx context.Context, id string) (Document, error) {
+	if err := s.Checkpoint(ctx, id); err != nil {
+		return Document{}, err
+	}
 	return s.repository.Get(ctx, id)
 }

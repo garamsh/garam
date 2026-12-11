@@ -64,7 +64,9 @@ func main() {
 			application.NewService(&delivery{messages: hub.Messages, tools: hub.Tools}),
 			application.NewService(&repair{participants: hub.Participants}),
 			application.NewService(app.NewAutomationService(hub.Automations)),
-			application.NewService(app.NewDocumentService(hub.Documents)),
+			application.NewService(app.NewDocumentService(hub.Documents, func(event string, data any) {
+				wails.Event.Emit(event, data)
+			})),
 			application.NewService(app.NewProductService(hub.Products)),
 			application.NewService(&resume{products: hub.Products}),
 			application.NewService(&scheduler{automations: hub.Automations}),

@@ -147,15 +147,54 @@ The app around them is [desktop-app.md](./desktop-app.md).
   schedule newly set or turned on is due only from then.
 - `internal/document/` holds the documents, with its SQLite code in
   `sqlite/`: a title, a description, content in `md`, `html` or `txt`,
-  the participant that created it and the one that last changed it,
-  each the caller's identity and never the content's. A title is
-  required and at most 200 characters, a description at most 1000,
-  the content at most 128 KiB of UTF-8 with no control character but a
-  tab or a line break, so a bot reads the largest in one tool answer,
-  and another format is refused.
+  the folder it is in, the participant that created it and the one
+  that last changed it, each the caller's identity and never the
+  content's. A title is required and at most 200 characters, a
+  description at most 1000, the content at most 128 KiB of UTF-8 with
+  no control character but a tab or a line break, so a bot reads the
+  largest in one tool answer, and another format is refused.
   A list carries no content, the document changed last first.
-  `internal/app/` binds listing, reading, creating, changing and
-  removing to the page, as the owner.
+- A document's content is a Yjs `Y.Text` named `content`, kept in
+  `hub.db` as a state and the updates after it, folded into the state
+  after 200 updates; `internal/document/goja/` merges and reads it
+  through the Yjs bundle `garam-desktop/engine/` builds, which
+  `check-gen` checks. An editor joins a document and is answered its
+  state, its session and its level, pushes each update it makes and is
+  sent every other session's; an update from a session that only
+  suggests, or one that leaves text a document may not hold, ends that
+  session. Who is editing is the participants joined, and those who
+  changed the document through the hub in the last minute
+  ([ADR 0228](./adr/0228-a-documents-yjs-state-lives-in-the-hubs-database-and-a-bot-edits-through-the-hubs-tools-over-the-version-it-read.md) decisions 1 and 2).
+- A change through the hub (the page's form, a bot's tool, an accepted
+  suggestion, an applied copy, an undo) is written over the version it
+  was made from and merged into the latest content by the difference;
+  a stretch it changed that others changed since, or a character
+  either side of it, is refused with the reason. Every change is a
+  version that records the document as it left it, who made it and
+  whether a person or a bot, and how; live edits become one version
+  when another change comes, a session leaves or the document is read.
+  Any version but the first is undone over what came after (decisions
+  3 and 4).
+- Folders hold documents and other folders. A rule gives one
+  participant `edit` or `suggest` in a folder or at the top; the
+  nearest rule naming them decides, and without one the author of a
+  document and the creator of a folder it is in edit, any other person
+  edits and any other bot only suggests. Anyone creates a folder; only
+  the owner sets rules, moves documents and renames or removes folders
+  and documents (decision 5).
+- A suggestion replaces one span of its version, named by text that
+  stands there once or by its span in UTF-16 units; a draft copy is a
+  whole text its author may write again. Each shows where it now stands
+  in the latest content, or that it no longer merges, as a copy shows
+  its difference by lines; one who edits the document accepts or
+  refuses it, and its author withdraws it (decision 6).
+- `internal/app/` binds the documents to the page as the owner, and
+  sends it the `document-update` and `document-changed` events;
+  `frontend/src/documentSync.ts` keeps a page's `Y.Doc` in step with
+  the hub. The documents screen still edits a document's whole text in
+  a form, written over the version it read, and shows no folders,
+  suggestions, copies, history or who is editing: those screens are
+  #2460's.
 - A document's `md` is rendered and its `md` and `html` kept to an
   allowlist in the core, and the page's documents screen shows them
   only in a frame `sandbox=""` under a policy that loads and runs
@@ -227,23 +266,28 @@ The app around them is [desktop-app.md](./desktop-app.md).
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
   `send_mail`, `list_inbox`, `read_mail`, `list_participants`,
   `list_documents`, `read_document`, `create_document`,
-  `change_document`, `list_products`, `read_product`, `list_items`,
-  `read_item`, `create_item`, `change_item`, `hand_on_item` and
-  `finish_item`. The sender is the Bot the call came from and the
-  task the daemon names, never an argument, and each send goes through
-  the same `Send` as the owner's, so a bot reads why one was refused or
-  that it is held for the owner. A document a bot creates or changes
-  names that Bot as its author or editor, never an argument, and goes
-  through the same checks as the owner's, whose reason the bot reads; a
-  change leaves what it does not name as it was, and no bot removes a
-  document. `read_document` carries the content once, in its text, so
-  the largest document fits in one answer. A bot acts on items as the
-  page does, through the same `product.Service`, as the Bot the call
-  came from and from the task the daemon names, never an argument, so
-  the same who-acts rules refuse it with the reason it reads. As with a
-  send, it creates, hands on and finishes only from the task it has in
-  hand, and from any other the call is refused with nothing kept and
-  nobody woken:
+  `change_document`, `suggest_change`, `list_suggestions`,
+  `decide_suggestion`, `write_draft`, `read_draft`, `decide_draft`,
+  `list_versions`, `undo_version`, `list_products`, `read_product`,
+  `list_items`, `read_item`, `create_item`, `change_item`,
+  `hand_on_item` and `finish_item`. The sender is the Bot the call came
+  from and the task the daemon names, never an argument, and each send
+  goes through the same `Send` as the owner's, so a bot reads why one
+  was refused or that it is held for the owner. A document a bot
+  creates or changes, suggests to or writes a copy of names that Bot,
+  never an argument, and goes through the same checks as the owner's,
+  whose reason the bot reads. `list_documents` gives the bot its level
+  in each document and the folders; a change leaves what it does not
+  name as it was, and new content names the version the bot read
+  (ADR 0228 decision 3). No bot removes a document or sets a rule.
+  `read_document` and `read_draft` carry the content once, in the
+  text, so the largest document fits in one answer. A bot acts on items
+  as the page does, through the same `product.Service`, as the Bot the
+  call came from and from the task the daemon names, never an
+  argument, so the same who-acts rules refuse it with the reason it
+  reads. As with a send, it creates, hands on and finishes only from
+  the task it has in hand, and from any other the call is refused with
+  nothing kept and nobody woken:
   `list_items` lists by default the open items in the processes it
   owns or leads, `hand_on_item` answers where the item or each of its
   sub-items went and whether each next owner was woken, notified, held,
@@ -434,9 +478,12 @@ Where the ADR is silent the hub decides (#2438):
   (ADR-0222). An organization's apps stay with
   [bot ADR 0038](../../bot/docs/architecture/adr/0038-garam-brokers-external-apps-through-one-official-app-per-service-scopes-in-garam-iam-and-short-narrowed-tokens.md).
 - Automations are chat from the owner on a schedule (decision 17).
-- Documents are readable and writable by every participant, and their
-  HTML runs no script (decision 18): it is kept to an allowlist and
-  shown in a sandboxed frame (ADR 0221).
+- Documents are readable by every participant, and their HTML runs no
+  script (decision 18): it is kept to an allowlist and shown in a
+  sandboxed frame (ADR 0221). People and bots edit them together
+  through Yjs kept in the hub; a bot writes through the hub's tools
+  over the version it read, and a folder's rules say who edits and who
+  only suggests (ADR 0228).
 
 ## Open questions
 
@@ -458,3 +505,7 @@ Where the ADR is silent the hub decides (#2438):
 - [ADR 0223](./adr/0223-a-bot-lists-the-tools-of-each-connector-it-was-given-under-the-connectors-name-and-the-hub-checks-every-call.md)
   — a connector's tools in the lists of the bots given it, and the
   check of each call
+- [ADR 0228](./adr/0228-a-documents-yjs-state-lives-in-the-hubs-database-and-a-bot-edits-through-the-hubs-tools-over-the-version-it-read.md)
+  — documents edited live through Yjs in `hub.db`, bots' changes merged
+  over the version they read, versions, folders' rules, suggestions and
+  draft copies; supersedes 0219 decision 18 in part

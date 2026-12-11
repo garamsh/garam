@@ -15,7 +15,24 @@ import (
 // writers records who each write was made as.
 type writers struct {
 	document.Service
-	as []string
+	as  []string
+	see func(document.Event)
+}
+
+func (w *writers) Watch(see func(document.Event)) func() {
+	w.see = see
+	return func() {}
+}
+
+// sent records the events the page was sent.
+type sent struct {
+	names []string
+	data  []any
+}
+
+func (s *sent) emit(event string, data any) {
+	s.names = append(s.names, event)
+	s.data = append(s.data, data)
 }
 
 func (w *writers) Create(_ context.Context, author string, _ document.Draft) (document.Document, error) {
@@ -36,7 +53,7 @@ func (w *writers) Get(_ context.Context, id string) (document.Document, error) {
 }
 
 func TestDocumentService_ShowsTheHTMLKept(t *testing.T) {
-	shown, err := app.NewDocumentService(&writers{}).DocumentHTML(t.Context(), "d1")
+	shown, err := app.NewDocumentService(&writers{}, (&sent{}).emit).DocumentHTML(t.Context(), "d1")
 
 	require.NoError(t, err)
 	assert.Equal(t, "<p>kept</p>", shown)
@@ -44,7 +61,7 @@ func TestDocumentService_ShowsTheHTMLKept(t *testing.T) {
 
 func TestDocumentService_WritesAsTheOwner(t *testing.T) {
 	w := &writers{}
-	s := app.NewDocumentService(w)
+	s := app.NewDocumentService(w, (&sent{}).emit)
 
 	_, err := s.CreateDocument(t.Context(), document.Draft{Title: "Plan"})
 	require.NoError(t, err)
@@ -52,4 +69,19 @@ func TestDocumentService_WritesAsTheOwner(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, []string{participant.OwnerID, participant.OwnerID}, w.as)
+}
+
+func TestDocumentService_SendsThePageEachChange(t *testing.T) {
+	w := &writers{}
+	page := &sent{}
+	app.NewDocumentService(w, page.emit)
+
+	w.see(document.Event{Kind: document.EventUpdate, Document: "d1", Update: []byte{1, 2}, Session: "s1"})
+	w.see(document.Event{Kind: document.EventChanged, Document: "d2"})
+
+	assert.Equal(t, []string{app.DocumentUpdate, app.DocumentChanged}, page.names)
+	assert.Equal(t, []any{
+		app.DocumentUpdated{Document: "d1", Update: []byte{1, 2}, Session: "s1"},
+		app.DocumentNamed{Document: "d2"},
+	}, page.data)
 }

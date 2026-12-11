@@ -115,13 +115,17 @@ var hubTools = []string{
 	bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail, bottool.ListParticipants,
 	bottool.ListConnectors, bottool.AskForConnector,
 	bottool.ListDocuments, bottool.ReadDocument, bottool.CreateDocument, bottool.ChangeDocument,
+	bottool.SuggestChange, bottool.ListSuggestions, bottool.DecideSuggestion,
+	bottool.WriteDraft, bottool.ReadDraft, bottool.DecideDraft, bottool.ListVersions, bottool.UndoVersion,
 	bottool.ListProducts, bottool.ReadProduct, bottool.ListItems, bottool.ReadItem,
 	bottool.CreateItem, bottool.ChangeItem, bottool.HandOnItem, bottool.FinishItem,
 }
 
-// documents holds the one document d1, records who writes what, and
-// refuses as it is told.
+// documents holds the one document d1 in the folder f1, which bots
+// only suggest changes to, records who writes what, and refuses as it
+// is told.
 type documents struct {
+	document.Service
 	held    document.Document
 	writers []string
 	drafts  []document.Draft
@@ -132,7 +136,7 @@ func newDocuments() *documents {
 	return &documents{held: document.Document{
 		Summary: document.Summary{
 			ID: "d1", Title: "Plan", Description: "next steps", Format: document.FormatMarkdown,
-			Author: "owner", Editor: "owner",
+			Folder: "f1", Author: "owner", Editor: "owner", Version: 3,
 		},
 		Content: "# Plan",
 	}}
@@ -147,6 +151,14 @@ func (d *documents) Get(_ context.Context, id string) (document.Document, error)
 		return document.Document{}, document.ErrUnknown
 	}
 	return d.held, nil
+}
+
+func (d *documents) Access(context.Context, string, string) (document.Level, error) {
+	return document.LevelSuggest, nil
+}
+
+func (d *documents) Folders(context.Context) ([]document.Folder, []document.Rule, error) {
+	return []document.Folder{{ID: "f1", Name: "Plans"}}, nil, nil
 }
 
 func (d *documents) write(writer string, draft document.Draft) (document.Document, error) {
@@ -354,15 +366,18 @@ func TestCall_WritesADocumentAsTheCallingBot(t *testing.T) {
 
 	created := s.Call(t.Context(), call(bottool.CreateDocument,
 		`{"title":"Notes","description":"what I found","format":"html","content":"<p>a & b</p>"}`))
-	changed := s.Call(t.Context(), call(bottool.ChangeDocument, `{"id":"d1","content":"# Plan, done"}`))
+	changed := s.Call(t.Context(), call(bottool.ChangeDocument, `{"id":"d1","version":2,"content":"# Plan, done"}`))
 
 	require.False(t, created.Failed, created.Text)
 	require.False(t, changed.Failed, changed.Text)
 	assert.Equal(t, []string{"mira", "mira"}, docs.writers)
 	assert.Equal(t, []document.Draft{
 		{Title: "Notes", Description: "what I found", Format: document.FormatHTML, Content: "<p>a & b</p>"},
-		{Title: "Plan", Description: "next steps", Format: document.FormatMarkdown, Content: "# Plan, done"},
-	}, docs.drafts, "what a change leaves out stays")
+		{
+			Title: "Plan", Description: "next steps", Format: document.FormatMarkdown, Folder: "f1",
+			Version: 2, Content: "# Plan, done",
+		},
+	}, docs.drafts, "what a change leaves out stays, and its content goes over the version read")
 	assert.Contains(t, created.Text, `"author":"mira"`)
 }
 
@@ -375,6 +390,9 @@ func TestCall_ReadsDocuments(t *testing.T) {
 	require.False(t, list.Failed, list.Text)
 	assert.NotContains(t, list.Text, "# Plan", "a list carries no content")
 	assert.Contains(t, list.Text, `"title":"Plan"`)
+	assert.Contains(t, list.Text, `"version":3`)
+	assert.Contains(t, list.Text, `"access":"suggest"`, "the bot is told what it may do")
+	assert.Contains(t, list.Text, `"folders":[{"id":"f1","name":"Plans"}]`)
 	require.False(t, one.Failed, one.Text)
 	assert.Contains(t, one.Text, `"content":"# Plan"`)
 	assert.Empty(t, one.Structured, "the content is carried once")
@@ -389,7 +407,8 @@ func TestCall_TellsTheBotWhyADocumentIsRefused(t *testing.T) {
 		"an author named":     {call(bottool.CreateDocument, `{"title":"t","format":"md","content":"","author":"owner"}`), nil, "schema"},
 		"an editor named":     {call(bottool.ChangeDocument, `{"id":"d1","title":"t","editor":"owner"}`), nil, "schema"},
 		"a refusal":           {call(bottool.CreateDocument, `{"title":"t","format":"pdf","content":""}`), document.ErrFormat, "md, html or txt"},
-		"too large":           {call(bottool.ChangeDocument, `{"id":"d1","content":"x"}`), document.ErrTooLarge, "128 KiB"},
+		"too large":           {call(bottool.ChangeDocument, `{"id":"d1","version":3,"content":"x"}`), document.ErrTooLarge, "128 KiB"},
+		"content unread":      {call(bottool.ChangeDocument, `{"id":"d1","content":"x"}`), nil, "give version"},
 		"nothing to change":   {call(bottool.ChangeDocument, `{"id":"d1"}`), nil, "at least one"},
 		"no such document":    {call(bottool.ReadDocument, `{"id":"d9"}`), nil, `no such document: "d9"`},
 		"no document changed": {call(bottool.ChangeDocument, `{"id":"d9","title":"t"}`), nil, `no such document: "d9"`},

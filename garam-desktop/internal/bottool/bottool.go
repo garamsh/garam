@@ -84,6 +84,18 @@ type Documents interface {
 	Get(ctx context.Context, id string) (document.Document, error)
 	Create(ctx context.Context, author string, d document.Draft) (document.Document, error)
 	Change(ctx context.Context, editor, id string, d document.Draft) (document.Document, error)
+	Access(ctx context.Context, participant, id string) (document.Level, error)
+	Folders(ctx context.Context) ([]document.Folder, []document.Rule, error)
+	Version(ctx context.Context, id string, number int) (document.Version, error)
+	History(ctx context.Context, id string) ([]document.Version, error)
+	Undo(ctx context.Context, editor, id string, number int) (document.Document, error)
+	Suggest(ctx context.Context, author string, s document.NewSuggestion) (document.Suggestion, error)
+	Suggestions(ctx context.Context, id string) ([]document.Suggestion, error)
+	DecideSuggestion(ctx context.Context, decider, id string, accept bool) (document.Suggestion, error)
+	WriteCopy(ctx context.Context, author string, c document.NewCopy) (document.Copy, error)
+	Copies(ctx context.Context, id string) ([]document.Copy, error)
+	ViewCopy(ctx context.Context, id string) (document.CopyView, error)
+	DecideCopy(ctx context.Context, decider, id string, apply bool) (document.Copy, error)
 }
 
 // Products is what the tools do with products and their items.

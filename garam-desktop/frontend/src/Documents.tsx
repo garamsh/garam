@@ -305,6 +305,8 @@ const EMPTY: DocumentDraft = {
   description: "",
   content: "",
   format: DocumentFormat.FormatMarkdown,
+  folder: "",
+  version: 0,
 };
 
 // A document being written: a new one, or the one id names. It answers
@@ -329,8 +331,10 @@ function DocumentForm({
   useEffect(() => {
     if (!id) return;
     core.document(id).then(
-      ({ title, description, content, format }) =>
-        setDraft({ title, description, content, format }),
+      // The change is written over the version read, and merged into
+      // what others wrote since.
+      ({ title, description, content, format, folder, version }) =>
+        setDraft({ title, description, content, format, folder, version }),
       (error) => setReadFailure(message(error)),
     );
   }, [core, id]);

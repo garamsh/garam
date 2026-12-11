@@ -3,8 +3,11 @@
 > Status: accepted
 > Date: 2026-12-12
 
-Drafted for #2489. The number is the next free one on `dev` and in the
-open pull requests, which hold 0230 (#2547) and 0231 (#2558).
+Drafted for #2489. On `dev` the last number is 0232. Number 0233 was
+taken for this ADR when #2567 was opened (2026-12-11, before #2579 and
+#2580, which carry an ADR 0233 of their own on the canvas's images); the
+open pull requests also hold 0234 to 0236. The PM settles which pull
+request keeps 0233 before either merges.
 
 ## Context
 

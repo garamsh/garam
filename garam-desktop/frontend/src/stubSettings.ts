@@ -1,6 +1,6 @@
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { Lifetime } from "../bindings/github.com/garamsh/garam/bot/api/declaration/v1alpha1";
-import type { BotSettings, Core } from "./place";
+import { type BotSettings, type Core, type Engine, SignInKind } from "./place";
 
 // The place's own Bot on Claude Code, for a test to override.
 export const botSettings = (
@@ -26,7 +26,38 @@ export const botSettings = (
   ...over,
 });
 
-export const stubSettings: Pick<Core, "readBot" | "updateBot"> = {
+const engine = (
+  id: string,
+  name: string,
+  command: string,
+  installed: boolean,
+  signIn = "",
+): Engine => ({
+  id,
+  name,
+  command,
+  installed,
+  signIn: signIn
+    ? { kind: SignInKind.SignInCommand, command: signIn }
+    : { kind: SignInKind.SignInPlace, command: "" },
+  hosts: null,
+});
+
+// What the core's catalog holds on a PC with Claude Code and Codex.
+export const catalog: Engine[] = [
+  engine("claude-code", "Claude Code", "claude", true),
+  engine("codex", "Codex", "codex", true, "codex login"),
+  engine("opencode", "opencode", "opencode", false, "opencode auth login"),
+  engine("antigravity", "Antigravity", "agy", false, "agy"),
+  engine("pi", "pi", "pi", false, "pi"),
+];
+
+export const stubSettings: Pick<
+  Core,
+  "readBot" | "updateBot" | "engines" | "setEngine"
+> = {
+  engines: async () => catalog,
+  setEngine: async () => {},
   readBot: async () => botSettings(),
   updateBot: async () => ({ afterCurrentUnsupported: false }),
 };

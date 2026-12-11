@@ -4,14 +4,16 @@ import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useState } from "react";
 
 import { ClaudeLogin } from "./ClaudeLogin";
 import type { Participant } from "./hub";
 import { message } from "./message";
-import type { Core } from "./place";
+import type { Core, Engine } from "./place";
 
-// The host a bot reaches its model at, which a list of sites must keep.
+// The engine a bot without a choice runs on, and the host it reaches
+// its model at, which a list of sites must keep.
+const DEFAULT_ENGINE = "claude-code";
 const MODEL_HOST = "api.anthropic.com";
 // The most characters of a bot's role (the Bot declaration's limit).
 const PURPOSE_MAX = 256;
@@ -40,26 +42,40 @@ export function NewBotCard({
   const [more, setMore] = useState(false);
   const [sites, setSites] = useState("");
   const [keepsFiles, setKeepsFiles] = useState(true);
+  const [engines, setEngines] = useState<Engine[]>([]);
+  const [engine, setEngine] = useState(DEFAULT_ENGINE);
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   // The fields name their form rather than sit in it: the Claude
   // sign-in between them has a form of its own.
   const form = useId();
-  const ready = name.trim() && purpose.trim() && !needsSignIn;
+  // Only an engine this PC holds is offered; with one, there is no
+  // choice.
+  useEffect(() => {
+    core.engines().then(
+      (all) => setEngines(all.filter((each) => each.installed)),
+      () => setEngines([]),
+    );
+  }, [core]);
+  const onClaude = engine === DEFAULT_ENGINE;
+  const ready = name.trim() && purpose.trim() && !(onClaude && needsSignIn);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!ready || busy) return;
     setBusy(true);
     setFailure(undefined);
     const others = sites.split(/[\s,]+/).filter(Boolean);
+    const own = onClaude
+      ? [MODEL_HOST]
+      : (engines.find((each) => each.id === engine)?.hosts ?? []);
     core
       .createBot({
         name,
         role: purpose.trim(),
         soul: [purpose.trim(), note.trim()].filter(Boolean).join("\n\n"),
-        harness: "",
-        internet: others.length ? [...new Set([MODEL_HOST, ...others])] : null,
+        harness: engine,
+        internet: others.length ? [...new Set([...own, ...others])] : null,
         size: "",
         sessionFiles: !keepsFiles,
         look: JSON.stringify(look),
@@ -107,7 +123,9 @@ export function NewBotCard({
           className="min-h-20 font-normal"
         />
       </label>
-      <ClaudeLogin core={core} waiting={false} choose={setNeedsSignIn} />
+      {onClaude && (
+        <ClaudeLogin core={core} waiting={false} choose={setNeedsSignIn} />
+      )}
       <BotLookPicker value={look} onChange={setLook} />
       <Button
         type="button"
@@ -121,6 +139,22 @@ export function NewBotCard({
       </Button>
       {more && (
         <div className="flex flex-col gap-4 rounded-xl border bg-card px-4 py-3">
+          {engines.length > 1 && (
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Engine
+              <select
+                value={engine}
+                onChange={(event) => setEngine(event.target.value)}
+                className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
+              >
+                {engines.map((each) => (
+                  <option key={each.id} value={each.id}>
+                    {each.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="flex flex-col gap-1.5 text-sm font-medium">
             Other sites it may reach
             <Textarea

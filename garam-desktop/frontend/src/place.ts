@@ -3,10 +3,13 @@ import { Browser, Clipboard, Events } from "@wailsio/runtime";
 import type * as daemon from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import {
   DaemonService,
+  EngineService,
   LoginService,
+  ParticipantService,
   PlaceService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as app from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import type * as engine from "../bindings/github.com/garamsh/garam/garam-desktop/internal/engine";
 import type * as place from "../bindings/github.com/garamsh/garam/garam-desktop/internal/place";
 import { accountCore } from "./account";
 import { hubCore } from "./hub";
@@ -36,6 +39,10 @@ export type LoginSession = daemon.LoginSession;
 // The place's Claude login, which the PC's bots use. It holds no
 // credential: the daemon keeps the token, and the app never sees it.
 export type Login = place.Login;
+// An engine of the core's catalog: its name, whether this PC holds it
+// and how it signs in.
+export type Engine = engine.Engine;
+export { SignInKind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/engine";
 export type LoginAnswer = app.LoginAnswer;
 
 // The event the core sends when a notification is clicked, which
@@ -108,6 +115,13 @@ export const core = {
   // the task in hand.
   updateBot: async (name: string, form: place.Settings) =>
     await PlaceService.UpdateBot(name, form),
+  // Every engine garam supports, each with whether this PC can run it.
+  engines: async () => (await EngineService.Engines()) ?? [],
+  // Has the bot run on the engine after its task in hand, keeping its
+  // instructions and memory, and records it with the hub too.
+  setEngine: async (bot: string, engineId: string) => {
+    await ParticipantService.SetEngine(bot, engineId);
+  },
   login: async () => await LoginService.Login(),
   startLogin: async () => await LoginService.Start(),
   // Hands the daemon the code the person pasted. The page keeps it

@@ -148,7 +148,7 @@ test("makes the assistant with its look and opens its chat", async () => {
     name: "Loa",
     role: "Plans my week",
     soul: "Plans my week\n\nAnswer in Korean.",
-    harness: "",
+    harness: "claude-code",
     internet: null,
     size: "",
     sessionFiles: false,
@@ -197,6 +197,25 @@ test("sends the sites and the file choice of More settings", async () => {
     internet: ["api.anthropic.com", "github.com", "example.com"],
     sessionFiles: true,
   });
+});
+
+test("offers the engines this PC holds and sends the one picked", async () => {
+  const { core, createBot } = pc();
+  render(<App core={core} />);
+  await heading("Make your personal assistant");
+
+  click("More settings");
+  const select = screen.getByLabelText<HTMLSelectElement>("Engine");
+  expect(
+    Array.from(select.options).map((option) => option.textContent),
+  ).toEqual(["Claude Code", "Codex"]);
+  fireEvent.change(select, { target: { value: "codex" } });
+  fill("Name", "Loa");
+  fill("What is it for?", "Plans my week");
+  click("Create assistant");
+
+  await screen.findByLabelText("Message to Loa");
+  expect(createBot.mock.calls[0]![0]).toMatchObject({ harness: "codex" });
 });
 
 test("keeps the card and says why a bot was not created", async () => {

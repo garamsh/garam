@@ -10,22 +10,34 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { EngineSetting } from "./EngineSetting";
-import { type Bot, type BotSettings, type Core, Fault } from "./place";
+import {
+  type Bot,
+  type BotSettings,
+  type Core,
+  Fault,
+  LoginState,
+} from "./place";
 import { stubCore } from "./stubCore";
-import { botSettings } from "./stubSettings";
+import { botSettings, catalog } from "./stubSettings";
 
 afterEach(cleanup);
 
-// A place holding one Bot, whose update changes it as the core's does.
+// A place holding one Bot, whose engine the core changes as its own
+// does.
 function fake(first: BotSettings, over: Partial<Core> = {}) {
   let bot = first;
-  const updateBot = vi.fn<Core["updateBot"]>(async (_, settings) => {
-    bot = { ...bot, settings };
-    return { afterCurrentUnsupported: false };
+  const setEngine = vi.fn<Core["setEngine"]>(async (_, harness) => {
+    bot = {
+      ...bot,
+      settings: {
+        ...bot.settings,
+        definition: { ...bot.settings.definition, harness },
+      },
+    };
   });
   return {
-    updateBot,
-    core: stubCore({ readBot: async () => bot, updateBot, ...over }),
+    setEngine,
+    core: stubCore({ readBot: async () => bot, setEngine, ...over }),
   };
 }
 
@@ -83,14 +95,14 @@ const options = () =>
   screen.getAllByRole("option").map((option) => option.textContent);
 
 test("only shows the engine where the core reports no other", async () => {
-  await open(fake(botSettings()).core);
+  await open(fake(botSettings(), { engines: async () => [catalog[0]!] }).core);
 
   expect(screen.getByRole("definition").textContent).toBe("Claude Code");
   expect(screen.queryByRole("combobox")).toBeNull();
 });
 
 test("names the choice Engine and describes what a change does", async () => {
-  await open(fake(botSettings("other-engine")).core);
+  await open(fake(botSettings()).core);
 
   const hint = select().getAttribute("aria-describedby")!;
   expect(document.getElementById(hint)?.textContent).toBe(
@@ -98,22 +110,55 @@ test("names the choice Engine and describes what a change does", async () => {
   );
 });
 
-test("saves another engine and keeps the rest of the bot", async () => {
-  const before = botSettings("other-engine");
-  const { core, updateBot } = fake(before);
-  await open(core);
-  expect(options()).toEqual(["other-engine", "Claude Code"]);
+test("lists every engine of the catalog and what each lacks", async () => {
+  await open(fake(botSettings()).core);
 
-  await pick("claude-code");
+  expect(options()).toEqual([
+    "Claude Code",
+    "Codex",
+    "opencode (not installed)",
+    "Antigravity (not installed)",
+    "pi (not installed)",
+  ]);
+  const disabled = screen
+    .getAllByRole<HTMLOptionElement>("option")
+    .filter((option) => option.disabled)
+    .map((option) => option.value);
+  expect(disabled).toEqual(["opencode", "antigravity", "pi"]);
+});
+
+test("marks Claude Code not signed in where the place has no login", async () => {
+  await open(
+    fake(botSettings("codex"), {
+      login: async () => ({
+        state: LoginState.LoginRead,
+        detail: "",
+      }),
+    }).core,
+  );
+
+  expect(options()[0]).toBe("Claude Code (not signed in)");
+});
+
+test("changes the engine through the core and keeps the screen's choice", async () => {
+  const { core, setEngine } = fake(botSettings());
+  await open(core);
+
+  await pick("codex");
   await press("Change engine");
 
-  expect(updateBot).toHaveBeenCalledWith("reviewer", {
-    ...before.settings,
-    definition: { ...before.settings.definition, harness: "claude-code" },
-  });
+  expect(setEngine).toHaveBeenCalledWith("reviewer", "codex");
   expect(changed).toHaveBeenCalled();
   expect(screen.queryByRole("alertdialog")).toBeNull();
-  expect(screen.getByRole("definition").textContent).toBe("Claude Code");
+  expect(select().value).toBe("codex");
+});
+
+test("tells how the chosen engine signs in", async () => {
+  await open(fake(botSettings()).core);
+
+  await pick("codex");
+
+  expect(dialog().textContent).toContain("codex login");
 });
 
 test.each([
@@ -125,78 +170,46 @@ test.each([
   ],
   ["idle", idle, "Changing the engine restarts the bot.", "no task"],
 ])("asks before changing a %s bot", async (_, bot, warning, doing) => {
-  const { core, updateBot } = fake(botSettings("other-engine"));
+  const { core, setEngine } = fake(botSettings());
   await open(core, bot);
 
-  await pick("claude-code");
+  await pick("codex");
 
   expect(within(dialog()).getByText(warning)).toBeTruthy();
   expect(dialog().textContent).toContain(doing);
-  expect(updateBot).not.toHaveBeenCalled();
+  expect(setEngine).not.toHaveBeenCalled();
 
   await press("Cancel");
 
-  expect(updateBot).not.toHaveBeenCalled();
-  expect(select().value).toBe("other-engine");
-});
-
-test("reports a change as made though the bot cannot be read after", async () => {
-  let written = false;
-  await open(
-    stubCore({
-      readBot: async () => {
-        if (written) throw new Error("the place is down");
-        return botSettings("other-engine");
-      },
-      updateBot: async () => {
-        written = true;
-        return { afterCurrentUnsupported: false };
-      },
-    }),
-  );
-  changed.mockClear();
-
-  await pick("claude-code");
-  await press("Change engine");
-
-  expect(screen.queryByRole("alert")).toBeNull();
-  expect(changed).toHaveBeenCalled();
-  expect(screen.getByRole("definition").textContent).toBe("Claude Code");
+  expect(setEngine).not.toHaveBeenCalled();
+  expect(select().value).toBe("claude-code");
 });
 
 test.each([
   ["read from a file", { origin: Origin.OriginFile }],
   ["owned by another", { owner: "garam" }],
 ])("offers no change to a bot %s", async (_, over) => {
-  await open(fake(botSettings("other-engine", over)).core);
+  await open(fake(botSettings("codex", over)).core);
 
-  expect(screen.getByRole("definition").textContent).toBe("other-engine");
+  expect(screen.getByRole("definition").textContent).toBe("Codex");
   expect(screen.queryByRole("combobox")).toBeNull();
 });
 
-test("says the service is too old and keeps the engine", async () => {
-  const { core } = fake(botSettings("other-engine"), {
-    updateBot: async () => ({ afterCurrentUnsupported: true }),
-  });
-  await open(core);
+test("shows an engine the catalog lacks as it is", async () => {
+  await open(fake(botSettings("other-engine")).core);
 
-  await pick("claude-code");
-  await press("Change engine");
-
-  expect(screen.getByRole("alert").textContent).toContain("too old");
-  await press("Cancel");
-  expect(select().value).toBe("other-engine");
+  expect(options()[0]).toBe("other-engine");
 });
 
 test("says why a change failed", async () => {
-  const { core } = fake(botSettings("other-engine"), {
-    updateBot: async () => {
+  const { core } = fake(botSettings(), {
+    setEngine: async () => {
       throw new Error("the place is down");
     },
   });
   await open(core);
 
-  await pick("claude-code");
+  await pick("codex");
   await press("Change engine");
 
   expect(screen.getByRole("alert").textContent).toBe(

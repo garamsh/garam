@@ -14,7 +14,7 @@ import { Inbox } from "./Inbox";
 import { message } from "./message";
 import type { Bot, Core, Listing, OpenedChat } from "./place";
 import { NotAdmitted, ServiceDown, Unsupported } from "./PlaceState";
-import { WaitingCount } from "./Products";
+import { Products, WaitingCount } from "./Products";
 import { Settings, type SettingsSection } from "./Settings";
 import { Shell } from "./Shell";
 import { Sidebar } from "./Sidebar";
@@ -96,6 +96,8 @@ export function App({ core }: { core: Core }) {
     prefs.org === ""
       ? undefined
       : (orgs.find((one) => one.id === prefs.org) ?? orgs[0]);
+  // With no organization there is no Store to be on.
+  const shown = view === "store" && !org ? "bots" : view;
 
   useEffect(() => {
     let current = true;
@@ -207,7 +209,7 @@ export function App({ core }: { core: Core }) {
     signedIn === false &&
     !state.blocked &&
     state.read?.bots.length === 0;
-  const onSignIn = signingIn || (view === "bots" && signInOnly);
+  const onSignIn = signingIn || (shown === "bots" && signInOnly);
 
   const { onOpenBot } = core;
   useEffect(
@@ -233,11 +235,12 @@ export function App({ core }: { core: Core }) {
     () =>
       onOpenItem((item) => {
         setSigningIn(false);
-        setView("settings");
-        setSection("products");
+        setView("store");
         setOpenedItem({ item });
+        // This PC only has no Store: back to the first organization.
+        setPrefs((old) => (old.org === "" ? { ...old, org: undefined } : old));
       }),
-    [onOpenItem],
+    [onOpenItem, setPrefs],
   );
 
   // Leaving for another screen forgets what a click had opened.
@@ -285,14 +288,14 @@ export function App({ core }: { core: Core }) {
       <Shell
         closed={prefs.closed}
         setClosed={setClosed}
-        wide={view === "settings" && !onSignIn}
+        wide={(shown === "settings" || shown === "store") && !onSignIn}
         sidebar={
           <Sidebar
             prefs={prefs}
             change={changePrefs}
             orgs={orgs}
             org={org}
-            current={view}
+            current={shown}
             go={go}
             openStar={openStar}
             orgSettings={() => showSection("groups")}
@@ -333,24 +336,25 @@ export function App({ core }: { core: Core }) {
             core={core}
             done={signedInNow}
             back={
-              view === "bots" && signInOnly
+              shown === "bots" && signInOnly
                 ? undefined
                 : () => setSigningIn(false)
             }
           />
-        ) : view === "chat" ? (
+        ) : shown === "chat" ? (
           <Chat core={core} opened={openedChat} />
-        ) : view === "inbox" ? (
+        ) : shown === "inbox" ? (
           <Inbox core={core} />
-        ) : view === "documents" ? (
+        ) : shown === "documents" ? (
           <Documents core={core} opened={openedDocument} />
-        ) : view === "settings" ? (
+        ) : shown === "store" ? (
+          <Products core={core} opened={openedItem} />
+        ) : shown === "settings" ? (
           <Settings
             core={core}
             section={section}
             show={showSection}
             org={org}
-            openedItem={openedItem}
           />
         ) : (
           <Content

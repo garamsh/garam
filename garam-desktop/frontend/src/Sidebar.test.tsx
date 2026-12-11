@@ -92,23 +92,23 @@ test("switches the organization from the first row", async () => {
   ).toBeDefined();
 });
 
-test("keeps Settings in two groups, with every moved screen in one", async () => {
+const settingsGroups = () =>
+  within(screen.getByRole("navigation", { name: "Settings" })).getAllByRole(
+    "group",
+  );
+
+test("keeps Settings in two groups, with every screen in one", async () => {
   await show(stubCore({ me: async () => ({ name: "sam", orgs }) }));
 
-  expect(menu()).toEqual(["Chat", "Documents", "Bots", "Inbox"]);
   click("Settings");
 
-  expect(sections("Organization · Acme")).toEqual([
-    "Groups and leads",
-    "Products",
-  ]);
+  expect(sections("Organization · Acme")).toEqual(["Groups and leads"]);
   expect(sections("This PC")).toEqual([
     "Connectors",
     "Automations",
     "Bot-to-bot limits",
   ]);
   for (const section of [
-    "Products",
     "Connectors",
     "Automations",
     "Bot-to-bot limits",
@@ -121,33 +121,57 @@ test("keeps Settings in two groups, with every moved screen in one", async () =>
   }
 });
 
-test("lists the hub's screens under This PC with no organization", async () => {
-  await show();
+test("has the Store last in the menu, with the products in it", async () => {
+  await show(stubCore({ me: async () => ({ name: "sam", orgs }) }));
+  expect(menu()).toEqual(["Chat", "Documents", "Bots", "Inbox", "Store"]);
 
-  openMenu("Organization: This PC only");
+  click("Store");
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Store" }),
+  ).toBeDefined();
+  expect(screen.getByRole("button", { name: "New product" })).toBeDefined();
+});
+
+test("has no Store, products or groups with This PC only", async () => {
+  await show(stubCore({ me: async () => ({ name: "sam", orgs }) }));
+  click("Store");
+
+  openMenu("Organization: Acme");
   fireEvent.click(
-    await screen.findByRole("menuitem", { name: "Organization settings" }),
+    await screen.findByRole("menuitem", { name: "This PC only" }),
   );
 
+  // Where the Store was, this PC's bots are.
+  expect(menu()).toEqual(["Chat", "Documents", "Bots", "Inbox"]);
+  expect(screen.queryByRole("button", { name: "New product" })).toBeNull();
+  openMenu("Organization: This PC only");
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Groups and leads" }),
-  ).toBeDefined();
-  expect(
-    within(screen.getByRole("navigation", { name: "Settings" })).getAllByRole(
-      "group",
-    ),
-  ).toHaveLength(1);
+    (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
+  ).toEqual(["AAcme", "GGlobex", "This PC only"]);
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+
+  click("Settings");
+  expect(settingsGroups()).toHaveLength(1);
   expect(sections("This PC")).toEqual([
-    "Groups and leads",
-    "Products",
     "Connectors",
     "Automations",
     "Bot-to-bot limits",
   ]);
-  click("Products");
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Products" }),
+    await screen.findByRole("heading", { level: 1, name: "Connectors" }),
   ).toBeDefined();
+});
+
+test("moves the Store with the rest of the menu", async () => {
+  await show(stubCore({ me: async () => ({ name: "sam", orgs }) }));
+
+  click("Edit menu");
+  click("Move Store up");
+  click("Hide Documents");
+  click("Done");
+
+  expect(menu()).toEqual(["Chat", "Bots", "Store", "Inbox"]);
 });
 
 test("keeps nothing under another name while who is signed in is unread", async () => {
@@ -188,14 +212,19 @@ test("reads out what waits in the collapsed rail", async () => {
     subItems: null,
     changedAt: "2026-12-11T10:00:00Z",
   };
-  await show(stubCore({ items: async () => [waiting] }));
+  await show(
+    stubCore({
+      me: async () => ({ name: "sam", orgs }),
+      items: async () => [waiting],
+    }),
+  );
 
   dragTo(149);
 
   await within(main()).findByLabelText("1 waiting for you");
   expect(
     within(main()).getByRole("button", {
-      name: /^Settings\s*1 waiting for you$/,
+      name: /^Store\s*1 waiting for you$/,
     }),
   ).toBeDefined();
 });
@@ -356,7 +385,7 @@ test("keeps a starred chat in a group that collapses", async () => {
 
 test("reads what an older build stored, or nothing, as the defaults", () => {
   expect(parsePrefs({ order: ["inbox", "gone"], width: 5000 })).toMatchObject({
-    order: ["inbox", "chat", "documents", "bots"],
+    order: ["inbox", "chat", "documents", "bots", "store"],
     hidden: [],
     width: 360,
     collapsed: false,

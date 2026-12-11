@@ -347,9 +347,9 @@ test("carries no bot's failure to the next bot opened", async () => {
 });
 
 test.each([
-  ["Organization · Acme", [{ id: "o1", name: "Acme" }]],
-  ["This PC", []],
-])("opens the item a clicked hand-off names, in %s", async (group, orgs) => {
+  ["with the organization chosen", false],
+  ["from This PC only", true],
+])("opens the item a clicked hand-off names, %s", async (_, thisPcOnly) => {
   let openItem: (item: string) => void = () => {};
   const launch = {
     id: "i1",
@@ -366,7 +366,7 @@ test.each([
     <App
       core={{
         ...coreOf(async () => []),
-        me: async () => ({ name: "sam", orgs }),
+        me: async () => ({ name: "sam", orgs: [{ id: "o1", name: "Acme" }] }),
         onOpenItem: (open) => {
           openItem = open;
           return () => {};
@@ -390,6 +390,16 @@ test.each([
   );
   const nav = screen.getByRole("navigation", { name: "Main" });
   await within(nav).findByLabelText("1 waiting for you");
+  if (thisPcOnly) {
+    fireEvent.keyDown(
+      screen.getByRole("button", { name: "Organization: Acme" }),
+      { key: "Enter" },
+    );
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "This PC only" }),
+    );
+    expect(within(nav).queryByRole("button", { name: /^Store/ })).toBeNull();
+  }
 
   act(() => openItem("i1"));
 
@@ -399,13 +409,8 @@ test.each([
   ).toBe("Launch");
   expect(screen.getByText("In Draft of Website")).toBeDefined();
   expect(
-    within(await screen.findByRole("group", { name: group }))
-      .getByRole("button", { name: /^Products/ })
-      .getAttribute("aria-current"),
-  ).toBe("page");
-  expect(
     within(nav)
-      .getByRole("button", { name: /^Settings/ })
+      .getByRole("button", { name: /^Store/ })
       .getAttribute("aria-current"),
   ).toBe("page");
 });

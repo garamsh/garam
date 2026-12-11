@@ -96,7 +96,7 @@ export function Products({
 const waitingFor = (core: HubCore) =>
   core.items({ owner: OWNER, state: ItemState.StateOpen });
 
-// How many items wait for the owner, beside the navigation's entry.
+// How many items wait for the owner, beside the menu's Store.
 export function WaitingCount({ core }: { core: HubCore }) {
   const read = useCallback(() => waitingFor(core), [core]);
   const count = usePolled(read).data?.length ?? 0;
@@ -136,7 +136,7 @@ function ProductList({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3 pt-2">
-        <h1 className="text-2xl font-bold tracking-tight">Products</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Store</h1>
         <Button className="ml-auto" onClick={create}>
           New product
         </Button>

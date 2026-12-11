@@ -9,12 +9,10 @@ import { Groups } from "./Groups";
 import { HubSettings } from "./HubSettings";
 import { type Org, OrgBadge } from "./OrgSwitcher";
 import type { Core } from "./place";
-import { Products, WaitingCount } from "./Products";
 
 // Every section of Settings, in its words.
 const SECTIONS = {
   groups: "Groups and leads",
-  products: "Products",
   connectors: "Connectors",
   automations: "Automations",
   limits: "Bot-to-bot limits",
@@ -22,32 +20,25 @@ const SECTIONS = {
 
 export type SettingsSection = keyof typeof SECTIONS;
 
-const OF_THE_ORG: SettingsSection[] = ["groups", "products"];
+const OF_THE_ORG: SettingsSection[] = ["groups"];
 const OF_THIS_PC: SettingsSection[] = ["connectors", "automations", "limits"];
 
 // Settings: its sections at the left, the current organization's apart
 // from this PC's, and the chosen one beside them.
 export function Settings({
   core,
-  section,
+  section: asked,
   show,
   org,
-  openedItem,
 }: {
   core: Core;
   section: SettingsSection;
   show: (section: SettingsSection) => void;
   org?: Org;
-  // The item a clicked notification opened.
-  openedItem?: { item: string };
 }) {
-  // The groups and the products are the hub's, so with no organization
-  // they are this PC's.
-  const thisPc = {
-    label: "This PC",
-    mark: <PcMark />,
-    sections: org ? OF_THIS_PC : [...OF_THE_ORG, ...OF_THIS_PC],
-  };
+  // An organization's section is not there with none chosen.
+  const section = !org && OF_THE_ORG.includes(asked) ? OF_THIS_PC[0] : asked;
+  const thisPc = { label: "This PC", mark: <PcMark />, sections: OF_THIS_PC };
   const groups = org
     ? [
         {
@@ -81,12 +72,11 @@ export function Settings({
                     aria-current={one === section ? "page" : undefined}
                     onClick={() => show(one)}
                     className={cn(
-                      "flex h-row-compact items-center justify-between gap-2 rounded-md px-2 text-left text-sm hover:bg-accent",
+                      "flex h-row-compact items-center rounded-md px-2 text-left text-sm hover:bg-accent",
                       one === section && "bg-accent font-semibold",
                     )}
                   >
                     {SECTIONS[one]}
-                    {one === "products" && <WaitingCount core={core} />}
                   </button>
                 ))}
               </div>
@@ -94,27 +84,17 @@ export function Settings({
           ))}
         </nav>
         <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <Page core={core} section={section} openedItem={openedItem} />
+          <Page core={core} section={section} />
         </div>
       </div>
     </>
   );
 }
 
-function Page({
-  core,
-  section,
-  openedItem,
-}: {
-  core: Core;
-  section: SettingsSection;
-  openedItem?: { item: string };
-}) {
+function Page({ core, section }: { core: Core; section: SettingsSection }) {
   switch (section) {
     case "groups":
       return <Groups core={core} />;
-    case "products":
-      return <Products core={core} opened={openedItem} />;
     case "connectors":
       return <Connectors core={core} />;
     case "automations":

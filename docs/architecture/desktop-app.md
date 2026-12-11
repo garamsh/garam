@@ -55,8 +55,9 @@ to open it there. It is a shell: a
 sidebar beside one content column (#2460).
 
 The sidebar holds the current organization, which a list changes; Chat,
-Documents, Bots and Inbox; the starred chats, documents and Bots;
-Settings; and the account. The person reorders and hides the four
+Documents, Bots, Inbox and Store; the starred chats, documents and Bots;
+Settings; and the account. The Store, which holds the products, is there
+only with an organization chosen. The person reorders and hides the
 entries. The sidebar is dragged between 200 and 360 pixels, collapses
 to a 64-pixel rail of icons, and Ctrl+B hides it. The order, what is
 hidden, the width, the collapsed and hidden states, the chosen
@@ -71,12 +72,13 @@ list does not read that service yet, so its choice is the page's
 alone until it does (#2460).
 
 Settings is two groups of sections. The current organization's: groups
-and leads, and products. This PC's: connectors, automations and
-bot-to-bot limits. With no organization chosen there is one group, this
-PC's, which starts with groups and leads and products, whose data the
-hub holds on this PC either way. The core reads no role, so every member
-is listed the same sections. The sections #2460 section 7 names beyond
-these have no screen and are not listed.
+and leads. This PC's: connectors, automations and bot-to-bot limits.
+With no organization chosen there is only this PC's, so the groups, like
+the products, are not reachable then. The hub holds both on this PC,
+under no organization, and every organization chosen shows the same
+ones. The core reads no role, so every member is listed the same
+sections. The sections #2460 section 7 names beyond these have no screen
+and are not listed.
 
 Bots, where the app opens, holds the dashboard of this PC's Bots: one
 sentence on how they are doing, the ones that need the person (not

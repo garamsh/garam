@@ -10,6 +10,7 @@ import {
   GripVerticalIcon,
   InboxIcon,
   MessageSquareIcon,
+  StoreIcon,
   type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
@@ -21,7 +22,13 @@ export const MENU_ITEMS: Record<MenuId, { label: string; Icon: LucideIcon }> = {
   documents: { label: "Documents", Icon: FileTextIcon },
   bots: { label: "Bots", Icon: BotIcon },
   inbox: { label: "Inbox", Icon: InboxIcon },
+  store: { label: "Store", Icon: StoreIcon },
 };
+
+// The Store is an organization's, so with none chosen the menu has no
+// such item.
+const inMenu = (hasStore: boolean) => (id: MenuId) =>
+  hasStore || id !== "store";
 
 // One entry of the sidebar. In the rail it is its icon alone.
 export function SidebarEntry({
@@ -71,23 +78,35 @@ export function SidebarMenu({
   compact,
   go,
   change,
+  hasStore,
+  waiting,
 }: {
   prefs: SidebarPrefs;
   current?: MenuId;
   compact: boolean;
   go: (id: MenuId) => void;
   change: (to: Partial<SidebarPrefs>) => void;
+  hasStore: boolean;
+  // The count of what waits, beside the Store.
+  waiting: React.ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
+  const order = prefs.order.filter(inMenu(hasStore));
+  const hidden = order.filter((id) => prefs.hidden.includes(id)).length;
 
   if (editing && !compact)
     return (
-      <EditMenu prefs={prefs} change={change} done={() => setEditing(false)} />
+      <EditMenu
+        prefs={prefs}
+        hasStore={hasStore}
+        change={change}
+        done={() => setEditing(false)}
+      />
     );
   return (
     <div className="flex flex-col gap-0.5">
       <div role="group" aria-label="Menu" className="flex flex-col gap-0.5">
-        {prefs.order
+        {order
           .filter((id) => !prefs.hidden.includes(id))
           .map((id) => (
             <SidebarEntry
@@ -96,7 +115,9 @@ export function SidebarMenu({
               current={current === id}
               compact={compact}
               onClick={() => go(id)}
-            />
+            >
+              {id === "store" && waiting}
+            </SidebarEntry>
           ))}
       </div>
       {!compact && (
@@ -106,7 +127,7 @@ export function SidebarMenu({
           className="self-start rounded-md px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
         >
           Edit menu
-          {prefs.hidden.length > 0 && ` · ${prefs.hidden.length} hidden`}
+          {hidden > 0 && ` · ${hidden} hidden`}
         </button>
       )}
     </div>
@@ -115,23 +136,30 @@ export function SidebarMenu({
 
 function EditMenu({
   prefs: { order, hidden },
+  hasStore,
   change,
   done,
 }: {
   prefs: SidebarPrefs;
+  hasStore: boolean;
   change: (to: Partial<SidebarPrefs>) => void;
   done: () => void;
 }) {
   const [dragged, setDragged] = useState<MenuId>();
-  const move = (id: MenuId, to: number) =>
-    change({ order: moved(order, id, to) });
+  const shown = order.filter(inMenu(hasStore));
+  const off = shown.filter((id) => hidden.includes(id)).length;
+  // to counts among the items listed; the order holds them all.
+  const move = (id: MenuId, to: number) => {
+    const other = shown[to];
+    if (other) change({ order: moved(order, id, order.indexOf(other)) });
+  };
 
   return (
     <div className="flex flex-col gap-0.5">
       <ul aria-label="Menu items" className="flex flex-col gap-0.5">
-        {order.map((id, at) => {
+        {shown.map((id, at) => {
           const { label, Icon } = MENU_ITEMS[id];
-          const off = hidden.includes(id);
+          const out = hidden.includes(id);
           return (
             <li
               key={id}
@@ -156,7 +184,7 @@ function EditMenu({
               <span
                 className={cn(
                   "flex min-w-0 flex-1 items-center gap-2",
-                  off && "opacity-50",
+                  out && "opacity-50",
                 )}
               >
                 <Icon aria-hidden className="size-4 shrink-0" />
@@ -175,7 +203,7 @@ function EditMenu({
                 variant="ghost"
                 size="icon-xs"
                 aria-label={`Move ${label} down`}
-                disabled={at === order.length - 1}
+                disabled={at === shown.length - 1}
                 onClick={() => move(id, at + 1)}
               >
                 <ArrowDownIcon aria-hidden />
@@ -183,16 +211,16 @@ function EditMenu({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={off ? `Show ${label}` : `Hide ${label}`}
+                aria-label={out ? `Show ${label}` : `Hide ${label}`}
                 onClick={() =>
                   change({
-                    hidden: off
+                    hidden: out
                       ? hidden.filter((one) => one !== id)
                       : [...hidden, id],
                   })
                 }
               >
-                {off ? <EyeOffIcon aria-hidden /> : <EyeIcon aria-hidden />}
+                {out ? <EyeOffIcon aria-hidden /> : <EyeIcon aria-hidden />}
               </Button>
             </li>
           );
@@ -209,9 +237,9 @@ function EditMenu({
         >
           Reset
         </Button>
-        {hidden.length > 0 && (
+        {off > 0 && (
           <span className="ml-auto text-xs text-muted-foreground">
-            {hidden.length} hidden
+            {off} hidden
           </span>
         )}
       </div>

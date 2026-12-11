@@ -11,19 +11,20 @@ import { Textarea } from "@garam/design/ui/textarea";
 import { useCallback, useEffect, useState } from "react";
 
 import { DocumentFrame } from "./DocumentFrame";
-import type {
-  DocumentDraft,
+import {
+  type DocumentDraft,
   DocumentFormat,
-  DocumentSummary,
-  HubCore,
-  HubDocument,
+  type DocumentSummary,
+  type HubCore,
+  type HubDocument,
 } from "./hub";
 import { message } from "./message";
 import { type Names, nameOf } from "./names";
 import { usePolled } from "./usePolled";
 
-// The formats, in the words the screen shows them in.
-const FORMATS: Record<DocumentFormat, string> = {
+// The formats, in the words the screen shows them in. Go's zero value,
+// which the core never answers, has none.
+const FORMATS: Partial<Record<DocumentFormat, string>> = {
   md: "Markdown",
   html: "HTML",
   txt: "Text",
@@ -290,7 +291,7 @@ const EMPTY: DocumentDraft = {
   title: "",
   description: "",
   content: "",
-  format: "md",
+  format: DocumentFormat.FormatMarkdown,
 };
 
 // A document being written: a new one, or the one id names. It answers

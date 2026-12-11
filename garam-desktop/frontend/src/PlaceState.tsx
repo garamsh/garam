@@ -3,7 +3,13 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { Disclosure } from "./Disclosure";
 import { message } from "./message";
-import type { Core, DaemonAdmit, DaemonStart } from "./place";
+import {
+  AdmitOutcome,
+  type Core,
+  type DaemonAdmit,
+  type DaemonStart,
+  StartOutcome,
+} from "./place";
 
 const START = "sudo systemctl start garam-bot-daemon.service";
 
@@ -64,16 +70,17 @@ export function ServiceDown({ core, detail, retry }: Again & { core: Core }) {
 // Why nothing started, absent for a start that worked.
 function whyNot({ outcome, detail }: DaemonStart): string | undefined {
   switch (outcome) {
-    case "started":
+    case StartOutcome.Started:
       return undefined;
-    case "noPkexec":
+    case StartOutcome.NoPkexec:
       return "This PC can’t ask for your password here.";
-    case "refused":
+    case StartOutcome.Refused:
       return "The password was not accepted.";
-    case "failed":
+    case StartOutcome.StartFailed:
       return `The service did not start: ${detail.replace(/\.$/, "")}.`;
     default:
-      return outcome satisfies never;
+      // Go's zero value, which the core never answers.
+      return outcome satisfies StartOutcome.$zero;
   }
 }
 
@@ -139,16 +146,17 @@ export function NotAdmitted({
 // Why the account was not allowed, absent for an admit that worked.
 function whyNotAllowed({ outcome, detail }: DaemonAdmit): string | undefined {
   switch (outcome) {
-    case "admitted":
+    case AdmitOutcome.Admitted:
       return undefined;
-    case "noPkexec":
+    case AdmitOutcome.AdmitNoPkexec:
       return "This PC can’t ask for your password here.";
-    case "refused":
+    case AdmitOutcome.AdmitRefused:
       return "The password was not accepted.";
-    case "failed":
+    case AdmitOutcome.AdmitFailed:
       return `The account was not allowed: ${detail.replace(/\.$/, "")}.`;
     default:
-      return outcome satisfies never;
+      // Go's zero value, which the core never answers.
+      return outcome satisfies AdmitOutcome.$zero;
   }
 }
 

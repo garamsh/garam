@@ -38,7 +38,7 @@ function find(text: string, words: string, taken: Span[]) {
 // other follows the summary.
 export function TaskSummary({
   summary,
-  links = [],
+  links,
   openLink,
 }: {
   summary: string;
@@ -47,7 +47,7 @@ export function TaskSummary({
 }) {
   const spans: Span[] = [];
   const after: Link[] = [];
-  for (const link of links) {
+  for (const link of links ?? []) {
     const at =
       find(summary, link.title || link.url, spans) ??
       find(summary, link.url, spans);

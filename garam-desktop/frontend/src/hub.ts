@@ -1,317 +1,142 @@
-import { Call } from "@wailsio/runtime";
+import {
+  AutomationService,
+  ConnectorService,
+  DocumentService,
+  MessageService,
+  ParticipantService,
+  SettingsService,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import type * as automation from "../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
+import type * as connectors from "../bindings/github.com/garamsh/garam/garam-desktop/internal/connectors";
+import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
+import type * as message from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
+import type * as participant from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
+import type * as permission from "../bindings/github.com/garamsh/garam/garam-desktop/internal/permission";
 
-// A person or a bot. The kind is on the wire for administration
-// screens, and the chat reads it only to know who answers.
-export interface Participant {
-  id: string;
-  kind: "person" | "bot";
-  name: string;
-  role: string;
-  soul: string;
-}
-
-// What a person gives to create a bot.
-export interface NewBot {
-  name: string;
-  role: string;
-  soul: string;
-  // Empty is the standard size.
-  size: string;
-  sessionFiles: boolean;
-}
-
-// One message of a conversation. The task says how far the answer to it
-// has come, and is empty for a message that asks for none.
-export interface Entry {
-  id: string;
-  sender: string;
-  recipient: string;
-  body: string;
-  repliedTo: string;
-  sentAt: string;
-  task: "" | "pending" | "given" | "done" | "failed";
-}
-
+// The types of what the hub takes and answers are generated from the
+// core's Go types (make -C garam-desktop gen); these are the page's
+// names for them.
+export {
+  type ConnectorAnswer,
+  ConnectorState,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+export { Every } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
+export { SignInState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/connectors";
+export { Format as DocumentFormat } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
+export { TaskState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
+export { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
+export type Participant = participant.Participant;
+export type NewBot = participant.NewBot;
+export type Entry = message.Entry;
 // One message as the hub keeps it.
-export interface Sent {
-  id: string;
-  sender: string;
-  recipient: string;
-  body: string;
-  sentAt: string;
-}
-
-// The chat a participant has with another: who that is, and the last
-// message either sent.
-export interface Conversation {
-  with: string;
-  last: Sent;
-}
-
-// One mail of an inbox, read being whether its recipient has read it.
-export interface Mail extends Sent {
-  read: boolean;
-}
-
-// What a bot asks the owner to grant it: the action on the resource.
-export interface GrantRequest {
-  id: string;
-  principal: string;
-  action: string;
-  resource: string;
-}
-
-// Whether bots may message each other, and the limits on a sender's mail
-// and on a wake chain.
-export interface Settings {
-  botToBot: boolean;
-  mailsPerHour: number;
-  wakeDepth: number;
-  wakes: number;
-}
-
-// When an automation is due: every interval minutes or hours, daily at
-// at, or weekly on days at at. at is "HH:MM" in the computer's local
-// time, and a day is 0 for Sunday to 6 for Saturday.
-export interface Schedule {
-  every: "minutes" | "hours" | "daily" | "weekly";
-  interval: number;
-  at: string;
-  days: number[] | null;
-}
-
-// What the owner says of an automation: the text the hub chats to the
-// bot on the schedule, as the owner, while on.
-export interface AutomationDraft {
-  bot: string;
-  schedule: Schedule;
-  text: string;
-  on: boolean;
-}
-
-// An automation as the hub keeps it, with when it last fired and when
-// it fires next, null for never and for one turned off.
-export interface Automation extends AutomationDraft {
-  id: string;
-  lastFiredAt: string | null;
-  nextAt: string | null;
-}
-
-// The formats a document's content is written in.
-export type DocumentFormat = "md" | "html" | "txt";
-
-// A document as a list shows it, without its content. The author
-// created it and the editor last changed it, each a participant.
-export interface DocumentSummary {
-  id: string;
-  title: string;
-  description: string;
-  format: DocumentFormat;
-  author: string;
-  editor: string;
-  createdAt: string;
-  changedAt: string;
-}
-
-// A document with its content.
-export interface HubDocument extends DocumentSummary {
-  content: string;
-}
-
-// What the owner writes of a document.
-export interface DocumentDraft {
-  title: string;
-  description: string;
-  content: string;
-  format: DocumentFormat;
-}
-
-// A remote MCP server the owner added. The page never holds its token.
-export interface Connector {
-  id: string;
-  name: string;
-  serverUrl: string;
-  // The service signed in to for it, such as "github", or empty for one
-  // added by hand.
-  provider: string;
-  // The bots given it.
-  bots: string[];
-}
-
-// A sign-in the owner finishes at the service: the code to enter there,
-// and the page to enter it at.
-export interface SignIn {
-  id: string;
-  provider: string;
-  userCode: string;
-  verificationUri: string;
-  expiresAt: string;
-}
-
-// How far a sign-in has come. Detail says why one failed.
-export interface SignInProgress {
-  state: "waiting" | "done" | "refused" | "expired" | "cancelled" | "failed";
-  connector?: Connector;
-  detail: string;
-}
-
-// What the owner gives to add a connector by hand. The token is optional,
-// goes to the keyring and is never read back.
-export interface NewConnector {
-  name: string;
-  serverUrl: string;
-  token: string;
-}
-
-// One tool a connector's server offers.
-export interface Tool {
-  name: string;
-  description: string;
-}
-
-// What a step on a connector came to: done, or why the owner has to act
-// first. Detail is the core's own words, which hold no token.
-export type ConnectorAnswer = {
-  state:
-    | "done"
-    | "noKeyring"
-    | "keyringLocked"
-    | "keyringRefused"
-    | "signInAgain"
-    | "noAnswer";
-  connector?: Connector;
-  tools?: Tool[];
-  signIn?: SignIn;
-  detail: string;
-};
+export type Sent = message.Message;
+export type Conversation = message.Conversation;
+export type Mail = message.Mail;
+// What a bot asks the owner to grant it.
+export type GrantRequest = message.Request;
+export type Settings = permission.Settings;
+export type Schedule = automation.Schedule;
+export type AutomationDraft = automation.Draft;
+export type Automation = automation.Automation;
+export type DocumentSummary = document.Summary;
+export type HubDocument = document.Document;
+export type DocumentDraft = document.Draft;
+export type Connector = connectors.Connector;
+export type NewConnector = connectors.NewConnector;
+export type SignIn = connectors.SignIn;
+export type SignInProgress = connectors.SignInProgress;
+export type Tool = connectors.Tool;
 
 // The owner's participant id, as the core fixes it.
 export const OWNER = "owner";
 
-const PARTICIPANTS =
-  "github.com/garamsh/garam/garam-desktop/internal/app.ParticipantService";
-const MESSAGES =
-  "github.com/garamsh/garam/garam-desktop/internal/app.MessageService";
-const SETTINGS =
-  "github.com/garamsh/garam/garam-desktop/internal/app.SettingsService";
-const AUTOMATIONS =
-  "github.com/garamsh/garam/garam-desktop/internal/app.AutomationService";
-const DOCUMENTS =
-  "github.com/garamsh/garam/garam-desktop/internal/app.DocumentService";
-const CONNECTORS =
-  "github.com/garamsh/garam/garam-desktop/internal/app.ConnectorService";
-
-// What the page asks of the hub.
+// What the page asks of the hub, through the bindings generated from
+// the core's bound services. A list the core answers as null is empty.
 export const hubCore = {
-  participants: async () =>
-    ((await Call.ByName(`${PARTICIPANTS}.Participants`)) ??
-      []) as Participant[],
-  createBot: async (bot: NewBot) =>
-    (await Call.ByName(`${PARTICIPANTS}.CreateBot`, bot)) as Participant,
+  participants: async () => (await ParticipantService.Participants()) ?? [],
+  createBot: async (bot: NewBot) => await ParticipantService.CreateBot(bot),
   conversation: async (bot: string) =>
-    ((await Call.ByName(`${MESSAGES}.Conversation`, bot)) ?? []) as Entry[],
+    (await MessageService.Conversation(bot)) ?? [],
   // The chat between two participants, which the owner only reads.
   conversationBetween: async (a: string, b: string) =>
-    ((await Call.ByName(`${MESSAGES}.ConversationBetween`, a, b)) ??
-      []) as Entry[],
+    (await MessageService.ConversationBetween(a, b)) ?? [],
   // Every chat the participant takes part in, the latest first.
   conversations: async (participant: string) =>
-    ((await Call.ByName(`${MESSAGES}.Conversations`, participant)) ??
-      []) as Conversation[],
+    (await MessageService.Conversations(participant)) ?? [],
   send: async (bot: string, body: string) => {
-    await Call.ByName(`${MESSAGES}.SendMessage`, bot, body);
+    await MessageService.SendMessage(bot, body);
   },
   // repliedTo is the mail this one answers, empty for none.
   sendMail: async (recipient: string, body: string, repliedTo: string) => {
-    await Call.ByName(`${MESSAGES}.SendMail`, recipient, body, repliedTo);
+    await MessageService.SendMail(recipient, body, repliedTo);
   },
   // The participant's mail, oldest first.
   inbox: async (participant: string) =>
-    ((await Call.ByName(`${MESSAGES}.Inbox`, participant)) ?? []) as Mail[],
+    (await MessageService.Inbox(participant)) ?? [],
   // Marks one of the owner's mails read.
   markRead: async (mail: string) => {
-    await Call.ByName(`${MESSAGES}.MarkRead`, mail);
+    await MessageService.MarkRead(mail);
   },
-  heldMessages: async () =>
-    ((await Call.ByName(`${MESSAGES}.HeldMessages`)) ?? []) as Sent[],
+  heldMessages: async () => (await MessageService.HeldMessages()) ?? [],
   // forGood also grants the sender what the message needed.
   approveMessage: async (id: string, forGood: boolean) => {
-    await Call.ByName(`${MESSAGES}.ApproveMessage`, id, forGood);
+    await MessageService.ApproveMessage(id, forGood);
   },
   refuseMessage: async (id: string) => {
-    await Call.ByName(`${MESSAGES}.RefuseMessage`, id);
+    await MessageService.RefuseMessage(id);
   },
-  grantRequests: async () =>
-    ((await Call.ByName(`${MESSAGES}.GrantRequests`)) ?? []) as GrantRequest[],
+  grantRequests: async () => (await MessageService.GrantRequests()) ?? [],
   approveGrantRequest: async (id: string) => {
-    await Call.ByName(`${MESSAGES}.ApproveGrantRequest`, id);
+    await MessageService.ApproveGrantRequest(id);
   },
   refuseGrantRequest: async (id: string) => {
-    await Call.ByName(`${MESSAGES}.RefuseGrantRequest`, id);
+    await MessageService.RefuseGrantRequest(id);
   },
-  settings: async () => (await Call.ByName(`${SETTINGS}.Settings`)) as Settings,
+  settings: async () => await SettingsService.Settings(),
   setSettings: async (settings: Settings) => {
-    await Call.ByName(`${SETTINGS}.SetSettings`, settings);
+    await SettingsService.SetSettings(settings);
   },
   // Every automation, in the order they were created.
-  automations: async () =>
-    ((await Call.ByName(`${AUTOMATIONS}.Automations`)) ?? []) as Automation[],
+  automations: async () => (await AutomationService.Automations()) ?? [],
   createAutomation: async (draft: AutomationDraft) =>
-    (await Call.ByName(`${AUTOMATIONS}.CreateAutomation`, draft)) as Automation,
+    await AutomationService.CreateAutomation(draft),
   changeAutomation: async (id: string, draft: AutomationDraft) =>
-    (await Call.ByName(
-      `${AUTOMATIONS}.ChangeAutomation`,
-      id,
-      draft,
-    )) as Automation,
+    await AutomationService.ChangeAutomation(id, draft),
   removeAutomation: async (id: string) => {
-    await Call.ByName(`${AUTOMATIONS}.RemoveAutomation`, id);
+    await AutomationService.RemoveAutomation(id);
   },
   // The documents without their content, the one changed last first.
-  documents: async () =>
-    ((await Call.ByName(`${DOCUMENTS}.Documents`)) ?? []) as DocumentSummary[],
-  document: async (id: string) =>
-    (await Call.ByName(`${DOCUMENTS}.Document`, id)) as HubDocument,
+  documents: async () => (await DocumentService.Documents()) ?? [],
+  document: async (id: string) => await DocumentService.Document(id),
   // A document's content as the HTML the core kept for the sandboxed
   // frame.
-  documentHtml: async (id: string) =>
-    (await Call.ByName(`${DOCUMENTS}.DocumentHTML`, id)) as string,
+  documentHtml: async (id: string) => await DocumentService.DocumentHTML(id),
   createDocument: async (draft: DocumentDraft) =>
-    (await Call.ByName(`${DOCUMENTS}.CreateDocument`, draft)) as HubDocument,
+    await DocumentService.CreateDocument(draft),
   changeDocument: async (id: string, draft: DocumentDraft) =>
-    (await Call.ByName(
-      `${DOCUMENTS}.ChangeDocument`,
-      id,
-      draft,
-    )) as HubDocument,
+    await DocumentService.ChangeDocument(id, draft),
   removeDocument: async (id: string) => {
-    await Call.ByName(`${DOCUMENTS}.RemoveDocument`, id);
+    await DocumentService.RemoveDocument(id);
   },
-  connectors: async () =>
-    ((await Call.ByName(`${CONNECTORS}.Connectors`)) ?? []) as Connector[],
+  connectors: async () => (await ConnectorService.Connectors()) ?? [],
   addConnector: async (connector: NewConnector) =>
-    (await Call.ByName(`${CONNECTORS}.Add`, connector)) as ConnectorAnswer,
+    await ConnectorService.Add(connector),
   // The tools of a connector's server, which say whether it answers.
-  connectorTools: async (id: string) =>
-    (await Call.ByName(`${CONNECTORS}.Tools`, id)) as ConnectorAnswer,
-  removeConnector: async (id: string) =>
-    (await Call.ByName(`${CONNECTORS}.Remove`, id)) as ConnectorAnswer,
+  connectorTools: async (id: string) => await ConnectorService.Tools(id),
+  removeConnector: async (id: string) => await ConnectorService.Remove(id),
   giveConnector: async (id: string, bot: string) => {
-    await Call.ByName(`${CONNECTORS}.Give`, id, bot);
+    await ConnectorService.Give(id, bot);
   },
   takeBackConnector: async (id: string, bot: string) => {
-    await Call.ByName(`${CONNECTORS}.TakeBack`, id, bot);
+    await ConnectorService.TakeBack(id, bot);
   },
   // Starts signing in to a service, such as "github", for its connector.
   startConnectorSignIn: async (provider: string) =>
-    (await Call.ByName(
-      `${CONNECTORS}.StartSignIn`,
-      provider,
-    )) as ConnectorAnswer,
+    await ConnectorService.StartSignIn(provider),
   connectorSignInProgress: async (id: string) =>
-    (await Call.ByName(`${CONNECTORS}.SignInProgress`, id)) as SignInProgress,
+    await ConnectorService.SignInProgress(id),
   cancelConnectorSignIn: async (id: string) => {
-    await Call.ByName(`${CONNECTORS}.CancelSignIn`, id);
+    await ConnectorService.CancelSignIn(id);
   },
 };
 

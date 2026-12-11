@@ -9,7 +9,12 @@ import { Input } from "@garam/design/ui/input";
 import { LoaderCircleIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 
-import type { Orgs, Registration } from "./account";
+import {
+  type Orgs,
+  OrgsState,
+  type Registration,
+  RegistrationState,
+} from "./account";
 import { Disclosure } from "./Disclosure";
 import { message } from "./message";
 import type { Core } from "./place";
@@ -75,13 +80,17 @@ export function ConnectDialog({
 }
 
 // The states that end the waiting.
-type Ending = Exclude<Registration["state"], "Pending" | "Claimed">;
+type Ending = Exclude<
+  Registration["state"],
+  RegistrationState.RegistrationPending | RegistrationState.RegistrationClaimed
+>;
 type EndedRegistration = Registration & { state: Ending };
 
 const hasEnded = (
   registration: Registration,
 ): registration is EndedRegistration =>
-  registration.state !== "Pending" && registration.state !== "Claimed";
+  registration.state !== RegistrationState.RegistrationPending &&
+  registration.state !== RegistrationState.RegistrationClaimed;
 
 function Heading({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -141,7 +150,10 @@ function Form({
 
   const again = () => setAttempt((n) => n + 1);
 
-  if (orgs && orgs.state !== "allowed") {
+  if (
+    orgs?.state === OrgsState.OrgsNone ||
+    orgs?.state === OrgsState.OrgsNotAllowed
+  ) {
     const { title, body } = REFUSALS[orgs.state];
     return (
       <>
@@ -152,7 +164,7 @@ function Form({
       </>
     );
   }
-  const chosen = org ?? orgs?.orgs[0]?.id;
+  const chosen = org ?? orgs?.orgs?.[0]?.id;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (chosen !== undefined) connect(chosen, name.trim());
@@ -167,7 +179,7 @@ function Form({
         <p role="alert" className="text-xs text-danger">
           Couldn’t read your organizations: {unread}
         </p>
-      ) : orgs?.orgs.length === 1 ? (
+      ) : orgs?.orgs?.length === 1 ? (
         <p className="flex flex-col gap-1.5 text-sm font-medium">
           Organization
           <span className="font-normal">{orgs.orgs[0]!.name}</span>
@@ -182,7 +194,7 @@ function Form({
             className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
           >
             {!orgs && <option value="">Loading…</option>}
-            {orgs?.orgs.map(({ id, name }) => (
+            {orgs?.orgs?.map(({ id, name }) => (
               <option key={id} value={id}>
                 {name}
               </option>
@@ -279,19 +291,21 @@ function Waiting({
 // The title and sentence of each state that ends the waiting.
 function words(state: Ending, place: string) {
   switch (state) {
-    case "Registered":
+    case RegistrationState.RegistrationRegistered:
       return ["This PC is connected", `Put a bot on ${place} from garam.`];
-    case "Failed":
+    case RegistrationState.RegistrationFailed:
       return [
         "Couldn’t connect this PC",
         "Check the garam bot service on this PC, then try again.",
       ];
-    case "Expired":
+    case RegistrationState.RegistrationExpired:
       return [
         "The request ran out of time",
         "Nothing on this PC picked it up. Check that the garam bot service is running, then try again.",
       ];
-    case "unknown":
+    case RegistrationState.RegistrationUnknown:
+    // Go's zero value, which the daemon never answers.
+    case RegistrationState.$zero:
       return [
         "Still connecting",
         "The garam bot service reports a step this app does not know. Updating garam may show it.",

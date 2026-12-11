@@ -8,8 +8,22 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import {
+  Kind as MessageKind,
+  RequestState,
+  State,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
+import { Action } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/permission";
 import { Chat } from "./Chat";
-import type { GrantRequest, HubCore, Mail, Participant, Sent } from "./hub";
+import {
+  type GrantRequest,
+  type HubCore,
+  Kind,
+  type Mail,
+  type Participant,
+  type Sent,
+  TaskState,
+} from "./hub";
 import { HubSettings } from "./HubSettings";
 import { Inbox } from "./Inbox";
 import { stubHub } from "./stubHub";
@@ -27,35 +41,45 @@ const who = (id: string, kind: Participant["kind"], name: string) => ({
 const hubOf = (over: Partial<HubCore>): HubCore => ({
   ...stubHub,
   participants: async () => [
-    who("owner", "person", "Sam"),
-    who("ada", "bot", "Ada"),
-    who("bo", "bot", "Bo"),
+    who("owner", Kind.KindPerson, "Sam"),
+    who("ada", Kind.KindBot, "Ada"),
+    who("bo", Kind.KindBot, "Bo"),
   ],
   ...over,
 });
 
 const mail = (over: Partial<Mail>): Mail => ({
   id: "m1",
+  kind: MessageKind.KindMail,
   sender: "ada",
   recipient: "owner",
+  group: "",
   body: "The report is ready",
+  repliedTo: "",
   sentAt: "2026-12-11T10:00:00Z",
+  state: State.StateSent,
   read: false,
   ...over,
 });
 
 const held: Sent = {
   id: "h1",
+  kind: MessageKind.KindChat,
   sender: "ada",
   recipient: "bo",
+  group: "",
   body: "<img src=x> Can you check this?",
+  repliedTo: "",
   sentAt: "2026-12-11T10:00:00Z",
+  state: State.StateHeld,
 };
 
 const request: GrantRequest = {
   id: "r1",
   principal: "ada",
-  action: "tool.call",
+  action: Action.ActionToolCall,
+  state: RequestState.RequestOpen,
+  askedAt: "2026-12-11T10:00:00Z",
   resource: "calendar",
 };
 
@@ -184,12 +208,15 @@ test("shows the conversation a held message belongs to", async () => {
   const conversationBetween = vi.fn(async () => [
     {
       id: "c1",
+      kind: MessageKind.KindChat,
       sender: "bo",
       recipient: "ada",
+      group: "",
       body: "What do you need?",
       repliedTo: "",
       sentAt: "2026-12-11T09:00:00Z",
-      task: "done" as const,
+      state: State.StateSent,
+      task: TaskState.TaskDone,
     },
   ]);
   render(
@@ -221,6 +248,7 @@ test("says who asks for what and grants or refuses it", async () => {
             id: "calendar",
             name: "Calendar",
             serverUrl: "https://calendar.example/mcp",
+            keyringRef: "",
             provider: "",
             bots: [],
           },

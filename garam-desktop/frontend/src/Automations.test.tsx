@@ -9,7 +9,14 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Automations } from "./Automations";
-import type { Automation, AutomationDraft, HubCore, Participant } from "./hub";
+import {
+  type Automation,
+  type AutomationDraft,
+  Every,
+  type HubCore,
+  Kind,
+  type Participant,
+} from "./hub";
 import { scheduleWords } from "./schedule";
 import { stubHub } from "./stubHub";
 
@@ -26,7 +33,7 @@ const who = (id: string, kind: Participant["kind"], name: string) => ({
 const daily: Automation = {
   id: "a1",
   bot: "ada",
-  schedule: { every: "daily", interval: 0, at: "09:00", days: null },
+  schedule: { every: Every.EveryDay, interval: 0, at: "09:00", days: null },
   text: "Summarise yesterday's mail",
   on: true,
   lastFiredAt: "2026-12-11T09:00:00",
@@ -47,9 +54,9 @@ function hubWith(first: Automation[], over: Partial<HubCore> = {}) {
   const core: HubCore = {
     ...stubHub,
     participants: async () => [
-      who("owner", "person", "Sam"),
-      who("ada", "bot", "Ada"),
-      who("bo", "bot", "Bo"),
+      who("owner", Kind.KindPerson, "Sam"),
+      who("ada", Kind.KindBot, "Ada"),
+      who("bo", Kind.KindBot, "Bo"),
     ],
     automations: async () => all,
     createAutomation: vi.fn(async (draft: AutomationDraft) => {
@@ -96,7 +103,12 @@ test("creates a weekly automation for the chosen bot and lists it", async () => 
 
   expect(core.createAutomation).toHaveBeenCalledWith({
     bot: "bo",
-    schedule: { every: "weekly", interval: 0, at: "08:30", days: [5, 1] },
+    schedule: {
+      every: Every.EveryWeek,
+      interval: 0,
+      at: "08:30",
+      days: [5, 1],
+    },
     text: "Plan the week",
     on: true,
   });
@@ -211,21 +223,23 @@ test("removes an automation only once the owner confirms", async () => {
 test("says a schedule in words", () => {
   const of = (schedule: Partial<Automation["schedule"]>) =>
     scheduleWords({
-      every: "daily",
+      every: Every.EveryDay,
       interval: 0,
       at: "",
       days: null,
       ...schedule,
     });
-  expect(of({ every: "minutes", interval: 1 })).toBe("Every minute");
-  expect(of({ every: "minutes", interval: 15 })).toBe("Every 15 minutes");
-  expect(of({ every: "hours", interval: 1 })).toBe("Every hour");
-  expect(of({ every: "hours", interval: 6 })).toBe("Every 6 hours");
+  expect(of({ every: Every.EveryMinutes, interval: 1 })).toBe("Every minute");
+  expect(of({ every: Every.EveryMinutes, interval: 15 })).toBe(
+    "Every 15 minutes",
+  );
+  expect(of({ every: Every.EveryHours, interval: 1 })).toBe("Every hour");
+  expect(of({ every: Every.EveryHours, interval: 6 })).toBe("Every 6 hours");
   expect(of({ at: "07:45" })).toBe("Every day at 07:45");
-  expect(of({ every: "weekly", at: "09:00", days: [0] })).toBe(
+  expect(of({ every: Every.EveryWeek, at: "09:00", days: [0] })).toBe(
     "Every Sunday at 09:00",
   );
-  expect(of({ every: "weekly", at: "09:00", days: [0, 3, 5] })).toBe(
+  expect(of({ every: Every.EveryWeek, at: "09:00", days: [0, 3, 5] })).toBe(
     "Every Wednesday, Friday and Sunday at 09:00",
   );
 });

@@ -8,7 +8,13 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import { ClaudeLogin } from "./ClaudeLogin";
-import type { Core, LoginAnswer } from "./place";
+import {
+  type Core,
+  type Login,
+  type LoginAnswer,
+  type LoginSession,
+  LoginState,
+} from "./place";
 import { stubAccount } from "./stubAccount";
 import { stubHub } from "./stubHub";
 import { stubLogin } from "./stubLogin";
@@ -18,7 +24,23 @@ afterEach(cleanup);
 const URL = "https://claude.example/oauth/authorize?state=1";
 const AT = "2026-12-11T09:00:00Z";
 
-const missing: LoginAnswer = { state: "read", login: { state: "missing" } };
+// The daemon's answer that reads a login, missing unless over says.
+const read = (over: Partial<Login>): LoginAnswer => ({
+  state: LoginState.LoginRead,
+  login: { harness: "claude-code", state: "missing", ...over },
+  detail: "",
+});
+
+// The sign-in s1, waiting for its code unless over says.
+const session = (over: Partial<LoginSession>): LoginSession => ({
+  id: "s1",
+  state: "waitingForCode",
+  createdAt: AT,
+  updatedAt: AT,
+  ...over,
+});
+
+const missing = read({});
 
 const coreOf = (login: Partial<Core>): Core =>
   ({
@@ -30,23 +52,17 @@ const coreOf = (login: Partial<Core>): Core =>
   }) as Core;
 
 test("signs the bots in with the code the person pastes, and forgets it", async () => {
-  const answerLogin = vi.fn(async (): Promise<LoginAnswer> => ({
-    state: "read",
-    login: {
+  const answerLogin = vi.fn(async (): Promise<LoginAnswer> =>
+    read({
       state: "loggedIn",
       account: "sam@example.com",
-      session: { id: "s1", state: "succeeded" },
-    },
-  }));
+      session: session({ state: "succeeded" }),
+    }),
+  );
   const core = coreOf({
     login: async () => missing,
-    startLogin: async () => ({
-      state: "read",
-      login: {
-        state: "missing",
-        session: { id: "s1", state: "waitingForCode", url: URL, expiresAt: AT },
-      },
-    }),
+    startLogin: async () =>
+      read({ session: session({ url: URL, expiresAt: AT }) }),
     answerLogin,
   });
   render(<ClaudeLogin core={core} waiting={false} />);
@@ -67,24 +83,14 @@ test("signs the bots in with the code the person pastes, and forgets it", async 
 
 test("shows what the daemon answers of a code it refused", async () => {
   const core = coreOf({
-    login: async () => ({
-      state: "read",
-      login: {
-        state: "missing",
-        session: { id: "s1", state: "waitingForCode", url: URL },
-      },
-    }),
-    answerLogin: async () => ({
-      state: "read",
-      login: {
-        state: "missing",
-        session: {
-          id: "s1",
+    login: async () => read({ session: session({ url: URL }) }),
+    answerLogin: async () =>
+      read({
+        session: session({
           state: "failed",
           message: "the harness refused the code",
-        },
-      },
-    }),
+        }),
+      }),
   });
   render(<ClaudeLogin core={core} waiting={false} />);
 
@@ -104,18 +110,11 @@ test("shows what the daemon answers of a code it refused", async () => {
 });
 
 test("cancels a sign-in that waits for its code", async () => {
-  const cancelLogin = vi.fn(async (): Promise<LoginAnswer> => ({
-    state: "read",
-    login: { state: "missing", session: { id: "s1", state: "cancelled" } },
-  }));
+  const cancelLogin = vi.fn(async (): Promise<LoginAnswer> =>
+    read({ session: session({ state: "cancelled" }) }),
+  );
   const core = coreOf({
-    login: async () => ({
-      state: "read",
-      login: {
-        state: "missing",
-        session: { id: "s1", state: "waitingForCode", url: URL },
-      },
-    }),
+    login: async () => read({ session: session({ url: URL }) }),
     cancelLogin,
   });
   render(<ClaudeLogin core={core} waiting={false} />);
@@ -135,8 +134,8 @@ test("shows nothing where the bots are signed in and none waits", async () => {
 });
 
 test.each([
-  ["daemonOlder", "too old to sign bots in"],
-  ["none", "started without a login folder"],
+  [LoginState.LoginDaemonOlder, "too old to sign bots in"],
+  [LoginState.LoginNone, "started without a login folder"],
 ] as const)(
   "says why a waiting bot cannot be signed in where the daemon answers %s",
   async (state, why) => {

@@ -52,11 +52,21 @@ export function decodeCanvas(content: string): CanvasPage[] {
         id: string;
         name: string;
       };
+      if (typeof id !== "string" || typeof name !== "string")
+        throw new Error("a page has an id and a name");
       canvas.push({ id, name, elements: [] });
     } else if (line) {
       const page = canvas[canvas.length - 1];
       if (!page) throw new Error("an element comes before any page");
-      page.elements.push(JSON.parse(line) as ExcalidrawElement);
+      const element = JSON.parse(line) as ExcalidrawElement | null;
+      if (
+        typeof element !== "object" ||
+        element === null ||
+        Array.isArray(element) ||
+        typeof element.id !== "string"
+      )
+        throw new Error("an element is an object with an id");
+      page.elements.push(element);
     }
   }
   if (canvas.length === 0) throw new Error("a canvas has a page");
@@ -79,8 +89,47 @@ export const MAX_CANVAS_BYTES = 128 << 10;
 export const MAX_CANVAS_PAGES = 32;
 export const MAX_PAGE_ELEMENTS = 1000;
 export const MAX_ELEMENT_BYTES = 16 << 10;
+export const MAX_PAGE_NAME_CHARS = 200;
+const MAX_TEXT_BYTES = 8 << 10;
+const MAX_POINTS = 5000;
+const MAX_COORDINATE = 1e7;
+const MAX_STROKE_WIDTH = 100;
+const MAX_FONT_SIZE = 1000;
+// The colours the hub keeps: a hex colour, a function colour of numbers
+// or a plain name.
+const COLOR =
+  /^(?:#[0-9a-fA-F]{3,8}|[a-zA-Z]{1,30}|(?:rgb|hsl)a?\([0-9 ,.%/]{1,60}\))$/;
 
 const bytes = (s: string) => new TextEncoder().encode(s).length;
+
+// elementProblem says why the hub would refuse one element, or answers
+// nothing where it keeps it.
+function elementProblem(e: ExcalidrawElement): string | undefined {
+  const f = e as unknown as Record<string, unknown>;
+  const far = (v: unknown) =>
+    typeof v === "number" && (Number.isNaN(v) || Math.abs(v) > MAX_COORDINATE);
+  if ([f.x, f.y, f.width, f.height].some(far))
+    return "A position and a size stay within ±1e7.";
+  const range = (v: unknown, max: number) =>
+    typeof v === "number" && (v < 0 || v > max);
+  if (range(f.strokeWidth, MAX_STROKE_WIDTH))
+    return `A stroke is at most ${MAX_STROKE_WIDTH} wide.`;
+  if (range(f.opacity, 100)) return "Opacity is 0 to 100.";
+  if (range(f.fontSize, MAX_FONT_SIZE))
+    return `A font size is at most ${MAX_FONT_SIZE}.`;
+  if (Array.isArray(f.points)) {
+    if (f.points.length > MAX_POINTS)
+      return `A drawing has at most ${MAX_POINTS} points: draw it in smaller strokes.`;
+    if (f.points.some((p) => Array.isArray(p) && (far(p[0]) || far(p[1]))))
+      return "A point stays within ±1e7.";
+  }
+  if (typeof f.text === "string" && bytes(f.text) > MAX_TEXT_BYTES)
+    return `A text is at most ${MAX_TEXT_BYTES >> 10} KiB.`;
+  for (const c of [f.strokeColor, f.backgroundColor])
+    if (typeof c === "string" && c !== "" && !COLOR.test(c))
+      return `"${c}" is not a colour.`;
+  return undefined;
+}
 
 // canvasProblem says, in a line for the person drawing, why the hub
 // would refuse the canvas, or answers nothing where it keeps it.
@@ -90,9 +139,15 @@ export function canvasProblem(
   if (canvas.length > MAX_CANVAS_PAGES)
     return `A canvas has at most ${MAX_CANVAS_PAGES} pages.`;
   for (const page of canvas) {
+    if ([...page.name].length > MAX_PAGE_NAME_CHARS)
+      return `A page name is at most ${MAX_PAGE_NAME_CHARS} characters.`;
     const kept = page.elements.filter((e) => !e.isDeleted);
     if (kept.length > MAX_PAGE_ELEMENTS)
       return `A page has at most ${MAX_PAGE_ELEMENTS} elements.`;
+    for (const e of kept) {
+      const problem = elementProblem(e);
+      if (problem) return problem;
+    }
     if (kept.some((e) => bytes(JSON.stringify(e)) > MAX_ELEMENT_BYTES))
       return `One drawing is over ${MAX_ELEMENT_BYTES >> 10} KiB: draw it in smaller strokes.`;
   }

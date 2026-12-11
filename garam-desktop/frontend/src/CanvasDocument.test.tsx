@@ -28,7 +28,9 @@ afterEach(cleanup);
 // asks for.
 type Element = { id: string; version: number; isDeleted: boolean };
 let scene: Element[] = [];
-let report: ((elements: Element[]) => void) | undefined;
+let report:
+  | ((elements: Element[], state?: { newElement: object | null }) => void)
+  | undefined;
 vi.mock("@excalidraw/excalidraw", () => ({
   Excalidraw: ({
     initialData,
@@ -40,7 +42,10 @@ vi.mock("@excalidraw/excalidraw", () => ({
     initialData: { elements: Element[] };
     viewModeEnabled: boolean;
     excalidrawAPI?: (api: unknown) => void;
-    onChange?: (elements: Element[]) => void;
+    onChange?: (
+      elements: Element[],
+      state?: { newElement: object | null },
+    ) => void;
     UIOptions: { tools: { image: boolean } };
   }) => {
     const [shown, setShown] = useState(initialData.elements);
@@ -270,4 +275,76 @@ test("a drawing the hub would refuse is told and not sent, and the board goes ba
     "One drawing is over 16 KiB: draw it in smaller strokes.",
   );
   expect(hub.text()).toBe(canvas(line("e1")));
+});
+
+test("text that does not read as a canvas is shown as it is, and a read of it is no board", async () => {
+  const hub = liveHub("my notes\nnot a canvas");
+  await open(hubOf(doc("my notes\nnot a canvas")), hub.link);
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "This canvas can’t be read.",
+  );
+  expect(screen.getByText(/my notes/)).toBeTruthy();
+  expect(screen.queryByTestId("board")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Add page" })).toBeNull();
+});
+
+test("text that stops reading as a canvas is never written over, and the board returns when it reads again", async () => {
+  const hub = liveHub(canvas(line("e1")));
+  await open(hubOf(doc(canvas(line("e1")))), hub.link);
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  await waitFor(() =>
+    expect(screen.getByTestId("board").textContent).toBe("e1"),
+  );
+
+  hub.bot((t) => t.insert(0, "x"));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "This canvas can’t be read.",
+  );
+  expect(screen.queryByTestId("board")).toBeNull();
+  expect(hub.text()).toBe("x" + canvas(line("e1")));
+
+  hub.bot((t) => t.delete(0, 1));
+  await waitFor(() =>
+    expect(screen.getByTestId("board").textContent).toBe("e1"),
+  );
+});
+
+test("a read cannot change the canvas", async () => {
+  const hub = liveHub(canvas(line("e1")));
+  await open(hubOf(doc(canvas(line("e1")))), hub.link);
+  await screen.findByTestId("board", {}, { timeout: 5000 });
+
+  expect(screen.queryByRole("button", { name: "Add page" })).toBeNull();
+  expect(screen.getByTestId("board").getAttribute("data-view")).toBe("true");
+  expect(hub.text()).toBe(canvas(line("e1")));
+});
+
+test("a stroke is judged once it is done, not while the pen is down", async () => {
+  const hub = liveHub(canvas(line("e1")));
+  await open(hubOf(doc(canvas(line("e1")))), hub.link);
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  await waitFor(() =>
+    expect(screen.getByTestId("board").textContent).toBe("e1"),
+  );
+
+  const big = {
+    id: "e2",
+    version: 1,
+    isDeleted: false,
+    text: "x".repeat(9 << 10),
+  };
+  report!([el("e1"), big], { newElement: big });
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(hub.text()).toBe(canvas(line("e1")));
+
+  const small = el("e2", { version: 2 });
+  report!([el("e1"), small], { newElement: null });
+  await waitFor(() =>
+    expect(hub.text()).toBe(canvas(line("e1"), line("e2", { version: 2 }))),
+  );
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  report!([el("e1"), big], { newElement: null });
+  expect(await screen.findByRole("alert")).toBeTruthy();
 });

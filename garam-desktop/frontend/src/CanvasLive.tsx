@@ -1,13 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type * as Y from "yjs";
 
 import { CanvasEditor } from "./CanvasEditor";
-import {
-  type CanvasPage,
-  canvasOf,
-  emptyCanvas,
-  encodeCanvas,
-} from "./canvasDocument";
+import { CanvasUnreadable } from "./CanvasUnreadable";
+import { type CanvasPage, canvasOf, encodeCanvas } from "./canvasDocument";
 import { changesBetween } from "./textSync";
 
 // The origin of what this editor writes, so the observer tells it from
@@ -18,18 +14,16 @@ const LOCAL = Symbol("canvas");
 // another editor, person or bot, draws appears here and what is drawn
 // here is sent as the lines it changes.
 export function CanvasLive({ text }: { text: Y.Text }) {
-  const [pages, setPages] = useState<CanvasPage[]>(
-    () => canvasOf(text.toString()) ?? emptyCanvas(),
+  // Undefined where the text does not read as a canvas: it is then shown
+  // as it is and nothing is written over it.
+  const [pages, setPages] = useState<CanvasPage[] | undefined>(() =>
+    canvasOf(text.toString()),
   );
-  const latest = useRef(pages);
-  latest.current = pages;
 
   useEffect(() => {
     const seen = (_: unknown, tr: Y.Transaction) => {
       if (tr.origin === LOCAL) return;
-      // Text that does not read as a canvas is left as the board shows.
-      const read = canvasOf(text.toString());
-      if (read) setPages(read);
+      setPages(canvasOf(text.toString()));
     };
     text.observe(seen);
     return () => text.unobserve(seen);
@@ -49,5 +43,6 @@ export function CanvasLive({ text }: { text: Y.Text }) {
     setPages(next);
   };
 
+  if (!pages) return <CanvasUnreadable content={text.toString()} />;
   return <CanvasEditor pages={pages} change={write} />;
 }

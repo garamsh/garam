@@ -186,8 +186,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   change leaves what it does not name as it was, and no bot removes a
   document. `read_document` carries the content once, in its text, so
   the largest document fits in one answer. Its `daemon/` serves them
-  over interface 12 release 0.6.0 while the app runs: it puts their list on each bot's `hub` entry,
-  keeps a poll of calls waiting and answers each by its deadline. A
+  over interface 12 release 0.6.0 while the app runs: it puts their
+  list on each bot's `hub` entry, keeps a poll of calls waiting and
+  answers each by its deadline. A
   daemon older than 0.6.0 or unreachable is waited for, and the bots
   chat as before. Every Bot the app writes declares the `hub` entry,
   and the server declares it on a Bot written before, by an update

@@ -29,6 +29,15 @@ contents:
     dst: /usr/lib/garam-bot/daemon-start
     file_info:
       mode: 0755
+  - src: packaging/docker-group.sh
+    dst: /usr/lib/garam-bot/docker-group
+    file_info:
+      mode: 0755
+  # The drop-in an owner installs to give Bots containers; inert where it is.
+  - src: packaging/containers.conf
+    dst: /usr/lib/garam-bot/containers.conf
+    file_info:
+      mode: 0644
   - src: packaging/garam-bot-daemon.service
     dst: /usr/lib/systemd/system/garam-bot-daemon.service
     file_info:
@@ -68,7 +77,8 @@ scripts:
 # without it the daemon starts and its Bots have no workspace. The engine is
 # recommended and not required: any package that serves the Docker Engine API
 # on /run/docker.sock does, for a Bot whose class names the container
-# provider. pkexec is recommended: only a desktop admits a person through it.
+# provider, once the owner installs the containers drop-in. pkexec is
+# recommended: only a desktop admits a person through it.
 overrides:
   deb:
     depends:
@@ -87,7 +97,7 @@ overrides:
       - (moby-engine or docker-ce)
       - polkit
   archlinux:
-    # shadow provides the usermod that puts the daemon in the engine's group.
+    # shadow provides the gpasswd that takes the daemon out of the engine's group.
     depends:
       - systemd
       - shadow

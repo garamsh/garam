@@ -5,7 +5,7 @@ set -eu
 
 systemd-sysusers /usr/lib/sysusers.d/garam-bot.conf
 systemd-tmpfiles --create /usr/lib/tmpfiles.d/garam-bot.conf
-usermod --append --groups docker garam-bot
+/usr/lib/garam-bot/docker-group
 
 if [ -d /run/systemd/system ]; then
 	systemctl daemon-reload

@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/internal/workspace/shell"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
 // runAsBinaryEnv makes this test binary behave as the garam-bot binary.
@@ -33,6 +34,11 @@ func TestMain(m *testing.M) {
 		os.Exit(run())
 	}
 	shell.ShimIfRequested()
+	// The host sandbox runs the daemon's own executable as its guest helper, which in a test is this
+	// binary, as the daemon's start check does.
+	if len(os.Args) > 1 && os.Args[1] == guestCommand {
+		os.Exit(guest.Main(os.Args[2:], os.Stderr))
+	}
 	daemonFixtureIfRequested()
 	hostingFixtureIfRequested()
 	accessFixtureIfRequested()

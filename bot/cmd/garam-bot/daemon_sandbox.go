@@ -75,6 +75,15 @@ func hostSandboxMissing(sb sandboxConfig) string {
 	if info, err := os.Stat(sb.entrypoint); err != nil || info.IsDir() || info.Mode()&0o111 == 0 {
 		return fmt.Sprintf("the adapter %s is not an executable file", sb.entrypoint)
 	}
+	// One sandbox built as a workspace's is, so that a kernel or a unit that refuses it is reported
+	// at the daemon's start and not at a workspace's.
+	sandbox, err := hostworkspace.NewSandbox(hostworkspace.SandboxConfig{RuntimeDir: sb.runtimeDir, HelperArgs: []string{guestCommand}})
+	if err != nil {
+		return err.Error()
+	}
+	if err := sandbox.Check(); err != nil {
+		return "bubblewrap cannot build the host sandbox here: " + err.Error()
+	}
 	return ""
 }
 

@@ -11,7 +11,7 @@ set -eu
 systemd-sysusers /usr/lib/sysusers.d/garam-connector.conf
 systemd-sysusers /usr/lib/sysusers.d/garam-bot.conf
 systemd-tmpfiles --create /usr/lib/tmpfiles.d/garam-bot.conf
-usermod --append --groups docker garam-bot
+/usr/lib/garam-bot/docker-group
 
 # The connector reaches the daemon's socket as an admitted person
 # (garam-bot#1451). On a first install alone, so that an upgrade does

@@ -8,7 +8,7 @@ set -eu
 systemd-sysusers /usr/lib/sysusers.d/garam-connector.conf
 systemd-sysusers /usr/lib/sysusers.d/garam-bot.conf
 systemd-tmpfiles --create /usr/lib/tmpfiles.d/garam-bot.conf
-usermod --append --groups docker garam-bot
+/usr/lib/garam-bot/docker-group
 
 if getent passwd garam-connector >/dev/null; then
 	/usr/bin/garam-bot admit garam-connector

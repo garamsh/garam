@@ -177,6 +177,9 @@ func workspacesOf(ctx context.Context, cfg daemonConfig, place string) (linked [
 	if err != nil {
 		return nil, nil, "", err
 	}
+	if why != "" {
+		cfg.options.Logger.Warn("the host sandbox is not linked; a Bot whose class names it has no workspace", "error", why)
+	}
 	if set == 0 && !sandbox && cfg.workspaceNetwork {
 		return nil, nil, "", errors.New("--workspace-network needs a workspace provider: the host sandbox, or --container-host, --workspace-helper-image and --workspace-image")
 	}

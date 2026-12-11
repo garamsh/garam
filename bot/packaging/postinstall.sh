@@ -2,11 +2,11 @@
 set -eu
 
 # The account and its groups are systemd-sysusers', the directories under /etc
-# are systemd-tmpfiles'; both files serve every package format. Only the engine's
-# group membership is left to a command.
+# are systemd-tmpfiles'; both files serve every package format. The account is
+# kept out of the engine's group, which only the containers drop-in gives.
 systemd-sysusers /usr/lib/sysusers.d/garam-bot.conf
 systemd-tmpfiles --create /usr/lib/tmpfiles.d/garam-bot.conf
-usermod --append --groups docker garam-bot
+/usr/lib/garam-bot/docker-group
 # garam's host connector, where it is installed already, reaches the socket as a person does. On a
 # first install alone, so that an upgrade does not undo a revocation: Debian passes "configure" with
 # no earlier version, rpm passes 1.

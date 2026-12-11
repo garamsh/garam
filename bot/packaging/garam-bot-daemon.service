@@ -1,7 +1,7 @@
 [Unit]
 Description=garam-bot daemon
 Documentation=https://github.com/garamsh/garam/bot/blob/dev/docs/operations/daemon-linux.md
-After=network-online.target docker.service
+After=network-online.target
 Wants=network-online.target
 
 [Service]
@@ -9,8 +9,9 @@ User=garam-bot
 # The socket's directory and the socket are this group's, which admits scripts. A person is admitted
 # by a file in --admit-dir and an ACL entry (ADR 0057).
 Group=garam-bot-users
-# The engine's socket. A member of docker can act as root on the machine.
-SupplementaryGroups=docker
+# No docker group: a member can act as root on the machine, and the host sandbox, every Bot's
+# default, needs no engine. An owner who gives Bots containers adds the group and the ordering after
+# docker.service with the drop-in /usr/lib/garam-bot/containers.conf (docs/operations/daemon-linux.md).
 # Set empty so that a line daemon.env leaves commented is no warning.
 Environment=DAEMON_WORKSPACE_FLAGS= DAEMON_EXTRA_FLAGS=
 EnvironmentFile=/etc/garam-bot/daemon.env
@@ -38,10 +39,16 @@ ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectClock=yes
-ProtectHostname=yes
-ProtectKernelTunables=yes
+# No ProtectHostname: its seccomp filter refuses sethostname, which bubblewrap calls in each
+# workspace's own UTS namespace. Holding no capability, the daemon cannot name the host anyway.
+# No ProtectKernelTunables and no ProtectKernelLogs: each binds over part of /proc (/proc/sys,
+# /proc/kmsg), and the kernel then refuses the new proc of each workspace's PID namespace; the
+# read-only /proc/sys also stops the sandbox's network stage, which sets its own network namespace's
+# ip_unprivileged_port_start. The rest of what they hold back stays held back: a host tunable is
+# root's to write, /dev/kmsg is not in PrivateDevices' /dev, syslog(2) is outside SystemCallFilter,
+# and /sys is read-only below.
+ReadOnlyPaths=/sys
 ProtectKernelModules=yes
-ProtectKernelLogs=yes
 ProtectControlGroups=yes
 ProtectProc=invisible
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
@@ -54,8 +61,10 @@ LockPersonality=yes
 # No MemoryDenyWriteExecute: the host sandbox's workspaces inherit it, and the Claude Code CLI, a
 # Node.js program, compiles code at run time.
 SystemCallArchitectures=native
-# bubblewrap mounts each workspace's root, moves into it and joins its namespaces.
-SystemCallFilter=@system-service @mount unshare setns pivot_root
+# bubblewrap mounts each workspace's root, moves into it, joins its namespaces and names its UTS
+# namespace's host; the sandbox's helper confines itself with Landlock.
+SystemCallFilter=@system-service @mount unshare setns pivot_root sethostname
+SystemCallFilter=landlock_create_ruleset landlock_add_rule landlock_restrict_self
 
 [Install]
 WantedBy=multi-user.target

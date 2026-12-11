@@ -18,6 +18,10 @@ const (
 	ListInbox        = "list_inbox"
 	ReadMail         = "read_mail"
 	ListParticipants = "list_participants"
+	ListDocuments    = "list_documents"
+	ReadDocument     = "read_document"
+	CreateDocument   = "create_document"
+	ChangeDocument   = "change_document"
 )
 
 // previewRunes is how much of a mail list_inbox shows.
@@ -29,7 +33,7 @@ var sendSchema = json.RawMessage(`{"type":"object","properties":{` +
 	`"replyTo":{"type":"string","description":"The id of the message this answers, if it answers one"}},` +
 	`"required":["to","text"],"additionalProperties":false}`)
 
-var tools = []Tool{
+var tools = append([]Tool{
 	{
 		Name: SendChat,
 		Description: "Chat to a participant. A chat to a bot wakes it with a task; a chat to the owner notifies them. " +
@@ -61,7 +65,7 @@ var tools = []Tool{
 		Description: "List the participants you can address: the owner and the other bots, with their roles.",
 		Schema:      json.RawMessage(`{"type":"object","additionalProperties":false}`),
 	},
-}
+}, documentTools[:]...)
 
 func (s *service) Tools() []Tool {
 	return append([]Tool(nil), tools...)
@@ -83,11 +87,24 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 		value, err = s.read(ctx, c)
 	case ListParticipants:
 		value, err = s.list(ctx, c)
+	case ListDocuments:
+		value, err = s.listDocuments(ctx, c)
+	case ReadDocument:
+		value, err = s.readDocument(ctx, c)
+	case CreateDocument:
+		value, err = s.createDocument(ctx, c)
+	case ChangeDocument:
+		value, err = s.changeDocument(ctx, c)
 	default:
 		return failed(fmt.Sprintf("the hub serves no tool %q", c.Name))
 	}
 	if err != nil {
 		return failed(err.Error())
+	}
+	if c.Name == ReadDocument {
+		// A document's content is carried once, so the largest one fits
+		// in what the daemon carries (document.MaxContentBytes).
+		return Answer{Text: answered(value).Text}
 	}
 	return answered(value)
 }
@@ -242,12 +259,17 @@ func arguments(c Call, into any) error {
 	return nil
 }
 
+// answered is value as JSON, with HTML's characters as they are, so a
+// document's markup costs no escapes in what the daemon carries.
 func answered(value any) Answer {
-	data, err := json.Marshal(value)
-	if err != nil {
+	var data bytes.Buffer
+	encoder := json.NewEncoder(&data)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(value); err != nil {
 		return failed("the hub could not write its answer")
 	}
-	return Answer{Text: string(data), Structured: data}
+	written := bytes.TrimSuffix(data.Bytes(), []byte("\n"))
+	return Answer{Text: string(written), Structured: written}
 }
 
 func failed(text string) Answer {

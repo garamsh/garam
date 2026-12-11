@@ -147,11 +147,17 @@ The app around them is [desktop-app.md](./desktop-app.md).
   giving and taking back to the page, which has no screen for them yet;
   the hub calls no connector's server yet.
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
-  `send_mail`, `list_inbox`, `read_mail` and `list_participants`. The
-  sender is the Bot the call came from and the task the daemon names,
-  never an argument, and each send goes through the same `Send` as the
-  owner's, so a bot reads why one was refused or that it is held for
-  the owner. Its `daemon/` serves them over interface 12 release 0.6.0
+  `send_mail`, `list_inbox`, `read_mail`, `list_participants`,
+  `list_documents`, `read_document`, `create_document` and
+  `change_document`. The sender is the Bot the call came from and the
+  task the daemon names, never an argument, and each send goes through
+  the same `Send` as the owner's, so a bot reads why one was refused or
+  that it is held for the owner. A document a bot creates or changes
+  names that Bot as its author or editor, never an argument, and goes
+  through the same checks as the owner's, whose reason the bot reads; a
+  change leaves what it does not name as it was, and no bot removes a
+  document. `read_document` carries the content once, in its text, so
+  the largest document fits in one answer. Its `daemon/` serves them over interface 12 release 0.6.0
   while the app runs: it puts their list on each bot's `hub` entry,
   keeps a poll of calls waiting and answers each by its deadline. A
   daemon older than 0.6.0 or unreachable is waited for, and the bots

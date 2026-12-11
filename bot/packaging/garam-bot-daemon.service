@@ -23,6 +23,9 @@ StateDirectoryMode=0700
 RuntimeDirectory=garam-bot-daemon
 RuntimeDirectoryMode=0710
 UMask=0077
+# The place's login store, which the daemon writes where it signs the login in on the host
+# (ADR 0062); "-" leaves a host without the folder starting.
+ReadWritePaths=-/var/lib/garam-bot-login
 
 NoNewPrivileges=yes
 # No CapabilityBoundingSet: the host sandbox's bubblewrap holds capabilities inside the user

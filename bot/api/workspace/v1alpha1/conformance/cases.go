@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -42,6 +45,8 @@ func Cases() []Case {
 		{Requirement: "DIAL-1", Name: "dial reaches a spec port and refuses another", run: dial},
 		{Requirement: "LABEL-1", Name: "labels are answered by every read as written", run: labelsKept},
 		{Requirement: "LABEL-1", Name: "labels are refused without the labels capability", run: labelsRefused},
+		{Requirement: "SOCK-1", Name: "a socket the caller listens on in a socket directory is reached, made again or not", run: socketReached},
+		{Requirement: "SOCK-1", Name: "socket directories are refused without the sockets capability", run: socketsRefused},
 		{Requirement: "NET-1", Name: "egress rules are refused without the egress capability", run: egressRefused},
 		{Requirement: "NET-1", Name: "egress rules are taken with the egress capability", run: egressTaken},
 		{Requirement: "NET-1", Name: "a rule-less workspace on the public network reaches no private, link-local or host address", run: publicNetworkKeepsPrivate},
@@ -72,6 +77,12 @@ func specRefused(t *testing.T, e *env) {
 		"an env name holding =": func(s *v1alpha1.Spec) { s.Env = map[string]string{"A=B": "c"} },
 		"a prefix not in canonical form": func(s *v1alpha1.Spec) {
 			s.Egress = []v1alpha1.EgressRule{{Prefix: netip.MustParsePrefix("192.0.2.1/24"), Protocol: v1alpha1.ProtocolTCP}}
+		},
+		"a socket directory of a relative host path": func(s *v1alpha1.Spec) {
+			s.SocketDirs = []v1alpha1.SocketDir{{Host: "sockets", Path: socketPath}}
+		},
+		"a socket directory in the data volume": func(s *v1alpha1.Spec) {
+			s.SocketDirs = []v1alpha1.SocketDir{{Host: "/run/sockets", Path: v1alpha1.DataPath + "/sockets"}}
 		},
 	} {
 		spec := e.spec()
@@ -381,6 +392,97 @@ func labelsRefused(t *testing.T, e *env) {
 	_, _, err := e.Provider.Create(t.Context(), e.name(t), spec)
 	wantErr(t, "Create with a label", err, v1alpha1.ErrUnsupported)
 	e.running(t, e.spec()) // control: the spec without the label is taken
+}
+
+// socketPath is where the suite has a workspace see its socket directory.
+const socketPath = "/run/conformance-sockets"
+
+// socketDir makes a directory of the caller's host holding a listening Unix socket, both open to
+// the workspace's user whoever that is (SOCK-1), and answers the directory, the socket's name in it
+// and the listener, closed when the case ends.
+func socketDir(t *testing.T) (string, string, net.Listener) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o755); err != nil { //nolint:gosec // SOCK-1: the workspace's user searches it
+		t.Fatal(err)
+	}
+	const name = "conformance.sock"
+	listener := listenSocket(t, filepath.Join(dir, name))
+
+	return dir, name, listener
+}
+
+// listenSocket listens on a Unix socket at path that every user may connect to, and accepts and
+// closes each connection until the case ends.
+func listenSocket(t *testing.T, path string) net.Listener {
+	t.Helper()
+	listener, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	if err := os.Chmod(path, 0o666); err != nil { //nolint:gosec // SOCK-1: the workspace's user connects
+		t.Fatal(err)
+	}
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			_ = conn.Close()
+		}
+	}()
+
+	return listener
+}
+
+func socketReached(t *testing.T, e *env) {
+	if !e.caps.Sockets {
+		t.Skip("the implementation offers no socket directories")
+	}
+	dir, socket, listener := socketDir(t)
+	spec := e.spec()
+	spec.SocketDirs = []v1alpha1.SocketDir{{Host: dir, Path: socketPath}}
+	name := e.running(t, spec)
+	got, err := e.Provider.Get(t.Context(), name)
+	wantNoErr(t, "Get", err)
+	if !slices.Equal(got.Spec.SocketDirs, spec.SocketDirs) {
+		t.Fatalf("Get: socket directories %v, want %v", got.Spec.SocketDirs, spec.SocketDirs)
+	}
+	connect := func(target string) int32 {
+		res, err := e.Provider.Exec(t.Context(), name, v1alpha1.ExecRequest{Command: []string{"connect", target}})
+		wantNoErr(t, "Exec connect "+target, err)
+
+		return res.ExitCode
+	}
+	if code := connect(socketPath + "/" + socket); code != 0 {
+		t.Fatalf("connect to the socket: exit %d, want 0", code)
+	}
+	// The caller makes its socket again, as a restart of its own does: the workspace reaches the new one.
+	_ = listener.Close()
+	_ = os.Remove(filepath.Join(dir, socket))
+	if code := connect(socketPath + "/" + socket); code != 1 {
+		t.Fatalf("connect to a socket no one listens on: exit %d, want 1", code)
+	}
+	listenSocket(t, filepath.Join(dir, socket))
+	if code := connect(socketPath + "/" + socket); code != 0 {
+		t.Fatalf("connect to the socket made again: exit %d, want 0", code)
+	}
+	spec.SocketDirs[0].Path = socketPath + "-other"
+	_, _, err = e.Provider.Create(t.Context(), name, spec)
+	wantErr(t, "Create again with another socket directory", err, v1alpha1.ErrConflict)
+}
+
+func socketsRefused(t *testing.T, e *env) {
+	if e.caps.Sockets {
+		t.Skip("the implementation offers socket directories")
+	}
+	spec := e.spec()
+	spec.SocketDirs = []v1alpha1.SocketDir{{Host: t.TempDir(), Path: socketPath}}
+	_, _, err := e.Provider.Create(t.Context(), e.name(t), spec)
+	wantErr(t, "Create with a socket directory", err, v1alpha1.ErrUnsupported)
+	e.running(t, e.spec()) // control: the spec without it is taken
 }
 
 func egressRefused(t *testing.T, e *env) {

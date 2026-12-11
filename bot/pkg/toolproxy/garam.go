@@ -109,6 +109,31 @@ func (g *Garam) Issue(ctx context.Context, bot Bot, tool string) (string, time.D
 
 // Surface serves the tool surface at interface 8's tool paths.
 func (g *Garam) Surface() http.Handler {
+	return g.recovering(func(w http.ResponseWriter, r *http.Request) {
+		name, below := strings.CutPrefix(r.URL.EscapedPath(), toolproxy.ToolsPath)
+		if !below || !toolproxy.IsToolName(name) {
+			writeError(w, http.StatusNotFound, toolproxy.CodeNotFound, "the tool surface serves no such call")
+			return
+		}
+		g.serve(w, r, name)
+	})
+}
+
+// Socket serves the tool surface of the garam-mode entry tool alone, at the root of a socket of its
+// own, which a workspace reaches with no network (interface 8's GARAM-2): its MCP endpoint is "/",
+// and any other path is answered 404.
+func (g *Garam) Socket(tool string) http.Handler {
+	return g.recovering(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.EscapedPath() != "/" || !toolproxy.IsToolName(tool) {
+			writeError(w, http.StatusNotFound, toolproxy.CodeNotFound, "the tool's socket serves its root alone")
+			return
+		}
+		g.serve(w, r, tool)
+	})
+}
+
+// recovering answers a panic of serve as a failure of the surface's own.
+func (g *Garam) recovering(serve http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if v := recover(); v != nil {
@@ -119,16 +144,12 @@ func (g *Garam) Surface() http.Handler {
 				writeError(w, http.StatusInternalServerError, toolproxy.CodeTemporarilyUnavailable, "the surface failed")
 			}
 		}()
-		g.serve(w, r)
+		serve(w, r)
 	})
 }
 
-func (g *Garam) serve(w http.ResponseWriter, r *http.Request) {
-	name, below := strings.CutPrefix(r.URL.EscapedPath(), toolproxy.ToolsPath)
-	if !below || !toolproxy.IsToolName(name) {
-		writeError(w, http.StatusNotFound, toolproxy.CodeNotFound, "the tool surface serves no such call")
-		return
-	}
+// serve answers one MCP request of the tool name, as the bot its token names (CALL-2).
+func (g *Garam) serve(w http.ResponseWriter, r *http.Request, name string) {
 	now := g.cfg.Now()
 	bot, named, err := g.tokens.verify(toolproxy.BearerToken(r.Header.Get(toolproxy.HeaderAuthorization)), now)
 	if err != nil {

@@ -38,6 +38,8 @@ func TestWorkspacesOf_TakesALoginFolderAtAPCWithAClaudeCodeImageAlone(t *testing
 		containerHost: "unix:///engine.sock", helperImage: fixtureImage,
 		workspaceImages: map[string]string{"claude-code": fixtureImage}, userLoginDir: "/var/lib/login",
 	}
+	// Without the host sandbox the login is the container provider's.
+	cfg.sandbox.off = true
 	cfg.options.Logger = slog.New(slog.DiscardHandler)
 	cfg.options.Kind = "naruHost"
 	_, _, _, err := workspacesOf(t.Context(), cfg, "place")
@@ -48,8 +50,10 @@ func TestWorkspacesOf_TakesALoginFolderAtAPCWithAClaudeCodeImageAlone(t *testing
 	other.workspaceImages = map[string]string{"codex": fixtureImage}
 	_, _, _, err = workspacesOf(t.Context(), other, "place")
 	assert.ErrorContains(t, err, "needs --workspace-image claude-code=IMAGE")
-	_, _, _, err = workspacesOf(t.Context(), daemonConfig{userLoginDir: "/var/lib/login", options: cfg.options}, "place")
-	assert.ErrorContains(t, err, "--user-login-dir needs", "a login with no workspaces")
+	// Without the host sandbox, a login needs the container provider.
+	off := daemonConfig{userLoginDir: "/var/lib/login", options: cfg.options, sandbox: cfg.sandbox}
+	_, _, _, err = workspacesOf(t.Context(), off, "place")
+	assert.ErrorContains(t, err, "--user-login-dir with --no-host-sandbox needs", "a login with no workspaces")
 
 	// The control: at a PC with the image, the provider is linked.
 	provider, closeProvider, _, err := workspacesOf(t.Context(), cfg, "place")

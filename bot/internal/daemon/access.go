@@ -112,6 +112,10 @@ type AccessOptions struct {
 	// Workspaces are the providers the daemon links, each named apart. A Bot's workspace is from the
 	// one its attachment's WorkspaceClass names.
 	Workspaces []WorkspaceProvider
+	// ToolSockets is the host directory the daemon makes each workspace's tool sockets under, one
+	// directory per workspace that its provider binds into it (ADR 0063). Empty, or with a provider
+	// that binds none (interface 3's SOCK-1), a Bot's garam-mode tools are unavailable to it.
+	ToolSockets string
 	// Origin is the URL the server is reached at, which a proof's htu names (PROOF-1).
 	Origin string
 	// MaxDials answers the most dials held open at once; DefaultMaxDials where nil.
@@ -126,8 +130,9 @@ type AccessOptions struct {
 type AccessServer interface {
 	http.Handler
 	// Run closes each dial whose authority ended or that passed no byte (DIAL-3, DIAL-4), and tells
-	// each place whether the provider answers, until ctx ends, when it closes every dial. It also drops
-	// the pins and limits of instances and Bots that are gone (PIN-1).
+	// each place whether the provider answers, until ctx ends, when it closes every dial and tool
+	// socket. It also drops the pins and limits of instances and Bots that are gone (PIN-1), and the
+	// tool sockets of Bots gone or of entries no longer declared.
 	Run(ctx context.Context)
 }
 
@@ -143,6 +148,8 @@ type accessServer struct {
 	// place is the daemon's own, where Run reports the provider.
 	place           func(v1alpha1.Provider)
 	providerTimeout time.Duration
+	// tools serves the Bots' garam-mode tools at sockets, and is nil where the daemon serves none.
+	tools *toolSockets
 
 	mu        sync.Mutex
 	botLimits map[string]*rate.Limiter
@@ -230,6 +237,9 @@ func NewAccessServer(opts AccessOptions) (AccessServer, error) {
 			p.Provider = routed{public: p.Provider, isolated: p.Isolated}
 		}
 		s.providers[p.Name] = &p
+	}
+	if opts.ToolSockets != "" {
+		s.tools = newToolSockets(opts.ToolSockets, s.log)
 	}
 	mux := http.NewServeMux()
 	ws := access.WorkspacesPath + "{attachment}"

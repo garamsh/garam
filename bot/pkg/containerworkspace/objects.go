@@ -113,6 +113,11 @@ func (p *Provider) containerFor(name v1alpha1.Name, spec v1alpha1.Spec, mode con
 	if p.mountsLogin(spec.Image) {
 		host.Mounts = append(host.Mounts, p.loginMount())
 	}
+	// A bind of each socket directory, read-only and as it stands, so a socket its caller makes again
+	// is reached (SOCK-1).
+	for _, d := range spec.SocketDirs {
+		host.Mounts = append(host.Mounts, mount.Mount{Type: mount.TypeBind, Source: d.Host, Target: d.Path, ReadOnly: true})
+	}
 	host.Memory = int64(spec.Resources.MemoryBytes)
 	host.MemorySwap = host.Memory
 	host.NanoCPUs = int64(spec.Resources.CPU) * 1_000_000_000

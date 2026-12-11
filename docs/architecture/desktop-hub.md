@@ -189,10 +189,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   while the app runs: it puts their list on each bot's `hub` entry,
   keeps a poll of calls waiting and answers each by its deadline. A
   daemon older than 0.6.0 or unreachable is waited for, and the bots
-  chat as before. No bot declares the `hub` entry yet: the daemon holds
-  a Bot that declares tools until its harness can reach them, which
-  [#2408](https://github.com/garamsh/garam/issues/2408) brings with the
-  declaration (decision 8).
+  chat as before. Every Bot the app writes declares the `hub` entry,
+  and the server declares it on a Bot written before, by an update
+  after the Bot's task in hand; it puts the list again every minute, so
+  a bot made while the app runs lists the tools. The bot's harness
+  reaches them at a socket the daemon binds into its workspace, with no
+  network (decision 8, bot ADR 0063).
 - `internal/boundary/` holds the import rules of decision 2.
 
 ## Participants

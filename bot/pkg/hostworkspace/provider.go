@@ -161,8 +161,9 @@ func (p *Provider) Close() error {
 	return nil
 }
 
-// Capabilities reports the host tools (HOST-1), stdin and labels. Egress rules are enforced by the
-// proxy; in developer mode nothing is enforced, so none is taken. No snapshot is taken (SNAP-3).
+// Capabilities reports the host tools (HOST-1), stdin, labels and socket directories, each bound
+// read-only (SOCK-1). Egress rules are enforced by the proxy; in developer mode nothing is enforced,
+// so none is taken. No snapshot is taken (SNAP-3).
 func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) {
 	sandboxed := !p.cfg.Unsandboxed
 
@@ -170,6 +171,7 @@ func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) 
 		HostTools:     true,
 		Stdin:         true,
 		Labels:        true,
+		Sockets:       true,
 		Egress:        sandboxed,
 		PublicNetwork: sandboxed && p.cfg.PublicNetwork,
 	}, nil

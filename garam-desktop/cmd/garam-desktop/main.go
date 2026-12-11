@@ -59,6 +59,8 @@ func main() {
 	}
 	automations := automation.NewService(automationsqlite.New(hub), participants, messages, time.Now)
 	documents := document.NewService(documentsqlite.New(hub), participants, time.Now)
+	connected := connectors.NewService(connectorsqlite.New(hub), keyring.Keyring{}, permissions, messages,
+		connectormcp.New(), oauth.New(), connectors.GitHub)
 	var window *application.WebviewWindow
 	var wails *application.App
 	botNotes := &botNotifications{list: local.Bots, messages: messages, open: func(bot string) {
@@ -80,11 +82,10 @@ func main() {
 			application.NewService(app.NewParticipantService(participants)),
 			application.NewService(app.NewMessageService(messages)),
 			application.NewService(app.NewSettingsService(permissions)),
-			application.NewService(app.NewConnectorService(
-				connectors.NewService(connectorsqlite.New(hub), keyring.Keyring{}, permissions, messages,
-					connectormcp.New(), oauth.New(), connectors.GitHub))),
+			application.NewService(app.NewConnectorService(connected)),
 			application.NewService(&delivery{messages: messages, tools: bottooldaemon.New(
-				bottool.NewService(messages, participants, documents), participants, local, place.ClockSleep)}),
+				bottool.NewService(messages, participants, documents, connected), participants, local,
+				place.ClockSleep)}),
 			application.NewService(&repair{participants: participants}),
 			application.NewService(app.NewAutomationService(automations)),
 			application.NewService(app.NewDocumentService(documents)),

@@ -40,7 +40,7 @@ Every claim about another repository below holds at the revision it names:
   | Place | Connector | Installed by | A bot's process runs in | Workspace providers (interface 3) |
   |---|---|---|---|---|
   | Kubernetes cluster | garam's `connector/cmd/cluster`, beside garam-bot's manager and place server (ADR 0051); today the connector in `operator/` (garam-bot-operator ADR 0090) | garam's `garam-connector` chart on garam-bot's `garam-bot` chart; today the `garam-connector` chart in `operator/` | one StatefulSet of one, the runtime image (ADR 0033); a BotPool's Pods, each a host of several Shared Bots, decided in ADR 0047 (garam-bot#1357) | Pod; naru Machine where the cluster reaches a naru fleet |
-  | Linux PC | garam's `connector/cmd/host`, beside `garam-bot daemon` (garam#2134) | a system package, a systemd service, with the PC app | one host child `garam-bot run` for all its Bots (ADR 0047) | container, and mvmd with KVM |
+  | Linux PC | garam's `connector/cmd/host`, beside `garam-bot daemon` (garam#2134) | a system package, a systemd service, with the PC app | one host child `garam-bot run` for all its Bots (ADR 0047) | container, and mvmd with KVM; a host sandbox, the default, decided and not built (garam ADR-0220) |
   | Mac, later (garam-bot#1263) | garam's `connector/cmd/host`, beside `garam-bot daemon` | a package, a launchd service, with the PC app | one host child `garam-bot run` for all its Bots (ADR 0047) | container |
   | naru-host place | garam's `connector/cmd/host`, beside `garam-bot daemon` on a machine beside the fleet | its own package | one host child `garam-bot run` for all its Bots (ADR 0047) | naru Machine |
 
@@ -176,9 +176,11 @@ The standards are ADR 0037's.
   | Place | Implementations |
   |---|---|
   | cluster | naru Machine, Pod, agent-sandbox (to build, ADR 0050) |
-  | Linux PC | container, mvmd |
+  | Linux PC | container, mvmd; a host sandbox, decided and not built (garam ADR-0220) |
   | Mac, later (garam-bot#1263) | container |
   | naru-host place | naru Machine |
+
+  At a Linux PC, [garam ADR-0220](../../../docs/architecture/adr/0220-a-bots-work-runs-on-the-host-in-an-os-sandbox-by-default-and-a-container-or-a-microvm-is-a-choice.md) decides that a Bot's work runs on the host inside an OS sandbox by default, which is decided and not built: on Linux bubblewrap with Landlock, the Bot writing only in its own work folder, every other host path hidden or read-only, and its network only through a proxy with an allow-list. The host sandbox is one more provider of interface 3; a container, and mvmd where the PC has KVM, are the choices, and the microVM choice can be switched on and off. The daemon holds the default and each Bot can override it, and running on the host without a sandbox is allowed only in an explicit developer mode.
 
   Any place also serves a provider outside this repository at an endpoint it is configured with, over interface 3's gRPC wire on a Unix socket, so a third party adds one with no fork (ADR 0052).
 
@@ -278,7 +280,7 @@ These are designed in goal ④ and built in goal ⑤ (sauce, comment 19857097; A
 
   The connector rotates its key itself, and the person never sees it.
 - **Running several bots.** The daemon takes declarations through its local API, where garam's connector applies those garam placed, and reads the place's own from a directory of files. It runs all of them in one host child `garam-bot run`, which it serves interfaces 7 and 9, each Bot in a part with its own key, token and workspace from its providers (ADR 0047 decision 8):
-  - container (Docker or Podman), or mvmd where the PC has KVM, on Linux;
+  - container (Docker or Podman), or mvmd where the PC has KVM, on Linux, and a host sandbox as the default, decided and not built (garam ADR-0220);
   - container on a Mac.
 
   A Bot garam declared and placed runs with the token garam's connector exchanges (RFC 8693) and serves it by interface 6, and takes its messages by interface 11. A Bot declared in a file runs with no controller token. garam's connector reads the place's objects through the local API and reports them to garam as a cluster connector does.
@@ -414,6 +416,7 @@ A key made in code from a template that names it in no document or script is out
 
 ## Open questions
 
+- **The host sandbox off Linux and its allow-list.** The sandbox mechanism on macOS and on Windows, and where the host sandbox's proxy takes its allow-list from, are open (garam ADR-0220).
 - **A place-declared bot's identity.** Whether a bot declared at its place gets a garam identity is open with garam: garam#2049 leaves it out of scope, and garam-bot-operator `connector.md` keeps it open. Until garam decides, such a bot has no garam token, no messages from garam and no `garam` tool mode.
 - **Who presents garam's bound tool tokens.** The bot's process itself, or the place's tool proxy asking it to sign each proof, is settled with B6. G6's proxy answers the `garam` mode `unsupported` and holds no garam key (ADR 0045). The key does not leave the bot's process either way. A place's model gateway presents none: it issues its own token (ADR 0044).
 - **The bot's memory.** Whether the memory store ADR 0040 keeps becomes the bot-memory interface, and where it lives at each place, is not decided.

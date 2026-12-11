@@ -1,6 +1,6 @@
 # ADR 0039: `garam-bot daemon` is the connector of a PC and of a naru host, running several bots, and the PC app shows it
 
-> Status: accepted
+> Status: accepted; the PC's default workspace changed to a host sandbox by [garam ADR-0220](../../../../docs/architecture/adr/0220-a-bots-work-runs-on-the-host-in-an-os-sandbox-by-default-and-a-container-or-a-microvm-is-a-choice.md)
 > Date: 2026-11-24
 
 ## Context

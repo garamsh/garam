@@ -8,22 +8,22 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// Unnotified implements message.Repository. A result of kind chat is a
-// reply to a person; a hand-off is told of once it is sent, to a person
-// only, since a bot's is its task.
+// Unnotified implements message.Repository. A chat is told of once it
+// is sent, to a person only, since a bot's is its task: a result to a
+// person is chat, and so is a hand-off.
 func (r *Repository) Unnotified(ctx context.Context) (all []message.Message, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+columns+" FROM messages m WHERE m.notified = 0 AND ("+
-			"(m.result = 1 AND m.kind = 'chat') OR (m.item != '' AND m.state = 'sent' AND "+
-			"m.recipient IN (SELECT id FROM participants WHERE kind = 'person'))) ORDER BY m.seq")
+		"SELECT "+columns+" FROM messages m WHERE m.notified = 0 AND m.kind = 'chat' AND "+
+			"m.state = 'sent' AND m.sender != m.recipient AND "+
+			"m.recipient IN (SELECT id FROM participants WHERE kind = 'person') ORDER BY m.seq")
 	if err != nil {
-		return nil, errorx.Wrap(err, "list the replies and hand-offs to tell of")
+		return nil, errorx.Wrap(err, "list the chats to tell of")
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var m message.Message
 		if err := scan(rows, &m); err != nil {
-			return nil, errorx.Wrap(err, "list the replies and hand-offs to tell of")
+			return nil, errorx.Wrap(err, "list the chats to tell of")
 		}
 		all = append(all, m)
 	}

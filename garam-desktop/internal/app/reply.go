@@ -12,8 +12,8 @@ import (
 // Titles answers the title of the item id.
 type Titles func(ctx context.Context, id string) (string, error)
 
-// ReplyNotifier tells the person of each reply a Bot makes to them, and
-// of each item handed to them, once.
+// ReplyNotifier tells the person of each chat a Bot sends them, a reply
+// among them, and of each item handed to them, once.
 type ReplyNotifier struct {
 	messages message.Service
 	titles   Titles
@@ -37,9 +37,12 @@ func (n *ReplyNotifier) Run(ctx context.Context, failed func(error)) {
 		if reply.Item != "" {
 			return n.send(n.handOff(ctx, reply, failed))
 		}
+		title := reply.Sender + " wrote to you"
+		if reply.RepliedTo != "" {
+			title = reply.Sender + " replied"
+		}
 		return n.send(Notification{
-			ID: reply.ID, Bot: reply.Sender,
-			Title: reply.Sender + " replied", Body: "Open garam to read it.",
+			ID: reply.ID, Bot: reply.Sender, Title: title, Body: "Open garam to read it.",
 		})
 	}
 	for ctx.Err() == nil {

@@ -17,7 +17,14 @@ import (
 type replied struct{ message.Service }
 
 func (replied) Notify(_ context.Context, tell func(message.Message) error) error {
-	return tell(message.Message{ID: "m1", Sender: "mira", Body: "done"})
+	return tell(message.Message{ID: "m1", Sender: "mira", Body: "done", RepliedTo: "m0"})
+}
+
+// wrote holds one chat nobody was told of, which answers nothing.
+type wrote struct{ message.Service }
+
+func (wrote) Notify(_ context.Context, tell func(message.Message) error) error {
+	return tell(message.Message{ID: "c1", Sender: "mira", Body: "halfway there"})
 }
 
 // handed holds one hand-off nobody was told of.
@@ -53,6 +60,20 @@ func TestReplyNotifierRun_NamesTheBotThatReplied(t *testing.T) {
 	assert.Empty(t, failed)
 	assert.Equal(t, []app.Notification{
 		{ID: "m1", Bot: "mira", Title: "mira replied", Body: "Open garam to read it."},
+	}, sent)
+}
+
+func TestReplyNotifierRun_NamesTheBotThatWroteAChatAnsweringNothing(t *testing.T) {
+	titles := func(context.Context, string) (string, error) {
+		t.Error("a chat names no item")
+		return "", nil
+	}
+
+	sent, failed := told(t, wrote{}, titles)
+
+	assert.Empty(t, failed)
+	assert.Equal(t, []app.Notification{
+		{ID: "c1", Bot: "mira", Title: "mira wrote to you", Body: "Open garam to read it."},
 	}, sent)
 }
 

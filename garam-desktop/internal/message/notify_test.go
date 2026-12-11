@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
 
 // notified is the texts one Notify tells of.
@@ -82,5 +83,24 @@ func TestNotify_DoesNotTellAgainOfAReplyWhoseSendFailed(t *testing.T) {
 	err := h.Notify(t.Context(), func(message.Message) error { return failed })
 
 	assert.ErrorIs(t, err, failed)
+	assert.Empty(t, h.notified(t))
+}
+
+func TestNotify_TellsOfABotsChatToThePersonOnceAndOfItsMailNever(t *testing.T) {
+	h := newHub(t)
+	task, err := h.ask(t, "mira", "keep me posted")
+	require.NoError(t, err)
+	chat, err := h.act(t, task, message.KindChat, participant.OwnerID, "halfway there", "")
+	require.NoError(t, err)
+	require.Equal(t, message.StateSent, chat.State)
+	mail, err := h.act(t, task, message.KindMail, participant.OwnerID, "the notes", "")
+	require.NoError(t, err)
+	require.Equal(t, message.StateSent, mail.State)
+
+	first := h.notified(t)
+	h.close()
+	h.start(t)
+
+	assert.Equal(t, []string{"halfway there"}, first, "the chat is told of, the mail is not")
 	assert.Empty(t, h.notified(t))
 }

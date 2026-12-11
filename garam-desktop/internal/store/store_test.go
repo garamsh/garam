@@ -89,3 +89,46 @@ func TestOpen_BringsADatabaseAtVersion10UpToProducts(t *testing.T) {
 		assert.Zero(t, rows, table)
 	}
 }
+
+func TestOpen_RecordsAsToldTheChatsKeptBeforeVersion13(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	for _, file := range files[:12] {
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		_, err = db.Exec(string(statements))
+		require.NoError(t, err, file)
+	}
+	_, err = db.Exec("PRAGMA user_version = 12")
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO participants VALUES
+		('owner', 'person', 'Ada', '', ''), ('mira', 'bot', 'mira', 'Writer', '')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO messages (id, sender, recipient, body, sent_at, result, item) VALUES
+		('chat', 'mira', 'owner', 'a word', 1, 0, ''),
+		('reply', 'mira', 'owner', 'done', 2, 1, ''),
+		('handoff', 'mira', 'owner', 'yours now', 3, 0, 'draft')`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	db, err = store.Open(t.Context(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	told := map[string]bool{}
+	rows, err := db.Query("SELECT id, notified FROM messages")
+	require.NoError(t, err)
+	defer func() { require.NoError(t, rows.Close()) }()
+	for rows.Next() {
+		var id string
+		var notified bool
+		require.NoError(t, rows.Scan(&id, &notified))
+		told[id] = notified
+	}
+	require.NoError(t, rows.Err())
+	assert.Equal(t, map[string]bool{"chat": true, "reply": false, "handoff": false}, told,
+		"a chat kept before is in the conversation already; a reply or a hand-off still waits to be told")
+}

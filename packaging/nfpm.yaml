@@ -1,7 +1,7 @@
 # The .deb, the .rpm and the Arch package of `garam`, built by
 # `make package` at the repository root (ADR-0217), which stages the
 # files the three parts install under packaging/out/ and builds
-# garam-bot's daemon from the module `GARAM_BOT_VERSION` pins. It
+# garam-bot's daemon from the in-tree module under bot/. It
 # carries the desktop app, garam's host connector and garam-bot's
 # daemon together; the three separate packages stay for headless
 # installs, and the bundle replaces them. Nothing uploads what it

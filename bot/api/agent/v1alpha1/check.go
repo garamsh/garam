@@ -32,7 +32,7 @@ func CheckSession(id string, spec SessionSpec) error {
 			return fmt.Errorf("tool name %q is empty or repeated", t.Name)
 		}
 		names[t.Name] = true
-		if err := checkEndpoint("tool "+t.Name, t.URL, t.TokenFile); err != nil {
+		if err := checkTool(t); err != nil {
 			return err
 		}
 		if err := checkTrust("tool "+t.Name, t.URL, t.TrustFile); err != nil {
@@ -108,6 +108,23 @@ func checkModel(m Model) error {
 	}
 
 	return checkTrust("model", m.BaseURL, m.TrustFile)
+}
+
+// checkTool holds a tool to one endpoint, its url or its socket, and its token file (TOOL-1, TOOL-3).
+func checkTool(t Tool) error {
+	if t.Socket == "" {
+		return checkEndpoint("tool "+t.Name, t.URL, t.TokenFile)
+	}
+	switch {
+	case t.URL != "":
+		return fmt.Errorf("tool %s names both a url and a socket", t.Name)
+	case !absolute(t.Socket):
+		return fmt.Errorf("tool %s socket %q is not an absolute, clean path", t.Name, t.Socket)
+	case !absolute(t.TokenFile):
+		return fmt.Errorf("tool %s tokenFile %q is not an absolute, clean path", t.Name, t.TokenFile)
+	}
+
+	return nil
 }
 
 func checkEndpoint(what, rawURL, tokenFile string) error {

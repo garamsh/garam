@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -16,6 +18,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
@@ -48,6 +51,14 @@ func (k *keyring) Available(context.Context) error {
 	return nil
 }
 
+func (k *keyring) Get(_ context.Context, ref string) (connectors.Token, error) {
+	token, ok := k.tokens[ref]
+	if !ok {
+		return "", connectors.ErrSignInAgain
+	}
+	return connectors.Token(token), nil
+}
+
 func (k *keyring) Set(_ context.Context, ref, token string) error {
 	if k.refuse {
 		return errors.New("the keyring would not keep " + token + " under " + ref)
@@ -62,10 +73,48 @@ func (k *keyring) Delete(_ context.Context, ref string) error {
 	return nil
 }
 
+// daemon is a daemon holding no bot; a tool call's grant never reaches
+// it.
+type daemon struct{}
+
+func (daemon) Fits(string) bool { return true }
+
+func (daemon) Give(context.Context, string, string, string) error { return message.ErrGone }
+
+func (daemon) Read(context.Context, string, string) (message.Result, error) {
+	return message.Result{}, message.ErrGone
+}
+
+func (daemon) Take(context.Context, string, string) error { return nil }
+
+// client is a connector's server that notes what it is asked.
+type client struct {
+	servers []string
+	tokens  []connectors.Token
+	calls   []connectors.Call
+}
+
+func (c *client) Tools(_ context.Context, server string, token connectors.Token) ([]connectors.Tool, error) {
+	c.servers = append(c.servers, server)
+	c.tokens = append(c.tokens, token)
+	return []connectors.Tool{{Name: "search", Schema: json.RawMessage(`{"type":"object"}`)}}, nil
+}
+
+func (c *client) Call(
+	_ context.Context, server string, token connectors.Token, call connectors.Call,
+) (connectors.Answer, error) {
+	c.servers = append(c.servers, server)
+	c.tokens = append(c.tokens, token)
+	c.calls = append(c.calls, call)
+	return connectors.Answer{Text: "found"}, nil
+}
+
 type hub struct {
 	connectors  connectors.Service
 	permissions permission.Service
+	messages    message.Service
 	keyring     *keyring
+	client      *client
 }
 
 func open(t *testing.T, path string, k *keyring) hub {
@@ -77,10 +126,14 @@ func open(t *testing.T, path string, k *keyring) hub {
 	require.NoError(t, participants.EnsureOwner(t.Context(), "Ada"))
 	permissions := permission.NewService(
 		permissionsqlite.New(db), participants, messagesqlite.New(db), time.Now)
+	messages := message.NewService(messagesqlite.New(db), participants, permissions, daemon{}, time.Now)
+	c := &client{}
 	return hub{
-		connectors:  connectors.NewService(sqlite.New(db), k, permissions),
+		connectors:  connectors.NewService(sqlite.New(db), k, permissions, messages, c),
 		permissions: permissions,
+		messages:    messages,
 		keyring:     k,
+		client:      c,
 	}
 }
 
@@ -223,6 +276,8 @@ func TestAdd_RefusesAServerURLThatWouldLeakOrIsNoURL(t *testing.T) {
 	}{
 		{"http://example.com/mcp", token, connectors.ErrInsecure},
 		{"https://user:pass@example.com/mcp", "", connectors.ErrCredentialInURL},
+		{"https://example.com/mcp?api_key=s3cret", "", connectors.ErrCredentialInURL},
+		{"https://example.com/mcp#s3cret", "", connectors.ErrCredentialInURL},
 		{"ftp://example.com", "", connectors.ErrServerURL},
 		{"example.com/mcp", "", connectors.ErrServerURL},
 		{"https://", "", connectors.ErrServerURL},
@@ -232,6 +287,10 @@ func TestAdd_RefusesAServerURLThatWouldLeakOrIsNoURL(t *testing.T) {
 	}
 	_, err := h.connectors.Add(t.Context(), connectors.NewConnector{Name: " ", ServerURL: "https://example.com"})
 	require.ErrorIs(t, err, connectors.ErrNoName)
+	_, err = h.connectors.Add(t.Context(), connectors.NewConnector{
+		Name: "x", ServerURL: "https://example.com:8443/v1/mcp", Token: token,
+	})
+	require.NoError(t, err)
 }
 
 func TestGive_AllowsTheToolCallUntilTakenBack(t *testing.T) {
@@ -273,4 +332,121 @@ func TestRemove_DeletesTheKeyringEntryAndEveryGrant(t *testing.T) {
 	answer, err := h.permissions.Check(t.Context(), "ann", permission.ActionToolCall, added.ID, permission.About{})
 	require.NoError(t, err)
 	assert.Equal(t, permission.AnswerNeedsGrant, answer)
+}
+
+// A grant, or a grant request, left on an identifier by a connector
+// that is gone does not pass to the next connector given it.
+func TestAdd_GrantsNothingLeftByAnEarlierConnectorOfItsIdentifier(t *testing.T) {
+	h, _ := seeded(t)
+	first, err := h.connectors.Add(t.Context(), connectors.NewConnector{Name: "GitHub", ServerURL: "https://example.com"})
+	require.NoError(t, err)
+	require.ErrorIs(t, h.messages.UseTool(t.Context(), "ann", first.ID), message.ErrNeedsGrant)
+	asked, err := h.messages.Requests(t.Context())
+	require.NoError(t, err)
+	require.Len(t, asked, 1)
+
+	require.NoError(t, h.connectors.Remove(t.Context(), first.ID))
+	require.ErrorIs(t, h.messages.Grant(t.Context(), asked[0].ID), message.ErrUnknown,
+		"a request for a removed connector stayed open")
+
+	// What a bot asking after the removal, and a Give racing it, leave.
+	require.ErrorIs(t, h.messages.UseTool(t.Context(), "ann", first.ID), message.ErrNeedsGrant)
+	late, err := h.messages.Requests(t.Context())
+	require.NoError(t, err)
+	require.Len(t, late, 1)
+	require.NoError(t, h.permissions.Grant(t.Context(),
+		permission.Grant{Principal: "ann", Action: permission.ActionToolCall, Resource: first.ID}))
+
+	second, err := h.connectors.Add(t.Context(), connectors.NewConnector{Name: "GitHub", ServerURL: "https://elsewhere.example"})
+	require.NoError(t, err)
+	require.Equal(t, first.ID, second.ID)
+	answer, err := h.permissions.Check(t.Context(), "ann", permission.ActionToolCall, second.ID, permission.About{})
+	require.NoError(t, err)
+	assert.Equal(t, permission.AnswerNeedsGrant, answer)
+	require.ErrorIs(t, h.messages.Grant(t.Context(), late[0].ID), message.ErrUnknown)
+
+	// A request asked of the new connector is granted as ever.
+	require.ErrorIs(t, h.messages.UseTool(t.Context(), "ann", second.ID), message.ErrNeedsGrant)
+	fresh, err := h.messages.Requests(t.Context())
+	require.NoError(t, err)
+	require.Len(t, fresh, 1)
+	require.NoError(t, h.messages.Grant(t.Context(), fresh[0].ID))
+	require.NoError(t, h.messages.UseTool(t.Context(), "ann", second.ID))
+}
+
+// The token is read from the keyring for each listing and call, so a
+// token kept anew is the one sent next.
+func TestTools_ReadsTheTokenFromTheKeyringForEachCall(t *testing.T) {
+	h, _ := seeded(t)
+	added, err := h.connectors.Add(t.Context(), connectors.NewConnector{
+		Name: "GitHub", ServerURL: "https://example.com/mcp", Token: token,
+	})
+	require.NoError(t, err)
+	plain, err := h.connectors.Add(t.Context(), connectors.NewConnector{Name: "Local", ServerURL: "http://localhost:8080/mcp"})
+	require.NoError(t, err)
+
+	tools, err := h.connectors.Tools(t.Context(), added.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "search", tools[0].Name)
+	h.keyring.tokens[added.KeyringRef] = "ghp_kept-anew"
+	answer, err := h.connectors.Call(t.Context(), added.ID, connectors.Call{
+		Tool: "search", Arguments: json.RawMessage(`{"q":"garam"}`),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "found", answer.Text)
+	_, err = h.connectors.Tools(t.Context(), plain.ID)
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"https://example.com/mcp", "https://example.com/mcp", "http://localhost:8080/mcp"},
+		h.client.servers)
+	assert.Equal(t, []connectors.Token{token, "ghp_kept-anew", ""}, h.client.tokens)
+	assert.Equal(t, []connectors.Call{{Tool: "search", Arguments: json.RawMessage(`{"q":"garam"}`)}}, h.client.calls)
+	_, err = h.connectors.Tools(t.Context(), "nothing")
+	require.ErrorIs(t, err, connectors.ErrNotFound)
+}
+
+func TestTools_ATokenGoneFromTheKeyringSaysToSignInAgain(t *testing.T) {
+	h, _ := seeded(t)
+	added, err := h.connectors.Add(t.Context(), connectors.NewConnector{
+		Name: "GitHub", ServerURL: "https://example.com/mcp", Token: token,
+	})
+	require.NoError(t, err)
+	delete(h.keyring.tokens, added.KeyringRef)
+
+	_, err = h.connectors.Tools(t.Context(), added.ID)
+
+	require.ErrorIs(t, err, connectors.ErrSignInAgain)
+	assert.Empty(t, h.client.servers, "the server was asked without the token")
+}
+
+func TestCall_RefusesArgumentsThatAreNoObject(t *testing.T) {
+	h, _ := seeded(t)
+	added, err := h.connectors.Add(t.Context(), connectors.NewConnector{Name: "GitHub", ServerURL: "https://example.com"})
+	require.NoError(t, err)
+
+	for _, arguments := range []string{`[1]`, `"x"`, `null`, `{`} {
+		_, err := h.connectors.Call(t.Context(), added.ID, connectors.Call{Tool: "search", Arguments: json.RawMessage(arguments)})
+		require.ErrorIs(t, err, connectors.ErrArguments, arguments)
+	}
+	assert.Empty(t, h.client.calls)
+	for _, arguments := range []string{`{}`, ``} {
+		_, err := h.connectors.Call(t.Context(), added.ID, connectors.Call{Tool: "search", Arguments: json.RawMessage(arguments)})
+		require.NoError(t, err, arguments)
+	}
+	assert.Len(t, h.client.calls, 2)
+}
+
+// A token prints as [token] in an error or a log line.
+func TestToken_PrintsAsNoValue(t *testing.T) {
+	var logged bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logged, nil))
+	value := connectors.Token(token)
+
+	logger.Info("listing", "token", value)
+	printed := fmt.Sprintf("%v %s %+v %#v %q", value, value, value, value, value)
+
+	assert.NotContains(t, logged.String(), token)
+	assert.Contains(t, logged.String(), "[token]")
+	assert.NotContains(t, printed, token)
+	assert.Equal(t, token, string(value))
 }

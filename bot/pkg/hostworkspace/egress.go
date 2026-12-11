@@ -11,6 +11,7 @@ import (
 	"net/http/httputil"
 	"net/netip"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,16 +22,44 @@ import (
 var errRefused = errors.New("the workspace's egress rules do not allow it")
 
 // egressRules is what a workspace may reach: its spec's rules, or with none, the public network
-// where the place turned it on (NET-1).
+// where the place turned it on (NET-1). A Command's rules are host names instead.
 type egressRules struct {
 	rules  []v1alpha1.EgressRule
 	public bool
 	// any lets every destination through: developer mode's.
 	any bool
+	// hosts, where set, are the names a Command may reach, on port 443 at a public address alone.
+	hosts []string
 }
 
 func newEgressRules(rules []v1alpha1.EgressRule, public bool) egressRules {
 	return egressRules{rules: rules, public: public && len(rules) == 0}
+}
+
+// hostRules lets a Command reach port 443 of the names hosts allows, at a public address that is not
+// the host's own: each is a name, or "*." and a domain, which allows the domain's subdomains alone.
+func hostRules(hosts []string) egressRules {
+	return egressRules{hosts: hosts, public: true}
+}
+
+// allowsHost reports whether a destination named host may be reached: with no host names, any may
+// be, and the addresses decide.
+func (r egressRules) allowsHost(host string) bool {
+	if len(r.hosts) == 0 {
+		return true
+	}
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	for _, allowed := range r.hosts {
+		if domain, ok := strings.CutPrefix(allowed, "*."); ok {
+			if strings.HasSuffix(host, "."+domain) {
+				return true
+			}
+		} else if host == allowed {
+			return true
+		}
+	}
+
+	return false
 }
 
 // cgnat is the shared address space of RFC 6598, which NET-1 counts as private.
@@ -43,6 +72,9 @@ func (r egressRules) allows(addr netip.Addr, port uint16) bool {
 	addr = addr.Unmap()
 	if r.any {
 		return true
+	}
+	if len(r.hosts) > 0 && port != 443 {
+		return false
 	}
 	if len(r.rules) > 0 {
 		for _, rule := range r.rules {
@@ -193,11 +225,15 @@ func (e *egressProxy) refuse(w http.ResponseWriter, r *http.Request, err error) 
 	http.Error(w, err.Error(), http.StatusBadGateway)
 }
 
-// dial resolves address's host and connects to the first of its addresses the rules allow.
+// dial resolves address's host and connects to the first of its addresses the rules allow. Where
+// the rules name hosts, a destination that is no name they allow is refused before it is resolved.
 func (e *egressProxy) dial(ctx context.Context, _, address string) (net.Conn, error) {
 	host, portText, err := net.SplitHostPort(address)
 	if err != nil {
 		return nil, err
+	}
+	if !e.rules.allowsHost(host) {
+		return nil, fmt.Errorf("%w: %s", errRefused, address)
 	}
 	port, err := strconv.ParseUint(portText, 10, 16)
 	if err != nil || port == 0 {

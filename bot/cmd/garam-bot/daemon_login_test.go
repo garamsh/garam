@@ -38,6 +38,7 @@ func TestDaemonOptions_ChecksALoginThePlaceKeeps(t *testing.T) {
 		workspaceImages: map[string]string{loginHarness: "claude-code@sha256:0"},
 		loginUIDs:       []int{1000},
 	}
+	cfg.sandbox.off = true
 	cfg.options.Kind = v1alpha1.PlacePC
 	cfg.options.StateDir = "/var/lib/garam-bot-daemon"
 	was := version
@@ -60,4 +61,38 @@ func TestDaemonOptions_KeepsNoLoginWithoutAFolder(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, opts.LoginHarnesses)
 	assert.False(t, opts.LoginChecks)
+}
+
+// TestDaemonOptions_SignsInOnTheHostWhereItRunsTheHostSandbox holds that a place with a login
+// folder signs it in on the host wherever it runs the host sandbox (ADR 0062), the container provider
+// beside it or not, and the host runner makes the store as the daemon's account; the control, with
+// the host sandbox off, leaves the store to the engine and makes nothing.
+func TestDaemonOptions_SignsInOnTheHostWhereItRunsTheHostSandbox(t *testing.T) {
+	container := func() daemonConfig {
+		cfg := daemonConfig{
+			userLoginDir:    filepath.Join(t.TempDir(), "login"),
+			containerHost:   "unix:///run/user/1000/podman/podman.sock",
+			helperImage:     "helper@sha256:0",
+			workspaceImages: map[string]string{loginHarness: "claude-code@sha256:0"},
+			loginUIDs:       []int{1000},
+		}
+		cfg.options.Kind = v1alpha1.PlacePC
+		return cfg
+	}
+	host := daemonConfig{userLoginDir: filepath.Join(t.TempDir(), "login"), loginUIDs: []int{1000}}
+	host.options.Kind = v1alpha1.PlacePC
+	both := container()
+	for name, cfg := range map[string]daemonConfig{"the host sandbox alone": host, "beside the container provider": both} {
+		// The host's sandbox may be refused here, as to root or without bubblewrap; the runner makes
+		// the store before it asks for the sandbox.
+		_, _ = daemonOptions(cfg)
+		assert.DirExists(t, cfg.userLoginDir, "the host runner made the store, %s", name)
+	}
+
+	off := container()
+	off.sandbox.off = true
+	opts, err := daemonOptions(off)
+	require.NoError(t, err)
+	require.Len(t, opts.LoginHarnesses, 1)
+	assert.NoDirExists(t, off.userLoginDir, "the container runner makes no store")
 }

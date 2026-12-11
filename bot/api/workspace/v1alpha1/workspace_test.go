@@ -15,11 +15,12 @@ const digest = "registry.example/w@sha256:0123456789abcdef0123456789abcdef012345
 
 func valid() v1alpha1.Spec {
 	return v1alpha1.Spec{
-		Image:     digest,
-		Resources: v1alpha1.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30},
-		Ports:     []uint16{7700},
-		Egress:    []v1alpha1.EgressRule{{Prefix: netip.MustParsePrefix("10.0.0.0/8"), Protocol: v1alpha1.ProtocolTCP, Ports: []v1alpha1.PortRange{{First: 443, Last: 443}}}},
-		Labels:    map[string]string{"bot.garam.sh/bot-uid": "6d3c0f1e-1b2a-4c5d-8e9f-0a1b2c3d4e5f", "attachment": "main", "empty": ""},
+		Image:      digest,
+		Resources:  v1alpha1.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30},
+		Ports:      []uint16{7700},
+		Egress:     []v1alpha1.EgressRule{{Prefix: netip.MustParsePrefix("10.0.0.0/8"), Protocol: v1alpha1.ProtocolTCP, Ports: []v1alpha1.PortRange{{First: 443, Last: 443}}}},
+		Labels:     map[string]string{"bot.garam.sh/bot-uid": "6d3c0f1e-1b2a-4c5d-8e9f-0a1b2c3d4e5f", "attachment": "main", "empty": ""},
+		SocketDirs: []v1alpha1.SocketDir{{Host: "/run/garam-bot-daemon/tools/w", Path: "/run/garam-tools"}},
 	}
 }
 
@@ -58,6 +59,19 @@ func TestSpecCheck_SPEC1(t *testing.T) {
 		"a label name of 64":         func(s *v1alpha1.Spec) { s.Labels = map[string]string{strings.Repeat("k", 64): "v"} },
 		"a label value with a slash": func(s *v1alpha1.Spec) { s.Labels = map[string]string{"k": "a/b"} },
 		"a label value of 64":        func(s *v1alpha1.Spec) { s.Labels = map[string]string{"k": strings.Repeat("v", 64)} },
+		"a socket host relative":     func(s *v1alpha1.Spec) { s.SocketDirs[0].Host = "run/tools" },
+		"a socket host not clean":    func(s *v1alpha1.Spec) { s.SocketDirs[0].Host = "/run/tools/" },
+		"a socket host of /":         func(s *v1alpha1.Spec) { s.SocketDirs[0].Host = "/" },
+		"a socket path relative":     func(s *v1alpha1.Spec) { s.SocketDirs[0].Path = "run/garam-tools" },
+		"a socket path under /proc":  func(s *v1alpha1.Spec) { s.SocketDirs[0].Path = "/proc/tools" },
+		"a socket path of the data":  func(s *v1alpha1.Spec) { s.SocketDirs[0].Path = v1alpha1.DataPath },
+		"a socket path in the data":  func(s *v1alpha1.Spec) { s.SocketDirs[0].Path = v1alpha1.DataPath + "/tools" },
+		"a socket path repeated": func(s *v1alpha1.Spec) {
+			s.SocketDirs = append(s.SocketDirs, v1alpha1.SocketDir{Host: "/run/other", Path: s.SocketDirs[0].Path})
+		},
+		"a socket path under another": func(s *v1alpha1.Spec) {
+			s.SocketDirs = append(s.SocketDirs, v1alpha1.SocketDir{Host: "/run/other", Path: s.SocketDirs[0].Path + "/inner"})
+		},
 	} {
 		spec := valid()
 		change(&spec)
@@ -81,13 +95,15 @@ func TestSpecCheck_AnImageIsRequiredUnlessTheHostsToolsRun_HOST1(t *testing.T) {
 func TestSameSpec_LIFE1(t *testing.T) {
 	assert.True(t, v1alpha1.SameSpec(valid(), valid()))
 	for name, change := range map[string]func(*v1alpha1.Spec){
-		"another image":     func(s *v1alpha1.Spec) { s.Image = digest[:len(digest)-1] + "0" },
-		"another env":       func(s *v1alpha1.Spec) { s.Env = map[string]string{"A": "b"} },
-		"another port":      func(s *v1alpha1.Spec) { s.Ports = []uint16{7701} },
-		"another rule port": func(s *v1alpha1.Spec) { s.Egress[0].Ports = nil },
-		"from a snapshot":   func(s *v1alpha1.Spec) { s.FromSnapshot = "s" },
-		"more memory":       func(s *v1alpha1.Spec) { s.Resources.MemoryBytes++ },
-		"another label":     func(s *v1alpha1.Spec) { s.Labels = map[string]string{"attachment": "other"} },
+		"another image":      func(s *v1alpha1.Spec) { s.Image = digest[:len(digest)-1] + "0" },
+		"another env":        func(s *v1alpha1.Spec) { s.Env = map[string]string{"A": "b"} },
+		"another port":       func(s *v1alpha1.Spec) { s.Ports = []uint16{7701} },
+		"another rule port":  func(s *v1alpha1.Spec) { s.Egress[0].Ports = nil },
+		"from a snapshot":    func(s *v1alpha1.Spec) { s.FromSnapshot = "s" },
+		"more memory":        func(s *v1alpha1.Spec) { s.Resources.MemoryBytes++ },
+		"another label":      func(s *v1alpha1.Spec) { s.Labels = map[string]string{"attachment": "other"} },
+		"another socket dir": func(s *v1alpha1.Spec) { s.SocketDirs[0].Host = "/run/other" },
+		"no socket dir":      func(s *v1alpha1.Spec) { s.SocketDirs = nil },
 	} {
 		spec := valid()
 		change(&spec)

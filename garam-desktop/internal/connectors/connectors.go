@@ -2,10 +2,16 @@
 // hand: remote MCP servers, each with an optional token that lives in
 // the Secret Service keyring and nowhere else (ADR-0219 decision 16).
 // The bots given a connector are the tool.call grants on its
-// identifier (decision 12).
+// identifier (decision 12). The hub lists and calls a connector's tools
+// itself, so no token reaches the daemon or a workspace.
 package connectors
 
-import "github.com/garamsh/garam/lib/errorx"
+import (
+	"encoding/json"
+	"log/slog"
+
+	"github.com/garamsh/garam/lib/errorx"
+)
 
 // Connector is a remote MCP server the owner added. It never holds a
 // token: KeyringRef names the keyring entry that does, and is empty
@@ -26,16 +32,54 @@ type NewConnector struct {
 	Token     string `json:"token"`
 }
 
+// Token is a connector's token as the keyring answers it. It prints as
+// [token], so an error or a log formatted from it holds none.
+type Token string
+
+// String implements fmt.Stringer.
+func (Token) String() string { return "[token]" }
+
+// GoString implements fmt.GoStringer.
+func (Token) GoString() string { return "[token]" }
+
+// LogValue implements slog.LogValuer.
+func (Token) LogValue() slog.Value { return slog.StringValue("[token]") }
+
+// Tool is one tool a connector's server offers.
+type Tool struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	// Schema is the JSON Schema of the call's arguments, an object.
+	Schema json.RawMessage `json:"schema"`
+}
+
+// Call is one call of a connector's tool.
+type Call struct {
+	Tool string `json:"tool"`
+	// Arguments is a JSON object, or empty for none.
+	Arguments json.RawMessage `json:"arguments"`
+}
+
+// Answer is what a connector's tool answered. Failed is a call the
+// tool reported failing, which Text says why.
+type Answer struct {
+	Text string `json:"text"`
+	// Structured is the answer as an object, where it is one.
+	Structured json.RawMessage `json:"structured,omitempty"`
+	Failed     bool            `json:"failed"`
+}
+
 var (
 	// ErrNoName is a connector added without a name.
 	ErrNoName = errorx.New(errorx.KindInvalidArgument, "a connector needs a name")
 	// ErrServerURL is a server URL that is not an absolute http or
 	// https URL with a host.
 	ErrServerURL = errorx.New(errorx.KindInvalidArgument, "the server URL is not an http or https URL with a host")
-	// ErrCredentialInURL is a server URL with a user or password in it,
-	// which the hub would keep in its database.
+	// ErrCredentialInURL is a server URL with a user, a password, a
+	// query or a fragment in it, any of which may be a secret the hub
+	// would keep in its database and show the page.
 	ErrCredentialInURL = errorx.New(errorx.KindInvalidArgument,
-		"the server URL holds a user or password; give it as the token instead")
+		"the server URL holds a user, a password, a query or a fragment; give a secret as the token instead")
 	// ErrInsecure is a token given for a server that is not https.
 	ErrInsecure = errorx.New(errorx.KindInvalidArgument, "a token is sent only to an https server")
 	// ErrNoKeyring is a computer where no Secret Service keyring
@@ -50,4 +94,25 @@ var (
 	ErrNotFound = errorx.New(errorx.KindNotFound, "no such connector")
 	// ErrTaken is an identifier another connector holds.
 	ErrTaken = errorx.New(errorx.KindAlreadyExists, "the identifier is taken")
+
+	// ErrSignInAgain is a connector whose server refused its token, or
+	// whose token the keyring no longer holds.
+	ErrSignInAgain = errorx.New(errorx.KindUnauthenticated,
+		"the connector needs signing in again: its server refused its token, or the keyring holds none")
+	// ErrArguments is a call whose arguments are not a JSON object.
+	ErrArguments = errorx.New(errorx.KindInvalidArgument, "a tool's arguments are a JSON object")
+	// ErrTimeout is a server that did not answer in time.
+	ErrTimeout = errorx.New(errorx.KindDeadlineExceeded, "the connector's server did not answer in time")
+	// ErrTooLarge is a server that answered more than the hub reads.
+	ErrTooLarge = errorx.New(errorx.KindResourceExhausted,
+		"the connector's server answered more than the hub reads")
+	// ErrRedirected is a server that sent the hub to another origin,
+	// where the hub sends nothing.
+	ErrRedirected = errorx.New(errorx.KindFailedPrecondition,
+		"the connector's server redirected to another origin, which the hub does not follow")
+	// ErrCallRefused is a server that answered a listing or a call with
+	// an error of MCP's own, such as a tool it does not have.
+	ErrCallRefused = errorx.New(errorx.KindFailedPrecondition, "the connector's server refused the request")
+	// ErrUnreachable is a server that did not answer as an MCP server.
+	ErrUnreachable = errorx.New(errorx.KindUnavailable, "the connector's server did not answer as an MCP server")
 )

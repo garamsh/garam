@@ -3,7 +3,8 @@
 // below v1. It runs no image, and with Capabilities.HostTools it takes a spec that names none. Its workspaces behave as the conformance image that
 // ../conformance.md describes: Exec runs `true`, `false`, `cat` and `connect`, and every port of a
 // spec echoes what it is sent. It has no network, so `connect` opens to a spec port on the loopback
-// alone, whatever its capabilities.
+// alone, whatever its capabilities, or, given a path, to the Unix socket the caller listens on at the
+// host path one of the spec's SocketDirs shows there.
 package workspacefake
 
 import (
@@ -75,6 +76,9 @@ func (p *Provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.S
 	}
 	if len(spec.Labels) > 0 && !p.caps.Labels {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: labels", v1alpha1.ErrUnsupported)
+	}
+	if len(spec.SocketDirs) > 0 && !p.caps.Sockets {
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: socket directories", v1alpha1.ErrUnsupported)
 	}
 	if spec.FromSnapshot != "" && !p.caps.Snapshot {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: restore", v1alpha1.ErrUnsupported)
@@ -187,21 +191,43 @@ func (p *Provider) Exec(_ context.Context, name v1alpha1.Name, req v1alpha1.Exec
 	case "cat":
 		return cat(req, w.files), nil
 	case "connect":
-		return connect(req, w.spec.Ports), nil
+		return connect(req, w.spec), nil
 	}
 
 	return v1alpha1.ExecResult{ExitCode: 127, Stdout: []byte{}, Stderr: []byte(req.Command[0] + ": not found\n")}, nil
 }
 
-// connect exits 0 where the address req names is a port of ports on the loopback.
-func connect(req v1alpha1.ExecRequest, ports []uint16) v1alpha1.ExecResult {
+// connect exits 0 where the address req names is a port of spec's on the loopback, or a path under
+// one of spec's socket directories whose socket on the caller's host takes a connection (SOCK-1).
+func connect(req v1alpha1.ExecRequest, spec v1alpha1.Spec) v1alpha1.ExecResult {
+	opened := v1alpha1.ExecResult{Stdout: []byte{}, Stderr: []byte{}}
 	if len(req.Command) == 2 {
-		if address, err := netip.ParseAddrPort(req.Command[1]); err == nil && address.Addr().IsLoopback() && slices.Contains(ports, address.Port()) {
-			return v1alpha1.ExecResult{Stdout: []byte{}, Stderr: []byte{}}
+		if address, err := netip.ParseAddrPort(req.Command[1]); err == nil && address.Addr().IsLoopback() && slices.Contains(spec.Ports, address.Port()) {
+			return opened
+		}
+		if host, ok := hostSocket(req.Command[1], spec.SocketDirs); ok {
+			if conn, err := net.DialTimeout("unix", host, 5*time.Second); err == nil {
+				_ = conn.Close()
+				return opened
+			}
 		}
 	}
 
 	return v1alpha1.ExecResult{ExitCode: 1, Stdout: []byte{}, Stderr: []byte("connect: no route to host\n")}
+}
+
+// hostSocket is the host path of the socket a workspace path names under one of dirs.
+func hostSocket(p string, dirs []v1alpha1.SocketDir) (string, bool) {
+	if v1alpha1.CheckPath(p) != nil {
+		return "", false
+	}
+	for _, d := range dirs {
+		if rest, under := strings.CutPrefix(p, d.Path+"/"); under {
+			return d.Host + "/" + rest, true
+		}
+	}
+
+	return "", false
 }
 
 // cat answers the files req names after "cat" in order, or its Stdin when it names none, and exit
@@ -368,6 +394,7 @@ func clone(spec v1alpha1.Spec) v1alpha1.Spec {
 	spec.Ports = slices.Clone(spec.Ports)
 	spec.Egress = slices.Clone(spec.Egress)
 	spec.Labels = maps.Clone(spec.Labels)
+	spec.SocketDirs = slices.Clone(spec.SocketDirs)
 
 	return spec
 }

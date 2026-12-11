@@ -62,3 +62,11 @@ func (s *service) Decline(ctx context.Context, id string) error {
 	}
 	return s.repository.Answer(ctx, id, RequestRefused)
 }
+
+// DeclineAll implements Service.
+func (s *service) DeclineAll(ctx context.Context, action permission.Action, resource string) error {
+	s.deciding.Lock()
+	defer s.deciding.Unlock()
+
+	return s.repository.AnswerAll(ctx, action, resource, RequestRefused)
+}

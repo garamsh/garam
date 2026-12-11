@@ -48,7 +48,7 @@ const usage = `usage: workspace-access-reference --dir DIR <subcommand> [argumen
 
   serve [--listen ADDR]
   credential INSTANCE [--audience AUDIENCE] [--expired] [--lifetime DURATION] [--before-start] [--no-iat]
-  bot NAMESPACE NAME [--attachment A]... [--unsupported A]... [--tool T]... [--federated-tool T=AUDIENCE]... [--unavailable-tool T]...
+  bot NAMESPACE NAME [--attachment A]... [--unsupported A]... [--tool T]... [--federated-tool T=AUDIENCE]... [--unavailable-tool T]... [--socket-tool T]... [--user-login]
   remake NAMESPACE NAME
   remove NAMESPACE NAME
   instance NAMESPACE NAME | instance --no-bot | instance --host NAMESPACE

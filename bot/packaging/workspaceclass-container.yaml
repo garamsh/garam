@@ -1,0 +1,12 @@
+# The WorkspaceClass of a Bot that runs its work in a container instead, where the daemon is given
+# the container provider's flags (docs/operations/daemon-linux.md).
+apiVersion: bot.garam.sh/v1alpha1
+kind: WorkspaceClass
+metadata:
+  name: container
+spec:
+  provider: container
+  resources:
+    cpu: "2"
+    memory: 4Gi
+    disk: 20Gi

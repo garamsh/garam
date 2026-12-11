@@ -43,6 +43,8 @@ type onePlace struct {
 	// uid is the assigned Bot's, empty where the instance is assigned none.
 	uid     string
 	stopped bool
+	// kind is the place's kind, none where a test names none.
+	kind string
 }
 
 func (p *onePlace) Trust() (string, jose.JSONWebKeySet) {
@@ -90,7 +92,7 @@ func (p *onePlace) SetEgressRemade(name string) {
 	}
 }
 
-func (p *onePlace) Place() v1alpha1.Place                 { return v1alpha1.Place{ID: "pc"} }
+func (p *onePlace) Place() v1alpha1.Place                 { return v1alpha1.Place{ID: "pc", Kind: p.kind} }
 func (p *onePlace) PutWorkspace(v1alpha1.Workspace) error { return nil }
 
 // faultyProvider is workspacefake whose Create and Get a test makes fail or hang.
@@ -128,9 +130,9 @@ func newTestAccess(t *testing.T, log *bytes.Buffer) (*accessServer, *onePlace, *
 	provider := &faultyProvider{Provider: workspacefake.New(workspace.Capabilities{Labels: true})}
 	server, err := NewAccessServer(AccessOptions{
 		Places: place, Origin: testOrigin, Logger: slog.New(slog.NewTextHandler(log, nil)),
-		Workspaces: WorkspaceProvider{Name: "container", Provider: provider, Images: map[string]string{
+		Workspaces: []WorkspaceProvider{{Name: "container", Provider: provider, Images: map[string]string{
 			"claude-code": "registry.example/claude-code@sha256:0000000000000000000000000000000000000000000000000000000000000000",
-		}},
+		}}},
 	})
 	require.NoError(t, err)
 	return server.(*accessServer), place, provider
@@ -138,6 +140,15 @@ func newTestAccess(t *testing.T, log *bytes.Buffer) (*accessServer, *onePlace, *
 
 // acquire sends the Bot's acquire as the host instance, proven by key.
 func acquire(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateKey) (int, access.Code) {
+	t.Helper()
+	response := send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")
+	var body access.ErrorBody
+	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &body))
+	return response.Code, body.Error
+}
+
+// send sends a call of the Bot's at path as the host instance, proven by key.
+func send(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateKey, method, path string) *httptest.ResponseRecorder {
 	t.Helper()
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: place.key}, (&jose.SignerOptions{}).WithHeader("kid", "k"))
 	require.NoError(t, err)
@@ -150,10 +161,9 @@ func acquire(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateK
 	prover, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: key},
 		(&jose.SignerOptions{EmbedJWK: true}).WithType("dpop+jwt"))
 	require.NoError(t, err)
-	path := access.WorkspacesPath + "main"
 	digest := sha256.Sum256([]byte(credential))
 	claims, err := json.Marshal(map[string]any{
-		"htm": http.MethodPut, "htu": testOrigin + path, "iat": now.Unix(), "jti": rand.Text(),
+		"htm": method, "htu": testOrigin + path, "iat": now.Unix(), "jti": rand.Text(),
 		"ath": base64.RawURLEncoding.EncodeToString(digest[:]),
 	})
 	require.NoError(t, err)
@@ -161,15 +171,13 @@ func acquire(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateK
 	require.NoError(t, err)
 	proof, err := signed.CompactSerialize()
 	require.NoError(t, err)
-	request := httptest.NewRequest(http.MethodPut, testOrigin+path, nil)
+	request := httptest.NewRequest(method, testOrigin+path, nil)
 	request.Header.Set("Authorization", "Bearer "+credential)
 	request.Header.Set("DPoP", proof)
 	request.Header.Set(access.HeaderBot, "ada")
 	response := httptest.NewRecorder()
 	s.ServeHTTP(response, request)
-	var body access.ErrorBody
-	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &body))
-	return response.Code, body.Error
+	return response
 }
 
 func newKey(t *testing.T) *ecdsa.PrivateKey {
@@ -224,7 +232,7 @@ func TestAccessServer_ClosesOnlyTheDialsOfAWorkspaceTheProviderSaysStopped(t *te
 	s.providerTimeout = 10 * time.Millisecond
 	open := map[workspace.Name]net.Conn{}
 	for _, name := range []workspace.Name{"gone", "unread", "stalled", "running"} {
-		d := &dialed{pin: string(name), workspace: name}
+		d := &dialed{pin: string(name), workspace: name, provider: s.providers["container"]}
 		require.NoError(t, s.dials.reserve(d))
 		near, far := net.Pipe()
 		require.True(t, s.dials.attach(d, near))
@@ -264,15 +272,14 @@ func placeOwnedAccessWith(t *testing.T, egress bool, resolver func(string) ([]ne
 	s, place, _ = newTestAccess(t, &bytes.Buffer{})
 	public = workspacefake.New(workspace.Capabilities{Labels: true, PublicNetwork: true, Egress: true})
 	isolated = workspacefake.New(workspace.Capabilities{Labels: true})
-	s.workspace.Provider = routed{public: public, isolated: isolated}
-	s.workspace.Isolated = isolated
+	s.providers["container"].Provider = routed{public: public, isolated: isolated}
+	s.providers["container"].Isolated = isolated
 	dir := t.TempDir()
 	svc, err := NewService(Options{
 		StateDir: filepath.Join(dir, "state"), DeclarationsDir: filepath.Join(dir, "declarations"),
 		BindingsDir: filepath.Join(dir, "bindings"), WorkspaceNetwork: true,
-		WorkspaceProviderName: "container",
-		WorkspaceImages:       map[string]string{"claude-code": "registry.example/claude-code@sha256:0000"},
-		EgressResolver:        resolver, Now: now,
+		WorkspaceProviders: map[string]map[string]string{"container": {"claude-code": "registry.example/claude-code@sha256:0000"}},
+		EgressResolver:     resolver, Now: now,
 	})
 	require.NoError(t, err)
 	place.Service = svc
@@ -446,4 +453,53 @@ func TestAccessServer_StartsTheBotOnceADeclaredHostResolves(t *testing.T) {
 	require.Equal(t, http.StatusOK, status, "refused with %q", code)
 	assert.Equal(t, 1, madeBy(t, public))
 	assert.Zero(t, madeBy(t, isolated))
+}
+
+// A Bot's workspace is from the provider its class names, and the one it had at another provider
+// before its class changed is deleted, so none is left running with the Bot's data.
+func TestAccessServer_TakesTheWorkspaceFromTheProviderTheClassNames(t *testing.T) {
+	s, place, _ := newTestAccess(t, &bytes.Buffer{})
+	container := workspacefake.New(workspace.Capabilities{Labels: true})
+	sandbox := workspacefake.New(workspace.Capabilities{Labels: true, HostTools: true})
+	s.providers = map[string]*WorkspaceProvider{
+		"container":    {Name: "container", Provider: container, Images: s.providers["container"].Images},
+		"host-sandbox": {Name: "host-sandbox", Provider: sandbox, Images: map[string]string{"claude-code": ""}},
+	}
+	dir := t.TempDir()
+	svc, err := NewService(Options{
+		StateDir: filepath.Join(dir, "state"), DeclarationsDir: filepath.Join(dir, "declarations"),
+		BindingsDir: filepath.Join(dir, "bindings"),
+		WorkspaceProviders: map[string]map[string]string{
+			"container":    {"claude-code": "registry.example/claude-code@sha256:0000"},
+			"host-sandbox": {"claude-code": ""},
+		},
+	})
+	require.NoError(t, err)
+	place.Service = svc
+	putClass := func(provider string) {
+		_, _, err := svc.PutObject(v1alpha1.KindWorkspaceClass, "standard", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"WorkspaceClass",`+
+			`"metadata":{"name":"standard"},"spec":{"provider":"`+provider+`","resources":{"cpu":"1","memory":"1Gi","disk":"1Gi"}}}`), Precondition{})
+		require.NoError(t, err)
+	}
+	putClass("container")
+	putAda(t, svc, false)
+	held, ok, err := svc.AccessBot("ada")
+	require.NoError(t, err)
+	require.True(t, ok)
+	place.uid = held.UID
+	key := newKey(t)
+
+	status, code := acquire(t, s, place, key)
+	require.Equal(t, http.StatusOK, status, code)
+	assert.Equal(t, 1, madeBy(t, container), "the class names the container provider")
+	assert.Zero(t, madeBy(t, sandbox))
+
+	putClass("host-sandbox")
+	status, code = acquire(t, s, place, key)
+	require.Equal(t, http.StatusOK, status, code)
+	assert.Equal(t, 1, madeBy(t, sandbox), "the class now names the host sandbox")
+	assert.Zero(t, madeBy(t, container), "the workspace at the provider the class no longer names is deleted")
+	made, err := sandbox.List(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, made[0].Spec.Image, "the host sandbox runs the host's own tools, with no image")
 }

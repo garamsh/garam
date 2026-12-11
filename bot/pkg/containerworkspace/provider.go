@@ -84,5 +84,5 @@ func (p *Provider) Close() error { return p.engine.Close() }
 // in the workspace's own network namespace (NET-1); where it is off, a workspace has no network and
 // the provider refuses any rule. PublicNetwork is the place's setting too.
 func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) {
-	return v1alpha1.Capabilities{Stdin: true, Labels: true, Egress: p.cfg.PublicNetwork, PublicNetwork: p.cfg.PublicNetwork}, nil
+	return v1alpha1.Capabilities{Stdin: true, Labels: true, Sockets: true, Egress: p.cfg.PublicNetwork, PublicNetwork: p.cfg.PublicNetwork}, nil
 }

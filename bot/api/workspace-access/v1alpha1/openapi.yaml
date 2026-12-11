@@ -211,10 +211,11 @@ components:
         trust: { type: string, maxLength: 16384, description: "The PEM CERTIFICATE blocks the gateway's certificate chains to, where the system roots do not verify it (TRUST-1)." }
     Tool:
       type: object
-      required: [name, url]
+      required: [name]
       properties:
         name: { type: string }
-        url: { type: string, description: The tool's MCP URL, at the tool proxy this workspace reaches. }
+        url: { type: string, description: "The tool's MCP URL, at the tool proxy this workspace reaches. Absent for a tool answered at a socket (WS-1)." }
+        socket: { type: string, description: "The absolute path in the workspace of the Unix socket a garam tool is served at, its MCP endpoint at its root (WS-1, release 0.7.0). Absent for a tool answered at a URL." }
         trust: { type: string, maxLength: 16384, description: "The PEM CERTIFICATE blocks the tool proxy's certificate chains to (TRUST-1)." }
         federated: { $ref: "#/components/schemas/Federated" }
     Federated:
@@ -246,9 +247,11 @@ components:
           additionalProperties: { type: string }
     SessionTokens:
       type: object
-      required: [model, tools]
+      required: [tools]
       properties:
-        model: { $ref: "#/components/schemas/Token" }
+        model:
+          $ref: "#/components/schemas/Token"
+          description: "Absent where the bot's harness reaches its model by the place owner's own login, at a PC (TOK-1, release 0.7.0)."
         tools:
           type: object
           description: Keyed by each tool name of WS-1's answer.

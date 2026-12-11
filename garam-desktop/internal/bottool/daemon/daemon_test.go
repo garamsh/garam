@@ -41,6 +41,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/product"
 	productsqlite "github.com/garamsh/garam/garam-desktop/internal/product/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
+	secretsqlite "github.com/garamsh/garam/garam-desktop/internal/secret/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 )
 
@@ -94,6 +96,11 @@ type hub struct {
 	wakes        *wakes
 	connectors   connectors.Service
 	keys         *keys
+	secrets      secret.Service
+	values       *values
+	// sites is the transport the hub sends a request with a secret
+	// over, which a test points at its sites.
+	sites http.RoundTripper
 	// traffic is every byte the hub and the daemon exchange.
 	traffic  *traffic
 	failures chan error
@@ -112,7 +119,10 @@ func newHub(t *testing.T, bots ...string) *hub {
 // placeHub is the hub of bots, its tools' server not started.
 func placeHub(t *testing.T, bots ...string) *hub {
 	t.Helper()
-	h := &hub{failures: make(chan error, 16), traffic: &traffic{}, keys: &keys{tokens: map[string]string{}}}
+	h := &hub{
+		failures: make(chan error, 16), traffic: &traffic{}, keys: &keys{tokens: map[string]string{}},
+		values: &values{values: map[string]string{}}, sites: http.DefaultTransport,
+	}
 	dir, err := os.MkdirTemp("", "tool-")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
@@ -142,6 +152,7 @@ func placeHub(t *testing.T, bots ...string) *hub {
 	h.products = product.NewService(productsqlite.New(db), h.participants, h.wakes, time.Now)
 	h.connectors = connectors.NewService(connectorsqlite.New(db), h.keys, h.permissions, h.messages, connectormcp.New(),
 		oauth.New())
+	h.secrets = secret.NewService(secretsqlite.New(db), h.values, h.permissions, h.messages, h)
 	for _, name := range bots {
 		_, err := h.participants.CreateBot(t.Context(),
 			participant.NewBot{Name: name, Role: "Writer", Harness: "claude-code"})
@@ -157,7 +168,8 @@ func (h *hub) run(t *testing.T, republish time.Duration) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	tools := daemon.New(
-		bottool.NewService(h.messages, h.participants, h.documents, h.products, h.connectors), h.participants,
+		bottool.NewService(h.messages, h.participants, h.documents, h.products, h.connectors, h.secrets),
+		h.participants,
 		place.New(nil), place.ClockSleep)
 	if republish > 0 {
 		daemon.SetRepublish(tools, republish)
@@ -594,7 +606,8 @@ func TestServer_WaitsQuietlyForADaemonWithoutTools(t *testing.T) {
 	waited := make(chan time.Duration, 1)
 	ctx, cancel := context.WithCancel(t.Context())
 	server := daemon.New(
-		bottool.NewService(h.messages, h.participants, h.documents, h.products, h.connectors), h.participants,
+		bottool.NewService(h.messages, h.participants, h.documents, h.products, h.connectors, h.secrets),
+		h.participants,
 		client,
 		func(_ context.Context, d time.Duration) error {
 			waited <- d

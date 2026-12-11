@@ -17,7 +17,7 @@ func (s *service) Check(
 	if err != nil {
 		return "", fmt.Errorf("check %q: %w", principal, err)
 	}
-	if action == ActionToolCall {
+	if action == ActionToolCall || action == ActionSecretUse {
 		return s.granted(ctx, Grant{Principal: from.ID, Action: action, Resource: resource})
 	}
 	to, err := s.participants.Resolve(ctx, resource)

@@ -21,6 +21,11 @@ export enum Action {
      */
     ActionWake = "wake",
     ActionToolCall = "tool.call",
+
+    /**
+     * SecretUse is a bot's use of one of the owner's secrets.
+     */
+    ActionSecretUse = "secret.use",
 };
 
 /**

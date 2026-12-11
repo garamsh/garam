@@ -20,12 +20,14 @@ const (
 	// Wake is the wake that handing on an item causes.
 	ActionWake     Action = "wake"
 	ActionToolCall Action = "tool.call"
+	// SecretUse is a bot's use of one of the owner's secrets.
+	ActionSecretUse Action = "secret.use"
 )
 
 // valid reports whether a is one of the actions.
 func (a Action) valid() bool {
 	switch a {
-	case ActionChatSend, ActionMailSend, ActionWake, ActionToolCall:
+	case ActionChatSend, ActionMailSend, ActionWake, ActionToolCall, ActionSecretUse:
 		return true
 	}
 	return false
@@ -74,8 +76,8 @@ type Chain struct {
 // Checker decides. It is what a later policy service replaces.
 type Checker interface {
 	// Check answers whether principal may do action to resource, a
-	// recipient or, for ActionToolCall, a connector. A group, as
-	// principal or recipient, is its lead.
+	// recipient, for ActionToolCall a connector or, for ActionSecretUse,
+	// a secret. A group, as principal or recipient, is its lead.
 	Check(ctx context.Context, principal string, action Action, resource string, about About) (Answer, error)
 }
 
@@ -99,7 +101,7 @@ type Settings struct {
 }
 
 var (
-	// ErrAction is an action that is none of the four.
+	// ErrAction is an action that is none of the five.
 	ErrAction = errorx.New(errorx.KindInvalidArgument, "no such action")
 	// ErrLimit is a limit below zero.
 	ErrLimit = errorx.New(errorx.KindInvalidArgument, "a limit is below zero")

@@ -52,7 +52,7 @@ func TestWake_TheOwnersHandOffGivesTheBotOneTaskInANewChain(t *testing.T) {
 
 	input, given := h.inputs.Load(w.ID)
 	require.True(t, given)
-	assert.Equal(t, w.Text, input)
+	assert.Equal(t, "From: owner (the owner)\n\n"+w.Text, input)
 	e := h.kept(t, participant.OwnerID, "mira", w.ID)
 	assert.Equal(t, message.TaskGiven, e.Task)
 	assert.Equal(t, "draft", e.Item)

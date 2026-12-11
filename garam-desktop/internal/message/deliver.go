@@ -52,7 +52,7 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		if err != nil {
 			return nil, err
 		}
-		err = s.bots.Give(ctx, task.Bot, id, input(task.Message.Body, unread))
+		err = s.bots.Give(ctx, task.Bot, id, input(task.Message.Sender, task.Message.Body, unread))
 		switch {
 		// A given identifier is one an earlier run gave and did not
 		// record.
@@ -91,7 +91,8 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 }
 
 // reply is a task's result in the conversation that started it. To a
-// bot it is mail, which wakes nobody.
+// bot it is mail, which wakes nobody and which that conversation
+// still shows.
 func (s *service) reply(ctx context.Context, task Task, text string) (Message, error) {
 	to, err := s.participants.Resolve(ctx, task.Message.Sender)
 	if err != nil {

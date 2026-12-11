@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"math"
+	"strings"
 	"sync"
 	"time"
 
@@ -43,7 +44,8 @@ type Service interface {
 	Outcome(ctx context.Context, id string) (Woken, error)
 	// RefuseHandOffs refuses every held wake about one of items.
 	RefuseHandOffs(ctx context.Context, items []string) error
-	// Conversation answers the chat between the two participants.
+	// Conversation answers the chat between the two participants, a
+	// task's result to a bot, which is mail, included.
 	Conversation(ctx context.Context, a, b string) ([]Entry, error)
 	// Conversations answers every chat the participant takes part in,
 	// the latest first.
@@ -159,11 +161,15 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	return m, s.repository.Add(ctx, m, bot)
 }
 
-// Fits implements Service. The room kept is for the most unread mail a
-// task's input can tell of.
+// Fits implements Service. The room kept is for the longest sender and
+// the most unread mail a task's input can tell of.
 func (s *service) Fits(body string) bool {
-	return body != "" && s.bots.Fits(input(body, math.MaxInt32))
+	return body != "" && s.bots.Fits(input(longestSender, body, math.MaxInt32))
 }
+
+// longestSender is a bot's identifier of the most characters, which
+// takes more room in an input than the owner's.
+var longestSender = strings.Repeat("a", participant.IDMax)
 
 // place puts m in its wake chain. The owner's message starts one. What
 // a bot sends belongs to the task it has in hand, one step deeper, and
@@ -274,10 +280,17 @@ func woken(m Message, recipient participant.Participant) string {
 	return ""
 }
 
-// input is a task's input: the message, and how much mail is unread.
-func input(body string, unread int) string {
-	if unread == 0 {
-		return body
+// input is a task's input: who sent the message, the owner or a bot,
+// the message, and how much mail is unread. The owner is the one
+// person, so every other sender is a bot.
+func input(sender, body string, unread int) string {
+	who := "a bot"
+	if sender == participant.OwnerID {
+		who = "the owner"
 	}
-	return fmt.Sprintf("%s\n\n(Unread mail in your inbox: %d)", body, unread)
+	text := fmt.Sprintf("From: %s (%s)\n\n%s", sender, who, body)
+	if unread == 0 {
+		return text
+	}
+	return fmt.Sprintf("%s\n\n(Unread mail in your inbox: %d)", text, unread)
 }

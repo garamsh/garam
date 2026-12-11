@@ -11,9 +11,9 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// idMax is the most characters of an identifier, so that a bot's is
+// IDMax is the most characters of an identifier, so that a bot's is
 // also its Bot object's name (ADR-0219 decision 4).
-const idMax = 63
+const IDMax = 63
 
 // suffixes bounds the search for a free identifier.
 const suffixes = 1000
@@ -141,7 +141,7 @@ func Slug(name, fallback string) string {
 	case id[0] >= '0' && id[0] <= '9':
 		id = fallback + "-" + id
 	}
-	return cut(id, idMax)
+	return cut(id, IDMax)
 }
 
 // Suffixed is the nth candidate of base: base itself, then base-2.
@@ -150,7 +150,7 @@ func Suffixed(base string, n int) string {
 		return base
 	}
 	suffix := "-" + strconv.Itoa(n)
-	return cut(base, idMax-len(suffix)) + suffix
+	return cut(base, IDMax-len(suffix)) + suffix
 }
 
 // cut shortens an identifier to limit characters, not ending in '-',

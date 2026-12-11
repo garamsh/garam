@@ -7,6 +7,8 @@ export const stubHub: HubCore = {
     throw new Error("no hub");
   },
   conversation: async () => [],
+  conversationBetween: async () => [],
+  conversations: async () => [],
   send: async () => {},
   sendMail: async () => {},
   inbox: async () => [],

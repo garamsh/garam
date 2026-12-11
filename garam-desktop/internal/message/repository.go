@@ -17,6 +17,9 @@ type Repository interface {
 	Received(ctx context.Context, recipient, id string) (sender string, replied bool, err error)
 	// Conversation answers what the two chatted, in order.
 	Conversation(ctx context.Context, a, b string) ([]Entry, error)
+	// Conversations answers every chat participant takes part in, the
+	// latest first.
+	Conversations(ctx context.Context, participant string) ([]Conversation, error)
 	// Inbox answers the mail recipient received, in order.
 	Inbox(ctx context.Context, recipient string) ([]Mail, error)
 	// Unread counts the mail recipient has not read.

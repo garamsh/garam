@@ -123,6 +123,13 @@ type Entry struct {
 	Task TaskState `json:"task"`
 }
 
+// Conversation is the chat a participant has with another: who that
+// is, and the last message either sent.
+type Conversation struct {
+	With string  `json:"with"`
+	Last Message `json:"last"`
+}
+
 // Result is how the daemon says a task stands.
 type Result struct {
 	Ended  bool

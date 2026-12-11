@@ -43,7 +43,19 @@ func (s *MessageService) send(ctx context.Context, draft message.Draft) (message
 
 // Conversation answers the chat between the owner and the bot.
 func (s *MessageService) Conversation(ctx context.Context, bot string) ([]message.Entry, error) {
-	return s.messages.Conversation(ctx, bot)
+	return s.messages.Conversation(ctx, participant.OwnerID, bot)
+}
+
+// ConversationBetween answers the chat between two participants, which
+// the owner reads and does not take part in.
+func (s *MessageService) ConversationBetween(ctx context.Context, a, b string) ([]message.Entry, error) {
+	return s.messages.Conversation(ctx, a, b)
+}
+
+// Conversations answers every chat the participant takes part in, the
+// latest first.
+func (s *MessageService) Conversations(ctx context.Context, participant string) ([]message.Conversation, error) {
+	return s.messages.Conversations(ctx, participant)
 }
 
 // Inbox answers the participant's mail, read and unread.

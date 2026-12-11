@@ -49,8 +49,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   other, a group's going to its lead, each person's and bot's inbox,
   held messages, grant requests, the task each chat to a bot becomes and
   the bot's reply, with its SQLite code in `sqlite/` and its daemon code
-  in `daemon/`. `internal/app/` binds sending, conversations, the inbox,
-  held messages, grant requests and the settings to the page.
+  in `daemon/`. It answers the chat between any two participants and
+  every chat one takes part in, latest first. `internal/app/` binds
+  sending, conversations, the inbox, held messages, grant requests and
+  the settings to the page.
 - Every send is decided by `Check` and kept in the same step, one send
   at a time. A refused message is kept; a held or refused mail counts
   against the sender's hourly limit. Approving a held chat to a bot
@@ -69,7 +71,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   with no result keeps no reply.
 - The page's chat lists the participants as one list, creates a bot
   from a name and a SOUL, and shows a conversation, which it reads
-  again 2 seconds after each answer. A bot it creates has the standard
+  again 2 seconds after each answer. A bot's conversation leads to its
+  chats with other bots, latest first, which the owner opens and reads
+  and does not write in. A bot it creates has the standard
   size. The hub gives a bot created with no role `assistant`, since the
   daemon refuses a Bot without one and the page asks for none, one with
   no harness `claude-code`, and one with no host `api.anthropic.com` as
@@ -77,11 +81,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   network.
 - The page's inbox shows what waits for the owner, the grant requests
   and the held messages, above the owner's mail, which opening marks
-  read and a reply answers. A bot's conversation leads to that bot's
-  inbox, where the owner mails it and marks nothing read. A settings
-  screen changes the settings of decision 13. All of it reads the core
-  again 2 seconds after each answer, but the settings, read as the
-  screen opens.
+  read and a reply answers. A held message shows, on the owner's
+  asking, the chat between its sender and its recipient. A bot's
+  conversation leads to that bot's inbox, where the owner mails it and
+  marks nothing read. A settings screen changes the settings of
+  decision 13. All of it reads the core again 2 seconds after each
+  answer, but the settings, read as the screen opens.
 - A person is notified once for each reply kept for them, by the
   system's notification service the app already tells a Bot's fault by.
   The hub records the reply as told before it sends, so a restart tells

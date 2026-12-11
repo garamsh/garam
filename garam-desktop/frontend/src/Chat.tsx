@@ -2,6 +2,7 @@ import { Button } from "@garam/design/ui/button";
 import { ChevronRightIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { BotConversations } from "./BotConversations";
 import { BotInbox } from "./BotInbox";
 import { Conversation } from "./Conversation";
 import type { HubCore, Participant } from "./hub";
@@ -18,6 +19,7 @@ export function Chat({ core }: { core: HubCore }) {
   const [open, setOpen] = useState<Participant>();
   const [creating, setCreating] = useState(false);
   const [mailing, setMailing] = useState(false);
+  const [reading, setReading] = useState(false);
 
   const read = useCallback(() => {
     setFailure(undefined);
@@ -49,6 +51,20 @@ export function Chat({ core }: { core: HubCore }) {
       />
     );
   }
+  if (open && reading) {
+    return (
+      <BotConversations
+        key={open.id}
+        core={core}
+        bot={open}
+        bots={
+          new Set(all?.filter((one) => one.kind === "bot").map((one) => one.id))
+        }
+        names={nameOf(all)}
+        back={() => setReading(false)}
+      />
+    );
+  }
   if (open) {
     return (
       <Conversation
@@ -57,6 +73,7 @@ export function Chat({ core }: { core: HubCore }) {
         other={open}
         back={() => setOpen(undefined)}
         mail={() => setMailing(true)}
+        bots={() => setReading(true)}
       />
     );
   }

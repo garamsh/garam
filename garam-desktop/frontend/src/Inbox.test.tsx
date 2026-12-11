@@ -180,6 +180,35 @@ test("shows a held message as text and approves or refuses it", async () => {
   expect(refuseMessage).toHaveBeenCalledWith("h1");
 });
 
+test("shows the conversation a held message belongs to", async () => {
+  const conversationBetween = vi.fn(async () => [
+    {
+      id: "c1",
+      sender: "bo",
+      recipient: "ada",
+      body: "What do you need?",
+      repliedTo: "",
+      sentAt: "2026-12-11T09:00:00Z",
+      task: "done" as const,
+    },
+  ]);
+  render(
+    <Inbox
+      core={hubOf({ heldMessages: async () => [held], conversationBetween })}
+    />,
+  );
+  const card = await screen.findByRole("article", {
+    name: "Held message from Ada",
+  });
+  expect(within(card).queryByRole("list")).toBeNull();
+
+  fireEvent.click(within(card).getByRole("button", { name: "Conversation" }));
+
+  const said = await within(card).findByRole("list", { name: "Conversation" });
+  expect(conversationBetween).toHaveBeenCalledWith("ada", "bo");
+  expect(said.textContent).toBe("Bo saidWhat do you need?");
+});
+
 test("says who asks for what and grants or refuses it", async () => {
   const approveGrantRequest = vi.fn(async () => {});
   const refuseGrantRequest = vi.fn(async () => {});

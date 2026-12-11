@@ -135,7 +135,7 @@ func (h *hub) deliver(t *testing.T) []message.Message {
 // said is the conversation as sender, text and task state.
 func (h *hub) said(t *testing.T) [][3]string {
 	t.Helper()
-	all, err := h.Conversation(t.Context(), "mira")
+	all, err := h.Conversation(t.Context(), participant.OwnerID, "mira")
 	require.NoError(t, err)
 	said := make([][3]string, 0, len(all))
 	for _, e := range all {

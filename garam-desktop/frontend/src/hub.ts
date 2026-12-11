@@ -41,6 +41,13 @@ export interface Sent {
   sentAt: string;
 }
 
+// The chat a participant has with another: who that is, and the last
+// message either sent.
+export interface Conversation {
+  with: string;
+  last: Sent;
+}
+
 // One mail of an inbox, read being whether its recipient has read it.
 export interface Mail extends Sent {
   read: boolean;
@@ -82,6 +89,14 @@ export const hubCore = {
     (await Call.ByName(`${PARTICIPANTS}.CreateBot`, bot)) as Participant,
   conversation: async (bot: string) =>
     ((await Call.ByName(`${MESSAGES}.Conversation`, bot)) ?? []) as Entry[],
+  // The chat between two participants, which the owner only reads.
+  conversationBetween: async (a: string, b: string) =>
+    ((await Call.ByName(`${MESSAGES}.ConversationBetween`, a, b)) ??
+      []) as Entry[],
+  // Every chat the participant takes part in, the latest first.
+  conversations: async (participant: string) =>
+    ((await Call.ByName(`${MESSAGES}.Conversations`, participant)) ??
+      []) as Conversation[],
   send: async (bot: string, body: string) => {
     await Call.ByName(`${MESSAGES}.SendMessage`, bot, body);
   },

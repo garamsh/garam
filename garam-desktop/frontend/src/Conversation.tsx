@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { HubCore, Participant } from "./hub";
 import { message } from "./message";
+import { Transcript } from "./Transcript";
 import { usePolled } from "./usePolled";
 
 export function Conversation({
@@ -12,11 +13,14 @@ export function Conversation({
   other,
   back,
   mail,
+  bots,
 }: {
   core: HubCore;
   other: Participant;
   back: () => void;
   mail: () => void;
+  // Opens the other's chats with other bots.
+  bots: () => void;
 }) {
   const read = useCallback(() => core.conversation(other.id), [core, other.id]);
   const { data: entries, failure: readFailure, refresh } = usePolled(read);
@@ -60,7 +64,10 @@ export function Conversation({
         <h1 className="min-w-0 truncate text-2xl font-bold tracking-tight">
           {other.name}
         </h1>
-        <Button variant="outline" size="sm" className="ml-auto" onClick={mail}>
+        <Button variant="outline" size="sm" className="ml-auto" onClick={bots}>
+          With bots
+        </Button>
+        <Button variant="outline" size="sm" onClick={mail}>
           Mail
         </Button>
       </div>
@@ -74,31 +81,13 @@ export function Conversation({
           Nothing said yet. Write to {other.name} below.
         </p>
       )}
-      <ol aria-label="Conversation" className="flex flex-col gap-3">
-        {entries?.map((entry) => {
-          const theirs = entry.sender === other.id;
-          return (
-            <li
-              key={entry.id}
-              className={`flex flex-col gap-1 ${theirs ? "items-start" : "items-end"}`}
-            >
-              <span className="sr-only">
-                {theirs ? other.name : "You"} said
-              </span>
-              <p
-                className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm break-words whitespace-pre-wrap ${theirs ? "border bg-card" : "bg-muted"}`}
-              >
-                {entry.body}
-              </p>
-              {entry.task === "failed" && (
-                <span className="text-xs text-danger">
-                  {other.name} couldn’t answer this.
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+      {entries && (
+        <Transcript
+          entries={entries}
+          left={other.id}
+          names={(id) => (id === other.id ? other.name : "You")}
+        />
+      )}
       {waiting && (
         <p role="status" className="text-xs text-muted-foreground">
           Waiting for {other.name}…

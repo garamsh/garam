@@ -381,6 +381,19 @@ No workflow attaches a package to a GitHub release.
   pinned garam-bot module build; the three separate packages stay for
   headless installs
   ([ADR-0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md)).
+- The app looks for a newer version itself: `UpdateService.CheckUpdate`
+  reads the release storage's `index.json` (ADR-0231), at
+  `GARAM_RELEASES_URL` (default `https://dl.garam.sh/garam`), and
+  compares the newest
+  `garam` release with the version linked in by the package build
+  (`internal/app.Version`). A release is told of releases only, a
+  release candidate of any later one, and a build without a release
+  version, such as a development build, asks nothing. It sends only
+  the request for the list. A new version shows a bar with Download
+  (`GARAM_DOWNLOAD_URL`, default `https://garam.sh/download`) and how to check the package against the
+  fingerprint shown there; Settings › This PC › Advanced turns the check
+  off, kept in the webview's storage, and runs it on request. The bar
+  and Advanced read the one check the app makes.
 - Updates come from the package source or the AppImage's update
   information, which names the repository's latest release and its
   `.zsync` file; a pre-release is not the latest. Flatpak, Snap and

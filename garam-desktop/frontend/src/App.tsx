@@ -28,6 +28,8 @@ import { type Star, StarsContext, useStoredStars } from "./stars";
 
 import { useStored } from "./stored";
 import { Toast, type Undoable } from "./Toast";
+import { UpdateNotice } from "./UpdateNotice";
+import { UpdatesProvider } from "./updates";
 import { waitsForModel } from "./state";
 import { type PcConnection, useConnection } from "./useConnection";
 
@@ -349,130 +351,133 @@ export function App({ core }: { core: Core }) {
   return (
     <StarsContext.Provider value={stars}>
       <LooksContext.Provider value={looks}>
-        <Shell
-          closed={prefs.closed}
-          setClosed={setClosed}
-          wide={
-            (shown === "settings" ||
-              shown === "store" ||
-              shown === "bots" ||
-              shown === "chat") &&
-            !signingIn
-          }
-          sidebar={
-            <Sidebar
-              prefs={prefs}
-              change={changePrefs}
-              orgs={orgs}
-              org={org}
-              current={
-                shown === undefined || shown === "new" || shown === "first"
-                  ? "bots"
-                  : shown
-              }
-              go={go}
-              openStar={openStar}
-              chooseOrg={chooseOrg}
-              orgSettings={() => showSection("here")}
-              joinOrg={() => showSection("join")}
-              settings={() => go("settings")}
-              waiting={waiting}
-              account={
-                signedIn !== undefined &&
-                (signedIn || !signingIn) && (
-                  <AccountMenu
-                    signedIn={signedIn}
-                    person={person}
-                    compact={prefs.collapsed}
-                    signIn={() => setSigningIn(true)}
-                    signOut={signOut}
-                  />
-                )
-              }
-            />
-          }
-        >
-          {accountFailure && (
-            <p role="alert" className="text-xs text-danger">
-              {accountFailure}
-            </p>
-          )}
-          {personFailure && (
-            <p role="alert" className="text-xs text-danger">
-              {personFailure}
-            </p>
-          )}
-          {undoFailure && (
-            <p role="alert" className="text-xs text-danger">
-              {undoFailure}
-            </p>
-          )}
-          {signingIn ? (
-            <SignIn
-              core={core}
-              done={signedInNow}
-              back={() => setSigningIn(false)}
-            />
-          ) : shown === "first" ? (
-            <NewBotCard core={core} first created={created} />
-          ) : shown === "new" ? (
-            <NewBotCard
-              core={core}
-              created={created}
-              cancel={() => go("bots")}
-            />
-          ) : shown === "chat" ? (
-            <Chat
-              core={core}
-              opened={openedChat}
-              newBot={newBot}
-              botSettings={(bot) => {
-                go("bots");
-                setOpen(bot);
-              }}
-            />
-          ) : shown === "inbox" ? (
-            <Inbox core={core} />
-          ) : shown === "documents" ? (
-            <Documents core={core} opened={openedDocument} />
-          ) : shown === "store" && org ? (
-            <Products core={core} opened={openedItem} />
-          ) : shown === "settings" ? (
-            <Settings
-              core={core}
-              section={section}
-              show={showSection}
-              org={org}
-              overview={overview}
-              changed={readOrganizations}
-            />
-          ) : shown === undefined && state.read ? (
-            <Loading />
-          ) : (
-            <Content
-              newBot={newBot}
-              state={state}
-              retry={retry}
-              core={core}
-              open={open}
-              setOpen={setOpen}
-              paused={paused}
-              signedIn={signedIn}
-              connection={connection}
-              connected={connected}
-              connect={() => setConnecting(true)}
-              admitAsked={admitAsked}
-            />
-          )}
-          {connecting && (
-            <ConnectDialog
-              core={core}
-              connection={connection}
-              close={() => setConnecting(false)}
-            />
-          )}
-          {undo && <Toast done={undo} undo={takeBack} dismiss={dismiss} />}
-        </Shell>
+        <UpdatesProvider core={core}>
+          <Shell
+            closed={prefs.closed}
+            setClosed={setClosed}
+            wide={
+              (shown === "settings" ||
+                shown === "store" ||
+                shown === "bots" ||
+                shown === "chat") &&
+              !signingIn
+            }
+            sidebar={
+              <Sidebar
+                prefs={prefs}
+                change={changePrefs}
+                orgs={orgs}
+                org={org}
+                current={
+                  shown === undefined || shown === "new" || shown === "first"
+                    ? "bots"
+                    : shown
+                }
+                go={go}
+                openStar={openStar}
+                chooseOrg={chooseOrg}
+                orgSettings={() => showSection("here")}
+                joinOrg={() => showSection("join")}
+                settings={() => go("settings")}
+                waiting={waiting}
+                account={
+                  signedIn !== undefined &&
+                  (signedIn || !signingIn) && (
+                    <AccountMenu
+                      signedIn={signedIn}
+                      person={person}
+                      compact={prefs.collapsed}
+                      signIn={() => setSigningIn(true)}
+                      signOut={signOut}
+                    />
+                  )
+                }
+              />
+            }
+          >
+            <UpdateNotice core={core} />
+            {accountFailure && (
+              <p role="alert" className="text-xs text-danger">
+                {accountFailure}
+              </p>
+            )}
+            {personFailure && (
+              <p role="alert" className="text-xs text-danger">
+                {personFailure}
+              </p>
+            )}
+            {undoFailure && (
+              <p role="alert" className="text-xs text-danger">
+                {undoFailure}
+              </p>
+            )}
+            {signingIn ? (
+              <SignIn
+                core={core}
+                done={signedInNow}
+                back={() => setSigningIn(false)}
+              />
+            ) : shown === "first" ? (
+              <NewBotCard core={core} first created={created} />
+            ) : shown === "new" ? (
+              <NewBotCard
+                core={core}
+                created={created}
+                cancel={() => go("bots")}
+              />
+            ) : shown === "chat" ? (
+              <Chat
+                core={core}
+                opened={openedChat}
+                newBot={newBot}
+                botSettings={(bot) => {
+                  go("bots");
+                  setOpen(bot);
+                }}
+              />
+            ) : shown === "inbox" ? (
+              <Inbox core={core} />
+            ) : shown === "documents" ? (
+              <Documents core={core} opened={openedDocument} />
+            ) : shown === "store" && org ? (
+              <Products core={core} opened={openedItem} />
+            ) : shown === "settings" ? (
+              <Settings
+                core={core}
+                section={section}
+                show={showSection}
+                org={org}
+                overview={overview}
+                changed={readOrganizations}
+              />
+            ) : shown === undefined && state.read ? (
+              <Loading />
+            ) : (
+              <Content
+                newBot={newBot}
+                state={state}
+                retry={retry}
+                core={core}
+                open={open}
+                setOpen={setOpen}
+                paused={paused}
+                signedIn={signedIn}
+                connection={connection}
+                connected={connected}
+                connect={() => setConnecting(true)}
+                admitAsked={admitAsked}
+              />
+            )}
+            {connecting && (
+              <ConnectDialog
+                core={core}
+                connection={connection}
+                close={() => setConnecting(false)}
+              />
+            )}
+            {undo && <Toast done={undo} undo={takeBack} dismiss={dismiss} />}
+          </Shell>
+        </UpdatesProvider>
       </LooksContext.Provider>
     </StarsContext.Provider>
   );

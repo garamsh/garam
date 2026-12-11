@@ -120,6 +120,7 @@ test("keeps Settings in two groups, with every screen in one", async () => {
     "Secrets",
     "Automations",
     "Bot-to-bot limits",
+    "Advanced",
   ]);
   for (const section of [
     "Connectors",
@@ -180,6 +181,7 @@ test("has no Store, products or groups with This PC only", async () => {
     "Secrets",
     "Automations",
     "Bot-to-bot limits",
+    "Advanced",
   ]);
   expect(
     await screen.findByRole("heading", { level: 1, name: "Join / Create" }),

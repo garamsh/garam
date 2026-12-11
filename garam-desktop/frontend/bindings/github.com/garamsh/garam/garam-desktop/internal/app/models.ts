@@ -431,3 +431,30 @@ export interface StopAnswer {
      */
     "afterCurrentUnsupported": boolean;
 }
+
+/**
+ * Update is what a check found.
+ */
+export interface Update {
+    /**
+     * Current is this app's version, empty for a development build.
+     */
+    "current": string;
+
+    /**
+     * Latest is the newest release of the garam package this app may
+     * move to; empty when garam.sh lists none.
+     */
+    "latest": string;
+
+    /**
+     * Available is true when Latest is newer than Current.
+     */
+    "available": boolean;
+
+    /**
+     * DownloadURL is the page that offers the release and shows the key
+     * its packages are checked against.
+     */
+    "downloadUrl": string;
+}

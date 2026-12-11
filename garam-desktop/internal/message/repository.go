@@ -15,8 +15,7 @@ type Repository interface {
 	// Received answers who sent recipient the message id, empty for one
 	// recipient did not receive, and whether recipient has replied.
 	Received(ctx context.Context, recipient, id string) (sender string, replied bool, err error)
-	// Conversation answers what the two chatted, the results of the
-	// tasks it gave among it, in order.
+	// Conversation answers what the two chatted, in order.
 	Conversation(ctx context.Context, a, b string) ([]Entry, error)
 	// Conversations answers every chat participant takes part in, the
 	// latest first.

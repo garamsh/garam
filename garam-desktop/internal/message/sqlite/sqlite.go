@@ -56,12 +56,11 @@ func addTask(ctx context.Context, tx *sql.Tx, id, bot string) error {
 	return err
 }
 
-// Conversation implements message.Repository. It shows chat, and a
-// task's result, which to a bot is mail (ADR-0219 decision 11).
+// Conversation implements message.Repository.
 func (r *Repository) Conversation(ctx context.Context, a, b string) (all []message.Entry, err error) {
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT "+columns+", COALESCE(t.state, '') FROM messages m LEFT JOIN tasks t ON t.message = m.id "+
-			"WHERE (m.kind = 'chat' OR m.result = 1) AND m.state = 'sent' AND "+
+			"WHERE m.kind = 'chat' AND m.state = 'sent' AND "+
 			"((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) ORDER BY m.seq", a, b)
 	if err != nil {
 		return nil, fmt.Errorf("read the conversation: %w", err)
@@ -77,14 +76,13 @@ func (r *Repository) Conversation(ctx context.Context, a, b string) (all []messa
 	return all, rows.Err()
 }
 
-// Conversations implements message.Repository. A conversation's last
-// message may be a task's result to a bot, as Conversation shows it.
+// Conversations implements message.Repository.
 func (r *Repository) Conversations(
 	ctx context.Context, participant string,
 ) (all []message.Conversation, err error) {
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT "+columns+" FROM messages m WHERE m.seq IN (SELECT MAX(seq) FROM messages "+
-			"WHERE (kind = 'chat' OR result = 1) AND state = 'sent' AND (sender = ?1 OR recipient = ?1) "+
+			"WHERE kind = 'chat' AND state = 'sent' AND (sender = ?1 OR recipient = ?1) "+
 			"GROUP BY CASE WHEN sender = ?1 THEN recipient ELSE sender END) ORDER BY m.seq DESC",
 		participant)
 	if err != nil {

@@ -27,7 +27,7 @@ headless installs, and the bundle replaces them.
 - None of these is part of `make ci`: `.github/workflows/ci.yml`'s
   `bundle-package` job runs them on a pull request that selects the app
   or the connector. A pull request uploads nothing; a release tag
-  uploads the three to the release storage (ADR-0230).
+  uploads the three to the release storage (ADR-0231).
 
 ## Install
 

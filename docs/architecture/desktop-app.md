@@ -365,7 +365,7 @@ that releases, the desktop app included, are published on garam.sh and
 not on GitHub Releases. A release tag uploads the `garam` package to the
 release storage and `/download` lists it with its checksum and the
 signing key's fingerprint
-([ADR-0230](./adr/0230-releases-are-published-on-garam-sh-from-a-release-storage-that-ci-writes-and-the-site-lists.md)).
+([ADR-0231](./adr/0231-releases-are-published-on-garam-sh-from-a-release-storage-that-ci-writes-and-the-site-lists.md)).
 No workflow attaches a package to a GitHub release.
 
 - The `.deb`, the `.rpm` and the Arch package depend on GTK 4,

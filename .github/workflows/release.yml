@@ -260,7 +260,7 @@ jobs:
           CHART_VERSION: ${{ needs.images.outputs.version }}
         run: make -C deploy/charts chart-publish
 
-  # ADR-0230: the release's packages are published on garam.sh's
+  # ADR-0231: the release's packages are published on garam.sh's
   # release storage, not as GitHub release assets. The bucket and the
   # role that writes it are repository variables, so no address or ARN
   # is written here; the job fails at its first step while either is
@@ -282,7 +282,7 @@ jobs:
     steps:
       - run: |
           test -n "$RELEASES_BUCKET" && test -n "$RELEASES_ROLE_ARN" \
-            || { echo 'packages: the RELEASES_BUCKET and RELEASES_ROLE_ARN repository variables are unset: nothing published (ADR-0230)' >&2; exit 1; }
+            || { echo 'packages: the RELEASES_BUCKET and RELEASES_ROLE_ARN repository variables are unset: nothing published (ADR-0231)' >&2; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: tooling/record-runner-image.sh
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0

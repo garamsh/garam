@@ -1,5 +1,5 @@
 // Prints the release storage's `index.json` with one release added
-// (ADR-0230). Usage:
+// (ADR-0231). Usage:
 //
 //   node tooling/release-index.mjs <version> <prerelease:true|false> <dist-dir> [<current-index.json>]
 //

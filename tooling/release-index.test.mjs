@@ -1,4 +1,4 @@
-// Checks tooling/release-index.mjs (ADR-0230): what it records for a
+// Checks tooling/release-index.mjs (ADR-0231): what it records for a
 // package directory, that a re-run replaces a version, and that it
 // refuses an empty directory, a stranger's package and an unsafe name,
 // each beside an accepted control.

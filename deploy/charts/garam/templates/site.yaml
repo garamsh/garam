@@ -40,7 +40,7 @@ spec:
             - name: GARAM_COWORK_URL
               value: {{ required "site.coworkUrl is required: without it the site cannot start" .Values.site.coworkUrl | quote }}
             {{- with .Values.site.releasesUrl }}
-            # Where the download page reads the release list (ADR-0230).
+            # Where the download page reads the release list (ADR-0231).
             - name: GARAM_RELEASES_URL
               value: {{ . | quote }}
             {{- end }}

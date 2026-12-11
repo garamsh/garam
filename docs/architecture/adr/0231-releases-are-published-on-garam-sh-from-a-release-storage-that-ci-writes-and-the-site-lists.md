@@ -1,10 +1,10 @@
-# ADR 0230: Releases are published on garam.sh from a release storage that CI writes and the site lists
+# ADR 0231: Releases are published on garam.sh from a release storage that CI writes and the site lists
 
 > Status: accepted
 > Date: 2026-12-12
 
-Drafted for #2486, which reserves no number: 0230 is the next free one
-after 0229 on `dev`.
+Drafted for #2486, which reserves no number: 0231 is the next free one
+after 0230 in the open pull requests.
 
 ## Context
 

@@ -8,6 +8,7 @@ import * as DaemonService from "./daemonservice.js";
 import * as DocumentService from "./documentservice.js";
 import * as EngineService from "./engineservice.js";
 import * as LoginService from "./loginservice.js";
+import * as MemoryService from "./memoryservice.js";
 import * as MessageService from "./messageservice.js";
 import * as OrganizationService from "./organizationservice.js";
 import * as ParticipantService from "./participantservice.js";
@@ -25,6 +26,7 @@ export {
     DocumentService,
     EngineService,
     LoginService,
+    MemoryService,
     MessageService,
     OrganizationService,
     ParticipantService,
@@ -41,6 +43,7 @@ export {
     ConnectorState,
     ListingState,
     LoginState,
+    MemoryState,
     OrgsState,
     SecretState,
     StartOutcome
@@ -55,6 +58,9 @@ export type {
     ItemDetail,
     Listing,
     LoginAnswer,
+    MemoryLine,
+    MemoryResult,
+    MemoryView,
     OrgsAnswer,
     ProductDetail,
     SecretAnswer,

@@ -456,6 +456,13 @@ The app around them is [desktop-app.md](./desktop-app.md).
 - A bot is a participant and a Bot declared at the PC's daemon under
   the same name. Its SOUL is the declared instructions; it writes its
   own memory on its data volume (decision 6).
+- Its memory, `MEMORY.md` and the files of `memory/`, is read through
+  the daemon, and the owner changes or forgets one line of it by asking
+  the daemon, which writes the file the bot reads next; the hub writes
+  nothing in the volume (ADR-0232). `internal/place/`'s `Memory`,
+  `EditMemory` and `ForgetMemory` call interface 12, and `internal/app/`'s
+  `MemoryService` binds them. A bot with no home the daemon reads, or
+  a daemon before release 0.7.0, is a state of the answer.
 - It runs on the engine its owner picks from the core's catalog, and a
   change of engine keeps its SOUL and memory and carries each
   conversation by the hand-off file the bot keeps (ADR-0226).
@@ -621,3 +628,6 @@ Where the ADR is silent the hub decides (#2438):
 - [ADR 0230](./adr/0230-a-bot-has-a-default-conversation-and-topic-conversations-that-each-keep-their-own-messages-and-hand-off-while-soul-and-memory-stay-the-bots.md)
   — a default conversation and topic conversations for each bot, each
   with its own messages and hand-off, SOUL and memory the bot's
+- [ADR 0232](./adr/0232-the-app-shows-a-bots-memory-and-changes-or-forgets-one-line-of-it-through-the-daemon-which-writes-the-file-the-bot-reads-next.md)
+  — a bot's memory read and changed through the daemon, which writes
+  the file; the hub writes nothing in the volume

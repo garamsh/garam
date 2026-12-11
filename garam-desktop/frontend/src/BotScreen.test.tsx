@@ -10,6 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { App } from "./App";
 import { stubAccount } from "./stubAccount";
+import { stubLogin } from "./stubLogin";
 import { stubHub } from "./stubHub";
 import type { Bot, Core, StopMode } from "./place";
 
@@ -59,6 +60,7 @@ function fake(first: Bot, { tooOld = false } = {}) {
   let bot = first;
   const core = {
     ...stubAccount,
+    ...stubLogin,
     ...stubHub,
     listBots: vi.fn(async () => ({ state: "read" as const, bots: [bot] })),
     startService: vi.fn(async () => ({

@@ -17,6 +17,7 @@ Each section below says which of its parts exist.
 - What it is
 - The two paths
 - Registering the PC
+- Signing the bots in to Claude
 - What it holds and what it must not
 - The releases it requires
 - Packaging
@@ -219,6 +220,39 @@ dashboard's empty state opens for a signed-in person.
   playing the connector's claim and report over the socket, against a
   fake of the API's routes. None runs with garam's connector or stack.
 
+## Signing the bots in to Claude
+
+`internal/place/` reads the place's `claude-code` login and starts,
+answers and cancels its session over interface 12 (LOGIN-1 to
+LOGIN-8), and `internal/app/`'s `LoginService` binds it. The token a
+sign-in makes never reaches the app: the daemon writes it to the
+place's login store (LOGIN-4, LOGIN-7, ADR 0058).
+
+- The dashboard shows the step "Sign in to Claude for your bots" where
+  the login is anything but `loggedIn`, or where a Bot reports
+  `WaitingForGateway`, and a Bot's screen shows it where that Bot
+  does.
+- The step starts a session and opens the address the daemon answers in
+  the system's browser, with a button to open it again. The person
+  pastes the code the sign-in page shows, and the step shows the state
+  the daemon answers: verifying, signed in with the account, failed
+  with the daemon's message, cancelled or expired. A session still
+  starting or verifying is read again every 2 seconds. A failed
+  session is started again; a session takes one code (LOGIN-6).
+- The code is held in the page's field until it is sent, which empties
+  the field first, and passes through the core in that one call. It is
+  in no log, no store, no event and no error the app keeps or shows.
+  Wails logs a bound call's arguments at debug level only, and the app
+  sets its log level to info.
+- A daemon older than 0.4.0, one started without a login store (a 404
+  of the login) and one that serves the login to another account (403
+  `login_forbidden`) are answered as states, not errors, and the step
+  says why it is unavailable where a Bot waits for it, and shows
+  nothing otherwise.
+- Its tests run garam-bot's reference daemon in the test's process,
+  with this account as the place's owner, and use the reference's
+  stand-in harness for the code.
+
 ## What it holds and what it must not
 
 - It holds the person's session, in
@@ -241,7 +275,9 @@ keyring, and calls the connectors' servers itself.
   major 0. Stopping a Bot after its current task requires 0.2 or
   later: an earlier daemon ignores the mode and stops at once, so the
   app reports it as unsupported and sends no stop. A 0.1 daemon is read
-  as holding no activity. Admitting the person needs the daemon's
+  as holding no activity. Signing the bots in to Claude requires 0.4
+  or later: an earlier daemon serves no login, and the app asks it
+  nothing. Admitting the person needs the daemon's
   `garam-bot admit` command; a daemon without it answers the command
   with an error, which the page shows with a retry. The pin is in
   `garam-desktop/go.mod`, which is authoritative for the `api` tag.

@@ -10,6 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { App } from "./App";
 import { stubAccount } from "./stubAccount";
+import { stubLogin } from "./stubLogin";
 import { stubHub } from "./stubHub";
 import type { Bot, Core } from "./place";
 
@@ -47,6 +48,7 @@ const working = (summary: string) => ({
 
 const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   ...stubAccount,
+  ...stubLogin,
   ...stubHub,
   listBots: async () => ({ state: "read", bots: await listBots() }),
   startService: async () => ({ outcome: "started", detail: "" }),

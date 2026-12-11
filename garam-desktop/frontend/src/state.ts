@@ -126,6 +126,16 @@ export function needsYou(kind: Kind): boolean {
   return kind === "unresponsive" || kind === "failed";
 }
 
+// waitsForModel says the Bot is running and waits for its model: the
+// gateway, or the place's Claude login it uses in its place.
+export function waitsForModel({ stopped, available }: Bot): boolean {
+  return (
+    !stopped &&
+    available?.status !== "True" &&
+    available?.reason === "WaitingForGateway"
+  );
+}
+
 // age reads as "4 min", "3 h" or "2 d".
 export function age(since: string, now: number): string {
   const minutes = Math.max(0, Math.floor((now - Date.parse(since)) / 60_000));

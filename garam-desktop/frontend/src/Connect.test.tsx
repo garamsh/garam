@@ -11,6 +11,7 @@ import type { Orgs, Registration } from "./account";
 import { App } from "./App";
 import type { Bot, Core } from "./place";
 import { stubAccount } from "./stubAccount";
+import { stubLogin } from "./stubLogin";
 import { stubHub } from "./stubHub";
 import { PROGRESS_MS } from "./useConnection";
 
@@ -50,6 +51,7 @@ const held = (state: Registration["state"], message = ""): Registration => ({
 
 const coreOf = (over: Partial<Core> = {}, bots: Bot[] = []): Core => ({
   ...stubAccount,
+  ...stubLogin,
   ...stubHub,
   listBots: async () => ({ state: "read", bots }),
   startService: async () => ({ outcome: "started", detail: "" }),

@@ -1,0 +1,90 @@
+package app_test
+
+import (
+	"net/http"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
+
+	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+)
+
+// serveLogins serves the reference daemon, which answers its versions
+// as 0.4.0 or later, with login answering every login route.
+func serveLogins(t *testing.T, login http.HandlerFunc) {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "app-")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	socket := filepath.Join(dir, "api.sock")
+	listener, err := v1alpha1.Listen(socket, -1)
+	require.NoError(t, err)
+	daemon := reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}})
+	mux := http.NewServeMux()
+	mux.Handle("/", daemon.Handler())
+	if login != nil {
+		mux.Handle(v1alpha1.Prefix+"/logins/", login)
+	}
+	server := &http.Server{Handler: mux, ConnContext: v1alpha1.ConnContext}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+	t.Setenv(v1alpha1.SocketEnv, socket)
+}
+
+func refuse(status int, code string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(`{"error":"` + code + `","message":"refused"}`))
+	}
+}
+
+func TestLogin_AnswersThePlacesClaudeLogin(t *testing.T) {
+	serveLogins(t, nil)
+
+	answer, err := app.NewLoginService(place.New(nil)).Login(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, app.LoginRead, answer.State)
+	require.NotNil(t, answer.Login)
+	assert.Equal(t, v1alpha1.LoginMissing, answer.Login.State)
+}
+
+// A daemon started without --user-login-dir keeps no login (LOGIN-1),
+// and one that names no owner uid serves it to none (T-5): the page
+// says why the step is unavailable rather than showing an error.
+func TestLogin_AnswersWhyTheStepIsUnavailable(t *testing.T) {
+	for name, tc := range map[string]struct {
+		handler http.HandlerFunc
+		want    app.LoginState
+	}{
+		"no login store": {refuse(http.StatusNotFound, v1alpha1.ErrNotFound), app.LoginNone},
+		"not the owner":  {refuse(http.StatusForbidden, v1alpha1.ErrLoginForbidden), app.LoginForbidden},
+	} {
+		t.Run(name, func(t *testing.T) {
+			serveLogins(t, tc.handler)
+
+			answer, err := app.NewLoginService(place.New(nil)).Login(t.Context())
+
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, answer.State)
+			assert.Nil(t, answer.Login)
+		})
+	}
+}
+
+func TestLogin_AnswersADaemonOlderThanLogins(t *testing.T) {
+	serveDaemon(t, http.StatusOK, `{"versions":[{"version":"v1alpha1","specRelease":"0.3.0"}]}`)
+
+	answer, err := app.NewLoginService(place.New(nil)).Login(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, app.LoginDaemonOlder, answer.State)
+}

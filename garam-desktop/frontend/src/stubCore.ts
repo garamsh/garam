@@ -3,11 +3,13 @@ import { AdmitOutcome, ListingState, StartOutcome } from "./place";
 import { stubAccount } from "./stubAccount";
 import { stubHub } from "./stubHub";
 import { stubLogin } from "./stubLogin";
+import { stubSettings } from "./stubSettings";
 
 // A whole core with no bot on this PC, for a test to override.
 export const stubCore = (over: Partial<Core> = {}): Core => ({
   ...stubAccount,
   ...stubLogin,
+  ...stubSettings,
   ...stubHub,
   listBots: async () => ({
     state: ListingState.ListingRead,

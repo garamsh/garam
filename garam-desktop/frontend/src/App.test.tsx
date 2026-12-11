@@ -20,6 +20,7 @@ import {
 import { ItemState, Kind, TaskState } from "./hub";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
+import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
 import {
   AdmitOutcome,
@@ -72,6 +73,7 @@ const working = (summary: string) => ({
 const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   ...stubAccount,
   ...stubLogin,
+  ...stubSettings,
   ...stubHub,
   listBots: async () => ({
     state: ListingState.ListingRead,

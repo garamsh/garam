@@ -12,6 +12,7 @@ import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1al
 import { App } from "./App";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
+import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
 import {
   AdmitOutcome,
@@ -73,6 +74,7 @@ function fake(first: Bot, { tooOld = false } = {}) {
   const core = {
     ...stubAccount,
     ...stubLogin,
+    ...stubSettings,
     ...stubHub,
     listBots: vi.fn(async () => ({
       state: ListingState.ListingRead,
@@ -187,6 +189,14 @@ test("links the words a title already says, and appends only others", async () =
     "14:02Closed PR #409PR #40Done",
     "14:02Wrote notesDone",
   ]);
+});
+
+test("shows the bot's engine", async () => {
+  await openBot(fake(busy));
+
+  expect((await screen.findByRole("definition")).textContent).toBe(
+    "Claude Code",
+  );
 });
 
 test("offers pause before restart, with no note", async () => {

@@ -18,6 +18,7 @@ import {
 import { stubAccount } from "./stubAccount";
 import { stubHub } from "./stubHub";
 import { stubLogin } from "./stubLogin";
+import { stubSettings } from "./stubSettings";
 
 afterEach(cleanup);
 
@@ -47,6 +48,7 @@ const coreOf = (login: Partial<Core>): Core =>
     ...stubAccount,
     ...stubHub,
     ...stubLogin,
+    ...stubSettings,
     openLink: vi.fn(),
     ...login,
   }) as Core;

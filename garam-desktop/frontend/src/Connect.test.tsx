@@ -25,6 +25,7 @@ import {
 } from "./place";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
+import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
 import { PROGRESS_MS } from "./useConnection";
 
@@ -68,6 +69,7 @@ const held = (state: Registration["state"], message = ""): Registration => ({
 const coreOf = (over: Partial<Core> = {}, bots: Bot[] = []): Core => ({
   ...stubAccount,
   ...stubLogin,
+  ...stubSettings,
   ...stubHub,
   listBots: async () => ({
     state: ListingState.ListingRead,

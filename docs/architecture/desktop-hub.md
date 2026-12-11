@@ -69,8 +69,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   asks `Check` for the wake again.
 - A task's result is not a send: no `Check` decides it, and it counts as
   neither a mail nor the one reply to the message that woke the bot. To
-  a bot it is mail. A bot's task input ends with how many mails it has
-  not read, where there are any.
+  a bot it is mail. A bot's task input opens with who sent the chat, by
+  identifier, and whether that is the owner or a bot, and ends with how
+  many mails it has not read, where there are any.
 - A courier moves each bot's one task on every two seconds while the app
   runs, the first time at start. A task waits while the daemon is
   unreachable or older than release 0.5.0; it fails where the daemon

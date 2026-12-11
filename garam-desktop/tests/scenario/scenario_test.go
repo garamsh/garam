@@ -407,7 +407,7 @@ func TestFirstRelease_TheOwnerWorksWithBotsFromChatToAFinishedProduct(t *testing
 
 		task := s.wake(t, "mira")
 		assert.Equal(t, asked.ID, task.id, "the chat is the bot's task")
-		assert.Equal(t, "Hello, mira.", task.content)
+		assert.Equal(t, "From: owner (the owner)\n\nHello, mira.", task.content)
 		replies := s.end(t, "mira", task.id, "Hello, Ada.")
 
 		require.Len(t, replies, 1)
@@ -552,7 +552,7 @@ func TestFirstRelease_TheOwnerWorksWithBotsFromChatToAFinishedProduct(t *testing
 		require.NoError(t, s.hub.Automations.Fire(ctx))
 
 		task := s.wake(t, "noor")
-		assert.Equal(t, "Check your inbox.", task.content)
+		assert.Equal(t, "From: owner (the owner)\n\nCheck your inbox.", task.content)
 		fired, err := s.hub.Messages.Conversation(ctx, participant.OwnerID, "noor")
 		require.NoError(t, err)
 		require.NotEmpty(t, fired)

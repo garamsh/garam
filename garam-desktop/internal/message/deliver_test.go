@@ -259,8 +259,9 @@ func TestDeliver_FailsATaskOfABotTheDaemonDoesNotHold(t *testing.T) {
 
 func TestSend_TakesWhatTheDaemonReadsInOneRequest(t *testing.T) {
 	// What the request holds besides the text, and the room kept for the
-	// line about unread mail.
-	const wrapping = len(`{"content":""}`) + len(`\n\n(Unread mail in your inbox: 2147483647)`)
+	// longest sender and the line about unread mail.
+	const wrapping = len(`{"content":""}`) + len(`From: `) + participant.IDMax + len(` (a bot)\n\n`) +
+		len(`\n\n(Unread mail in your inbox: 2147483647)`)
 	longest := strings.Repeat("a", v1alpha1.MaxBody-wrapping)
 	// Each is written as six bytes.
 	escaped := strings.Repeat("<", (v1alpha1.MaxBody-wrapping)/6+1)
@@ -333,5 +334,24 @@ func TestDeliver_TellsATaskHowMuchMailIsUnread(t *testing.T) {
 
 	given, ok := h.inputs.Load(asked.ID)
 	require.True(t, ok)
-	assert.Equal(t, "look\n\n(Unread mail in your inbox: 2)", given, "read mail is not counted")
+	assert.Equal(t, "From: owner (the owner)\n\nlook\n\n(Unread mail in your inbox: 2)", given,
+		"read mail is not counted")
+}
+
+func TestDeliver_TellsATaskWhoSentItTheOwnerOrABot(t *testing.T) {
+	h := team(t)
+	h.grant(t, "mira", permission.ActionChatSend, "noor")
+	start, err := h.ask(t, "mira", "start")
+	require.NoError(t, err)
+	asked, err := h.act(t, start, message.KindChat, "noor", "what is it", "")
+	require.NoError(t, err)
+
+	h.deliver(t)
+
+	fromOwner, ok := h.inputs.Load(start.ID)
+	require.True(t, ok)
+	assert.Equal(t, "From: owner (the owner)\n\nstart", fromOwner)
+	fromBot, ok := h.inputs.Load(asked.ID)
+	require.True(t, ok)
+	assert.Equal(t, "From: mira (a bot)\n\nwhat is it", fromBot)
 }

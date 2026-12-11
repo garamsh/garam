@@ -1,0 +1,82 @@
+package app
+
+import (
+	"context"
+	"database/sql"
+	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/automation"
+	automationsqlite "github.com/garamsh/garam/garam-desktop/internal/automation/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	bottooldaemon "github.com/garamsh/garam/garam-desktop/internal/bottool/daemon"
+	"github.com/garamsh/garam/garam-desktop/internal/connectors"
+	connectormcp "github.com/garamsh/garam/garam-desktop/internal/connectors/mcp"
+	"github.com/garamsh/garam/garam-desktop/internal/connectors/oauth"
+	connectorsqlite "github.com/garamsh/garam/garam-desktop/internal/connectors/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/document"
+	documentsqlite "github.com/garamsh/garam/garam-desktop/internal/document/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
+	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	participantdaemon "github.com/garamsh/garam/garam-desktop/internal/participant/daemon"
+	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
+	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/product"
+	productsqlite "github.com/garamsh/garam/garam-desktop/internal/product/sqlite"
+)
+
+// Hub is the hub's services as the app wires them (ADR-0219): the one
+// graph cmd/garam-desktop runs and tests/scenario drives.
+type Hub struct {
+	Participants participant.Service
+	Permissions  permission.Service
+	Messages     message.Service
+	Automations  automation.Service
+	Documents    document.Service
+	Products     product.Service
+	Connectors   connectors.Service
+	// Tools serves the bots' calls of the hub's tools over the daemon
+	// while it runs.
+	Tools *bottooldaemon.Server
+}
+
+// HubParts is what the hub is given from outside it.
+type HubParts struct {
+	// Daemon is the place's daemon, which the bots are reached through.
+	Daemon *place.Client
+	// Keyring keeps the connectors' tokens.
+	Keyring connectors.Keyring
+	// Now tells the time, and Sleep paces the tools' server.
+	Now   func() time.Time
+	Sleep place.Sleep
+}
+
+// NewHub wires the hub over db, whose migrations are applied, and keeps
+// the owner under name unless it is kept.
+func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, error) {
+	participants := participant.NewService(participantsqlite.New(db), participantdaemon.New(parts.Daemon))
+	if err := participants.EnsureOwner(ctx, name); err != nil {
+		return Hub{}, err
+	}
+	kept := messagesqlite.New(db)
+	permissions := permission.NewService(permissionsqlite.New(db), participants, kept, parts.Now)
+	messages := message.NewService(kept, participants, permissions, messagedaemon.New(parts.Daemon), parts.Now)
+	documents := document.NewService(documentsqlite.New(db), participants, parts.Now)
+	products := product.NewService(productsqlite.New(db), participants, Waker{Messages: messages}, parts.Now)
+	connected := connectors.NewService(connectorsqlite.New(db), parts.Keyring, permissions, messages,
+		connectormcp.New(), oauth.New(), connectors.GitHub)
+	return Hub{
+		Participants: participants,
+		Permissions:  permissions,
+		Messages:     messages,
+		Automations:  automation.NewService(automationsqlite.New(db), participants, messages, parts.Now),
+		Documents:    documents,
+		Products:     products,
+		Connectors:   connected,
+		Tools: bottooldaemon.New(bottool.NewService(messages, participants, documents, products, connected),
+			participants, parts.Daemon, parts.Sleep),
+	}, nil
+}

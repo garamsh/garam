@@ -52,7 +52,7 @@ function Starred({ org }: { org: string }) {
           type="button"
           aria-expanded={shown}
           onClick={() => setShown(!shown)}
-          className="flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-sidebar-foreground/70 outline-none hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground outline-none hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           Starred
           <Chevron aria-hidden className="size-3.5" />

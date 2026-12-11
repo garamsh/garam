@@ -1,13 +1,17 @@
 package hostworkspace
 
 import (
+	"bytes"
+	"fmt"
 	"io"
 	"log/slog"
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"syscall"
+	"time"
 )
 
 // SandboxConfig is what runs a Command in the host sandbox, outside any workspace.
@@ -102,6 +106,50 @@ func (p *Process) Wait() (int, error) {
 // Kill ends the command and its sandbox at once.
 func (p *Process) Kill() {
 	p.once.Do(func() { _ = syscall.Kill(-p.pid, syscall.SIGKILL) })
+}
+
+// checkTimeout bounds Check's one sandbox, which runs a command that ends at once.
+const checkTimeout = 30 * time.Second
+
+// Check runs true in a sandbox built as every Command's and every workspace's is, with the same
+// namespaces, --proc, host name and Landlock, and answers what stopped it: a host whose kernel or
+// service manager refuses one of them, such as a unit whose mounts over /proc forbid a new proc,
+// fails here, with the last line bubblewrap or the helper printed.
+func (s *Sandbox) Check() error {
+	var stderr bytes.Buffer
+	proc, err := s.Start(Command{Argv: []string{"true"}, Stderr: &stderr})
+	if err != nil {
+		return err
+	}
+	type result struct {
+		code int
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		code, err := proc.Wait()
+		done <- result{code, err}
+	}()
+	var r result
+	select {
+	case r = <-done:
+	case <-time.After(checkTimeout):
+		proc.Kill()
+		<-done
+		return fmt.Errorf("a sandbox running true did not end within %s", checkTimeout)
+	}
+	switch {
+	case r.err != nil:
+		return r.err
+	case r.code != 0 && strings.TrimSpace(stderr.String()) == "":
+		// 128 and a signal's number where a signal ended it, such as 159 for a seccomp filter's SIGSYS.
+		return fmt.Errorf("a sandbox running true exited %d and printed nothing", r.code)
+	case r.code != 0:
+		lines := strings.Split(strings.TrimSpace(stderr.String()), "\n")
+		return fmt.Errorf("a sandbox running true exited %d: %s", r.code, lines[len(lines)-1])
+	}
+
+	return nil
 }
 
 // sandbox is a Command's sandbox, egressDir the folder of its proxy's socket, empty where it sends

@@ -11,6 +11,8 @@ The packages are built from a checkout of this repository and installed on a mac
 | `/usr/bin/garam-bot` | The binary |
 | `/usr/lib/garam-bot/claude-adapter` | The `claude-code` adapter each host sandbox workspace starts |
 | `/usr/lib/garam-bot/daemon-start` | The unit's start script, which gives the daemon its socket group and the uids of the group's members |
+| `/usr/lib/garam-bot/docker-group` | The step the install and every upgrade run that keeps `garam-bot` out of `docker` in `/etc/group` |
+| `/usr/lib/garam-bot/containers.conf` | The unit drop-in that gives the daemon the `docker` group, for an owner who gives Bots containers; inert until installed |
 | `/usr/lib/systemd/system/garam-bot-daemon.service` | The system unit, `garam-bot-daemon.service` |
 | `/etc/garam-bot/daemon.env` | The daemon's flags |
 | `/etc/garam-bot/declarations/workspaceclass-standard.yaml` | The WorkspaceClass `standard`, provider `host-sandbox`, the class the app's forms give a Bot |
@@ -21,9 +23,9 @@ The packages are built from a checkout of this repository and installed on a mac
 | `/usr/lib/tmpfiles.d/garam-bot.conf` | The directories under `/etc` `systemd-tmpfiles` makes |
 | `/usr/share/polkit-1/actions/sh.garam.bot.admit.policy` | The polkit action that lets `pkexec` run `garam-bot admit` |
 
-It creates the system account `garam-bot`, the groups `garam-bot` and `garam-bot-users`, and a `docker` group where none exists. It adds `garam-bot` to `docker`, and admits `garam-connector`, the account of garam's host connector, where that account exists already, on the first install alone. The daemon keeps its state in `/var/lib/garam-bot-daemon` and serves interface 12 on `/run/garam-bot-daemon/api.sock`.
+It creates the system account `garam-bot` and the groups `garam-bot` and `garam-bot-users`, and admits `garam-connector`, the account of garam's host connector, where that account exists already, on the first install alone. The daemon keeps its state in `/var/lib/garam-bot-daemon` and serves interface 12 on `/run/garam-bot-daemon/api.sock`.
 
-A member of `docker` can act as root on the machine, so the daemon can, and so can whoever takes it over. The unit's hardening does not change that.
+The daemon is in no `docker` group: the host sandbox, every Bot's default, needs no engine, and a member of `docker` can act as root on the machine. An owner who gives Bots containers adds the group ([Give the daemon containers](#give-the-daemon-containers)).
 
 ## Build and install
 
@@ -69,7 +71,7 @@ It needs three things of the computer, and needs no flag:
    The profile lets every account's bubblewrap make user namespaces, which is what bubblewrap is for; the package does not install it for you.
 3. **Claude Code where the sandbox sees it.** The adapter runs the `claude` command it finds on `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`, so install Claude Code system-wide, for example with Node.js and `sudo npm install -g @anthropic-ai/claude-code`, which puts it under `/usr/local`. One installed in a home folder is hidden from the sandbox. To use one installed elsewhere, outside `/home`, name its folder with `--sandbox-read-only=PATH` in `DAEMON_EXTRA_FLAGS`, and link it into `/usr/local/bin`.
 
-Where one of these is missing, the daemon starts all the same, logs `the host sandbox is not linked` with the reason, and reports the provider `host-sandbox` not ready with it; a Bot of the class `standard` then waits with no workspace.
+At its start the daemon also builds one sandbox as a workspace's is, with the same namespaces and a new `/proc`. Where one of these is missing, or the kernel or the unit refuses that sandbox, the daemon starts all the same, logs `the host sandbox is not linked` with the reason, bubblewrap's or the sandbox helper's last line where it was refused, and reports the provider `host-sandbox` not ready with it; a Bot of the class `standard` then waits with no workspace. The unit leaves out the hardening that refuses it, and its comments say which; a drop-in that sets `ProtectKernelTunables`, `ProtectKernelLogs` or `ProtectHostname`, or narrows `SystemCallFilter`, stops the host sandbox the same way.
 
 The daemon logs at its start whether it is on. `--no-host-sandbox` turns it off.
 
@@ -89,7 +91,19 @@ make local-images
 
 It ends by printing a `DAEMON_WORKSPACE_FLAGS=` line. Put that line in `/etc/garam-bot/daemon.env` in place of the commented one. The line names both images by digest, as interface 3 requires, which an image that was never pushed has only on Docker's containerd image store (`docker info` lists `io.containerd.snapshotter.v1`); on another store `make local-images` fails and says so.
 
-Without that line the daemon starts, and a Bot whose class is `container` has no workspace.
+The daemon reaches the engine's socket as a member of its group, which the package does not give it. Once the engine is installed, its package having made the `docker` group, install the drop-in the package ships and restart the daemon:
+
+```sh
+sudo install -D -m 0644 /usr/lib/garam-bot/containers.conf /etc/systemd/system/garam-bot-daemon.service.d/containers.conf
+sudo systemctl daemon-reload
+sudo systemctl restart garam-bot-daemon
+```
+
+A member of `docker` can act as root on the machine. With the drop-in the daemon can, so can whoever takes it over, and so can every Bot in the host sandbox, which runs as the daemon's account and holds its groups: what escapes the sandbox, or reaches the engine's socket through a path given with `--sandbox-read-only`, is root. The unit's hardening does not change that. Without containers, leave the drop-in out. The install and every upgrade take `garam-bot` out of `docker` in `/etc/group`, so a drop-in is the one way to give it the group.
+
+Without that line the daemon starts, and a Bot whose class is `container` has no workspace; without the drop-in, its workspace cannot reach the engine.
+
+**Upgrading from a release that put the daemon in `docker`.** The upgrade takes `garam-bot` out of `docker` in `/etc/group`. Where an uncommented line of `daemon.env` names `--container-host` and `containers.conf` is not installed, it installs the drop-in above first, so the restart keeps those Bots in their containers. Where the container flags are given another way, install the drop-in and restart the daemon after the upgrade.
 
 A workspace has no network. To give it the public internet, uncomment `DAEMON_EXTRA_FLAGS=--workspace-network` in the same file; what that reaches and what it needs of the host kernel is [runtime.md](../architecture/runtime.md) §A host of several Bots.
 
@@ -226,10 +240,10 @@ sudo groupdel garam-bot-users
 sudo groupdel garam-bot   # where userdel did not already remove it
 ```
 
-Leave `docker` where an engine is installed.
+A drop-in installed under `/etc/systemd/system/garam-bot-daemon.service.d/` stays; remove it with `sudo rm -r /etc/systemd/system/garam-bot-daemon.service.d`. A release before this one made a `docker` group where no engine was installed; where none is, `sudo groupdel docker` removes it.
 
 ## Test the packages
 
-`make test-packages` installs the .deb and .rpm in a privileged Debian and Fedora container that boot systemd, verifies the unit, starts the service, reaches the socket as a member and not as another account, admits and revokes an account whose process was already running, through `pkexec` too, checks that the daemon itself refuses a revoked member of the group, checks the polkit action, checks that installing again does not admit `garam-connector` again, and removes the package.
+`make test-packages` installs the .deb and .rpm in a privileged Debian and Fedora container that boot systemd, verifies the unit, starts the service, reaches the socket as a member and not as another account, admits and revokes an account whose process was already running, through `pkexec` too, checks that the daemon itself refuses a revoked member of the group, checks that the running daemon holds no `docker` gid where an engine's group exists, checks the polkit action, checks that installing again does not admit `garam-connector` again, and removes the package.
 
-`make test-package-arch` installs the Arch package in an unprivileged container that runs no systemd, and checks the files, the account and groups `systemd-sysusers` makes and the unit, without starting the service. A privileged Arch container, or systemd inside one, is not run on this host. It configures no workspaces.
+`make test-package-arch` installs the Arch package in an unprivileged container that runs no systemd, and checks the files, the account and groups `systemd-sysusers` makes, that it makes no `docker` group, and the unit, without starting the service. It also upgrades an install whose `garam-bot` is in `docker`, with and without containers in `daemon.env`, and checks that the account leaves the group and that the drop-in is installed, and verifies, only where containers are given. A privileged Arch container, or systemd inside one, is not run on this host. It configures no workspaces.

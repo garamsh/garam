@@ -7,7 +7,7 @@ set -eu
 # are systemd-tmpfiles'; both files serve every package format.
 systemd-sysusers /usr/lib/sysusers.d/garam-bot.conf
 systemd-tmpfiles --create /usr/lib/tmpfiles.d/garam-bot.conf
-usermod --append --groups docker garam-bot
+/usr/lib/garam-bot/docker-group
 
 # garam's host connector, where it is installed already, reaches the socket as a person does.
 if getent passwd garam-connector >/dev/null; then

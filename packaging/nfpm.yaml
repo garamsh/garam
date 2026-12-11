@@ -66,10 +66,26 @@ contents:
     dst: /usr/bin/garam-bot
     file_info:
       mode: 0755
+  # The host sandbox's default entrypoint, which every Bot of the class
+  # `standard` starts (garam-bot cmd/garam-bot/daemon_sandbox.go).
+  - src: packaging/out/files/usr/lib/garam-bot/claude-adapter
+    dst: /usr/lib/garam-bot/claude-adapter
+    file_info:
+      mode: 0755
   - src: packaging/out/garam-bot/daemon-start.sh
     dst: /usr/lib/garam-bot/daemon-start
     file_info:
       mode: 0755
+  - src: packaging/out/garam-bot/docker-group.sh
+    dst: /usr/lib/garam-bot/docker-group
+    file_info:
+      mode: 0755
+  # The drop-in an owner installs to give Bots containers; inert where
+  # it is.
+  - src: packaging/out/garam-bot/containers.conf
+    dst: /usr/lib/garam-bot/containers.conf
+    file_info:
+      mode: 0644
   - src: packaging/out/garam-bot/garam-bot-daemon.service
     dst: /usr/lib/systemd/system/garam-bot-daemon.service
     file_info:
@@ -81,6 +97,13 @@ contents:
       mode: 0644
   - src: packaging/out/garam-bot/workspaceclass.yaml
     dst: /etc/garam-bot/declarations/workspaceclass-standard.yaml
+    type: config|noreplace
+    file_info:
+      mode: 0644
+  # The class `container`, as garam-bot-daemon ships it, so the bundle
+  # and the separate daemon install the same declarations (ADR-0217).
+  - src: packaging/out/garam-bot/workspaceclass-container.yaml
+    dst: /etc/garam-bot/declarations/workspaceclass-container.yaml
     type: config|noreplace
     file_info:
       mode: 0644
@@ -102,8 +125,10 @@ scripts:
   postremove: packaging/postremove.sh
 # Depends: the union of the three packages': systemd and the account
 # tools for the daemon and the connector, and the libraries the app
-# links. Recommends: the engine a bot's workspace runs in and pkexec,
-# which only a desktop admits a person through. Replaces and Conflicts:
+# links. Recommends: bubblewrap, which runs every bot's workspace in the
+# host sandbox (ADR-0220), the engine a bot whose class is `container`
+# runs in, and pkexec, which only a desktop admits a person through, as
+# garam-bot-daemon recommends them. Replaces and Conflicts:
 # the three packages it carries, so installing the bundle removes any of
 # them already present — deb `Replaces`/`Conflicts`, rpm `Obsoletes` and
 # Arch `replaces` — and the bundle and one of them are alternatives and
@@ -118,6 +143,7 @@ overrides:
       - libwebkitgtk-6.0-4
       - libsoup-3.0-0
     recommends:
+      - bubblewrap
       - docker.io | docker-ce
       - pkexec
     replaces:
@@ -137,6 +163,7 @@ overrides:
       - webkitgtk6.0
       - libsoup3
     recommends:
+      - bubblewrap
       - (moby-engine or docker-ce)
       - polkit
     replaces:
@@ -156,6 +183,7 @@ overrides:
       - webkitgtk-6.0
       - libsoup3
     recommends:
+      - "bubblewrap: run a bot's workspace in the host sandbox"
       - "docker: run a bot's workspace in a container"
       - "polkit: let a desktop admit a person through pkexec"
     replaces:

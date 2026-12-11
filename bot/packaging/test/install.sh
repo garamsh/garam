@@ -24,6 +24,9 @@ versions() {
 
 # The connector's account, there before the package, is admitted by the first install alone.
 useradd --system garam-connector
+# An engine's group, there before the package as an engine's package makes it; the daemon stays out
+# of it (#2429).
+groupadd --system docker
 connector=/etc/garam-bot/admit.d/$(id -u garam-connector)
 case $package in
 *.deb) apt-get install -y -q --no-install-recommends "$package" ;;
@@ -40,10 +43,10 @@ esac
 
 systemd-analyze verify "/usr/lib/systemd/system/$unit"
 getent passwd garam-bot >/dev/null || fail "no account garam-bot"
-for group in garam-bot garam-bot-users docker; do
+for group in garam-bot garam-bot-users; do
 	getent group "$group" >/dev/null || fail "no group $group"
 done
-id -nG garam-bot | grep -qw docker || fail "garam-bot is not in docker"
+! id -nG garam-bot | grep -qw docker || fail "garam-bot is in docker"
 [ -z "$(getent group garam-bot-users | cut -d: -f4)" ] || fail "the package added a member to garam-bot-users"
 
 useradd --create-home member
@@ -56,6 +59,9 @@ for _ in $(seq 30); do
 	sleep 1
 done
 systemctl is-active --quiet "$unit" || { journalctl -u "$unit" --no-pager; fail "$unit is not active"; }
+docker_gid=$(getent group docker | cut -d: -f3)
+sed -n 's/^Groups://p' "/proc/$(systemctl show -p MainPID --value "$unit")/status" | tr -s ' \t' '\n' |
+	grep -qx "$docker_gid" && fail "the daemon holds the docker group"
 
 mode /run/garam-bot-daemon "710 garam-bot:garam-bot-users"
 mode "$socket" "660 garam-bot:garam-bot-users"

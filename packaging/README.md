@@ -39,10 +39,22 @@ carries the connector's default server root (`connector/README.md`
 §Server root), so a first install needs no certificate step.
 
 It makes the accounts and groups the connector and the daemon need,
-adds `garam-bot` to `docker`, admits the connector's account to the
-daemon's socket, and enables and starts `garam-bot-daemon.service` and
-`garam-connector.service`. A first install needs no `systemctl`
-command.
+admits the connector's account to the daemon's socket, and enables and
+starts `garam-bot-daemon.service` and `garam-connector.service`. A
+first install needs no `systemctl` command.
+
+It carries the daemon's files as `garam-bot-daemon` does: the
+`claude-code` adapter, which every Bot of the class `standard` starts
+in the host sandbox (ADR-0220), and both WorkspaceClasses, `standard`
+and `container`. It recommends bubblewrap, which that sandbox needs.
+
+It keeps `garam-bot` out of `docker`, at the first install and at
+every upgrade: a member of `docker` can act as root on the machine,
+and the host sandbox needs no engine. An owner who gives Bots
+containers installs the drop-in the package ships, as
+`bot/docs/operations/daemon-linux.md` §Give the daemon containers
+says; an upgrade whose `daemon.env` already gives containers installs
+it.
 
 ## Still owed
 

@@ -42,6 +42,8 @@ for file in \
 	/usr/bin/garam-desktop \
 	/usr/bin/garam-connector \
 	/usr/bin/garam-bot \
+	/usr/lib/garam-bot/claude-adapter \
+	/etc/garam-bot/declarations/workspaceclass-container.yaml \
 	/usr/lib/systemd/system/garam-connector.service \
 	/usr/lib/systemd/system/garam-bot-daemon.service \
 	/etc/garam/connector.env \
@@ -55,6 +57,9 @@ grep -q 'BEGIN CERTIFICATE' /etc/garam/server-root.crt ||
 	fail "the server root is not a certificate"
 getent passwd garam-connector >/dev/null || fail "no account garam-connector"
 getent passwd garam-bot >/dev/null || fail "no account garam-bot"
+mode /usr/lib/garam-bot/claude-adapter "755 root:root"
+! id -nG garam-bot | grep -qw docker || fail "garam-bot is in docker"
+dpkg-query -W -f '${Recommends}' garam | grep -qw bubblewrap || fail "bubblewrap is not recommended"
 
 # The bundle also installs where none of them is present.
 dpkg -r garam

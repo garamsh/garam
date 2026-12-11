@@ -4,9 +4,9 @@ What an operator needs to run the package that serves interface 3 over naru's Ma
 
 ## Running against a real naru
 
-`make conformance-naru-live` runs, as one registered caller, the lifecycle check of garamsh/naru#378's criterion 7 (create, stop, start, delete, and the workspace's names through naru-proxy) and then interface 3's suite. garam-bot reads the criterion's "URL alias" as the workspace's stable name; the run also checks a naru alias when given one.
+`make conformance-naru-live` runs, as one registered caller, the lifecycle check of garamsh/naru#378's criterion 7 (create, stop, start, delete, and the workspace's names through mvm-proxy) and then interface 3's suite. garam-bot reads the criterion's "URL alias" as the workspace's stable name; the run also checks a naru alias when given one.
 
-The machine needs a checkout of this repository, Go, `make`, and network access to orch's Machine API and to naru-proxy.
+The machine needs a checkout of this repository, Go, `make`, and network access to orch's Machine API and to mvm-proxy.
 
 ### Once, before the run
 
@@ -17,8 +17,8 @@ The machine needs a checkout of this repository, Go, `make`, and network access 
      --output type=image,name=<registry>/conformance:live,push=true,oci-mediatypes=true .
    ```
 
-2. Have the naru operator write a one-time caller token for the caller `garam-bot` with `naructl caller token` into a file of mode 0600. It lives an hour by default.
-3. For the alias check, have the operator grant `garam-bot` an alias domain outside the zone with `naructl`, and make a certificate and key for one hostname in it. No DNS record is needed: the run dials naru-proxy's address with the hostname as SNI.
+2. Have the naru operator write a one-time caller token for the caller `garam-bot` with `mvmctl caller token` into a file of mode 0600. It lives an hour by default.
+3. For the alias check, have the operator grant `garam-bot` an alias domain outside the zone with `mvmctl`, and make a certificate and key for one hostname in it. No DNS record is needed: the run dials mvm-proxy's address with the hostname as SNI.
 
 ### Run
 
@@ -30,7 +30,7 @@ export NARU_LIVE_ROOTS_FILE=/path/orch-ca.pem          # the only roots trusted 
 export NARU_LIVE_TOKEN_FILE=/path/caller.token
 export NARU_LIVE_STATE_DIR=/path/state                 # keeps the caller's key and certificate
 export NARU_LIVE_ZONE=<orch's machine zone>
-export NARU_LIVE_PROXY_ADDRESS=<naru-proxy host>:443
+export NARU_LIVE_PROXY_ADDRESS=<mvm-proxy host>:443
 export NARU_LIVE_IMAGE=<registry>/conformance@sha256:<digest>
 # The alias check: all three, or none.
 export NARU_LIVE_ALIAS_HOSTNAME=<hostname>
@@ -48,8 +48,8 @@ The token file is read only while the state directory holds no certificate, so a
 `--- PASS: TestLive/criterion7` in the output, with these lines in order; `grep -E 'criterion7|^ *--- |conformance-naru-live:' naru-live.log` selects them:
 
 - `criterion7: create: workspace … is Running as Machine …`
-- `criterion7: stable name m-<id>.<zone> answered through naru-proxy`
-- `criterion7: alias <hostname> answered through naru-proxy with its certificate`
+- `criterion7: stable name m-<id>.<zone> answered through mvm-proxy`
+- `criterion7: alias <hostname> answered through mvm-proxy with its certificate`
 - `criterion7: stop: Stopped`
 - `criterion7: start: Running, and stable name … answered again`, then the alias line again
 - `criterion7: alias <hostname> deleted and no longer answers`

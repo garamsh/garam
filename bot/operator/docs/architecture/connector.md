@@ -139,13 +139,13 @@ These follow garam-bot's ADR 0034 and naru ADR 0116. The provider is garam-bot's
 
 - **The connector runs it where `--naru-url` is set.** The chart sets it under `connector.naru`, off by default.
   - With it set, the connector refuses to start without the other options it requires: `--naru-root-file`, `--naru-registration-token-file`, `--naru-caller-secret`, `--naru-proxy-address`, `--naru-root-disk-bytes` and `--connector-deployment`.
-  - Any `--naru-*` option without `--naru-url` is refused too. `--naru-proxy-root-file` is optional, and without it the system's roots verify naru-proxy.
+  - Any `--naru-*` option without `--naru-url` is refused too. `--naru-proxy-root-file` is optional, and without it the system's roots verify mvm-proxy.
 - **It is established before the connector serves.**
   - The provider loads its caller pair from the caller Secret. With none, it registers once with the token file's token. A failure stops the start.
   - It then follows the caller's event log, and renews the certificate in its last 30 days, for as long as the connector runs.
 - **The caller key and certificate stay in the caller Secret**, which the chart creates empty and the connector alone writes. They are never logged, reported or put in a workspace.
 - **A refused renewal is a Warning Event on the connector's Deployment**, reason `NaruCallerCertificate`, and an error line in the log. The certificate then renews no more, and the operator places a new registration token before it expires. Interface 4's report carries no such warning yet (garam-bot#1248).
-- **Its egress** is the ranges and ports `connector.naru.egress` names, for orch and naru-proxy.
+- **Its egress** is the ranges and ports `connector.naru.egress` names, for orch and mvm-proxy.
 
 ### Bots' workspaces
 
@@ -164,7 +164,7 @@ These follow [ADR 0099](adr/0099-serve-every-bots-process-its-workspace-from-the
   - **The chart renders it,** labelled for its release and `pod-security.kubernetes.io/enforce: restricted`, so Helm refuses a second release that names it.
   - **The default ServiceAccount.** The connector sets `automountServiceAccountToken: false` on its `default` ServiceAccount at start, before it serves any workspace. It waits while that ServiceAccount is not made yet, and through a conflicting update.
   - **The Pod provider**, moved to garam-bot's `pkg/podworkspace`, runs there with the rights garam-bot `interfaces.md` lists. Its `Capabilities.Egress` is `workspaces.pod.enforcesNetworkPolicy`, true by default, which needs a network plugin that enforces NetworkPolicy egress.
-  - **The naru Machine provider** stays as it runs. A Machine's port is guarded by the adapter's token alone, since naru-proxy serves it to whoever reaches it. Its file write does not yet promise to follow no link, as interface 7's FILE-1 requires, so a link planted in a Machine can redirect a token file within that Machine alone, until naru#455 (ADR 0099's errata).
+  - **The naru Machine provider** stays as it runs. A Machine's port is guarded by the adapter's token alone, since mvm-proxy serves it to whoever reaches it. Its file write does not yet promise to follow no link, as interface 7's FILE-1 requires, so a link planted in a Machine can redirect a token file within that Machine alone, until naru#455 (ADR 0099's errata).
   - **Choosing a provider.** A WorkspaceClass's `spec.provider`, `pod` or `naru`, picks one.
 - **Each workspace is named per Bot and per release, and isolated.**
   - **Naming.** Its name is `w<release>-<bot>`, hashes of the release and of the Bot's namespace, name, UID and attachment. It carries labels naming the release and the Bot, where its provider keeps labels: the Pod provider does, and the naru Machine provider does not yet.

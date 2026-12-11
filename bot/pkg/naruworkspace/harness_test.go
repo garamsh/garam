@@ -22,8 +22,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/naru/lib/machineapi"
-	"github.com/garamsh/naru/lib/machineapi/machineapifake"
+	"github.com/garamsh/mvmd/lib/machineapi"
+	"github.com/garamsh/mvmd/lib/machineapi/machineapifake"
 
 	"github.com/garamsh/garam/bot/pkg/naruworkspace"
 )
@@ -35,7 +35,7 @@ const zone = "example.test"
 const callerName = "garam-bot"
 
 // fleet is a naru fleet for the provider's tests: machineapifake in place of orch, reached through a
-// gate the test can close, and a stand-in for naru-proxy.
+// gate the test can close, and a stand-in for mvm-proxy.
 type fleet struct {
 	t      *testing.T
 	server *machineapifake.Server
@@ -241,7 +241,7 @@ func (g *gate) open() {
 	g.closed = false
 }
 
-// proxyDouble stands in for naru-proxy: it terminates TLS with a certificate for *.<zone>, or the
+// proxyDouble stands in for mvm-proxy: it terminates TLS with a certificate for *.<zone>, or the
 // alias's own, and, for an SNI that is the stable name of the tcp service of a running Machine of
 // the caller or an alias of one, echoes what it is sent, as the conformance image does on its port.
 // Any other SNI is closed.

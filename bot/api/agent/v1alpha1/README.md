@@ -21,7 +21,7 @@ The normative specification of garam-bot's interface 2, the agent, at version `v
 - **One brain per session.** A session runs one harness. Another agent a bot works with is an MCP tool of the session, not a second harness in it.
 - **What the protocol carries:** a session (who the bot is, its instructions, where its model and its tools are), the tasks the bot gives it from its mailbox, and the events the harness produces. Through the events the bot's process keeps the bot's memory, so the memory belongs to the bot and not to the harness.
 
-The package's types are the schema, as `garamsh/naru`'s `lib/machineapi` holds its API's, and `check.go` holds the rules every adapter applies (`CheckSession`, `TaskRequest.Check`).
+The package's types are the schema, as `garamsh/mvmd`'s `lib/machineapi` holds its API's, and `check.go` holds the rules every adapter applies (`CheckSession`, `TaskRequest.Check`).
 
 | Implementation | Harness | State |
 |---|---|---|
@@ -51,7 +51,7 @@ The first two implementations the suite runs against are `agentfake` and the cla
 
 - **AUTH-1.** Every request MUST carry `Authorization: Bearer <token>`, where the token is the content of `TokenPath`, `/run/garam-bot/agent/token`, in the workspace, surrounding white space removed. The adapter MUST read the file at each request and MUST answer a request without that token with 401 `unauthorized`.
 - The caller makes the token, at least 128 bits from a cryptographically secure source, and writes it with interface 3's `WriteFile` before it first reaches the adapter. It replaces it at least every hour, as it does the other tokens (CRED-1), so a token read out of the workspace is worth an hour at most. It is the workspace's own and grants nothing outside it: it is not a garam credential.
-- The token, not the connection, is the bar. A provider may serve the adapter's port to more than the caller: naru-proxy serves a Machine's services to whoever reaches it (interface 3's DIAL-1).
+- The token, not the connection, is the bar. A provider may serve the adapter's port to more than the caller: mvm-proxy serves a Machine's services to whoever reaches it (interface 3's DIAL-1).
 
 ## Sessions
 

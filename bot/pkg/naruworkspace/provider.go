@@ -15,7 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/garamsh/naru/lib/machineapi"
+	"github.com/garamsh/mvmd/lib/machineapi"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
@@ -35,9 +35,9 @@ type Config struct {
 	TokenFile string
 	// Store keeps the caller's key and certificate at the place.
 	Store CredentialStore
-	// ProxyAddress is naru-proxy's host:port, which Dial reaches a Machine's port through.
+	// ProxyAddress is mvm-proxy's host:port, which Dial reaches a Machine's port through.
 	ProxyAddress string
-	// ProxyRoots verify naru-proxy's certificate. Nil is the system's roots.
+	// ProxyRoots verify mvm-proxy's certificate. Nil is the system's roots.
 	ProxyRoots *x509.CertPool
 	// RootDiskBytes is the root disk of every Machine, the place's configuration (README §Mapping
 	// onto naru's Machine API).
@@ -94,7 +94,7 @@ func New(cfg Config) (*Provider, error) {
 		return nil, errors.New("naruworkspace: a warning hook and a logger are required")
 	}
 	if _, _, err := net.SplitHostPort(cfg.ProxyAddress); err != nil {
-		return nil, fmt.Errorf("naruworkspace: naru-proxy's address %q is not host:port", cfg.ProxyAddress)
+		return nil, fmt.Errorf("naruworkspace: mvm-proxy's address %q is not host:port", cfg.ProxyAddress)
 	}
 	if cfg.FollowEvery == 0 {
 		cfg.FollowEvery = time.Second

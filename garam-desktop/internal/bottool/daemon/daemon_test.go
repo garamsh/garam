@@ -502,7 +502,7 @@ func TestServer_BotsWriteAndReadEachOthersDocuments(t *testing.T) {
 		arguments map[string]string
 		says      string
 	}{
-		"another format": {map[string]string{"title": "x", "format": "pdf", "content": ""}, "md, html or txt"},
+		"another format": {map[string]string{"title": "x", "format": "pdf", "content": ""}, "md, html, txt or canvas"},
 		"no title":       {map[string]string{"title": " ", "format": "txt", "content": ""}, "needs a title"},
 		"too large": {
 			map[string]string{"title": "x", "format": "txt", "content": strings.Repeat("x", document.MaxContentBytes+1)},

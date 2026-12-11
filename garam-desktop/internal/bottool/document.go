@@ -12,7 +12,7 @@ import (
 
 // formatSchema is a document's format as a tool's schema names it.
 var formatSchema = `{"type":"string","enum":["md","html","txt"],` +
-	`"description":"How the content is written: md (Markdown), html or txt (plain text)"}`
+	`"description":"How the content is written: md (Markdown), html, txt (plain text) or canvas (pages of drawn elements, see read_canvas)"}`
 
 // limits says what the hub refuses, so a model writes within it.
 var limits = fmt.Sprintf("A title is required and at most %d characters, a description at most %d, "+
@@ -141,6 +141,117 @@ var documentTools = [...]Tool{
 			`"version":{"type":"integer","description":"The version to undo, from list_versions"}},` +
 			`"required":["id","version"],"additionalProperties":false}`),
 	},
+	{
+		Name: ReadCanvas,
+		Description: "Read a canvas document's pages, or one page's elements: each element's id, type, place, size and " +
+			"text. A canvas is written as content in format canvas: the line " + document.CanvasSignature + ", then for each page " +
+			"a line `# {\"id\":\"p1\",\"name\":\"Page 1\"}` and its elements under it, one Excalidraw element as JSON a line " +
+			"(id, type of rectangle, diamond, ellipse, arrow, line, freedraw, text, frame or image, x, y, width, height, " +
+			"strokeColor, backgroundColor, points, text). Add an element by adding its line; change one by changing its line. " +
+			fmt.Sprintf("At most %d pages, %d elements a page and %d KiB an element.", document.MaxCanvasPages,
+				document.MaxPageElements, document.MaxElementBytes>>10),
+		Schema: json.RawMessage(`{"type":"object","properties":{` + idSchema + `,` +
+			`"page":{"type":"string","description":"A page's id, from the pages this tool lists without it"}},` +
+			`"required":["id"],"additionalProperties":false}`),
+	},
+	{
+		Name: ExportCanvasPage,
+		Description: "Export one page of a canvas document as an SVG image a person or a bot shares; " +
+			"the first page where none is named.",
+		Schema: json.RawMessage(`{"type":"object","properties":{` + idSchema + `,` +
+			`"page":{"type":"string","description":"A page's id, from read_canvas"}},` +
+			`"required":["id"],"additionalProperties":false}`),
+	},
+}
+
+// pageArguments name a canvas and one of its pages.
+type pageArguments struct {
+	ID   string `json:"id"`
+	Page string `json:"page"`
+}
+
+// canvasOf answers the pages of the canvas document a.ID.
+func (s *service) canvasOf(ctx context.Context, id string) (document.Document, []document.CanvasPage, error) {
+	d, err := s.documents.Get(ctx, id)
+	if err != nil {
+		return d, nil, unknown(err, id)
+	}
+	if d.Format != document.FormatCanvas {
+		return d, nil, fmt.Errorf("document %q is %s, not a canvas", id, d.Format)
+	}
+	pages, err := document.ParseCanvas(d.Content)
+	return d, pages, err
+}
+
+type canvasPageSummary struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Elements int    `json:"elements"`
+}
+
+type canvasElementSummary struct {
+	ID     string  `json:"id"`
+	Type   string  `json:"type"`
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	Width  float64 `json:"width"`
+	Height float64 `json:"height"`
+	Text   string  `json:"text,omitempty"`
+	Name   string  `json:"name,omitempty"`
+}
+
+// readCanvas lists a canvas's pages, or one page's elements.
+func (s *service) readCanvas(ctx context.Context, c Call) (any, error) {
+	var a pageArguments
+	if err := arguments(c, &a); err != nil {
+		return nil, err
+	}
+	d, pages, err := s.canvasOf(ctx, a.ID)
+	if err != nil {
+		return nil, err
+	}
+	if a.Page == "" {
+		summary := []canvasPageSummary{}
+		for _, p := range pages {
+			summary = append(summary, canvasPageSummary{ID: p.ID, Name: p.Name, Elements: len(p.Elements)})
+		}
+		return map[string]any{"id": d.ID, "title": d.Title, "version": d.Version, "pages": summary}, nil
+	}
+	for _, p := range pages {
+		if p.ID != a.Page {
+			continue
+		}
+		elements := []canvasElementSummary{}
+		for _, e := range p.Elements {
+			if !e.IsDeleted {
+				elements = append(elements, canvasElementSummary{
+					ID: e.ID, Type: e.Type, X: e.X, Y: e.Y, Width: e.Width, Height: e.Height, Text: e.Text, Name: e.Name,
+				})
+			}
+		}
+		return map[string]any{
+			"id": d.ID, "version": d.Version, "page": canvasPageSummary{ID: p.ID, Name: p.Name, Elements: len(p.Elements)},
+			"elements": elements,
+		}, nil
+	}
+	return nil, document.ErrUnknownPage
+}
+
+// exportCanvasPage answers a page's SVG as the text it is, carried once.
+func (s *service) exportCanvasPage(ctx context.Context, c Call) Answer {
+	var a pageArguments
+	if err := arguments(c, &a); err != nil {
+		return failed(err.Error())
+	}
+	d, _, err := s.canvasOf(ctx, a.ID)
+	if err != nil {
+		return failed(err.Error())
+	}
+	svg, err := document.CanvasSVG(d.Content, a.Page)
+	if err != nil {
+		return failed(err.Error())
+	}
+	return Answer{Text: svg}
 }
 
 // listed is one document as a list shows it to a bot.

@@ -21,10 +21,12 @@ const (
 	FormatMarkdown Format = "md"
 	FormatHTML     Format = "html"
 	FormatText     Format = "txt"
+	// FormatCanvas is pages of drawn elements (ADR-0229).
+	FormatCanvas Format = "canvas"
 )
 
 // Formats are the formats a document may be in.
-var Formats = []Format{FormatMarkdown, FormatHTML, FormatText}
+var Formats = []Format{FormatMarkdown, FormatHTML, FormatText, FormatCanvas}
 
 // The limits on what a document says. Content is counted in bytes of
 // UTF-8 and holds no control character but a tab or a line break, so
@@ -87,7 +89,7 @@ var (
 	ErrDescription = errorx.New(errorx.KindInvalidArgument,
 		fmt.Sprintf("a document's description is at most %d characters", MaxDescribeRunes))
 	// ErrFormat is content in a format the hub does not keep.
-	ErrFormat = errorx.New(errorx.KindInvalidArgument, "a document's format is md, html or txt")
+	ErrFormat = errorx.New(errorx.KindInvalidArgument, "a document's format is md, html, txt or canvas")
 	// ErrTooLarge is content over MaxContentBytes.
 	ErrTooLarge = errorx.New(errorx.KindInvalidArgument,
 		fmt.Sprintf("a document's content is at most %d bytes (%d KiB)", MaxContentBytes, MaxContentBytes>>10))
@@ -411,6 +413,9 @@ func (d Draft) valid() (Draft, error) {
 	if err := validContent(d.Content); err != nil {
 		return Draft{}, err
 	}
+	if err := validFormat(d.Format, d.Content); err != nil {
+		return Draft{}, err
+	}
 	return d, nil
 }
 
@@ -423,6 +428,16 @@ func validContent(content string) error {
 		return ErrTooLarge
 	}
 	return nil
+}
+
+// validFormat says why content cannot be kept in format, once it passed
+// validContent: a canvas reads as pages of elements.
+func validFormat(format Format, content string) error {
+	if format != FormatCanvas {
+		return nil
+	}
+	_, err := ParseCanvas(content)
+	return err
 }
 
 // text reports whether s is UTF-8 with no control character but a tab

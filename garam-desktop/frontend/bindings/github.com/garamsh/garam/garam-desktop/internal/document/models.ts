@@ -166,6 +166,11 @@ export enum Format {
     FormatMarkdown = "md",
     FormatHTML = "html",
     FormatText = "txt",
+
+    /**
+     * FormatCanvas is pages of drawn elements (ADR-0229).
+     */
+    FormatCanvas = "canvas",
 };
 
 /**

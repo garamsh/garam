@@ -98,6 +98,13 @@ func migrate(ctx context.Context, db *sql.DB) error {
 
 // step applies the next migration, and reports that none is left.
 func step(ctx context.Context, db *sql.DB, files []string) (bool, error) {
+	// A migration that rebuilds a table drops it while others refer to
+	// it, which with foreign keys on deletes what cascades from it. The
+	// pragma is the connection's and the pool holds one.
+	if _, err := db.ExecContext(ctx, "PRAGMA foreign_keys = OFF"); err != nil {
+		return false, err
+	}
+	defer func() { _, _ = db.ExecContext(context.WithoutCancel(ctx), "PRAGMA foreign_keys = ON") }()
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err

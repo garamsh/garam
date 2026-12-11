@@ -220,6 +220,13 @@ func (s *service) Push(ctx context.Context, sessionID string, update []byte) err
 		if err := validContent(text); err != nil {
 			return errorx.Wrap(ErrResync, err.Error())
 		}
+		latest, err := s.repository.Version(ctx, se.document, r.latest)
+		if err != nil {
+			return err
+		}
+		if err := validFormat(latest.Format, text); err != nil {
+			return errorx.Wrap(ErrResync, err.Error())
+		}
 		revision, err := s.repository.Write(ctx, Write{
 			Document: se.document, Revision: r.revision, Update: update, Pending: se.participant,
 		})

@@ -120,6 +120,12 @@ export const stubHub: HubCore = {
   }),
   cancelConnectorSignIn: async () => {},
   secrets: async () => [],
+  checkUpdate: async () => ({
+    current: "0.1.0",
+    latest: "0.1.0",
+    available: false,
+    downloadUrl: "https://garam.sh/download",
+  }),
   addSecret: async () => {
     throw new Error("no hub");
   },

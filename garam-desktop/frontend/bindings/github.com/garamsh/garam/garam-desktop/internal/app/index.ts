@@ -16,6 +16,7 @@ import * as ProductService from "./productservice.js";
 import * as RegistrationService from "./registrationservice.js";
 import * as SecretService from "./secretservice.js";
 import * as SettingsService from "./settingsservice.js";
+import * as UpdateService from "./updateservice.js";
 export {
     AccountService,
     AutomationService,
@@ -31,7 +32,8 @@ export {
     ProductService,
     RegistrationService,
     SecretService,
-    SettingsService
+    SettingsService,
+    UpdateService
 };
 
 export {
@@ -56,5 +58,6 @@ export type {
     OrgsAnswer,
     ProductDetail,
     SecretAnswer,
-    StopAnswer
+    StopAnswer,
+    Update
 } from "./models.js";

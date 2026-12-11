@@ -66,6 +66,7 @@ func main() {
 			application.NewService(app.NewSettingsService(hub.Permissions)),
 			application.NewService(app.NewConnectorService(hub.Connectors)),
 			application.NewService(app.NewSecretService(hub.Secrets)),
+			application.NewService(app.NewUpdateService(app.Version, app.ReleasesURL, nil)),
 			application.NewService(&delivery{messages: hub.Messages, tools: hub.Tools}),
 			application.NewService(&repair{participants: hub.Participants}),
 			application.NewService(app.NewAutomationService(hub.Automations)),

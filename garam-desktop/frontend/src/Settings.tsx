@@ -3,6 +3,7 @@ import { Separator } from "@garam/design/ui/separator";
 import { MonitorIcon } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 
+import { Advanced } from "./Advanced";
 import { Automations } from "./Automations";
 import { Connectors } from "./Connectors";
 import { Groups } from "./Groups";
@@ -25,6 +26,7 @@ const SECTIONS = {
   secrets: "Secrets",
   automations: "Automations",
   limits: "Bot-to-bot limits",
+  advanced: "Advanced",
 } as const;
 
 export type SettingsSection = keyof typeof SECTIONS;
@@ -39,6 +41,7 @@ const OF_THIS_PC: SettingsSection[] = [
   "secrets",
   "automations",
   "limits",
+  "advanced",
 ];
 
 // Settings: its sections at the left, the current organization's apart
@@ -202,6 +205,8 @@ function Page({
       return <Automations core={core} />;
     case "limits":
       return <HubSettings core={core} />;
+    case "advanced":
+      return <Advanced core={core} />;
   }
 }
 

@@ -7,6 +7,7 @@ import {
   ProductService,
   SecretService,
   SettingsService,
+  UpdateService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as automation from "../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
 import type * as connectors from "../bindings/github.com/garamsh/garam/garam-desktop/internal/connectors";
@@ -26,6 +27,7 @@ export {
   ConnectorState,
   type SecretAnswer,
   SecretState,
+  type Update,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 export { Every } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
 export { SignInState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/connectors";
@@ -275,6 +277,8 @@ export const hubCore = {
   handOn: async (item: string, next: string[]) =>
     await ProductService.HandOn(item, next),
   finishItem: async (id: string) => await ProductService.FinishItem(id),
+  // Asks garam.sh whether a release newer than this app exists.
+  checkUpdate: async () => await UpdateService.CheckUpdate(),
 };
 
 export type HubCore = typeof hubCore;

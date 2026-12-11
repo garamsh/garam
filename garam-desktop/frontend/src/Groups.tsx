@@ -1,0 +1,282 @@
+import { Button } from "@garam/design/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@garam/design/ui/dialog";
+import { Input } from "@garam/design/ui/input";
+import { useState } from "react";
+
+import type { Group, HubCore, Participant } from "./hub";
+import { message } from "./message";
+import { nameOf } from "./names";
+import { usePolled } from "./usePolled";
+
+export const SELECT =
+  "h-9 rounded-md border bg-background px-2 text-sm font-normal";
+
+// The groups: each one's name, lead and members, and the form that
+// creates one. Groups are changed and removed nowhere.
+export function Groups({ core }: { core: HubCore }) {
+  const participants = usePolled(core.participants).data;
+  const names = nameOf(participants);
+  const { data: groups, failure, refresh } = usePolled(core.groups);
+  const [creating, setCreating] = useState(false);
+
+  return (
+    <section aria-label="Groups" className="flex flex-col gap-3">
+      <div className="flex items-center gap-3">
+        <h2 className="text-lg font-semibold">Groups</h2>
+        {!creating && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-auto"
+            onClick={() => setCreating(true)}
+          >
+            New group
+          </Button>
+        )}
+      </div>
+      <p className="text-sm text-muted-foreground">
+        A group acts through its lead: what it manages or owns is its lead’s to
+        act on.
+      </p>
+      {failure && (
+        <p role="alert" className="text-xs text-danger">
+          Couldn’t read the groups: {failure}
+        </p>
+      )}
+      {creating && participants && (
+        <div className="rounded-xl border bg-card p-4">
+          <GroupForm
+            core={core}
+            participants={participants}
+            created={() => {
+              setCreating(false);
+              refresh();
+            }}
+            cancel={() => setCreating(false)}
+          />
+        </div>
+      )}
+      {groups?.length === 0 && (
+        <p className="text-sm text-muted-foreground">No groups yet.</p>
+      )}
+      {groups && groups.length > 0 && (
+        <ul aria-label="Groups" className="divide-y rounded-xl border bg-card">
+          {groups.map((group) => (
+            <li key={group.id} className="flex flex-col gap-0.5 px-4 py-3">
+              <span className="text-sm font-semibold">{group.name}</span>
+              <span className="text-xs text-muted-foreground">
+                Lead: {names(group.lead)}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                Members: {(group.members ?? []).map(names).join(", ")}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+// The form of a new group: a name, a lead and the other members. The
+// core counts the lead among the members.
+export function GroupForm({
+  core,
+  participants,
+  created,
+  cancel,
+}: {
+  core: HubCore;
+  participants: Participant[];
+  created: (group: Group) => void;
+  cancel: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [lead, setLead] = useState("");
+  const [members, setMembers] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const complete = name.trim() !== "" && lead !== "";
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    // A submit in the picker's dialog bubbles, through the portal, to
+    // the form the picker sits in.
+    event.stopPropagation();
+    if (!complete) return;
+    setBusy(true);
+    setFailure(undefined);
+    core.createGroup({ name, lead, members }).then(created, (error) => {
+      setFailure(`Couldn’t create the group: ${message(error)}`);
+      setBusy(false);
+    });
+  };
+
+  return (
+    <form
+      onSubmit={submit}
+      aria-label="New group"
+      className="flex flex-col gap-4"
+    >
+      <fieldset disabled={busy} className="flex flex-col gap-4">
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
+          Name
+          <Input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            className="font-normal"
+          />
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
+          Lead
+          <select
+            value={lead}
+            onChange={(event) => setLead(event.target.value)}
+            className={SELECT}
+          >
+            <option value="">Choose the lead</option>
+            {participants.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="text-sm font-medium">Members</legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {participants.map(({ id, name }) => (
+              <label key={id} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={id === lead || members.includes(id)}
+                  disabled={id === lead}
+                  onChange={(event) =>
+                    setMembers((now) =>
+                      event.target.checked
+                        ? [...now, id]
+                        : now.filter((one) => one !== id),
+                    )
+                  }
+                  className="size-4 accent-primary"
+                />
+                {name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {failure && (
+          <p role="alert" className="text-xs text-danger">
+            {failure}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={cancel}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={!complete}>
+            {busy ? "Creating…" : "Create group"}
+          </Button>
+        </div>
+      </fieldset>
+    </form>
+  );
+}
+
+// The choice of who manages a product or owns a process: a participant
+// or a group, by name alone, and a new group made on the spot.
+export function WhoPicker({
+  core,
+  label,
+  value,
+  change,
+}: {
+  core: HubCore;
+  label: string;
+  value: string;
+  change: (id: string) => void;
+}) {
+  const participants = usePolled(core.participants).data;
+  const groups = usePolled(core.groups);
+  const [creating, setCreating] = useState(false);
+  // A group made here, listed before the next read answers it.
+  const [made, setMade] = useState<Group>();
+  const listed = [
+    ...(groups.data ?? []),
+    ...(made && !groups.data?.some(({ id }) => id === made.id) ? [made] : []),
+  ];
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="flex flex-col gap-1.5 text-sm font-medium">
+        {label}
+        <select
+          value={value}
+          onChange={(event) => change(event.target.value)}
+          className={SELECT}
+        >
+          <option value="">Choose who</option>
+          {participants && participants.length > 0 && (
+            <optgroup label="Participants">
+              {participants.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {listed.length > 0 && (
+            <optgroup label="Groups">
+              {listed.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+      </label>
+      {groups.failure && (
+        <p role="alert" className="text-xs text-danger">
+          Couldn’t read the groups: {groups.failure}
+        </p>
+      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="self-start"
+        disabled={!participants}
+        onClick={() => setCreating(true)}
+      >
+        New group
+      </Button>
+      {creating && participants && (
+        <Dialog open onOpenChange={(open) => !open && setCreating(false)}>
+          <DialogContent className="gap-3 p-6">
+            <DialogTitle className="text-xl font-bold">New group</DialogTitle>
+            <DialogDescription>
+              A group acts through its lead.
+            </DialogDescription>
+            <GroupForm
+              core={core}
+              participants={participants}
+              created={(group) => {
+                setCreating(false);
+                setMade(group);
+                groups.refresh();
+                change(group.id);
+              }}
+              cancel={() => setCreating(false)}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}

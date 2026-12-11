@@ -10,6 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "./App";
+import { ItemState } from "./hub";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
 import { stubHub } from "./stubHub";
@@ -71,6 +72,7 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
   onOpenBot: () => () => {},
+  onOpenItem: () => () => {},
   copy: async () => {},
   stop: async () => ({ afterCurrentUnsupported: false }),
   start: async () => {},
@@ -242,7 +244,7 @@ test("shows the core's error and reads again on request", async () => {
   );
   expect(screen.queryByRole("list")).toBeNull();
   expect(screen.getByRole("navigation", { name: "Main" }).textContent).toBe(
-    "garamThis PCChatInboxAutomationsDocumentsConnectorsSettings",
+    "garamThis PCChatProductsInboxAutomationsDocumentsConnectorsSettings",
   );
 
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -304,4 +306,68 @@ test("opens the chat with no account, where this PC holds no bot", async () => {
   expect(
     await screen.findByLabelText("Bots may message each other"),
   ).toBeDefined();
+});
+
+test("opens the item a clicked hand-off names, and counts what waits for the owner", async () => {
+  let openItem: (item: string) => void = () => {};
+  const launch = {
+    id: "i1",
+    product: "p1",
+    process: "a",
+    parent: "",
+    title: "Launch",
+    content: "",
+    state: ItemState.StateOpen,
+    subItems: null,
+    changedAt: "2026-12-11T10:00:00Z",
+  };
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        onOpenItem: (open) => {
+          openItem = open;
+          return () => {};
+        },
+        product: async () => ({
+          product: { id: "p1", name: "Website", manager: "owner" },
+          processes: [
+            {
+              id: "a",
+              product: "p1",
+              name: "Draft",
+              owner: "owner",
+              next: null,
+            },
+          ],
+        }),
+        items: async () => [launch],
+        item: async () => ({ item: launch, moves: [] }),
+      }}
+    />,
+  );
+  const nav = screen.getByRole("navigation", { name: "Main" });
+  await within(nav).findByLabelText("1 waiting for you");
+
+  act(() => openItem("i1"));
+
+  expect(
+    (await screen.findByRole("heading", { level: 1, name: "Launch" }))
+      .textContent,
+  ).toBe("Launch");
+  expect(screen.getByText("In Draft of Website")).toBeDefined();
+  expect(
+    within(nav)
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual([
+    "This PC",
+    "Chat",
+    "Products1",
+    "Inbox",
+    "Automations",
+    "Documents",
+    "Connectors",
+    "Settings",
+  ]);
 });

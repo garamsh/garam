@@ -39,6 +39,9 @@ export type LoginAnswer = app.LoginAnswer;
 // The event the core sends when a notification is clicked, which
 // cmd/garam-desktop spells too.
 const OPEN_BOT = "open-bot";
+// The event the core sends when a hand-off's notification is clicked,
+// with the item's id.
+const OPEN_ITEM = "open-item";
 
 // What the page asks of the core. The page holds no socket and no
 // token: the core reaches the daemon.
@@ -52,6 +55,10 @@ export const core = {
   // what ends that.
   onOpenBot: (open: (name: string) => void) =>
     Events.On(OPEN_BOT, (event) => open(event.data as string)),
+  // Calls open with the item a clicked notification names, and answers
+  // what ends that.
+  onOpenItem: (open: (item: string) => void) =>
+    Events.On(OPEN_ITEM, (event) => open(event.data as string)),
   copy: (text: string) => Clipboard.SetText(text),
   stop: async (name: string, mode: place.StopMode) =>
     await PlaceService.Stop(name, mode),

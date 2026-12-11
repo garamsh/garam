@@ -107,7 +107,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   A group's lead acting on itself gets nothing from leading it. A
   connector's tool call is decided through `internal/message/`, whose
   `UseTool` asks the owner once for a grant it needs. The page lists no
-  standing grant and no group, and revokes and changes neither.
+  standing grant and revokes and changes none. It lists the groups and
+  creates one, under Settings and from the picker of a product's
+  manager or a process's owner, and changes and removes none.
 - `internal/automation/` holds the owner's automations, with its SQLite
   code in `sqlite/`, and `internal/app/` binds creating, listing,
   changing and removing them to the page. The page's automations
@@ -287,6 +289,26 @@ The app around them is [desktop-app.md](./desktop-app.md).
   item (`open-item`).
 - `internal/participant/` lists the groups, by identifier, and
   `internal/app/` binds listing and creating them to the page.
+- The page's products screen, placed after the chat, lists the
+  products with their manager and how many of their items are open, and
+  creates, changes and removes one, the removal confirmed and naming
+  the processes and items it takes. A product shows its processes as a
+  flow in columns by their distance from the first, a branch stacked
+  in one column, each with its owner, what follows it and its items as
+  cards. It adds, changes and removes a process and creates an item,
+  and shows the core's refusals in its words. An item shows its
+  content, its sub-items nested with their process and state, and its
+  moves: from, to, by whom, when, and whether the next owner was told
+  or the wake held for the owner's approval in the inbox. It is
+  changed, handed on to one or more next processes, the dialog saying
+  first that several make a sub-item in each, and finished at a final
+  process. The open items of processes the owner owns or leads are
+  listed at the top, and counted beside the screen's navigation entry;
+  the `open-item` event a clicked notification sends opens that item.
+  A manager or owner is chosen from the participants and groups by
+  name, and no product, process, item or picker view shows whether a
+  participant is a person or a bot (decision 3). All of it reads the
+  core again 2 seconds after each answer.
 - `internal/boundary/` holds the import rules of decision 2.
 
 ## Participants

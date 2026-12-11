@@ -52,8 +52,9 @@ what the generator writes. The page holds no token, socket path or
 daemon address; the one address it reads is garam's own in a browser,
 to open it there. It is a shell
 (a top bar whose navigation is
-the brand's link home and the choice of this PC or the chat, over one
-content column). This PC holds the dashboard of its Bots: one sentence
+the brand's link home and the choice of this PC, the chat, the
+products and the hub's other screens, over one content column). This
+PC holds the dashboard of its Bots: one sentence
 on how they are doing, the ones that need the person (not responding, or
 failed to start) and the others.
 Each Bot shows one state, which `frontend/src/state.ts` picks from its

@@ -13,10 +13,12 @@ import { ClaudeLogin } from "./ClaudeLogin";
 import { Dashboard } from "./Dashboard";
 import { HubSettings } from "./HubSettings";
 import { Documents } from "./Documents";
+import { Groups } from "./Groups";
 import { Inbox } from "./Inbox";
 import { message } from "./message";
 import type { Bot, Core, Listing } from "./place";
 import { NotAdmitted, ServiceDown, Unsupported } from "./PlaceState";
+import { Products, WaitingCount } from "./Products";
 import { Shell } from "./Shell";
 import { SignIn } from "./SignIn";
 import { clock, waitsForModel } from "./state";
@@ -40,6 +42,7 @@ interface State {
 const VIEWS = {
   pc: "This PC",
   chat: "Chat",
+  products: "Products",
   inbox: "Inbox",
   automations: "Automations",
   documents: "Documents",
@@ -53,6 +56,8 @@ export function App({ core }: { core: Core }) {
   const { listBots } = core;
   const [view, setView] = useState<keyof typeof VIEWS>("pc");
   const [open, setOpen] = useState<string>();
+  // The item a clicked notification opened, a new object each click.
+  const [openedItem, setOpenedItem] = useState<{ item: string }>();
   const [undo, setUndo] = useState<Undoable>();
   const [undoFailure, setUndoFailure] = useState<string>();
   const [state, setState] = useState<State>({ busy: true });
@@ -182,6 +187,16 @@ export function App({ core }: { core: Core }) {
       }),
     [onOpenBot],
   );
+  const { onOpenItem } = core;
+  useEffect(
+    () =>
+      onOpenItem((item) => {
+        setSigningIn(false);
+        setView("products");
+        setOpenedItem({ item });
+      }),
+    [onOpenItem],
+  );
 
   // A pause leaves for the dashboard, where its row says what follows.
   const paused = (done: Undoable) => {
@@ -208,10 +223,12 @@ export function App({ core }: { core: Core }) {
           aria-current={view === to ? "page" : undefined}
           onClick={() => {
             setSigningIn(false);
+            setOpenedItem(undefined);
             setView(to);
           }}
         >
           {VIEWS[to]}
+          {to === "products" && <WaitingCount core={core} />}
         </Button>
       ))}
       account={
@@ -246,6 +263,8 @@ export function App({ core }: { core: Core }) {
         />
       ) : view === "chat" ? (
         <Chat core={core} />
+      ) : view === "products" ? (
+        <Products core={core} opened={openedItem} />
       ) : view === "inbox" ? (
         <Inbox core={core} />
       ) : view === "automations" ? (
@@ -255,7 +274,10 @@ export function App({ core }: { core: Core }) {
       ) : view === "connectors" ? (
         <Connectors core={core} />
       ) : view === "settings" ? (
-        <HubSettings core={core} />
+        <>
+          <HubSettings core={core} />
+          <Groups core={core} />
+        </>
       ) : (
         <Content
           state={state}

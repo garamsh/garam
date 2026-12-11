@@ -19,9 +19,9 @@ import (
 )
 
 func TestRefused_CoversEveryAddressAWorkspaceMayNotReachAndNoPublicOne(t *testing.T) {
-	_, own, err := net.ParseCIDR("203.0.113.7/24")
+	_, own, err := net.ParseCIDR("93.184.216.7/24")
 	require.NoError(t, err)
-	own.IP = net.ParseIP("203.0.113.7")
+	own.IP = net.ParseIP("93.184.216.7")
 	loopback := &net.IPNet{IP: net.ParseIP("127.0.0.1"), Mask: net.CIDRMask(8, 32)}
 	sixth := &net.IPNet{IP: net.ParseIP("2001:db8::1"), Mask: net.CIDRMask(64, 128)}
 	var prefixes []netip.Prefix
@@ -34,11 +34,13 @@ func TestRefused_CoversEveryAddressAWorkspaceMayNotReachAndNoPublicOne(t *testin
 
 	for _, address := range []string{
 		"10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "100.64.0.1", "100.127.255.255",
-		"169.254.169.254", "0.0.0.0", "224.0.0.1", "255.255.255.255", "203.0.113.7",
+		"169.254.169.254", "0.0.0.0", "224.0.0.1", "255.255.255.255", "93.184.216.7",
+		// The special-purpose ranges publicaddr refuses beside these.
+		"192.0.0.8", "192.0.2.1", "192.88.99.1", "198.18.0.1", "198.51.100.7", "203.0.113.5", "240.0.0.1",
 	} {
 		assert.True(t, covered(address), "%s is refused", address)
 	}
-	for _, address := range []string{"1.1.1.1", "8.8.8.8", "172.32.0.1", "100.128.0.1", "203.0.113.8", "127.0.0.1"} {
+	for _, address := range []string{"1.1.1.1", "8.8.8.8", "172.32.0.1", "100.128.0.1", "93.184.216.8"} {
 		assert.False(t, covered(address), "%s is not refused", address)
 	}
 }

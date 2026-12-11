@@ -347,8 +347,8 @@ export function App({ core }: { core: Core }) {
           <Inbox core={core} />
         ) : shown === "documents" ? (
           <Documents core={core} opened={openedDocument} />
-        ) : shown === "store" ? (
-          <Products core={core} opened={openedItem} />
+        ) : shown === "store" && org ? (
+          <Products core={core} organization={org.name} opened={openedItem} />
         ) : shown === "settings" ? (
           <Settings
             core={core}

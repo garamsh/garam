@@ -406,7 +406,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
 - `internal/participant/` lists the groups, by identifier, and
   `internal/app/` binds listing and creating them to the page.
 - The page's products screen, the sidebar's Store, lists the
-  products with their manager and how many of their items are open, and
+  products as cards, each with its name and the chosen organization's,
+  which a product does not itself carry. It
   creates, changes and removes one, the removal confirmed and naming
   the processes and items it takes. A product shows its processes as a
   flow in columns by their distance from the first, a branch stacked

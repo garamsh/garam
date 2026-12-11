@@ -60,6 +60,7 @@ test("refuses a product without a manager before asking the core", async () => {
   const createProduct = vi.fn(stubHub.createProduct);
   render(
     <Products
+      organization="Acme"
       core={{ ...stubHub, participants: async () => PEOPLE, createProduct }}
     />,
   );
@@ -74,47 +75,31 @@ test("refuses a product without a manager before asking the core", async () => {
   expect(createProduct).not.toHaveBeenCalled();
 });
 
-test("lists each product with its manager and how many items are open", async () => {
+test("lists each product as a card with the organization it is in", async () => {
   render(
     <Products
+      organization="Acme"
       core={{
         ...stubHub,
-        participants: async () => PEOPLE,
-        groups: async () => [
-          { id: "crew", name: "Crew", lead: "ada", members: ["ada"] },
-        ],
         products: async () => [
           { id: "p1", name: "Website", manager: "crew" },
           { id: "p2", name: "Shop", manager: "ada" },
-        ],
-        items: async () => [
-          {
-            id: "i1",
-            product: "p1",
-            process: "s1",
-            parent: "",
-            title: "Logo",
-            content: "",
-            state: ItemState.StateOpen,
-            subItems: null,
-            changedAt: "",
-          },
         ],
       }}
     />,
   );
 
   const list = await screen.findByRole("list", { name: "Products" });
-  await within(list).findByText("Managed by Crew");
-  expect([...list.children].map((row) => row.textContent)).toEqual([
-    "WebsiteManaged by Crew· 1 open",
-    "ShopManaged by Ada· 0 open",
+  expect([...list.children].map((card) => card.textContent)).toEqual([
+    "WebsiteAcme",
+    "ShopAcme",
   ]);
 });
 
 test("shows lists the core answers as null as empty", async () => {
   render(
     <Products
+      organization="Acme"
       core={{
         ...stubHub,
         participants: async () => PEOPLE,
@@ -164,6 +149,7 @@ test("keeps the last list and says why where a later read fails", async () => {
     .mockRejectedValue(new Error("the hub is closed"));
   render(
     <Products
+      organization="Acme"
       core={{ ...stubHub, participants: async () => PEOPLE, products }}
     />,
   );
@@ -178,13 +164,13 @@ test("keeps the last list and says why where a later read fails", async () => {
     [...screen.getByRole("list", { name: "Products" }).children].map(
       (row) => row.textContent,
     ),
-  ).toEqual(["WebsiteManaged by Ada· 0 open"]);
+  ).toEqual(["WebsiteAcme"]);
 });
 
 test("builds a product managed by a new group and runs an item through a branch", async () => {
   const core = productHub(PEOPLE);
   const handOn = vi.spyOn(core, "handOn");
-  render(<Products core={core} />);
+  render(<Products organization="Acme" core={core} />);
 
   // A group, made from the manager's picker, manages the product.
   await click("New product");
@@ -273,7 +259,7 @@ test("removes a product with its processes and items once the owner confirms", a
     content: "",
   });
   const removeProduct = vi.spyOn(core, "removeProduct");
-  render(<Products core={core} />);
+  render(<Products organization="Acme" core={core} />);
 
   await click(/^Website/);
   await screen.findByRole("region", { name: "Draft" });
@@ -306,7 +292,7 @@ test("says in words why the core keeps a process that holds items", async () => 
     title: "Logo",
     content: "",
   });
-  render(<Products core={core} />);
+  render(<Products organization="Acme" core={core} />);
 
   await click(/^Website/);
   await click("Remove Draft");

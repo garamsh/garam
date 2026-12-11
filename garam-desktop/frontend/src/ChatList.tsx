@@ -3,25 +3,34 @@ import { Input } from "@garam/design/ui/input";
 import { PlusIcon, SearchIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
-import type { Participant } from "./hub";
+import { DEFAULT_THREAD, type Participant, type Thread } from "./hub";
 import { HubAvatar } from "./HubAvatar";
 
-// The bots whose conversations the owner has, each as the row of its
-// conversation, with New to find one by name or where it runs.
+// The bots whose conversations the owner has: a row for each bot's
+// default conversation and, indented under it, one for each topic.
+// New finds a bot by name or where it runs and opens a topic with it.
 export function ChatList({
   bots,
+  topics,
   open,
+  openThread = DEFAULT_THREAD,
   working,
   where,
   choose,
+  create,
 }: {
   bots: Participant[];
+  // Each bot's open topics, by bot id.
+  topics: ReadonlyMap<string, Thread[]>;
   open?: string;
+  openThread?: string;
   // The ids of the bots with a task in hand.
   working: ReadonlySet<string>;
   // Where each bot runs, by id, once the core has said.
   where: ReadonlyMap<string, string>;
-  choose: (bot: Participant) => void;
+  choose: (bot: Participant, thread: string) => void;
+  // Opens a new topic with the bot.
+  create: (bot: Participant) => void;
 }) {
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState("");
@@ -31,7 +40,7 @@ export function ChatList({
       .includes(query.trim().toLowerCase()),
   );
   const pick = (bot: Participant) => {
-    choose(bot);
+    create(bot);
     setAdding(false);
     setQuery("");
   };
@@ -91,22 +100,46 @@ export function ChatList({
         <ul aria-label="Chats" className="flex flex-col gap-0.5">
           {bots.map((bot) => (
             <li key={bot.id}>
-              <button
-                type="button"
-                aria-current={bot.id === open || undefined}
-                onClick={() => choose(bot)}
-                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted aria-[current]:bg-muted aria-[current]:font-semibold"
-              >
-                <HubAvatar id={bot.id} size={24} />
-                <span className="min-w-0 flex-1 truncate">{bot.name}</span>
-                {working.has(bot.id) && (
-                  <span
-                    role="img"
-                    aria-label="Working"
-                    className="size-2 shrink-0 rounded-full bg-ok"
-                  />
-                )}
-              </button>
+              <ul aria-label={bot.name} className="flex flex-col gap-0.5">
+                <li>
+                  <button
+                    type="button"
+                    aria-current={
+                      (bot.id === open && openThread === DEFAULT_THREAD) ||
+                      undefined
+                    }
+                    onClick={() => choose(bot, DEFAULT_THREAD)}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted aria-[current]:bg-muted aria-[current]:font-semibold"
+                  >
+                    <HubAvatar id={bot.id} size={24} />
+                    <span className="min-w-0 flex-1 truncate">{bot.name}</span>
+                    {working.has(bot.id) && (
+                      <span
+                        role="img"
+                        aria-label="Working"
+                        className="size-2 shrink-0 rounded-full bg-ok"
+                      />
+                    )}
+                  </button>
+                </li>
+                {(topics.get(bot.id) ?? []).map((topic) => (
+                  <li key={topic.id}>
+                    <button
+                      type="button"
+                      aria-current={
+                        (bot.id === open && topic.id === openThread) ||
+                        undefined
+                      }
+                      onClick={() => choose(bot, topic.id)}
+                      className="flex w-full items-center rounded-md py-1.5 pr-2 pl-9 text-left text-sm text-muted-foreground hover:bg-muted aria-[current]:bg-muted aria-[current]:font-semibold aria-[current]:text-foreground"
+                    >
+                      <span className="min-w-0 flex-1 truncate">
+                        {topic.title}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </li>
           ))}
         </ul>

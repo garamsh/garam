@@ -15,7 +15,13 @@ import {
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { Chat } from "./Chat";
-import { type Entry, Kind, type Participant, TaskState } from "./hub";
+import {
+  type Entry,
+  Kind,
+  type Participant,
+  TaskState,
+  type Thread,
+} from "./hub";
 import { type Bot, type Core, Fault, ListingState, SignInKind } from "./place";
 import { stubCore } from "./stubCore";
 import { stubHub } from "./stubHub";
@@ -154,13 +160,25 @@ test("says where the open bot runs and whether it works", async () => {
   expect(await screen.findByText("Idle · container")).toBeDefined();
 });
 
-test("finds a bot in New by name and opens its conversation", async () => {
+test("finds a bot in New by name and opens a topic with it", async () => {
   const bo = who("bo", Kind.KindBot, "Bo");
+  let made: Thread[] = [];
+  const createThread = vi.fn(async (bot: string, title: string) => {
+    made = [topic("t1", bot, title)];
+    return made[0];
+  });
   render(
     <Chat
       botSettings={() => {}}
       newBot={() => {}}
-      core={hubOf({ participants: async () => [ada, bo, owner] })}
+      core={hubOf({
+        participants: async () => [ada, bo, owner],
+        threads: async (bot) => [
+          main(bot),
+          ...made.filter((one) => one.bot === bot),
+        ],
+        createThread,
+      })}
     />,
   );
   await screen.findByRole("heading", { level: 1, name: "Ada" });
@@ -176,9 +194,137 @@ test("finds a bot in New by name and opens its conversation", async () => {
   fireEvent.click(within(found).getByRole("button"));
 
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Bo" }),
+    await screen.findByRole("heading", { level: 1, name: "Bo · New topic" }),
   ).toBeDefined();
+  expect(createThread).toHaveBeenCalledWith("bo", "New topic");
   expect(screen.queryByLabelText("Find a bot")).toBeNull();
+});
+
+const topic = (id: string, bot: string, title: string): Thread => ({
+  id,
+  bot,
+  title,
+  createdAt: "2026-12-12T09:00:00Z",
+  closed: false,
+});
+const main = (bot: string): Thread => ({
+  id: "default",
+  bot,
+  title: "",
+  createdAt: "",
+  closed: false,
+});
+
+test("lists a bot's topics under its row and keeps each conversation apart", async () => {
+  const said = new Map<string, Entry[]>([
+    ["default", [entry({ id: "d", body: "In the default" })]],
+    ["t1", [entry({ id: "t", body: "In the trip" })]],
+  ]);
+  const sent: string[][] = [];
+  render(
+    <Chat
+      botSettings={() => {}}
+      newBot={() => {}}
+      core={hubOf({
+        threads: async (bot) => [main(bot), topic("t1", bot, "Trip")],
+        conversation: async (_bot, thread) =>
+          said.get(thread ?? "default") ?? [],
+        send: async (bot, body, thread) => {
+          sent.push([bot, body, thread ?? ""]);
+        },
+      })}
+    />,
+  );
+  await screen.findByText("In the default");
+  const rows = screen.getByRole("list", { name: "Ada" });
+  expect([...rows.children].map((row) => row.textContent)).toEqual([
+    "Ada",
+    "Trip",
+  ]);
+
+  fireEvent.change(screen.getByLabelText("Message to Ada"), {
+    target: { value: "unsent default" },
+  });
+  fireEvent.click(within(rows).getByRole("button", { name: "Trip" }));
+
+  expect(await screen.findByText("In the trip")).toBeDefined();
+  expect(screen.queryByText("In the default")).toBeNull();
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Ada · Trip" }),
+  ).toBeDefined();
+  const box = screen.getByLabelText("Message to Ada") as HTMLTextAreaElement;
+  expect(box.value).toBe("");
+  fireEvent.change(box, { target: { value: "to the trip" } });
+  await act(async () => void fireEvent.keyDown(box, { key: "Enter" }));
+  expect(sent).toEqual([["ada", "to the trip", "t1"]]);
+
+  fireEvent.click(within(rows).getByRole("button", { name: "Ada" }));
+  await screen.findByText("In the default");
+  expect(
+    (screen.getByLabelText("Message to Ada") as HTMLTextAreaElement).value,
+  ).toBe("unsent default");
+});
+
+test("renames and closes a topic from the header menu", async () => {
+  let list = [main("ada"), topic("t1", "ada", "Trip")];
+  const renameThread = vi.fn(async (_thread: string, title: string) => {
+    list = [main("ada"), topic("t1", "ada", title)];
+  });
+  const closeThread = vi.fn(async () => {
+    list = [main("ada")];
+  });
+  render(
+    <Chat
+      botSettings={() => {}}
+      newBot={() => {}}
+      core={hubOf({ threads: async () => list, renameThread, closeThread })}
+    />,
+  );
+  const rows = await screen.findByRole("list", { name: "Ada" });
+  fireEvent.click(await within(rows).findByRole("button", { name: "Trip" }));
+
+  fireEvent.pointerDown(screen.getByLabelText("More"), { button: 0 });
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Rename topic" }),
+  );
+  const title = screen.getByLabelText("Topic title");
+  fireEvent.change(title, { target: { value: "Busan" } });
+  fireEvent.submit(title.closest("form") as HTMLFormElement);
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Ada · Busan" }),
+  ).toBeDefined();
+  expect(renameThread).toHaveBeenCalledWith("t1", "Busan");
+
+  fireEvent.pointerDown(screen.getByLabelText("More"), { button: 0 });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Close topic" }));
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Ada" }),
+  ).toBeDefined();
+  expect(closeThread).toHaveBeenCalledWith("t1");
+  expect([...rows.children].map((row) => row.textContent)).toEqual(["Ada"]);
+});
+
+test("says why a topic could not be started", async () => {
+  render(
+    <Chat
+      botSettings={() => {}}
+      newBot={() => {}}
+      core={hubOf({
+        createThread: async () => {
+          throw new Error("disk full");
+        },
+      })}
+    />,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+  fireEvent.click(screen.getByRole("button", { name: "New" }));
+  fireEvent.click(
+    within(screen.getByRole("list", { name: "Bots" })).getByRole("button"),
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Couldn’t start a topic with Ada: disk full",
+  );
 });
 
 test("opens the bot's settings from the header", async () => {
@@ -249,7 +395,7 @@ test("sends a message, waits and shows the reply as it arrives", async () => {
   fireEvent.change(box, { target: { value: "Hello" } });
   await act(async () => void fireEvent.keyDown(box, { key: "Enter" }));
 
-  expect(send).toHaveBeenCalledWith("ada", "Hello");
+  expect(send).toHaveBeenCalledWith("ada", "Hello", "default");
   expect(screen.getByRole("status").textContent).toBe("Waiting for Ada…");
 
   said = [

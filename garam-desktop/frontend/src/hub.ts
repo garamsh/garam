@@ -45,6 +45,10 @@ export type Entry = message.Entry;
 // One message as the hub keeps it.
 export type Sent = message.Message;
 export type Conversation = message.Conversation;
+// One conversation of a bot with the owner: its default one, whose id
+// is DEFAULT_THREAD, or a topic.
+export type Thread = message.Thread;
+export const DEFAULT_THREAD = "default";
 export type Mail = message.Mail;
 // What a bot asks the owner to grant it.
 export type GrantRequest = message.Request;
@@ -100,16 +104,33 @@ export const hubCore = {
   setLook: async (bot: string, look: string) => {
     await ParticipantService.SetLook(bot, look);
   },
-  conversation: async (bot: string) =>
-    (await MessageService.Conversation(bot)) ?? [],
+  conversation: async (bot: string, thread?: string) =>
+    (thread && thread !== DEFAULT_THREAD
+      ? await MessageService.ConversationIn(bot, thread)
+      : await MessageService.Conversation(bot)) ?? [],
+  // The bot's open conversations, the default one first.
+  threads: async (bot: string) => (await MessageService.Threads(bot)) ?? [],
+  createThread: async (bot: string, title: string) =>
+    await MessageService.CreateThread(bot, title),
+  renameThread: async (thread: string, title: string) => {
+    await MessageService.RenameThread(thread, title);
+  },
+  // A closed topic takes no message and is no longer listed.
+  closeThread: async (thread: string) => {
+    await MessageService.CloseThread(thread);
+  },
   // The chat between two participants, which the owner only reads.
   conversationBetween: async (a: string, b: string) =>
     (await MessageService.ConversationBetween(a, b)) ?? [],
   // Every chat the participant takes part in, the latest first.
   conversations: async (participant: string) =>
     (await MessageService.Conversations(participant)) ?? [],
-  send: async (bot: string, body: string) => {
-    await MessageService.SendMessage(bot, body);
+  send: async (bot: string, body: string, thread?: string) => {
+    if (thread && thread !== DEFAULT_THREAD) {
+      await MessageService.SendMessageIn(bot, thread, body);
+    } else {
+      await MessageService.SendMessage(bot, body);
+    }
   },
   // repliedTo is the mail this one answers, empty for none.
   sendMail: async (recipient: string, body: string, repliedTo: string) => {

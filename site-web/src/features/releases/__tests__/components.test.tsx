@@ -36,6 +36,7 @@ describe("ReleaseList", () => {
       "href",
       `https://dl.example.test/0.1.0-rc.1/${file.name}`,
     );
+    // Presence: the digest follows the "sha256" label in one line.
     expect(screen.getByText(/sha256 b{64}/u)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Signature" })).toBeNull();
   });
@@ -48,13 +49,15 @@ describe("ReleaseList", () => {
       "No release is published yet.",
     );
     rerender(<ReleaseList listing={{ state: "unreachable" }} />);
-    expect(screen.getByRole("status")).toHaveTextContent("cannot be listed");
+    expect(screen.getByRole("status")).toHaveTextContent(/cannot be listed/u);
   });
 });
 
 describe("SigningKey", () => {
   it("shows the fingerprint in groups of four", () => {
     render(<SigningKey fingerprint={"ab".repeat(20)} />);
+    // Presence: the line is the whole fingerprint, of which the first
+    // two groups show the grouping.
     expect(screen.getByText(/^ABAB ABAB/u)).toBeInTheDocument();
   });
 

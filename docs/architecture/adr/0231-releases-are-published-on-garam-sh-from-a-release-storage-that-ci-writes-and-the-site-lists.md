@@ -35,22 +35,25 @@ after 0230 in the open pull requests.
    code is the vendor's beyond the S3 protocol: another S3-compatible
    store replaces it by changing the endpoint, bucket and public
    address.
-2. **A release tag's `packages` job writes it.** It builds with
-   `make package`, refuses a file of 100 MB or more, then writes each
-   file only where the key does not exist yet and never replaces a
-   published one. It builds the new `index.json` with
-   `tooling/release-index.mjs` from the public one (a 404 is an empty
-   list; the storage is never listed) and writes it last, so the index
-   never names a file the storage lacks. The credential is a write-only
-   key held in the secrets `RELEASES_S3_ACCESS_KEY_ID` and
+2. **A release tag's `packages` job writes it** through
+   `tooling/release-publish.sh`. It builds with `make package`, then the
+   script refuses a file of 100 MB or more, and any file whose public
+   address `https://dl.garam.sh/garam/<version>/<file>` does not answer
+   404 (200 means published and is never replaced; any other answer
+   stops), before it sends anything. The key is write-only, so nothing
+   reads through it. The new `index.json` is built by
+   `tooling/release-index.mjs` from the public one: a 404 is an empty
+   list, a 200 that is empty or not an index stops the run, and the
+   storage is never listed. Files are written first and the index last,
+   so the index never names a file the storage lacks. The credential is
+   a write-only key in the secrets `RELEASES_S3_ACCESS_KEY_ID` and
    `RELEASES_S3_SECRET_ACCESS_KEY` of the GitHub environment `releases`,
-   which only `v*` tags may use; while either is unset the job fails at
-   its first step. A version already listed is merged per product, since
-   garam and mvmd upload under one version. Only a 404 on reading
-   `index.json` starts an empty list; any other answer fails the job
-   rather than overwrite the list. `mvmd` uploads its own packages from
-   its repository. A short-lived OIDC credential may replace the key
-   later with the same layout.
+   which only `v*` tags may use; it is in the environment of the upload
+   step alone, and the script stops, before sending, while either is
+   unset. A version already listed is merged per product, since garam
+   and mvmd upload under one version. `mvmd` uploads its own packages
+   from its repository. A short-lived OIDC credential may replace the
+   key later with the same layout.
 3. **The index is the release list API.** Each entry holds version,
    pre-release flag, date and files (name, product, kind, size,
    sha256, signature name). The site serves it at `/releases` with each

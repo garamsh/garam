@@ -75,10 +75,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         "takes <version> <prerelease true|false> <dist-dir> [<current-index>]",
       );
     }
-    const current =
-      currentPath && existsSync(currentPath) && statSync(currentPath).size > 0
-        ? JSON.parse(readFileSync(currentPath, "utf8"))
-        : undefined;
+    // A path that is given must hold the index: an empty or unreadable
+    // one is an error and never an empty list.
+    const current = currentPath
+      ? JSON.parse(readFileSync(currentPath, "utf8"))
+      : undefined;
+    if (currentPath && !Array.isArray(current?.releases)) {
+      throw new Error(`${currentPath} is not a release index`);
+    }
     const index = buildIndex({
       version,
       prerelease: prerelease === "true",

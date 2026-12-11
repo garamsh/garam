@@ -278,20 +278,9 @@ jobs:
     permissions:
       contents: read
     env:
-      RELEASES_ENDPOINT: https://releases-s3.garam.sh
-      RELEASES_BUCKET: releases
-      RELEASES_PUBLIC: https://dl.garam.sh
-      AWS_ACCESS_KEY_ID: ${{ secrets.RELEASES_S3_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.RELEASES_S3_SECRET_ACCESS_KEY }}
-      AWS_DEFAULT_REGION: us-east-1
-      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
-      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
       VERSION: ${{ needs.images.outputs.version }}
       PRERELEASE: ${{ needs.images.outputs.prerelease }}
     steps:
-      - run: |
-          test -n "$AWS_ACCESS_KEY_ID" && test -n "$AWS_SECRET_ACCESS_KEY" \
-            || { echo 'packages: the RELEASES_S3_ACCESS_KEY_ID and RELEASES_S3_SECRET_ACCESS_KEY secrets of the releases environment are unset: nothing published (ADR-0231)' >&2; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: tooling/record-runner-image.sh
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -308,39 +297,19 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: make package VERSION="$VERSION"
-      # Only a 404 on reading the public index starts an empty list, and
-      # only a 404 on a file's key lets it be written; any other answer
-      # stops the job, so a failed read never overwrites the list and a
-      # published file is never replaced. A file of 100 MB or more is
-      # refused before anything is sent.
-      - run: |
-          aws configure set default.s3.addressing_style path
-          s3() { aws --endpoint-url "$RELEASES_ENDPOINT" "$@"; }
-          for file in packaging/out/dist/*; do
-            test "$(wc -c <"$file")" -lt 100000000 \
-              || { echo "packages: ${file##*/} is 100 MB or more: nothing published" >&2; exit 1; }
-          done
-          for file in packaging/out/dist/*; do
-            key=garam/$VERSION/${file##*/}
-            if err=$(s3 s3api head-object --bucket "$RELEASES_BUCKET" --key "$key" 2>&1); then
-              echo "packages: $key is already published and is not overwritten: nothing published" >&2
-              exit 1
-            elif ! printf '%s' "$err" | grep -Eq '\(404\)|Not Found'; then
-              printf '%s\n' "$err" >&2
-              exit 1
-            fi
-          done
-          for file in packaging/out/dist/*; do
-            s3 s3 cp "$file" "s3://$RELEASES_BUCKET/garam/$VERSION/${file##*/}"
-          done
-          status=$(curl --silent --show-error --output current-index.json --write-out '%{http_code}' "$RELEASES_PUBLIC/garam/index.json")
-          case $status in
-            200) ;;
-            404) : >current-index.json ;;
-            *) echo "packages: reading index.json answered $status: nothing published" >&2; exit 1 ;;
-          esac
-          node tooling/release-index.mjs "$VERSION" "$PRERELEASE" packaging/out/dist current-index.json >index.json
-          s3 s3 cp index.json "s3://$RELEASES_BUCKET/garam/index.json" --content-type application/json --cache-control 'max-age=60'
+      # The write-only key is in this step's environment and no other's.
+      # tooling/release-publish.sh refuses before sending anything, and
+      # names which secret is unset when one is.
+      - env:
+          RELEASES_ENDPOINT: https://releases-s3.garam.sh
+          RELEASES_BUCKET: releases
+          RELEASES_PUBLIC: https://dl.garam.sh
+          AWS_ACCESS_KEY_ID: ${{ secrets.RELEASES_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.RELEASES_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: tooling/release-publish.sh "$VERSION" "$PRERELEASE" packaging/out/dist
 
   release:
     needs: images

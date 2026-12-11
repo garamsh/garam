@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 import { after, describe, it } from "node:test";
 
 import { buildIndex } from "./release-index.mjs";
@@ -144,5 +145,36 @@ describe("buildIndex", () => {
         buildIndex({ version: "0.1.0", prerelease: false, dist: unsafe, now }),
       /not one the download page accepts/u,
     );
+  });
+});
+
+describe("the command", () => {
+  const script = new URL("./release-index.mjs", import.meta.url).pathname;
+  const run = (current) =>
+    spawnSync(
+      process.execPath,
+      [script, "1.0.0", "false", dist, ...(current ? [current] : [])],
+      { encoding: "utf8" },
+    );
+
+  it("takes a valid index, and none as an empty list", () => {
+    const good = join(root, "good.json");
+    writeFileSync(good, '{"releases":[]}');
+    assert.equal(run(good).status, 0);
+    assert.equal(run().status, 0);
+  });
+
+  it("refuses an index that is empty or not an index, never reading it as empty", () => {
+    for (const [name, body] of [
+      ["empty.json", ""],
+      ["html.json", "<html>"],
+      ["shape.json", '{"releases":"x"}'],
+    ]) {
+      const path = join(root, name);
+      writeFileSync(path, body);
+      const result = run(path);
+      assert.notEqual(result.status, 0, name);
+      assert.equal(result.stdout, "", name);
+    }
   });
 });

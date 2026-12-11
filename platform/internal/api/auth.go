@@ -111,7 +111,7 @@ func (s *Server) OauthCallback(w http.ResponseWriter, r *http.Request, provider 
 		writeError(w, err)
 		return
 	}
-	u, created, err := s.upsertUser(r, identity)
+	u, created, err := s.upsertUser(r, provider, identity)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -211,10 +211,11 @@ func (s *Server) Me(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, apigen.User{Grn: u.GRN.String(), Nickname: u.Nickname})
 }
 
-// upsertUser returns the user for the identity, creating it on first
-// login. The provider subject becomes the user's GRN identifier.
-func (s *Server) upsertUser(r *http.Request, identity *authn.Identity) (*user.User, bool, error) {
-	if reservedSubject(identity.Subject) {
+// upsertUser returns the user for the identity provider asserted,
+// creating it on first login. The provider subject becomes the user's
+// GRN identifier.
+func (s *Server) upsertUser(r *http.Request, provider string, identity *authn.Identity) (*user.User, bool, error) {
+	if reservedSubject(provider, identity.Subject) {
 		return nil, false, errorx.New(errorx.KindUnauthenticated, "provider subject claims a reserved identifier")
 	}
 	g := userGRN(identity.Subject)

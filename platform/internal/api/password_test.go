@@ -429,7 +429,14 @@ func TestOauthCallback_RefusesAProviderSubjectInTheReservedSpace(t *testing.T) {
 // the callback's response.
 func callbackFor(t *testing.T, f *fixture) *httptest.ResponseRecorder {
 	t.Helper()
-	login := f.do(t, "GET", "/auth/login/google", "")
+	return callbackVia(t, f, "google")
+}
+
+// callbackVia drives one complete OAuth login and callback through the
+// provider named, returning the callback's response.
+func callbackVia(t *testing.T, f *fixture, provider string) *httptest.ResponseRecorder {
+	t.Helper()
+	login := f.do(t, "GET", "/auth/login/"+provider, "")
 	require.Equal(t, http.StatusFound, login.Code)
 	var state, verifier *http.Cookie
 	for _, c := range login.Result().Cookies() {
@@ -442,7 +449,29 @@ func callbackFor(t *testing.T, f *fixture) *httptest.ResponseRecorder {
 	}
 	require.NotNil(t, state)
 	require.NotNil(t, verifier)
-	return f.do(t, "GET", "/auth/callback/google?code=c&state="+state.Value, "", state, verifier)
+	return f.do(t, "GET", "/auth/callback/"+provider+"?code=c&state="+state.Value, "", state, verifier)
+}
+
+// TestOauthCallback_OnlyGitHubAssertsASubjectInItsSpace keeps GitHub's
+// accounts apart from every other provider's: a subject under the
+// github- prefix is GitHub's alone (ADR-0226).
+func TestOauthCallback_OnlyGitHubAssertsASubjectInItsSpace(t *testing.T) {
+	github := &fakeProvider{name: "github", identity: &authn.Identity{Subject: "github-583231", Nickname: "Octocat"}}
+	f := newFixture(t, github)
+
+	rec := callbackVia(t, f, "github")
+	require.Equal(t, http.StatusFound, rec.Code)
+	octocat, err := f.users.Get(testCtx(t), grn.New("root", user.ServiceType, "github-583231"))
+	require.NoError(t, err)
+	assert.Equal(t, "Octocat", octocat.Nickname)
+
+	f.provider.identity = &authn.Identity{Subject: "github-583231", Nickname: "Not Octocat"}
+	rec = callbackFor(t, f)
+	assert.Equal(t, http.StatusUnauthorized, rec.Code)
+	assert.Nil(t, sessionCookie(rec.Result()))
+
+	github.identity = &authn.Identity{Subject: "local-alice", Nickname: "Not Alice"}
+	assert.Equal(t, http.StatusUnauthorized, callbackVia(t, f, "github").Code)
 }
 
 // supersededVerifier builds the verifier a weaker policy would have

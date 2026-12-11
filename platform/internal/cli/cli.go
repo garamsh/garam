@@ -27,6 +27,11 @@
 //	                       provider is not registered)
 //	GOOGLE_CLIENT_SECRET   Google OAuth client secret (optional)
 //	GOOGLE_REDIRECT_URL    OAuth callback URL
+//	GITHUB_CLIENT_ID       GitHub OAuth App client ID (optional; both
+//	                       credentials or neither — unset, the github
+//	                       provider is not registered)
+//	GITHUB_CLIENT_SECRET   GitHub OAuth App client secret (optional)
+//	GITHUB_REDIRECT_URL    its OAuth callback URL
 //	GARAM_MACHINE_ADDR     machine listener address (default ":8443")
 //	GARAM_MACHINE_HEALTH_ADDR  serve machine's probe listen address
 //	                       (default ":8444"); the machine listener
@@ -228,6 +233,9 @@ const (
 	envGoogleClientID            envName = "GOOGLE_CLIENT_ID"
 	envGoogleClientSecret        envName = "GOOGLE_CLIENT_SECRET"
 	envGoogleRedirectURL         envName = "GOOGLE_REDIRECT_URL"
+	envGitHubClientID            envName = "GITHUB_CLIENT_ID"
+	envGitHubClientSecret        envName = "GITHUB_CLIENT_SECRET"
+	envGitHubRedirectURL         envName = "GITHUB_REDIRECT_URL"
 	envCAKeyFile                 envName = "GARAM_CA_KEY_FILE"
 	envAgentTokenLifetime        envName = "GARAM_AGENT_TOKEN_LIFETIME"
 	envInstanceRegistrationLimit envName = "GARAM_INSTANCE_REGISTRATION_LIMIT"

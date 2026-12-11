@@ -157,7 +157,10 @@ the site, and the console is handed a session of its own on its host
 `http://garam.localhost:3001/api/auth/callback/google`, so the OAuth
 round trip stays on the site's origin. Without the credentials the
 backend starts and serves everything else, and `GET /auth/providers`
-does not list `google`.
+does not list `google`. GitHub sign-in is the same with `GITHUB_CLIENT_ID`,
+`GITHUB_CLIENT_SECRET` and `GITHUB_REDIRECT_URL`
+(`http://garam.localhost:3001/api/auth/callback/github`), from a GitHub
+OAuth App whose callback is that address.
 
 ### Playwright end-to-end tests
 

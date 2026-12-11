@@ -4014,7 +4014,7 @@ components:
       name: provider
       in: path
       required: true
-      description: Authentication provider name (`google`).
+      description: Authentication provider name (`google` or `github`).
       schema:
         type: string
     org:

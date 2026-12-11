@@ -124,6 +124,9 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       # Sign-in is the site's, so Google returns the browser there.
       GOOGLE_REDIRECT_URL: ${GOOGLE_REDIRECT_URL:-http://garam.localhost:3001/api/auth/callback/google}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GITHUB_REDIRECT_URL: ${GITHUB_REDIRECT_URL:-http://garam.localhost:3001/api/auth/callback/github}
       # Lets the local stack issue operator keys (ADR-0102), which the
       # console's key setup and its e2e need. It is the name a browser
       # of this host would give the listener, which the key setup shows

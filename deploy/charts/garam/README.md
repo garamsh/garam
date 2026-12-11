@@ -307,7 +307,8 @@ Setting any one `api.google` value makes the rest required — the guard
 is on the set, not on `clientId`, so omitting any one of them refuses
 the render and names the one missing. garam refuses to start holding one
 half of the credential, and a release installed without the other half
-is one whose sign-in method is silently absent.
+is one whose sign-in method is silently absent. `api.github`, GitHub
+sign-in through an OAuth App (ADR-0226), is guarded the same way.
 
 `machine.agentTokenLifetime` defaults to the binary's own `1h` and
 bounds every agent token garam mints (ADR-0100): the binary refuses to

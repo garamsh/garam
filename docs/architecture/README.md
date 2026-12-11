@@ -1942,3 +1942,9 @@ ADRs:
   reader, over Starred bots, Settings and the account; Settings holds
   every other section in one list; supersedes 0204 in part; accepted,
   built (#2460)
+- [0226](./adr/0226-a-person-signs-in-to-garam-sh-with-github-through-an-oauth-app-under-subjects-only-it-asserts.md)
+  — GitHub is a second sign-in provider through an OAuth App with PKCE
+  and no scope, reading `GET /user`; its subjects are `github-` and
+  GitHub's numeric ID, which no other provider may assert; an account
+  made this way belongs to no organization until its holder creates or
+  joins one; email sign-up waits on #2510; accepted, built

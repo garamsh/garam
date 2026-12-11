@@ -105,12 +105,40 @@ describe("login page", () => {
     ).toBeInTheDocument();
     known.unmount();
 
-    server.use(...signedOutWith(["github"]));
+    server.use(...signedOutWith(["gitlab"]));
     await renderServerComponent(LoginPage(NO_PARAMS));
     expect(
       screen.queryByRole("button", { name: "Sign in with Google" }),
     ).not.toBeInTheDocument();
+    expect(screen.queryByText("or")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+  });
+
+  it("offers GitHub beside Google where the backend registers both, and GitHub alone where only it", async () => {
+    server.use(...signedOutWith(["google", "github"]));
+    const both = await renderServerComponent(LoginPage(NO_PARAMS));
+    expect(
+      screen.getByRole("button", { name: "Sign in with Google" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Sign in with GitHub" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Signing in with Google or GitHub creates an account/),
+    ).toBeInTheDocument();
+    both.unmount();
+
+    server.use(...signedOutWith(["github"]));
+    await renderServerComponent(LoginPage(NO_PARAMS));
+    expect(
+      screen.getByRole("button", { name: "Sign in with GitHub" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Sign in with Google" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Signing in with GitHub creates an account/),
+    ).toBeInTheDocument();
   });
 
   it("offers no provider button when the provider list cannot be read", async () => {

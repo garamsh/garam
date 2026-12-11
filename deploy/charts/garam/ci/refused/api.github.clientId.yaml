@@ -1,0 +1,10 @@
+# Two of the GitHub values without the third. The render must refuse and
+# name api.github.clientId: garam refuses to start holding one half of
+# the credential, and a release installed without it is a release whose
+# sign-in method is silently absent.
+api:
+  github:
+    redirectUrl: https://garam.example/auth/callback/github
+    clientSecret:
+      secretName: garam-github
+      secretKey: client-secret

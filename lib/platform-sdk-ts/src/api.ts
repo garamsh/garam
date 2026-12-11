@@ -3167,7 +3167,7 @@ export interface components {
     parameters: {
         /** @description Must be `operation-authority.v1` (ADR-0079); any other value is refused with 400 naming it. */
         contractVersion: string;
-        /** @description Authentication provider name (`google`). */
+        /** @description Authentication provider name (`google` or `github`). */
         provider: string;
         /** @description Organization identifier (the last GRN segment). */
         org: string;
@@ -3231,7 +3231,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Authentication provider name (`google`). */
+                /** @description Authentication provider name (`google` or `github`). */
                 provider: components["parameters"]["provider"];
             };
             cookie?: never;
@@ -3255,7 +3255,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Authentication provider name (`google`). */
+                /** @description Authentication provider name (`google` or `github`). */
                 provider: components["parameters"]["provider"];
             };
             cookie?: never;
@@ -3287,7 +3287,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description Authentication provider name (`google`). */
+                /** @description Authentication provider name (`google` or `github`). */
                 provider: components["parameters"]["provider"];
             };
             cookie?: never;

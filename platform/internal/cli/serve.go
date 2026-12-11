@@ -91,6 +91,17 @@ func serveAPI(cmd *cobra.Command) error {
 	if google != nil {
 		providers = append(providers, google)
 	}
+	github, err := githubProvider(authn.GitHubConfig{
+		ClientID:     envOr(envGitHubClientID, ""),
+		ClientSecret: envOr(envGitHubClientSecret, ""),
+		RedirectURL:  envOr(envGitHubRedirectURL, ""),
+	})
+	if err != nil {
+		return err
+	}
+	if github != nil {
+		providers = append(providers, github)
+	}
 	// A watch is a subscription a browser opens here, and the events it
 	// reads were forwarded to the machine listener, which is another
 	// process (ADR-0017): this one learns of them over the relay and by
@@ -219,6 +230,21 @@ func envBool(key envName, fallback string) (bool, error) {
 		return false, errorx.Wrap(err, string(key), errorx.KindInvalidArgument)
 	}
 	return b, nil
+}
+
+// githubProvider resolves the GitHub sign-in provider: nil unless the
+// OAuth App's credentials are configured. GitHub publishes no
+// discovery, so nothing is reached until the first sign-in. One
+// credential without the other is a misconfiguration, not half a
+// provider.
+func githubProvider(cfg authn.GitHubConfig) (authn.Provider, error) {
+	if cfg.ClientID == "" && cfg.ClientSecret == "" {
+		return nil, nil
+	}
+	if cfg.ClientID == "" || cfg.ClientSecret == "" {
+		return nil, errorx.New(errorx.KindInvalidArgument, "GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET are set together or not at all")
+	}
+	return authn.NewGitHubProvider(cfg), nil
 }
 
 // googleProvider resolves the Google sign-in provider: nil unless the

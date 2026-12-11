@@ -32,6 +32,25 @@ func TestGoogleProvider_DiscoveryFailure(t *testing.T) {
 	assert.True(t, errorx.IsKind(err, errorx.KindUnavailable), "kind: %v", err)
 }
 
+// TestGitHubProvider_RegisteredOnlyWithBothCredentials covers the
+// three states of the two settings: neither registers no provider, one
+// alone stops the process, and both register GitHub.
+func TestGitHubProvider_RegisteredOnlyWithBothCredentials(t *testing.T) {
+	// Internal: the gate is the helper serve calls with the environment.
+	p, err := githubProvider(authn.GitHubConfig{})
+	require.NoError(t, err)
+	assert.Nil(t, p)
+
+	for _, half := range []authn.GitHubConfig{{ClientID: "client-id"}, {ClientSecret: "secret"}} {
+		_, err := githubProvider(half)
+		assert.True(t, errorx.IsKind(err, errorx.KindInvalidArgument), "kind: %v", err)
+	}
+
+	p, err = githubProvider(authn.GitHubConfig{ClientID: "client-id", ClientSecret: "secret"})
+	require.NoError(t, err)
+	assert.Equal(t, "github", p.Name())
+}
+
 // TestEnvBool_RefusesAValueItCannotRead covers the three outcomes the
 // setting has: a spelling that reads as true, "false", the one spelling
 // that must still disable Secure, and a value that reads as neither and

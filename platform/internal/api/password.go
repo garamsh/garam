@@ -289,10 +289,14 @@ func localUserGRN(username string) (grn.GRN, error) {
 	return g, nil
 }
 
-// reservedSubject reports whether a provider asserted a subject in the
-// space garam mints local accounts from. Such a subject is refused
-// rather than adopted: honouring it would hand the provider's caller a
-// local account's row (ADR-0041).
-func reservedSubject(subject string) bool {
-	return strings.HasPrefix(subject, localPrefix)
+// reservedSubject reports whether provider asserted a subject in a
+// space it does not own: the one garam mints local accounts from, or
+// GitHub's, which only the github provider asserts. Such a subject is
+// refused rather than adopted: honouring it would hand the provider's
+// caller another account's row (ADR-0041, ADR-0226).
+func reservedSubject(provider, subject string) bool {
+	if strings.HasPrefix(subject, localPrefix) {
+		return true
+	}
+	return provider != "github" && strings.HasPrefix(subject, authn.GitHubSubjectPrefix)
 }

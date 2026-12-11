@@ -6,7 +6,7 @@ persists through `platform/internal/authn/postgres` (ADR-0069).
 
 | Type | Responsibility |
 |------|----------------|
-| `Provider` | OIDC authorization-code flow with PKCE; `google.go` implements it (ADR-0044 removed the development-only second implementation) |
+| `Provider` | authorization-code flow with PKCE; `google.go` implements it over OIDC, and `github.go` over GitHub's OAuth App flow and its user API (ADR-0226; ADR-0044 removed the development-only second implementation) |
 | `Identity` | subject + nickname asserted by a provider |
 | `Session` | a user's session, expiring: a browser's, or a CLI's of kind `cli` (ADR-0120) |
 | `SessionStore` | persists sessions keyed by token hash; spends a CLI session's refresh token, and lists and revokes a user's sessions by id |
@@ -36,6 +36,15 @@ row: a sign-in against any other setting re-hashes on its way out.
 Accounts minted this way take the reserved `local-` prefix in the user
 identifier space, which a provider subject may not claim, so a password
 account and a provider account can never resolve to one user row.
+
+GitHub is not an OIDC issuer, so its provider exchanges the code for an
+access token, reads the user GitHub answers for it, and keeps the token
+nowhere (ADR-0226). It asks for no scope. Its subject is `github-` and
+GitHub's numeric user ID, and no other provider may assert a subject
+under that prefix, so a GitHub account and a Google account can never
+resolve to one user row either. A sign-in through either creates the
+account the first time; the account belongs to no organization until
+its holder creates one or accepts an invitation.
 
 Every cookie the api sets is host-only (ADR-0131). A person signs in
 on the site, and another of garam's apps is handed a session of its

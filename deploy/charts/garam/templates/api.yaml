@@ -59,6 +59,18 @@ spec:
                   name: {{ required "api.google.clientSecret.secretName is required once any api.google value is set: the secret is a Secret reference, never a value" $google.clientSecret.secretName }}
                   key: {{ required "api.google.clientSecret.secretKey is required once any api.google value is set" $google.clientSecret.secretKey }}
             {{- end }}
+            {{- $github := .Values.api.github }}
+            {{- if or $github.clientId $github.redirectUrl $github.clientSecret.secretName $github.clientSecret.secretKey }}
+            - name: GITHUB_CLIENT_ID
+              value: {{ required "api.github.clientId is required once any api.github value is set: garam refuses to start holding one half of the credential, so the render refuses first" $github.clientId | quote }}
+            - name: GITHUB_REDIRECT_URL
+              value: {{ required "api.github.redirectUrl is required once any api.github value is set" $github.redirectUrl | quote }}
+            - name: GITHUB_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "api.github.clientSecret.secretName is required once any api.github value is set: the secret is a Secret reference, never a value" $github.clientSecret.secretName }}
+                  key: {{ required "api.github.clientSecret.secretKey is required once any api.github value is set" $github.clientSecret.secretKey }}
+            {{- end }}
             # The policy feed is delivered here (ADR-0140), to the
             # policy service this chart deploys unless a value names
             # another.

@@ -57,6 +57,12 @@ api:
     clientSecret:
       secretName: garam-google
       secretKey: client-secret
+  github:
+    clientId: Ov23liCiClientId0000
+    redirectUrl: https://garam.example/auth/callback/github
+    clientSecret:
+      secretName: garam-github
+      secretKey: client-secret
   # The policy feed delivered, to an address of its own rather than
   # the service this chart deploys, with an injector's annotation
   # putting the signing key file in the pod (ADR-0140). The minimal

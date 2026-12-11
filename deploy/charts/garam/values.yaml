@@ -105,6 +105,14 @@ api:
     clientSecret:
       secretName: ""
       secretKey: ""
+  # GitHub sign-in through an OAuth App (ADR-0226), with the same rule:
+  # all of these or none of them.
+  github:
+    clientId: ""
+    redirectUrl: ""
+    clientSecret:
+      secretName: ""
+      secretKey: ""
   # Delivers the policy feed to the policy service (ADR-0140), which is
   # a required part of every deployment (ADR-0146), so the rest are
   # required and the render refuses a partial setting. None of these

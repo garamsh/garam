@@ -9,6 +9,7 @@ import {
   CardHeader,
 } from "@garam/design/ui/card";
 import {
+  GitHubSignInButton,
   GoogleSignInButton,
   PasswordSignInForm,
   getSession,
@@ -80,6 +81,11 @@ export default async function LoginPage({ searchParams }: Props) {
     readInvitationContext(app === "console" ? returnPath : null),
   ]);
   const offersGoogle = providers.includes("google");
+  const offersGitHub = providers.includes("github");
+  const offered = [
+    offersGoogle ? "Google" : null,
+    offersGitHub ? "GitHub" : null,
+  ].filter((name) => name !== null);
   return (
     <Card className="w-full max-w-sm [--card-spacing:--spacing(6)]">
       <CardHeader className="gap-2">
@@ -96,8 +102,8 @@ export default async function LoginPage({ searchParams }: Props) {
           {invitation?.usable
             ? "Sign in to accept the invitation, or create an account if you don't have one yet."
             : `${
-                offersGoogle
-                  ? "Use the account you registered, or the Google account your organization invited. Signing in with Google creates an account the first time."
+                offered.length > 0
+                  ? `Use the account you registered, or the ${offered.join(" or ")} account your organization invited. Signing in with ${offered.join(" or ")} creates an account the first time.`
                   : "Use the account you registered."
               } Membership in an organization is by invitation, not by signup.`}
         </p>
@@ -105,7 +111,7 @@ export default async function LoginPage({ searchParams }: Props) {
       <CardContent className="flex flex-col gap-6">
         {invitation !== null && <InvitationContext context={invitation} />}
         <PasswordSignInForm app={app} returnPath={returnPath} />
-        {offersGoogle && (
+        {offered.length > 0 && (
           <>
             <div className="flex items-center gap-3">
               <span aria-hidden className="h-px flex-1 bg-border" />
@@ -113,7 +119,12 @@ export default async function LoginPage({ searchParams }: Props) {
               <span aria-hidden className="h-px flex-1 bg-border" />
             </div>
             <div className="flex flex-col items-center gap-3">
-              <GoogleSignInButton app={app} returnPath={returnPath} />
+              {offersGoogle && (
+                <GoogleSignInButton app={app} returnPath={returnPath} />
+              )}
+              {offersGitHub && (
+                <GitHubSignInButton app={app} returnPath={returnPath} />
+              )}
             </div>
           </>
         )}

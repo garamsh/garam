@@ -47,7 +47,8 @@ func ParseName(s string) (Name, error) {
 // Spec is what a caller asks a workspace to be.
 type Spec struct {
 	// Image is the workspace's image, repository@sha256:<64 hex digits>. Which image runs is the
-	// execution place's configuration, never a declaration's.
+	// execution place's configuration, never a declaration's. It is empty for an implementation
+	// that reports Capabilities.HostTools, whose workspaces run the host's own tools (HOST-1).
 	Image     string
 	Resources Resources
 	// Env is the environment of the image's entrypoint and of every Exec. It holds no secret, and a
@@ -127,9 +128,27 @@ var imagePattern = regexp.MustCompile(`^[^@\s]+@sha256:[0-9a-f]{64}$`)
 
 // Check returns ErrInvalid naming the first part of spec this version refuses (SPEC-1).
 func (s Spec) Check() error {
-	switch {
-	case !imagePattern.MatchString(s.Image):
+	if !imagePattern.MatchString(s.Image) {
 		return fmt.Errorf("%w: image %q is not repository@sha256:<digest>", ErrInvalid, s.Image)
+	}
+	return s.checkRest()
+}
+
+// CheckHost is Check for an implementation that reports Capabilities.HostTools: a spec names no
+// image, and one that names any is ErrUnsupported. Every other rule is Check's (HOST-1, SPEC-1).
+func (s Spec) CheckHost() error {
+	if err := s.checkRest(); err != nil {
+		return err
+	}
+	if s.Image != "" {
+		return fmt.Errorf("%w: image %q: the workspace runs the host's own tools", ErrUnsupported, s.Image)
+	}
+	return nil
+}
+
+// checkRest is every rule of Check but the image's.
+func (s Spec) checkRest() error {
+	switch {
 	case s.Resources.CPU == 0 || s.Resources.MemoryBytes == 0 || s.Resources.DiskBytes == 0:
 		return fmt.Errorf("%w: cpu, memory and disk are each more than zero", ErrInvalid)
 	case slices.Contains(s.Ports, 0):

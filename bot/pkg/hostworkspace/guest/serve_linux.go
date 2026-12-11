@@ -1,0 +1,198 @@
+package guest
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"os/signal"
+	"strconv"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+)
+
+// listFlag is a flag given once for each value.
+type listFlag []string
+
+func (l *listFlag) String() string { return strings.Join(*l, ",") }
+
+func (l *listFlag) Set(v string) error {
+	*l = append(*l, v)
+	return nil
+}
+
+// serveConfig is what the serve stage's flags set.
+type serveConfig struct {
+	landlock   bool
+	writable   listFlag
+	egress     string
+	proxyPort  int
+	workdir    string
+	entrypoint []string
+}
+
+func parseServe(args []string) (serveConfig, error) {
+	var cfg serveConfig
+	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
+	flags.SetOutput(stdio)
+	flags.BoolVar(&cfg.landlock, "landlock", true, "confine the helper and what it starts with Landlock")
+	flags.Var(&cfg.writable, "writable", "a directory the workspace writes under, repeated for each; with --landlock, nothing else is written")
+	flags.StringVar(&cfg.egress, "egress", "", "the egress proxy's socket; unset, nothing listens at the proxy port")
+	flags.IntVar(&cfg.proxyPort, "proxy-port", ProxyPort, "the loopback port the egress proxy is reached at")
+	flags.StringVar(&cfg.workdir, "workdir", "/workspace", "the directory commands run in")
+	if err := flags.Parse(args); err != nil {
+		return cfg, err
+	}
+	cfg.entrypoint = flags.Args()
+
+	return cfg, nil
+}
+
+// serve confines the helper, starts the entrypoint and serves the provider until a stop or the
+// entrypoint's end.
+func serve(args []string) error {
+	cfg, err := parseServe(args)
+	if err != nil {
+		return err
+	}
+	if cfg.landlock {
+		if err := confine(cfg.writable, cfg.egress); err != nil {
+			return fmt.Errorf("serve: confine: %w", err)
+		}
+	}
+	listener, err := net.FileListener(os.NewFile(ListenFD, "listener"))
+	if err != nil {
+		return fmt.Errorf("serve: the inherited listener: %w", err)
+	}
+	g := &helper{cfg: cfg, stopped: make(chan struct{})}
+	if cfg.egress != "" {
+		forward, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(cfg.proxyPort)))
+		if err != nil {
+			return fmt.Errorf("serve: listen at the proxy port: %w", err)
+		}
+		go g.forward(forward)
+	}
+	var entrypoint *exec.Cmd
+	ended := make(chan error, 1)
+	if len(cfg.entrypoint) > 0 {
+		entrypoint = g.command(context.Background(), cfg.entrypoint)
+		entrypoint.Stdout, entrypoint.Stderr = stdio, stdio
+		if err := entrypoint.Start(); err != nil {
+			return fmt.Errorf("serve: start the entrypoint: %w", err)
+		}
+		g.track(entrypoint)
+		go func() { ended <- entrypoint.Wait() }()
+	}
+	server := &http.Server{Handler: g.routes(), ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = server.Serve(listener) }()
+	terms := make(chan os.Signal, 1)
+	signal.Notify(terms, syscall.SIGTERM, syscall.SIGINT)
+
+	select {
+	case err := <-ended:
+		return entrypointEnded(err)
+	case <-g.stopped:
+	case <-terms:
+		g.end(10 * time.Second)
+	}
+
+	return nil
+}
+
+// entrypointEnded is the helper's end when the entrypoint ends: the workspace ends with it, as a
+// container ends with its entrypoint.
+func entrypointEnded(err error) error {
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		code := exit.ExitCode()
+		if code < 0 {
+			code = 128 + int(exit.Sys().(syscall.WaitStatus).Signal())
+		}
+		return exitError(code)
+	}
+	if err != nil {
+		return err
+	}
+
+	return exitError(0)
+}
+
+// helper is the serve stage's state: the processes it started, which a stop ends.
+type helper struct {
+	cfg serveConfig
+
+	mu        sync.Mutex
+	processes map[int]*os.Process
+	stopping  bool
+	stopped   chan struct{}
+}
+
+// command is a process the helper starts in its own process group, in the working directory, with
+// the helper's environment, which the sandbox built.
+func (g *helper) command(ctx context.Context, argv []string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // the provider's caller names the command
+	cmd.Dir = g.cfg.workdir
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+
+	return cmd
+}
+
+func (g *helper) track(cmd *exec.Cmd) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.processes == nil {
+		g.processes = map[int]*os.Process{}
+	}
+	g.processes[cmd.Process.Pid] = cmd.Process
+}
+
+func (g *helper) untrack(cmd *exec.Cmd) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	delete(g.processes, cmd.Process.Pid)
+}
+
+// end sends every process group the helper started SIGTERM, then SIGKILL past grace, and marks the
+// helper stopped.
+func (g *helper) end(grace time.Duration) {
+	g.mu.Lock()
+	if g.stopping {
+		g.mu.Unlock()
+		return
+	}
+	g.stopping = true
+	groups := make([]int, 0, len(g.processes))
+	for pid := range g.processes {
+		groups = append(groups, pid)
+	}
+	g.mu.Unlock()
+
+	for _, pid := range groups {
+		_ = syscall.Kill(-pid, syscall.SIGTERM)
+	}
+	deadline := time.Now().Add(grace)
+	for time.Now().Before(deadline) && g.anyAlive(groups) {
+		time.Sleep(50 * time.Millisecond)
+	}
+	for _, pid := range groups {
+		_ = syscall.Kill(-pid, syscall.SIGKILL)
+	}
+	close(g.stopped)
+}
+
+// anyAlive reports whether any of the process groups still has a member.
+func (g *helper) anyAlive(groups []int) bool {
+	for _, pid := range groups {
+		if syscall.Kill(-pid, 0) == nil {
+			return true
+		}
+	}
+	return false
+}

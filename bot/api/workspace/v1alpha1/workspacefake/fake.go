@@ -1,6 +1,6 @@
 // Package workspacefake is the in-memory implementation of the workspace provider interface,
 // v1alpha1: the reference implementation the conformance suite runs against while the version is
-// below v1. It runs no image. Its workspaces behave as the conformance image that
+// below v1. It runs no image, and with Capabilities.HostTools it takes a spec that names none. Its workspaces behave as the conformance image that
 // ../conformance.md describes: Exec runs `true`, `false`, `cat` and `connect`, and every port of a
 // spec echoes what it is sent. It has no network, so `connect` opens to a spec port on the loopback
 // alone, whatever its capabilities.
@@ -63,7 +63,11 @@ func (p *Provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.S
 	if _, err := v1alpha1.ParseName(string(name)); err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}
-	if err := spec.Check(); err != nil {
+	check := spec.Check
+	if p.caps.HostTools {
+		check = spec.CheckHost
+	}
+	if err := check(); err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}
 	if len(spec.Egress) > 0 && !p.caps.Egress {

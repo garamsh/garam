@@ -5,7 +5,8 @@
 // workspace's gRPC data plane (files and exec), whose operations its subcommands call, and its MCP
 // server, the in-workspace tools a harness may be given (ADR 0027, ADR 0028, ADR 0040).
 // "garam-bot daemon" serves one place's local API, interface 12, on its socket, and runs its Bots in
-// one host child "garam-bot run" (ADR 0047, ADR 0051).
+// one host child "garam-bot run" (ADR 0047, ADR 0051). "garam-bot sandbox-guest" is the host
+// sandbox's guest helper, which the host sandbox provider runs in each workspace (ADR 0220).
 package main
 
 import (
@@ -21,6 +22,7 @@ import (
 
 	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/workspace/shell"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
 // version is the binary's build version, which the package build sets from the package version
@@ -37,6 +39,11 @@ func run() int {
 	// child (ADR 0008). The verb short-circuits the command tree: the shim caps itself and execs
 	// the child's command, so it never returns to run a subcommand.
 	shell.ShimIfRequested()
+	// The host sandbox runs this binary as its guest helper, whose stages take their own arguments
+	// and end the process, so they never reach the command tree either (ADR 0220).
+	if len(os.Args) > 1 && os.Args[1] == guestCommand {
+		return guest.Main(os.Args[2:], os.Stderr)
+	}
 
 	err := NewRootCommand().Execute()
 	reportCommandError(err)
@@ -68,6 +75,9 @@ func NewRootCommand() *cobra.Command {
 
 	return root
 }
+
+// guestCommand is the verb the host sandbox provider runs this binary with as its guest helper.
+const guestCommand = "sandbox-guest"
 
 // defaultInboxDir is where the manager mounts a Bot's inbox, and where send writes by default.
 const defaultInboxDir = "/run/garam-bot/inbox"

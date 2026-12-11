@@ -32,11 +32,18 @@ var resources = v1alpha1.Resources{CPU: 1, MemoryBytes: 256 << 20, DiskBytes: 1 
 
 // TestConformance runs interface 3's suite over the wire: against the provider at
 // WORKSPACE_PROVIDER_ENDPOINT where that is set, and otherwise against the reference provider as a
-// process of its own, offering every capability and again offering none.
+// process of its own, offering every capability and again offering none. A provider that runs the
+// host's own tools is given no image.
 func TestConformance(t *testing.T) {
 	if endpoint := os.Getenv(endpointEnv); endpoint != "" {
 		image := os.Getenv(imageEnv)
-		require.NotEmpty(t, image, "%s names the conformance image as the provider runs it", imageEnv)
+		caps, err := connect(t, endpoint).Capabilities(t.Context())
+		require.NoError(t, err)
+		if caps.HostTools {
+			require.Empty(t, image, "%s is unset for a provider that runs the host's own tools", imageEnv)
+		} else {
+			require.NotEmpty(t, image, "%s names the conformance image as the provider runs it", imageEnv)
+		}
 		sized := v1alpha1.Resources{
 			CPU:         uint32(number(t, cpuEnv, uint64(resources.CPU), 32)),
 			MemoryBytes: number(t, memoryEnv, resources.MemoryBytes, 64),
@@ -55,7 +62,7 @@ func TestConformance(t *testing.T) {
 		capabilities string
 		want         v1alpha1.Capabilities
 	}{
-		{"every capability", "snapshot,egress,stdin,labels,public-network", v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: true, Labels: true, PublicNetwork: true}},
+		{"every capability", "snapshot,egress,stdin,labels,public-network,host-tools", v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: true, Labels: true, PublicNetwork: true, HostTools: true}},
 		{"no capability", "", v1alpha1.Capabilities{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -77,7 +84,11 @@ func TestConformance(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, tc.want, caps)
 
-			run(t, endpoint, referenceImage, resources)
+			image := referenceImage
+			if tc.want.HostTools {
+				image = ""
+			}
+			run(t, endpoint, image, resources)
 		})
 	}
 }

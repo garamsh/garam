@@ -22,6 +22,8 @@ func Cases() []Case {
 	return []Case{
 		{Requirement: "NAME-1", Name: "a name that is not a DNS label is refused", run: nameRefused},
 		{Requirement: "SPEC-1", Name: "a spec that breaks a rule is refused", run: specRefused},
+		{Requirement: "HOST-1", Name: "a spec with no image is refused where an image runs", run: imageRequired},
+		{Requirement: "HOST-1", Name: "a spec naming an image is refused where the host's tools run", run: imageRefused},
 		{Requirement: "LIFE-1", Name: "create is idempotent by name and refuses another spec", run: createIdempotent},
 		{Requirement: "LIFE-2", Name: "a created workspace runs, is listed, and is read without its env values", run: createdRuns},
 		{Requirement: "LIFE-3", Name: "stop and start are idempotent and reach their phase", run: stopStart},
@@ -62,7 +64,6 @@ func nameRefused(t *testing.T, e *env) {
 
 func specRefused(t *testing.T, e *env) {
 	for name, change := range map[string]func(*v1alpha1.Spec){
-		"an image by tag":       func(s *v1alpha1.Spec) { s.Image = "registry.example/conformance:latest" },
 		"no cpu":                func(s *v1alpha1.Spec) { s.Resources.CPU = 0 },
 		"no memory":             func(s *v1alpha1.Spec) { s.Resources.MemoryBytes = 0 },
 		"no disk":               func(s *v1alpha1.Spec) { s.Resources.DiskBytes = 0 },
@@ -78,7 +79,37 @@ func specRefused(t *testing.T, e *env) {
 		_, _, err := e.Provider.Create(t.Context(), e.name(t), spec)
 		wantErr(t, "Create with "+name, err, v1alpha1.ErrInvalid)
 	}
+	if !e.caps.HostTools {
+		spec := e.spec()
+		spec.Image = "registry.example/conformance:latest"
+		_, _, err := e.Provider.Create(t.Context(), e.name(t), spec)
+		wantErr(t, "Create with an image by tag", err, v1alpha1.ErrInvalid)
+	}
 	e.running(t, e.spec()) // control: the spec as given is taken
+}
+
+// anImage is an image by digest, for the cases that name one where none runs.
+const anImage = "registry.example/conformance@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+
+func imageRequired(t *testing.T, e *env) {
+	if e.caps.HostTools {
+		t.Skip("the implementation runs the host's own tools")
+	}
+	spec := e.spec()
+	spec.Image = ""
+	_, _, err := e.Provider.Create(t.Context(), e.name(t), spec)
+	wantErr(t, "Create with no image", err, v1alpha1.ErrInvalid)
+}
+
+func imageRefused(t *testing.T, e *env) {
+	if !e.caps.HostTools {
+		t.Skip("the implementation runs an image")
+	}
+	spec := e.spec()
+	spec.Image = anImage
+	_, _, err := e.Provider.Create(t.Context(), e.name(t), spec)
+	wantErr(t, "Create with an image", err, v1alpha1.ErrUnsupported)
+	e.running(t, e.spec()) // control: the spec with no image is taken
 }
 
 func createIdempotent(t *testing.T, e *env) {

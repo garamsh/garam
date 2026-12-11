@@ -19,6 +19,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/garamsh/garam/bot/pkg/guestfile"
 )
 
 // The exit codes a caller reads. Any other failure exits 1.
@@ -28,12 +30,6 @@ const (
 	exitLink         = 4
 	exitUnsupported  = 5
 )
-
-// errLink is a write whose path passes through a symbolic link (interface 3, FILE-3).
-var errLink = errors.New("the path passes through a symbolic link")
-
-// errUnsupported is a write the system cannot make while following no link.
-var errUnsupported = errors.New("unsupported")
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
@@ -54,7 +50,7 @@ func run(args []string, in io.Reader, out, errOut io.Writer) int {
 	case "read":
 		err = readFile(args[1], out)
 	case "write":
-		err = writeFile(args[1], in)
+		err = guestfile.Write(args[1], in)
 	case "install":
 		err = install(args[1])
 	case "dial":
@@ -69,10 +65,10 @@ func run(args []string, in io.Reader, out, errOut io.Writer) int {
 	if errors.Is(err, fs.ErrNotExist) && args[0] == "read" {
 		return exitFileNotFound
 	}
-	if errors.Is(err, errLink) {
+	if errors.Is(err, guestfile.ErrLink) {
 		return exitLink
 	}
-	if errors.Is(err, errUnsupported) {
+	if errors.Is(err, guestfile.ErrUnsupported) {
 		return exitUnsupported
 	}
 

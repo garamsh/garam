@@ -1,0 +1,198 @@
+package hostworkspace
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sync"
+
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+)
+
+// LoginPath is where a workspace sees the place's login store, read-only, as a container
+// workspace does (ADR 0058, ADR 0220 decision 6).
+const LoginPath = "/claude-login"
+
+// maxSocketPath is the longest Unix socket path the kernel takes, less its terminating zero.
+const maxSocketPath = 107
+
+// Config is what the place decides about its host sandbox.
+type Config struct {
+	// Place names this provider's workspaces apart from another place's under the same folders: a
+	// DNS label.
+	Place string
+	// StateDir is the folder each workspace's record, data and log live under, one folder for each.
+	StateDir string
+	// RuntimeDir is the folder of the sockets the provider serves each workspace on, which lasts no
+	// longer than the host's session, such as $XDG_RUNTIME_DIR/garam-bot. Its path is short, since a
+	// socket's path is at most 107 bytes.
+	RuntimeDir string
+	// Bwrap is the bubblewrap program. Empty, "bwrap" is looked up on PATH.
+	Bwrap string
+	// Helper is the program that runs the guest helper's stages (package guest), and HelperArgs come
+	// before the stage's name, such as garam-bot and "sandbox-guest". Empty, the running program.
+	Helper     string
+	HelperArgs []string
+	// Entrypoint is the command each workspace starts, the harness's adapter, run in the workspace
+	// with the workspace's environment. The workspace ends when it ends.
+	Entrypoint []string
+	// ReadOnly are host paths a workspace sees read-only at the same path beside the system's, such as
+	// the folder the harness is installed in.
+	ReadOnly []string
+	// Env is the environment every workspace starts with, beneath what its spec sets.
+	Env map[string]string
+	// PublicNetwork lets a workspace whose spec has no egress rule reach public addresses through the
+	// proxy, and nothing private, link-local or of the host (NET-1). Off, such a workspace sends
+	// nothing out.
+	PublicNetwork bool
+	// LoginDir is a folder of the host holding the user's Claude login. Each workspace then sees it
+	// read-only at LoginPath and keeps its HOME and its Claude configuration on its own folder.
+	LoginDir string
+	// Unsandboxed is developer mode: no namespace but the mounts, no Landlock and no proxy.
+	Unsandboxed bool
+	// Logger is where the provider logs. Nil, slog.Default.
+	Logger *slog.Logger
+}
+
+// Provider implements v1alpha1.Provider on the host, in a sandbox for each workspace.
+type Provider struct {
+	cfg   Config
+	bwrap string
+	log   *slog.Logger
+	// noLandlock leaves Landlock off in a sandbox, so a test can show what it alone refuses.
+	noLandlock bool
+
+	// mu guards live and every record's file: a call reads and writes a workspace's record and its
+	// processes while it holds mu, and waits for a process with mu released.
+	mu   sync.Mutex
+	live map[v1alpha1.Name]*process
+}
+
+var _ v1alpha1.Provider = (*Provider)(nil)
+
+// New returns a Provider and starts again each workspace recorded as running. It refuses a config
+// it cannot run: no bubblewrap, a missing helper or entrypoint, or a socket folder whose path is too
+// long.
+func New(cfg Config) (*Provider, error) {
+	if _, err := v1alpha1.ParseName(cfg.Place); err != nil {
+		return nil, errors.New("hostworkspace: the place is a DNS label")
+	}
+	if err := supported(); err != nil {
+		return nil, err
+	}
+	if os.Getuid() == 0 {
+		// A workspace runs as the provider's account, mapped back in its own user namespace, and the
+		// harness refuses to run unattended as root; the place's daemon runs as the person's account.
+		return nil, errors.New("hostworkspace: the host sandbox does not run as root")
+	}
+	for name, dir := range map[string]string{"state folder": cfg.StateDir, "runtime folder": cfg.RuntimeDir} {
+		if !filepath.IsAbs(dir) {
+			return nil, fmt.Errorf("hostworkspace: the %s %q is not an absolute path", name, dir)
+		}
+	}
+	if len(socketPath(cfg.RuntimeDir, cfg.Place, "x", ".egress/egress.sock")) > maxSocketPath {
+		return nil, fmt.Errorf("hostworkspace: the runtime folder %q is too long for a socket's path", cfg.RuntimeDir)
+	}
+	if len(cfg.Entrypoint) == 0 {
+		return nil, errors.New("hostworkspace: no entrypoint")
+	}
+	if cfg.LoginDir != "" && (!filepath.IsAbs(cfg.LoginDir) || filepath.Clean(cfg.LoginDir) != cfg.LoginDir || cfg.LoginDir == "/") {
+		return nil, fmt.Errorf("hostworkspace: login folder %q is not a clean absolute path below the root", cfg.LoginDir)
+	}
+	for _, p := range cfg.ReadOnly {
+		if !filepath.IsAbs(p) || filepath.Clean(p) != p || p == "/" {
+			return nil, fmt.Errorf("hostworkspace: read-only path %q is not a clean absolute path below the root", p)
+		}
+	}
+	bwrap := cfg.Bwrap
+	if bwrap == "" {
+		bwrap = "bwrap"
+	}
+	bwrap, err := exec.LookPath(bwrap)
+	if err != nil {
+		return nil, fmt.Errorf("hostworkspace: bubblewrap: %w", err)
+	}
+	if cfg.Helper == "" {
+		if cfg.Helper, err = os.Executable(); err != nil {
+			return nil, fmt.Errorf("hostworkspace: the helper: %w", err)
+		}
+	}
+	if cfg.Helper, err = filepath.Abs(cfg.Helper); err != nil {
+		return nil, fmt.Errorf("hostworkspace: the helper: %w", err)
+	}
+	if cfg.Logger == nil {
+		cfg.Logger = slog.Default()
+	}
+	for _, dir := range []string{cfg.placeDir(), cfg.RuntimeDir} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return nil, fmt.Errorf("hostworkspace: %w", err)
+		}
+	}
+	p := &Provider{cfg: cfg, bwrap: bwrap, log: cfg.Logger, live: map[v1alpha1.Name]*process{}}
+	if cfg.Unsandboxed {
+		p.log.Warn("developer mode: workspaces run on the host with no sandbox, its files and network open to them")
+	}
+	if err := p.resume(); err != nil {
+		return nil, err
+	}
+
+	return p, nil
+}
+
+// Close ends every workspace's processes and keeps their records, so a provider made again starts
+// those recorded as running.
+func (p *Provider) Close() error {
+	p.mu.Lock()
+	procs := make([]*process, 0, len(p.live))
+	for _, proc := range p.live {
+		procs = append(procs, proc)
+	}
+	p.mu.Unlock()
+	for _, proc := range procs {
+		proc.kill()
+	}
+
+	return nil
+}
+
+// Capabilities reports the host tools (HOST-1), stdin and labels. Egress rules are enforced by the
+// proxy; in developer mode nothing is enforced, so none is taken. No snapshot is taken (SNAP-3).
+func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) {
+	sandboxed := !p.cfg.Unsandboxed
+
+	return v1alpha1.Capabilities{
+		HostTools:     true,
+		Stdin:         true,
+		Labels:        true,
+		Egress:        sandboxed,
+		PublicNetwork: sandboxed && p.cfg.PublicNetwork,
+	}, nil
+}
+
+// placeDir is the folder of the place's workspaces.
+func (c Config) placeDir() string { return filepath.Join(c.StateDir, c.Place) }
+
+// dir is the folder of one workspace: its record, data, scratch and log.
+func (c Config) dir(name v1alpha1.Name) string { return filepath.Join(c.placeDir(), string(name)) }
+
+// socketPath is a socket of one workspace under the runtime folder, named by a digest of the place
+// and the name, which keeps the path short.
+func socketPath(runtimeDir, place string, name v1alpha1.Name, suffix string) string {
+	sum := sha256.Sum256([]byte(place + "/" + string(name)))
+
+	return filepath.Join(runtimeDir, hex.EncodeToString(sum[:8])+suffix)
+}
+
+func (c Config) controlSocket(name v1alpha1.Name) string {
+	return socketPath(c.RuntimeDir, c.Place, name, ".sock")
+}
+
+func (c Config) egressDir(name v1alpha1.Name) string {
+	return socketPath(c.RuntimeDir, c.Place, name, ".egress")
+}

@@ -97,10 +97,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   marks nothing read. A settings screen changes the settings of
   decision 13. All of it reads the core again 2 seconds after each
   answer, but the settings, read as the screen opens.
-- A person is notified once for each reply kept for them, by the
-  system's notification service the app already tells a Bot's fault by.
-  The hub records the reply as told before it sends, so a restart tells
-  none twice, and one whose send fails is not sent again. A reply nobody
+- A person is notified once for each chat a bot sends them, a task's
+  reply among them, by the system's notification service the app
+  already tells a Bot's fault by: as "the bot replied" where the chat
+  answers a message and "the bot wrote to you" where it answers none,
+  and a click raises the window and has the page open the bot
+  (`open-bot`). Mail tells nobody. The hub records the chat as told
+  before it sends, so a restart tells none twice, and one whose send
+  fails is not sent again. A reply nobody
   was told of, as one made at start from a result produced while the app
   was closed, is told then. A desktop without a notification bus is told
   nothing and records nothing.

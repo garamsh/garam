@@ -78,8 +78,8 @@ type Service interface {
 	// it kept. A daemon that cannot be asked is no error: the tasks wait.
 	// Only one call may run at a time.
 	Deliver(ctx context.Context) ([]Message, error)
-	// Notify calls tell with each reply and each hand-off to a person
-	// that no call took yet. Each is recorded as told before tell is
+	// Notify calls tell with each chat sent to a person by another, a
+	// reply or a hand-off among them, that no call took yet. Each is recorded as told before tell is
 	// called, so it is told once at most, and one tell fails on is not
 	// told again.
 	Notify(ctx context.Context, tell func(Message) error) error

@@ -81,7 +81,7 @@ export interface ProcessDraft {
 /**
  * Product is a product and its manager: a participant or a group. It
  * belongs to the organization it was made in, which it never leaves
- * (ADR-0230), and carries the promotion the Store shows once it is
+ * (ADR-0234), and carries the promotion the Store shows once it is
  * published.
  */
 export interface Product {

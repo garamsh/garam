@@ -1,5 +1,5 @@
 -- Products belong to an organization and carry what the Store shows of
--- them (ADR-0230, #2482). organization is the joined organization's
+-- them (ADR-0234, #2482). organization is the joined organization's
 -- identifier, kept as text with no reference so that a product of an
 -- organization this PC left stays in the hub, hidden, until the PC
 -- joins it again. An empty organization is a product made before

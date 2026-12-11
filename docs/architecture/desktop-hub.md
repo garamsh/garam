@@ -403,7 +403,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   before it removes them. `internal/app/` binds the products, processes
   and items to the page, as the owner, and the rules are under Products
   below. A product belongs to an organization this PC joined
-  ([ADR 0230](./adr/0230-a-product-belongs-to-the-organization-it-was-made-in-and-carries-the-promotion-its-manager-publishes-in-the-store.md)):
+  ([ADR 0234](./adr/0234-a-product-belongs-to-the-organization-it-was-made-in-and-carries-the-promotion-its-manager-publishes-in-the-store.md)):
   `Products` lists the current organization's and none for this PC
   only, `SetPromotion`, `Publish` and `Unpublish` keep what the Store
   shows, and `list_products` tells a bot each product's organization
@@ -517,13 +517,13 @@ Where the ADR is silent the hub decides (#2438):
   joined organization; one of an organization this PC left is kept and
   answered as no such product until it joins again. Products kept
   before they had one go to the current organization, else the first
-  joined, else the first one chosen (ADR 0230 decisions 1 to 3).
+  joined, else the first one chosen (ADR 0234 decisions 1 to 3).
 - **Promotion and publishing.** The manager (a group through its lead)
   and the owner write a promotion: a title (200 characters), a short
   intro (300), an introduction (128 KiB) and a cover image as a
   PNG, JPEG, WebP or GIF `data:` URL of at most 512 KiB, never SVG. A
   product is published with a title, a short intro and a process, and
-  while published keeps them (ADR 0230 decisions 4 and 5).
+  while published keeps them (ADR 0234 decisions 4 and 5).
 - **Who acts.** The owner does everything, and only the owner creates a
   product. A product's manager changes and removes the product, adds,
   changes and removes its processes, and creates, changes, hands on and
@@ -639,7 +639,7 @@ Where the ADR is silent the hub decides (#2438):
 - [ADR 0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md)
   — joining an organization as a record of the hub, its representative
   bot and the current organization, amending 0219 decision 3 in part
-- [ADR 0230](./adr/0230-a-product-belongs-to-the-organization-it-was-made-in-and-carries-the-promotion-its-manager-publishes-in-the-store.md)
+- [ADR 0234](./adr/0234-a-product-belongs-to-the-organization-it-was-made-in-and-carries-the-promotion-its-manager-publishes-in-the-store.md)
   — a product belongs to an organization and carries the Store's promotion
 - [ADR 0226](./adr/0226-a-bot-runs-on-the-engine-its-owner-picks-from-the-desktop-cores-catalog-and-a-change-of-engine-carries-the-conversation-by-a-hand-off-file.md)
   — the catalog of engines, a bot's engine and the hand-off that

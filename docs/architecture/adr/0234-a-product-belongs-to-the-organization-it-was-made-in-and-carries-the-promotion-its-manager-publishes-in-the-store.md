@@ -1,10 +1,10 @@
-# ADR 0230: A product belongs to the organization it was made in, and carries the promotion its manager publishes in the Store
+# ADR 0234: A product belongs to the organization it was made in, and carries the promotion its manager publishes in the Store
 
 > Status: accepted
 > Date: 2026-12-12
 
-Drafted for #2482, which reserves no number: 0230 is the next free one
-on `dev` and in the open pull requests, which hold none after 0229.
+Drafted for #2482, which reserves no number: 0234 is the next free one
+on `dev` and in the open pull requests, which hold none after 0233.
 
 ## Context
 

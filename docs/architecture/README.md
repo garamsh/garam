@@ -1996,7 +1996,7 @@ ADRs:
   input, while SOUL and memory stay the bot's; the owner opens, lists,
   retitles and closes topics and a bot's `send_chat` names the one it
   answers; accepted, built (#2487)
-- [0230](./adr/0230-a-product-belongs-to-the-organization-it-was-made-in-and-carries-the-promotion-its-manager-publishes-in-the-store.md)
+- [0234](./adr/0234-a-product-belongs-to-the-organization-it-was-made-in-and-carries-the-promotion-its-manager-publishes-in-the-store.md)
   — a product belongs to the organization current when it was made and
   never moves, is listed only for the current organization (none for
   this PC only) and opened in any joined one, is kept and hidden after

@@ -26,6 +26,7 @@ import {
 } from "./hub";
 import { HubSettings } from "./HubSettings";
 import { Inbox } from "./Inbox";
+import { stubCore } from "./stubCore";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
 
@@ -50,6 +51,16 @@ const hubOf = (over: Partial<HubCore>): HubCore => ({
   ],
   ...over,
 });
+
+// Opens the inbox of the bot whose chat is open, from the chat's menu.
+async function openInbox() {
+  fireEvent.keyDown(screen.getByRole("button", { name: "More" }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Inbox" }));
+}
+
+const chatOf = (over: Partial<HubCore>) => stubCore({ ...hubOf({}), ...over });
 
 const mail = (over: Partial<Mail>): Mail => ({
   id: "m1",
@@ -100,7 +111,7 @@ test("lists mail, marks one read as it opens and replies to it", async () => {
   });
   const sendMail = vi.fn(async () => {});
   render(
-    <Inbox core={hubOf({ inbox: async () => all, markRead, sendMail })} />,
+    <Inbox core={chatOf({ inbox: async () => all, markRead, sendMail })} />,
   );
   const list = await screen.findByRole("list", { name: "Mail" });
   expect(within(list).getAllByText("Unread")).toHaveLength(1);
@@ -123,7 +134,7 @@ test("lists mail, marks one read as it opens and replies to it", async () => {
 test("says why a mail was not marked read", async () => {
   render(
     <Inbox
-      core={hubOf({ inbox: async () => [mail({})], markRead: refusal })}
+      core={chatOf({ inbox: async () => [mail({})], markRead: refusal })}
     />,
   );
 
@@ -143,11 +154,15 @@ test("shows a bot's inbox from its conversation and mails it", async () => {
   const sendMail = vi.fn(async () => {});
   const markRead = vi.fn(async () => {});
   render(
-    <Chat newBot={() => {}} core={hubOf({ inbox, sendMail, markRead })} />,
+    <Chat
+      botSettings={() => {}}
+      newBot={() => {}}
+      core={chatOf({ inbox, sendMail, markRead })}
+    />,
   );
   fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
 
-  fireEvent.click(screen.getByRole("button", { name: "Mail" }));
+  await openInbox();
 
   fireEvent.click(await screen.findByRole("button", { name: /Lunch\?/ }));
   expect(inbox).toHaveBeenCalledWith("ada");
@@ -161,9 +176,15 @@ test("shows a bot's inbox from its conversation and mails it", async () => {
 });
 
 test("keeps the draft of a mail that was not sent and says why", async () => {
-  render(<Chat newBot={() => {}} core={hubOf({ sendMail: refusal })} />);
+  render(
+    <Chat
+      botSettings={() => {}}
+      newBot={() => {}}
+      core={chatOf({ sendMail: refusal })}
+    />,
+  );
   fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
-  fireEvent.click(screen.getByRole("button", { name: "Mail" }));
+  await openInbox();
   const box = screen.getByLabelText<HTMLTextAreaElement>("Mail to Ada");
 
   fireEvent.change(box, { target: { value: "Hello" } });
@@ -180,7 +201,7 @@ test("shows a held message as text and approves or refuses it", async () => {
   const refuseMessage = vi.fn(async () => {});
   const { container } = render(
     <Inbox
-      core={hubOf({
+      core={chatOf({
         heldMessages: async () => [held],
         approveMessage,
         refuseMessage,
@@ -226,7 +247,7 @@ test("shows the conversation a held message belongs to", async () => {
   ]);
   render(
     <Inbox
-      core={hubOf({ heldMessages: async () => [held], conversationBetween })}
+      core={chatOf({ heldMessages: async () => [held], conversationBetween })}
     />,
   );
   const card = await screen.findByRole("article", {
@@ -246,7 +267,7 @@ test("says who asks for what and grants or refuses it", async () => {
   const refuseGrantRequest = vi.fn(async () => {});
   render(
     <Inbox
-      core={hubOf({
+      core={chatOf({
         grantRequests: async () => [request],
         connectors: async () => [
           {
@@ -287,7 +308,7 @@ test("says who asks for what and grants or refuses it", async () => {
 test("says why an approval failed", async () => {
   render(
     <Inbox
-      core={hubOf({
+      core={chatOf({
         heldMessages: async () => [held],
         approveMessage: refusal,
       })}
@@ -303,7 +324,7 @@ test("says why an approval failed", async () => {
 
 test("changes the bot-to-bot switch and the limits", async () => {
   const setSettings = vi.fn(async () => {});
-  render(<HubSettings core={hubOf({ setSettings })} />);
+  render(<HubSettings core={chatOf({ setSettings })} />);
 
   fireEvent.click(await screen.findByLabelText("Bots may message each other"));
   const change = (label: string, value: string) =>
@@ -326,7 +347,7 @@ test("changes the bot-to-bot switch and the limits", async () => {
 });
 
 test("says why the settings were not kept", async () => {
-  render(<HubSettings core={hubOf({ setSettings: refusal })} />);
+  render(<HubSettings core={chatOf({ setSettings: refusal })} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Save" }));
 

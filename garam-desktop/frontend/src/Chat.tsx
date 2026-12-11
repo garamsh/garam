@@ -1,26 +1,34 @@
 import { Button } from "@garam/design/ui/button";
-import { ChevronRightIcon, UserRoundIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { BotConversations } from "./BotConversations";
 import { BotInbox } from "./BotInbox";
+import { ChatList } from "./ChatList";
 import { Conversation } from "./Conversation";
 import type { HubCore, Participant } from "./hub";
-import { HubAvatar } from "./HubAvatar";
 import { message } from "./message";
 import { nameOf } from "./names";
-import type { OpenedChat } from "./place";
+import type { Core, OpenedChat } from "./place";
+import { stateOf } from "./state";
+import { usePolled } from "./usePolled";
 
-// The hub's participants and the conversation with the one opened.
-// opened is a chat to open at its message, as a clicked notification
-// asks, a new object each click.
+// What the chat screen asks of the core besides the hub: which bots
+// work, where each runs and on which engine.
+export type ChatCore = HubCore & Pick<Core, "listBots" | "readBot" | "engines">;
+
+// The list of the bots' conversations and the one opened. opened is a
+// chat to open at its message, as a clicked notification asks, a new
+// object each click. botSettings opens a bot's settings.
 export function Chat({
   core,
   opened,
+  botSettings,
   newBot,
 }: {
-  core: HubCore;
+  core: ChatCore;
   opened?: OpenedChat;
+  botSettings: (bot: string) => void;
+  // Asks for the card a bot is made with.
   newBot: () => void;
 }) {
   // Absent until the core answers.
@@ -37,11 +45,58 @@ export function Chat({
   // does not open it again.
   const acted = useRef<OpenedChat>(undefined);
 
+  // Where each bot runs and the engines' names, once the core says.
+  const [where, setWhere] = useState<ReadonlyMap<string, string>>(new Map());
+  const [engines, setEngines] = useState<ReadonlyMap<string, string>>(
+    new Map(),
+  );
+  const listing = usePolled(core.listBots);
+
   const read = useCallback(() => {
     setFailure(undefined);
     core.participants().then(setAll, (error) => setFailure(message(error)));
   }, [core]);
   useEffect(read, [read]);
+  const bots = useMemo(() => all?.filter((one) => one.kind === "bot"), [all]);
+  useEffect(() => {
+    if (!bots) return;
+    let current = true;
+    void Promise.all(
+      bots.map(
+        async (bot) =>
+          [
+            bot.id,
+            (await core.readBot(bot.id)).settings.environment.runtime ||
+              "This PC",
+          ] as const,
+      ),
+    ).then(
+      (pairs) => current && setWhere(new Map(pairs)),
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [core, bots]);
+  useEffect(() => {
+    core.engines().then(
+      (list) => setEngines(new Map(list.map((one) => [one.id, one.name]))),
+      () => {},
+    );
+  }, [core]);
+  const working = useMemo(
+    () =>
+      new Set(
+        listing.data?.bots
+          ?.filter((bot) => stateOf(bot).kind === "working")
+          .map((bot) => bot.name),
+      ),
+    [listing.data],
+  );
+  // With nothing named, the first bot's conversation shows.
+  useEffect(() => {
+    if (!open && !opened && bots?.[0]) setOpen(bots[0]);
+  }, [open, opened, bots]);
   useEffect(() => {
     if (!opened || !all || acted.current === opened) return;
     acted.current = opened;
@@ -61,112 +116,86 @@ export function Chat({
     setOpen(one);
   };
 
-  if (open && mailing) {
-    return (
-      <BotInbox
-        key={open.id}
-        core={core}
-        bot={open}
-        names={nameOf(all)}
-        back={() => setMailing(false)}
-      />
-    );
-  }
-  if (open && reading) {
-    return (
-      <BotConversations
-        key={open.id}
-        core={core}
-        bot={open}
-        bots={
-          new Set(all?.filter((one) => one.kind === "bot").map((one) => one.id))
-        }
-        names={nameOf(all)}
-        back={() => setReading(false)}
-      />
-    );
-  }
-  if (open) {
-    return (
-      <Conversation
-        key={open.id}
-        core={core}
-        other={open}
-        shown={shown}
-        back={() => choose(undefined)}
-        mail={() => setMailing(true)}
-        bots={() => setReading(true)}
-      />
-    );
-  }
-  return (
-    <>
-      <div className="flex items-center justify-between gap-4 pt-2">
-        <h1 className="text-2xl font-bold tracking-tight">Chat</h1>
-        <Button onClick={newBot}>New bot</Button>
-      </div>
-      {missing && (
-        <p role="alert" className="text-xs text-danger">
-          Couldn’t open the chat with {missing}: no such bot is here.
-        </p>
-      )}
-      {failure && (
-        <div className="flex flex-col items-start gap-2">
-          <p role="alert" className="text-xs text-danger">
-            Couldn’t read who is here: {failure}
-          </p>
-          <Button variant="outline" onClick={read}>
-            Try again
-          </Button>
+  const pane = () => {
+    if (open && mailing) {
+      return (
+        <BotInbox
+          key={open.id}
+          core={core}
+          bot={open}
+          names={nameOf(all)}
+          back={() => setMailing(false)}
+        />
+      );
+    }
+    if (open && reading) {
+      return (
+        <BotConversations
+          key={open.id}
+          core={core}
+          bot={open}
+          bots={new Set(bots?.map((one) => one.id))}
+          names={nameOf(all)}
+          back={() => setReading(false)}
+        />
+      );
+    }
+    if (open) {
+      return (
+        <Conversation
+          key={open.id}
+          core={core}
+          other={open}
+          shown={shown}
+          working={working.has(open.id)}
+          where={where.get(open.id)}
+          engine={open.harness ? engines.get(open.harness) : undefined}
+          settings={() => botSettings(open.id)}
+          mail={() => setMailing(true)}
+          bots={() => setReading(true)}
+        />
+      );
+    }
+    if (bots?.length === 0) {
+      return (
+        <div className="flex items-start">
+          <Button onClick={newBot}>New bot</Button>
         </div>
-      )}
-      {all && (
-        <ul
-          aria-label="Participants"
-          className="divide-y rounded-xl border bg-card"
-        >
-          {all.map((one) => (
-            <li key={one.id}>
-              {one.kind === "bot" ? (
-                <button
-                  type="button"
-                  onClick={() => choose(one)}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50"
-                >
-                  <HubAvatar id={one.id} size={36} />
-                  <Name one={one} />
-                  <ChevronRightIcon
-                    aria-hidden
-                    className="size-4 shrink-0 text-muted-foreground"
-                  />
-                </button>
-              ) : (
-                // The one person is whoever reads this.
-                <div className="flex items-center gap-3 px-4 py-3">
-                  <span
-                    aria-hidden
-                    className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
-                  >
-                    <UserRoundIcon className="size-5" />
-                  </span>
-                  <Name one={one} note="You" />
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
-  );
-}
-
-function Name({ one, note }: { one: Participant; note?: string }) {
+      );
+    }
+    return null;
+  };
   return (
-    <span className="block min-w-0 flex-1">
-      <span className="block truncate text-sm font-semibold">{one.name}</span>
-      {note && (
-        <span className="block text-xs text-muted-foreground">{note}</span>
-      )}
-    </span>
+    <div className="flex gap-4">
+      <ChatList
+        bots={bots ?? []}
+        open={open?.id}
+        working={working}
+        where={where}
+        choose={(bot) => {
+          setMailing(false);
+          setReading(false);
+          choose(bot);
+        }}
+      />
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
+        {missing && (
+          <p role="alert" className="text-xs text-danger">
+            Couldn’t open the chat with {missing}: no such bot is here.
+          </p>
+        )}
+        {failure && (
+          <div className="flex flex-col items-start gap-2">
+            <p role="alert" className="text-xs text-danger">
+              Couldn’t read who is here: {failure}
+            </p>
+            <Button variant="outline" onClick={read}>
+              Try again
+            </Button>
+          </div>
+        )}
+        {pane()}
+      </div>
+    </div>
   );
 }

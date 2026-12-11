@@ -353,7 +353,10 @@ export function App({ core }: { core: Core }) {
           closed={prefs.closed}
           setClosed={setClosed}
           wide={
-            (shown === "settings" || shown === "store" || shown === "bots") &&
+            (shown === "settings" ||
+              shown === "store" ||
+              shown === "bots" ||
+              shown === "chat") &&
             !signingIn
           }
           sidebar={
@@ -419,7 +422,15 @@ export function App({ core }: { core: Core }) {
               cancel={() => go("bots")}
             />
           ) : shown === "chat" ? (
-            <Chat core={core} opened={openedChat} newBot={newBot} />
+            <Chat
+              core={core}
+              opened={openedChat}
+              newBot={newBot}
+              botSettings={(bot) => {
+                go("bots");
+                setOpen(bot);
+              }}
+            />
           ) : shown === "inbox" ? (
             <Inbox core={core} />
           ) : shown === "documents" ? (

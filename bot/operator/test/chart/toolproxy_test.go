@@ -17,7 +17,7 @@ import (
 )
 
 // proxyImage is proxyValues's tool proxy image.
-var proxyImage = "example.com/garam-bot/operator-tool-proxy:0123456789ab@sha256:" + strings.Repeat("7", 64)
+var proxyImage = "example.com/garam/bot/operator-tool-proxy:0123456789ab@sha256:" + strings.Repeat("7", 64)
 
 // proxyValues run the chart's tool proxy for the Pod workspaces (operator ADR 0101): workspaceValues
 // without the Pod workspaces' own tool proxy URL, which the chart then derives.
@@ -526,7 +526,7 @@ func TestChart_RefusesAnIncompleteToolProxy(t *testing.T) {
 			"toolProxy.egress is required",
 		},
 		"with an image not pinned by digest": {
-			[]string{"--set=images.toolProxy=example.com/garam-bot/operator-tool-proxy:0123456789ab"},
+			[]string{"--set=images.toolProxy=example.com/garam/bot/operator-tool-proxy:0123456789ab"},
 			"must be <repository>:<tag>@sha256:<digest>",
 		},
 		"without its namespace": {

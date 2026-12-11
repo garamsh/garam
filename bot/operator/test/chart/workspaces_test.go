@@ -21,7 +21,7 @@ const workspaceNamespace = "garam-workspaces"
 
 // helperImage and agentImage are workspaceValues's file helper and claude-code image.
 var (
-	helperImage = "example.com/garam-bot/workspace-helper:0123456789ab@sha256:" + strings.Repeat("4", 64)
+	helperImage = "example.com/garam/bot/workspace-helper:0123456789ab@sha256:" + strings.Repeat("4", 64)
 	agentImage  = "example.com/garam-bot/agent-claude-code:0123456789ab@sha256:" + strings.Repeat("5", 64)
 )
 
@@ -221,7 +221,7 @@ func TestChart_RefusesAWorkspaceConfigurationTheConnectorWouldRefuse(t *testing.
 			t.Fatalf("control: the whole %s configuration renders: %v", name, err)
 		}
 	}
-	notByDigest := "example.com/garam-bot/workspace-helper@sha256:" + strings.Repeat("4", 64)
+	notByDigest := "example.com/garam/bot/workspace-helper@sha256:" + strings.Repeat("4", 64)
 	for name, test := range map[string]struct {
 		base []string
 		set  []string

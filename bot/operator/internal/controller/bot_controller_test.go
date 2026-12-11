@@ -31,7 +31,7 @@ const (
 	botReleaseNS       = "garam-system"
 	botTrustConfigMap  = "garam-connector-trust"
 	botTrustBundle     = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n"
-	botImage           = "example.com/garam-bot/runtime@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	botImage           = "example.com/garam/bot/runtime@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 	botConnectorURL    = "https://garam-connector.garam-system.svc:8443"
 	botConnectorAudien = "garam-connector"
 	botWorkspaceAud    = "garam-workspace"

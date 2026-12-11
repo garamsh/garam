@@ -327,8 +327,8 @@ func TestChart_RefusesAnImageNotPinnedByDigest(t *testing.T) {
 		t.Fatalf("helm template with images by digest: %v", err)
 	}
 	for _, image := range []string{
-		"manager=example.com/garam-bot/operator-manager:0123456789ab",
-		"connector=example.com/garam-bot/operator-connector@sha256:" + strings.Repeat("2", 64),
+		"manager=example.com/garam/bot/operator-manager:0123456789ab",
+		"connector=example.com/garam/bot/operator-connector@sha256:" + strings.Repeat("2", 64),
 		"runtime=",
 	} {
 		t.Run(image, func(t *testing.T) {

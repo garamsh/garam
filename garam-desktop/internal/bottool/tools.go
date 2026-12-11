@@ -18,6 +18,8 @@ const (
 	ListInbox        = "list_inbox"
 	ReadMail         = "read_mail"
 	ListParticipants = "list_participants"
+	ListConnectors   = "list_connectors"
+	AskForConnector  = "ask_for_connector"
 	ListDocuments    = "list_documents"
 	ReadDocument     = "read_document"
 	CreateDocument   = "create_document"
@@ -65,11 +67,21 @@ var tools = append([]Tool{
 		Description: "List the participants you can address: the owner and the other bots, with their roles.",
 		Schema:      json.RawMessage(`{"type":"object","additionalProperties":false}`),
 	},
+	{
+		Name: ListConnectors,
+		Description: "List the owner's connectors, the services the hub calls for you, and whether you are given each. " +
+			"The tools of a connector you are given are in your list, named its id, " + Separator + " and the tool's name.",
+		Schema: json.RawMessage(`{"type":"object","additionalProperties":false}`),
+	},
+	{
+		Name: AskForConnector,
+		Description: "Ask the owner to give you a connector you are not given. It is refused with the reason " +
+			"needs-grant and the owner is asked; once they give it, its tools are in your list.",
+		Schema: json.RawMessage(`{"type":"object","properties":{` +
+			`"connector":{"type":"string","description":"The connector's id, from list_connectors"}},` +
+			`"required":["connector"],"additionalProperties":false}`),
+	},
 }, documentTools[:]...)
-
-func (s *service) Tools() []Tool {
-	return append([]Tool(nil), tools...)
-}
 
 func (s *service) Call(ctx context.Context, c Call) Answer {
 	var (
@@ -87,6 +99,10 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 		value, err = s.read(ctx, c)
 	case ListParticipants:
 		value, err = s.list(ctx, c)
+	case ListConnectors:
+		value, err = s.listConnectors(ctx, c)
+	case AskForConnector:
+		value, err = s.askForConnector(ctx, c)
 	case ListDocuments:
 		value, err = s.listDocuments(ctx, c)
 	case ReadDocument:
@@ -96,6 +112,9 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 	case ChangeDocument:
 		value, err = s.changeDocument(ctx, c)
 	default:
+		if id, tool, ok := connectorTool(c.Name); ok {
+			return s.callConnector(ctx, c, id, tool)
+		}
 		return failed(fmt.Sprintf("the hub serves no tool %q", c.Name))
 	}
 	if err != nil {

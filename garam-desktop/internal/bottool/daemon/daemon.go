@@ -1,6 +1,7 @@
 // Package daemon carries the hub's tools over interface 12 release
-// 0.6.0: it puts their list on each bot's hub entry, takes the bots'
-// calls of them and answers each (bot ADR 0061, ADR-0219 decision 8).
+// 0.6.0: it puts each bot's list on its hub entry, takes the bots'
+// calls of them and answers each (bot ADR 0061, ADR-0219 decision 8,
+// ADR-0223).
 package daemon
 
 import (
@@ -26,9 +27,15 @@ const (
 	unsupportedWait = 5 * time.Minute
 )
 
-// republishEvery is how often the server puts the list again, so that a
-// bot made while the app runs lists the hub's tools within it.
+// republishEvery is how often the server puts the lists again, so that
+// a bot made while the app runs lists the hub's tools within it, and a
+// connector's server that changed its tools is followed.
 const republishEvery = time.Minute
+
+// checkEvery is how often the server reads which connectors each bot
+// is given, and puts the lists again where it changed, so that a bot's
+// next task lists a connector given to it a moment before.
+const checkEvery = 2 * time.Second
 
 // Client is the daemon's routes the server uses. place.Client is it.
 type Client interface {
@@ -51,43 +58,56 @@ type Server struct {
 	client       Client
 	sleep        place.Sleep
 	republish    time.Duration
+	check        time.Duration
 }
 
-// New returns the Server of tools, which puts their list on the hub
-// entry of participants' bots, over client, pacing itself by sleep.
+// New returns the Server of tools, which puts each bot's list on the
+// hub entry of participants' bots, over client, pacing itself by sleep.
 func New(tools bottool.Service, participants Participants, client Client, sleep place.Sleep) *Server {
-	return &Server{tools: tools, participants: participants, client: client, sleep: sleep, republish: republishEvery}
+	return &Server{
+		tools: tools, participants: participants, client: client, sleep: sleep,
+		republish: republishEvery, check: checkEvery,
+	}
 }
 
-// Run serves until ctx ends: it puts the list on every bot, then keeps
-// a poll of calls waiting and answers each call it takes (CLI-12), and
-// puts the list again every republishEvery for the bots made since. A
-// daemon that cannot be reached, or that serves no tools, is waited for:
-// the bots chat as before. It reports what failed by failed, never a
-// call's arguments or answer.
+// published is how putting the lists ended: the connectors each bot was
+// given, which the lists followed, and what failed.
+type published struct {
+	given bottool.Given
+	err   error
+}
+
+// Run serves until ctx ends: it keeps a poll of calls waiting and
+// answers each call it takes (CLI-12), and puts the lists on every bot
+// beside it, at start, every republishEvery for the bots made since,
+// and where the connectors a bot is given changed. Listing a
+// connector's tools waits on its server, so the lists are put while the
+// calls are answered. A daemon that cannot be reached, or that serves
+// no tools, is waited for: the bots chat as before. It reports what
+// failed by failed, never a call's arguments or answer.
 func (s *Server) Run(ctx context.Context, failed func(error)) {
-	var answering sync.WaitGroup
-	defer answering.Wait()
-	published := false
-	var last time.Time
+	var running sync.WaitGroup
+	defer running.Wait()
+	done := make(chan published, 1)
+	publishing, stale := false, false
+	// due is when the lists are put next; the zero time is now.
+	var due, checked time.Time
+	var given bottool.Given
 	for ctx.Err() == nil {
-		if published && time.Since(last) >= s.republish {
-			published = false
-		}
-		if !published {
-			err := s.Publish(ctx)
-			if wait, waits := pause(err); waits {
-				if s.sleep(ctx, wait) != nil {
-					return
-				}
-				continue
+		select {
+		case p := <-done:
+			publishing = false
+			due, given = s.settle(ctx, p, failed)
+			if stale {
+				due, stale = time.Time{}, false
 			}
-			if err != nil && ctx.Err() == nil {
-				failed(err)
-			}
-			published, last = true, time.Now()
+		default:
 		}
-		calls, err := s.client.ToolCalls(ctx, min(v1alpha1.MaxToolCallsWait*time.Second, s.republish))
+		if !publishing && s.due(ctx, due, &checked, given, failed) {
+			publishing = true
+			running.Go(func() { done <- s.publish(ctx) })
+		}
+		calls, err := s.client.ToolCalls(ctx, min(v1alpha1.MaxToolCallsWait*time.Second, s.republish, s.check))
 		if err != nil {
 			if ctx.Err() != nil {
 				return
@@ -98,22 +118,56 @@ func (s *Server) Run(ctx context.Context, failed func(error)) {
 				wait = unreachableWait
 			}
 			// The daemon may have restarted, and a bot been made since.
-			published = false
+			due, stale = time.Time{}, publishing
 			if s.sleep(ctx, wait) != nil {
 				return
 			}
 			continue
 		}
 		for _, call := range calls {
-			answering.Add(1)
-			go func() {
-				defer answering.Done()
+			running.Go(func() {
 				if err := s.answer(ctx, call); err != nil && ctx.Err() == nil {
 					failed(err)
 				}
-			}()
+			})
 		}
 	}
+}
+
+// settle answers when the lists are put next, after p, and the
+// connectors they followed, reporting what failed but a daemon that
+// cannot serve them now.
+func (s *Server) settle(ctx context.Context, p published, failed func(error)) (time.Time, bottool.Given) {
+	if wait, waits := pause(p.err); waits {
+		return time.Now().Add(wait), p.given
+	}
+	if p.err != nil && ctx.Err() == nil {
+		failed(p.err)
+	}
+	return time.Now().Add(s.republish), p.given
+}
+
+// due reports whether the lists are to be put now: their time has come,
+// or the connectors a bot is given, read where checked is s.check ago,
+// are no longer those they followed.
+func (s *Server) due(
+	ctx context.Context, due time.Time, checked *time.Time, given bottool.Given, failed func(error),
+) bool {
+	if !time.Now().Before(due) {
+		return true
+	}
+	if time.Since(*checked) < s.check {
+		return false
+	}
+	*checked = time.Now()
+	now, err := s.tools.Given(ctx)
+	if err != nil {
+		if ctx.Err() == nil {
+			failed(fmt.Errorf("read the connectors the bots are given: %w", err))
+		}
+		return false
+	}
+	return !now.Equal(given)
 }
 
 // pause says how long to wait for a daemon that cannot serve the tools
@@ -128,33 +182,49 @@ func pause(err error) (time.Duration, bool) {
 	return 0, false
 }
 
-// Publish puts the hub's tool list on the hub entry of every bot, and
-// first declares the entry on a bot the app wrote before it declared it
-// (bot ADR 0063). A bot the app may not write that declares no such
-// entry, one read from a file, is passed over.
+// Publish puts each bot's tool list on its hub entry, and first
+// declares the entry on a bot the app wrote before it declared it (bot
+// ADR 0063). A bot the app may not write that declares no such entry,
+// one read from a file, is passed over.
 func (s *Server) Publish(ctx context.Context) error {
+	return s.publish(ctx).err
+}
+
+func (s *Server) publish(ctx context.Context) published {
 	all, err := s.participants.List(ctx)
 	if err != nil {
-		return err
+		return published{err: err}
 	}
-	list := toolList(s.tools.Tools())
-	var failures []error
-	for _, p := range all {
-		if p.Kind != participant.KindBot {
+	lists, err := s.tools.Lists(ctx)
+	if err != nil {
+		return published{err: err}
+	}
+	p := published{given: lists.Given()}
+	failures := []error{lists.Unlisted()}
+	for _, b := range all {
+		if b.Kind != participant.KindBot {
 			continue
 		}
-		err := s.put(ctx, p.ID, list)
+		list, left := fit(lists.For(b.ID))
+		if left > 0 {
+			failures = append(failures, fmt.Errorf(
+				"%s's tool list leaves out %d tools the daemon does not take: a name or a schema it refuses, "+
+					"or past %d tools or %d bytes", b.ID, left, v1alpha1.MaxTools, v1alpha1.MaxBody))
+		}
+		err := s.put(ctx, b.ID, list)
 		switch {
 		case err == nil, errors.Is(err, place.ErrToolNotDeclared), errors.Is(err, place.ErrNotFound),
 			errors.Is(err, place.ErrReadOnly), errors.Is(err, place.ErrOwnerConflict):
 		case errors.Is(err, place.ErrUnsupported), errors.Is(err, place.ErrUnreachable),
 			errors.Is(err, place.ErrNotAdmitted):
-			return err
+			p.err = err
+			return p
 		default:
-			failures = append(failures, fmt.Errorf("put the hub's tools on %s: %w", p.ID, err))
+			failures = append(failures, fmt.Errorf("put the hub's tools on %s: %w", b.ID, err))
 		}
 	}
-	return errors.Join(failures...)
+	p.err = errors.Join(failures...)
+	return p
 }
 
 // put puts list on the bot's hub entry, declaring the entry where the
@@ -170,12 +240,32 @@ func (s *Server) put(ctx context.Context, bot string, list v1alpha1.ToolList) er
 	return s.client.PutTools(ctx, bot, bottool.Entry, list)
 }
 
-func toolList(tools []bottool.Tool) v1alpha1.ToolList {
-	list := v1alpha1.ToolList{Tools: make([]v1alpha1.Tool, 0, len(tools))}
+// listOverhead is the bytes of an empty list's body.
+const listOverhead = len(`{"tools":[]}`)
+
+// fit answers the part of tools the daemon takes as one list, in their
+// order: each tool TOOLS-1 admits and that no tool before it names, up
+// to v1alpha1.MaxTools and a body of v1alpha1.MaxBody bytes. It counts
+// the tools it leaves out. The hub's own tools come first, so a
+// connector's tools never push them out.
+func fit(tools []bottool.Tool) (v1alpha1.ToolList, int) {
+	list := v1alpha1.ToolList{Tools: make([]v1alpha1.Tool, 0, min(len(tools), v1alpha1.MaxTools))}
+	named := map[string]bool{}
+	size, left := listOverhead, 0
 	for _, t := range tools {
-		list.Tools = append(list.Tools, v1alpha1.Tool{Name: t.Name, Description: t.Description, InputSchema: t.Schema})
+		tool := v1alpha1.Tool{Name: t.Name, Description: t.Description, InputSchema: t.Schema}
+		data, err := json.Marshal(tool)
+		if err != nil || named[tool.Name] || len(list.Tools) == v1alpha1.MaxTools ||
+			size+len(data)+1 > v1alpha1.MaxBody ||
+			v1alpha1.CheckToolList(v1alpha1.ToolList{Tools: []v1alpha1.Tool{tool}}) != nil {
+			left++
+			continue
+		}
+		named[tool.Name] = true
+		size += len(data) + 1
+		list.Tools = append(list.Tools, tool)
 	}
-	return list
+	return list, left
 }
 
 // answer answers call by its deadline. A call of another entry than the

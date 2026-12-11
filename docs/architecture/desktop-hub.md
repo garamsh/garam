@@ -105,9 +105,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   code in `sqlite/`. It asks an interface for who takes part, and one
   for what was already said, which `internal/message/sqlite/` answers.
   A group's lead acting on itself gets nothing from leading it. A
-  connector's tool call is decided through `internal/message/`, which
-  no bot calls yet. The page lists no standing grant and no group, and revokes and
-  changes neither.
+  connector's tool call is decided through `internal/message/`, whose
+  `UseTool` asks the owner once for a grant it needs. The page lists no
+  standing grant and no group, and revokes and changes neither.
 - `internal/automation/` holds the owner's automations, with its SQLite
   code in `sqlite/`, and `internal/app/` binds creating, listing,
   changing and removing them to the page. The page's automations
@@ -203,7 +203,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   token gone from the keyring; no error the hub answers holds the
   token. A listing or a call ends after a minute and after 8 MiB read.
   A tool that reports failing is a failed answer, not an error. The
-  connectors screen lists them; no bot calls them yet.
+  connectors screen lists them, and the bots call them, below.
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
   `send_mail`, `list_inbox`, `read_mail`, `list_participants`,
   `list_documents`, `read_document`, `create_document` and
@@ -226,6 +226,25 @@ The app around them is [desktop-app.md](./desktop-app.md).
   a bot made while the app runs lists the tools. The bot's harness
   reaches them at a socket the daemon binds into its workspace, with no
   network (decision 8, bot ADR 0063).
+- A bot's list also holds the tools of each connector it is given, in
+  identifier order after the hub's own, each named the connector's
+  identifier, `__` and the tool's name (ADR-0223). The server puts each
+  bot's own list, and puts them again within 2 seconds of a connector
+  given or taken back, listing the connectors' tools from their servers
+  beside the calls rather than in their way. A list is cut to 128 tools
+  and 1 MiB, the hub's own first, and a tool whose name or schema the
+  daemon refuses is left out; a connector whose server cannot be
+  listed adds none, and the app's log says which.
+- Every call of a connector's tool is checked when it is made: a
+  connector the hub no longer holds is refused and asks nobody, and
+  otherwise `UseTool` decides as the bot the daemon names, so one taken
+  back is refused with `needs-grant` on the next call and the owner
+  asked. Only then does the hub call the server, with the token it
+  reads from the keyring, and hand the bot the answer; no token reaches
+  the daemon, the list, the arguments or the answer by the hub's doing.
+  `list_connectors` tells a bot which connectors it is given, and
+  `ask_for_connector` asks the owner for one it is not, refused with
+  `needs-grant` until the owner gives it.
 - `internal/boundary/` holds the import rules of decision 2.
 
 ## Participants
@@ -300,3 +319,6 @@ and handing an item on wakes the next owner (decisions 14 and 15).
 - [ADR 0222](./adr/0222-a-personal-connector-signs-in-with-the-device-flow-of-a-client-garamsh-registers-and-keeps-its-refresh-token-in-the-keyring.md)
   — a connector's sign-in by the device flow, superseding 0219
   decisions 16 and 1 in part
+- [ADR 0223](./adr/0223-a-bot-lists-the-tools-of-each-connector-it-was-given-under-the-connectors-name-and-the-hub-checks-every-call.md)
+  — a connector's tools in the lists of the bots given it, and the
+  check of each call

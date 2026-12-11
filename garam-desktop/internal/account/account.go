@@ -100,6 +100,15 @@ func (c *Client) Me(ctx context.Context) (Person, error) {
 	return Person{Name: resp.JSON200.Nickname, Orgs: orgs}, nil
 }
 
+// Orgs lists the organizations the signed-in person belongs to.
+func (c *Client) Orgs(ctx context.Context) ([]Org, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return listOrgs(ctx, api)
+}
+
 // Web is the address of garam in a browser.
 func (c *Client) Web() string { return c.session.Endpoint }
 

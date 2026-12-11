@@ -1,0 +1,212 @@
+package organization
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+)
+
+// Account is the signed-in account on garam.sh, as far as joining reads
+// it.
+type Account interface {
+	// SignedIn reports whether an account is signed in.
+	SignedIn(ctx context.Context) bool
+	// Organizations answers the signed-in account's organizations.
+	Organizations(ctx context.Context) ([]Organization, error)
+}
+
+// Participants is who can be shown to an organization.
+type Participants interface {
+	// List answers every participant, ordered by identifier.
+	List(ctx context.Context) ([]participant.Participant, error)
+}
+
+// Service is what the app does with organizations.
+type Service interface {
+	// Overview answers the current organization, the joined ones and,
+	// while an account is signed in, those it could join.
+	Overview(ctx context.Context) (Overview, error)
+	// Join joins id, one of the signed-in account's organizations, and
+	// makes it current. Joining one already joined makes it current.
+	Join(ctx context.Context, id string) (Joined, error)
+	// Choose makes id current, empty for this PC only.
+	Choose(ctx context.Context, id string) error
+	// SetRepresentative makes bot the representative of id, empty for
+	// the default.
+	SetRepresentative(ctx context.Context, id, bot string) (Joined, error)
+	// SetPublished shows id the bots, beside the representative.
+	SetPublished(ctx context.Context, id string, bots []string) (Joined, error)
+	// Leave forgets id. This PC's bots and documents stay.
+	Leave(ctx context.Context, id string) error
+}
+
+type service struct {
+	repository   Repository
+	participants Participants
+	account      Account
+	now          func() time.Time
+}
+
+// NewService returns the Service over its parts, which tells the time
+// by now.
+func NewService(repository Repository, participants Participants, account Account, now func() time.Time) Service {
+	return &service{repository: repository, participants: participants, account: account, now: now}
+}
+
+func (s *service) Overview(ctx context.Context) (Overview, error) {
+	current, err := s.repository.Current(ctx)
+	if err != nil {
+		return Overview{}, err
+	}
+	joined, err := s.joined(ctx)
+	if err != nil {
+		return Overview{}, err
+	}
+	o := Overview{Current: current, Joined: joined, Joinable: []Organization{}}
+	if !s.account.SignedIn(ctx) {
+		return o, nil
+	}
+	o.SignedIn = true
+	orgs, err := s.account.Organizations(ctx)
+	if err != nil {
+		return Overview{}, err
+	}
+	for _, org := range orgs {
+		if !slices.ContainsFunc(joined, func(j Joined) bool { return j.ID == org.ID }) {
+			o.Joinable = append(o.Joinable, org)
+		}
+	}
+	slices.SortStableFunc(o.Joinable, func(a, b Organization) int { return strings.Compare(a.Name, b.Name) })
+	return o, nil
+}
+
+func (s *service) Join(ctx context.Context, id string) (Joined, error) {
+	if !s.account.SignedIn(ctx) {
+		return Joined{}, ErrSignedOut
+	}
+	orgs, err := s.account.Organizations(ctx)
+	if err != nil {
+		return Joined{}, err
+	}
+	i := slices.IndexFunc(orgs, func(o Organization) bool { return o.ID == id })
+	if i < 0 {
+		return Joined{}, ErrNotMember
+	}
+	if err := s.repository.Join(ctx, Record{ID: id, Name: orgs[i].Name, JoinedAt: s.now()}); err != nil {
+		return Joined{}, err
+	}
+	return s.one(ctx, id)
+}
+
+func (s *service) Choose(ctx context.Context, id string) error {
+	return s.repository.SetCurrent(ctx, id)
+}
+
+func (s *service) SetRepresentative(ctx context.Context, id, bot string) (Joined, error) {
+	if bot != "" {
+		bots, err := s.bots(ctx)
+		if err != nil {
+			return Joined{}, err
+		}
+		if !slices.ContainsFunc(bots, func(p participant.Participant) bool { return p.ID == bot }) {
+			return Joined{}, ErrBot
+		}
+	}
+	if err := s.repository.SetRepresentative(ctx, id, bot); err != nil {
+		return Joined{}, err
+	}
+	return s.one(ctx, id)
+}
+
+func (s *service) SetPublished(ctx context.Context, id string, published []string) (Joined, error) {
+	bots, err := s.bots(ctx)
+	if err != nil {
+		return Joined{}, err
+	}
+	kept := []string{}
+	for _, bot := range published {
+		if !slices.ContainsFunc(bots, func(p participant.Participant) bool { return p.ID == bot }) {
+			return Joined{}, ErrBot
+		}
+		if !slices.Contains(kept, bot) {
+			kept = append(kept, bot)
+		}
+	}
+	slices.Sort(kept)
+	if err := s.repository.SetPublished(ctx, id, kept); err != nil {
+		return Joined{}, err
+	}
+	return s.one(ctx, id)
+}
+
+func (s *service) Leave(ctx context.Context, id string) error {
+	return s.repository.Leave(ctx, id)
+}
+
+// one answers the joined organization id.
+func (s *service) one(ctx context.Context, id string) (Joined, error) {
+	joined, err := s.joined(ctx)
+	if err != nil {
+		return Joined{}, err
+	}
+	i := slices.IndexFunc(joined, func(j Joined) bool { return j.ID == id })
+	if i < 0 {
+		return Joined{}, ErrUnknown
+	}
+	return joined[i], nil
+}
+
+// joined answers every joined organization, each with its
+// representative settled and without it among the published bots.
+func (s *service) joined(ctx context.Context) ([]Joined, error) {
+	records, err := s.repository.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	bots, err := s.bots(ctx)
+	if err != nil {
+		return nil, err
+	}
+	joined := make([]Joined, 0, len(records))
+	for _, r := range records {
+		j := Joined{
+			ID: r.ID, Name: r.Name, JoinedAt: r.JoinedAt,
+			Representative: r.Representative, Chosen: r.Representative != "",
+		}
+		if !j.Chosen {
+			j.Representative = representative(bots)
+		}
+		j.Published = slices.DeleteFunc(slices.Clone(r.Published), func(bot string) bool {
+			return bot == j.Representative
+		})
+		if j.Published == nil {
+			j.Published = []string{}
+		}
+		joined = append(joined, j)
+	}
+	return joined, nil
+}
+
+// bots answers this PC's bots, ordered by identifier.
+func (s *service) bots(ctx context.Context) ([]participant.Participant, error) {
+	all, err := s.participants.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(all, func(p participant.Participant) bool { return p.Kind != participant.KindBot }), nil
+}
+
+// representative is the default representative among bots: the first
+// assistant, or else the first bot, or none.
+func representative(bots []participant.Participant) string {
+	if i := slices.IndexFunc(bots, func(p participant.Participant) bool { return p.Role == participant.DefaultRole }); i >= 0 {
+		return bots[i].ID
+	}
+	if len(bots) > 0 {
+		return bots[0].ID
+	}
+	return ""
+}

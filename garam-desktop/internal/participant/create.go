@@ -18,12 +18,15 @@ const IDMax = 63
 // suffixes bounds the search for a free identifier.
 const suffixes = 1000
 
+// DefaultRole is the role a bot gets when it is given none, which makes
+// it the owner's assistant. The daemon refuses a Bot with no role, and
+// the page asks for none.
+const DefaultRole = "assistant"
+
 // What a bot gets when it is given none. A bot of this PC reaches its
 // model with the user's own login, so the model's host is what it may
-// reach. The daemon refuses a Bot with no role, and the page asks for
-// none.
+// reach.
 const (
-	defaultRole    = "assistant"
 	defaultHarness = "claude-code"
 	defaultHost    = "api.anthropic.com"
 )
@@ -55,7 +58,7 @@ func (s *service) create(ctx context.Context, bot NewBot) (Participant, error) {
 	}
 	bot.Role = strings.TrimSpace(bot.Role)
 	if bot.Role == "" {
-		bot.Role = defaultRole
+		bot.Role = DefaultRole
 	}
 	if bot.Harness == "" {
 		bot.Harness = defaultHarness

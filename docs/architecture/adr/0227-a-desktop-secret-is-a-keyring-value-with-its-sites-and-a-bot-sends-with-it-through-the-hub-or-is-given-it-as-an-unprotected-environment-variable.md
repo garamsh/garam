@@ -3,7 +3,7 @@
 > Status: accepted
 > Date: 2026-12-11
 
-Drafted for #2478. 0225 and 0226 are held by open pull requests when
+Drafted for #2478. 0225 and 0226 are taken by #2505 and #2506 when
 this is written, so this takes 0227.
 
 ## Context

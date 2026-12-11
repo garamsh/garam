@@ -21,7 +21,7 @@ const (
 // it.
 var hub = []string{
 	"participant", "permission", "message", "product", "document",
-	"automation", "connectors", "bottool", "store",
+	"automation", "connectors", "bottool", "organization", "store",
 }
 
 // hubPackages lists the directories under internal that hold a hub

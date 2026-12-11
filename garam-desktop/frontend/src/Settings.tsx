@@ -61,14 +61,18 @@ export function Settings({
 }) {
   const joined = overview?.joined?.find((one) => one.id === org?.id);
   // Absent until the core answers.
-  const [role, setRole] = useState<{ org: string; role: string }>();
+  const [role, setRole] = useState<{
+    org: string;
+    role: string;
+    failed?: boolean;
+  }>();
   const orgId = org?.id;
   useEffect(() => {
     if (!orgId) return;
     let current = true;
     core.organizationRole(orgId).then(
       (answer) => current && setRole({ org: orgId, role: answer }),
-      () => current && setRole({ org: orgId, role: "" }),
+      () => current && setRole({ org: orgId, role: "", failed: true }),
     );
     return () => {
       current = false;
@@ -86,14 +90,14 @@ export function Settings({
         : OF_A_MEMBER;
   const ofTheOrg = org && asked === "join" ? [...base, "join" as const] : base;
   const ofAnOrg = [...OF_AN_ADMIN, ...OF_A_MEMBER, ...OF_NO_ORG];
-  // A section of an organization is not there for one that has none, or
-  // for a role that lacks it.
-  const section =
-    !ofAnOrg.includes(asked) || (org && known === undefined)
+  // A section of an organization is not there for one that has none,
+  // or for a role that lacks it. Until the role is known, only what
+  // both roles have is shown.
+  const section = !ofAnOrg.includes(asked)
+    ? asked
+    : ofTheOrg.includes(asked)
       ? asked
-      : ofTheOrg.includes(asked)
-        ? asked
-        : ofTheOrg[0];
+      : ofTheOrg[0];
   const thisPc = { label: "This PC", mark: <PcMark />, sections: OF_THIS_PC };
   const groups = [
     org
@@ -144,6 +148,11 @@ export function Settings({
           ))}
         </nav>
         <div className="flex min-w-0 flex-1 flex-col gap-4">
+          {role?.org === orgId && role?.failed && (
+            <p role="status" className="text-xs text-muted-foreground">
+              Couldn’t read your role, so this is the member view.
+            </p>
+          )}
           <Page
             core={core}
             section={section}

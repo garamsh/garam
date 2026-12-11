@@ -215,6 +215,20 @@ func TestRole_IsEmptyWhileTheOrganizationDoesNotListThePerson(t *testing.T) {
 	assert.Empty(t, got, "no role is made up")
 }
 
+func TestRole_AnswersARefusalOfTheMembersAndNeverARole(t *testing.T) {
+	f := newFake()
+	c, _ := signedIn(t, f)
+	f.mu.Lock()
+	f.refuse = http.StatusForbidden
+	f.mu.Unlock()
+
+	got, err := c.Role(t.Context(), "acme")
+
+	require.Error(t, err)
+	assert.Equal(t, errorx.KindPermissionDenied, errorx.KindOf(err))
+	assert.Empty(t, got)
+}
+
 func TestPlaces_WalkEveryOrganizationAndInstallationAsThePerson(t *testing.T) {
 	f := newFake()
 	c, _ := signedIn(t, f)

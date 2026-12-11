@@ -1,6 +1,7 @@
 import { Button } from "@garam/design/ui/button";
 import { useState } from "react";
 
+import { NEW_ORGANIZATION } from "./account";
 import { message } from "./message";
 import type { Overview } from "./organization";
 import type { Core } from "./place";
@@ -49,7 +50,7 @@ export function JoinOrg({
           size="sm"
           className="ml-auto"
           onClick={() =>
-            void onGaram(overview?.signedIn ? "/console/orgs/new" : "")
+            void onGaram(overview?.signedIn ? NEW_ORGANIZATION : "")
           }
         >
           {overview?.signedIn ? "Create on garam.sh" : "Create account"}

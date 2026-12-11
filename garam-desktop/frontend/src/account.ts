@@ -18,6 +18,9 @@ export type Registration = place.Registration;
 export type Person = account.Person;
 export type Connection = registration.Connection;
 
+// Where on garam.sh an organization is made, after the address web gives.
+export const NEW_ORGANIZATION = "/console/orgs/new";
+
 // What the page asks of the core about the person's account. The core
 // holds the session and the registration token.
 export const accountCore = {

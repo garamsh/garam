@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -127,6 +128,29 @@ test("takes a role the core could not read for a member's", async () => {
 
   await screen.findByRole("heading", { level: 1, name: "Your membership" });
   expect(screen.queryByText("Role")).toBeNull();
+  expect((await screen.findByRole("status")).textContent).toBe(
+    "Couldn’t read your role, so this is the member view.",
+  );
+});
+
+test("shows no admin section until the role is known", async () => {
+  let answer: (role: string) => void = () => {};
+  show("groups", {
+    organizationRole: () => new Promise((resolve) => (answer = resolve)),
+  });
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "This PC here" }),
+  ).toBeDefined();
+  expect(
+    screen.queryByRole("heading", { name: "Groups and leads" }),
+  ).toBeNull();
+  expect(screen.queryByRole("button", { name: "Groups and leads" })).toBeNull();
+  await act(async () => answer("admin"));
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Groups and leads" }),
+  ).toBeDefined();
 });
 
 test("chooses the main bot and the bots shown to the organization", async () => {

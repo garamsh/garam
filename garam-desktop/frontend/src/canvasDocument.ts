@@ -8,6 +8,17 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 // apart from a change to another.
 const SIGNATURE = "garam-canvas 1";
 const PAGE = "# ";
+const ELEMENT_TYPES: readonly string[] = [
+  "rectangle",
+  "diamond",
+  "ellipse",
+  "arrow",
+  "line",
+  "freedraw",
+  "text",
+  "frame",
+  "image",
+];
 
 export interface CanvasPage {
   id: string;
@@ -41,21 +52,28 @@ export function encodeCanvas(canvas: readonly CanvasPage[]): string {
 // decodeCanvas reads the pages of a canvas's content. It throws for a
 // line that is not what encodeCanvas writes.
 export function decodeCanvas(content: string): CanvasPage[] {
-  const [signature, ...lines] = content.split("\n");
-  if (signature !== SIGNATURE) throw new Error("this is not a canvas");
-  const canvas: (Omit<CanvasPage, "elements"> & {
-    elements: ExcalidrawElement[];
-  })[] = [];
-  for (const line of lines) {
+  const lines = content.split("\n");
+  if (lines[0] !== SIGNATURE) throw new Error("this is not a canvas");
+  const canvas: CanvasPage[] = [];
+  const pageIds = new Set<string>();
+  let elementIds = new Set<string>();
+  lines.slice(1).forEach((line, i, rest) => {
     if (line.startsWith(PAGE)) {
       const { id, name } = JSON.parse(line.slice(PAGE.length)) as {
-        id: string;
-        name: string;
+        id: unknown;
+        name: unknown;
       };
       if (typeof id !== "string" || typeof name !== "string")
         throw new Error("a page has an id and a name");
+      if (id === "" || pageIds.has(id))
+        throw new Error("a page needs an id no other has");
+      pageIds.add(id);
+      elementIds = new Set();
       canvas.push({ id, name, elements: [] });
-    } else if (line) {
+    } else if (line === "") {
+      // Only the end of the text may be a line break.
+      if (i !== rest.length - 1) throw new Error("a line is empty");
+    } else {
       const page = canvas[canvas.length - 1];
       if (!page) throw new Error("an element comes before any page");
       const element = JSON.parse(line) as ExcalidrawElement | null;
@@ -63,13 +81,27 @@ export function decodeCanvas(content: string): CanvasPage[] {
         typeof element !== "object" ||
         element === null ||
         Array.isArray(element) ||
-        typeof element.id !== "string"
+        typeof element.id !== "string" ||
+        element.id === ""
       )
         throw new Error("an element is an object with an id");
-      page.elements.push(element);
+      if (!ELEMENT_TYPES.includes(element.type))
+        throw new Error("an element has a type the hub keeps");
+      if (elementIds.has(element.id))
+        throw new Error("an element id stands twice on a page");
+      elementIds.add(element.id);
+      (page.elements as ExcalidrawElement[]).push(element);
     }
-  }
+  });
   if (canvas.length === 0) throw new Error("a canvas has a page");
+  // The hub counts every line, a deleted element too.
+  const problem = canvasProblem(
+    canvas.map((p) => ({
+      ...p,
+      elements: p.elements.map((e) => ({ ...e, isDeleted: false })),
+    })),
+  );
+  if (problem) throw new Error(problem);
   return canvas;
 }
 

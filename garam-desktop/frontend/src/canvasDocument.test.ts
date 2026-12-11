@@ -140,3 +140,38 @@ test("content that is not lines of pages and elements does not read as a canvas"
   ).toBeUndefined();
   expect(canvasOf('garam-canvas 1\n# {"id":1,"name":"A"}')).toBeUndefined();
 });
+
+test("what the hub refuses does not read as a canvas, rule by rule", () => {
+  const page = (id: string) => `# {"id":"${id}","name":"A"}`;
+  const el = (id: string, type = "rectangle") =>
+    JSON.stringify({ id, type, x: 0, y: 0 });
+  const canvas = (...lines: string[]) =>
+    ["garam-canvas 1", ...lines].join("\n");
+  expect(canvasOf(canvas(page("a"), el("1")))).toBeDefined();
+  expect(canvasOf(canvas(page("a"), el("1")) + "\n")).toBeDefined();
+  expect(canvasOf(canvas(page(""), el("1")))).toBeUndefined();
+  expect(canvasOf(canvas(page("a"), page("a")))).toBeUndefined();
+  expect(canvasOf(canvas(page("a"), el("1"), el("1")))).toBeUndefined();
+  expect(canvasOf(canvas(page("a"), el("1", "star")))).toBeUndefined();
+  expect(canvasOf(canvas(page("a"), "", el("1")))).toBeUndefined();
+  expect(canvasOf(canvas(el("1"), page("a")))).toBeUndefined();
+  expect(canvasOf(canvas(page("a"), el("")))).toBeUndefined();
+  expect(
+    canvasOf(
+      canvas(
+        page("a"),
+        JSON.stringify({
+          id: "1",
+          type: "text",
+          text: "x".repeat(9000),
+          x: 0,
+          y: 0,
+        }),
+      ),
+    ),
+  ).toBeUndefined();
+  // The same id on two pages is fine.
+  expect(
+    canvasOf(canvas(page("a"), el("1"), page("b"), el("1"))),
+  ).toBeDefined();
+});

@@ -21,6 +21,18 @@ func (s *ParticipantService) Participants(ctx context.Context) ([]participant.Pa
 	return s.participants.List(ctx)
 }
 
+// Groups lists the groups with their leads and members, ordered by
+// identifier.
+func (s *ParticipantService) Groups(ctx context.Context) ([]participant.Group, error) {
+	return s.participants.Groups(ctx)
+}
+
+// CreateGroup creates a group and answers it, with the identifier it
+// got.
+func (s *ParticipantService) CreateGroup(ctx context.Context, group participant.NewGroup) (participant.Group, error) {
+	return s.participants.CreateGroup(ctx, group)
+}
+
 // CreateBot creates a bot and answers it, with the identifier it got.
 func (s *ParticipantService) CreateBot(ctx context.Context, bot participant.NewBot) (participant.Participant, error) {
 	return s.participants.CreateBot(ctx, bot)

@@ -22,6 +22,22 @@ export function CreateBot(bot: participant$0.NewBot): $CancellablePromise<partic
 }
 
 /**
+ * CreateGroup creates a group and answers it, with the identifier it
+ * got.
+ */
+export function CreateGroup(group: participant$0.NewGroup): $CancellablePromise<participant$0.Group> {
+    return $Call.ByID(835497915, group);
+}
+
+/**
+ * Groups lists the groups with their leads and members, ordered by
+ * identifier.
+ */
+export function Groups(): $CancellablePromise<participant$0.Group[] | null> {
+    return $Call.ByID(1156806788);
+}
+
+/**
  * Participants lists the owner and the bots.
  */
 export function Participants(): $CancellablePromise<participant$0.Participant[] | null> {

@@ -56,3 +56,27 @@ func TestCreateGroup_TakesOnlyParticipants(t *testing.T) {
 	})
 	require.ErrorIs(t, err, participant.ErrUnknown)
 }
+
+func TestGroups_ListsEachWithItsMembersByID(t *testing.T) {
+	s := serviceOver(t, &bots{held: map[string]bool{}})
+	none, err := s.Groups(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, none)
+	mira, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira"})
+	require.NoError(t, err)
+	crew, err := s.CreateGroup(t.Context(), participant.NewGroup{
+		Name: "Crew", Lead: mira.ID, Members: []string{participant.OwnerID},
+	})
+	require.NoError(t, err)
+	alone, err := s.CreateGroup(t.Context(), participant.NewGroup{Name: "Alone", Lead: participant.OwnerID})
+	require.NoError(t, err)
+
+	all, err := s.Groups(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, []participant.Group{
+		{ID: "alone", Name: "Alone", Lead: participant.OwnerID, Members: []string{participant.OwnerID}},
+		{ID: "crew", Name: "Crew", Lead: "mira", Members: []string{"mira", participant.OwnerID}},
+	}, all)
+	assert.Equal(t, []participant.Group{alone, crew}, all)
+}

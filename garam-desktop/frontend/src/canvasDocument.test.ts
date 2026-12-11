@@ -105,3 +105,38 @@ test("an element deleted on the board is not counted against the limits", () => 
     canvasProblem([{ id: "a", name: "P", elements: [deleted] }]),
   ).toBeUndefined();
 });
+
+test("what the hub would refuse in an element is told before it is sent", () => {
+  const page = (e: object) => [
+    { id: "a", name: "A", elements: [element("1", e)] },
+  ];
+  const problem = (e: object) => canvasProblem(page(e));
+  expect(problem({})).toBeUndefined();
+  expect(problem({ text: "x".repeat(9 << 10) })).toMatch(/text is at most 8/);
+  expect(
+    problem({ points: Array.from({ length: 5001 }, () => [0, 0]) }),
+  ).toMatch(/at most 5000 points/);
+  expect(problem({ points: [[0, 2e7]] })).toMatch(/point/);
+  expect(problem({ x: 2e7 })).toMatch(/position/);
+  expect(problem({ strokeColor: "url(#x)" })).toMatch(/not a colour/);
+  expect(
+    problem({ strokeColor: "#ff0000", backgroundColor: "transparent" }),
+  ).toBeUndefined();
+  expect(problem({ strokeWidth: 101 })).toMatch(/stroke/);
+  expect(problem({ opacity: 101 })).toMatch(/Opacity/);
+  expect(problem({ fontSize: 1001 })).toMatch(/font size/);
+  expect(
+    canvasProblem([{ id: "a", name: "x".repeat(201), elements: [] }]),
+  ).toMatch(/page name/);
+});
+
+test("content that is not lines of pages and elements does not read as a canvas", () => {
+  expect(canvasOf("hello")).toBeUndefined();
+  expect(
+    canvasOf('garam-canvas 1\n# {"id":"a","name":"A"}\n5'),
+  ).toBeUndefined();
+  expect(
+    canvasOf('garam-canvas 1\n# {"id":"a","name":"A"}\nnull'),
+  ).toBeUndefined();
+  expect(canvasOf('garam-canvas 1\n# {"id":1,"name":"A"}')).toBeUndefined();
+});

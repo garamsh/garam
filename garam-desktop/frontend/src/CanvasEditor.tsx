@@ -90,7 +90,14 @@ export function CanvasEditor({
     change?.(next);
   };
 
-  const draw = (elements: readonly ExcalidrawElement[]) => {
+  const draw = (
+    elements: readonly ExcalidrawElement[],
+    state?: { newElement?: unknown; multiElement?: unknown },
+  ) => {
+    // Excalidraw reports with every move of the pen. A stroke or a line
+    // still being drawn is judged once it is done, so the board is not
+    // set back under the pen.
+    if (state?.newElement || state?.multiElement) return;
     const kept = elements.filter((e) => !e.isDeleted);
     const reported = signature(kept);
     if (reported === known.current) return;
@@ -154,7 +161,9 @@ export function CanvasEditor({
             initialData={{ elements: page.elements, scrollToContent: true }}
             viewModeEnabled={!change}
             theme={dark ? "dark" : "light"}
-            onChange={change ? (elements) => draw(elements) : undefined}
+            onChange={
+              change ? (elements, state) => draw(elements, state) : undefined
+            }
             UIOptions={{
               canvasActions: { loadScene: false, export: false },
               tools: { image: false },

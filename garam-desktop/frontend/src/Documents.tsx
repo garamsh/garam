@@ -10,8 +10,8 @@ import { Input } from "@garam/design/ui/input";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { CopyWriter, LiveEditor, SuggestEditor } from "./DocumentEditor";
-import { CanvasEditor } from "./CanvasEditor";
-import { canvasOf, emptyCanvas, encodeCanvas } from "./canvasDocument";
+import { CanvasRead } from "./CanvasUnreadable";
+import { emptyCanvas, encodeCanvas } from "./canvasDocument";
 import { DocumentFrame } from "./DocumentFrame";
 import { Copies, History, Suggestions } from "./DocumentPanels";
 import { type DocumentLink, hubDocumentLink } from "./documentSync";
@@ -430,9 +430,7 @@ function DocumentView({
           )}
           {view === "read" &&
             (shown.document.format === "canvas" ? (
-              <CanvasEditor
-                pages={canvasOf(shown.document.content) ?? emptyCanvas()}
-              />
+              <CanvasRead content={shown.document.content} />
             ) : shown.document.format === "txt" ? (
               <pre className="rounded-xl border bg-card p-4 text-sm whitespace-pre-wrap break-words">
                 {shown.document.content}

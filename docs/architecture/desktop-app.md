@@ -51,13 +51,30 @@ core's is written by hand. The bindings are committed:
 pins, and its `check-gen`, part of its `ci`, fails where they are not
 what the generator writes. The page holds no token, socket path or
 daemon address; the one address it reads is garam's own in a browser,
-to open it there. It is a shell
-(a top bar whose navigation is
-the brand's link home and the choice of this PC, the chat, the
-products and the hub's other screens, over one content column). This
-PC holds the dashboard of its Bots: one sentence
-on how they are doing, the ones that need the person (not responding, or
-failed to start) and the others.
+to open it there. It is a shell: a
+sidebar beside one content column (#2460).
+
+The sidebar holds the current organization, which a list changes; Chat,
+Documents, Bots and Inbox; the starred chats, documents and Bots;
+Settings; and the account. The person reorders and hides the four
+entries. The sidebar is dragged between 200 and 360 pixels, collapses
+to a 64-pixel rail of icons, and Ctrl+B hides it. The order, what is
+hidden, the width, the collapsed and hidden states, the chosen
+organization and the stars are kept in the web view's local storage,
+under the signed-in person's nickname, and in no other place.
+
+Settings is three groups of sections. The person's: profile, AI
+accounts, notifications, look and language. The current
+organization's: this PC there, members, groups and leads, products,
+permissions, computers; with no organization chosen it is joining or
+creating one, groups and leads, and products. This PC's: workspaces,
+connectors, automations, bot-to-bot limits, advanced. Groups and leads,
+products, connectors, automations and bot-to-bot limits have screens;
+every other section is its title alone.
+
+Bots, where the app opens, holds the dashboard of this PC's Bots: one
+sentence on how they are doing, the ones that need the person (not
+responding, or failed to start) and the others.
 Each Bot shows one state, which `frontend/src/state.ts` picks from its
 stop flags, its activity and the daemon's `Available` condition. The
 page asks for the list again 5 seconds after each answer.
@@ -78,8 +95,9 @@ that wait, the Bot stays stopped.
 A person who is signed out, on a PC with no Bot to show, is asked to
 sign in. The page shows the grant's code and opens the page that
 approves it in the system's browser; cancelling ends the wait in the
-core. Where the PC already has Bots, the dashboard stays and the top bar
-offers the sign-in. Signed in, the top bar holds an account menu that
+core. Where the PC already has Bots, the dashboard stays and the
+sidebar offers the sign-in. Signed in, the sidebar ends in an account
+menu that
 shows the person's nickname and organizations, which the core reads
 from the public API, and signs out.
 

@@ -31,6 +31,7 @@ import {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  localStorage.clear();
 });
 
 const NOW = Date.parse("2026-12-05T14:08:00");
@@ -249,9 +250,7 @@ test("shows the core's error and reads again on request", async () => {
     "the daemon cannot be reached",
   );
   expect(screen.queryByRole("list")).toBeNull();
-  expect(screen.getByRole("navigation", { name: "Main" }).textContent).toBe(
-    "garamThis PCChatProductsInboxAutomationsDocumentsConnectorsSettings",
-  );
+  expect(screen.getByRole("navigation", { name: "Main" })).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
@@ -309,6 +308,7 @@ test("opens the chat with no account, where this PC holds no bot", async () => {
   expect(await screen.findByRole("heading", { name: "Inbox" })).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  fireEvent.click(screen.getByRole("button", { name: "Bot-to-bot limits" }));
   expect(
     await screen.findByLabelText("Bots may message each other"),
   ).toBeDefined();
@@ -363,19 +363,15 @@ test("opens the item a clicked hand-off names, and counts what waits for the own
   ).toBe("Launch");
   expect(screen.getByText("In Draft of Website")).toBeDefined();
   expect(
+    within(screen.getByRole("navigation", { name: "Settings" }))
+      .getByRole("button", { name: /^Products/ })
+      .getAttribute("aria-current"),
+  ).toBe("page");
+  expect(
     within(nav)
-      .getAllByRole("button")
-      .map((button) => button.textContent),
-  ).toEqual([
-    "This PC",
-    "Chat",
-    "Products1",
-    "Inbox",
-    "Automations",
-    "Documents",
-    "Connectors",
-    "Settings",
-  ]);
+      .getByRole("button", { name: /^Settings/ })
+      .getAttribute("aria-current"),
+  ).toBe("page");
 });
 
 test("opens the chat a clicked chat names at its message, from any screen", async () => {

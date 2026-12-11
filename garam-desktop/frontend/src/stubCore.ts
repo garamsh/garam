@@ -1,0 +1,30 @@
+import type { Core } from "./place";
+import { AdmitOutcome, ListingState, StartOutcome } from "./place";
+import { stubAccount } from "./stubAccount";
+import { stubHub } from "./stubHub";
+import { stubLogin } from "./stubLogin";
+
+// A whole core with no bot on this PC, for a test to override.
+export const stubCore = (over: Partial<Core> = {}): Core => ({
+  ...stubAccount,
+  ...stubLogin,
+  ...stubHub,
+  listBots: async () => ({
+    state: ListingState.ListingRead,
+    bots: [],
+    detail: "",
+    user: "",
+    daemonOlder: false,
+  }),
+  startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
+  admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
+  onOpenBot: () => () => {},
+  onOpenChat: () => () => {},
+  onOpenItem: () => () => {},
+  copy: async () => {},
+  stop: async () => ({ afterCurrentUnsupported: false }),
+  start: async () => {},
+  restart: async () => {},
+  openLink: () => {},
+  ...over,
+});

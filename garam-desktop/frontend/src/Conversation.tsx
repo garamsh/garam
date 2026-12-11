@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { HubCore, Participant } from "./hub";
 import { message } from "./message";
+import { StarButton } from "./StarButton";
 import { Transcript } from "./Transcript";
 import { usePolled } from "./usePolled";
 
@@ -78,6 +79,7 @@ export function Conversation({
         <h1 className="min-w-0 truncate text-2xl font-bold tracking-tight">
           {other.name}
         </h1>
+        <StarButton kind="chat" id={other.id} name={other.name} />
         <Button variant="outline" size="sm" className="ml-auto" onClick={bots}>
           With bots
         </Button>

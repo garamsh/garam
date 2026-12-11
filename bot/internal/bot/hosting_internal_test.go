@@ -428,3 +428,44 @@ func drainSet(d *Drain) bool {
 	set, _ := d.state()
 	return set
 }
+
+func TestMessageEnvironments_ReadsTheMessagesEnvironmentAndNoneFromAServerBefore040(t *testing.T) {
+	s := startStandIn(t)
+	reports := newTestReports(t, s.client(t, &fakeClock{}))
+	part := &service{}
+	hostedPart(reports, func() bool { return false })(part, &v1alpha1.Bot{ObjectMeta: metav1.ObjectMeta{Name: "mira"}})
+	require.NotNil(t, part.options.Environments)
+	source := part.options.Environments(BotRef{})
+	path := hosting.BotsPath + "mira" + hosting.MessagesSegment + "task-1" + hosting.EnvironmentSuffix
+	answer := func(status int, body string) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.answer = func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(body))
+		}
+	}
+
+	answer(http.StatusOK, `{"environment":{"API_KEY":"granted-value"}}`)
+	env, err := source.Environment(t.Context(), "task-1")
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"API_KEY": "granted-value"}, env)
+	got := s.pathed(path)
+	require.Len(t, got, 1, "the call is the message's own of its bot (ENV-1)")
+	assert.Equal(t, http.MethodGet, got[0].method)
+
+	answer(http.StatusNotFound, `{"error":"not_found"}`)
+	env, err = source.Environment(t.Context(), "task-1")
+	require.NoError(t, err, "a server before 0.4.0 answers 404, which is no environment (ENV-3)")
+	assert.Empty(t, env)
+
+	answer(http.StatusServiceUnavailable, `{"error":"internal"}`)
+	_, err = source.Environment(t.Context(), "task-1")
+	assert.Error(t, err, "a 5xx gives no task (ENV-3)")
+
+	answer(http.StatusOK, `{"environment":{"API-KEY":"granted-value"}}`)
+	_, err = source.Environment(t.Context(), "task-1")
+	require.Error(t, err, "an answer breaking interface 2's ENV-1 is none")
+	assert.NotContains(t, err.Error(), "granted-value")
+}

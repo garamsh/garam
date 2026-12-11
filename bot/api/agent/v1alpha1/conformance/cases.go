@@ -56,6 +56,69 @@ func Cases() []Case {
 			run: socketToolCalls,
 		},
 		{Requirement: "SVC-2", Name: "a session names only services info presents", run: servicesPresented},
+		{Requirement: "ENV-1", Name: "a task whose environment breaks a rule is refused naming no value", run: environmentRefused},
+		{Requirement: "ENV-1", Name: "a task given again with another environment is the same task", run: environmentSameTask},
+		{Requirement: "ENV-2", Name: "no answer or event holds a value of a task's environment", run: environmentKept},
+	}
+}
+
+// envValue is the value the ENV cases give, which no answer or event may hold.
+const envValue = "conformance-env-value-5d1c"
+
+func environmentRefused(t *testing.T, s *Subject) {
+	s.session(t, "envrefused")
+	cases := map[string]map[string]string{
+		"a name starting with a digit": {"1KEY": envValue},
+		"a name with a dash":           {"API-KEY": envValue},
+		"a value holding a NUL":        {"KEY": envValue + "\x00"},
+		"more bytes than the bound":    {"KEY": envValue + strings.Repeat("x", v1alpha1.MaxEnvironmentBytes)},
+	}
+	many := map[string]string{}
+	for i := range v1alpha1.MaxEnvironmentVariables + 1 {
+		many[fmt.Sprintf("KEY_%d", i)] = envValue
+	}
+	cases["more variables than the bound"] = many
+	for name, env := range cases {
+		body := task("bad", "Reply with the word ready.")
+		body.Environment = env
+		r := s.call(t, http.MethodPost, "sessions/envrefused/tasks", body)
+		r.want(t, "POST a task with "+name, http.StatusBadRequest, v1alpha1.CodeInvalid)
+		if strings.Contains(string(r.body), envValue) {
+			t.Fatalf("the refusal of a task with %s holds the value: %s", name, r.body)
+		}
+	}
+}
+
+func environmentSameTask(t *testing.T, s *Subject) {
+	s.session(t, "envsame")
+	body := task("one", "Reply with the word ready.")
+	body.Environment = map[string]string{"CONFORMANCE_KEY": envValue}
+	s.call(t, http.MethodPost, "sessions/envsame/tasks", body).want(t, "POST task one with an environment", http.StatusAccepted, "")
+	body.Environment = nil
+	s.call(t, http.MethodPost, "sessions/envsame/tasks", body).want(t, "POST task one again with none", http.StatusAccepted, "")
+	read := s.until(t, "envsame", 0, doneOf("one"))
+	if n := count(read, doneOf("one")); n != 1 {
+		t.Fatalf("task one, posted twice, ended %d times, want once", n)
+	}
+}
+
+func environmentKept(t *testing.T, s *Subject) {
+	s.session(t, "envkept")
+	body := task("one", "Reply with the word ready.")
+	body.Environment = map[string]string{"CONFORMANCE_KEY": envValue}
+	r := s.call(t, http.MethodPost, "sessions/envkept/tasks", body)
+	r.want(t, "POST task one with an environment", http.StatusAccepted, "")
+	read := s.until(t, "envkept", 0, doneOf("one"))
+	answers := [][]byte{r.body, s.call(t, http.MethodGet, "sessions/envkept", nil).body,
+		s.call(t, http.MethodGet, "sessions/envkept/events?wait=0", nil).body}
+	for _, e := range read {
+		raw, _ := json.Marshal(e)
+		answers = append(answers, raw)
+	}
+	for _, answer := range answers {
+		if strings.Contains(string(answer), envValue) {
+			t.Fatalf("an answer or event holds a value of the task's environment: %s", answer)
+		}
 	}
 }
 

@@ -95,6 +95,34 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Retry" }
         "503": { $ref: "#/components/responses/Retry" }
+  /hosting/v1alpha1/bots/{name}/messages/{message}/environment:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        description: The name of a Bot assigned to the host instance.
+        schema: { type: string, minLength: 1 }
+      - name: message
+        in: path
+        required: true
+        description: The identifier of the message the task handles, interface 12's MSG-1 id.
+        schema: { type: string, pattern: "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$" }
+      - $ref: "#/components/parameters/Proof"
+    get:
+      operationId: messageEnvironment
+      summary: The variables the place holds for one message of a bot, which the host gives that message's task alone (ENV-1). Since 0.4.0.
+      security: [{ credential: [] }]
+      responses:
+        "200":
+          description: The message's environment, empty where the place holds none. Answered with Cache-Control no-store.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MessageEnvironment" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Retry" }
+        "503": { $ref: "#/components/responses/Retry" }
 components:
   securitySchemes:
     credential:
@@ -172,6 +200,14 @@ components:
           items: { $ref: "#/components/schemas/Link" }
           description: What the bot's agent adapter reported of an ended task.
         message: { type: string, pattern: "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$", description: "The identifier of the message the task handles, interface 12's MSG-1 id for a message given over that API. Since 0.3.0." }
+    MessageEnvironment:
+      type: object
+      required: [environment]
+      properties:
+        environment:
+          type: object
+          additionalProperties: { type: string }
+          description: The variables by name, each a value the Bot's owner gave the Bot, to be held in memory alone (ENV-2). Since 0.4.0.
     Link:
       type: object
       required: [url]

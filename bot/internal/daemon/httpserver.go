@@ -372,7 +372,7 @@ func (h *handler) putMessage(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	message, err := h.svc.GiveMessage(r.PathValue("name"), r.PathValue("id"), given.Content)
+	message, err := h.svc.GiveMessage(r.PathValue("name"), r.PathValue("id"), given.Content, given.Environment)
 	if err != nil {
 		h.fail(w, r, err)
 		return

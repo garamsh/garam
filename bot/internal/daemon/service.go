@@ -47,8 +47,12 @@ type Service interface {
 	StopAfterCurrent(name string) (v1alpha1.Entry, error)
 	// Activity is a Bot's activity (ACT-2).
 	Activity(name string) (v1alpha1.Activity, error)
-	// GiveMessage gives a Bot one message under id, its task's identifier (MSG-1).
-	GiveMessage(name, id, content string) (v1alpha1.Message, error)
+	// GiveMessage gives a Bot one message under id, its task's identifier (MSG-1), and holds env, the
+	// variables its task's harness is given, in memory alone (MSG-9).
+	GiveMessage(name, id, content string, env map[string]string) (v1alpha1.Message, error)
+	// MessageEnvironment answers the variables held for the message id of the Bot name, none where it
+	// holds none (interface 9's ENV-1). A message whose task is done has none, and is forgotten.
+	MessageEnvironment(name, id string) map[string]string
 	// Message is one message of a Bot, with its task's end once it has one (MSG-3).
 	Message(name, id string) (v1alpha1.Message, error)
 	// TakeMessage drops a message whose task has ended (MSG-7).
@@ -217,6 +221,9 @@ type service struct {
 	keys     []*signingKey
 	scanned  scanned
 	tools    tools
+	// environments holds each Bot's messages' variables, in memory alone and never in the state
+	// directory, a log or an answer of interface 12 (MSG-9).
+	environments map[string]map[string]map[string]string
 }
 
 // changeKey is one resource of the watch feed.
@@ -273,6 +280,7 @@ func NewService(opts Options) (Service, error) {
 		stops:         map[string]stop{},
 		reports:       map[string]report{},
 		activity:      map[string]*activity{},
+		environments:  map[string]map[string]map[string]string{},
 		workspaces:    map[string]v1alpha1.Workspace{},
 		botUIDs:       map[string]string{},
 		egress:        map[string]egressEntry{},

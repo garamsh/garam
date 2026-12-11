@@ -1,10 +1,15 @@
 package daemon_test
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -34,8 +39,108 @@ func TestGive_WaitsForADaemonOlderThanMessages(t *testing.T) {
 	t.Cleanup(func() { _ = server.Close() })
 	t.Setenv(v1alpha1.SocketEnv, socket)
 
-	err = daemon.New(place.New(nil)).Give(t.Context(), "mira", "m1", "hello")
+	err = daemon.New(place.New(nil), nil).Give(t.Context(), "mira", "m1", "hello")
 
 	assert.ErrorIs(t, err, message.ErrUnreachable)
 	assert.NotErrorIs(t, err, message.ErrGone)
+}
+
+// envValue stands for a secret the bot's owner granted.
+const envValue = "granted-secret-value-61b0"
+
+// fakeDaemon serves discovery at release and takes each message,
+// keeping the bodies it was given.
+type fakeDaemon struct {
+	mu     sync.Mutex
+	bodies []v1alpha1.NewMessage
+}
+
+func startDaemon(t *testing.T, release string) *fakeDaemon {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "msg-")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	socket := filepath.Join(dir, "api.sock")
+	listener, err := net.Listen("unix", socket)
+	require.NoError(t, err)
+	d := &fakeDaemon{}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET "+v1alpha1.VersionsPath, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"versions":[{"version":"` + v1alpha1.Version + `","specRelease":"` + release + `"}]}`))
+	})
+	mux.HandleFunc("PUT "+v1alpha1.Prefix+"/objects/Bot/{name}/messages/{id}", func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		var given v1alpha1.NewMessage
+		_ = json.Unmarshal(body, &given)
+		d.mu.Lock()
+		d.bodies = append(d.bodies, given)
+		d.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"id":"` + r.PathValue("id") + `","state":"waiting","givenAt":"2026-12-12T00:00:00Z"}`))
+	})
+	server := &http.Server{Handler: mux}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+	t.Setenv(v1alpha1.SocketEnv, socket)
+	return d
+}
+
+func (d *fakeDaemon) given() []v1alpha1.NewMessage {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return append([]v1alpha1.NewMessage(nil), d.bodies...)
+}
+
+// granted answers envValue as API_KEY for the bot bob alone.
+func granted(_ context.Context, bot string) (map[string]string, error) {
+	if bot == "bob" {
+		return map[string]string{"API_KEY": envValue}, nil
+	}
+	return map[string]string{}, nil
+}
+
+func TestGive_GivesEachMessageItsBotsEnvironmentReadThen(t *testing.T) {
+	d := startDaemon(t, "0.8.0")
+	bots := daemon.New(place.New(nil), granted)
+
+	require.NoError(t, bots.Give(t.Context(), "bob", "m1", "hello"))
+	require.NoError(t, bots.Give(t.Context(), "ann", "m2", "hello"))
+
+	given := d.given()
+	require.Len(t, given, 2)
+	assert.Equal(t, map[string]string{"API_KEY": envValue}, given[0].Environment, "a bot given the secret")
+	assert.Empty(t, given[1].Environment, "a bot not given it")
+}
+
+func TestGive_GivesAMessageWithAnEnvironmentNoDaemonBefore080(t *testing.T) {
+	d := startDaemon(t, "0.7.0")
+	bots := daemon.New(place.New(nil), granted)
+
+	err := bots.Give(t.Context(), "bob", "m1", "hello")
+	require.ErrorIs(t, err, message.ErrUnreachable, "an earlier daemon would drop the variables")
+	assert.NotContains(t, err.Error(), envValue)
+	assert.Empty(t, d.given())
+
+	require.NoError(t, bots.Give(t.Context(), "ann", "m2", "hello"), "control: a message with none is given")
+	assert.Len(t, d.given(), 1)
+}
+
+func TestGive_GivesNothingWhereTheEnvironmentIsNotRead(t *testing.T) {
+	d := startDaemon(t, "0.8.0")
+	bots := daemon.New(place.New(nil), func(context.Context, string) (map[string]string, error) {
+		return nil, errors.New("the keyring answered nothing")
+	})
+
+	err := bots.Give(t.Context(), "bob", "m1", "hello")
+	require.Error(t, err)
+	assert.Empty(t, d.given(), "a message is not given without the variables its bot was given")
+
+	bots = daemon.New(place.New(nil), func(context.Context, string) (map[string]string, error) {
+		return map[string]string{"API-KEY": envValue}, nil
+	})
+	err = bots.Give(t.Context(), "bob", "m1", "hello")
+	require.ErrorIs(t, err, message.ErrRefused)
+	assert.NotContains(t, err.Error(), envValue, "a refusal names the variable, never its value")
+	assert.Empty(t, d.given())
 }

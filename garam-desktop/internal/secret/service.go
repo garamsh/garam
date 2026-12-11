@@ -34,6 +34,11 @@ type Service interface {
 	Give(ctx context.Context, id, bot, env string) error
 	// TakeBack takes the secret id back from a bot.
 	TakeBack(ctx context.Context, id, bot string) error
+	// Environment answers the variables the bot's code is given, each
+	// the value of a secret given to it with a variable, read now: a
+	// secret taken back or removed is in no answer after. It is held
+	// only to give one message, and never kept.
+	Environment(ctx context.Context, bot string) (map[string]Value, error)
 
 	// Send sends r as bot. It asks the hub's permission check whether
 	// the bot may use the secret, asking the owner for the grant it

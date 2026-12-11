@@ -3,7 +3,7 @@ package v1alpha1
 import "encoding/json"
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.7.0"
+const SpecRelease = "0.8.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -139,7 +139,19 @@ type TaskRequest struct {
 	// ID is the caller's identifier of the task, which makes the request idempotent (TASK-1).
 	ID    string  `json:"id"`
 	Input []Input `json:"input"`
+	// Environment is the variables the harness process of this task, and the processes it starts,
+	// are given, by name: values the bot's owner gave the bot (ENV-1). The adapter keeps them in
+	// memory for the task alone (ENV-2). Added in release 0.8.0.
+	Environment map[string]string `json:"environment,omitempty"`
 }
+
+// The bounds of a task's environment (ENV-1).
+const (
+	// MaxEnvironmentVariables bounds how many variables a task's environment names.
+	MaxEnvironmentVariables = 64
+	// MaxEnvironmentBytes bounds the bytes of a task's environment's names and values together.
+	MaxEnvironmentBytes = 64 << 10
+)
 
 // Input is one message the task gives the harness.
 type Input struct {

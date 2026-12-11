@@ -16,9 +16,11 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -110,7 +112,7 @@ func (h *harness) Start(spec v1alpha1.SessionSpec) (agentserver.Session, error) 
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), h.cfg.StartTimeout)
 	defer cancel()
-	a, err := s.startAgent(ctx)
+	a, err := s.startAgent(ctx, nil)
 	if err != nil {
 		s.Close()
 		return nil, err
@@ -154,6 +156,9 @@ type agent struct {
 	id string
 	// systemPrompt is whether the agent took the instructions as session/new's system prompt.
 	systemPrompt bool
+	// env is the environment of the task the agent was started for, which it and what it starts hold
+	// in their own (ENV-1).
+	env map[string]string
 }
 
 // prepare makes the session's folder, its proxies and the agent's environment.
@@ -212,11 +217,19 @@ func (s *session) prepare() (err error) {
 
 // startAgent starts the agent and its ACP session: initialize, session/new and the choice of its
 // model. An agent that cannot take the session is stopped, with the reason (ADR 0048 decision 2).
-func (s *session) startAgent(ctx context.Context) (*agent, error) {
-	a, err := spawn(s.cfg.Profile.Command, s.workingDir(), s.env, s.handle)
+//
+// The agent's environment is the task's, then the session's, so a variable of the adapter's own of the
+// same name wins: the last of a name is the one a process is given (ENV-1).
+func (s *session) startAgent(ctx context.Context, taskEnv map[string]string) (*agent, error) {
+	env := make([]string, 0, len(taskEnv)+len(s.env))
+	for _, name := range slices.Sorted(maps.Keys(taskEnv)) {
+		env = append(env, name+"="+taskEnv[name])
+	}
+	a, err := spawn(s.cfg.Profile.Command, s.workingDir(), append(env, s.env...), s.handle)
 	if err != nil {
 		return nil, err
 	}
+	a.env = maps.Clone(taskEnv)
 	if err := s.open(ctx, a); err != nil {
 		a.stop()
 		return nil, a.reason(err)
@@ -345,14 +358,20 @@ func (s *session) workingDir() string {
 }
 
 // Run gives the agent the task as one session/prompt, starting the agent again where the last one
-// exited.
+// exited, or was started for another environment than the task's: an agent's environment is fixed
+// when it starts, so a task's is given by starting one (ENV-1), and a variable taken back leaves with
+// the agent that held it.
 func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(v1alpha1.Event)) (v1alpha1.Outcome, string) {
 	s.mu.Lock()
 	a := s.agent
 	s.mu.Unlock()
+	if a != nil && !a.hasExited() && !maps.Equal(a.env, task.Environment) {
+		a.stop()
+		a = nil
+	}
 	if a == nil || a.hasExited() {
 		start, cancel := context.WithTimeout(ctx, s.cfg.StartTimeout)
-		started, err := s.startAgent(start)
+		started, err := s.startAgent(start, task.Environment)
 		cancel()
 		if err != nil {
 			return v1alpha1.OutcomeFailed, err.Error()

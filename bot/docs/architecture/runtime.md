@@ -58,6 +58,7 @@ Governs the runtime that runs one Bot or hosts several: what `garam-bot run` rea
   - **Events.** It long-polls the session's events, holding up to 50 seconds (`MaxWait`), from the last it read, and skips a type it does not know (VER-2). It keeps the end of every task the events show.
     - A task is done at its `taskDone`, read now or earlier: one that ended while another task was current, or that an earlier process gave, is not waited on.
     - A task refused `busy` waits for the session's running task to end, reading its events, and is given after it.
+  - **A task's environment.** A host reads, before each give of a task, the environment the place holds for its message over interface 9 (ENV-3), and gives it as the task's `environment`, holding it until the call alone. While the call fails the task is not given, the status naming `messageSourceUnavailable`, and it is tried again after the back-off; a server before interface 9's 0.4.0 answers 404, which is none. A message whose environment is not empty is rejected where the adapter is before interface 2's 0.8.0, which would refuse the member (ADR 0066).
   - **Rejection.** A message the adapter refuses as invalid, or as conflicting with another task of its identifier, three times is rejected and acknowledged, so the messages after it are given. So is a message whose identifier is no task identifier.
   - **Dialling again.**
     - A connection the adapter breaks, or a dial that fails, is dialled again after a back-off from 1 second, doubling to 60, reset by a dial answered 101 (DIAL-2).
@@ -65,7 +66,7 @@ Governs the runtime that runs one Bot or hosts several: what `garam-bot run` rea
     - A restarted workspace or adapter holds no session, and the current task is given to the session opened again, so it runs a second time: delivery is at least once.
   - **A restarted adapter.** An adapter that refuses both tokens, as one restarted with an empty token directory does, has the workspace write its tokens again at once, rather than when they are due in up to 40 minutes. It then has the session opened again. The adapter's token is written even while the session's tokens wait for the place's gateway.
   - **Failures.** Any other failure, a refusal or the harness mismatch among them, leaves it running. It is tried again after a back-off from 1 second, doubling to 60, reset once a task is given or an event read. The status file names the reason.
-  - **Confinement.** No input, event content, file content, adapter message or token reaches a log line or the status file. The log names task identifiers, event types and outcomes alone.
+  - **Confinement.** No input, event content, file content, adapter message, token or value of a task's environment reaches a log line or the status file. The log names task identifiers, event types and outcomes alone.
 
 ### The status contract
 

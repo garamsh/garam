@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -14,6 +15,10 @@ import (
 
 // messagesSince is the release that added messages (VER-3).
 const messagesSince = "0.5.0"
+
+// environmentSince is the release that added a message's environment
+// (MSG-9, VER-3).
+const environmentSince = "0.8.0"
 
 // The refusals of a message a caller acts on (MSG-1).
 var (
@@ -39,11 +44,25 @@ func newMessage(content string) ([]byte, error) {
 }
 
 // GiveMessage gives the Bot bot a message under id, its task's
-// identifier.
-func (c *Client) GiveMessage(ctx context.Context, bot, id, content string) error {
-	body, err := newMessage(content)
+// identifier, and env, the variables its task's harness is given
+// (MSG-9). A daemon before 0.8.0 would drop env, so one is given a
+// message with env not at all: ErrUnsupported. No error names a value
+// of env.
+func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, env map[string]string) error {
+	if len(env) > 0 {
+		if err := agent.CheckEnvironment(env); err != nil {
+			return fmt.Errorf("%w: %w", ErrInvalid, err)
+		}
+		if err := c.requires(ctx, environmentSince); err != nil {
+			return err
+		}
+	}
+	body, err := json.Marshal(v1alpha1.NewMessage{Content: content, Environment: env})
 	if err != nil {
 		return err
+	}
+	if len(body) > v1alpha1.MaxBody {
+		return fmt.Errorf("%w: the message and its environment pass the daemon's %d bytes", ErrInvalid, v1alpha1.MaxBody)
 	}
 	_, err = c.message(ctx, http.MethodPut, bot, id, body, http.StatusCreated)
 	return err

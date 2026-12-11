@@ -61,8 +61,13 @@ this is written, so this takes 0227.
    environment variable's name.** The API lists that use with the
    variable and `protected: false`, so the page shows it as not
    protected; a use without one is protected. The same grant is
-   checked for both. Putting the value in the bot's workspace is a
-   change of `bot/`'s interfaces, #2507.
+   checked for both. The hub reads the bot's variables from the
+   keyring each time it gives the bot a message and gives them with
+   it over interface 12, which hold them in memory alone and put them
+   in the harness process of that message's task
+   ([garam-bot ADR 0066](../../../bot/docs/architecture/adr/0066-a-bots-harness-is-given-the-secrets-its-owner-granted-with-a-variable-as-its-tasks-environment-held-in-memory-alone.md)),
+   so a grant taken back, or a secret removed, reaches no message
+   given after.
 
 Rejected:
 
@@ -94,9 +99,10 @@ Rejected:
 - A request through the hub is one tool call: at most 128 KiB of an
   answer reaches the bot, and a redirect is answered, not followed.
 - A secret the owner gives a bot by environment variable is not
-  protected: the bot's code, and so the bot, can read it. Until #2507
-  lands, such a use is recorded and checked but the value is not yet
-  in the workspace.
+  protected: the bot's code, and so the bot, can read it. A message
+  given before the grant is taken back keeps the value until its task
+  ends, and a daemon that restarts before a message's task runs gives
+  that task none.
 - mvmd's gateway (#2485) can take the same sites and the same grants:
   the hub hands it the value, and the workspace sends the placeholder.
 

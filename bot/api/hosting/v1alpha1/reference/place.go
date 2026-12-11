@@ -76,6 +76,8 @@ type instance struct {
 	draining map[string]bool
 	// pc is true for a host of a PC (PLACE-1).
 	pc bool
+	// environments holds, in memory alone, each bot's messages' variables (ENV-2).
+	environments map[string]map[string]map[string]string
 }
 
 // activityOf answers the bot's activity, made where none is held. The caller holds mu.
@@ -117,6 +119,7 @@ func (i *instance) remove(name string, at time.Time) {
 	delete(i.bots, name)
 	delete(i.reports, name)
 	delete(i.draining, name)
+	delete(i.environments, name)
 	i.change()
 }
 

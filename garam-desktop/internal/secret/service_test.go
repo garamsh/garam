@@ -523,3 +523,61 @@ func TestRemove_PassesNoGrantToASecretOfTheSameName(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, requests, "the request for the secret removed is closed")
 }
+
+func TestEnvironment_IsTheBotsOwnGivenSecretsReadNow(t *testing.T) {
+	h, _ := seeded(t, nil)
+	key, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "key", Value: value})
+	require.NoError(t, err)
+	other, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "other key", Value: "other-value"})
+	require.NoError(t, err)
+	envOf := func(bot string) map[string]secret.Value {
+		env, err := h.secrets.Environment(t.Context(), bot)
+		require.NoError(t, err)
+		return env
+	}
+
+	require.NoError(t, h.secrets.Give(t.Context(), key.ID, "bob", "API_KEY"))
+	require.NoError(t, h.secrets.Give(t.Context(), key.ID, "ann", ""))
+	assert.Equal(t, map[string]secret.Value{"API_KEY": value}, envOf("bob"), "a bot given the secret with a variable")
+	assert.Empty(t, envOf("ann"), "a bot given it to use through the hub alone has no variable")
+	assert.Empty(t, envOf("carl"), "a bot not given it has none")
+
+	require.NoError(t, h.secrets.Give(t.Context(), other.ID, "bob", "API_KEY"))
+	assert.Equal(t, map[string]secret.Value{"API_KEY": value}, envOf("bob"),
+		"of two secrets naming one variable, the first in identifier order is given it")
+
+	require.NoError(t, h.secrets.TakeBack(t.Context(), key.ID, "bob"))
+	assert.Equal(t, map[string]secret.Value{"API_KEY": "other-value"}, envOf("bob"), "a secret taken back is in no later answer")
+
+	_, err = h.secrets.Change(t.Context(), other.ID, secret.Change{Name: "other key", Value: "changed-value"})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]secret.Value{"API_KEY": "changed-value"}, envOf("bob"), "the value is read now")
+
+	require.NoError(t, h.secrets.Give(t.Context(), other.ID, "bob", ""))
+	assert.Empty(t, envOf("bob"), "a secret given again without a variable is given as none")
+
+	require.NoError(t, h.secrets.Give(t.Context(), other.ID, "bob", "OTHER_KEY"))
+	delete(h.keyring.values, "secret/"+other.ID)
+	assert.Empty(t, envOf("bob"), "a secret whose value the keyring lost is left out")
+
+	require.NoError(t, h.secrets.Give(t.Context(), key.ID, "bob", "API_KEY"))
+	require.NoError(t, h.secrets.Remove(t.Context(), key.ID))
+	assert.Empty(t, envOf("bob"), "a secret removed is in no later answer")
+}
+
+func TestEnvironment_FollowsAGrantTheOwnerRevokes(t *testing.T) {
+	h, path := seeded(t, nil)
+	key, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "key", Value: value})
+	require.NoError(t, err)
+	require.NoError(t, h.secrets.Give(t.Context(), key.ID, "bob", "API_KEY"))
+
+	db, err := store.Open(t.Context(), path)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, db.Close()) }()
+	require.NoError(t, permissionsqlite.New(db).RemoveGrant(t.Context(),
+		permission.Grant{Principal: "bob", Action: permission.ActionSecretUse, Resource: key.ID}))
+
+	env, err := h.secrets.Environment(t.Context(), "bob")
+	require.NoError(t, err)
+	assert.Empty(t, env, "the variable goes with the grant, however it is revoked")
+}

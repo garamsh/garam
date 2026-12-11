@@ -78,6 +78,9 @@ type Options struct {
 	// of them nil for none. It is called each time a Bot starts, and a host of several calls it from its
 	// parts. A Bot with no workspace has no task.
 	TaskHooks func(BotRef) (TaskReporter, *Drain)
+	// Environments answers, for each Bot run, where its messages' tasks' environments are read from
+	// (interface 9's ENV-3). Nil, or answering nil, a task is given none.
+	Environments func(BotRef) EnvironmentSource
 	// Sleep waits d, or until ctx ends. Time's own where nil.
 	Sleep func(ctx context.Context, d time.Duration) error
 	// StatusFile is the path the status contract's file is written at.
@@ -188,6 +191,9 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 		}
 		if o.TaskHooks != nil {
 			config.Tasks, config.Drain = o.TaskHooks(ref)
+		}
+		if o.Environments != nil {
+			config.Environments = o.Environments(ref)
 		}
 		if driver, err = NewDriver(config); err != nil {
 			return err

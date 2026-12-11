@@ -229,6 +229,10 @@ type Link struct {
 // NewMessage is the body of a message's PUT (MSG-1).
 type NewMessage struct {
 	Content string `json:"content"`
+	// Environment is the variables the harness of the message's task is given, by name, each a value
+	// the Bot's owner gave the Bot (MSG-9). The daemon holds it in memory alone and never answers it.
+	// Since 0.8.0.
+	Environment map[string]string `json:"environment,omitempty"`
 }
 
 // Message is one message of a Bot (MSG-3). Outcome, Result and DoneAt are of a done message alone.

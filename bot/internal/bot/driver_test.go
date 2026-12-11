@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -71,6 +72,8 @@ type adapterPlace struct {
 	next                    string
 	rewrites                int
 	afters                  []string
+	// given are the task requests the adapter was given, environment and all, in order.
+	given []agent.TaskRequest
 }
 
 // refusalMarker is the adapter's message in a refusal, which reaches no log line and no status.
@@ -93,6 +96,17 @@ func startAdapter(t *testing.T) *adapterPlace {
 			p.held.Add(1)
 			p.holding.Add(1)
 			defer p.holding.Add(-1)
+		}
+		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/tasks") {
+			body, err := io.ReadAll(r.Body)
+			require.NoError(t, err)
+			var task agent.TaskRequest
+			if json.Unmarshal(body, &task) == nil {
+				p.mu.Lock()
+				p.given = append(p.given, task)
+				p.mu.Unlock()
+			}
+			r.Body = io.NopCloser(bytes.NewReader(body))
 		}
 		if release := p.release.Load(); release != nil && strings.HasSuffix(r.URL.Path, "/info") {
 			w.Header().Set("Content-Type", "application/json")
@@ -915,4 +929,106 @@ func TestDriver_NamesEachPresentedServiceToAnAdapterThatAnswersIt(t *testing.T) 
 			assert.Equal(t, c.want, session.Spec.Services)
 		})
 	}
+}
+
+// tasksGiven answers the task requests the adapter was given, in order.
+func (p *adapterPlace) tasksGiven() []agent.TaskRequest {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return append([]agent.TaskRequest(nil), p.given...)
+}
+
+// envValue stands for a secret the Bot's owner granted, which no log line may carry.
+const envValue = "granted-secret-value-2b9e"
+
+// environments answers each message's environment as interface 9's server would, failing while fail
+// is set.
+type environments struct {
+	byMessage map[string]map[string]string
+	fail      atomic.Bool
+	asked     atomic.Int32
+}
+
+func (e *environments) Environment(_ context.Context, message string) (map[string]string, error) {
+	e.asked.Add(1)
+	if e.fail.Load() {
+		return nil, errors.New("the hosting server answered 503 internal")
+	}
+	return e.byMessage[message], nil
+}
+
+// runDriverWith runs a Driver of b at p, its messages from the inbox and their environments from
+// env, until the test ends.
+func runDriverWith(t *testing.T, p *adapterPlace, inbox string, env bot.EnvironmentSource, out *logs) *bot.Driver {
+	t.Helper()
+	waits := &sleeps{}
+	logger := slog.New(slog.NewTextHandler(out, nil))
+	driver, err := bot.NewDriver(bot.DriverConfig{
+		Bot: driverBot(agentfake.Harness), Place: p, Environments: env, Sleep: waits.sleep, Logger: logger,
+		Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
+	})
+	require.NoError(t, err)
+	runUntilCleanup(t, driver)
+	return driver
+}
+
+func TestDriver_GivesEachTaskItsOwnMessagesEnvironmentAndLogsNoValue(t *testing.T) {
+	p := startAdapter(t)
+	inbox := t.TempDir()
+	writeFile(t, filepath.Join(inbox, "task-1"), "use the key")
+	writeFile(t, filepath.Join(inbox, "task-2"), "the key was taken back")
+	out := &logs{}
+	env := &environments{byMessage: map[string]map[string]string{"task-1": {"API_KEY": envValue}}}
+	driver := runDriverWith(t, p, inbox, env, out)
+
+	require.Eventually(t, func() bool { return driver.Status().Completed == 2 }, 5*time.Second, time.Millisecond)
+	given := p.tasksGiven()
+	require.Len(t, given, 2)
+	assert.Equal(t, "task-1", given[0].ID)
+	assert.Equal(t, map[string]string{"API_KEY": envValue}, given[0].Environment)
+	assert.Equal(t, "task-2", given[1].ID)
+	assert.Empty(t, given[1].Environment, "the next message, given none, has none: a grant taken back reaches no later task")
+	assert.NotContains(t, out.String(), envValue, "no log line carries a value")
+	assert.NotContains(t, fmt.Sprint(driver.Status()), envValue, "the status carries no value")
+}
+
+func TestDriver_GivesNoTaskWhileItsEnvironmentIsNotAnswered(t *testing.T) {
+	p := startAdapter(t)
+	inbox := t.TempDir()
+	writeFile(t, filepath.Join(inbox, "task-1"), "use the key")
+	out := &logs{}
+	env := &environments{byMessage: map[string]map[string]string{"task-1": {"API_KEY": envValue}}}
+	env.fail.Store(true)
+	driver := runDriverWith(t, p, inbox, env, out)
+
+	require.Eventually(t, func() bool { return env.asked.Load() >= 2 }, 5*time.Second, time.Millisecond)
+	assert.Equal(t, bot.ReasonSourceUnavailable, driver.Status().Reason)
+	assert.Empty(t, p.tasksGiven(), "a task whose environment is not read is not given without it")
+
+	env.fail.Store(false)
+	require.Eventually(t, func() bool { return driver.Status().Completed == 1 }, 5*time.Second, time.Millisecond)
+	given := p.tasksGiven()
+	require.Len(t, given, 1)
+	assert.Equal(t, map[string]string{"API_KEY": envValue}, given[0].Environment)
+}
+
+func TestDriver_RejectsAMessageWithAnEnvironmentAnAdapterBefore080CannotTake(t *testing.T) {
+	p := startAdapter(t)
+	release := "0.7.0"
+	p.release.Store(&release)
+	inbox := t.TempDir()
+	writeFile(t, filepath.Join(inbox, "task-1"), "use the key")
+	writeFile(t, filepath.Join(inbox, "task-2"), "no key")
+	out := &logs{}
+	env := &environments{byMessage: map[string]map[string]string{"task-1": {"API_KEY": envValue}}}
+	driver := runDriverWith(t, p, inbox, env, out)
+
+	require.Eventually(t, func() bool {
+		status := driver.Status()
+		return status.Rejected == 1 && status.Completed == 1
+	}, 5*time.Second, time.Millisecond)
+	given := p.tasksGiven()
+	require.Len(t, given, 1, "the message with an environment is never given without it")
+	assert.Equal(t, "task-2", given[0].ID, "control: a message with none is given to the earlier adapter")
+	assert.NotContains(t, out.String(), envValue)
 }

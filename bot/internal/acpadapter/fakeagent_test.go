@@ -60,6 +60,8 @@ type agentSeen struct {
 	Model        string          `json:"model"`
 	Prompt       []string        `json:"prompt"`
 	Version      int             `json:"version"`
+	// PID is the agent process's, so a test sees whether it was started again.
+	PID int `json:"pid"`
 }
 
 type fakeMessage struct {
@@ -253,7 +255,7 @@ func (f *fakeAgent) prompt(m fakeMessage) {
 		f.mu.Lock()
 		seen := f.seen
 		f.mu.Unlock()
-		seen.Env = os.Environ()
+		seen.Env, seen.PID = os.Environ(), os.Getpid()
 		raw, _ := json.Marshal(seen)
 		f.say(string(raw))
 		end("end_turn")

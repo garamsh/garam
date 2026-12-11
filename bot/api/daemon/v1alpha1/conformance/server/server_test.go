@@ -86,6 +86,7 @@ func TestServer(t *testing.T) {
 	t.Run("server/memory/refuses-what-it-cannot-read-or-change", since070(memoryRefusals))
 	t.Run("server/memory/reads-and-changes-a-bots-home", since070(memoryReadsAndChanges))
 	t.Run("server/memory/holds-the-bound-of-1-mib", since070(memoryHoldsTheBound))
+	t.Run("server/messages/takes-an-environment-and-answers-none-of-it", sinceEnvironment(messagesEnvironment))
 	t.Run("server/tools/keeps-a-bots-tool-list", since060(toolsKeepList))
 	t.Run("server/tools/refuses-a-list-it-cannot-take", since060(toolsRefuseList))
 	t.Run("server/tools/are-the-place-owners-alone", since060(toolsAreTheOwnersAlone))

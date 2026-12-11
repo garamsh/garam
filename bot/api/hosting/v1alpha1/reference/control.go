@@ -14,8 +14,10 @@ import (
 	"io"
 	"math/big"
 	"net/http"
+	"strings"
 	"time"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	v1alpha1 "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
@@ -55,6 +57,7 @@ func (p *place) control() http.Handler {
 var controlled = map[string]bool{
 	"host": true, "restart": true, "end": true, "assign": true, "unassign": true, "availability": true,
 	"clock": true, "limits": true, "activity": true, "stop-after-current": true, "start": true,
+	"give-message": true,
 }
 
 // InstanceAnswer is what host, restart and end print.
@@ -99,6 +102,7 @@ func (p *place) run(name string, args []string) (any, error) {
 		}
 		inst.bots, inst.reports = map[string]assigned{}, map[string]report{}
 		inst.activity, inst.draining = map[string]*activity{}, map[string]bool{}
+		inst.environments = map[string]map[string]map[string]string{}
 		p.instances[inst.id] = inst
 		return InstanceAnswer{Instance: inst.id}, nil
 	case "restart", "end":
@@ -121,6 +125,8 @@ func (p *place) run(name string, args []string) (any, error) {
 		return InstanceAnswer{Instance: inst.id}, nil
 	case "assign":
 		return p.assign(args)
+	case "give-message":
+		return p.giveMessage(args)
 	case "unassign":
 		inst, err := p.host(name, args)
 		if err != nil {
@@ -274,4 +280,40 @@ func newRoot(now time.Time) (string, error) {
 		return "", err
 	}
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})), nil
+}
+
+// giveMessage gives the assigned bot a message under its identifier with the variables NAME=VALUE
+// name, as interface 12's MSG-9 gives them, which the place holds in memory alone (ENV-2). The caller
+// holds mu.
+func (p *place) giveMessage(args []string) (any, error) {
+	if len(args) < 3 {
+		return nil, errors.New("give-message takes INSTANCE NAME MESSAGE and NAME=VALUE pairs")
+	}
+	inst, err := p.host("give-message", args[:2])
+	if err != nil {
+		return nil, err
+	}
+	bot, message := args[1], args[2]
+	if _, ok := inst.bots[bot]; !ok {
+		return nil, errors.New("the instance is assigned no such bot")
+	}
+	if !v1alpha1.ValidMessageID(message) {
+		return nil, errors.New("the message's identifier is not of MSG-1's form")
+	}
+	env := map[string]string{}
+	for _, pair := range args[3:] {
+		name, value, ok := strings.Cut(pair, "=")
+		if !ok {
+			return nil, errors.New("a variable is NAME=VALUE")
+		}
+		env[name] = value
+	}
+	if err := agent.CheckEnvironment(env); err != nil {
+		return nil, err
+	}
+	if inst.environments[bot] == nil {
+		inst.environments[bot] = map[string]map[string]string{}
+	}
+	inst.environments[bot][message] = env
+	return done{}, nil
 }

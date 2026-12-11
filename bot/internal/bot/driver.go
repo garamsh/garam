@@ -30,7 +30,8 @@ const (
 	ReasonHarnessMismatch = "harnessMismatch"
 	// ReasonAdapterUnavailable: the adapter is not reached, or refuses.
 	ReasonAdapterUnavailable = "adapterUnavailable"
-	// ReasonSourceUnavailable: the message source fails, or asks to be polled later.
+	// ReasonSourceUnavailable: the message source fails, asks to be polled later, or does not answer
+	// a message's environment.
 	ReasonSourceUnavailable = "messageSourceUnavailable"
 )
 
@@ -50,6 +51,9 @@ type DriverConfig struct {
 	Messages MessageSource
 	// Tasks is told of each message handled. Nil, no one is.
 	Tasks TaskReporter
+	// Environments answers the variables each message's task is given (interface 9's ENV-3). Nil, a
+	// task is given none.
+	Environments EnvironmentSource
 	// Records keeps the outcome and result of each message a daemon holds a record of. Nil, none is
 	// kept.
 	Records *MessageRecords
@@ -64,6 +68,22 @@ type DriverConfig struct {
 	Sleep     func(ctx context.Context, d time.Duration) error
 	Logger    *slog.Logger
 }
+
+// EnvironmentSource answers the variables the task of the message whose identifier is message is
+// given (interface 9's ENV-3). What it answers is held only until the task is given, and its error
+// names no value.
+type EnvironmentSource interface {
+	Environment(ctx context.Context, message string) (map[string]string, error)
+}
+
+// environmentUnavailable is a give that could not read its message's environment, so gave nothing.
+type environmentUnavailable struct{ err error }
+
+func (e *environmentUnavailable) Error() string {
+	return "read the message's environment: " + e.err.Error()
+}
+
+func (e *environmentUnavailable) Unwrap() error { return e.err }
 
 // Driver is interface 2's caller for the Bot (ADR 0043 decision 7): it checks the adapter's harness,
 // opens the session bot, gives a task per message, one at a time, and long-polls the events to each
@@ -81,6 +101,7 @@ type Driver struct {
 	next    uint64
 	current *Message
 	given   bool
+	release string
 	ended   map[string]agent.Outcome
 	said    map[string][]string
 	refused int
@@ -227,6 +248,7 @@ func (d *Driver) serve(ctx context.Context, progressed func()) error {
 		d.setReason(ReasonAdapterUnavailable)
 		return fmt.Errorf("the adapter of release %q takes no user's login, added in 0.4.0", info.SpecRelease)
 	}
+	d.release = info.SpecRelease
 	space, ready := d.cfg.Place.Session()
 	if !ready {
 		d.setReason(ReasonWaitingForWorkspace)
@@ -239,7 +261,8 @@ func (d *Driver) serve(ctx context.Context, progressed func()) error {
 	d.setReason("")
 	for {
 		if err := d.step(ctx, progressed); err != nil {
-			if ctx.Err() == nil {
+			var unavailable *environmentUnavailable
+			if ctx.Err() == nil && !errors.As(err, &unavailable) {
 				d.setReason(ReasonAdapterUnavailable)
 			}
 			return err
@@ -390,8 +413,26 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 // earlier process, is given again idempotently, and runs nothing a second time (TASK-1). A task the
 // adapter refuses as invalid, or as conflicting with another of its identifier, maxAttempts times
 // rejects the message.
+//
+// A message of interface 12's identifier is given the environment the source answers for it each time
+// its task is given, held in memory only until then (interface 9's ENV-3). While the source does not
+// answer, the task is not given. An adapter before 0.8.0 refuses the member (WIRE-1), so a message
+// whose environment is not empty is rejected there rather than run without it.
 func (d *Driver) give(ctx context.Context) error {
-	body, err := json.Marshal(agent.TaskRequest{ID: d.current.ID, Input: d.current.Input})
+	task := agent.TaskRequest{ID: d.current.ID, Input: d.current.Input}
+	if d.cfg.Environments != nil && ValidTaskID(d.current.ID) {
+		env, err := d.cfg.Environments.Environment(ctx, d.current.ID)
+		if err != nil {
+			d.setReason(ReasonSourceUnavailable)
+			return &environmentUnavailable{err: err}
+		}
+		if len(env) > 0 && !releaseAtLeast(d.release, 0, 8) {
+			d.cfg.Logger.Warn("the adapter takes no task environment, added in 0.8.0; message rejected", "task", d.current.ID)
+			return d.finish(ctx, OutcomeRejected)
+		}
+		task.Environment = env
+	}
+	body, err := json.Marshal(task)
 	if err != nil {
 		return err
 	}

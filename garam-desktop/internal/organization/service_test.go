@@ -1,0 +1,275 @@
+package organization_test
+
+import (
+	"context"
+	"database/sql"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/organization"
+	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/store"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+var joinedAt = time.Date(2026, time.December, 11, 10, 0, 0, 0, time.UTC)
+
+// account is the account on garam.sh: signed in where it lists orgs.
+type account struct {
+	orgs []organization.Organization
+	err  error
+}
+
+func (a *account) SignedIn(context.Context) bool { return a.orgs != nil }
+
+func (a *account) Organizations(context.Context) ([]organization.Organization, error) {
+	return a.orgs, a.err
+}
+
+var (
+	acme   = organization.Organization{ID: "acme", Name: "Acme"}
+	globex = organization.Organization{ID: "globex", Name: "Globex"}
+)
+
+type hub struct {
+	db      *sql.DB
+	account *account
+	organization.Service
+}
+
+// newHub is the service over a fresh hub.db holding the owner and the
+// bots named, each with its role.
+func newHub(t *testing.T, bots ...participant.Participant) *hub {
+	t.Helper()
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	people := participantsqlite.New(db)
+	require.NoError(t, people.Add(t.Context(),
+		participant.Participant{ID: participant.OwnerID, Kind: participant.KindPerson, Name: "Ada"}))
+	for _, b := range bots {
+		b.Kind = participant.KindBot
+		require.NoError(t, people.Add(t.Context(), b))
+	}
+	h := &hub{db: db, account: &account{orgs: []organization.Organization{globex, acme}}}
+	h.Service = organization.NewService(organizationsqlite.New(db), people, h.account,
+		func() time.Time { return joinedAt })
+	return h
+}
+
+var (
+	mira = participant.Participant{ID: "mira", Name: "Mira", Role: "researcher"}
+	noa  = participant.Participant{ID: "noa", Name: "Noa", Role: participant.DefaultRole}
+	ori  = participant.Participant{ID: "ori", Name: "Ori", Role: "writer"}
+)
+
+func TestOverview_BeforeJoiningIsThisPCOnly(t *testing.T) {
+	h := newHub(t)
+	o, err := h.Overview(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, organization.Overview{
+		Current: "", Joined: []organization.Joined{},
+		Joinable: []organization.Organization{acme, globex}, SignedIn: true,
+	}, o)
+}
+
+func TestOverview_SignedOutListsNothingToJoin(t *testing.T) {
+	h := newHub(t)
+	h.account.orgs = nil
+	o, err := h.Overview(t.Context())
+	require.NoError(t, err)
+	assert.False(t, o.SignedIn)
+	assert.Empty(t, o.Joinable)
+	assert.NotNil(t, o.Joinable)
+}
+
+func TestJoin_MakesTheOrganizationCurrentWithTheAssistantRepresenting(t *testing.T) {
+	h := newHub(t, mira, noa, ori)
+	j, err := h.Join(t.Context(), "acme")
+	require.NoError(t, err)
+	assert.Equal(t, organization.Joined{
+		ID: "acme", Name: "Acme", JoinedAt: joinedAt, Representative: "noa", Published: []string{},
+	}, j)
+
+	o, err := h.Overview(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "acme", o.Current)
+	assert.Equal(t, []organization.Joined{j}, o.Joined)
+	assert.Equal(t, []organization.Organization{globex}, o.Joinable)
+}
+
+func TestJoin_TheDefaultRepresentativeIsTheFirstBotWithoutAnAssistant(t *testing.T) {
+	h := newHub(t, ori, mira)
+	j, err := h.Join(t.Context(), "acme")
+	require.NoError(t, err)
+	assert.Equal(t, "mira", j.Representative)
+	assert.False(t, j.Chosen)
+}
+
+func TestJoin_APCWithNoBotHasNoRepresentativeUntilOneIsMade(t *testing.T) {
+	h := newHub(t)
+	j, err := h.Join(t.Context(), "acme")
+	require.NoError(t, err)
+	assert.Empty(t, j.Representative)
+
+	require.NoError(t, participantsqlite.New(h.db).Add(t.Context(),
+		participant.Participant{ID: "noa", Kind: participant.KindBot, Name: "Noa", Role: participant.DefaultRole}))
+	o, err := h.Overview(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "noa", o.Joined[0].Representative)
+}
+
+func TestJoin_RefusesSignedOutAndOrganizationsTheAccountIsNotIn(t *testing.T) {
+	h := newHub(t, noa)
+	_, err := h.Join(t.Context(), "initech")
+	assert.ErrorIs(t, err, organization.ErrNotMember)
+
+	h.account.orgs = nil
+	_, err = h.Join(t.Context(), "acme")
+	assert.ErrorIs(t, err, organization.ErrSignedOut)
+	assert.Equal(t, errorx.KindFailedPrecondition, errorx.KindOf(err))
+
+	o, err := h.Overview(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, o.Joined)
+}
+
+func TestJoin_AgainKeepsTheSettingsAndTakesTheNewName(t *testing.T) {
+	h := newHub(t, mira, noa)
+	_, err := h.Join(t.Context(), "acme")
+	require.NoError(t, err)
+	_, err = h.SetRepresentative(t.Context(), "acme", "mira")
+	require.NoError(t, err)
+	require.NoError(t, h.Choose(t.Context(), ""))
+
+	h.account.orgs = []organization.Organization{{ID: "acme", Name: "Acme Corp"}}
+	j, err := h.Join(t.Context(), "acme")
+	require.NoError(t, err)
+	assert.Equal(t, "Acme Corp", j.Name)
+	assert.Equal(t, "mira", j.Representative)
+	assert.True(t, j.Chosen)
+	o, err := h.Overview(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "acme", o.Current)
+	assert.Len(t, o.Joined, 1)
+}
+
+func TestChoose_SwitchesBetweenThisPCAndJoinedOrganizations(t *testing.T) {
+	h := newHub(t, noa)
+	_, err := h.Join(t.Context(), "acme")
+	require.NoError(t, err)
+	_, err = h.Join(t.Context(), "globex")
+	require.NoError(t, err)
+
+	current := func() string {
+		o, err := h.Overview(t.Context())
+		require.NoError(t, err)
+		return o.Current
+	}
+	assert.Equal(t, "globex", current())
+	require.NoError(t, h.Choose(t.Context(), "acme"))
+	assert.Equal(t, "acme", current())
+	require.NoError(t, h.Choose(t.Context(), ""))
+	assert.Equal(t, "", current())
+
+	assert.ErrorIs(t, h.Choose(t.Context(), "initech"), organization.ErrUnknown)
+	assert.Equal(t, "", current())
+}
+
+func TestSetRepresentative_IsChosenAndReturnsToTheDefault(t *testing.T) {
+	h := newHub(t, mira, noa)
+	_, err := h.Join(t.Context(), "acme")
+	require.NoError(t, err)
+
+	j, err := h.SetRepresentative(t.Context(), "acme", "mira")
+	require.NoError(t, err)
+	assert.Equal(t, "mira", j.Representative)
+	assert.True(t, j.Chosen)
+
+	j, err = h.SetRepresentative(t.Context(), "acme", "")
+	require.NoError(t, err)
+	assert.Equal(t, "noa", j.Representative)
+	assert.False(t, j.Chosen)
+
+	_, err = h.SetRepresentative(t.Context(), "acme", participant.OwnerID)
+	assert.ErrorIs(t, err, organization.ErrBot)
+	_, err = h.SetRepresentative(t.Context(), "globex", "mira")
+	assert.ErrorIs(t, err, organization.ErrUnknown)
+}
+
+func TestSetPublished_KeepsThisPCsBotsSortedOnceAndNeverTheRepresentative(t *testing.T) {
+	h := newHub(t, mira, noa, ori)
+	_, err := h.Join(t.Context(), "acme")
+	require.NoError(t, err)
+
+	j, err := h.SetPublished(t.Context(), "acme", []string{"ori", "noa", "mira", "ori"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"mira", "ori"}, j.Published)
+
+	j, err = h.SetRepresentative(t.Context(), "acme", "ori")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"mira", "noa"}, j.Published)
+
+	_, err = h.SetPublished(t.Context(), "acme", []string{"mira", participant.OwnerID})
+	assert.ErrorIs(t, err, organization.ErrBot)
+	_, err = h.SetPublished(t.Context(), "globex", []string{"mira"})
+	assert.ErrorIs(t, err, organization.ErrUnknown)
+
+	j, err = h.SetPublished(t.Context(), "acme", nil)
+	require.NoError(t, err)
+	assert.Equal(t, []string{}, j.Published)
+}
+
+func TestLeave_ForgetsTheOrganizationAndKeepsThePCsBots(t *testing.T) {
+	h := newHub(t, mira, noa)
+	_, err := h.Join(t.Context(), "acme")
+	require.NoError(t, err)
+	_, err = h.SetPublished(t.Context(), "acme", []string{"mira"})
+	require.NoError(t, err)
+
+	require.NoError(t, h.Leave(t.Context(), "acme"))
+	o, err := h.Overview(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "", o.Current)
+	assert.Empty(t, o.Joined)
+	assert.Equal(t, []organization.Organization{acme, globex}, o.Joinable)
+
+	bots, err := participantsqlite.New(h.db).List(t.Context())
+	require.NoError(t, err)
+	assert.Len(t, bots, 3)
+	var published int
+	require.NoError(t, h.db.QueryRowContext(t.Context(), "SELECT count(*) FROM organization_bots").Scan(&published))
+	assert.Zero(t, published)
+
+	assert.ErrorIs(t, h.Leave(t.Context(), "acme"), organization.ErrUnknown)
+}
+
+func TestLeave_AnotherOrganizationKeepsTheCurrentOne(t *testing.T) {
+	h := newHub(t, noa)
+	_, err := h.Join(t.Context(), "acme")
+	require.NoError(t, err)
+	_, err = h.Join(t.Context(), "globex")
+	require.NoError(t, err)
+
+	require.NoError(t, h.Leave(t.Context(), "acme"))
+	o, err := h.Overview(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "globex", o.Current)
+	require.Len(t, o.Joined, 1)
+	assert.Equal(t, "globex", o.Joined[0].ID)
+}
+
+func TestOverview_FailsWithAnAccountThatFailsToList(t *testing.T) {
+	h := newHub(t)
+	h.account.err = errorx.New(errorx.KindUnavailable, "garam.sh did not answer")
+	_, err := h.Overview(t.Context())
+	assert.Equal(t, errorx.KindUnavailable, errorx.KindOf(err))
+	_, err = h.Join(t.Context(), "acme")
+	assert.Equal(t, errorx.KindUnavailable, errorx.KindOf(err))
+}

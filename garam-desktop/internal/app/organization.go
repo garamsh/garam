@@ -1,0 +1,84 @@
+package app
+
+import (
+	"context"
+
+	"github.com/garamsh/garam/garam-desktop/internal/account"
+	"github.com/garamsh/garam/garam-desktop/internal/organization"
+)
+
+// OrganizationService is the organizations this PC joined, the one the
+// app works in now, and what each sees of this PC (ADR-0225).
+type OrganizationService struct {
+	organizations organization.Service
+}
+
+// NewOrganizationService returns the service over organizations.
+func NewOrganizationService(organizations organization.Service) *OrganizationService {
+	return &OrganizationService{organizations: organizations}
+}
+
+// Overview answers the current organization, empty for this PC only,
+// the joined ones and, while an account is signed in, those it could
+// join.
+func (s *OrganizationService) Overview(ctx context.Context) (organization.Overview, error) {
+	return s.organizations.Overview(ctx)
+}
+
+// Join joins one of the signed-in account's organizations and makes it
+// current.
+func (s *OrganizationService) Join(ctx context.Context, id string) (organization.Joined, error) {
+	return s.organizations.Join(ctx, id)
+}
+
+// Choose makes a joined organization current, or this PC only for an
+// empty id.
+func (s *OrganizationService) Choose(ctx context.Context, id string) error {
+	return s.organizations.Choose(ctx, id)
+}
+
+// SetRepresentative makes bot the one this PC is to the organization,
+// whose inbox takes its mail. An empty bot returns to the default.
+func (s *OrganizationService) SetRepresentative(ctx context.Context, id, bot string) (organization.Joined, error) {
+	return s.organizations.SetRepresentative(ctx, id, bot)
+}
+
+// SetPublished shows the organization bots beside the representative.
+func (s *OrganizationService) SetPublished(ctx context.Context, id string, bots []string) (organization.Joined, error) {
+	return s.organizations.SetPublished(ctx, id, bots)
+}
+
+// Leave forgets the organization on this PC. Its bots and documents
+// stay.
+func (s *OrganizationService) Leave(ctx context.Context, id string) error {
+	return s.organizations.Leave(ctx, id)
+}
+
+// AccountOrganizations is the signed-in account's organizations as
+// joining reads them. A nil client is an account never signed in.
+type AccountOrganizations struct {
+	Client *account.Client
+}
+
+var _ organization.Account = AccountOrganizations{}
+
+// SignedIn implements organization.Account.
+func (a AccountOrganizations) SignedIn(ctx context.Context) bool {
+	return a.Client != nil && a.Client.SignedIn(ctx)
+}
+
+// Organizations implements organization.Account.
+func (a AccountOrganizations) Organizations(ctx context.Context) ([]organization.Organization, error) {
+	if a.Client == nil {
+		return nil, organization.ErrSignedOut
+	}
+	orgs, err := a.Client.Orgs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	all := make([]organization.Organization, 0, len(orgs))
+	for _, o := range orgs {
+		all = append(all, organization.Organization{ID: o.ID, Name: o.Name})
+	}
+	return all, nil
+}

@@ -18,6 +18,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/organization"
+	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	participantdaemon "github.com/garamsh/garam/garam-desktop/internal/participant/daemon"
 	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
@@ -38,6 +40,8 @@ type Hub struct {
 	Documents    document.Service
 	Products     product.Service
 	Connectors   connectors.Service
+	// Organizations are the organizations this PC joined (ADR-0225).
+	Organizations organization.Service
 	// Tools serves the bots' calls of the hub's tools over the daemon
 	// while it runs.
 	Tools *bottooldaemon.Server
@@ -52,6 +56,9 @@ type HubParts struct {
 	// Now tells the time, and Sleep paces the tools' server.
 	Now   func() time.Time
 	Sleep place.Sleep
+	// Account is the account signed in on garam.sh, which joining an
+	// organization reads. Nil is an account never signed in.
+	Account organization.Account
 }
 
 // NewHub wires the hub over db, whose migrations are applied, and keeps
@@ -68,14 +75,19 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	products := product.NewService(productsqlite.New(db), participants, Waker{Messages: messages}, parts.Now)
 	connected := connectors.NewService(connectorsqlite.New(db), parts.Keyring, permissions, messages,
 		connectormcp.New(), oauth.New(), connectors.GitHub)
+	account := parts.Account
+	if account == nil {
+		account = AccountOrganizations{}
+	}
 	return Hub{
-		Participants: participants,
-		Permissions:  permissions,
-		Messages:     messages,
-		Automations:  automation.NewService(automationsqlite.New(db), participants, messages, parts.Now),
-		Documents:    documents,
-		Products:     products,
-		Connectors:   connected,
+		Organizations: organization.NewService(organizationsqlite.New(db), participants, account, parts.Now),
+		Participants:  participants,
+		Permissions:   permissions,
+		Messages:      messages,
+		Automations:   automation.NewService(automationsqlite.New(db), participants, messages, parts.Now),
+		Documents:     documents,
+		Products:      products,
+		Connectors:    connected,
 		Tools: bottooldaemon.New(bottool.NewService(messages, participants, documents, products, connected),
 			participants, parts.Daemon, parts.Sleep),
 	}, nil

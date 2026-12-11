@@ -138,7 +138,7 @@ func TestDaemon_OpensADeclaredBotsSessionInItsWorkspace(t *testing.T) {
 	runner, err := daemon.NewHostRunner(svc, daemon.HostRunnerOptions{
 		Executable: os.Args[0], Dir: filepath.Join(dir, "host"), InboxDir: filepath.Join(dir, "inbox"),
 		Output: &output, Logger: logger,
-		Workspaces: &daemon.WorkspaceProvider{Name: "container", Provider: stub, Images: map[string]string{"claude-code": fixtureImage}},
+		Workspaces: []daemon.WorkspaceProvider{{Name: "container", Provider: stub, Images: map[string]string{"claude-code": fixtureImage}}},
 	})
 	require.NoError(t, err)
 	ctx, cancel := context.WithCancel(context.Background())

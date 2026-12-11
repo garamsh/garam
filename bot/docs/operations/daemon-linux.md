@@ -9,10 +9,12 @@ The packages are built from a checkout of this repository and installed on a mac
 | Path | What it is |
 |---|---|
 | `/usr/bin/garam-bot` | The binary |
+| `/usr/lib/garam-bot/claude-adapter` | The `claude-code` adapter each host sandbox workspace starts |
 | `/usr/lib/garam-bot/daemon-start` | The unit's start script, which gives the daemon its socket group and the uids of the group's members |
 | `/usr/lib/systemd/system/garam-bot-daemon.service` | The system unit, `garam-bot-daemon.service` |
 | `/etc/garam-bot/daemon.env` | The daemon's flags |
-| `/etc/garam-bot/declarations/workspaceclass-standard.yaml` | The WorkspaceClass `standard`, provider `container` |
+| `/etc/garam-bot/declarations/workspaceclass-standard.yaml` | The WorkspaceClass `standard`, provider `host-sandbox`, the class the app's forms give a Bot |
+| `/etc/garam-bot/declarations/workspaceclass-container.yaml` | The WorkspaceClass `container`, provider `container` |
 | `/etc/garam-bot/bindings/` | The daemon's bindings directory, empty |
 | `/etc/garam-bot/admit.d/` | Who is admitted: one file per uid |
 | `/usr/lib/sysusers.d/garam-bot.conf` | The account and groups `systemd-sysusers` makes |
@@ -36,9 +38,50 @@ sudo pacman -U ./dist/packages/*.pkg.tar.zst # Arch
 
 The packages are for the building machine's architecture. Installing neither enables nor starts the service.
 
-## Give the daemon workspaces
+## The host sandbox
 
-The daemon runs the images of the engine it reaches, so build them on that machine, from a clean checkout:
+Every Bot's workspace runs on this computer in a sandbox by default ([garam ADR-0220](../../../docs/architecture/adr/0220-a-bots-work-runs-on-the-host-in-an-os-sandbox-by-default-and-a-container-or-a-microvm-is-a-choice.md)): bubblewrap and Landlock, as the `garam-bot` account. The Bot writes only in its own folder under `/var/lib/garam-bot-daemon/host-sandbox`, sees the system's folders (`/usr`, `/etc`, `/opt`) read-only and nothing else of the host, no home folder among them, and reaches the network only through the daemon's proxy, which lets out what its rules allow. What it does not stop is in [security.md](../architecture/security.md).
+
+It needs three things of the computer, and needs no flag:
+
+1. **bubblewrap**, which the package recommends: `sudo apt-get install bubblewrap`, `sudo dnf install bubblewrap` or `sudo pacman -S bubblewrap`.
+2. **Unprivileged user namespaces for bubblewrap.** Ubuntu 23.10 and later refuse them to a program AppArmor does not allow. Check, as the daemon's account:
+
+   ```sh
+   sysctl kernel.apparmor_restrict_unprivileged_userns   # 1 on such an Ubuntu
+   sudo -u garam-bot bwrap --unshare-all --die-with-parent --ro-bind / / true && echo works
+   ```
+
+   Where the second line fails with `setting up uid map: Permission denied`, give bubblewrap a profile that allows them, and check again:
+
+   ```sh
+   sudo tee /etc/apparmor.d/bwrap <<'PROFILE'
+   abi <abi/4.0>,
+   include <tunables/global>
+   profile bwrap /usr/bin/bwrap flags=(unconfined) {
+     userns,
+     include if exists <local/bwrap>
+   }
+   PROFILE
+   sudo apparmor_parser -r /etc/apparmor.d/bwrap
+   ```
+
+   The profile lets every account's bubblewrap make user namespaces, which is what bubblewrap is for; the package does not install it for you.
+3. **Claude Code where the sandbox sees it.** The adapter runs the `claude` command it finds on `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`, so install Claude Code system-wide, for example with Node.js and `sudo npm install -g @anthropic-ai/claude-code`, which puts it under `/usr/local`. One installed in a home folder is hidden from the sandbox. To use one installed elsewhere, outside `/home`, name its folder with `--sandbox-read-only=PATH` in `DAEMON_EXTRA_FLAGS`, and link it into `/usr/local/bin`.
+
+Where one of these is missing, the daemon starts all the same, logs `the host sandbox is not linked` with the reason, and reports the provider `host-sandbox` not ready with it; a Bot of the class `standard` then waits with no workspace.
+
+The daemon logs at its start whether it is on. `--no-host-sandbox` turns it off.
+
+**Developer mode.** `--sandbox-developer-mode` runs the host sandbox's workspaces with no sandbox: every file and network address the `garam-bot` account reaches is open to each Bot's harness, which runs with its permission prompts off. It is off unless the flag is given, no declaration can turn it on, and the daemon logs a warning at every start while it is on. It is for developing garam itself, not for getting a Bot's work done.
+
+**Upgrading from a release that ran `standard` in a container.** The package's `standard` class now names the host sandbox, where the old class file was not changed by hand; one changed by hand is kept, and the new one is written beside it as the package manager does for a changed configuration file. A Bot of the class gets a new, empty workspace at its next task, and where the container flags are still given the daemon deletes its container and the container's volume, with the Bot's files in it. To keep a Bot in its container, give it the class `container` before the upgrade, and keep the container flags below.
+
+**The Claude login** is still signed in through a container, as below, until the daemon runs the sign-in on the host. The token that sign-in writes belongs to the image's uid `65532`, which the sandbox's `garam-bot` account cannot read, so a host sandbox Bot has no login yet.
+
+## Give the daemon containers
+
+A Bot whose class is `container` runs in a container instead. The daemon runs the images of the engine it reaches, so build them on that machine, from a clean checkout:
 
 ```sh
 make local-images
@@ -46,11 +89,11 @@ make local-images
 
 It ends by printing a `DAEMON_WORKSPACE_FLAGS=` line. Put that line in `/etc/garam-bot/daemon.env` in place of the commented one. The line names both images by digest, as interface 3 requires, which an image that was never pushed has only on Docker's containerd image store (`docker info` lists `io.containerd.snapshotter.v1`); on another store `make local-images` fails and says so.
 
-Without that line the daemon starts, and a Bot it runs has no workspace.
+Without that line the daemon starts, and a Bot whose class is `container` has no workspace.
 
 A workspace has no network. To give it the public internet, uncomment `DAEMON_EXTRA_FLAGS=--workspace-network` in the same file; what that reaches and what it needs of the host kernel is [runtime.md](../architecture/runtime.md) §A host of several Bots.
 
-The internet reaches only a Bot that declares `permissions.egress`: the daemon runs a second container provider with no network, and a Bot that declares none has its workspace there, even with the flag on. A Bot that declares egress has its workspace narrowed to the hosts it names: the daemon resolves them and writes the addresses the place's rule allows into the workspace's spec, and its `EgressNarrowed` condition is `True` with the reason `HostsEnforced`, naming any host the rule drops. Where every declared host is outside the rule the daemon acquires no workspace, and the condition is `False` with the reason `NoAllowedHosts`. Changing whether a Bot declares egress, or which hosts it declares, makes its workspace again, and its data in the old one is lost until interface 3 has an operation that keeps it (garam-bot#1473); so does the first start after an upgrade of a Bot that declares none, where the flag is on.
+The internet reaches only a Bot that declares `permissions.egress`: the daemon runs a second provider beside each, the host sandbox and the container, with no network, and a Bot that declares none has its workspace there, even with the flag on. A Bot that declares egress has its workspace narrowed to the hosts it names: the daemon resolves them and writes the addresses the place's rule allows into the workspace's spec, and its `EgressNarrowed` condition is `True` with the reason `HostsEnforced`, naming any host the rule drops. Where every declared host is outside the rule the daemon acquires no workspace, and the condition is `False` with the reason `NoAllowedHosts`. Changing whether a Bot declares egress, or which hosts it declares, makes its workspace again, and its data in the old one is lost until interface 3 has an operation that keeps it (garam-bot#1473); so does the first start after an upgrade of a Bot that declares none, where the flag is on.
 
 ## Log in once
 

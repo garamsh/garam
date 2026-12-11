@@ -3,7 +3,9 @@ package daemon
 import (
 	"context"
 	"errors"
+	"maps"
 	"net"
+	"slices"
 	"strings"
 	"time"
 
@@ -106,9 +108,9 @@ func otherRoute(name workspace.Name) workspace.Name {
 // dropOtherRoute deletes the workspace a Bot had at the other provider before its egress declaration
 // changed, so that none is left holding the network the Bot no longer declares, or the data of one
 // it no longer reaches. Its data does not follow the Bot.
-func (s *accessServer) dropOtherRoute(ctx context.Context, c caller, name workspace.Name) error {
-	other := otherRoute(name)
-	err := s.workspace.Provider.Delete(ctx, other)
+func (s *accessServer) dropOtherRoute(ctx context.Context, c caller, t target) error {
+	other := otherRoute(t.name)
+	err := t.provider.Provider.Delete(ctx, other)
 	if err != nil && !errors.Is(err, workspace.ErrNotFound) {
 		return providerError(err)
 	}
@@ -116,4 +118,28 @@ func (s *accessServer) dropOtherRoute(ctx context.Context, c caller, name worksp
 		c.place.RemoveWorkspace(string(other))
 	}
 	return nil
+}
+
+// dropAtOtherProviders deletes the workspace a Bot had at another provider before its class named
+// t's, so that none is left running, or holding the data of a Bot that no longer reaches it. Its data
+// does not follow the Bot. A provider that does not answer is logged and left: it holds back no Bot
+// whose class names another provider, and the next acquire asks it again.
+func (s *accessServer) dropAtOtherProviders(ctx context.Context, c caller, t target) {
+	for _, name := range slices.Sorted(maps.Keys(s.providers)) {
+		p := s.providers[name]
+		if p == t.provider {
+			continue
+		}
+		for _, held := range []workspace.Name{t.name, otherRoute(t.name)} {
+			call, cancel := context.WithTimeout(ctx, s.providerTimeout)
+			err := p.Provider.Delete(call, held)
+			cancel()
+			switch {
+			case err == nil:
+				c.place.RemoveWorkspace(string(held))
+			case !errors.Is(err, workspace.ErrNotFound):
+				s.log.Warn("a workspace the bot had at another provider is not deleted", "provider", name, "workspace", held, "error", err)
+			}
+		}
+	}
 }

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"slices"
 	"sync"
 	"syscall"
 	"time"
@@ -27,6 +28,8 @@ type daemonConfig struct {
 	admitUIDs   []int
 	admitDir    string
 	hostDir     string
+	// The host sandbox, linked at a PC by default (ADR 0220).
+	sandbox sandboxConfig
 	// The container provider the daemon links: none where all are unset.
 	containerHost   string
 	helperImage     string
@@ -73,6 +76,11 @@ func newDaemonCommand() *cobra.Command {
 	flags.StringVar(&cfg.helperImage, "workspace-helper-image", "", "the workspace file helper's image, repository@sha256:<digest>")
 	flags.StringToStringVar(&cfg.workspaceImages, "workspace-image", nil, "the image of a harness's workspaces, harness=image, repeated for each; with --container-host and --workspace-helper-image, or none of the three, and then the daemon serves no workspaces")
 
+	flags.BoolVar(&cfg.sandbox.off, "no-host-sandbox", false, "link no host sandbox: at a pc the daemon runs a Bot's workspace on the host in a bubblewrap and Landlock sandbox, provider "+hostProvider+", unless this is given")
+	flags.StringVar(&cfg.sandbox.entrypoint, "sandbox-entrypoint", defaultSandboxEntrypoint, "the claude-code adapter each host sandbox workspace starts, which runs the claude command it finds on the host")
+	flags.StringSliceVar(&cfg.sandbox.readOnly, "sandbox-read-only", nil, "a host path each host sandbox workspace sees read-only at the same path beside the system's, such as the folder claude is installed in, repeated for each")
+	flags.StringVar(&cfg.sandbox.runtimeDir, "sandbox-runtime-dir", defaultSandboxRuntimeDir, "the folder of the host sandbox's sockets, the daemon's account's alone, short enough for a socket's path")
+	flags.BoolVar(&cfg.sandbox.developerMode, "sandbox-developer-mode", false, "developer mode: run the host sandbox's workspaces on the host with no sandbox, every file and address the daemon's account reaches open to them; off by default, and no declaration turns it on")
 	flags.BoolVar(&cfg.workspaceNetwork, "workspace-network", false, "give each workspace made from then on the public IPv4 internet, and no private, link-local or host address; off, a workspace has no network")
 	flags.StringVar(&cfg.userLoginDir, "user-login-dir", "", "the place's login store, a folder of the engine's host the daemon writes the place owner's long-lived Claude token to, mounted read-only into each claude-code workspace made from then on, whose processes can read the token; only at a pc")
 	flags.IntSliceVar(&cfg.loginUIDs, "login-uid", nil, "a uid the place names as its login's, repeated for each (T-5); a login is served to these uids alone, and the connector's own uid is refused")
@@ -122,50 +130,86 @@ func loginImageOf(cfg daemonConfig, set int) (string, error) {
 	return image, nil
 }
 
-// containerProvider is the name of the one workspace provider the daemon links, as a WorkspaceClass
-// names it.
+// containerProvider is the name of the container provider, as a WorkspaceClass names it.
 const containerProvider = "container"
 
-// workspacesOf links the container provider cfg's flags name for the place, nil where they name none.
-// It cuts off, until closed, what the provider holds of a network or login folder the place has
-// turned off.
-func workspacesOf(ctx context.Context, cfg daemonConfig, place string) (*daemon.WorkspaceProvider, func() error, error) {
+// containerSet counts the container provider's flags given.
+func containerSet(cfg daemonConfig) int {
 	set := 0
 	for _, given := range []bool{cfg.containerHost != "", cfg.helperImage != "", len(cfg.workspaceImages) > 0} {
 		if given {
 			set++
 		}
 	}
+	return set
+}
+
+// workspacesOf links the providers cfg's flags name for the place: the host sandbox at a PC unless
+// it is turned off or cannot run there, and the container provider where its flags are given. It
+// cuts off, until closed, what the container provider holds of a network or login folder the place
+// has turned off. unlinked names the host sandbox's reason where it is on and could not be linked.
+func workspacesOf(ctx context.Context, cfg daemonConfig, place string) (linked []daemon.WorkspaceProvider, closeAll func() error, unlinked string, err error) {
+	set := containerSet(cfg)
 	loginImage, err := loginImageOf(cfg, set)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, "", err
 	}
-	switch set {
-	case 0:
-		if cfg.workspaceNetwork {
-			return nil, nil, errors.New("--workspace-network needs --container-host, --workspace-helper-image and --workspace-image")
+	if set != 0 && set != 3 {
+		return nil, nil, "", errors.New("--container-host, --workspace-helper-image and --workspace-image are set together")
+	}
+	sandbox, why, err := hostSandboxOf(cfg)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	if set == 0 && !sandbox && cfg.workspaceNetwork {
+		return nil, nil, "", errors.New("--workspace-network needs a workspace provider: the host sandbox, or --container-host, --workspace-helper-image and --workspace-image")
+	}
+	var closers []func() error
+	closeAll = func() error {
+		var errs []error
+		for _, c := range slices.Backward(closers) {
+			errs = append(errs, c())
 		}
-		return nil, func() error { return nil }, nil
-	case 3:
-	default:
-		return nil, nil, errors.New("--container-host, --workspace-helper-image and --workspace-image are set together")
+		return errors.Join(errs...)
 	}
+	if sandbox {
+		host, closeHost, err := linkHostSandbox(cfg, place)
+		if err != nil {
+			why = err.Error()
+			cfg.options.Logger.Warn("the host sandbox is not linked; a Bot whose class names it has no workspace", "error", err)
+		} else {
+			linked, closers = append(linked, host), append(closers, closeHost)
+		}
+	}
+	if set == 3 {
+		container, closeContainer, err := linkContainer(ctx, cfg, place, loginImage)
+		if err != nil {
+			return nil, nil, "", errors.Join(err, closeAll())
+		}
+		linked, closers = append(linked, container), append(closers, closeContainer)
+	}
+	return linked, closeAll, why, nil
+}
+
+// linkContainer links the container provider cfg's flags name, and the one with no network beside it
+// where the place's network is on.
+func linkContainer(ctx context.Context, cfg daemonConfig, place, loginImage string) (daemon.WorkspaceProvider, func() error, error) {
 	link := func(place string, network bool) (*containerworkspace.Provider, error) {
 		return containerworkspace.New(containerworkspace.Config{Host: cfg.containerHost, Place: place, HelperImage: cfg.helperImage, PublicNetwork: network, LoginDir: cfg.userLoginDir, LoginImage: loginImage})
 	}
 	provider, err := link(place, cfg.workspaceNetwork)
 	if err != nil {
-		return nil, nil, fmt.Errorf("link the container provider: %w", err)
+		return daemon.WorkspaceProvider{}, nil, fmt.Errorf("link the container provider: %w", err)
 	}
 	linked := []*containerworkspace.Provider{provider}
-	workspaces := &daemon.WorkspaceProvider{Name: containerProvider, Provider: provider, Images: cfg.workspaceImages}
+	workspaces := daemon.WorkspaceProvider{Name: containerProvider, Provider: provider, Images: cfg.workspaceImages}
 	// With the network on, a Bot that declares no permissions.egress has its workspace from a provider
 	// beside the first whose network is off: the engine takes the network off a workspace of the
 	// place alone, and the place's network reaches a Bot only where it declares egress.
 	if cfg.workspaceNetwork {
 		isolated, err := link(place+isolatedPlaceSuffix, false)
 		if err != nil {
-			return nil, nil, errors.Join(fmt.Errorf("link the container provider with no network: %w", err), provider.Close())
+			return daemon.WorkspaceProvider{}, nil, errors.Join(fmt.Errorf("link the container provider with no network: %w", err), provider.Close())
 		}
 		linked = append(linked, isolated)
 		workspaces.Isolated = isolated
@@ -196,9 +240,16 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 	opts := cfg.options
 	opts.Version = version
 	opts.WorkspaceNetwork = cfg.workspaceNetwork
-	opts.WorkspaceImages = cfg.workspaceImages
-	if cfg.containerHost != "" && cfg.helperImage != "" && len(cfg.workspaceImages) > 0 {
-		opts.WorkspaceProviderName = containerProvider
+	opts.WorkspaceProviders = map[string]map[string]string{}
+	if containerSet(cfg) == 3 {
+		opts.WorkspaceProviders[containerProvider] = cfg.workspaceImages
+	}
+	sandbox, _, err := hostSandboxOf(cfg)
+	if err != nil {
+		return daemon.Options{}, err
+	}
+	if sandbox {
+		opts.WorkspaceProviders[hostProvider] = hostImages()
 	}
 	// A login is the place owner's, and the connector that reaches everything else is refused it
 	// (T-5, CLI-11).
@@ -249,11 +300,15 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	if err != nil {
 		return fmt.Errorf("find the host child's executable: %w", err)
 	}
-	workspaces, closeProvider, err := workspacesOf(ctx, cfg, svc.Place().ID)
+	workspaces, closeProvider, unlinked, err := workspacesOf(ctx, cfg, svc.Place().ID)
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
 	defer func() { _ = closeProvider() }()
+	if unlinked != "" {
+		// The place names the host sandbox as its default, so it says why it does not answer.
+		svc.SetProvider(v1alpha1.Provider{Name: hostProvider, Message: unlinked})
+	}
 	host, err := daemon.NewHostRunner(svc, daemon.HostRunnerOptions{
 		Workspaces: workspaces,
 		Executable: executable,

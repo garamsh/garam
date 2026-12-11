@@ -190,8 +190,8 @@ func TestDaemon_GivesABoundBotsPartItsControllersToken(t *testing.T) {
 	hostDir := filepath.Join(dir, "host")
 	runner, err := daemon.NewHostRunner(svc, daemon.HostRunnerOptions{
 		Executable: os.Args[0], Dir: hostDir, InboxDir: filepath.Join(dir, "inbox"), Output: &output, Logger: logger,
-		Workspaces: &daemon.WorkspaceProvider{Name: "container", Provider: workspacefake.New(workspace.Capabilities{}),
-			Images: map[string]string{"claude-code": fixtureImage}},
+		Workspaces: []daemon.WorkspaceProvider{{Name: "container", Provider: workspacefake.New(workspace.Capabilities{}),
+			Images: map[string]string{"claude-code": fixtureImage}}},
 	})
 	require.NoError(t, err)
 	ctx, cancel := context.WithCancel(context.Background())

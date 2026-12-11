@@ -274,13 +274,10 @@ func (s *service) availableLocked(bot *declaration.Bot) metav1.Condition {
 	return condition
 }
 
-// hasWorkspaceLocked reports whether the daemon gives the Bot a workspace: the harness has an image,
-// and the first attachment, the one the driver drives, is a template of the Bot lifetime whose class
-// the linked provider serves. s.mu is held.
+// hasWorkspaceLocked reports whether the daemon gives the Bot a workspace: the first attachment, the
+// one the driver drives, is a template of the Bot lifetime whose class names a linked provider, which
+// has an image for the Bot's harness. s.mu is held.
 func (s *service) hasWorkspaceLocked(bot *declaration.Bot) bool {
-	if _, ok := s.opts.WorkspaceImages[bot.Spec.Agent.Harness]; !ok {
-		return false
-	}
 	if len(bot.Spec.Workspaces) == 0 {
 		return false
 	}
@@ -293,7 +290,11 @@ func (s *service) hasWorkspaceLocked(bot *declaration.Bot) bool {
 		return false
 	}
 	class, ok := o.value.(*declaration.WorkspaceClass)
-	return ok && class.Spec.Provider == s.opts.WorkspaceProviderName
+	if !ok {
+		return false
+	}
+	_, ok = s.opts.WorkspaceProviders[class.Spec.Provider][bot.Spec.Agent.Harness]
+	return ok
 }
 
 // refreshLocked writes a Bot's status where its Available condition is no longer what it holds, so a

@@ -1,16 +1,17 @@
 // Package bottool owns the tools the hub serves a bot: sending chat and
-// mail, reading its inbox, listing whom it can address (ADR-0219
-// decisions 8 to 10), and the tools of each connector the owner gave it
-// (decisions 12 and 16, ADR-0223). It dispatches each call to the
-// domains as the bot that made it, from the task it has in hand, and
-// knows no transport: bottool/daemon carries the calls over interface
-// 12.
+// mail, reading its inbox, listing whom it can address, listing,
+// reading, creating and changing documents (ADR-0219 decisions 8 to 10
+// and 18), and the tools of each connector the owner gave it (decisions
+// 12 and 16, ADR-0223). It dispatches each call to the domains as the
+// bot that made it, from the task it has in hand, and knows no
+// transport: bottool/daemon carries the calls over interface 12.
 package bottool
 
 import (
 	"context"
 	"encoding/json"
 
+	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
@@ -74,14 +75,24 @@ type Participants interface {
 	List(ctx context.Context) ([]participant.Participant, error)
 }
 
+// Documents is what the tools do with documents. document.Service is
+// it.
+type Documents interface {
+	List(ctx context.Context) ([]document.Summary, error)
+	Get(ctx context.Context, id string) (document.Document, error)
+	Create(ctx context.Context, author string, d document.Draft) (document.Document, error)
+	Change(ctx context.Context, editor, id string, d document.Draft) (document.Document, error)
+}
+
 type service struct {
 	messages     Messages
 	participants Participants
+	documents    Documents
 	connectors   Connectors
 }
 
-// NewService returns the tools over messages, participants and
-// connectors.
-func NewService(messages Messages, participants Participants, connectors Connectors) Service {
-	return &service{messages: messages, participants: participants, connectors: connectors}
+// NewService returns the tools over messages, participants, documents
+// and connectors.
+func NewService(messages Messages, participants Participants, documents Documents, connectors Connectors) Service {
+	return &service{messages: messages, participants: participants, documents: documents, connectors: connectors}
 }

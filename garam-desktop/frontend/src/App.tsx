@@ -4,12 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Person } from "./account";
 import { AccountMenu } from "./AccountMenu";
+import { Automations } from "./Automations";
 import { BotScreen } from "./BotScreen";
 import { Chat } from "./Chat";
 import { ConnectDialog } from "./ConnectDialog";
+import { Connectors } from "./Connectors";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { Dashboard } from "./Dashboard";
 import { HubSettings } from "./HubSettings";
+import { Documents } from "./Documents";
 import { Inbox } from "./Inbox";
 import { message } from "./message";
 import type { Bot, Core, Listing } from "./place";
@@ -38,6 +41,9 @@ const VIEWS = {
   pc: "This PC",
   chat: "Chat",
   inbox: "Inbox",
+  automations: "Automations",
+  documents: "Documents",
+  connectors: "Connectors",
   settings: "Settings",
 } as const;
 
@@ -239,6 +245,12 @@ export function App({ core }: { core: Core }) {
         <Chat core={core} />
       ) : view === "inbox" ? (
         <Inbox core={core} />
+      ) : view === "automations" ? (
+        <Automations core={core} />
+      ) : view === "documents" ? (
+        <Documents core={core} />
+      ) : view === "connectors" ? (
+        <Connectors core={core} />
       ) : view === "settings" ? (
         <HubSettings core={core} />
       ) : (

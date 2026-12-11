@@ -26,4 +26,32 @@ export const stubHub: HubCore = {
     wakes: 32,
   }),
   setSettings: async () => {},
+  automations: async () => [],
+  createAutomation: async () => {
+    throw new Error("no hub");
+  },
+  changeAutomation: async () => {
+    throw new Error("no hub");
+  },
+  removeAutomation: async () => {},
+  documents: async () => [],
+  document: async () => {
+    throw new Error("no hub");
+  },
+  documentHtml: async () => "",
+  createDocument: async () => {
+    throw new Error("no hub");
+  },
+  changeDocument: async () => {
+    throw new Error("no hub");
+  },
+  removeDocument: async () => {},
+  connectors: async () => [],
+  addConnector: async () => {
+    throw new Error("no hub");
+  },
+  connectorTools: async () => ({ state: "done", tools: [], detail: "" }),
+  removeConnector: async () => ({ state: "done", detail: "" }),
+  giveConnector: async () => {},
+  takeBackConnector: async () => {},
 };

@@ -110,15 +110,39 @@ The app around them is [desktop-app.md](./desktop-app.md).
   standing grant and no group, and revokes and changes neither.
 - `internal/automation/` holds the owner's automations, with its SQLite
   code in `sqlite/`, and `internal/app/` binds creating, listing,
-  changing and removing them to the page, which no screen calls yet.
-  While the app runs it looks for due ones every 5 seconds and sends
-  each as the owner's chat to its bot. A schedule is every N minutes or
-  hours, daily at a time, or weekly on chosen days at a time, in the
-  computer's local time. Due times missed while the app was closed fire
-  once for each automation. A due time is recorded as fired before it is
-  sent, so a crash or restart sends none twice, and one whose send fails
-  is not sent again. A schedule newly set or turned on is due only from
-  then.
+  changing and removing them to the page. The page's automations
+  screen lists each one's bot, schedule in words, text, last firing
+  and next firing, which the hub works out as it answers and keeps
+  nowhere; it creates one for a chosen bot, changes it, turns it off
+  and on, and removes it once the owner confirms. A text longer than a
+  message to a bot takes is refused when it is set, since every firing
+  of it would fail. While the app runs it looks for due ones every 5
+  seconds and sends each as the owner's chat to its bot, and the app
+  waits for that loop to stop before it closes the database. A
+  schedule is every N minutes or hours, daily at a time, or weekly on
+  chosen days at a time, in the computer's local time. Due times
+  missed while the app was closed fire once for each automation. A due
+  time is recorded as fired before it is sent, so a crash or restart
+  sends none twice, and one whose send fails is not sent again. A
+  schedule newly set or turned on is due only from then.
+- `internal/document/` holds the documents, with its SQLite code in
+  `sqlite/`: a title, a description, content in `md`, `html` or `txt`,
+  the participant that created it and the one that last changed it,
+  each the caller's identity and never the content's. A title is
+  required and at most 200 characters, a description at most 1000,
+  the content at most 128 KiB of UTF-8 with no control character but a
+  tab or a line break, so a bot reads the largest in one tool answer,
+  and another format is refused.
+  A list carries no content, the document changed last first.
+  `internal/app/` binds listing, reading, creating, changing and
+  removing to the page, as the owner.
+- A document's `md` is rendered and its `md` and `html` kept to an
+  allowlist in the core, and the page's documents screen shows them
+  only in a frame `sandbox=""` under a policy that loads and runs
+  nothing; `txt` it shows as text. The screen lists the documents with
+  their title, description, format and author, opens one, and creates,
+  edits and removes them
+  ([ADR 0221](./adr/0221-a-documents-html-is-kept-to-an-allowlist-in-the-core-and-shown-in-a-frame-sandboxed-of-everything.md)).
 - `internal/connectors/` holds the personal connectors the owner adds
   by hand: an identifier made from the name as a bot's is, a name, a
   server URL and a keyring reference, with its SQLite code in
@@ -136,8 +160,21 @@ The app around them is [desktop-app.md](./desktop-app.md).
   removes the connector, so a removal that stops part way is finished
   by removing again. Adding one closes and takes back the same first,
   so nothing left on its identifier by an earlier connector passes to
-  it. `internal/app/` binds adding, listing, removing, giving and
-  taking back to the page, which has no screen for them yet.
+  it. `internal/app/` binds adding, listing, removing, giving, taking
+  back and listing a connector's tools to the page, and answers a
+  keyring that is missing, locked or refusing, and a server that
+  refuses the token or does not answer, as states the page words for
+  the owner to act on.
+- The page's connectors screen lists each connector with its server
+  URL, whether its server answers, its tools' names and the bots given
+  it, and gives a bot a connector, takes it back and removes one once
+  the owner confirms. It reads the list again 2 seconds after each
+  answer, and a server's tools as the screen opens and on the owner's
+  asking, since each listing is a call to the server. Adding a server
+  by hand sits under an advanced option: a name, a URL and an optional
+  token in a masked field, cleared once the connector is kept and
+  never filled from the core. The inbox names the connector a bot's
+  grant request is for, and granting it gives the bot that connector.
 - The hub lists a connector's tools (name, description and the JSON
   Schema of their arguments) and calls one with arguments, through
   `internal/connectors/mcp/` over MCP's streamable HTTP transport
@@ -148,16 +185,23 @@ The app around them is [desktop-app.md](./desktop-app.md).
   that answers 401 or 403 is said to need signing in again, as is a
   token gone from the keyring; no error the hub answers holds the
   token. A listing or a call ends after a minute and after 8 MiB read.
-  A tool that reports failing is a failed answer, not an error. No
-  screen calls them yet; the bots do, below.
+  A tool that reports failing is a failed answer, not an error. The
+  connectors screen lists them, and the bots call them, below.
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
-  `send_mail`, `list_inbox`, `read_mail` and `list_participants`. The
-  sender is the Bot the call came from and the task the daemon names,
-  never an argument, and each send goes through the same `Send` as the
-  owner's, so a bot reads why one was refused or that it is held for
-  the owner. Its `daemon/` serves them over interface 12 release 0.6.0
-  while the app runs: it puts their list on each bot's `hub` entry,
-  keeps a poll of calls waiting and answers each by its deadline. A
+  `send_mail`, `list_inbox`, `read_mail`, `list_participants`,
+  `list_documents`, `read_document`, `create_document` and
+  `change_document`. The sender is the Bot the call came from and the
+  task the daemon names, never an argument, and each send goes through
+  the same `Send` as the owner's, so a bot reads why one was refused or
+  that it is held for the owner. A document a bot creates or changes
+  names that Bot as its author or editor, never an argument, and goes
+  through the same checks as the owner's, whose reason the bot reads; a
+  change leaves what it does not name as it was, and no bot removes a
+  document. `read_document` carries the content once, in its text, so
+  the largest document fits in one answer. Its `daemon/` serves them
+  over interface 12 release 0.6.0 while the app runs: it puts their
+  list on each bot's `hub` entry, keeps a poll of calls waiting and
+  answers each by its deadline. A
   daemon older than 0.6.0 or unreachable is waited for, and the bots
   chat as before. Every Bot the app writes declares the `hub` entry,
   and the server declares it on a Bot written before, by an update
@@ -235,7 +279,8 @@ and handing an item on wakes the next owner (decisions 14 and 15).
   [bot ADR 0038](../../bot/docs/architecture/adr/0038-garam-brokers-external-apps-through-one-official-app-per-service-scopes-in-garam-iam-and-short-narrowed-tokens.md).
 - Automations are chat from the owner on a schedule (decision 17).
 - Documents are readable and writable by every participant, and their
-  HTML runs no script (decision 18).
+  HTML runs no script (decision 18): it is kept to an allowlist and
+  shown in a sandboxed frame (ADR 0221).
 
 ## Open questions
 
@@ -250,6 +295,8 @@ and handing an item on wakes the next owner (decisions 14 and 15).
   — the hub
 - [ADR 0202](./adr/0202-the-desktop-app-is-a-wails-application-in-garam-desktop-with-a-go-core-and-two-clients-that-never-meet.md)
   — the app, superseded in part by 0219
+- [ADR 0221](./adr/0221-a-documents-html-is-kept-to-an-allowlist-in-the-core-and-shown-in-a-frame-sandboxed-of-everything.md)
+  — a document's HTML, kept and sandboxed
 - [ADR 0223](./adr/0223-a-bot-lists-the-tools-of-each-connector-it-was-given-under-the-connectors-name-and-the-hub-checks-every-call.md)
   — a connector's tools in the lists of the bots given it, and the
   check of each call

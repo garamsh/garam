@@ -62,7 +62,7 @@ export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
   { segment: "", label: "Home", icon: House },
   {
     segment: "projects",
-    label: "Products",
+    label: "Projects",
     icon: FolderGit2,
     reads: ["iam:project.read"],
     items: { fallback: "Project" },

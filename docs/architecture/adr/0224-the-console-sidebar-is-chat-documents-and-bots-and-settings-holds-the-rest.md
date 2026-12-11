@@ -39,17 +39,19 @@ the server renders the width and state a cookie holds.
 **Settings is one list in two groups,** told apart by a mark and a rule
 rather than a title: the visitor's own (Sessions), marked by their
 avatar, then those of the organization on screen, marked by its badge:
-General, Members, Groups and leads, Products, Permissions, Places,
+General, Members, Groups and leads, Projects, Permissions, Places,
 Apps, App access and Audit log. It changes no organization; the
 switcher does, and each page names it at the top right as
 "Organization · <name>". The footer's Settings stays where every
 organization section is denied, and leads to the visitor's own.
 
-**Members, Groups and leads, and Products are the desktop app's names**
-for what the console called People, Teams and Projects, so one thing
-has one name in both. Their routes and the words for one entry (a
-person, a team, a project) are unchanged. Places keeps its name: the
-desktop app has no section for it.
+**Members and Groups and leads are the desktop app's names** for what
+the console called People and Teams, so one thing has one name in both.
+Their routes and the words for one entry (a person, a team) are
+unchanged. Places keeps its name: the desktop app has no section for
+it. Projects keeps its name too: the owner decided on 2026-12-12 that
+products move to a Store menu item (#2460 section 8), which a later
+change makes.
 
 **Home has no menu entry.** The switcher's entry for an organization
 and the breadcrumb lead to it.
@@ -58,7 +60,7 @@ and the breadcrumb lead to it.
 
 ## Consequences
 
-**Members, Groups and leads, and Products are one click further.**
+**Members, Groups and leads, and Projects are one click further.**
 
 **An arrangement or a star does not follow a person to another
 browser.** No API keeps it. A starred bot's name is the one its page
@@ -69,7 +71,7 @@ navigation, and the sidebar does not follow there.
 
 ## Signs the decision was wrong
 
-- **People open Products or Members daily.** They belong in the menu.
+- **People open Projects or Members daily.** They belong in the menu.
 - **People ask for their stars on a second device.** They belong on the
   server.
 

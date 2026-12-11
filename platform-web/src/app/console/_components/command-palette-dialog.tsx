@@ -59,7 +59,7 @@ const OBJECT_KIND: Record<
     list: "teams",
   },
   project: {
-    heading: "Products",
+    heading: "Projects",
     open: (id) => `projects/${id}`,
     list: "projects",
   },

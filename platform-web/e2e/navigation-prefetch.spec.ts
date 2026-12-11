@@ -21,7 +21,7 @@ test.describe("console navigation prefetch", () => {
       exact: true,
     });
     await expect(
-      sections.getByRole("link", { name: "Products", exact: true }),
+      sections.getByRole("link", { name: "Projects", exact: true }),
     ).toBeVisible();
     await page.waitForLoadState("networkidle");
     expect(
@@ -29,7 +29,7 @@ test.describe("console navigation prefetch", () => {
       "no section or crumb is prefetched for being on screen",
     ).toEqual([]);
 
-    await sections.getByRole("link", { name: "Products", exact: true }).hover();
+    await sections.getByRole("link", { name: "Projects", exact: true }).hover();
 
     await expect
       .poll(() => prefetched, { message: "the pointed-at section is" })

@@ -78,7 +78,7 @@ test.describe("signed in", () => {
       page.getByText(signedIn.groupName, { exact: true }),
     ).toBeVisible();
 
-    await settings.getByRole("link", { name: "Products", exact: true }).click();
+    await settings.getByRole("link", { name: "Projects", exact: true }).click();
     await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}/projects`);
     await expect(
       page.getByText(signedIn.projectName, { exact: true }),

@@ -74,7 +74,7 @@ export function ProjectTable({
 }) {
   return (
     <DataTable
-      label="Products"
+      label="Projects"
       columns={columns(org)}
       data={rows}
       getRowId={(row) => row.identifier}

@@ -167,7 +167,7 @@ function NewSecretForm({
           Value
           <Input
             type="password"
-            autoComplete="off"
+            autoComplete="new-password"
             value={value}
             onChange={(event) => setValue(event.target.value)}
             className="font-normal"

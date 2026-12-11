@@ -46,7 +46,7 @@ const fill = async () => {
   fireEvent.click(await screen.findByRole("button", { name: "New secret" }));
   const form = screen.getByRole("form", { name: "New secret" });
   type(form, "Name", "Stripe");
-  type(form, "Value", "sk-live-1234");
+  type(form, "Value", "fake-test-value-not-a-key");
   type(form, "Allowed sites", "api.stripe.com, *.stripe.com\n");
   return form;
 };
@@ -95,11 +95,11 @@ test("adds a secret, and shows its value nowhere after", async () => {
   await screen.findByRole("article", { name: "Stripe" });
   expect(addSecret).toHaveBeenCalledWith({
     name: "Stripe",
-    value: "sk-live-1234",
+    value: "fake-test-value-not-a-key",
     sites: ["api.stripe.com", "*.stripe.com"],
   });
   expect(screen.queryByRole("form", { name: "New secret" })).toBeNull();
-  expect(document.body.innerHTML).not.toContain("sk-live-1234");
+  expect(document.body.innerHTML).not.toContain("fake-test-value-not-a-key");
 
   // A form opened again holds nothing of the last one.
   fireEvent.click(screen.getByRole("button", { name: "New secret" }));
@@ -116,7 +116,7 @@ test("adds no secret without a name, a value and a site", async () => {
   expect(add.disabled).toBe(false);
   for (const [label, filled] of [
     ["Name", "Stripe"],
-    ["Value", "sk-live-1234"],
+    ["Value", "fake-test-value-not-a-key"],
     ["Allowed sites", "api.stripe.com"],
   ]) {
     type(form, label, "");

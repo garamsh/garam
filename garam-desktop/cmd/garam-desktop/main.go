@@ -25,6 +25,7 @@ import (
 	bottooldaemon "github.com/garamsh/garam/garam-desktop/internal/bottool/daemon"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
+	connectormcp "github.com/garamsh/garam/garam-desktop/internal/connectors/mcp"
 	connectorsqlite "github.com/garamsh/garam/garam-desktop/internal/connectors/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
@@ -76,7 +77,8 @@ func main() {
 			application.NewService(app.NewMessageService(messages)),
 			application.NewService(app.NewSettingsService(permissions)),
 			application.NewService(app.NewConnectorService(
-				connectors.NewService(connectorsqlite.New(hub), keyring.Keyring{}, permissions))),
+				connectors.NewService(connectorsqlite.New(hub), keyring.Keyring{}, permissions, messages,
+					connectormcp.New()))),
 			application.NewService(&delivery{messages: messages, tools: bottooldaemon.New(
 				bottool.NewService(messages, participants), participants, local, place.ClockSleep)}),
 			application.NewService(&repair{participants: participants}),

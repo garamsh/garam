@@ -1,7 +1,20 @@
 import { Button } from "@garam/design/ui/button";
 import { Textarea } from "@garam/design/ui/textarea";
-import { ArrowLeftIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@garam/design/ui/dropdown-menu";
+import { EllipsisIcon, SettingsIcon } from "lucide-react";
+import {
+  type Dispatch,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import type { HubCore, Participant } from "./hub";
 import { HubAvatar } from "./HubAvatar";
@@ -16,23 +29,43 @@ export function Conversation({
   core,
   other,
   shown,
-  back,
+  working,
+  draft,
+  setDraft,
+  where,
+  engine,
+  settings,
   mail,
   bots,
 }: {
   core: HubCore;
   other: Participant;
   shown?: { message: string };
-  back: () => void;
+  // The other has a task in hand; absent where that is not known.
+  working?: boolean;
+  // What was typed and not sent, kept by the screen between chats.
+  draft: string;
+  setDraft: Dispatch<SetStateAction<string>>;
+  // Where the other runs, once the core says.
+  where?: string;
+  // The engine the other runs on, by name, where the catalog has it.
+  engine?: string;
+  // Opens the other's settings.
+  settings: () => void;
+  // Opens the other's inbox.
   mail: () => void;
   // Opens the other's chats with other bots.
   bots: () => void;
 }) {
   const read = useCallback(() => core.conversation(other.id), [core, other.id]);
   const { data: entries, failure: readFailure, refresh } = usePolled(read);
-  const [draft, setDraft] = useState("");
+  // Whether the draft goes as a mail, which the other reads in its
+  // inbox, and not as a chat message.
+  const [asMail, setAsMail] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendFailure, setSendFailure] = useState<string>();
+  // A mail went, which the chat does not show.
+  const [mailed, setMailed] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const marked = useRef<HTMLLIElement>(null);
   // The shown the view last scrolled to, so later messages scroll to
@@ -57,11 +90,16 @@ export function Conversation({
     if (sending || !draft.trim()) return;
     setSending(true);
     setSendFailure(undefined);
-    core.send(other.id, draft).then(
+    setMailed(false);
+    (asMail
+      ? core.sendMail(other.id, draft, "")
+      : core.send(other.id, draft)
+    ).then(
       () => {
         // What was typed meanwhile stays.
         setDraft((now) => (now === draft ? "" : now));
         setSending(false);
+        setMailed(asMail);
         refresh();
       },
       (error) => {
@@ -73,21 +111,35 @@ export function Conversation({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" aria-label="Back" onClick={back}>
-          <ArrowLeftIcon aria-hidden />
-        </Button>
+      <div className="flex items-center gap-3">
         <HubAvatar id={other.id} size={36} />
-        <h1 className="min-w-0 truncate text-2xl font-bold tracking-tight">
-          {other.name}
-        </h1>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-lg font-bold tracking-tight">
+            {other.name}
+          </h1>
+          <p className="truncate text-xs text-muted-foreground">
+            {[working === undefined ? "" : working ? "Working" : "Idle", where]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
         <StarButton kind="chat" id={other.id} name={other.name} />
-        <Button variant="outline" size="sm" className="ml-auto" onClick={bots}>
-          With bots
+        <Button variant="outline" size="sm" onClick={settings}>
+          <SettingsIcon aria-hidden />
+          Bot settings
         </Button>
-        <Button variant="outline" size="sm" onClick={mail}>
-          Mail
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label="More"
+            className="flex size-8 items-center justify-center rounded-lg hover:bg-muted"
+          >
+            <EllipsisIcon aria-hidden className="size-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={bots}>With bots</DropdownMenuItem>
+            <DropdownMenuItem onSelect={mail}>Inbox</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       {readFailure && (
         <p role="alert" className="text-xs text-danger">
@@ -114,6 +166,11 @@ export function Conversation({
         </p>
       )}
       <div ref={end} />
+      {mailed && (
+        <p role="status" className="text-xs text-muted-foreground">
+          Mail sent
+        </p>
+      )}
       {sendFailure && (
         <p role="alert" className="text-xs text-danger">
           {sendFailure}
@@ -124,11 +181,11 @@ export function Conversation({
           event.preventDefault();
           send();
         }}
-        className="flex items-end gap-2"
+        className="flex flex-col gap-2 rounded-xl border bg-card p-2"
       >
         <Textarea
           autoFocus
-          aria-label={`Message to ${other.name}`}
+          aria-label={`${asMail ? "Mail" : "Message"} to ${other.name}`}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           // Enter sends and Shift+Enter breaks the line. An Enter that
@@ -144,11 +201,44 @@ export function Conversation({
             event.preventDefault();
             send();
           }}
-          className="max-h-40 min-h-10"
+          className="max-h-40 min-h-10 border-0 shadow-none focus-visible:ring-0"
         />
-        <Button type="submit" disabled={sending || !draft.trim()}>
-          Send
-        </Button>
+        <div className="flex items-center gap-2">
+          <div
+            role="group"
+            aria-label="Send as"
+            className="flex rounded-lg bg-muted p-0.5"
+          >
+            {[
+              ["Chat", false],
+              ["Mail", true],
+            ].map(([name, mailing]) => (
+              <Button
+                key={String(name)}
+                type="button"
+                size="xs"
+                variant={asMail === mailing ? "outline" : "ghost"}
+                aria-pressed={asMail === mailing}
+                onClick={() => setAsMail(mailing as boolean)}
+              >
+                {name}
+              </Button>
+            ))}
+          </div>
+          {engine && (
+            <span className="min-w-0 truncate text-xs text-muted-foreground">
+              {engine}
+            </span>
+          )}
+          <Button
+            type="submit"
+            size="sm"
+            className="ml-auto"
+            disabled={sending || !draft.trim()}
+          >
+            Send
+          </Button>
+        </div>
       </form>
     </div>
   );

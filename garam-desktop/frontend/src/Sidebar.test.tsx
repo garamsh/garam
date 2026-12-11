@@ -413,8 +413,8 @@ test("keeps a starred chat in a group that collapses", async () => {
   const hint = "Star a chat, document or bot to keep it here.";
   expect(screen.getByText(hint)).toBeDefined();
 
-  click("Chat");
-  fireEvent.click(await screen.findByRole("button", { name: /Ada/ }));
+  fireEvent.click(within(main()).getByRole("button", { name: "Chat" }));
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
   click("Star");
 
   const starred = () => screen.getByRole("list", { name: "Starred" });

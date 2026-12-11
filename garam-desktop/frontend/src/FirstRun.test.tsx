@@ -97,7 +97,7 @@ test("opens on making a personal assistant where the PC has no bot", async () =>
 test("opens on the chats where a bot exists", async () => {
   render(<App core={stubCore({ participants: async () => [loa, owner] })} />);
 
-  await heading("Chat");
+  await heading("Loa");
 });
 
 test("opens on the chats where the daemon holds a bot the hub does not", async () => {
@@ -131,7 +131,7 @@ test("opens on the chats where the daemon holds a bot the hub does not", async (
     />,
   );
 
-  await heading("Chat");
+  expect(await screen.findByRole("button", { name: "New bot" })).toBeDefined();
 });
 
 test("makes the assistant with its look and opens its chat", async () => {
@@ -318,7 +318,7 @@ test("waits for a Claude sign-in where this PC has none", async () => {
 
 test("makes a later bot with the same card, from Bots", async () => {
   render(<App core={stubCore({ participants: async () => [loa, owner] })} />);
-  await heading("Chat");
+  await heading("Loa");
   fireEvent.click(
     within(screen.getByRole("navigation", { name: "Main" })).getByRole(
       "button",

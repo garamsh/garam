@@ -296,7 +296,8 @@ test("opens the screen of the bot a notification names", async () => {
       },
     },
   );
-  await show(core);
+  render(<App core={core} />);
+  await screen.findByRole("button", { name: "New bot" });
 
   act(() => open("tester"));
 

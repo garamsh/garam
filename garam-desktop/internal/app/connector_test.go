@@ -36,6 +36,15 @@ func (c connectorsFailing) Tools(context.Context, string) ([]connectors.Tool, er
 
 func (c connectorsFailing) Remove(context.Context, string) error { return c.err }
 
+func (c connectorsFailing) StartSignIn(_ context.Context, provider string) (connectors.SignIn, error) {
+	if c.err != nil {
+		return connectors.SignIn{}, c.err
+	}
+	return connectors.SignIn{
+		ID: "s1", Provider: provider, UserCode: "WDJB-MJHT", VerificationURI: "https://github.com/login/device",
+	}, nil
+}
+
 // wrapped is err as the keyring package answers it, with what it was
 // doing in front.
 func wrapped(err error) error { return fmt.Errorf("keep the token of connector/files: %w", err) }
@@ -127,4 +136,22 @@ func TestConnectorRemove_AnswersAMissingKeyringTheOwnerActsOn(t *testing.T) {
 	answer, err = app.NewConnectorService(connectorsFailing{}).Remove(t.Context(), "files")
 	require.NoError(t, err)
 	assert.Equal(t, app.ConnectorDone, answer.State)
+}
+
+func TestConnectorStartSignIn_AnswersTheCodeOrAMissingKeyring(t *testing.T) {
+	answer, err := app.NewConnectorService(connectorsFailing{}).StartSignIn(t.Context(), "github")
+	require.NoError(t, err)
+	assert.Equal(t, app.ConnectorDone, answer.State)
+	require.NotNil(t, answer.SignIn)
+	assert.Equal(t, "WDJB-MJHT", answer.SignIn.UserCode)
+
+	answer, err = app.NewConnectorService(connectorsFailing{err: connectors.ErrNoKeyring}).
+		StartSignIn(t.Context(), "github")
+	require.NoError(t, err)
+	assert.Equal(t, app.ConnectorNoKeyring, answer.State)
+	assert.Nil(t, answer.SignIn)
+
+	_, err = app.NewConnectorService(connectorsFailing{err: connectors.ErrSignInFailed}).
+		StartSignIn(t.Context(), "github")
+	require.ErrorIs(t, err, connectors.ErrSignInFailed)
 }

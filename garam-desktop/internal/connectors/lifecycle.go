@@ -18,12 +18,17 @@ const suffixes = 1000
 const refPrefix = "connector/"
 
 func (s *service) Add(ctx context.Context, c NewConnector) (Connector, error) {
-	name := strings.TrimSpace(c.Name)
+	return s.add(ctx, c.Name, c.ServerURL, "", Tokens{Access: Token(strings.TrimSpace(c.Token))})
+}
+
+// add keeps a connector of provider, empty for one added by hand, under
+// the first identifier made from name that no other holds, with tokens.
+func (s *service) add(ctx context.Context, name, rawURL, provider string, tokens Tokens) (Connector, error) {
+	name = strings.TrimSpace(name)
 	if name == "" {
 		return Connector{}, ErrNoName
 	}
-	token := strings.TrimSpace(c.Token)
-	server, err := serverURL(c.ServerURL, token != "")
+	server, err := serverURL(rawURL, tokens.Access != "")
 	if err != nil {
 		return Connector{}, err
 	}
@@ -32,8 +37,10 @@ func (s *service) Add(ctx context.Context, c NewConnector) (Connector, error) {
 	}
 	base := participant.Slug(name, "connector")
 	for n := 1; n <= suffixes; n++ {
-		k := Connector{ID: participant.Suffixed(base, n), Name: name, ServerURL: server, Bots: []string{}}
-		if token != "" {
+		k := Connector{
+			ID: participant.Suffixed(base, n), Name: name, ServerURL: server, Provider: provider, Bots: []string{},
+		}
+		if tokens.Access != "" {
 			k.KeyringRef = refPrefix + k.ID
 		}
 		err := s.repository.Add(ctx, k)
@@ -43,7 +50,7 @@ func (s *service) Add(ctx context.Context, c NewConnector) (Connector, error) {
 		if err != nil {
 			return Connector{}, err
 		}
-		if err := s.settle(ctx, k, token); err != nil {
+		if err := s.settle(ctx, k, tokens); err != nil {
 			if removeErr := s.repository.Remove(ctx, k.ID); removeErr != nil {
 				return Connector{}, errors.Join(err, removeErr)
 			}
@@ -55,19 +62,38 @@ func (s *service) Add(ctx context.Context, c NewConnector) (Connector, error) {
 }
 
 // settle forgets what an earlier connector of k's identifier left on
-// it, then keeps token, where there is one, in the keyring.
-func (s *service) settle(ctx context.Context, k Connector, token string) error {
+// it, then keeps tokens, where there are any, in the keyring.
+func (s *service) settle(ctx context.Context, k Connector, tokens Tokens) error {
 	if err := s.forget(ctx, k.ID); err != nil {
 		return err
 	}
-	if token == "" {
+	if tokens.Access == "" {
 		return nil
 	}
-	if err := s.keyring.Set(ctx, k.KeyringRef, token); err != nil {
-		return redact(err, token)
+	return s.keep(ctx, k, tokens)
+}
+
+// keep puts tokens in the keyring under k's reference, in place of what
+// it held. A connector of a provider whose tokens now do not expire
+// keeps no refresh token.
+func (s *service) keep(ctx context.Context, k Connector, tokens Tokens) error {
+	if err := s.keyring.Set(ctx, k.KeyringRef, string(tokens.Access)); err != nil {
+		return redact(err, tokens)
+	}
+	if k.Provider == "" {
+		return nil
+	}
+	if tokens.Refresh == "" {
+		return s.keyring.Delete(ctx, refreshRef(k))
+	}
+	if err := s.keyring.Set(ctx, refreshRef(k), string(tokens.Refresh)); err != nil {
+		return redact(err, tokens)
 	}
 	return nil
 }
+
+// refreshRef is the keyring reference of a connector's refresh token.
+func refreshRef(k Connector) string { return k.KeyringRef + "/refresh" }
 
 // forget closes the open grant requests for the connector id, then
 // takes back every grant of it: a request granted before the first
@@ -106,6 +132,11 @@ func (s *service) Remove(ctx context.Context, id string) error {
 			return err
 		}
 	}
+	if c.KeyringRef != "" && c.Provider != "" {
+		if err := s.keyring.Delete(ctx, refreshRef(c)); err != nil {
+			return err
+		}
+	}
 	if err := s.forget(ctx, c.ID); err != nil {
 		return err
 	}
@@ -129,11 +160,17 @@ func serverURL(raw string, token bool) (string, error) {
 	return u.String(), nil
 }
 
-// redact answers err with no trace of token, so a keyring error that
-// echoed it does not carry it on.
-func redact(err error, token string) error {
-	if !strings.Contains(err.Error(), token) {
+// redact answers err with no trace of tokens, so a keyring error that
+// echoed one does not carry it on.
+func redact(err error, tokens Tokens) error {
+	text := err.Error()
+	for _, t := range []Token{tokens.Access, tokens.Refresh} {
+		if t != "" {
+			text = strings.ReplaceAll(text, string(t), "[token]")
+		}
+	}
+	if text == err.Error() {
 		return err
 	}
-	return errorx.New(errorx.KindOf(err), strings.ReplaceAll(err.Error(), token, "[token]"))
+	return errorx.New(errorx.KindOf(err), text)
 }

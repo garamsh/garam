@@ -16,8 +16,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
 
 - Go packages in `garam-desktop/internal/`, run in the app's process,
   over one SQLite database of the local user's (decision 1). The hub
-  listens on no network, but for a connector's sign-in, and does
-  nothing while the app is closed.
+  listens on no network, a connector's sign-in included (ADR-0222
+  decision 2), and does nothing while the app is closed.
 - Domain packages carry no Wails or daemon type, so another host can
   take them (decision 2).
 
@@ -175,6 +175,23 @@ The app around them is [desktop-app.md](./desktop-app.md).
   token in a masked field, cleared once the connector is kept and
   never filled from the core. The inbox names the connector a bot's
   grant request is for, and granting it gives the bot that connector.
+- A Connect GitHub button on that screen signs the owner in to GitHub
+  through `internal/connectors/oauth/`, with the device flow of the
+  OAuth App "Garam Desktop" the garamsh organization registered (client
+  identifier `Ov23liYHx1pem41sWsLt`, scopes `repo`, `read:org` and
+  `read:user`), and keeps GitHub's official remote MCP server,
+  `https://api.githubcopilot.com/mcp/`, as a connector (ADR-0222). The
+  page shows the code and opens GitHub's page in the system's browser;
+  the hub asks GitHub for the token at its pace until the owner
+  approves, refuses or the code expires, follows no redirect from
+  GitHub's endpoints, and starts no sign-in where no keyring answers.
+  A newer sign-in cancels one still waiting. The access and refresh
+  tokens are in the keyring alone; `hub.db` keeps only which service a
+  connector was signed in to. A server that refuses the token gets
+  it refreshed once, one refresh at a time, and the call is made
+  again; where no refresh token is kept or GitHub no longer accepts
+  it, the connector needs signing in again, which its card offers, and
+  signing in again keeps its identifier and the bots given it.
 - The hub lists a connector's tools (name, description and the JSON
   Schema of their arguments) and calls one with arguments, through
   `internal/connectors/mcp/` over MCP's streamable HTTP transport
@@ -256,7 +273,10 @@ and handing an item on wakes the next owner (decisions 14 and 15).
 
 - A personal connector is a remote MCP server with its own OAuth, its
   token in the Secret Service keyring; the hub calls it, so no token
-  reaches a workspace (decision 16). An organization's apps stay with
+  reaches a workspace (decision 16). A service with a device flow is
+  signed in to with it, through a public client the garamsh
+  organization registers, and its refresh token is in the keyring too
+  (ADR-0222). An organization's apps stay with
   [bot ADR 0038](../../bot/docs/architecture/adr/0038-garam-brokers-external-apps-through-one-official-app-per-service-scopes-in-garam-iam-and-short-narrowed-tokens.md).
 - Automations are chat from the owner on a schedule (decision 17).
 - Documents are readable and writable by every participant, and their
@@ -267,7 +287,6 @@ and handing an item on wakes the next owner (decisions 14 and 15).
 
 - The interface 12 releases that carry decision 8, which `bot/`'s ADRs
   decide.
-- Who registers the OAuth clients the app ships.
 - How the hub's records move to an organization.
 
 ## Decisions this rests on
@@ -278,3 +297,6 @@ and handing an item on wakes the next owner (decisions 14 and 15).
   — the app, superseded in part by 0219
 - [ADR 0221](./adr/0221-a-documents-html-is-kept-to-an-allowlist-in-the-core-and-shown-in-a-frame-sandboxed-of-everything.md)
   — a document's HTML, kept and sandboxed
+- [ADR 0222](./adr/0222-a-personal-connector-signs-in-with-the-device-flow-of-a-client-garamsh-registers-and-keeps-its-refresh-token-in-the-keyring.md)
+  — a connector's sign-in by the device flow, superseding 0219
+  decisions 16 and 1 in part

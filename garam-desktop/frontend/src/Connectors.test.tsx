@@ -8,13 +8,15 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { Connectors } from "./Connectors";
+import { Connectors, type ConnectorsCore } from "./Connectors";
 import type {
   Connector,
   ConnectorAnswer,
   HubCore,
   NewConnector,
   Participant,
+  SignIn,
+  SignInProgress,
 } from "./hub";
 import { Inbox } from "./Inbox";
 import { stubHub } from "./stubHub";
@@ -33,12 +35,13 @@ const files: Connector = {
   id: "files",
   name: "Files",
   serverUrl: "https://files.example/mcp",
+  provider: "",
   bots: [],
 };
 
 // A hub keeping connectors as the core does: a bot given one is listed
 // with it, and granting a bot's request for one gives it.
-const hubWith = (kept: Connector[], over: Partial<HubCore> = {}) => {
+const hubWith = (kept: Connector[], over: Partial<ConnectorsCore> = {}) => {
   let all = kept;
   const set = (id: string, bots: (now: string[]) => string[]) => {
     all = all.map((one) =>
@@ -46,8 +49,10 @@ const hubWith = (kept: Connector[], over: Partial<HubCore> = {}) => {
     );
   };
   const added: NewConnector[] = [];
-  const core: HubCore = {
+  const core: ConnectorsCore = {
     ...stubHub,
+    openLink: () => {},
+    copy: async () => {},
     participants: async () => [
       who("owner", "person", "Sam"),
       who("ada", "bot", "Ada"),
@@ -68,6 +73,7 @@ const hubWith = (kept: Connector[], over: Partial<HubCore> = {}) => {
         id: connector.name.toLowerCase(),
         name: connector.name,
         serverUrl: connector.serverUrl,
+        provider: "",
         bots: [],
       };
       all = [...all, one];
@@ -281,4 +287,199 @@ test("a grant in the inbox names the connector and shows on the connectors scree
       within(files_).getByRole("button", { name: "Take back from Bo" }),
     ).toBeDefined(),
   );
+});
+
+const signIn: SignIn = {
+  id: "s1",
+  provider: "github",
+  userCode: "WDJB-MJHT",
+  verificationUri: "https://github.com/login/device",
+  expiresAt: "2026-12-11T10:15:00Z",
+};
+
+const github: Connector = {
+  id: "github",
+  name: "GitHub",
+  serverUrl: "https://api.githubcopilot.com/mcp/",
+  provider: "github",
+  bots: [],
+};
+
+// A hub where signing in to GitHub starts signIn and comes to progress.
+const signingIn = (
+  kept: Connector[],
+  progress: () => Promise<SignInProgress>,
+  over: Partial<ConnectorsCore> = {},
+) => {
+  const openLink = vi.fn();
+  const startConnectorSignIn = vi.fn(async () => ({
+    state: "done" as const,
+    signIn,
+    detail: "",
+  }));
+  const { core } = hubWith(kept, {
+    openLink,
+    startConnectorSignIn,
+    connectorSignInProgress: progress,
+    ...over,
+  });
+  return { core, openLink, startConnectorSignIn };
+};
+
+test("connects GitHub with one button: the browser opens and the code waits", async () => {
+  const copy = vi.fn(async () => {});
+  const { core, openLink, startConnectorSignIn } = signingIn(
+    [],
+    async () => ({ state: "waiting", detail: "" }),
+    { copy },
+  );
+  render(<Connectors core={core} />);
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Connect GitHub" }),
+  );
+
+  const waiting = await screen.findByRole("region", {
+    name: "Signing in to GitHub",
+  });
+  expect(startConnectorSignIn).toHaveBeenCalledWith("github");
+  expect(openLink).toHaveBeenCalledWith("https://github.com/login/device");
+  expect(within(waiting).getByText("WDJB-MJHT")).toBeDefined();
+  fireEvent.click(within(waiting).getByRole("button", { name: "Copy code" }));
+  expect(copy).toHaveBeenCalledWith("WDJB-MJHT");
+  fireEvent.click(
+    within(waiting).getByRole("button", { name: "Open GitHub again" }),
+  );
+  expect(openLink).toHaveBeenCalledTimes(2);
+});
+
+test("shows the GitHub connector once the sign-in is done", async () => {
+  let kept: Connector[] = [];
+  const { core } = signingIn([], async () => {
+    kept = [github];
+    return { state: "done", connector: github, detail: "" };
+  });
+  render(<Connectors core={{ ...core, connectors: async () => kept }} />);
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Connect GitHub" }),
+  );
+
+  expect(
+    (await screen.findByText("Connected GitHub.")).getAttribute("role"),
+  ).toBe("status");
+  const card_ = await card("GitHub");
+  expect(
+    (await within(card_).findByRole("region", { name: "Tools" })).textContent,
+  ).toContain("Its server answers with 2 tools.");
+  expect(screen.queryByRole("button", { name: "Connect GitHub" })).toBeNull();
+});
+
+test("says how a sign-in ended and offers it again", async () => {
+  for (const [state, words] of [
+    ["refused", "You refused the sign-in at GitHub."],
+    ["expired", "The code expired before it was entered. Try again."],
+    ["failed", "Couldn’t sign in to GitHub: device_flow_disabled"],
+  ] as const) {
+    const { core } = signingIn([], async () => ({
+      state,
+      detail: "device_flow_disabled",
+    }));
+    render(<Connectors core={core} />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Connect GitHub" }),
+    );
+
+    expect(await screen.findByText(words)).toBeDefined();
+    expect(
+      screen.getByRole("button", { name: "Connect GitHub" }),
+    ).toBeDefined();
+    expect(
+      screen.queryByRole("region", { name: "Signing in to GitHub" }),
+    ).toBeNull();
+    cleanup();
+  }
+});
+
+test("cancels a sign-in the owner no longer wants", async () => {
+  const cancelConnectorSignIn = vi.fn(async () => {});
+  const { core } = signingIn(
+    [],
+    async () => ({ state: "waiting", detail: "" }),
+    { cancelConnectorSignIn },
+  );
+  render(<Connectors core={core} />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Connect GitHub" }),
+  );
+  const waiting = await screen.findByRole("region", {
+    name: "Signing in to GitHub",
+  });
+
+  fireEvent.click(within(waiting).getByRole("button", { name: "Cancel" }));
+
+  expect(
+    await screen.findByRole("button", { name: "Connect GitHub" }),
+  ).toBeDefined();
+  expect(cancelConnectorSignIn).toHaveBeenCalledWith("s1");
+});
+
+test("says a missing keyring before a sign-in starts", async () => {
+  const { core, openLink } = signingIn(
+    [],
+    async () => ({ state: "waiting", detail: "" }),
+    {
+      startConnectorSignIn: async () => ({
+        state: "noKeyring",
+        detail: "no Secret Service keyring answers",
+      }),
+    },
+  );
+  render(<Connectors core={core} />);
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Connect GitHub" }),
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "This computer has no keyring to keep a connector’s token in. Install and start a Secret Service keyring, such as GNOME Keyring, then try again.",
+  );
+  expect(openLink).not.toHaveBeenCalled();
+});
+
+test("signs GitHub in again where its token was refused, keeping its bots", async () => {
+  let refused = true;
+  const { core, startConnectorSignIn } = signingIn(
+    [{ ...github, bots: ["ada"] }],
+    async () => {
+      refused = false;
+      return { state: "done", connector: github, detail: "" };
+    },
+    {
+      connectorTools: async () =>
+        refused
+          ? { state: "signInAgain", detail: "refused" }
+          : { state: "done", tools: [], detail: "" },
+    },
+  );
+  render(<Connectors core={core} />);
+  const card_ = await card("GitHub");
+
+  expect((await within(card_).findByRole("alert")).textContent).toBe(
+    "GitHub refused its token, or the keyring no longer holds it. Sign in again: the bots given it keep it.",
+  );
+  fireEvent.click(
+    within(card_).getByRole("button", { name: "Sign in to GitHub again" }),
+  );
+
+  expect(startConnectorSignIn).toHaveBeenCalledWith("github");
+  // Signed in again, its tools are read again.
+  expect(
+    (await within(card_).findByRole("region", { name: "Tools" })).textContent,
+  ).toContain("Its server answers with 0 tools.");
+  expect(within(card_).queryByRole("alert")).toBeNull();
+  expect(
+    within(card_).getByRole("button", { name: "Take back from Ada" }),
+  ).toBeDefined();
 });

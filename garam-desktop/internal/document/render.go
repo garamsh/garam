@@ -64,7 +64,8 @@ var shown = func() *bluemonday.Policy {
 
 // HTML answers d's content as HTML the page shows in its sandboxed frame
 // (ADR-0221): md rendered, html as it is, each kept to what shown
-// allows, and txt as preformatted text.
+// allows, txt as preformatted text, and a canvas as the SVG of each
+// page.
 func HTML(d Document) (string, error) {
 	switch d.Format {
 	case FormatText:
@@ -77,6 +78,8 @@ func HTML(d Document) (string, error) {
 		return shown.Sanitize(rendered.String()), nil
 	case FormatHTML:
 		return shown.Sanitize(d.Content), nil
+	case FormatCanvas:
+		return canvasHTML(d.Content)
 	default:
 		return "", ErrFormat
 	}

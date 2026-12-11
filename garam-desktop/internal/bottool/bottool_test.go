@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -116,7 +117,7 @@ var hubTools = []string{
 	bottool.ListConnectors, bottool.AskForConnector, bottool.ListSecrets, bottool.SendWithSecret,
 	bottool.ListDocuments, bottool.ReadDocument, bottool.CreateDocument, bottool.ChangeDocument,
 	bottool.SuggestChange, bottool.ListSuggestions, bottool.DecideSuggestion,
-	bottool.WriteDraft, bottool.ReadDraft, bottool.DecideDraft, bottool.ListVersions, bottool.UndoVersion,
+	bottool.WriteDraft, bottool.ReadDraft, bottool.DecideDraft, bottool.ListVersions, bottool.UndoVersion, bottool.ReadCanvas, bottool.ExportCanvasPage,
 	bottool.ListProducts, bottool.ReadProduct, bottool.ListItems, bottool.ReadItem,
 	bottool.CreateItem, bottool.ChangeItem, bottool.HandOnItem, bottool.FinishItem,
 }
@@ -406,7 +407,7 @@ func TestCall_TellsTheBotWhyADocumentIsRefused(t *testing.T) {
 	}{
 		"an author named":     {call(bottool.CreateDocument, `{"title":"t","format":"md","content":"","author":"owner"}`), nil, "schema"},
 		"an editor named":     {call(bottool.ChangeDocument, `{"id":"d1","title":"t","editor":"owner"}`), nil, "schema"},
-		"a refusal":           {call(bottool.CreateDocument, `{"title":"t","format":"pdf","content":""}`), document.ErrFormat, "md, html or txt"},
+		"a refusal":           {call(bottool.CreateDocument, `{"title":"t","format":"pdf","content":""}`), document.ErrFormat, "md, html, txt or canvas"},
 		"too large":           {call(bottool.ChangeDocument, `{"id":"d1","version":3,"content":"x"}`), document.ErrTooLarge, "128 KiB"},
 		"content unread":      {call(bottool.ChangeDocument, `{"id":"d1","content":"x"}`), nil, "give version"},
 		"nothing to change":   {call(bottool.ChangeDocument, `{"id":"d1"}`), nil, "at least one"},
@@ -424,5 +425,45 @@ func TestCall_TellsTheBotWhyADocumentIsRefused(t *testing.T) {
 			assert.Contains(t, answer.Text, c.says)
 			assert.Empty(t, answer.Structured)
 		})
+	}
+}
+
+func canvasDocuments() *documents {
+	d := newDocuments()
+	d.held.Format = document.FormatCanvas
+	d.held.Content = "garam-canvas 1\n" + `# {"id":"p1","name":"Page 1"}` + "\n" +
+		`{"id":"e1","type":"rectangle","x":10,"y":10,"width":100,"height":50}` + "\n" +
+		`{"id":"e2","type":"text","x":0,"y":0,"text":"Hi"}` + "\n" +
+		`# {"id":"p2","name":"Page 2"}`
+	return d
+}
+
+func TestCall_ReadsAndExportsACanvas(t *testing.T) {
+	s := bottool.NewService(&messages{}, participants{}, canvasDocuments(), newProducts(), &servers{}, nil)
+
+	pages := s.Call(t.Context(), call(bottool.ReadCanvas, `{"id":"d1"}`))
+	page := s.Call(t.Context(), call(bottool.ReadCanvas, `{"id":"d1","page":"p1"}`))
+	svg := s.Call(t.Context(), call(bottool.ExportCanvasPage, `{"id":"d1","page":"p1"}`))
+	missing := s.Call(t.Context(), call(bottool.ExportCanvasPage, `{"id":"d1","page":"p9"}`))
+
+	require.False(t, pages.Failed, pages.Text)
+	assert.Contains(t, pages.Text, `"pages":[{"id":"p1","name":"Page 1","elements":2},{"id":"p2","name":"Page 2","elements":0}]`)
+	require.False(t, page.Failed, page.Text)
+	assert.Contains(t, page.Text, `{"id":"e2","type":"text","x":0,"y":0,"width":0,"height":0,"text":"Hi"}`)
+	require.False(t, svg.Failed, svg.Text)
+	assert.True(t, strings.HasPrefix(svg.Text, "<svg "), svg.Text)
+	assert.Empty(t, svg.Structured, "the image is carried once")
+	assert.True(t, missing.Failed)
+	assert.Contains(t, missing.Text, "no such page")
+}
+
+func TestCall_RefusesToReadADocumentThatIsNoCanvasAsOne(t *testing.T) {
+	s := bottool.NewService(&messages{}, participants{}, newDocuments(), newProducts(), &servers{}, nil)
+
+	for _, name := range []string{bottool.ReadCanvas, bottool.ExportCanvasPage} {
+		answer := s.Call(t.Context(), call(name, `{"id":"d1"}`))
+
+		assert.True(t, answer.Failed, name)
+		assert.Contains(t, answer.Text, "not a canvas", name)
 	}
 }

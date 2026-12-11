@@ -35,6 +35,8 @@ const (
 	DecideDraft      = "decide_draft"
 	ListVersions     = "list_versions"
 	UndoVersion      = "undo_version"
+	ReadCanvas       = "read_canvas"
+	ExportCanvasPage = "export_canvas_page"
 	ListProducts     = "list_products"
 	ReadProduct      = "read_product"
 	ListItems        = "list_items"
@@ -150,6 +152,10 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 		value, err = s.listVersions(ctx, c)
 	case UndoVersion:
 		value, err = s.undoVersion(ctx, c)
+	case ReadCanvas:
+		value, err = s.readCanvas(ctx, c)
+	case ExportCanvasPage:
+		return s.exportCanvasPage(ctx, c)
 	case ListProducts:
 		value, err = s.listProducts(ctx, c)
 	case ReadProduct:

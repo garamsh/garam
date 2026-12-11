@@ -130,6 +130,9 @@ func (s *service) commit(
 		if err := validContent(next.Content); err != nil {
 			return err
 		}
+		if err := validFormat(next.Format, next.Content); err != nil {
+			return err
+		}
 		w := Write{Document: id, Revision: r.revision, Decision: decision}
 		if next.Title != latest.Title || next.Description != latest.Description ||
 			next.Format != latest.Format || next.Content != latest.Content {

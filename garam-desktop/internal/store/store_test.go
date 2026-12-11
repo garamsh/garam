@@ -217,3 +217,45 @@ func TestOpen_KeepsTheGrantsAndRequestsKeptBeforeSecrets(t *testing.T) {
 	_, err = db.Exec(`INSERT INTO grants VALUES ('mira', 'page.read', 'x')`)
 	require.Error(t, err, "an action that is none of the five")
 }
+
+func TestOpen_KeepsWhatReferToADocumentWhenItsFormatCheckGainsCanvas(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	for _, file := range files[:len(files)-1] {
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		_, err = db.Exec(string(statements))
+		require.NoError(t, err, file)
+	}
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", len(files)-1))
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO participants VALUES ('owner', 'person', 'Ada', '', '', '', '')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO documents (id, title, description, format, content, author, editor, created_at, changed_at)
+		VALUES ('d1', 'Plan', '', 'md', '# Plan', 'owner', 'owner', 1, 1)`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO document_versions (document, number, kind, author, at, title, description, format, content)
+		VALUES ('d1', 1, 'create', 'owner', 1, 'Plan', '', 'md', '# Plan')`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	db, err = store.Open(t.Context(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	var content string
+	var versions int
+	require.NoError(t, db.QueryRow("SELECT content FROM documents WHERE id = 'd1'").Scan(&content))
+	require.NoError(t, db.QueryRow("SELECT count(*) FROM document_versions WHERE document = 'd1'").Scan(&versions))
+	assert.Equal(t, "# Plan", content)
+	assert.Equal(t, 1, versions, "the rebuilt table deleted no version through the cascade")
+	_, err = db.Exec(`INSERT INTO documents (id, title, description, format, content, author, editor, created_at, changed_at)
+		VALUES ('d2', 'Board', '', 'canvas', '', 'owner', 'owner', 1, 1)`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO documents (id, title, description, format, content, author, editor, created_at, changed_at)
+		VALUES ('d3', 'Other', '', 'pdf', '', 'owner', 'owner', 1, 1)`)
+	require.Error(t, err, "a format the check does not name is still refused")
+}

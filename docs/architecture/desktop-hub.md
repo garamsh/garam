@@ -311,9 +311,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `list_documents`, `read_document`, `create_document`,
   `change_document`, `suggest_change`, `list_suggestions`,
   `decide_suggestion`, `write_draft`, `read_draft`, `decide_draft`,
-  `list_versions`, `undo_version`, `list_products`, `read_product`,
-  `list_items`, `read_item`, `create_item`, `change_item`,
-  `hand_on_item` and `finish_item`. The sender is the Bot the call came
+  `list_versions`, `undo_version`, `read_canvas`, `export_canvas_page`,
+  `list_products`, `read_product`, `list_items`, `read_item`,
+  `create_item`, `change_item`, `hand_on_item` and `finish_item`. The sender is the Bot the call came
   from and the task the daemon names, never an argument, and each send
   goes through the same `Send` as the owner's, so a bot reads why one
   was refused or that it is held for the owner. A document a bot
@@ -323,6 +323,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   in each document and the folders; a change leaves what it does not
   name as it was, and new content names the version the bot read
   (ADR 0228 decision 3). No bot removes a document or sets a rule.
+  A document in format `canvas` is pages of Excalidraw element lines
+  (ADR 0229): the hub refuses one that does not read, draws each page
+  as SVG, and a bot reads its pages with `read_canvas` and exports one
+  with `export_canvas_page`.
   `read_document` and `read_draft` carry the content once, in the
   text, so the largest document fits in one answer. A bot acts on items
   as the page does, through the same `product.Service`, as the Bot the
@@ -607,3 +611,6 @@ Where the ADR is silent the hub decides (#2438):
   — documents edited live through Yjs in `hub.db`, bots' changes merged
   over the version they read, versions, folders' rules, suggestions and
   draft copies; supersedes 0219 decision 18 in part
+- [ADR 0229](./adr/0229-a-canvas-is-a-document-of-pages-and-excalidraw-element-lines-that-the-hub-reads-draws-as-svg-and-keeps-within-limits.md)
+  — a canvas is a document of pages and Excalidraw element lines,
+  drawn as SVG and kept within limits

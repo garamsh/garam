@@ -234,15 +234,16 @@ func (s *service) dropCallLocked(c *toolCall) bool {
 	return true
 }
 
-// Tools is the list the daemon holds of the Bot name's garam-mode entry tool, which its harness is told
-// of, and none where it holds none (TOOLS-4).
-func (s *service) Tools(name, tool string) []v1alpha1.Tool {
+func (s *service) Tools(name, tool string) ([]v1alpha1.Tool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.garamToolLocked(name, tool) {
-		return nil
+	if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; !ok {
+		return nil, fmt.Errorf("%w: no Bot %s", ErrNotFound, name)
 	}
-	return s.tools.lists[name][tool].Tools
+	if !s.garamToolLocked(name, tool) {
+		return nil, fmt.Errorf("%w: the Bot declares no garam-mode tool %s", ErrToolNotDeclared, tool)
+	}
+	return slices.Clone(s.tools.lists[name][tool].Tools), nil
 }
 
 func (s *service) CallTool(ctx context.Context, name, tool, mcpName string, arguments json.RawMessage) (v1alpha1.ToolAnswer, error) {

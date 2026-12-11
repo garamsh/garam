@@ -5,12 +5,13 @@ two paths it reaches the PC and the account by, what it holds, the
 releases it requires, and how it is packaged.
 
 Built so far: the folder, its gate, its page with the dashboard, a
-Bot's screen, the chat's screens ([desktop-hub.md](./desktop-hub.md)
+Bot's screen, the hub's screens (chat, inbox, settings, automations,
+documents, connectors and products, [desktop-hub.md](./desktop-hub.md)
 §What is built) and the states of a PC whose daemon cannot be read, the
 prompt that admits the person to the daemon, the screens that sign in
 and connect this PC, the desktop notifications, the client of the PC's
 daemon, the account path's core, the registration of the PC in the
-core and the packages (#2128). Not built: the other screens.
+core and the packages (#2128).
 Each section below says which of its parts exist.
 
 ## Contents
@@ -275,7 +276,7 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
   process, model gateway or remote place, and calls no API the console
   and the CLI do not.
 
-The local hub, not yet built, changes this: it keeps its own records
+The local hub changes this: it keeps its own records
 in the person's data directory and its connectors' tokens in the
 keyring, and calls the connectors' servers itself.
 [desktop-hub.md](./desktop-hub.md) describes it.

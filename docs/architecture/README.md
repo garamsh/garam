@@ -1952,6 +1952,14 @@ ADRs:
   leaving forgets the row and keeps the PC's bots and documents;
   amends ADR-0219 decision 3 in part; accepted, built in part (#2481;
   the organization's mail to the representative is #2501)
+- [0226](./adr/0226-a-bot-runs-on-the-engine-its-owner-picks-from-the-desktop-cores-catalog-and-a-change-of-engine-carries-the-conversation-by-a-hand-off-file.md)
+  — the desktop core holds the catalog of engines a bot runs on (Claude
+  Code, Codex, opencode, Google Antigravity, pi), each with its program,
+  whether `PATH` holds it, its sign-in and its hosts; a bot keeps its
+  engine and declares it as `spec.agent.harness`, a change replaces the
+  harness after the current task and keeps the SOUL and home, and each
+  conversation moves by a hand-off file the bot keeps; amends ADR-0219;
+  accepted, built (#2476)
 - [0228](./adr/0228-a-documents-yjs-state-lives-in-the-hubs-database-and-a-bot-edits-through-the-hubs-tools-over-the-version-it-read.md)
   — a desktop document's content is a Yjs `Y.Text` kept in `hub.db`
   and merged through Yjs in goja, edited live by the page; a bot writes

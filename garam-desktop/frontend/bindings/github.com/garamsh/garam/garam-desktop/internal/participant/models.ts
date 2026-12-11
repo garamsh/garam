@@ -44,10 +44,14 @@ export interface NewBot {
     "name": string;
     "role": string;
     "soul": string;
+
+    /**
+     * Harness is the engine's catalog ID. Empty is engine.Default.
+     */
     "harness": string;
 
     /**
-     * Internet is the hosts the bot may reach.
+     * Internet is the hosts the bot may reach. Empty is its engine's.
      */
     "internet": string[] | null;
 
@@ -88,4 +92,10 @@ export interface Participant {
      * SOUL says who a bot is. The owner has none.
      */
     "soul": string;
+
+    /**
+     * Harness is the engine a bot runs on, by its catalog ID, which
+     * its Bot declares as spec.agent.harness. The owner has none.
+     */
+    "harness"?: string;
 }

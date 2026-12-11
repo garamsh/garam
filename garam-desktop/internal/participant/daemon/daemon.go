@@ -40,6 +40,11 @@ func definition(d participant.Declaration) place.Definition {
 	return place.Definition{Role: d.Role, Instructions: d.Instructions, Harness: d.Harness}
 }
 
+// SetHarness implements participant.Bots.
+func (b *Bots) SetHarness(ctx context.Context, name, harness string, hosts []string) error {
+	return b.client.SetHarness(ctx, name, harness, hosts)
+}
+
 // Declare implements participant.Bots.
 func (b *Bots) Declare(ctx context.Context, d participant.Declaration) error {
 	settings := place.Settings{

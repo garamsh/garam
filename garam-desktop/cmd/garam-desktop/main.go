@@ -20,6 +20,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
+	"github.com/garamsh/garam/garam-desktop/internal/engine"
+	"github.com/garamsh/garam/garam-desktop/internal/engine/lookpath"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registration"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
@@ -58,6 +60,7 @@ func main() {
 			application.NewService(app.NewAccountService(signedIn)),
 			application.NewService(app.NewRegistrationService(registration.New(signedIn, local))),
 			application.NewService(app.NewParticipantService(hub.Participants)),
+			application.NewService(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
 			application.NewService(app.NewMessageService(hub.Messages)),
 			application.NewService(app.NewSettingsService(hub.Permissions)),
 			application.NewService(app.NewConnectorService(hub.Connectors)),

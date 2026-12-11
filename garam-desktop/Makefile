@@ -5,6 +5,7 @@
 # `system-deps` names, on a runner and on a developer's machine alike.
 
 include ../tooling/make/go.mk
+include ../tooling/make/test-images.mk
 
 # `make -C garam-desktop package VERSION=<semver>` builds the .deb, the
 # .rpm, the Arch package and the AppImage into packaging/out/dist/
@@ -79,13 +80,12 @@ OUT := packaging/out
 DIST := $(OUT)/dist
 APPIMAGE := $(DIST)/garam-desktop-x86_64.AppImage
 
-# No bot proposes a bump of nfpm, linuxdeploy, the AppImage runtime or
-# the Fedora and Arch images and no scheduled review is named, so they
-# are the PM's to move. The digests of the two downloads are the ones
-# GitHub lists for the release's asset.
-# Where CI installs the .rpm: the runner is not an rpm-based system.
-FEDORA_IMAGE := fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e
-ARCH_TEST_IMAGE := archlinux:base@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
+# No bot proposes a bump of nfpm, linuxdeploy or the AppImage runtime
+# and no scheduled review is named, so they are the PM's to move. The
+# digests of the two downloads are the ones GitHub lists for the
+# release's asset. The Fedora and Arch test images, which the .rpm and
+# the Arch package are installed in, are in
+# tooling/make/test-images.mk, which records the same for them.
 NFPM := go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
 LINUXDEPLOY_URL := https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage
 LINUXDEPLOY_SHA256 := c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d
@@ -143,9 +143,9 @@ package: package-deps
 		echo 'package: the .deb installs'; \
 	fi
 	@if test -n "$$CI"; then \
-		docker run --rm -v '$(CURDIR)/$(DIST):/dist:ro' $(FEDORA_IMAGE) sh -ec \
+		docker run --rm -v '$(CURDIR)/$(DIST):/dist:ro' $(FEDORA_TEST_IMAGE) sh -ec \
 			'dnf install -y -q /dist/garam-desktop-$(VERSION).x86_64.rpm; libs="$$(ldd /usr/bin/garam-desktop)"; ! echo "$$libs" | grep "not found"' && \
-		echo 'package: the .rpm installs on $(FEDORA_IMAGE)'; \
+		echo 'package: the .rpm installs on $(FEDORA_TEST_IMAGE)'; \
 	fi
 	@echo 'package: $(VERSION)' && ls -l $(DIST)
 

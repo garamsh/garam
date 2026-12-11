@@ -1,4 +1,4 @@
-# github.com/garamsh/garam-bot/api
+# github.com/garamsh/garam/bot/api
 
 garam-bot's public interfaces: the boundaries that implementations outside this repository take, each a versioned specification with a conformance suite (ADR 0031, ADR 0032).
 

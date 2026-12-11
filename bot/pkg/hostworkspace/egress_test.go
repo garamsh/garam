@@ -92,3 +92,33 @@ func TestEgressRules_Hosts(t *testing.T) {
 		}
 	}
 }
+
+// TestEgressRules_RefusesWhatIsNoPublicServers holds a rule-less workspace on the public network,
+// and a Command's host names, to publicaddr's rule: netip calls each of these addresses global
+// unicast and not private, and the daemon and the tool proxy refuse each.
+func TestEgressRules_RefusesWhatIsNoPublicServers(t *testing.T) {
+	for name, rules := range map[string]egressRules{
+		"a rule-less workspace": newEgressRules(nil, true),
+		"a Command's hosts":     hostRules([]string{"claude.ai"}),
+	} {
+		for _, addr := range []string{
+			"240.0.0.1",      // reserved
+			"198.18.0.1",     // benchmarking
+			"192.0.0.8",      // IETF protocol assignments
+			"192.0.2.1",      // documentation
+			"64:ff9b::a00:1", // NAT64 of 10.0.0.1
+			"2002:a00:1::1",  // 6to4 of 10.0.0.1
+		} {
+			if rules.allows(netip.MustParseAddr(addr), 443) {
+				t.Errorf("%s: allows(%s, 443), want refused", name, addr)
+			}
+		}
+		// The control: a public address passes, in IPv4 and as NAT64 embeds it, so the refusals are
+		// the ranges' own.
+		for _, addr := range []string{"8.8.8.8", "64:ff9b::808:808"} {
+			if !rules.allows(netip.MustParseAddr(addr), 443) {
+				t.Errorf("%s: allows(%s, 443) = false, want true", name, addr)
+			}
+		}
+	}
+}

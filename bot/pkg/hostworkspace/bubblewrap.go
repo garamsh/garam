@@ -27,7 +27,7 @@ func Check(bwrap string) error {
 
 // checkHost refuses a host other than Linux, and the root account: a sandbox runs as the account
 // that starts it, mapped back in its own user namespace, and the harness refuses to run unattended as
-// root; the place's daemon runs as the person's account or a system account of its own.
+// root; the packaged daemon runs as the system account garam-bot.
 func checkHost() error {
 	if err := supported(); err != nil {
 		return err

@@ -8,15 +8,20 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { RequestState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
+import { Action } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/permission";
 import { Connectors, type ConnectorsCore } from "./Connectors";
-import type {
-  Connector,
-  ConnectorAnswer,
-  HubCore,
-  NewConnector,
-  Participant,
-  SignIn,
-  SignInProgress,
+import {
+  type Connector,
+  type ConnectorAnswer,
+  ConnectorState,
+  type HubCore,
+  Kind,
+  type NewConnector,
+  type Participant,
+  type SignIn,
+  type SignInProgress,
+  SignInState,
 } from "./hub";
 import { Inbox } from "./Inbox";
 import { stubHub } from "./stubHub";
@@ -35,6 +40,7 @@ const files: Connector = {
   id: "files",
   name: "Files",
   serverUrl: "https://files.example/mcp",
+  keyringRef: "",
   provider: "",
   bots: [],
 };
@@ -45,7 +51,7 @@ const hubWith = (kept: Connector[], over: Partial<ConnectorsCore> = {}) => {
   let all = kept;
   const set = (id: string, bots: (now: string[]) => string[]) => {
     all = all.map((one) =>
-      one.id === id ? { ...one, bots: bots(one.bots) } : one,
+      one.id === id ? { ...one, bots: bots(one.bots ?? []) } : one,
     );
   };
   const added: NewConnector[] = [];
@@ -54,16 +60,16 @@ const hubWith = (kept: Connector[], over: Partial<ConnectorsCore> = {}) => {
     openLink: () => {},
     copy: async () => {},
     participants: async () => [
-      who("owner", "person", "Sam"),
-      who("ada", "bot", "Ada"),
-      who("bo", "bot", "Bo"),
+      who("owner", Kind.KindPerson, "Sam"),
+      who("ada", Kind.KindBot, "Ada"),
+      who("bo", Kind.KindBot, "Bo"),
     ],
     connectors: async () => all,
     connectorTools: async () => ({
-      state: "done",
+      state: ConnectorState.ConnectorDone,
       tools: [
-        { name: "search", description: "Finds files" },
-        { name: "read", description: "Reads a file" },
+        { name: "search", description: "Finds files", schema: null },
+        { name: "read", description: "Reads a file", schema: null },
       ],
       detail: "",
     }),
@@ -73,21 +79,33 @@ const hubWith = (kept: Connector[], over: Partial<ConnectorsCore> = {}) => {
         id: connector.name.toLowerCase(),
         name: connector.name,
         serverUrl: connector.serverUrl,
+        keyringRef: "",
         provider: "",
         bots: [],
       };
       all = [...all, one];
-      return { state: "done", connector: one, detail: "" };
+      return {
+        state: ConnectorState.ConnectorDone,
+        connector: one,
+        detail: "",
+      };
     },
     giveConnector: async (id, bot) => set(id, (now) => [...now, bot]),
     takeBackConnector: async (id, bot) =>
       set(id, (now) => now.filter((one) => one !== bot)),
     removeConnector: async (id) => {
       all = all.filter((one) => one.id !== id);
-      return { state: "done", detail: "" };
+      return { state: ConnectorState.ConnectorDone, detail: "" };
     },
     grantRequests: async () => [
-      { id: "r1", principal: "bo", action: "tool.call", resource: "files" },
+      {
+        id: "r1",
+        principal: "bo",
+        action: Action.ActionToolCall,
+        resource: "files",
+        state: RequestState.RequestOpen,
+        askedAt: "2026-12-11T10:00:00Z",
+      },
     ],
     approveGrantRequest: async () => set("files", (now) => [...now, "bo"]),
     ...over,
@@ -147,7 +165,7 @@ test("adds a server by hand under the advanced option and clears its token", asy
 test("says a missing keyring in words the owner acts on and keeps the form", async () => {
   const { core } = hubWith([], {
     addConnector: async () => ({
-      state: "noKeyring",
+      state: ConnectorState.ConnectorNoKeyring,
       detail: "no Secret Service keyring answers on this computer",
     }),
   });
@@ -177,9 +195,12 @@ test("says a missing keyring in words the owner acts on and keeps the form", asy
 test("says a refused token in words the owner acts on and asks again", async () => {
   const connectorTools = vi
     .fn<(id: string) => Promise<ConnectorAnswer>>()
-    .mockResolvedValueOnce({ state: "signInAgain", detail: "refused" })
+    .mockResolvedValueOnce({
+      state: ConnectorState.ConnectorSignInAgain,
+      detail: "refused",
+    })
     .mockResolvedValue({
-      state: "noAnswer",
+      state: ConnectorState.ConnectorNoAnswer,
       detail: "the connector's server did not answer as an MCP server",
     });
   render(<Connectors core={hubWith([files], { connectorTools }).core} />);
@@ -245,7 +266,7 @@ test("removes a connector once the owner confirms", async () => {
 test("says a removal the keyring stopped in words the owner acts on", async () => {
   const { core } = hubWith([files], {
     removeConnector: async () => ({
-      state: "keyringLocked",
+      state: ConnectorState.ConnectorKeyringLocked,
       detail: "the Secret Service keyring is locked",
     }),
   });
@@ -301,6 +322,7 @@ const github: Connector = {
   id: "github",
   name: "GitHub",
   serverUrl: "https://api.githubcopilot.com/mcp/",
+  keyringRef: "",
   provider: "github",
   bots: [],
 };
@@ -313,7 +335,7 @@ const signingIn = (
 ) => {
   const openLink = vi.fn();
   const startConnectorSignIn = vi.fn(async () => ({
-    state: "done" as const,
+    state: ConnectorState.ConnectorDone,
     signIn,
     detail: "",
   }));
@@ -330,7 +352,7 @@ test("connects GitHub with one button: the browser opens and the code waits", as
   const copy = vi.fn(async () => {});
   const { core, openLink, startConnectorSignIn } = signingIn(
     [],
-    async () => ({ state: "waiting", detail: "" }),
+    async () => ({ state: SignInState.SignInWaiting, detail: "" }),
     { copy },
   );
   render(<Connectors core={core} />);
@@ -357,7 +379,7 @@ test("shows the GitHub connector once the sign-in is done", async () => {
   let kept: Connector[] = [];
   const { core } = signingIn([], async () => {
     kept = [github];
-    return { state: "done", connector: github, detail: "" };
+    return { state: SignInState.SignInDone, connector: github, detail: "" };
   });
   render(<Connectors core={{ ...core, connectors: async () => kept }} />);
 
@@ -377,9 +399,15 @@ test("shows the GitHub connector once the sign-in is done", async () => {
 
 test("says how a sign-in ended and offers it again", async () => {
   for (const [state, words] of [
-    ["refused", "You refused the sign-in at GitHub."],
-    ["expired", "The code expired before it was entered. Try again."],
-    ["failed", "Couldn’t sign in to GitHub: device_flow_disabled"],
+    [SignInState.SignInRefused, "You refused the sign-in at GitHub."],
+    [
+      SignInState.SignInExpired,
+      "The code expired before it was entered. Try again.",
+    ],
+    [
+      SignInState.SignInFailed,
+      "Couldn’t sign in to GitHub: device_flow_disabled",
+    ],
   ] as const) {
     const { core } = signingIn([], async () => ({
       state,
@@ -406,7 +434,7 @@ test("cancels a sign-in the owner no longer wants", async () => {
   const cancelConnectorSignIn = vi.fn(async () => {});
   const { core } = signingIn(
     [],
-    async () => ({ state: "waiting", detail: "" }),
+    async () => ({ state: SignInState.SignInWaiting, detail: "" }),
     { cancelConnectorSignIn },
   );
   render(<Connectors core={core} />);
@@ -428,10 +456,10 @@ test("cancels a sign-in the owner no longer wants", async () => {
 test("says a missing keyring before a sign-in starts", async () => {
   const { core, openLink } = signingIn(
     [],
-    async () => ({ state: "waiting", detail: "" }),
+    async () => ({ state: SignInState.SignInWaiting, detail: "" }),
     {
       startConnectorSignIn: async () => ({
-        state: "noKeyring",
+        state: ConnectorState.ConnectorNoKeyring,
         detail: "no Secret Service keyring answers",
       }),
     },
@@ -454,13 +482,13 @@ test("signs GitHub in again where its token was refused, keeping its bots", asyn
     [{ ...github, bots: ["ada"] }],
     async () => {
       refused = false;
-      return { state: "done", connector: github, detail: "" };
+      return { state: SignInState.SignInDone, connector: github, detail: "" };
     },
     {
       connectorTools: async () =>
         refused
-          ? { state: "signInAgain", detail: "refused" }
-          : { state: "done", tools: [], detail: "" },
+          ? { state: ConnectorState.ConnectorSignInAgain, detail: "refused" }
+          : { state: ConnectorState.ConnectorDone, tools: [], detail: "" },
     },
   );
   render(<Connectors core={core} />);

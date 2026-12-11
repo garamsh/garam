@@ -1,6 +1,6 @@
 # ADR 0063: A workspace binds the daemon's tool sockets through interface 3, and a harness at a PC is answered no model token
 
-> Status: proposed
+> Status: accepted
 > Date: 2026-12-11
 
 ## Context

@@ -7,9 +7,22 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { Orgs, Registration } from "./account";
+import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
+import {
+  type Orgs,
+  OrgsState,
+  type Registration,
+  RegistrationState,
+} from "./account";
 import { App } from "./App";
-import type { Bot, Core } from "./place";
+import {
+  AdmitOutcome,
+  type Bot,
+  type Core,
+  Fault,
+  ListingState,
+  StartOutcome,
+} from "./place";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
 import { stubHub } from "./stubHub";
@@ -21,7 +34,7 @@ afterEach(() => {
 });
 
 const ORGS: Orgs = {
-  state: "allowed",
+  state: OrgsState.OrgsAllowed,
   orgs: [
     { id: "o1", name: "Acme" },
     { id: "o2", name: "Globex" },
@@ -36,11 +49,14 @@ const CODE = {
 
 const BOT: Bot = {
   name: "helper",
+  owner: "",
+  origin: Origin.OriginFile,
+  revision: "",
   role: "",
   stopped: false,
   stopping: false,
   activity: { finished: [] },
-  fault: "",
+  fault: Fault.NoFault,
 };
 
 const held = (state: Registration["state"], message = ""): Registration => ({
@@ -53,9 +69,15 @@ const coreOf = (over: Partial<Core> = {}, bots: Bot[] = []): Core => ({
   ...stubAccount,
   ...stubLogin,
   ...stubHub,
-  listBots: async () => ({ state: "read", bots }),
-  startService: async () => ({ outcome: "started", detail: "" }),
-  admit: async () => ({ outcome: "admitted", detail: "" }),
+  listBots: async () => ({
+    state: ListingState.ListingRead,
+    bots,
+    detail: "",
+    user: "",
+    daemonOlder: false,
+  }),
+  startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
+  admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
   onOpenBot: () => () => {},
   copy: async () => {},
   stop: async () => ({ afterCurrentUnsupported: false }),
@@ -215,7 +237,7 @@ test("connects with the organization and name the person chose", async () => {
 test("names a lone organization without a choice, and offers Cancel", async () => {
   await openDialog({
     orgs: async () => ({
-      state: "allowed",
+      state: OrgsState.OrgsAllowed,
       orgs: [{ id: "o1", name: "Acme" }],
     }),
   });
@@ -226,7 +248,9 @@ test("names a lone organization without a choice, and offers Cancel", async () =
 });
 
 test("says a person with no organization is in none", async () => {
-  await openDialog({ orgs: async () => ({ state: "noOrg" }) });
+  await openDialog({
+    orgs: async () => ({ state: OrgsState.OrgsNone, orgs: null }),
+  });
 
   await screen.findByText(
     "A PC is connected to an organization, and you aren’t in one yet. Create one in garam, or ask someone to invite you, then try again.",
@@ -234,12 +258,12 @@ test("says a person with no organization is in none", async () => {
 });
 
 test.each([
-  ["noOrg", "You’re not in an organization yet"],
-  ["notAllowed", "You can’t connect a PC"],
+  [OrgsState.OrgsNone, "You’re not in an organization yet"],
+  [OrgsState.OrgsNotAllowed, "You can’t connect a PC"],
 ] as const)(
   "explains the refusal %s and offers no connect",
   async (state, title) => {
-    await openDialog({ orgs: async () => ({ state }) });
+    await openDialog({ orgs: async () => ({ state, orgs: null }) });
 
     await heading(title);
     expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
@@ -281,7 +305,13 @@ test("keeps the form and says why where connecting fails", async () => {
 });
 
 const connected = (first: Registration) => async () => ({
-  place: { name: "sauce-desktop" },
+  place: {
+    grn: "",
+    name: "sauce-desktop",
+    org: "",
+    installation: "",
+    instance: "",
+  },
   registration: first,
 });
 
@@ -298,11 +328,11 @@ const waiting = () => {
 test("follows the progress from pending to registered", async () => {
   const progress = vi
     .fn<Core["progress"]>()
-    .mockResolvedValueOnce(held("Claimed"))
-    .mockResolvedValue(held("Registered"));
+    .mockResolvedValueOnce(held(RegistrationState.RegistrationClaimed))
+    .mockResolvedValue(held(RegistrationState.RegistrationRegistered));
   const openLink = vi.fn();
   await openDialog({
-    connect: connected(held("Pending")),
+    connect: connected(held(RegistrationState.RegistrationPending)),
     progress,
     openLink,
   });
@@ -328,7 +358,9 @@ test("follows the progress from pending to registered", async () => {
 });
 
 test("keeps the progress across closing the dialog", async () => {
-  await openDialog({ connect: connected(held("Pending")) });
+  await openDialog({
+    connect: connected(held(RegistrationState.RegistrationPending)),
+  });
   await submit();
   await heading("Connecting this PC");
 
@@ -339,8 +371,12 @@ test("keeps the progress across closing the dialog", async () => {
 });
 
 test.each([
-  ["Failed", "Couldn’t connect this PC", "the token was refused"],
-  ["Expired", "The request ran out of time", ""],
+  [
+    RegistrationState.RegistrationFailed,
+    "Couldn’t connect this PC",
+    "the token was refused",
+  ],
+  [RegistrationState.RegistrationExpired, "The request ran out of time", ""],
 ] as const)(
   "says what to do where it is %s, and starts over",
   async (state, title, said) => {
@@ -359,7 +395,9 @@ test.each([
 );
 
 test("shows a state this app does not know as still connecting", async () => {
-  await openDialog({ connect: connected(held("unknown")) });
+  await openDialog({
+    connect: connected(held(RegistrationState.RegistrationUnknown)),
+  });
 
   await submit();
 
@@ -370,8 +408,11 @@ test("keeps asking after a failed progress read and says so", async () => {
   const progress = vi
     .fn<Core["progress"]>()
     .mockRejectedValueOnce(new Error("the daemon holds no such registration"))
-    .mockResolvedValue(held("Claimed"));
-  await openDialog({ connect: connected(held("Pending")), progress });
+    .mockResolvedValue(held(RegistrationState.RegistrationClaimed));
+  await openDialog({
+    connect: connected(held(RegistrationState.RegistrationPending)),
+    progress,
+  });
   await screen.findByRole("option", { name: "Acme" });
   vi.useFakeTimers();
   await act(async () => click("Connect"));

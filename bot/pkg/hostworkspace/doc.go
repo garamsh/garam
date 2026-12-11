@@ -16,7 +16,8 @@
 // The workspace sends out only through an HTTP proxy of the provider on the host, reached at
 // guest.ProxyPort on the workspace's loopback and named by its HTTP_PROXY and HTTPS_PROXY. The proxy
 // resolves each destination and allows an address that the spec's Egress rules allow, or, with no
-// rule and Config.PublicNetwork on, a public address alone (NET-1). UDP leaves no workspace.
+// rule and Config.PublicNetwork on, a public address alone, as package publicaddr decides it
+// (NET-1). UDP leaves no workspace.
 //
 // Each workspace's spec and desired state are recorded under Config.StateDir, so a restart of the
 // provider starts again every workspace that was running, and a stop keeps its folder. The sandbox

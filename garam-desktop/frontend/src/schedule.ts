@@ -1,4 +1,4 @@
-import type { Schedule } from "./hub";
+import { Every, type Schedule } from "./hub";
 
 // The weekdays Monday first, each with the core's number for it, which
 // counts from 0 for Sunday.
@@ -22,16 +22,19 @@ const listed = (words: string[]) =>
 // "Every Monday and Friday at 09:00".
 export function scheduleWords({ every, interval, at, days }: Schedule): string {
   switch (every) {
-    case "minutes":
+    case Every.EveryMinutes:
       return interval === 1 ? "Every minute" : `Every ${interval} minutes`;
-    case "hours":
+    case Every.EveryHours:
       return interval === 1 ? "Every hour" : `Every ${interval} hours`;
-    case "daily":
+    case Every.EveryDay:
       return `Every day at ${at}`;
-    case "weekly": {
+    case Every.EveryWeek: {
       const on = WEEKDAYS.filter(([day]) => days?.includes(day));
       return `Every ${listed(on.map(([, name]) => name))} at ${at}`;
     }
+    default:
+      // Go's zero value, which the core never answers.
+      return every satisfies Every.$zero;
   }
 }
 

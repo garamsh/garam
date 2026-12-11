@@ -8,11 +8,19 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "./App";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
 import { stubHub } from "./stubHub";
-import type { Bot, Core } from "./place";
+import {
+  AdmitOutcome,
+  type Bot,
+  type Core,
+  Fault,
+  ListingState,
+  StartOutcome,
+} from "./place";
 
 afterEach(() => {
   cleanup();
@@ -25,12 +33,15 @@ const SINCE = "2026-12-05T14:02:00";
 function bot(name: string, over: Partial<Bot> = {}): Bot {
   return {
     name,
+    owner: "",
+    origin: Origin.OriginFile,
+    revision: "",
     role: "",
     stopped: false,
     stopping: false,
     activity: { finished: [] },
     available: { status: "True", reason: "Available", since: SINCE },
-    fault: "",
+    fault: Fault.NoFault,
     ...over,
   };
 }
@@ -50,9 +61,15 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   ...stubAccount,
   ...stubLogin,
   ...stubHub,
-  listBots: async () => ({ state: "read", bots: await listBots() }),
-  startService: async () => ({ outcome: "started", detail: "" }),
-  admit: async () => ({ outcome: "admitted", detail: "" }),
+  listBots: async () => ({
+    state: ListingState.ListingRead,
+    bots: await listBots(),
+    detail: "",
+    user: "",
+    daemonOlder: false,
+  }),
+  startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
+  admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
   onOpenBot: () => () => {},
   copy: async () => {},
   stop: async () => ({ afterCurrentUnsupported: false }),
@@ -95,10 +112,10 @@ test("puts bots not responding or failed to start under Needs you", async () => 
   const verdict = await show([
     bot("tester", {
       available: down("Unresponsive"),
-      fault: "unresponsive",
+      fault: Fault.Unresponsive,
       activity: working("the nightly test run"),
     }),
-    bot("builder", { available: down("Failed"), fault: "failed" }),
+    bot("builder", { available: down("Failed"), fault: Fault.FailedStart }),
     bot("helper"),
   ]);
 

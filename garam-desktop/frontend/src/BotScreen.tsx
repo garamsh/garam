@@ -188,7 +188,7 @@ function Today({
   return (
     <section className="flex flex-col gap-2">
       <h2 className="px-1 text-sm font-semibold">Today</h2>
-      {current || finished.length ? (
+      {current || finished?.length ? (
         <ul aria-label="Today" className="divide-y rounded-xl border bg-card">
           {current && (
             <Entry time={current.startedAt}>
@@ -198,7 +198,7 @@ function Today({
               </span>
             </Entry>
           )}
-          {finished.map((task) => (
+          {finished?.map((task) => (
             <Entry
               key={`${task.finishedAt} ${task.summary}`}
               time={task.finishedAt}

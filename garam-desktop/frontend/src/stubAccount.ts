@@ -1,3 +1,4 @@
+import { OrgsState } from "./account";
 import type { Core } from "./place";
 
 // A signed-in account that connects nothing, for a test to override.
@@ -21,7 +22,7 @@ export const stubAccount: Pick<
   signOut: async () => {},
   me: async () => ({ name: "sam", orgs: [] }),
   web: async () => "https://garam.example",
-  orgs: async () => ({ state: "allowed", orgs: [] }),
+  orgs: async () => ({ state: OrgsState.OrgsAllowed, orgs: [] }),
   defaultName: async () => "",
   connect: () => new Promise(() => {}),
   connected: async () => false,

@@ -13,8 +13,10 @@ install:
 	pnpm install --frozen-lockfile
 
 # prettier reports no count and exits 0 when its ignore files leave it
-# nothing, so the files it checks are listed first and zero fails.
-FORMAT_FILES = $(shell git ls-files --cached --others --exclude-standard -- '*.ts' '*.tsx' '*.json' '*.html')
+# nothing, so the files it checks are listed first and zero fails. The
+# bindings are the generator's, which garam-desktop's check-gen holds to
+# what it writes.
+FORMAT_FILES = $(shell git ls-files --cached --others --exclude-standard -- '*.ts' '*.tsx' '*.json' '*.html' ':!:bindings')
 
 format:
 	@echo 'format: $(words $(FORMAT_FILES)) files (prettier)'

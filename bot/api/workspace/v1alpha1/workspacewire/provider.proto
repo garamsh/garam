@@ -106,6 +106,8 @@ message CapabilitiesResponse {
   bool stdin = 3;
   bool labels = 4;
   bool public_network = 5;
+  // Release 0.8.0: a workspace runs the host's own tools, and a spec names no image (HOST-1).
+  bool host_tools = 6;
 }
 
 message CreateRequest {

@@ -1,0 +1,29 @@
+// Package hostworkspace implements the workspace provider interface (api/workspace/v1alpha1) on the
+// host the provider runs on, inside an OS sandbox: the PC daemon's default (ADR 0220). Its workspaces
+// run the host's own tools, so it reports Capabilities.HostTools and a spec names no image (HOST-1).
+//
+// One workspace is one bubblewrap process tree. An outer bubblewrap makes a user namespace and a
+// network namespace with nothing but loopback, and the guest helper's net stage (package guest) brings
+// loopback up there. An inner bubblewrap then makes the workspace's own user, mount, PID, IPC and UTS
+// namespaces with every capability dropped and an environment built from nothing: the host's system
+// paths read-only, its own folder at v1alpha1.DataPath, a private /tmp and /run, and no other host
+// path, so no home folder, agent socket or display is there. The guest helper's serve stage confines
+// itself with Landlock to write under those folders alone, starts the entrypoint and serves Exec,
+// ReadFile, WriteFile and Dial on a Unix socket the provider made.
+//
+// The workspace sends out only through an HTTP proxy of the provider on the host, reached at
+// guest.ProxyPort on the workspace's loopback and named by its HTTP_PROXY and HTTPS_PROXY. The proxy
+// resolves each destination and allows an address that the spec's Egress rules allow, or, with no
+// rule and Config.PublicNetwork on, a public address alone (NET-1). UDP leaves no workspace.
+//
+// Each workspace's spec and desired state are recorded under Config.StateDir, so a restart of the
+// provider starts again every workspace that was running, and a stop keeps its folder. The sandbox
+// bounds no CPU, memory or disk: Resources are recorded, and the host's own limits hold. No snapshot
+// is taken (SNAP-3).
+//
+// Config.Unsandboxed is developer mode: the workspace sees the host's files as they are, with no
+// Landlock and no capability dropped, and its proxy lets it reach any destination. It keeps a network
+// namespace of its own, so that two workspaces' ports do not meet, and its own folder, /tmp and /run.
+// It enforces no egress rule, so it takes none, and it is not a conforming implementation of
+// interface 3: it exists for development alone.
+package hostworkspace

@@ -622,6 +622,8 @@ type CapabilitiesResponse struct {
 	Stdin         bool                   `protobuf:"varint,3,opt,name=stdin,proto3" json:"stdin,omitempty"`
 	Labels        bool                   `protobuf:"varint,4,opt,name=labels,proto3" json:"labels,omitempty"`
 	PublicNetwork bool                   `protobuf:"varint,5,opt,name=public_network,json=publicNetwork,proto3" json:"public_network,omitempty"`
+	// Release 0.8.0: a workspace runs the host's own tools, and a spec names no image (HOST-1).
+	HostTools     bool `protobuf:"varint,6,opt,name=host_tools,json=hostTools,proto3" json:"host_tools,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -687,6 +689,13 @@ func (x *CapabilitiesResponse) GetLabels() bool {
 func (x *CapabilitiesResponse) GetPublicNetwork() bool {
 	if x != nil {
 		return x.PublicNetwork
+	}
+	return false
+}
+
+func (x *CapabilitiesResponse) GetHostTools() bool {
+	if x != nil {
+		return x.HostTools
 	}
 	return false
 }
@@ -1986,13 +1995,15 @@ const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fspec_release\x18\x02 \x01(\tR\vspecRelease\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\tR\aversion\"\x15\n" +
-	"\x13CapabilitiesRequest\"\x9f\x01\n" +
+	"\x13CapabilitiesRequest\"\xbe\x01\n" +
 	"\x14CapabilitiesResponse\x12\x1a\n" +
 	"\bsnapshot\x18\x01 \x01(\bR\bsnapshot\x12\x16\n" +
 	"\x06egress\x18\x02 \x01(\bR\x06egress\x12\x14\n" +
 	"\x05stdin\x18\x03 \x01(\bR\x05stdin\x12\x16\n" +
 	"\x06labels\x18\x04 \x01(\bR\x06labels\x12%\n" +
-	"\x0epublic_network\x18\x05 \x01(\bR\rpublicNetwork\"W\n" +
+	"\x0epublic_network\x18\x05 \x01(\bR\rpublicNetwork\x12\x1d\n" +
+	"\n" +
+	"host_tools\x18\x06 \x01(\bR\thostTools\"W\n" +
 	"\rCreateRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x122\n" +
 	"\x04spec\x18\x02 \x01(\v2\x1e.garam.workspace.v1alpha1.SpecR\x04spec\"m\n" +

@@ -1,4 +1,4 @@
-package main
+package guestfile
 
 import (
 	"crypto/rand"
@@ -15,13 +15,13 @@ import (
 // openat2 is unix.Openat2, which a test replaces to model a kernel without it.
 var openat2 = unix.Openat2
 
-// writeFile replaces the file at path with in, whole, and follows no symbolic link (interface 3,
+// Write replaces the file at path with in, whole, and follows no symbolic link (interface 3,
 // FILE-3). The directory is opened with no link resolved at any of its components, and a temporary
 // file written in it is renamed over the path's last component: a link there is replaced, never
 // followed, and a reader sees the old content or the new and never part of either. A file that exists
 // keeps its mode, and a new one is 0644. A directory of the path that does not exist is made, mode 0700
 // (interface 3, FILE-4).
-func writeFile(path string, in io.Reader) error {
+func Write(path string, in io.Reader) error {
 	dir, base := filepath.Split(path)
 	if !filepath.IsAbs(path) || base == "" {
 		return fmt.Errorf("path %q is not an absolute path of a file", path)
@@ -29,10 +29,10 @@ func writeFile(path string, in io.Reader) error {
 	dirfd, err := openDir(dir)
 	switch {
 	case errors.Is(err, unix.ELOOP):
-		return fmt.Errorf("%w: %s", errLink, dir)
+		return fmt.Errorf("%w: %s", ErrLink, dir)
 	case errors.Is(err, unix.ENOSYS):
 		// No fallback: a write that might follow a link is no write FILE-3 allows.
-		return fmt.Errorf("%w: openat2 is not offered here, and Linux 5.6 or later offers it", errUnsupported)
+		return fmt.Errorf("%w: openat2 is not offered here, and Linux 5.6 or later offers it", ErrUnsupported)
 	}
 	if err != nil {
 		return &os.PathError{Op: "open", Path: dir, Err: err}

@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -472,7 +473,31 @@ func (a *Adapter) harnessEnv(s *session) []string {
 		}
 	}
 
-	return append(env, a.cfg.Env...)
+	return append(append(env, proxyEnv()...), a.cfg.Env...)
+}
+
+// proxyNames are the variables that name the proxy a workspace sends out through, which the host
+// sandbox sets, since its network has nothing but loopback and its proxy (ADR 0220).
+var proxyNames = []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "all_proxy", "no_proxy"}
+
+// proxyEnv is the adapter's proxy variables, passed on to the harness so it and the tools it runs
+// reach what the workspace may reach. A proxy address that carries a user's name or password is
+// not passed on, since nothing that is a credential reaches the harness from the adapter's own
+// environment (MODEL-1).
+func proxyEnv() []string {
+	var env []string
+	for _, name := range proxyNames {
+		value := os.Getenv(name)
+		if value == "" {
+			continue
+		}
+		if u, err := url.Parse(value); err == nil && u.User != nil {
+			continue
+		}
+		env = append(env, name+"="+value)
+	}
+
+	return env
 }
 
 // loginTokenFileEnv names, in the adapter's environment, the file the place wrote the user's login's

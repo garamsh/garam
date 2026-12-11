@@ -537,6 +537,21 @@ func TestAdapter_RunsTheHarnessWithTheUsersLoginAndNoModelCredentialOrEndpoint(t
 	})
 }
 
+// TestAdapter_PassesTheWorkspacesProxyOnButNoCredentialInIt holds that the harness reaches out
+// through the proxy the workspace names, as a host sandbox's does (ADR 0220), and that a proxy
+// address with a password in it stays with the adapter (MODEL-1).
+func TestAdapter_PassesTheWorkspacesProxyOnButNoCredentialInIt(t *testing.T) {
+	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:3128")
+	t.Setenv("NO_PROXY", "localhost,127.0.0.1,::1")
+	t.Setenv("HTTP_PROXY", "http://user:secret@proxy.example:3128")
+
+	env := newRig(t).seenBy(t)
+
+	assert.Equal(t, "http://127.0.0.1:3128", env["HTTPS_PROXY"])
+	assert.Equal(t, "localhost,127.0.0.1,::1", env["NO_PROXY"])
+	assert.NotContains(t, env, "HTTP_PROXY", "a proxy address with a password stays with the adapter")
+}
+
 func TestAdapter_RefusesUserLoginWithoutATokenFile(t *testing.T) {
 	empty := filepath.Join(t.TempDir(), "empty")
 	require.NoError(t, os.WriteFile(empty, nil, 0o600))

@@ -62,7 +62,20 @@ func TestSpecCheck_SPEC1(t *testing.T) {
 		spec := valid()
 		change(&spec)
 		assert.ErrorIs(t, spec.Check(), v1alpha1.ErrInvalid, name)
+		if name != "an image by tag" {
+			spec.Image = ""
+			assert.ErrorIs(t, spec.CheckHost(), v1alpha1.ErrInvalid, name+", on the host")
+		}
 	}
+}
+
+func TestSpecCheck_AnImageIsRequiredUnlessTheHostsToolsRun_HOST1(t *testing.T) {
+	spec := valid()
+	spec.Image = ""
+	assert.ErrorIs(t, spec.Check(), v1alpha1.ErrInvalid, "no image, where the image runs")
+	require.NoError(t, spec.CheckHost(), "no image, where the host's tools run")
+	spec.Image = digest
+	assert.ErrorIs(t, spec.CheckHost(), v1alpha1.ErrUnsupported, "an image, where the host's tools run")
 }
 
 func TestSameSpec_LIFE1(t *testing.T) {

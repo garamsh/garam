@@ -7,7 +7,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.7.0"
+const SpecRelease = "0.8.0"
 
 // DataPath is where a workspace's data volume is mounted: what survives a stop, a start and a
 // restore is under it (DATA-1, SNAP-2).
@@ -72,4 +72,9 @@ type Capabilities struct {
 	// which only the place's operator turns on. Such a workspace reaches no private, link-local or
 	// host address (NET-1).
 	PublicNetwork bool
+	// HostTools is whether a workspace runs the host's own tools in place of an image (release
+	// 0.8.0). Such an implementation takes a spec with no Image, as Spec.CheckHost checks it, and
+	// refuses one that names an image with ErrUnsupported. Without it, a spec names its image, as
+	// Spec.Check checks it (HOST-1).
+	HostTools bool
 }

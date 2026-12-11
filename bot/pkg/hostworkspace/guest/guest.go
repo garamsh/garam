@@ -1,0 +1,93 @@
+// Package guest is the host sandbox's guest helper (ADR-0220): the program a workspace of
+// hostworkspace runs, in two stages.
+//
+// "net" runs first, as root of a user namespace of its own that owns a network namespace with no
+// interface but loopback. It brings loopback up, lets an unprivileged process bind a port below
+// 1024 in that namespace, as a container's does, and replaces itself with the bubblewrap that builds
+// the workspace's mounts and maps the daemon's account back as its only user.
+//
+// "serve" runs inside that bubblewrap. It confines itself with Landlock, so that it and everything it
+// starts write under the workspace's own folders alone, starts the workspace's entrypoint, and serves
+// the provider's calls on the listener it inherits: a command (Exec), a file (ReadFile, WriteFile), a
+// connection to a port on the sandbox's loopback (Dial), and a stop. Where the workspace may send
+// out, it also listens on the sandbox's loopback at ProxyPort and joins each connection to the
+// provider's egress proxy on the host, which allows what the workspace's rules allow.
+package guest
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"time"
+)
+
+// ProxyPort is the port on the sandbox's loopback where the egress proxy is reached, which the
+// workspace's HTTP_PROXY and HTTPS_PROXY name.
+const ProxyPort = 3128
+
+// ListenFD is the descriptor of the listener the helper serves the provider on, which it inherits.
+const ListenFD = 3
+
+// Main runs the stage args name and returns the process's exit code.
+func Main(args []string, stderr io.Writer) int {
+	if len(args) == 0 {
+		fmt.Fprintln(stderr, "usage: sandbox-guest net -- <bwrap> <args>... | serve [flags] [-- <entrypoint>...]")
+		return 2
+	}
+	var err error
+	switch args[0] {
+	case "net":
+		err = network(args[1:])
+	case "serve":
+		err = serve(args[1:])
+	default:
+		err = fmt.Errorf("unknown stage %q", args[0])
+	}
+	if err == nil {
+		return 0
+	}
+	fmt.Fprintln(stderr, "sandbox-guest:", err)
+	var exit exitError
+	if errors.As(err, &exit) {
+		return int(exit)
+	}
+
+	return 1
+}
+
+// exitError ends the helper with the entrypoint's exit code.
+type exitError int
+
+func (e exitError) Error() string { return fmt.Sprintf("the entrypoint exited %d", int(e)) }
+
+// stdio is where the stages write what they log: the workspace's log, which the provider keeps.
+var stdio io.Writer = os.Stderr
+
+// ExecRequest is the body of POST /exec.
+type ExecRequest struct {
+	Command []string      `json:"command"`
+	Stdin   []byte        `json:"stdin,omitempty"`
+	Timeout time.Duration `json:"timeout,omitempty"`
+}
+
+// ExecResult is its answer. TimedOut says the command outlived the request's timeout and was ended,
+// and then the rest is what it had written.
+type ExecResult struct {
+	ExitCode int32  `json:"exitCode"`
+	Stdout   []byte `json:"stdout"`
+	Stderr   []byte `json:"stderr"`
+	TimedOut bool   `json:"timedOut,omitempty"`
+}
+
+// The statuses a file call answers beside 200 and 204, which the provider maps to interface 3's
+// sentinels.
+const (
+	// StatusFileNotFound is a read of a path that holds no file (FILE-2).
+	StatusFileNotFound = http.StatusNotFound
+	// StatusLink is a write whose path passes through a link (FILE-3).
+	StatusLink = http.StatusConflict
+	// StatusUnsupported is a write the kernel cannot make while following no link.
+	StatusUnsupported = http.StatusNotImplemented
+)

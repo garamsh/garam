@@ -17,7 +17,9 @@ import (
 // Subject is an implementation under test, with what the suite needs to drive it.
 type Subject struct {
 	Provider v1alpha1.Provider
-	// Image is the conformance image as this implementation runs it (../conformance.md).
+	// Image is the conformance image as this implementation runs it (../conformance.md), and empty
+	// for an implementation that reports Capabilities.HostTools, whose host carries the image's
+	// commands instead (HOST-1).
 	Image string
 	// Resources are what each workspace the suite makes gets.
 	Resources v1alpha1.Resources

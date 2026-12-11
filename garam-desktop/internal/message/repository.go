@@ -50,6 +50,9 @@ type Repository interface {
 	Request(ctx context.Context, id string) (Request, error)
 	// Answer closes the open grant request id in state.
 	Answer(ctx context.Context, id string, state RequestState) error
+	// AnswerAll closes every open grant request for action on resource
+	// in state.
+	AnswerAll(ctx context.Context, action permission.Action, resource string, state RequestState) error
 
 	// Heads answers each bot's one task that has not ended: the given
 	// one, or else the oldest pending one.

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -59,6 +60,19 @@ func (r *Repository) Answer(ctx context.Context, id string, state message.Reques
 		"UPDATE grant_requests SET state = ? WHERE id = ? AND state = 'open'", state, id)
 	if err != nil {
 		return errorx.Wrap(err, "answer the grant request")
+	}
+	return nil
+}
+
+// AnswerAll implements message.Repository.
+func (r *Repository) AnswerAll(
+	ctx context.Context, action permission.Action, resource string, state message.RequestState,
+) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE grant_requests SET state = ? WHERE action = ? AND resource = ? AND state = 'open'",
+		state, action, resource)
+	if err != nil {
+		return errorx.Wrap(err, "answer the grant requests")
 	}
 	return nil
 }

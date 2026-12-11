@@ -194,7 +194,7 @@ func TestNew_RefusesAnEngineWithNoAdapterOrAnUnsafeLogin(t *testing.T) {
 
 func TestCreate_RefusesAHarnessThatHasNoAdapter(t *testing.T) {
 	p := &Provider{cfg: Config{Engines: map[string]Engine{"codex": {Entrypoint: []string{"/a"}}}}}
-	_, _, err := p.Create(t.Context(), "w", v1alpha1.Spec{Labels: map[string]string{HarnessLabel: "pi"}})
+	_, _, err := p.Create(t.Context(), "w", v1alpha1.Spec{Resources: v1alpha1.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30}, Labels: map[string]string{HarnessLabel: "pi"}})
 	assert.ErrorIs(t, err, v1alpha1.ErrUnsupported)
 }
 

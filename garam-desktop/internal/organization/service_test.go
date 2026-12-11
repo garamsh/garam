@@ -69,7 +69,7 @@ var (
 	ori  = participant.Participant{ID: "ori", Name: "Ori", Role: "writer"}
 )
 
-func TestOverviewBeforeJoiningIsThisPCOnly(t *testing.T) {
+func TestOverview_BeforeJoiningIsThisPCOnly(t *testing.T) {
 	h := newHub(t)
 	o, err := h.Overview(t.Context())
 	require.NoError(t, err)
@@ -79,7 +79,7 @@ func TestOverviewBeforeJoiningIsThisPCOnly(t *testing.T) {
 	}, o)
 }
 
-func TestOverviewSignedOutListsNothingToJoin(t *testing.T) {
+func TestOverview_SignedOutListsNothingToJoin(t *testing.T) {
 	h := newHub(t)
 	h.account.orgs = nil
 	o, err := h.Overview(t.Context())
@@ -89,7 +89,7 @@ func TestOverviewSignedOutListsNothingToJoin(t *testing.T) {
 	assert.NotNil(t, o.Joinable)
 }
 
-func TestJoinMakesTheOrganizationCurrentWithTheAssistantRepresenting(t *testing.T) {
+func TestJoin_MakesTheOrganizationCurrentWithTheAssistantRepresenting(t *testing.T) {
 	h := newHub(t, mira, noa, ori)
 	j, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
@@ -104,7 +104,7 @@ func TestJoinMakesTheOrganizationCurrentWithTheAssistantRepresenting(t *testing.
 	assert.Equal(t, []organization.Organization{globex}, o.Joinable)
 }
 
-func TestTheDefaultRepresentativeIsTheFirstBotWithoutAnAssistant(t *testing.T) {
+func TestJoin_TheDefaultRepresentativeIsTheFirstBotWithoutAnAssistant(t *testing.T) {
 	h := newHub(t, ori, mira)
 	j, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
@@ -112,7 +112,7 @@ func TestTheDefaultRepresentativeIsTheFirstBotWithoutAnAssistant(t *testing.T) {
 	assert.False(t, j.Chosen)
 }
 
-func TestAPCWithNoBotHasNoRepresentativeUntilOneIsMade(t *testing.T) {
+func TestJoin_APCWithNoBotHasNoRepresentativeUntilOneIsMade(t *testing.T) {
 	h := newHub(t)
 	j, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
@@ -125,7 +125,7 @@ func TestAPCWithNoBotHasNoRepresentativeUntilOneIsMade(t *testing.T) {
 	assert.Equal(t, "noa", o.Joined[0].Representative)
 }
 
-func TestJoinRefusesSignedOutAndOrganizationsTheAccountIsNotIn(t *testing.T) {
+func TestJoin_RefusesSignedOutAndOrganizationsTheAccountIsNotIn(t *testing.T) {
 	h := newHub(t, noa)
 	_, err := h.Join(t.Context(), "initech")
 	assert.ErrorIs(t, err, organization.ErrNotMember)
@@ -140,7 +140,7 @@ func TestJoinRefusesSignedOutAndOrganizationsTheAccountIsNotIn(t *testing.T) {
 	assert.Empty(t, o.Joined)
 }
 
-func TestJoiningAgainKeepsTheSettingsAndTakesTheNewName(t *testing.T) {
+func TestJoin_AgainKeepsTheSettingsAndTakesTheNewName(t *testing.T) {
 	h := newHub(t, mira, noa)
 	_, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
@@ -160,7 +160,7 @@ func TestJoiningAgainKeepsTheSettingsAndTakesTheNewName(t *testing.T) {
 	assert.Len(t, o.Joined, 1)
 }
 
-func TestChooseSwitchesBetweenThisPCAndJoinedOrganizations(t *testing.T) {
+func TestChoose_SwitchesBetweenThisPCAndJoinedOrganizations(t *testing.T) {
 	h := newHub(t, noa)
 	_, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
@@ -182,7 +182,7 @@ func TestChooseSwitchesBetweenThisPCAndJoinedOrganizations(t *testing.T) {
 	assert.Equal(t, "", current())
 }
 
-func TestTheRepresentativeIsChosenAndReturnsToTheDefault(t *testing.T) {
+func TestSetRepresentative_IsChosenAndReturnsToTheDefault(t *testing.T) {
 	h := newHub(t, mira, noa)
 	_, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
@@ -203,7 +203,7 @@ func TestTheRepresentativeIsChosenAndReturnsToTheDefault(t *testing.T) {
 	assert.ErrorIs(t, err, organization.ErrUnknown)
 }
 
-func TestPublishedBotsAreThisPCsBotsSortedOnceAndNeverTheRepresentative(t *testing.T) {
+func TestSetPublished_KeepsThisPCsBotsSortedOnceAndNeverTheRepresentative(t *testing.T) {
 	h := newHub(t, mira, noa, ori)
 	_, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
@@ -226,7 +226,7 @@ func TestPublishedBotsAreThisPCsBotsSortedOnceAndNeverTheRepresentative(t *testi
 	assert.Equal(t, []string{}, j.Published)
 }
 
-func TestLeavingForgetsTheOrganizationAndKeepsThePCsBots(t *testing.T) {
+func TestLeave_ForgetsTheOrganizationAndKeepsThePCsBots(t *testing.T) {
 	h := newHub(t, mira, noa)
 	_, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
@@ -250,7 +250,7 @@ func TestLeavingForgetsTheOrganizationAndKeepsThePCsBots(t *testing.T) {
 	assert.ErrorIs(t, h.Leave(t.Context(), "acme"), organization.ErrUnknown)
 }
 
-func TestLeavingAnotherOrganizationKeepsTheCurrentOne(t *testing.T) {
+func TestLeave_AnotherOrganizationKeepsTheCurrentOne(t *testing.T) {
 	h := newHub(t, noa)
 	_, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
@@ -265,7 +265,7 @@ func TestLeavingAnotherOrganizationKeepsTheCurrentOne(t *testing.T) {
 	assert.Equal(t, "globex", o.Joined[0].ID)
 }
 
-func TestAnAccountThatFailsToListFailsTheOverview(t *testing.T) {
+func TestOverview_FailsWithAnAccountThatFailsToList(t *testing.T) {
 	h := newHub(t)
 	h.account.err = errorx.New(errorx.KindUnavailable, "garam.sh did not answer")
 	_, err := h.Overview(t.Context())

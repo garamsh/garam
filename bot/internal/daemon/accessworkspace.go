@@ -137,7 +137,7 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 		}
 		spec.Egress = rules
 	}
-	remade, err := s.remakeForEgress(ctx, provider, t.name, &spec)
+	egressRemade, err := s.remakeHeld(ctx, c, t, &spec)
 	if err != nil {
 		return err
 	}
@@ -145,7 +145,7 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 	if err != nil {
 		return providerError(err)
 	}
-	if remade {
+	if egressRemade {
 		c.place.SetEgressRemade(c.name)
 	}
 	switch ws.Status.Phase {
@@ -163,33 +163,47 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 	return s.writeWorkspace(w, c, t, ws)
 }
 
-// remakeForEgress deletes the workspace where the provider holds one whose egress differs from
-// spec's, so that a Bot whose declared hosts changed is made again rather than refused with
-// ErrConflict forever. The data volume goes with the workspace, as it does where a Bot's egress
-// declaration moves it between the place's two providers (dropOtherRoute). A workspace it keeps keeps
-// its socket directories too: one made before the daemon served tool sockets is not deleted for them,
-// and holds its garam-mode tools unavailable (WS-1) until it is made again.
+// remakeHeld deletes the workspace the provider holds where it is not the one spec asks for in one of
+// two ways, so that it is made again from spec rather than refused with ErrConflict forever, and
+// answers whether its egress was the cause. The data volume goes with the workspace, as it does where
+// a Bot's egress declaration moves it between the place's two providers (dropOtherRoute).
+//
+//   - Its egress differs from spec's: the Bot's declared hosts changed.
+//   - It does not bind the socket directory spec binds: it was made before an upgrade to the release
+//     whose daemon binds one, or under another --tool-socket-dir. Its Bot reaches its garam-mode tools
+//     at once, so the first start after the upgrade makes every such workspace again, and logs it
+//     (ADR 0063 decision 3). The one made again binds the directory, so the next start keeps it.
+//
+// A workspace it keeps keeps the socket directories it binds, so one made while the daemon served
+// tool sockets is not made again when it serves none, or by a provider that binds none.
 //
 // TODO(https://garam-bot#1473): interface 3's next release gains the
 // operation ADR 0059 decision 10 anticipates, which remakes a workspace keeping its data volume;
 // this then deletes the workload alone and the Bot's home survives.
-func (s *accessServer) remakeForEgress(ctx context.Context, provider workspace.Provider, name workspace.Name, spec *workspace.Spec) (bool, error) {
-	held, err := provider.Get(ctx, name)
+func (s *accessServer) remakeHeld(ctx context.Context, c caller, t target, spec *workspace.Spec) (bool, error) {
+	provider := t.provider.Provider
+	held, err := provider.Get(ctx, t.name)
 	if errors.Is(err, workspace.ErrNotFound) {
 		return false, nil
 	}
 	if err != nil {
 		return false, providerError(err)
 	}
-	if sameEgress(held.Spec.Egress, spec.Egress) {
+	egress := !sameEgress(held.Spec.Egress, spec.Egress)
+	sockets := len(spec.SocketDirs) > 0 && !slices.Equal(held.Spec.SocketDirs, spec.SocketDirs)
+	if !egress && !sockets {
 		spec.SocketDirs = held.Spec.SocketDirs
 		return false, nil
 	}
-	if err := provider.Delete(ctx, name); err != nil {
+	if err := provider.Delete(ctx, t.name); err != nil {
 		return false, providerError(err)
 	}
+	if sockets {
+		s.log.Warn("a workspace made without the tool socket directory is made again, and its data is deleted",
+			"bot", c.name, "workspace", t.name, "provider", t.provider.Name)
+	}
 
-	return true, nil
+	return egress, nil
 }
 
 // sameEgress reports whether two rule lists are the same, as SameSpec compares them.

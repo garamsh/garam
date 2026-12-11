@@ -85,8 +85,9 @@ func (t *toolSockets) prepare(name workspace.Name) (workspace.SocketDir, error) 
 	return workspace.SocketDir{Host: dir, Path: ToolSocketDir}, nil
 }
 
-// served reports whether ws binds its socket directory: a workspace made before the daemon served
-// tool sockets, or by a provider that binds none, holds its garam-mode tools unavailable (WS-1).
+// served reports whether ws binds its socket directory: a workspace made by a provider that binds
+// none, or held from before the daemon served tool sockets until an acquire makes it again (ADR 0063
+// decision 3), holds its garam-mode tools unavailable (WS-1).
 func (t *toolSockets) served(ws workspace.Workspace) bool {
 	return slices.Contains(ws.Spec.SocketDirs, workspace.SocketDir{Host: t.dirOf(ws.Name), Path: ToolSocketDir})
 }

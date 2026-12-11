@@ -20,7 +20,7 @@ import (
 
 // childRunner is a runner over a place with no Bot, whose host child is a shell script that runs
 // body once it has made the file the second answer names.
-func childRunner(t *testing.T, body string, workspaces *WorkspaceProvider) (*hostRunner, string) {
+func childRunner(t *testing.T, body string, workspaces []WorkspaceProvider) (*hostRunner, string) {
 	t.Helper()
 	dir := t.TempDir()
 	logger := slog.New(slog.DiscardHandler)
@@ -71,9 +71,9 @@ func awaitFile(t *testing.T, path string) {
 }
 
 func TestTheHostRunnerReplacesBothOfItsChildsCredentialsAsTheyAge(t *testing.T) {
-	r, ready := childRunner(t, "exec sleep 60", &WorkspaceProvider{
+	r, ready := childRunner(t, "exec sleep 60", []WorkspaceProvider{{
 		Name: "container", Provider: workspacefake.New(workspace.Capabilities{}), Images: map[string]string{},
-	})
+	}})
 	require.Equal(t, 20*time.Minute, r.credentialEvery)
 	r.credentialEvery, r.credentialCheck = 100*time.Millisecond, 10*time.Millisecond
 	run(t, r)

@@ -57,8 +57,7 @@ func startWithWorkspaceAnd(t *testing.T, network bool, resolver func(string) ([]
 	t.Helper()
 	f := newFixture(t)
 	f.opts.WorkspaceNetwork = network
-	f.opts.WorkspaceProviderName = "container"
-	f.opts.WorkspaceImages = map[string]string{"claude-code": "registry.example/claude-code@sha256:0000"}
+	f.opts.WorkspaceProviders = map[string]map[string]string{"container": {"claude-code": "registry.example/claude-code@sha256:0000"}}
 	f.opts.EgressResolver = resolver
 	svc := f.start(t)
 	_, _, err := svc.PutObject(v1alpha1.KindWorkspaceClass, "standard", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"WorkspaceClass",`+

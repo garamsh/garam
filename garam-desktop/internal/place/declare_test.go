@@ -65,13 +65,14 @@ func TestCreateBot_WritesTheFormAndTheStandardClassTheBotNames(t *testing.T) {
 	described, err := client.Describe(t.Context(), "mira")
 	require.NoError(t, err)
 	want := settings("Game Lead")
-	want.Environment.Image, want.Environment.Runtime = place.StandardImage, place.RuntimeDocker
+	want.Environment.Image, want.Environment.Runtime = place.StandardImage, place.RuntimeHostSandbox
 	assert.Equal(t, want, described.Settings)
 	classes, err = client.WorkspaceClasses(t.Context())
 	require.NoError(t, err)
 	require.Len(t, classes, 1)
 	assert.Equal(t, place.StandardClass, classes[0].Name)
 	assert.Equal(t, v1alpha1.OriginAPI, classes[0].Origin)
+	assert.Equal(t, "host-sandbox", classes[0].Spec.Provider, "the PC's default is the host sandbox")
 }
 
 func TestCreateBot_DeclaresTheHubsToolsEntry(t *testing.T) {

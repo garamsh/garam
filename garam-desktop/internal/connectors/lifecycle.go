@@ -43,11 +43,7 @@ func (s *service) Add(ctx context.Context, c NewConnector) (Connector, error) {
 		if err != nil {
 			return Connector{}, err
 		}
-		if token == "" {
-			return k, nil
-		}
-		if err := s.keyring.Set(ctx, k.KeyringRef, token); err != nil {
-			err = redact(err, token)
+		if err := s.settle(ctx, k, token); err != nil {
 			if removeErr := s.repository.Remove(ctx, k.ID); removeErr != nil {
 				return Connector{}, errors.Join(err, removeErr)
 			}
@@ -56,6 +52,32 @@ func (s *service) Add(ctx context.Context, c NewConnector) (Connector, error) {
 		return k, nil
 	}
 	return Connector{}, ErrTaken
+}
+
+// settle forgets what an earlier connector of k's identifier left on
+// it, then keeps token, where there is one, in the keyring.
+func (s *service) settle(ctx context.Context, k Connector, token string) error {
+	if err := s.forget(ctx, k.ID); err != nil {
+		return err
+	}
+	if token == "" {
+		return nil
+	}
+	if err := s.keyring.Set(ctx, k.KeyringRef, token); err != nil {
+		return redact(err, token)
+	}
+	return nil
+}
+
+// forget closes the open grant requests for the connector id, then
+// takes back every grant of it: a request granted before the first
+// step is taken back by the second, and one answered after it is no
+// longer open.
+func (s *service) forget(ctx context.Context, id string) error {
+	if err := s.requests.DeclineAll(ctx, permission.ActionToolCall, id); err != nil {
+		return err
+	}
+	return s.grants.RevokeAll(ctx, permission.ActionToolCall, id)
 }
 
 func (s *service) List(ctx context.Context) ([]Connector, error) {
@@ -71,9 +93,9 @@ func (s *service) List(ctx context.Context) ([]Connector, error) {
 	return kept, nil
 }
 
-// Remove deletes the keyring entry, then the grants, then the
-// connector, so a removal that stops part way is finished by removing
-// again.
+// Remove deletes the keyring entry, then the grant requests and the
+// grants, then the connector, so a removal that stops part way is
+// finished by removing again.
 func (s *service) Remove(ctx context.Context, id string) error {
 	c, err := s.repository.Get(ctx, id)
 	if err != nil {
@@ -84,20 +106,21 @@ func (s *service) Remove(ctx context.Context, id string) error {
 			return err
 		}
 	}
-	if err := s.grants.RevokeAll(ctx, permission.ActionToolCall, c.ID); err != nil {
+	if err := s.forget(ctx, c.ID); err != nil {
 		return err
 	}
 	return s.repository.Remove(ctx, c.ID)
 }
 
 // serverURL answers raw as an absolute http or https URL with a host
-// and no credential, https where a token is to be sent to it.
+// and nothing that may be a secret, https where a token is to be sent
+// to it.
 func serverURL(raw string, token bool) (string, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return "", ErrServerURL
 	}
-	if u.User != nil {
+	if u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		return "", ErrCredentialInURL
 	}
 	if token && u.Scheme != "https" {

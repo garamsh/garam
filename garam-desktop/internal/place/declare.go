@@ -21,22 +21,23 @@ import (
 const StandardClass = "standard"
 
 // standardProvider is the provider the PC's own place runs workspaces
-// with, which the packaged `standard` class names.
-const standardProvider = "container"
+// with, which the packaged `standard` class names: the host sandbox
+// (garam ADR 0220).
+const standardProvider = "host-sandbox"
 
 // homeWorkspace is the name of the one workspace a form's bot has.
 const homeWorkspace = "home"
 
 // HubEntry is the garam-mode tools entry of the hub's tools, which
-// every Bot the app writes declares (bot ADR 0062). bottool.Entry
+// every Bot the app writes declares (bot ADR 0063). bottool.Entry
 // names the same entry.
 const HubEntry = "hub"
 
 // The work environment's image and runtime, which a bot's declaration
 // cannot set (IMG-1) and a form shows and does not edit.
 const (
-	StandardImage = "Standard image"
-	RuntimeDocker = "Docker"
+	StandardImage      = "Standard image"
+	RuntimeHostSandbox = "Host sandbox"
 )
 
 // deletePoll is how often a delete after the current task looks at the
@@ -130,7 +131,7 @@ func settingsOf(spec declared.BotSpec) Settings {
 			Files:    declared.LifetimeBot,
 			Size:     StandardClass,
 			Image:    StandardImage,
-			Runtime:  RuntimeDocker,
+			Runtime:  RuntimeHostSandbox,
 		},
 	}
 	for _, e := range spec.Permissions.Egress {

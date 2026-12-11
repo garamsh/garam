@@ -34,7 +34,7 @@ func socketAccess(t *testing.T, kind, permissions string) (s *accessServer, plac
 	s, place, _ = newTestAccess(t, &bytes.Buffer{})
 	place.kind = kind
 	provider = workspacefake.New(workspace.Capabilities{Labels: true, Sockets: true})
-	s.workspace.Provider = provider
+	s.providers["container"].Provider = provider
 	// A Unix socket's path is short: the test's own temporary directory may be too long for one.
 	root, err := os.MkdirTemp("", "tools")
 	require.NoError(t, err)
@@ -44,8 +44,8 @@ func socketAccess(t *testing.T, kind, permissions string) (s *accessServer, plac
 	dir := t.TempDir()
 	svc, err = NewService(Options{
 		StateDir: filepath.Join(dir, "state"), DeclarationsDir: filepath.Join(dir, "declarations"),
-		BindingsDir: filepath.Join(dir, "bindings"), WorkspaceProviderName: "container",
-		WorkspaceImages: map[string]string{"claude-code": "registry.example/claude-code@sha256:0000"},
+		BindingsDir:        filepath.Join(dir, "bindings"),
+		WorkspaceProviders: map[string]map[string]string{"container": {"claude-code": "registry.example/claude-code@sha256:0000"}},
 	})
 	require.NoError(t, err)
 	place.Service = svc
@@ -125,7 +125,7 @@ func rpc(t *testing.T, socket, token, method string, params any) (int, json.RawM
 
 // A Bot's garam-mode entry is answered at its socket in the workspace, the workspace binds the
 // socket's directory there, and the socket serves the entry to a harness holding its token: a Bot
-// with no network reaches the client's tools (ADR 0062).
+// with no network reaches the client's tools (ADR 0063).
 func TestAccessServer_ServesAGaramModeEntryAtASocketTheWorkspaceBinds(t *testing.T) {
 	s, place, provider, svc := socketAccess(t, v1alpha1.PlacePC, hubBot)
 	_, err := svc.PutToolList("ada", "hub", v1alpha1.ToolList{Tools: []v1alpha1.Tool{{Name: "echo", InputSchema: json.RawMessage(`{"type":"object"}`)}}})

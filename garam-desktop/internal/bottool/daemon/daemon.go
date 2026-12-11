@@ -130,7 +130,7 @@ func pause(err error) (time.Duration, bool) {
 
 // Publish puts the hub's tool list on the hub entry of every bot, and
 // first declares the entry on a bot the app wrote before it declared it
-// (bot ADR 0062). A bot the app may not write that declares no such
+// (bot ADR 0063). A bot the app may not write that declares no such
 // entry, one read from a file, is passed over.
 func (s *Server) Publish(ctx context.Context) error {
 	all, err := s.participants.List(ctx)

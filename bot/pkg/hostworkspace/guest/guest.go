@@ -12,6 +12,10 @@
 // connection to a port on the sandbox's loopback (Dial), and a stop. Where the workspace may send
 // out, it also listens on the sandbox's loopback at ProxyPort and joins each connection to the
 // provider's egress proxy on the host, which allows what the workspace's rules allow.
+//
+// "run" takes serve's place in a Command's sandbox, which holds no workspace: it confines itself the
+// same way, joins the proxy port the same way, and runs one command on its own standard streams,
+// ending with the command's exit code.
 package guest
 
 import (
@@ -33,7 +37,7 @@ const ListenFD = 3
 // Main runs the stage args name and returns the process's exit code.
 func Main(args []string, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: sandbox-guest net -- <bwrap> <args>... | serve [flags] [-- <entrypoint>...]")
+		fmt.Fprintln(stderr, "usage: sandbox-guest net -- <bwrap> <args>... | serve [flags] [-- <entrypoint>...] | run [flags] -- <command>...")
 		return 2
 	}
 	var err error
@@ -42,17 +46,23 @@ func Main(args []string, stderr io.Writer) int {
 		err = network(args[1:])
 	case "serve":
 		err = serve(args[1:])
+	case "run":
+		err = run(args[1:])
 	default:
 		err = fmt.Errorf("unknown stage %q", args[0])
 	}
 	if err == nil {
 		return 0
 	}
-	fmt.Fprintln(stderr, "sandbox-guest:", err)
 	var exit exitError
 	if errors.As(err, &exit) {
+		// A Command's exit code is its own answer, and its standard error is the caller's.
+		if args[0] != "run" {
+			fmt.Fprintln(stderr, "sandbox-guest:", err)
+		}
 		return int(exit)
 	}
+	fmt.Fprintln(stderr, "sandbox-guest:", err)
 
 	return 1
 }

@@ -99,7 +99,7 @@ What this interface does not carry:
   - **The form.** `Host` is absolute, clean and not `/`. `Path` is a path `CheckPath` takes, neither `DataPath`, under it nor above it, and neither another directory's path, under it nor above it. `Spec.Check` refuses any other with `ErrInvalid` (SPEC-1).
   - **Who connects.** The workspace's user is the implementation's to choose, so the caller makes the directory searchable and each socket in it connectable by every user (modes `0755` and `0666`). A socket is no authentication, as a port is not (DIAL-1): the listener behind it authenticates each connection itself.
   - **One kernel.** A Unix socket reaches across mount namespaces of one kernel only, and `Host` is a path of the caller's host, which a provider reached over the wire shares (WIRE-1). An implementation whose workspaces run in a virtual machine, or on another host, reports it false.
-  - **What it is for.** The PC daemon serves a Bot's harness the tools its owner's client serves on a socket in such a directory, so the harness reaches them with no network (garam-bot ADR 0061 decision 7, ADR 0062).
+  - **What it is for.** The PC daemon serves a Bot's harness the tools its owner's client serves on a socket in such a directory, so the harness reaches them with no network (garam-bot ADR 0061 decision 7, ADR 0063).
 
 ## Snapshots
 

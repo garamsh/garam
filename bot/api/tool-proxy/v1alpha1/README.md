@@ -23,7 +23,7 @@ The normative specification of garam-bot's interface 8, the tool proxy, at versi
 - **The proxy holds each tool's own credential.** It adds the credential to every call it forwards to that tool's server. No credential reaches a workspace, a harness, an answer of the proxy's own or a log (interface 1's TOOL-2, interface 2's CRED-1).
 - **What the protocol carries:** a tool token for a bot and one of its tools, and that bot's calls to the tool's MCP server over MCP's Streamable HTTP transport, passed through. The proxy reads no MCP message.
 - **The package is the schema:** its constants name `SpecRelease`, the paths, the headers, the error codes and the bounds (`doc.go`, `proxy.go`), and its types are the issue surface's bodies.
-- **The garam mode** is served by a place whose own client is the tools' server, a PC's daemon, at a socket of each entry's own rather than through the two surfaces (GARAM-1 to GARAM-3, garam-bot ADR 0062).
+- **The garam mode** is served by a place whose own client is the tools' server, a PC's daemon, at a socket of each entry's own rather than through the two surfaces (GARAM-1 to GARAM-3, garam-bot ADR 0063).
 
 | Implementation | Place | State |
 |---|---|---|
@@ -177,7 +177,7 @@ The normative specification of garam-bot's interface 8, the tool proxy, at versi
 
 ## The garam mode
 
-A `garam` tool's server is the place's own client: at a PC, the daemon's, which holds the MCP tools its owner's client offers for each entry (interface 12's TOOLS-1) and hands each call to that client (CALL-6 to CALL-10 there). Its workspace may have no network, so the place serves each entry at a Unix socket, which the place binds into the workspace (interface 3's SOCK-1) and names in interface 7's WS-1 answer (garam-bot ADR 0062).
+A `garam` tool's server is the place's own client: at a PC, the daemon's, which holds the MCP tools its owner's client offers for each entry (interface 12's TOOLS-1) and hands each call to that client (CALL-6 to CALL-10 there). Its workspace may have no network, so the place serves each entry at a Unix socket, which the place binds into the workspace (interface 3's SOCK-1) and names in interface 7's WS-1 answer (garam-bot ADR 0063).
 
 | Call | Meaning |
 |---|---|

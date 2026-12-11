@@ -25,7 +25,7 @@ import (
 )
 
 // ToolSocketDir is the directory in a workspace a Bot's garam-mode tools are reached at, one Unix
-// socket per entry, named by it (interface 8's GARAM-2, ADR 0062).
+// socket per entry, named by it (interface 8's GARAM-2, ADR 0063).
 const ToolSocketDir = "/run/garam-tools"
 
 // maxSocketPath bounds a Unix socket's path, as sockaddr_un's 108 bytes hold it with its NUL.

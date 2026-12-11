@@ -105,11 +105,13 @@ test("keeps Settings in two groups, with every screen in one", async () => {
   expect(sections("Organization · Acme")).toEqual(["Groups and leads"]);
   expect(sections("This PC")).toEqual([
     "Connectors",
+    "Secrets",
     "Automations",
     "Bot-to-bot limits",
   ]);
   for (const section of [
     "Connectors",
+    "Secrets",
     "Automations",
     "Bot-to-bot limits",
     "Groups and leads",
@@ -155,6 +157,7 @@ test("has no Store, products or groups with This PC only", async () => {
   expect(settingsGroups()).toHaveLength(1);
   expect(sections("This PC")).toEqual([
     "Connectors",
+    "Secrets",
     "Automations",
     "Bot-to-bot limits",
   ]);

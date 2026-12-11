@@ -9,6 +9,7 @@ import {
   type Participant,
   type Process,
   type Product,
+  SecretState,
   SignInState,
   Woken,
 } from "./hub";
@@ -83,6 +84,14 @@ export const stubHub: HubCore = {
     detail: "",
   }),
   cancelConnectorSignIn: async () => {},
+  secrets: async () => [],
+  addSecret: async () => {
+    throw new Error("no hub");
+  },
+  changeSecret: async () => {
+    throw new Error("no hub");
+  },
+  removeSecret: async () => ({ state: SecretState.SecretDone, detail: "" }),
   groups: async () => [],
   createGroup: async () => {
     throw new Error("no hub");

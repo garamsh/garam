@@ -123,22 +123,13 @@ func (r *Repository) Refuse(ctx context.Context, id string) (bool, error) {
 	return r.changed(ctx, "UPDATE messages SET state = 'refused' WHERE id = ? AND state = 'held'", id)
 }
 
-// Running implements message.Repository. A call can arrive before the
-// task is recorded as given, so the bot's head task answers.
-func (r *Repository) Running(ctx context.Context, bot string) (string, int, bool, error) {
-	var chain string
-	var depth int
-	err := r.db.QueryRowContext(ctx,
-		"SELECT m.chain, m.depth + 1 FROM tasks t JOIN messages m ON m.id = t.message "+
-			"WHERE t.bot = ? AND t.state IN ('pending', 'given') ORDER BY t.state = 'pending', m.seq LIMIT 1", bot).
-		Scan(&chain, &depth)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", 0, false, nil
+// Running implements message.Repository.
+func (r *Repository) Running(ctx context.Context, bot string) (message.Task, bool, error) {
+	all, err := r.tasks(ctx, "t.bot = ? AND "+head, bot)
+	if err != nil || len(all) == 0 {
+		return message.Task{}, false, err
 	}
-	if err != nil {
-		return "", 0, false, errorx.Wrap(err, "read the running task")
-	}
-	return chain, depth, true, nil
+	return all[0], true, nil
 }
 
 // Wakes implements message.Repository.

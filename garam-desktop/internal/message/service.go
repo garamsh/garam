@@ -114,7 +114,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	if recipient.ID != d.Recipient {
 		m.Group = d.Recipient
 	}
-	if err := s.place(ctx, &m, sender); err != nil {
+	if err := s.place(ctx, &m, sender, d.Task); err != nil {
 		return Message{}, err
 	}
 	about, err := s.about(ctx, m)
@@ -138,10 +138,10 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 }
 
 // place puts m in its wake chain. The owner's message starts one. What
-// a bot sends belongs to the chain of the task it runs, and else a reply
-// to that of the message it answers.
-func (s *service) place(ctx context.Context, m *Message, sender participant.Participant) error {
-	var replied Message
+// a bot sends belongs to the task it has in hand, one step deeper, and
+// a bot sends nothing outside one, a reply included: else its chain
+// could start again at depth 0.
+func (s *service) place(ctx context.Context, m *Message, sender participant.Participant, task string) error {
 	if m.RepliedTo != "" {
 		from, _, err := s.repository.Received(ctx, sender.ID, m.RepliedTo)
 		if err != nil {
@@ -150,26 +150,18 @@ func (s *service) place(ctx context.Context, m *Message, sender participant.Part
 		if from == "" {
 			return errorx.Wrap(ErrUnknown, fmt.Sprintf("reply to %q", m.RepliedTo))
 		}
-		if replied, err = s.repository.Message(ctx, m.RepliedTo); err != nil {
-			return err
-		}
 	}
 	if sender.ID == participant.OwnerID {
 		return nil
 	}
-	if sender.Kind == participant.KindBot {
-		chain, depth, running, err := s.repository.Running(ctx, sender.ID)
-		if err != nil {
-			return err
-		}
-		if running {
-			m.Chain, m.Depth = chain, depth
-			return nil
-		}
+	running, ok, err := s.repository.Running(ctx, sender.ID)
+	if err != nil {
+		return err
 	}
-	if m.RepliedTo != "" {
-		m.Chain, m.Depth = replied.Chain, replied.Depth
+	if !ok || task == "" || running.Message.ID != task {
+		return errorx.Wrap(ErrNoTask, fmt.Sprintf("send from %q's task %q", sender.ID, task))
 	}
+	m.Chain, m.Depth = running.Message.Chain, running.Message.Depth+1
 	return nil
 }
 

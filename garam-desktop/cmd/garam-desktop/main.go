@@ -21,6 +21,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	automationsqlite "github.com/garamsh/garam/garam-desktop/internal/automation/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	bottooldaemon "github.com/garamsh/garam/garam-desktop/internal/bottool/daemon"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
 	connectorsqlite "github.com/garamsh/garam/garam-desktop/internal/connectors/sqlite"
@@ -75,7 +77,8 @@ func main() {
 			application.NewService(app.NewSettingsService(permissions)),
 			application.NewService(app.NewConnectorService(
 				connectors.NewService(connectorsqlite.New(hub), keyring.Keyring{}, permissions))),
-			application.NewService(&delivery{messages: messages}),
+			application.NewService(&delivery{messages: messages, tools: bottooldaemon.New(
+				bottool.NewService(messages, participants), participants, local, place.ClockSleep)}),
 			application.NewService(&repair{participants: participants}),
 			application.NewService(app.NewAutomationService(automations)),
 			application.NewService(&scheduler{automations: automations}),

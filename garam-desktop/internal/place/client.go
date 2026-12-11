@@ -185,8 +185,10 @@ func (a answer) failure(method, path string) error {
 	err := fmt.Errorf("%s %s: %d %s: %s", method, path, a.status, body.Error, body.Message)
 	var cause error
 	switch body.Error {
-	case v1alpha1.ErrForbiddenPeer:
+	case v1alpha1.ErrForbiddenPeer, v1alpha1.ErrToolForbidden:
 		cause = ErrNotAdmitted
+	case v1alpha1.ErrToolNotDeclared:
+		cause = ErrToolNotDeclared
 	case v1alpha1.ErrPreconditionFailed:
 		cause = ErrChanged
 	case v1alpha1.ErrReadOnly:

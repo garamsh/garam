@@ -35,9 +35,10 @@ type Repository interface {
 	// Refuse refuses the held message id. It reports false for one that
 	// is not held.
 	Refuse(ctx context.Context, id string) (bool, error)
-	// Running answers the wake chain of bot's task and that task's
-	// depth, and false for a bot with none.
-	Running(ctx context.Context, bot string) (chain string, depth int, running bool, err error)
+	// Running answers bot's task in hand: the given one, or else the
+	// oldest pending one, which a tool call can come from before it is
+	// recorded as given. It reports false for a bot with none.
+	Running(ctx context.Context, bot string) (Task, bool, error)
 	// Wakes counts the wakes of chain.
 	Wakes(ctx context.Context, chain string) (int, error)
 

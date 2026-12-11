@@ -5,6 +5,7 @@ import (
 	"sync"
 	"testing"
 
+	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -40,6 +41,14 @@ func (h *hub) post(t *testing.T, kind message.Kind, from, to, body, repliedTo st
 	t.Helper()
 	return h.Send(t.Context(), message.Draft{
 		Kind: kind, Sender: from, Recipient: to, Body: body, RepliedTo: repliedTo,
+	})
+}
+
+// act is what the bot whose task in hand is task sends.
+func (h *hub) act(t *testing.T, task message.Message, kind message.Kind, to, body, repliedTo string) (message.Message, error) {
+	t.Helper()
+	return h.Send(t.Context(), message.Draft{
+		Kind: kind, Sender: task.Recipient, Recipient: to, Body: body, RepliedTo: repliedTo, Task: task.ID,
 	})
 }
 
@@ -98,50 +107,95 @@ func TestSend_ToAGroupGoesToItsLead(t *testing.T) {
 	assert.ErrorIs(t, err, message.ErrSender)
 }
 
-func TestSend_ReplyStaysInTheChainOneDeeper(t *testing.T) {
+func TestSend_ABotSendsInTheChainOfItsTaskOneDeeper(t *testing.T) {
 	h := team(t)
 	h.grant(t, "mira", permission.ActionMailSend, "noor")
-	asked, err := h.post(t, message.KindChat, participant.OwnerID, "mira", "ask noor", "")
+	asked, err := h.ask(t, "mira", "ask noor")
 	require.NoError(t, err)
 	assert.Equal(t, asked.ID, asked.Chain)
 	assert.Zero(t, asked.Depth)
-
-	question, err := h.post(t, message.KindMail, "mira", "noor", "what is it", "")
+	question, err := h.act(t, asked, message.KindMail, "noor", "what is it", "")
 	require.NoError(t, err)
-	reply, err := h.post(t, message.KindChat, "noor", "mira", "it is this", question.ID)
+	answering, err := h.ask(t, "noor", "answer mira")
+	require.NoError(t, err)
+
+	reply, err := h.act(t, answering, message.KindChat, "mira", "it is this", question.ID)
 	require.NoError(t, err)
 
 	assert.Equal(t, asked.ID, question.Chain)
 	assert.Equal(t, 1, question.Depth)
 	assert.Equal(t, message.StateSent, reply.State, "the one reply")
-	assert.Equal(t, asked.ID, reply.Chain)
+	assert.Equal(t, answering.ID, reply.Chain, "a reply is in the chain of the task it is sent from")
 	assert.Equal(t, 1, reply.Depth)
-	second, err := h.post(t, message.KindChat, "noor", "mira", "and more", question.ID)
+	second, err := h.act(t, answering, message.KindChat, "mira", "and more", question.ID)
 	require.NoError(t, err)
 	assert.Equal(t, message.StateHeld, second.State, "one reply only")
-	_, err = h.post(t, message.KindMail, "noor", "mira", "a reply to nothing", reply.ID)
+	_, err = h.act(t, answering, message.KindMail, "mira", "a reply to nothing", reply.ID)
 	assert.ErrorIs(t, err, message.ErrUnknown)
+}
+
+func TestSend_ABotSendsOnlyFromTheTaskItHasInHand(t *testing.T) {
+	h := team(t)
+	h.grant(t, "mira", permission.ActionMailSend, "noor")
+	h.grant(t, "noor", permission.ActionMailSend, "mira")
+	draft := func(from, task string) message.Draft {
+		return message.Draft{Kind: message.KindMail, Sender: from, Recipient: "noor", Body: "hi", Task: task}
+	}
+	_, err := h.Send(t.Context(), draft("mira", ""))
+	require.ErrorIs(t, err, message.ErrNoTask, "a bot with no task")
+	first, err := h.ask(t, "mira", "one")
+	require.NoError(t, err)
+	second, err := h.ask(t, "mira", "two")
+	require.NoError(t, err)
+	mail, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindMail, Sender: participant.OwnerID, Recipient: "noor", Body: "read this",
+	})
+	require.NoError(t, err)
+
+	for name, d := range map[string]message.Draft{
+		"no task named":      draft("mira", ""),
+		"a task not in hand": draft("mira", second.ID),
+		"another bot's task": {Kind: message.KindMail, Sender: "noor", Recipient: "mira", Body: "hi", Task: first.ID},
+		"no task of the hub": draft("mira", "unknown"),
+		"a reply with no task": {
+			Kind: message.KindMail, Sender: "noor", Recipient: participant.OwnerID, Body: "ok", RepliedTo: mail.ID,
+		},
+	} {
+		_, err := h.Send(t.Context(), d)
+		assert.ErrorIs(t, err, message.ErrNoTask, name)
+	}
+	_, err = h.Send(t.Context(), draft("mira", first.ID))
+	require.NoError(t, err)
+
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira", first.ID, v1alpha1.OutcomeDone, ""))
+	h.deliver(t)
+	_, err = h.Send(t.Context(), draft("mira", first.ID))
+	assert.ErrorIs(t, err, message.ErrNoTask, "an ended task")
+	_, err = h.Send(t.Context(), draft("mira", second.ID))
+	assert.NoError(t, err, "the next task in hand")
+	assert.Empty(t, h.inbox(t, participant.OwnerID), "nothing refused was kept")
 }
 
 func TestSend_WakesNoDeeperAndNoOftenerThanTheChainAllows(t *testing.T) {
 	h := team(t)
 	h.grant(t, "mira", permission.ActionChatSend, "noor")
 	h.limits(t, permission.Settings{BotToBot: true, MailsPerHour: 30, WakeDepth: 8, Wakes: 2})
-	_, err := h.post(t, message.KindChat, participant.OwnerID, "mira", "start", "")
+	start, err := h.ask(t, "mira", "start")
 	require.NoError(t, err)
 
-	_, err = h.post(t, message.KindChat, "mira", "noor", "second wake", "")
+	_, err = h.act(t, start, message.KindChat, "noor", "second wake", "")
 	require.NoError(t, err)
-	_, err = h.post(t, message.KindChat, "mira", "noor", "third wake", "")
+	_, err = h.act(t, start, message.KindChat, "noor", "third wake", "")
 	assert.ErrorIs(t, err, message.ErrDenied)
 
 	// The owner's wake of mira is depth 1, so mira's of noor is 2.
 	h.limits(t, permission.Settings{BotToBot: true, MailsPerHour: 30, WakeDepth: 1, Wakes: 32})
-	_, err = h.post(t, message.KindChat, "mira", "noor", "too deep", "")
+	_, err = h.act(t, start, message.KindChat, "noor", "too deep", "")
 	assert.ErrorIs(t, err, message.ErrDenied)
 
 	h.limits(t, permission.Settings{BotToBot: true, MailsPerHour: 30, WakeDepth: 2, Wakes: 32})
-	_, err = h.post(t, message.KindChat, "mira", "noor", "deep enough", "")
+	_, err = h.act(t, start, message.KindChat, "noor", "deep enough", "")
 	assert.NoError(t, err)
 }
 
@@ -149,13 +203,15 @@ func TestSend_CountsEveryMailAgainstTheHour(t *testing.T) {
 	h := team(t)
 	h.grant(t, "mira", permission.ActionMailSend, "noor")
 	h.limits(t, permission.Settings{BotToBot: true, MailsPerHour: 3, WakeDepth: 8, Wakes: 32})
+	start, err := h.ask(t, "mira", "start")
+	require.NoError(t, err)
 	var wg sync.WaitGroup
 	errs := make([]error, 8)
 	for i := range errs {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, errs[i] = h.post(t, message.KindMail, "mira", "noor", fmt.Sprint(i), "")
+			_, errs[i] = h.act(t, start, message.KindMail, "noor", fmt.Sprint(i), "")
 		}()
 	}
 	wg.Wait()
@@ -177,13 +233,13 @@ func TestConversations_ShowTheChatBetweenAnyTwo(t *testing.T) {
 	h.grant(t, "mira", permission.ActionMailSend, "noor")
 	started, err := h.ask(t, "mira", "start")
 	require.NoError(t, err)
-	asked, err := h.post(t, message.KindChat, "mira", "noor", "what is it", "")
+	asked, err := h.act(t, started, message.KindChat, "noor", "what is it", "")
 	require.NoError(t, err)
-	_, err = h.post(t, message.KindMail, "mira", "noor", "a mail", "")
+	_, err = h.act(t, started, message.KindMail, "noor", "a mail", "")
 	require.NoError(t, err)
-	_, err = h.post(t, message.KindChat, "noor", "mira", "it is this", asked.ID)
+	_, err = h.act(t, asked, message.KindChat, "mira", "it is this", asked.ID)
 	require.NoError(t, err)
-	held, err := h.post(t, message.KindChat, "noor", "mira", "and more", asked.ID)
+	held, err := h.act(t, asked, message.KindChat, "mira", "and more", asked.ID)
 	require.NoError(t, err)
 	require.Equal(t, message.StateHeld, held.State)
 

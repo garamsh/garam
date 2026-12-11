@@ -105,9 +105,13 @@ func (r *Repository) Conversations(
 
 // Heads implements message.Repository.
 func (r *Repository) Heads(ctx context.Context) ([]message.Task, error) {
-	return r.tasks(ctx, "t.message = (SELECT n.message FROM tasks n JOIN messages o ON o.id = n.message "+
-		"WHERE n.bot = t.bot AND n.state IN ('pending', 'given') ORDER BY n.state = 'pending', o.seq LIMIT 1)")
+	return r.tasks(ctx, head)
 }
+
+// head holds for each bot's one task that has not ended: the given one,
+// or else the oldest pending one.
+const head = "t.message = (SELECT n.message FROM tasks n JOIN messages o ON o.id = n.message " +
+	"WHERE n.bot = t.bot AND n.state IN ('pending', 'given') ORDER BY n.state = 'pending', o.seq LIMIT 1)"
 
 // Untaken implements message.Repository.
 func (r *Repository) Untaken(ctx context.Context) ([]message.Task, error) {
@@ -115,10 +119,10 @@ func (r *Repository) Untaken(ctx context.Context) ([]message.Task, error) {
 }
 
 // tasks answers the tasks where holds, oldest first.
-func (r *Repository) tasks(ctx context.Context, where string) (all []message.Task, err error) {
+func (r *Repository) tasks(ctx context.Context, where string, args ...any) (all []message.Task, err error) {
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT "+columns+", t.bot, t.state FROM tasks t JOIN messages m ON m.id = t.message "+
-			"WHERE "+where+" ORDER BY m.seq")
+			"WHERE "+where+" ORDER BY m.seq", args...)
 	if err != nil {
 		return nil, fmt.Errorf("list the tasks: %w", err)
 	}

@@ -3,7 +3,7 @@
 
 /**
  * MemoryService shows a bot's memory, which the daemon reads in the
- * bot's home, and changes or forgets one line of it (garam ADR 0232).
+ * bot's home, and changes or forgets one line of it (garam ADR 0233).
  * The app writes nothing in the bot's volume: each change is a call to
  * the daemon, which writes the file the bot reads at its next task's
  * start (garam-bot ADR 0065).

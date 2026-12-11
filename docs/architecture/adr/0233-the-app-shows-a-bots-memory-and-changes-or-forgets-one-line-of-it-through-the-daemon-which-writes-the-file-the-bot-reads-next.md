@@ -1,4 +1,4 @@
-# ADR 0232: The app shows a bot's memory and changes or forgets one line of it through the daemon, which writes the file the bot reads next
+# ADR 0233: The app shows a bot's memory and changes or forgets one line of it through the daemon, which writes the file the bot reads next
 
 > Status: accepted
 > Date: 2026-12-12

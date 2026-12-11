@@ -24,6 +24,14 @@ const (
 	ReadDocument     = "read_document"
 	CreateDocument   = "create_document"
 	ChangeDocument   = "change_document"
+	ListProducts     = "list_products"
+	ReadProduct      = "read_product"
+	ListItems        = "list_items"
+	ReadItem         = "read_item"
+	CreateItem       = "create_item"
+	ChangeItem       = "change_item"
+	HandOnItem       = "hand_on_item"
+	FinishItem       = "finish_item"
 )
 
 // previewRunes is how much of a mail list_inbox shows.
@@ -81,7 +89,7 @@ var tools = append([]Tool{
 			`"connector":{"type":"string","description":"The connector's id, from list_connectors"}},` +
 			`"required":["connector"],"additionalProperties":false}`),
 	},
-}, documentTools[:]...)
+}, append(documentTools[:], productTools[:]...)...)
 
 func (s *service) Call(ctx context.Context, c Call) Answer {
 	var (
@@ -111,6 +119,22 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 		value, err = s.createDocument(ctx, c)
 	case ChangeDocument:
 		value, err = s.changeDocument(ctx, c)
+	case ListProducts:
+		value, err = s.listProducts(ctx, c)
+	case ReadProduct:
+		value, err = s.readProduct(ctx, c)
+	case ListItems:
+		value, err = s.listItems(ctx, c)
+	case ReadItem:
+		value, err = s.readItem(ctx, c)
+	case CreateItem:
+		value, err = s.createItem(ctx, c)
+	case ChangeItem:
+		value, err = s.changeItem(ctx, c)
+	case HandOnItem:
+		value, err = s.handOnItem(ctx, c)
+	case FinishItem:
+		value, err = s.finishItem(ctx, c)
 	default:
 		if id, tool, ok := connectorTool(c.Name); ok {
 			return s.callConnector(ctx, c, id, tool)
@@ -120,9 +144,10 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 	if err != nil {
 		return failed(err.Error())
 	}
-	if c.Name == ReadDocument {
-		// A document's content is carried once, so the largest one fits
-		// in what the daemon carries (document.MaxContentBytes).
+	if c.Name == ReadDocument || c.Name == ReadItem {
+		// A document's or an item's content is carried once, so the
+		// largest one fits in what the daemon carries
+		// (document.MaxContentBytes).
 		return Answer{Text: answered(value).Text}
 	}
 	return answered(value)

@@ -1,8 +1,9 @@
 // Package bottool owns the tools the hub serves a bot: sending chat and
 // mail, reading its inbox, listing whom it can address, listing,
-// reading, creating and changing documents (ADR-0219 decisions 8 to 10
-// and 18), and the tools of each connector the owner gave it (decisions
-// 12 and 16, ADR-0223). It dispatches each call to the domains as the
+// reading, creating and changing documents, reading products and moving
+// their items along a process (ADR-0219 decisions 8 to 10, 14, 15 and
+// 18), and the tools of each connector the owner gave it (decisions 12
+// and 16, ADR-0223). It dispatches each call to the domains as the
 // bot that made it, from the task it has in hand, and knows no
 // transport: bottool/daemon carries the calls over interface 12.
 package bottool
@@ -14,6 +15,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/product"
 )
 
 // Entry is the name of the tools entry a bot declares for the hub's
@@ -84,15 +86,33 @@ type Documents interface {
 	Change(ctx context.Context, editor, id string, d document.Draft) (document.Document, error)
 }
 
+// Products is what the tools do with products and their items.
+// product.Service is it.
+type Products interface {
+	Products(ctx context.Context) ([]product.Product, error)
+	Product(ctx context.Context, id string) (product.Product, []product.Process, error)
+	Items(ctx context.Context, f product.Filter) ([]product.Item, error)
+	Item(ctx context.Context, id string) (product.Item, []product.Move, error)
+	CreateItem(ctx context.Context, actor, task string, d product.ItemDraft) (product.Item, error)
+	ChangeItem(ctx context.Context, actor, id string, d product.ItemDraft) (product.Item, error)
+	HandOn(ctx context.Context, actor, task, item string, next []string) (product.Item, error)
+	Finish(ctx context.Context, actor, task, item string) (product.Item, error)
+}
+
 type service struct {
 	messages     Messages
 	participants Participants
 	documents    Documents
+	products     Products
 	connectors   Connectors
 }
 
-// NewService returns the tools over messages, participants, documents
-// and connectors.
-func NewService(messages Messages, participants Participants, documents Documents, connectors Connectors) Service {
-	return &service{messages: messages, participants: participants, documents: documents, connectors: connectors}
+// NewService returns the tools over messages, participants, documents,
+// products and connectors.
+func NewService(
+	messages Messages, participants Participants, documents Documents, products Products, connectors Connectors,
+) Service {
+	return &service{
+		messages: messages, participants: participants, documents: documents, products: products, connectors: connectors,
+	}
 }

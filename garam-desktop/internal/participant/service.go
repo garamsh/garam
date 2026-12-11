@@ -14,6 +14,8 @@ type Service interface {
 	List(ctx context.Context) ([]Participant, error)
 	// CreateGroup keeps a new group.
 	CreateGroup(ctx context.Context, group NewGroup) (Group, error)
+	// Groups answers every group with its members, ordered by ID.
+	Groups(ctx context.Context) ([]Group, error)
 	// Resolve answers the participant id names, which is a group's
 	// lead. An id of neither is ErrUnknown.
 	Resolve(ctx context.Context, id string) (Participant, error)

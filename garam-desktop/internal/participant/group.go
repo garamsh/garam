@@ -73,6 +73,10 @@ func (s *service) CreateGroup(ctx context.Context, group NewGroup) (Group, error
 	return Group{}, fmt.Errorf("no identifier is free for %q: %w", name, ErrTaken)
 }
 
+func (s *service) Groups(ctx context.Context) ([]Group, error) {
+	return s.repository.Groups(ctx)
+}
+
 // Resolve answers the participant id names, which is a group's lead.
 func (s *service) Resolve(ctx context.Context, id string) (Participant, error) {
 	p, err := s.repository.Get(ctx, id)

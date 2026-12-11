@@ -28,6 +28,11 @@ type Service interface {
 	// Fits says whether Send takes body as a message's text: one with
 	// text that the daemon reads in one request.
 	Fits(body string) bool
+	// Wake keeps w as the actor's chat to the next owner, a group's
+	// lead for a group, if the hub allows it as a wake. It holds one
+	// that needs the owner's grant and keeps one it refuses as refused.
+	// Asked again under an ID it keeps, it answers what that came to.
+	Wake(ctx context.Context, w Wake) (Woken, error)
 	// Conversation answers the chat between the two participants.
 	Conversation(ctx context.Context, a, b string) ([]Entry, error)
 	// Conversations answers every chat the participant takes part in,
@@ -41,7 +46,7 @@ type Service interface {
 	// Held answers the messages waiting for the owner.
 	Held(ctx context.Context) ([]Message, error)
 	// Approve sends the held message id, once, or granting its sender
-	// that action to its recipient for good.
+	// that action to its recipient for good: wake for a hand-off.
 	Approve(ctx context.Context, id string, forGood bool) error
 	// Refuse keeps the held message id from ever being sent.
 	Refuse(ctx context.Context, id string) error
@@ -63,9 +68,10 @@ type Service interface {
 	// it kept. A daemon that cannot be asked is no error: the tasks wait.
 	// Only one call may run at a time.
 	Deliver(ctx context.Context) ([]Message, error)
-	// Notify calls tell with each reply to a person that no call took
-	// yet. A reply is recorded as told before tell is called, so it is
-	// told once at most, and one tell fails on is not told again.
+	// Notify calls tell with each reply and each hand-off to a person
+	// that no call took yet. Each is recorded as told before tell is
+	// called, so it is told once at most, and one tell fails on is not
+	// told again.
 	Notify(ctx context.Context, tell func(Message) error) error
 }
 

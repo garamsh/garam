@@ -2,29 +2,41 @@ package app
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
-// ReplyNotifier tells the person of each reply a Bot makes to them,
-// once.
+// Titles answers the title of the item id.
+type Titles func(ctx context.Context, id string) (string, error)
+
+// ReplyNotifier tells the person of each reply a Bot makes to them, and
+// of each item handed to them, once.
 type ReplyNotifier struct {
 	messages message.Service
+	titles   Titles
 	send     func(Notification) error
 	sleep    place.Sleep
 }
 
-// NewReplyNotifier returns a ReplyNotifier of messages that tells by
-// send and waits between reads by sleep.
-func NewReplyNotifier(messages message.Service, send func(Notification) error, sleep place.Sleep) *ReplyNotifier {
-	return &ReplyNotifier{messages: messages, send: send, sleep: sleep}
+// NewReplyNotifier returns a ReplyNotifier of messages that names a
+// handed item by titles, tells by send and waits between reads by
+// sleep.
+func NewReplyNotifier(
+	messages message.Service, titles Titles, send func(Notification) error, sleep place.Sleep,
+) *ReplyNotifier {
+	return &ReplyNotifier{messages: messages, titles: titles, send: send, sleep: sleep}
 }
 
 // Run tells at once, so what no earlier run told of is told, and again
 // until ctx ends. It reports each failure to failed.
 func (n *ReplyNotifier) Run(ctx context.Context, failed func(error)) {
 	tell := func(reply message.Message) error {
+		if reply.Item != "" {
+			return n.send(n.handOff(ctx, reply, failed))
+		}
 		return n.send(Notification{
 			ID: reply.ID, Bot: reply.Sender,
 			Title: reply.Sender + " replied", Body: "Open garam to read it.",
@@ -40,5 +52,19 @@ func (n *ReplyNotifier) Run(ctx context.Context, failed func(error)) {
 		if n.sleep(ctx, deliverEvery) != nil {
 			return
 		}
+	}
+}
+
+// handOff is the notification of the hand-off m. An item whose title
+// cannot be read is told of without it, and the failure reported.
+func (n *ReplyNotifier) handOff(ctx context.Context, m message.Message, failed func(error)) Notification {
+	title, err := n.titles(ctx, m.Item)
+	if err != nil {
+		failed(errorx.Wrap(err, fmt.Sprintf("read the title of the item %s", m.Item)))
+		title = "an item"
+	}
+	return Notification{
+		ID: m.ID, Item: m.Item,
+		Title: m.Sender + " handed you " + title, Body: "Open garam to see it.",
 	}
 }

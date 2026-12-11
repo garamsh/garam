@@ -267,9 +267,24 @@ The app around them is [desktop-app.md](./desktop-app.md).
   move, and the next owner is then woken through a `Waker`; a wake held,
   denied or failing leaves the item moved, and a move no answer was
   kept for is asked again once at the next start under the same
-  identifier. Until the wake is built (#2439) the app's waker wakes
-  nobody. `internal/app/` binds the products, processes and items to
-  the page, as the owner, and the rules are under Products below.
+  identifier. `internal/app/` binds the products, processes and items
+  to the page, as the owner, and the rules are under Products below.
+- The app's `Waker` is `internal/message/`'s `Wake`, which keeps a
+  move's wake as the actor's chat to the owner of the process reached,
+  a group's lead for a group, naming the group and the item, under the
+  move's identifier. `Check` decides it as a `wake` with the hand-off
+  as its context, in the actor's chain: the owner's starts one, and a
+  bot's is that of the task it names, one deeper, which may have ended
+  by the time the next start asks again. Allowed, it gives a bot a
+  task whose input is the move's text, or notifies a person and shows
+  in their chat; needing a grant, it is held, and approving it for good
+  grants `wake`; denied, it is kept refused. Asked again under the same
+  identifier it answers what it came to and wakes nobody twice. The
+  owner handing an item to themself is told nothing.
+- A person is notified once for each hand-off to them, recorded as
+  told before it is sent as a reply is, as "the actor handed you" and
+  the item's title; a click raises the window and has the page open the
+  item (`open-item`).
 - `internal/participant/` lists the groups, by identifier, and
   `internal/app/` binds listing and creating them to the page.
 - `internal/boundary/` holds the import rules of decision 2.

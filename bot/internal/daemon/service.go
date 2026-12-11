@@ -71,6 +71,10 @@ type Service interface {
 	// holds the call for the client until it ends (CALL-1 to CALL-9), and answers ErrUnknownTool for a
 	// name absent from the list (CALL-10).
 	CallTool(ctx context.Context, name, tool, mcpName string, arguments json.RawMessage) (v1alpha1.ToolAnswer, error)
+	// PendingToolCalls names the Bot name's open calls no poll has taken, oldest first, and changes
+	// nothing (CALL-3, CALL-5). The conformance fixture drives it, so a test can wait for a call to
+	// arrive before it polls.
+	PendingToolCalls(name string) []string
 	// LapseToolCalls has the deadline of every open call pass now (CALL-7). The conformance fixture
 	// drives it, so a test need not wait two minutes.
 	LapseToolCalls()

@@ -259,6 +259,11 @@ func (f *fixturePlace) control(ctx context.Context) http.Handler {
 	mux.HandleFunc("POST /tool/call", func(w http.ResponseWriter, r *http.Request) {
 		f.callTool(w, r)
 	})
+	mux.HandleFunc("POST /tool/pending", func(w http.ResponseWriter, r *http.Request) {
+		svc, _, _, _ := f.current()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(reference.Pending{IDs: svc.PendingToolCalls(r.URL.Query().Get("bot"))})
+	})
 	mux.HandleFunc("POST /tool/lapse", func(w http.ResponseWriter, _ *http.Request) {
 		svc, _, _, _ := f.current()
 		svc.LapseToolCalls()

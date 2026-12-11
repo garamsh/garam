@@ -319,6 +319,18 @@ func (s *service) lapse(c *toolCall) {
 	s.endCallLocked(c, v1alpha1.ToolError(v1alpha1.ToolErrTimedOut, "no answer came by the deadline"))
 }
 
+func (s *service) PendingToolCalls(bot string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ids := []string{}
+	for _, c := range s.tools.queue {
+		if c.Bot == bot {
+			ids = append(ids, c.ID)
+		}
+	}
+	return ids
+}
+
 func (s *service) LapseToolCalls() {
 	s.mu.Lock()
 	defer s.mu.Unlock()

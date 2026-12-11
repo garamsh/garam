@@ -16,7 +16,7 @@ import (
 )
 
 // gatewayImage is gatewayValues's model gateway image.
-var gatewayImage = "example.com/garam-bot/operator-model-gateway:0123456789ab@sha256:" + strings.Repeat("6", 64)
+var gatewayImage = "example.com/garam/bot/operator-model-gateway:0123456789ab@sha256:" + strings.Repeat("6", 64)
 
 // gatewayValues run the chart's model gateway for the Pod workspaces (operator ADR 0100): workspaceValues
 // without the Pod workspaces' own gateway URL, which the chart then derives.
@@ -480,7 +480,7 @@ func TestChart_RefusesAnIncompleteModelGateway(t *testing.T) {
 			"modelGateway.upstream.egress is required",
 		},
 		"with an image not pinned by digest": {
-			[]string{"--set=images.modelGateway=example.com/garam-bot/operator-model-gateway:0123456789ab"},
+			[]string{"--set=images.modelGateway=example.com/garam/bot/operator-model-gateway:0123456789ab"},
 			"must be <repository>:<tag>@sha256:<digest>",
 		},
 		"without its namespace": {

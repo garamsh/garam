@@ -41,10 +41,10 @@ Each image is published to one repository, holding its release and development i
 
 | Image | Dockerfile | Repository |
 |---|---|---|
-| Manager | `Dockerfile` | `garam-bot/operator-manager` |
-| Connector | `build/connector.Dockerfile` | `garam-bot/operator-connector` |
-| Model gateway | `build/model-gateway.Dockerfile` | `garam-bot/operator-model-gateway` |
-| Tool proxy | `build/tool-proxy.Dockerfile` | `garam-bot/operator-tool-proxy` |
+| Manager | `Dockerfile` | `garam/bot/operator-manager` |
+| Connector | `build/connector.Dockerfile` | `garam/bot/operator-connector` |
+| Model gateway | `build/model-gateway.Dockerfile` | `garam/bot/operator-model-gateway` |
+| Tool proxy | `build/tool-proxy.Dockerfile` | `garam/bot/operator-tool-proxy` |
 
 A deployment references an image as `<repository>:<tag>@sha256:<digest>`. `docs/architecture/delivery.md` states the tag forms, how each image is published, and whether these repositories exist yet. This file claims no tag in them. `gh release list -R garamsh/garam-agent-operator` lists the releases.
 
@@ -84,7 +84,7 @@ make docker-build docker-push IMG=<registry>/<repository>:<tag>
 make deploy IMG=<registry>/<repository>:<tag>
 ```
 
-`docker-push` runs `make verify-image-ref` first, which, outside a release run, refuses a reference under `garam-bot/operator-<image>` unless its tag is a 12-hex commit hash. `make build-installer IMG=<image>` writes a single applyable YAML to `dist/install.yaml`. `docs/architecture/delivery.md` states the procedure for publishing a development image.
+`docker-push` runs `make verify-image-ref` first, which, outside a release run, refuses a reference under `garam/bot/operator-<image>` unless its tag is a 12-hex commit hash. `make build-installer IMG=<image>` writes a single applyable YAML to `dist/install.yaml`. `docs/architecture/delivery.md` states the procedure for publishing a development image.
 
 `make build` builds `bin/manager`, `bin/connector`, `bin/model-gateway` and `bin/tool-proxy`.
 

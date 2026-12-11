@@ -196,10 +196,13 @@ test("keeps the draft of a mail that was not sent and says why", async () => {
   expect(box.value).toBe("Hello");
 });
 
-test("shows a held message as text and approves or refuses it", async () => {
+const openHeld = async () =>
+  fireEvent.click(await screen.findByRole("button", { name: /Held/ }));
+
+test("shows a held mail as text and allows or denies it", async () => {
   const approveMessage = vi.fn(async () => {});
   const refuseMessage = vi.fn(async () => {});
-  const { container } = render(
+  render(
     <Inbox
       core={chatOf({
         heldMessages: async () => [held],
@@ -208,29 +211,44 @@ test("shows a held message as text and approves or refuses it", async () => {
       })}
     />,
   );
-  const card = await screen.findByRole("article", {
-    name: "Held message from Ada",
-  });
-  expect(card.textContent).toContain("Ada to Bo");
-  expect(card.textContent).toContain(held.body);
-  expect(container.querySelector("img")).toBeNull();
+  await openHeld();
+  const opened = screen.getByRole("region", { name: "Opened mail" });
+  expect(opened.textContent).toContain("Ada to Bo");
+  expect(opened.textContent).toContain(held.body);
+  expect(opened.textContent).toContain("No rule allows this mail.");
+  expect(opened.querySelector("img")).toBeNull();
 
-  for (const name of ["Approve once", "Approve for good", "Refuse"]) {
-    const button = within(card).getByRole<HTMLButtonElement>("button", {
-      name,
-    });
-    await waitFor(() => expect(button.disabled).toBe(false));
-    fireEvent.click(button);
-  }
+  fireEvent.click(within(opened).getByRole("button", { name: "Allow once" }));
+  await waitFor(() => expect(approveMessage).toHaveBeenCalledWith("h1", false));
+  await waitFor(() => expect(screen.queryByText("Allow once")).toBeNull());
 
-  expect(approveMessage.mock.calls).toEqual([
-    ["h1", false],
-    ["h1", true],
-  ]);
-  expect(refuseMessage).toHaveBeenCalledWith("h1");
+  await openHeld();
+  fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+  await waitFor(() => expect(refuseMessage).toHaveBeenCalledWith("h1"));
 });
 
-test("shows the conversation a held message belongs to", async () => {
+test("leaves a held mail waiting without asking the core", async () => {
+  const approveMessage = vi.fn(async () => {});
+  const refuseMessage = vi.fn(async () => {});
+  render(
+    <Inbox
+      core={hubOf({
+        heldMessages: async () => [held],
+        approveMessage,
+        refuseMessage,
+      })}
+    />,
+  );
+  await openHeld();
+  fireEvent.click(screen.getByRole("button", { name: "Leave it" }));
+
+  expect(screen.queryByText("No rule allows this mail.")).toBeNull();
+  expect(screen.getByRole("button", { name: /Held/ })).toBeDefined();
+  expect(approveMessage).not.toHaveBeenCalled();
+  expect(refuseMessage).not.toHaveBeenCalled();
+});
+
+test("shows the conversation a held mail belongs to", async () => {
   const conversationBetween = vi.fn(async () => [
     {
       id: "c1",
@@ -250,14 +268,15 @@ test("shows the conversation a held message belongs to", async () => {
       core={chatOf({ heldMessages: async () => [held], conversationBetween })}
     />,
   );
-  const card = await screen.findByRole("article", {
-    name: "Held message from Ada",
+  await openHeld();
+  const opened = screen.getByRole("region", { name: "Opened mail" });
+  expect(within(opened).queryByRole("list")).toBeNull();
+
+  fireEvent.click(within(opened).getByRole("button", { name: "Conversation" }));
+
+  const said = await within(opened).findByRole("list", {
+    name: "Conversation",
   });
-  expect(within(card).queryByRole("list")).toBeNull();
-
-  fireEvent.click(within(card).getByRole("button", { name: "Conversation" }));
-
-  const said = await within(card).findByRole("list", { name: "Conversation" });
   expect(conversationBetween).toHaveBeenCalledWith("ada", "bo");
   expect(said.textContent).toBe("Bo saidWhat do you need?");
 });
@@ -305,7 +324,93 @@ test("says who asks for what and grants or refuses it", async () => {
   expect(refuseGrantRequest).toHaveBeenCalledWith("r1");
 });
 
-test("says why an approval failed", async () => {
+test("takes a held mail off the list once it is allowed or denied", async () => {
+  for (const [name, call] of [
+    ["Allow once", "approveMessage"],
+    ["Deny", "refuseMessage"],
+  ] as const) {
+    let waiting = [held];
+    const answer = vi.fn(async () => {
+      waiting = [];
+    });
+    render(
+      <Inbox
+        core={hubOf({ heldMessages: async () => waiting, [call]: answer })}
+      />,
+    );
+    await openHeld();
+    fireEvent.click(screen.getByRole("button", { name }));
+
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByText(/Held/)).toBeNull());
+    expect(screen.queryByText("No rule allows this mail.")).toBeNull();
+    cleanup();
+  }
+});
+
+test("says why a held mail was not denied and keeps it", async () => {
+  render(
+    <Inbox
+      core={hubOf({ heldMessages: async () => [held], refuseMessage: refusal })}
+    />,
+  );
+  await openHeld();
+  fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t deny the mail: denied: over the wake chain's",
+  );
+  expect(screen.getByText("No rule allows this mail.")).toBeDefined();
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "Deny" }).disabled,
+  ).toBe(false);
+});
+
+test("moves focus into an opened mail and back to its row", async () => {
+  render(<Inbox core={hubOf({ inbox: async () => [mail({ read: true })] })} />);
+  const row = await screen.findByRole("button", {
+    name: /The report is ready/,
+  });
+  fireEvent.click(row);
+
+  const pane = screen.getByRole("region", { name: "Opened mail" });
+  await waitFor(() => expect(document.activeElement).toBe(pane));
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Back to the mail list" }),
+  );
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: /The report is ready/ }),
+    ),
+  );
+});
+
+test("clears the alert about a mail not marked read once another opens", async () => {
+  let fail = true;
+  const all = [
+    mail({ id: "m0", body: "Earlier", read: true }),
+    mail({ id: "m1" }),
+  ];
+  render(
+    <Inbox
+      core={hubOf({
+        inbox: async () => all,
+        markRead: async () => {
+          if (fail) throw new Error("locked");
+        },
+      })}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: /The report/ }));
+  expect((await screen.findByRole("alert")).textContent).toContain("locked");
+
+  fail = false;
+  fireEvent.click(screen.getByRole("button", { name: /Earlier/ }));
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+});
+
+test("says why a held mail was not allowed", async () => {
   render(
     <Inbox
       core={chatOf({
@@ -314,12 +419,38 @@ test("says why an approval failed", async () => {
       })}
     />,
   );
-
-  fireEvent.click(await screen.findByRole("button", { name: "Approve once" }));
+  await openHeld();
+  fireEvent.click(screen.getByRole("button", { name: "Allow once" }));
 
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "Couldn’t approve the message: denied: over the wake chain's",
+    "Couldn’t allow the mail: denied: over the wake chain's",
   );
+});
+
+test("says why the inbox or the held mail could not be read", async () => {
+  render(
+    <Inbox
+      core={hubOf({
+        inbox: async () => {
+          throw new Error("core is down");
+        },
+        heldMessages: async () => {
+          throw new Error("held is down");
+        },
+      })}
+    />,
+  );
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t read the inbox: core is down",
+  );
+});
+
+test("draws a bot sender with its avatar", async () => {
+  const { container } = render(
+    <Inbox core={hubOf({ inbox: async () => [mail({})] })} />,
+  );
+  await screen.findByRole("button", { name: /Ada/ });
+  expect(container.querySelector("li svg, li img, li canvas")).not.toBeNull();
 });
 
 test("changes the bot-to-bot switch and the limits", async () => {

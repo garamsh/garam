@@ -2,8 +2,10 @@ package store_test
 
 import (
 	"database/sql"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -133,21 +135,23 @@ func TestOpen_RecordsAsToldTheChatsKeptBeforeVersion13(t *testing.T) {
 		"a chat kept before is in the conversation already; a reply or a hand-off still waits to be told")
 }
 
-func TestOpen_RunsTheBotsKeptBeforeVersion14OnClaudeCode(t *testing.T) {
+func TestOpen_RunsTheBotsKeptBeforeEnginesOnClaudeCode(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "hub.db")
 	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
 	require.NoError(t, err)
 	files, err := filepath.Glob("migrations/*.sql")
 	require.NoError(t, err)
-	for _, file := range files[:13] {
+	before := slices.Index(files, filepath.Join("migrations", "0016_bot_engines.sql"))
+	require.Positive(t, before)
+	for _, file := range files[:before] {
 		statements, err := os.ReadFile(file)
 		require.NoError(t, err)
 		_, err = db.Exec(string(statements))
 		require.NoError(t, err, file)
 	}
-	_, err = db.Exec("PRAGMA user_version = 13")
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
 	require.NoError(t, err)
-	_, err = db.Exec(`INSERT INTO participants VALUES
+	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role, soul) VALUES
 		('owner', 'person', 'Ada', '', ''), ('mira', 'bot', 'mira', 'Writer', '')`)
 	require.NoError(t, err)
 	require.NoError(t, db.Close())

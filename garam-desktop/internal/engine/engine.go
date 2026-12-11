@@ -1,6 +1,6 @@
 // Package engine is the catalog of the engines a bot can run on: the
 // agent harnesses garam supports, each named as a Bot's
-// spec.agent.harness names it (ADR-0225).
+// spec.agent.harness names it (ADR-0226).
 package engine
 
 import (

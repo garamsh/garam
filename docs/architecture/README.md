@@ -1942,7 +1942,7 @@ ADRs:
   reader, over Starred bots, Settings and the account; Settings holds
   every other section in one list; supersedes 0204 in part; accepted,
   built (#2460)
-- [0225](./adr/0225-a-bot-runs-on-the-engine-its-owner-picks-from-the-desktop-cores-catalog-and-a-change-of-engine-carries-the-conversation-by-a-hand-off-file.md)
+- [0226](./adr/0226-a-bot-runs-on-the-engine-its-owner-picks-from-the-desktop-cores-catalog-and-a-change-of-engine-carries-the-conversation-by-a-hand-off-file.md)
   — the desktop core holds the catalog of engines a bot runs on (Claude
   Code, Codex, opencode, Google Antigravity, pi), each with its program,
   whether `PATH` holds it, its sign-in and its hosts; a bot keeps its

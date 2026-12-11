@@ -1,11 +1,10 @@
-# ADR 0225: A bot runs on the engine its owner picks from the desktop core's catalog, and a change of engine carries the conversation by a hand-off file
+# ADR 0226: A bot runs on the engine its owner picks from the desktop core's catalog, and a change of engine carries the conversation by a hand-off file
 
 > Status: accepted
 > Date: 2026-12-11
 
-Drafted for #2476, which reserves no number: 0224 is held by the open
-pull request #2471, so 0225 is the next free one on `dev` and in the
-open pull requests.
+Drafted for #2476, which reserves no number: 0224 is #2471's, so 0225
+is the next free one on `dev` and in the open pull requests.
 
 ## Context
 

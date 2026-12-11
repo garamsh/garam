@@ -253,7 +253,7 @@ answers and cancels its session over interface 12 (LOGIN-1 to
 LOGIN-8), and `internal/app/`'s `LoginService` binds it. Claude Code is
 the one engine of the catalog the place signs in to; the others are
 signed in to by the owner running the engine's own program, as the
-catalog names it (ADR-0225). The token a
+catalog names it (ADR-0226). The token a
 sign-in makes never reaches the app: the daemon writes it to the
 place's login store (LOGIN-4, LOGIN-7, ADR 0058).
 

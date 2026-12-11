@@ -26,7 +26,7 @@ const organization = "local"
 
 // MemoryNote follows a bot's SOUL in its declared instructions
 // (ADR-0219 decision 6). Its hand-off carries a conversation across a
-// change of engine (ADR-0225).
+// change of engine (ADR-0226).
 const MemoryNote = "Keep your memory in /workspace/MEMORY.md and in files under /workspace/memory/, " +
 	"and read it before you work. " +
 	"Keep a hand-off of each conversation in /workspace/handoff/, one Markdown file named " +

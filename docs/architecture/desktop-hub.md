@@ -44,7 +44,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   followed by the memory note. A name the hub or the daemon holds gets
   the next suffix; a failed declaration removes the participant.
 - `internal/engine/` holds the catalog of engines a bot runs on
-  (ADR-0225): Claude Code, Codex, opencode, Google Antigravity and pi,
+  (ADR-0226): Claude Code, Codex, opencode, Google Antigravity and pi,
   each with the program it runs as, whether `PATH` holds that program,
   how it signs in, and the hosts it reaches its model at, which only
   Claude Code's names yet. `internal/app/`'s `EngineService` binds it.
@@ -378,7 +378,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   own memory on its data volume (decision 6).
 - It runs on the engine its owner picks from the core's catalog, and a
   change of engine keeps its SOUL and memory and carries each
-  conversation by the hand-off file the bot keeps (ADR-0225).
+  conversation by the hand-off file the bot keeps (ADR-0226).
 - Its workers are its harness's helpers, with its authority and no
   other (decision 7).
 
@@ -477,6 +477,6 @@ Where the ADR is silent the hub decides (#2438):
 - [ADR 0223](./adr/0223-a-bot-lists-the-tools-of-each-connector-it-was-given-under-the-connectors-name-and-the-hub-checks-every-call.md)
   — a connector's tools in the lists of the bots given it, and the
   check of each call
-- [ADR 0225](./adr/0225-a-bot-runs-on-the-engine-its-owner-picks-from-the-desktop-cores-catalog-and-a-change-of-engine-carries-the-conversation-by-a-hand-off-file.md)
+- [ADR 0226](./adr/0226-a-bot-runs-on-the-engine-its-owner-picks-from-the-desktop-cores-catalog-and-a-change-of-engine-carries-the-conversation-by-a-hand-off-file.md)
   — the catalog of engines, a bot's engine and the hand-off that
   carries a conversation across a change of it, amending 0219

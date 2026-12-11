@@ -135,7 +135,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   and another format is refused.
   A list carries no content, the document changed last first.
   `internal/app/` binds listing, reading, creating, changing and
-  removing to the page, as the owner, which no screen calls yet.
+  removing to the page, as the owner.
+- A document's `md` is rendered and its `md` and `html` kept to an
+  allowlist in the core, and the page's documents screen shows them
+  only in a frame `sandbox=""` under a policy that loads and runs
+  nothing; `txt` it shows as text. The screen lists the documents with
+  their title, description, format and author, opens one, and creates,
+  edits and removes them
+  ([ADR 0221](./adr/0221-a-documents-html-is-kept-to-an-allowlist-in-the-core-and-shown-in-a-frame-sandboxed-of-everything.md)).
 - `internal/connectors/` holds the personal connectors the owner adds
   by hand: an identifier made from the name as a bot's is, a name, a
   server URL and a keyring reference, with its SQLite code in
@@ -178,8 +185,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   through the same checks as the owner's, whose reason the bot reads; a
   change leaves what it does not name as it was, and no bot removes a
   document. `read_document` carries the content once, in its text, so
-  the largest document fits in one answer. Its `daemon/` serves them over interface 12 release 0.6.0
-  while the app runs: it puts their list on each bot's `hub` entry,
+  the largest document fits in one answer. Its `daemon/` serves them
+  over interface 12 release 0.6.0 while the app runs: it puts their list on each bot's `hub` entry,
   keeps a poll of calls waiting and answers each by its deadline. A
   daemon older than 0.6.0 or unreachable is waited for, and the bots
   chat as before. Every Bot the app writes declares the `hub` entry,
@@ -239,7 +246,8 @@ and handing an item on wakes the next owner (decisions 14 and 15).
   [bot ADR 0038](../../bot/docs/architecture/adr/0038-garam-brokers-external-apps-through-one-official-app-per-service-scopes-in-garam-iam-and-short-narrowed-tokens.md).
 - Automations are chat from the owner on a schedule (decision 17).
 - Documents are readable and writable by every participant, and their
-  HTML runs no script (decision 18).
+  HTML runs no script (decision 18): it is kept to an allowlist and
+  shown in a sandboxed frame (ADR 0221).
 
 ## Open questions
 
@@ -254,3 +262,5 @@ and handing an item on wakes the next owner (decisions 14 and 15).
   — the hub
 - [ADR 0202](./adr/0202-the-desktop-app-is-a-wails-application-in-garam-desktop-with-a-go-core-and-two-clients-that-never-meet.md)
   — the app, superseded in part by 0219
+- [ADR 0221](./adr/0221-a-documents-html-is-kept-to-an-allowlist-in-the-core-and-shown-in-a-frame-sandboxed-of-everything.md)
+  — a document's HTML, kept and sandboxed

@@ -97,6 +97,35 @@ export interface Automation extends AutomationDraft {
   nextAt: string | null;
 }
 
+// The formats a document's content is written in.
+export type DocumentFormat = "md" | "html" | "txt";
+
+// A document as a list shows it, without its content. The author
+// created it and the editor last changed it, each a participant.
+export interface DocumentSummary {
+  id: string;
+  title: string;
+  description: string;
+  format: DocumentFormat;
+  author: string;
+  editor: string;
+  createdAt: string;
+  changedAt: string;
+}
+
+// A document with its content.
+export interface HubDocument extends DocumentSummary {
+  content: string;
+}
+
+// What the owner writes of a document.
+export interface DocumentDraft {
+  title: string;
+  description: string;
+  content: string;
+  format: DocumentFormat;
+}
+
 // The owner's participant id, as the core fixes it.
 export const OWNER = "owner";
 
@@ -108,6 +137,8 @@ const SETTINGS =
   "github.com/garamsh/garam/garam-desktop/internal/app.SettingsService";
 const AUTOMATIONS =
   "github.com/garamsh/garam/garam-desktop/internal/app.AutomationService";
+const DOCUMENTS =
+  "github.com/garamsh/garam/garam-desktop/internal/app.DocumentService";
 
 // What the page asks of the hub.
 export const hubCore = {
@@ -174,6 +205,26 @@ export const hubCore = {
     )) as Automation,
   removeAutomation: async (id: string) => {
     await Call.ByName(`${AUTOMATIONS}.RemoveAutomation`, id);
+  },
+  // The documents without their content, the one changed last first.
+  documents: async () =>
+    ((await Call.ByName(`${DOCUMENTS}.Documents`)) ?? []) as DocumentSummary[],
+  document: async (id: string) =>
+    (await Call.ByName(`${DOCUMENTS}.Document`, id)) as HubDocument,
+  // A document's content as the HTML the core kept for the sandboxed
+  // frame.
+  documentHtml: async (id: string) =>
+    (await Call.ByName(`${DOCUMENTS}.DocumentHTML`, id)) as string,
+  createDocument: async (draft: DocumentDraft) =>
+    (await Call.ByName(`${DOCUMENTS}.CreateDocument`, draft)) as HubDocument,
+  changeDocument: async (id: string, draft: DocumentDraft) =>
+    (await Call.ByName(
+      `${DOCUMENTS}.ChangeDocument`,
+      id,
+      draft,
+    )) as HubDocument,
+  removeDocument: async (id: string) => {
+    await Call.ByName(`${DOCUMENTS}.RemoveDocument`, id);
   },
 };
 

@@ -34,4 +34,16 @@ export const stubHub: HubCore = {
     throw new Error("no hub");
   },
   removeAutomation: async () => {},
+  documents: async () => [],
+  document: async () => {
+    throw new Error("no hub");
+  },
+  documentHtml: async () => "",
+  createDocument: async () => {
+    throw new Error("no hub");
+  },
+  changeDocument: async () => {
+    throw new Error("no hub");
+  },
+  removeDocument: async () => {},
 };

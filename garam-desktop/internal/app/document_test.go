@@ -28,6 +28,20 @@ func (w *writers) Change(_ context.Context, editor, _ string, _ document.Draft) 
 	return document.Document{}, nil
 }
 
+func (w *writers) Get(_ context.Context, id string) (document.Document, error) {
+	return document.Document{
+		Summary: document.Summary{ID: id, Format: document.FormatHTML},
+		Content: `<p onclick="x()">kept</p><script>x()</script>`,
+	}, nil
+}
+
+func TestDocumentService_ShowsTheHTMLKept(t *testing.T) {
+	shown, err := app.NewDocumentService(&writers{}).DocumentHTML(t.Context(), "d1")
+
+	require.NoError(t, err)
+	assert.Equal(t, "<p>kept</p>", shown)
+}
+
 func TestDocumentService_WritesAsTheOwner(t *testing.T) {
 	w := &writers{}
 	s := app.NewDocumentService(w)

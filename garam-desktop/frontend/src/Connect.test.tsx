@@ -186,13 +186,13 @@ test("ends the core's wait when the sign-in is cancelled", async () => {
 test("keeps the bots of a signed-out PC and offers signing in", async () => {
   render(<App core={coreOf({ signedIn: async () => false }, [BOT])} />);
   toBots();
-  await heading("Nothing needs you");
+  await heading("helper");
 
   click("Sign in");
 
   await heading("Sign in to garam");
   click("Not now");
-  await heading("Nothing needs you");
+  await heading("helper");
 });
 
 test("signs out from the account menu", async () => {

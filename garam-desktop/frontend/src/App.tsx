@@ -8,7 +8,7 @@ import { BotScreen } from "./BotScreen";
 import { Chat } from "./Chat";
 import { ConnectDialog } from "./ConnectDialog";
 import { ClaudeLogin } from "./ClaudeLogin";
-import { Dashboard } from "./Dashboard";
+import { BotList } from "./BotList";
 import { Documents } from "./Documents";
 import { Inbox } from "./Inbox";
 import { message } from "./message";
@@ -25,9 +25,10 @@ import { Sidebar } from "./Sidebar";
 import { type MenuId, parsePrefs, type SidebarPrefs } from "./sidebarPrefs";
 import { SignIn } from "./SignIn";
 import { type Star, StarsContext, useStoredStars } from "./stars";
-import { clock, waitsForModel } from "./state";
+
 import { useStored } from "./stored";
 import { Toast, type Undoable } from "./Toast";
+import { waitsForModel } from "./state";
 import { type PcConnection, useConnection } from "./useConnection";
 
 // How long after one answer the list is asked for again.
@@ -331,9 +332,8 @@ export function App({ core }: { core: Core }) {
     }
   };
 
-  // A pause leaves for the dashboard, where its row says what follows.
+  // The bot's row and screen say what follows a pause.
   const paused = (done: Undoable) => {
-    setOpen(undefined);
     setUndo(done);
     retry();
   };
@@ -352,7 +352,10 @@ export function App({ core }: { core: Core }) {
         <Shell
           closed={prefs.closed}
           setClosed={setClosed}
-          wide={(shown === "settings" || shown === "store") && !signingIn}
+          wide={
+            (shown === "settings" || shown === "store" || shown === "bots") &&
+            !signingIn
+          }
           sidebar={
             <Sidebar
               prefs={prefs}
@@ -521,12 +524,7 @@ function Content({
       </div>
     );
   }
-  // A failed read leaves no later one's words on the verdict.
-  const checked = failure
-    ? `last checked at ${clock(new Date(read.at).toISOString())}`
-    : busy
-      ? "checking…"
-      : "checked just now";
+  const selected = open ?? read.bots[0]?.name;
   const registered =
     connected || (at.step === "held" && at.registration.state === "Registered");
   const empty = registered
@@ -550,30 +548,26 @@ function Content({
           Couldn’t check just now: {failure}
         </p>
       )}
-      {open === undefined ? (
-        <>
-          <ClaudeLogin core={core} waiting={read.bots.some(waitsForModel)} />
-          <Dashboard
-            bots={read.bots}
-            checked={checked}
+      <ClaudeLogin core={core} waiting={read.bots.some(waitsForModel)} />
+      <BotList
+        bots={read.bots}
+        selected={selected}
+        open={setOpen}
+        newBot={newBot}
+        empty={empty}
+      >
+        {selected !== undefined && (
+          <BotScreen
+            key={selected}
+            name={selected}
+            bot={read.bots.find((bot) => bot.name === selected)}
             now={Date.now()}
-            open={setOpen}
-            newBot={newBot}
-            empty={empty}
+            core={core}
+            changed={retry}
+            paused={paused}
           />
-        </>
-      ) : (
-        <BotScreen
-          key={open}
-          name={open}
-          bot={read.bots.find((bot) => bot.name === open)}
-          now={Date.now()}
-          core={core}
-          back={() => setOpen(undefined)}
-          changed={retry}
-          paused={paused}
-        />
-      )}
+        )}
+      </BotList>
     </>
   );
 }

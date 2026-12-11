@@ -5,9 +5,18 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@garam/design/ui/dropdown-menu";
-import { ChevronLeftIcon, EllipsisIcon } from "lucide-react";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@garam/design/ui/tabs";
+import { EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 
+import { Automations } from "./Automations";
+import { BotConnectors } from "./BotConnectors";
+import { BotInstructions } from "./BotInstructions";
 import { BotLookSetting } from "./BotLookSetting";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { Dot } from "./Dot";
@@ -37,7 +46,6 @@ export function BotScreen({
   bot,
   now,
   core,
-  back,
   changed,
   paused,
 }: {
@@ -46,7 +54,6 @@ export function BotScreen({
   bot?: Bot;
   now: number;
   core: Core;
-  back: () => void;
   // The Bot was changed: the list is read again.
   changed: () => void;
   paused: (done: Undoable) => void;
@@ -62,14 +69,6 @@ export function BotScreen({
   };
   return (
     <>
-      <button
-        type="button"
-        onClick={back}
-        className="flex items-center gap-1 self-start text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ChevronLeftIcon aria-hidden className="size-4" />
-        Bots
-      </button>
       <div className="flex items-start gap-3">
         <HubAvatar id={name} size={48} />
         <div className="min-w-0 flex-1">
@@ -107,19 +106,38 @@ export function BotScreen({
           {failure}
         </p>
       )}
-      <BotLookSetting core={core} id={name} saved={changed} />
       {bot ? (
         <>
-          <Now bot={bot} now={now} resume={start} />
-          {waitsForModel(bot) && <ClaudeLogin core={core} waiting />}
-          <EngineSetting
-            key={name}
-            core={core}
-            bot={bot}
-            now={now}
-            changed={changed}
-          />
-          <Today bot={bot} openLink={core.openLink} />
+          <Tabs defaultValue="overview" className="gap-4">
+            <TabsList variant="line">
+              <TabsTrigger value="overview">Overview</TabsTrigger>
+              <TabsTrigger value="instructions">Instructions</TabsTrigger>
+              <TabsTrigger value="connectors">Connectors</TabsTrigger>
+              <TabsTrigger value="automations">Automations</TabsTrigger>
+            </TabsList>
+            <TabsContent value="overview" className="flex flex-col gap-4">
+              <BotLookSetting core={core} id={name} saved={changed} />
+              <Now bot={bot} now={now} resume={start} />
+              {waitsForModel(bot) && <ClaudeLogin core={core} waiting />}
+              <EngineSetting
+                key={name}
+                core={core}
+                bot={bot}
+                now={now}
+                changed={changed}
+              />
+              <Today bot={bot} openLink={core.openLink} />
+            </TabsContent>
+            <TabsContent value="instructions">
+              <BotInstructions core={core} bot={bot} changed={changed} />
+            </TabsContent>
+            <TabsContent value="connectors">
+              <BotConnectors core={core} bot={name} />
+            </TabsContent>
+            <TabsContent value="automations">
+              <Automations core={core} bot={name} />
+            </TabsContent>
+          </Tabs>
           {asking === "pause" && (
             <PauseDialog
               bot={bot}
@@ -142,9 +160,12 @@ export function BotScreen({
           )}
         </>
       ) : (
-        <p className="text-sm text-muted-foreground">
-          This bot is no longer on this PC.
-        </p>
+        <>
+          <BotLookSetting core={core} id={name} saved={changed} />
+          <p className="text-sm text-muted-foreground">
+            This bot is no longer on this PC.
+          </p>
+        </>
       )}
     </>
   );

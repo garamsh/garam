@@ -6,7 +6,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 
 ## Status and tier
 
-- **Version:** `v1alpha1`, pre-stable. `SpecRelease` is 0.4.0 (VER-1). 0.2.0 adds a Bot's activity (ACT-1 to ACT-8) and stopping after the current task (STOP-5 to STOP-10). 0.3.0 lets the admitted uids change while the daemon runs (T-4) and lets an admitted uid reach the socket by a POSIX ACL entry (T-3). 0.4.0 adds the place owner's login to a harness's own account, the sessions that sign it in, and each Bot's auth kind (LOGIN-1 to LOGIN-9, OBJ-9, ADR 0058). 0.5.0 adds messages: a client gives a Bot a message, reads how its task ended and takes it (MSG-1 to MSG-8, ADR 0060).
+- **Version:** `v1alpha1`, pre-stable. `SpecRelease` is 0.6.0 (VER-1). 0.2.0 adds a Bot's activity (ACT-1 to ACT-8) and stopping after the current task (STOP-5 to STOP-10). 0.3.0 lets the admitted uids change while the daemon runs (T-4) and lets an admitted uid reach the socket by a POSIX ACL entry (T-3). 0.4.0 adds the place owner's login to a harness's own account, the sessions that sign it in, and each Bot's auth kind (LOGIN-1 to LOGIN-9, OBJ-9, ADR 0058). 0.5.0 adds messages: a client gives a Bot a message, reads how its task ended and takes it (MSG-1 to MSG-8, ADR 0060). 0.6.0 adds tools: the place owner's client serves a Bot the tools it declares in `garam` mode, takes its calls and answers them (TOOLS-1 to TOOLS-5, CALL-1 to CALL-10, ADR 0061).
   - **0.4.0 correction, after `api/v0.19.0`.** LOGIN-2, LOGIN-4 and LOGIN-8 were corrected without a release, because the tagged text rested `loggedIn` on the harness's own check of its login, and that check (`claude auth status`) answers signed in for any token, a made-up one included. A login is `loggedIn` only on a verification the provider answered (LOGIN-2), and a token is written only after one (LOGIN-4). What a client sees differently: a `DELETE` of a session whose write has begun answers 200 with the session still `verifying`, and the session ends as the write does (LOGIN-8). No member changed, and no production server had served 0.4.0's logins.
 - **Implementations it must admit from the start:**
 
@@ -15,7 +15,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
   | Server | `garam-bot daemon` (goal 5.4) | An in-memory server in `reference/` beside this file, which serves a fixture place |
   | Client | The PC app (garam#2128), garam's host connector (garam#2134), the `garam-bot` CLI | `ReferenceClient` in `conformance/client/`, the client suite's own control |
 
-  The two references are built and pass their suites. The production server, `garam-bot daemon` (`internal/daemon/`), passes the server suite for release 0.5.0, the login cases included, running the harness's own login in its image and writing the token it prints to the place's store once an authenticated call of the harness with it succeeds; it starts its host child and serves it no workspace yet (goal 5.4). No production client is built. A controller's connector, garam's host connector included, is admitted for everything but a login, which the place owner's uids alone reach (T-5).
+  The two references are built and pass their suites. The production server, `garam-bot daemon` (`internal/daemon/`), serves release 0.5.0 and passes the server suite for it, the login cases included, running the harness's own login in its image and writing the token it prints to the place's store once an authenticated call of the harness with it succeeds; it starts its host child and serves it no workspace yet (goal 5.4). No production client is built. A controller's connector, garam's host connector included, is admitted for everything but a login, which the place owner's uids alone reach (T-5).
 
 - **What `v1` needs:** two server implementations and two production client implementations that pass the suites.
 
@@ -51,7 +51,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
   - It MUST admit only its own effective uid and the uids its configuration lists. The list MAY change while the daemon runs, and a peer whose uid left it is refused from its next request.
   - For any other peer, it MUST answer the first request with 403 `forbidden_peer` and close the connection. It MUST NOT act on that request.
 - **T-5. The login is the place owner's.**
-  - Every admitted peer has the same rights, but for a login: the daemon MUST serve the login routes and the login data in `state` and `changes` only to the uids its configuration names as the place owner's, and MUST refuse them to every other admitted peer, a controller's connector included.
+  - Every admitted peer has the same rights, but for a login and for tools (TOOLS-5): the daemon MUST serve the login routes and the login data in `state` and `changes` only to the uids its configuration names as the place owner's, and MUST refuse them to every other admitted peer, a controller's connector included.
   - The daemon MUST NOT key a login on the account it runs as. The package runs the daemon as the system account `garam-bot`, which is no person's client, and admits the owner's own uid through its admission directory (T-4, ADR 0057): the owner's uid is what a login keys on, not the daemon's. Where the daemon runs as the owner's own user service, its own uid is one of the owner uids, and a connector running as that same uid reaches the login with it.
   - To a peer that is not an owner uid, a login route is answered 403 `login_forbidden`, and `state` and `changes` carry no `logins`.
   - This version has no authentication beyond T-3, T-4 and this, and no `Authorization` header.
@@ -78,6 +78,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 | 403 | `forbidden_peer` | The peer's uid is not admitted (T-4) |
 | 403 | `read_only` | The resource's origin is a file of the daemon's configuration or declarations directory (OBJ-6, BIND-3) |
 | 403 | `login_forbidden` | The peer is admitted but is not the place owner, whose login alone this is (T-5) |
+| 403 | `tool_forbidden` | The peer is admitted but is not the place owner, whose tools alone these are (TOOLS-5). Since 0.6.0 |
 | 404 | `not_found` | No such resource, or no such path in this version |
 | 409 | `owner_conflict` | The write would change an object's owner (OBJ-5) |
 | 409 | `already_claimed` | The registration was claimed before (REG-4) |
@@ -87,6 +88,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 | 409 | `login_not_waiting` | No session of the given `id` waits for a code (LOGIN-6) |
 | 409 | `message_held` | The Bot was given a message under that identifier, taken or not (MSG-1, MSG-7). Since 0.5.0 |
 | 409 | `message_not_done` | The message's task has not ended (MSG-7). Since 0.5.0 |
+| 409 | `tool_not_declared` | The Bot declares no `garam`-mode tool of that name (TOOLS-2). Since 0.6.0 |
 | 410 | `cursor_expired` | The cursor is from another start of the daemon or was purged (WATCH-5) |
 | 412 | `precondition_failed` | `If-Match` names a revision the resource no longer has (OBJ-7) |
 | 413 | `request_too_large` | T-7 |
@@ -100,7 +102,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 
   | Member | Type | What |
   |---|---|---|
-  | `versions` | list | Each version served: `{"version": "v1alpha1", "specRelease": "0.5.0"}` |
+  | `versions` | list | Each version served: `{"version": "v1alpha1", "specRelease": "0.6.0"}` |
   | `daemon.version` | string | The daemon's own build version, display text |
   | `declaration.versions` | list | Interface 1's versions the daemon reads, each with the `specRelease` it reads |
 
@@ -217,6 +219,66 @@ A client gives a Bot a message, reads how the task it became ended and what it a
 - **MSG-6.** The daemon MUST keep a message and its result across its restarts until a client takes it, in DMN-4's directory.
 - **MSG-7.** `DELETE` takes a done message: 204, and the daemon holds the message no longer, so `GET` answers 404. A message identifier once given is never free again for that Bot: the daemon MUST answer a second `PUT` under it 409 `message_held`, across its restarts. `DELETE` answers 409 `message_not_done` to a waiting message, and 404 `not_found` as `GET` does.
 - **MSG-8.** Deleting a Bot drops its messages and their identifiers.
+
+## Tools
+
+`PUT`, `GET` and `DELETE` on `/daemon/v1alpha1/objects/Bot/{name}/tools/{tool}`, `GET /daemon/v1alpha1/toolcalls` and `PUT /daemon/v1alpha1/toolcalls/{id}`. Since 0.6.0: a client that relies on these routes requires release 0.6.0 (VER-3).
+
+The client serves a Bot the tools the Bot declares in interface 1's `garam` mode: a `tools` entry with neither `server` nor a credential (TOOL-1 there). It tells the daemon which MCP tools each such entry offers, takes the Bot's calls of them, and answers each one (ADR 0061). The daemon speaks MCP to the Bot's harness and carries only the calls. These routes are the place owner's alone (TOOLS-5).
+
+### Tool lists
+
+- **TOOLS-1.** `PUT` gives the list of the MCP tools that the Bot's entry `{tool}` offers. The body is `{"tools": [...]}`, at most 128, each with these members, and the daemon answers 200 with the list it now holds:
+
+  | Member | Type | What |
+  |---|---|---|
+  | `name` | string | The MCP tool's name, 1 to 128 of `A-Z a-z 0-9 _ -`, unique in the list |
+  | `title` | string | Optional display name |
+  | `description` | string | Optional, what the tool does, as the Bot's model reads it |
+  | `inputSchema` | object | The JSON Schema of the call's arguments, an object whose `type` is `object` |
+  | `annotations` | object | Optional, MCP's tool annotations, passed as given |
+
+- **TOOLS-2.** The daemon answers 404 `not_found` for a Bot that does not exist, and 409 `tool_not_declared` where the Bot declares no `garam`-mode entry named `{tool}`. A list that breaks TOOLS-1 is answered 400 `invalid_request`, and the daemon keeps the list it held.
+- **TOOLS-3.** `GET` answers the list, 200, or 404 `not_found` where the Bot does not exist or holds none for `{tool}`. `DELETE` drops it, 204, or answers 404 `not_found` as `GET` does.
+- **TOOLS-4.** The daemon MUST keep a list across its restarts, in DMN-4's directory, and MUST drop it when its Bot is deleted or its Bot's entry stops being a `garam`-mode one. The harness of the Bot is told of the list the daemon holds when it lists the entry's tools, and of none where the daemon holds no list.
+- **TOOLS-5.** The daemon MUST serve the routes of this section only to the uids its configuration names as the place owner's, as T-5 serves a login, and MUST answer any other admitted peer 403 `tool_forbidden`. The calls carry the Bot's work and an answer acts as its tool server.
+
+### Calls
+
+- **CALL-1.** A call is one MCP `tools/call` the Bot's harness makes of a `garam`-mode entry. The daemon holds it, open, until it is answered or ends (CALL-7). Each call has these members:
+
+  | Member | Type | What |
+  |---|---|---|
+  | `id` | string | The daemon's identifier, 1 to 128 of `A-Z a-z 0-9 . _ -`, never given to another call, across restarts |
+  | `bot` | string | The Bot's name |
+  | `task` | string | The identifier of the message the Bot's current task handles: MSG-1's `id` for a message given over this API |
+  | `tool` | string | The `tools` entry's name |
+  | `name` | string | The MCP tool's name |
+  | `arguments` | object | The call's arguments, as the harness sent them |
+  | `deadline` | time | When the call ends unanswered (CALL-7) |
+
+- **CALL-2.** `bot` MUST be the Bot whose credential the harness's request carried, issued by the place for that Bot, and never a value the request names. `task` MUST be the one the Bot's host reports as its task in hand when the call arrives. A call that arrives while the Bot has no task in hand is not held: the harness is answered `no_task` (CALL-8). The daemon decides no permission: the client decides on `bot`, `task`, the tool and the arguments, which are the Bot's own and untrusted.
+- **CALL-3.** `GET /daemon/v1alpha1/toolcalls?wait=<seconds>` takes the calls no poll has taken, of every Bot, and answers `{"calls": [...]}`, 200, oldest first. Where none waits, the daemon MUST hold the request up to `wait` seconds and answer as soon as one arrives, and answers an empty list after it. `wait` is from 0 to 50 and defaults to 50; another value is answered 400 `invalid_request`.
+- **CALL-4.** The daemon MUST answer each call to one poll at most, once, and never again: an answer the client did not read leaves the call to end at its deadline (CALL-7). A client that serves tools keeps a poll waiting: it polls again at once after each answer.
+- **CALL-5.** `PUT /daemon/v1alpha1/toolcalls/{id}` answers a call the client was given, with this body, and the daemon answers 204 and gives it to the harness as MCP's `CallToolResult`:
+
+  | Member | Type | What |
+  |---|---|---|
+  | `content` | list | MCP content blocks, each an object with a string `type`, passed as given |
+  | `structuredContent` | object | Optional, MCP's structured result, passed as given |
+  | `isError` | bool | Optional, true where the tool failed, as MCP reads it |
+
+  The body is at most 1 MiB, `MaxToolPayload`; a larger one, or one that breaks the table, is answered 400 `invalid_request`, and the call stays open. A call that is not open, never given, answered already or ended, is answered 404 `not_found`.
+- **CALL-6.** A call's `arguments`, serialised, are at most 1 MiB. The daemon MUST NOT hold a larger one, and answers the harness `too_large`.
+- **CALL-7.** A call ends, and the harness is answered a tool error (CALL-8), where:
+  - no poll takes it within 5 seconds of its arrival, `ToolClaimWindow`: `no_client`;
+  - it is not answered by its `deadline`, 2 minutes after its arrival, `ToolCallTimeout`: `timed_out`;
+  - its Bot is deleted: `bot_deleted`.
+
+  A call also ends where the harness's request ends before its answer, and on the daemon's restart, which ends the harness's request.
+- **CALL-8.** A tool error is a `CallToolResult` with `isError` true and one `text` content block that starts with its code and a colon, such as `no_client: no client serves this tool`. The codes are `no_client`, `timed_out`, `too_many_calls`, `no_task`, `too_large` and `bot_deleted`, an open enumeration. A tool error ends the call, and not the task: the Bot's model reads it.
+- **CALL-9.** The daemon MUST hold at most 16 open calls of one Bot, `MaxOpenToolCalls`. A call past that is not held: the harness is answered `too_many_calls`.
+- **CALL-10.** A call of a tool name absent from the list the daemon holds (TOOLS-4) is not held: the harness is answered as MCP answers an unknown tool, a JSON-RPC error `-32602`.
 
 ## Workspaces
 
@@ -375,6 +437,7 @@ These are what the client suite tests.
 - **CLI-9.** A client that signs a login in requires release 0.4.0 (VER-3). It MUST hand the person a session's `url` only where it is an absolute `https` URL, and otherwise reports the session as failed.
 - **CLI-10.** A client MUST send a session's code once, and MUST NOT send it again after any answer or after no answer: it starts a new session instead. It MUST NOT write a code to a disk or a log, and drops it once sent.
 - **CLI-11.** A controller MUST NOT start, answer or cancel a login's session, and MUST NOT read a login: a login is the place owner's, and the client that signs it in is one the owner uses, such as the PC app or the CLI. The daemon refuses such a call from a controller's peer (T-5).
+- **CLI-12.** A client that serves tools requires release 0.6.0 (VER-3) and runs as one of the place owner's uids (TOOLS-5). It keeps a poll of CALL-3 waiting while it serves, answers each call it takes once, before its `deadline`, and decides each on its `bot` and `task` (CALL-2). It MUST NOT write a call's arguments or its answer to a log.
 
 ## Daemon obligations
 
@@ -388,10 +451,11 @@ What `garam-bot daemon` (goal 5.4) must do beyond serving the routes above. The 
   - otherwise the reported condition.
 - **DMN-7.** The daemon records a Bot's tasks (ACT-1) from what the host child tells it, and tells the host child of a pending stop (STOP-6). Interface 9 carries both (ADR 0047).
 - **DMN-3.** The daemon writes each Workspace object's `Ready` condition as ADR 0050 derives it, with its reasons (`Running`, `Pending`, `Asleep`, `ClassNotFound`, `ProviderUnavailable`, `Failed`).
-- **DMN-4.** The daemon keeps objects of origin `api`, stop flags, bindings of origin `api`, messages with their results (MSG-6) and the identifiers given (MSG-7) across its restarts. It stores them in a directory that only its account may read. It keeps no secret value in the objects, flags and bindings: interface 1 names a secret only by reference (SEC-1). A message's content and result are text the daemon keeps as given.
+- **DMN-4.** The daemon keeps objects of origin `api`, stop flags, bindings of origin `api`, messages with their results (MSG-6), the identifiers given (MSG-7) and tool lists (TOOLS-4) across its restarts. It stores them in a directory that only its account may read. It keeps no secret value in the objects, flags and bindings: interface 1 names a secret only by reference (SEC-1). A message's content and result, and a tool list, are text the daemon keeps as given.
 - **DMN-5.** The daemon re-reads its declarations directory on a change to it, and at least every 60 seconds. It applies the same admission to the directory's objects as OBJ-3 does. A file that fails admission is left out, and the daemon logs it by name.
 - **DMN-6.** The daemon logs no request body and no `Authorization`-like value. It logs no registration token (REG-2), no login code, and no long-lived token, and it logs no harness output but the address of LOGIN-5 (LOGIN-7).
 - **DMN-8.** The daemon runs a login's sessions and its checks against the place's login store one at a time, and gives Bots the login as ADR 0058 says.
+- **DMN-9.** The daemon's tool proxy serves a Bot's `garam`-mode tools to its harness over MCP's Streamable HTTP transport, as interface 8's tool surface does, and answers MCP's `initialize`, `tools/list` and `tools/call` itself: the list from TOOLS-4, and each call as CALL-1 to CALL-10 say. It reaches the harness through a Unix socket it binds into each workspace, so the Bot declares no network for it (ADR 0061). The daemon logs no call's arguments and no answer.
 
 ## How a third party drives it
 

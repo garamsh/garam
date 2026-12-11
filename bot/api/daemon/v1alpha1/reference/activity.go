@@ -12,7 +12,11 @@ import (
 )
 
 // StartTask is a Bot's host telling the daemon that a task began (ACT-1, ACT-8).
-func (s *Server) StartTask(name, summary string) error {
+func (s *Server) StartTask(name, summary string) error { return s.StartMessageTask(name, summary, "") }
+
+// StartMessageTask is StartTask of a task that handles message, which the Bot's calls of its tools
+// name (CALL-2). A task of no message holds no call.
+func (s *Server) StartMessageTask(name, summary, message string) error {
 	if summary == "" || strings.ContainsAny(summary, "\r\n") || len([]rune(summary)) > v1alpha1.MaxSummary {
 		return errors.New("a summary is one line of 1 to 200 characters")
 	}
@@ -27,6 +31,7 @@ func (s *Server) StartTask(name, summary string) error {
 	s.endTaskLocked(name, v1alpha1.OutcomeCancelled, nil)
 	activity := s.activityLocked(name)
 	activity.Current = &v1alpha1.CurrentTask{Summary: summary, StartedAt: s.now()}
+	s.tools.messages[name] = message
 	s.activity[name] = &activity
 	s.changed(v1alpha1.ChangeObject, v1alpha1.KindBot+"/"+name)
 	return nil
@@ -50,6 +55,7 @@ func (s *Server) EndTask(name, outcome string, links []v1alpha1.Link, ago time.D
 		return errors.New("no current task")
 	}
 	s.finishLocked(name, outcome, links, s.now().Add(-ago))
+	delete(s.tools.messages, name) // a task that ended is not in hand (CALL-2)
 	if s.stopping[name] {
 		s.completeStopLocked(name)
 	}
@@ -71,6 +77,7 @@ func (s *Server) endTaskLocked(name, outcome string, links []v1alpha1.Link) {
 	if s.activityLocked(name).Current != nil {
 		s.finishLocked(name, outcome, links, s.now())
 	}
+	delete(s.tools.messages, name)
 }
 
 // finishLocked moves the current task into the finished ones, newest first (ACT-2, ACT-5). s.mu is held.

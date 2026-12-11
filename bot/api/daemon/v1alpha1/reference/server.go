@@ -85,6 +85,7 @@ type Server struct {
 	logins        map[string]*login
 	// messages holds each Bot's messages by identifier, nil where taken, which a restart keeps (MSG-6).
 	messages map[string]map[string]*v1alpha1.Message
+	tools    tools
 	key      *ecdsa.PrivateKey
 	kid      string
 }
@@ -129,6 +130,7 @@ func New(opts Options) *Server {
 		bindings:   map[string]v1alpha1.Binding{},
 		logins:     map[string]*login{},
 		messages:   map[string]map[string]*v1alpha1.Message{},
+		tools:      newTools(),
 	}
 	checked := s.now()
 	s.logins[LoginHarness] = &login{Login: v1alpha1.Login{Harness: LoginHarness, State: v1alpha1.LoginMissing, CheckedAt: &checked}}
@@ -150,6 +152,7 @@ func (s *Server) start() {
 	s.wake = make(chan struct{})
 	s.registrations = map[string]*registration{}
 	s.activity = map[string]*v1alpha1.Activity{}
+	s.restartToolsLocked()
 	for _, l := range s.logins {
 		l.Session, l.code = nil, ""
 	}
@@ -205,6 +208,12 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 	route(p+"/objects/Bot/{name}/messages/{id}", map[string]http.HandlerFunc{
 		http.MethodGet: s.getMessage, http.MethodPut: s.putMessage, http.MethodDelete: s.deleteMessage,
 	})
+	route(p+"/objects/Bot/{name}/tools/{tool}", map[string]http.HandlerFunc{
+		http.MethodPut: ownerTools(owners, s.putToolList), http.MethodGet: ownerTools(owners, s.getToolList),
+		http.MethodDelete: ownerTools(owners, s.deleteToolList),
+	})
+	route(p+v1alpha1.ToolCallsPath, map[string]http.HandlerFunc{http.MethodGet: ownerTools(owners, s.pollToolCalls)})
+	route(p+v1alpha1.ToolCallsPath+"/{id}", map[string]http.HandlerFunc{http.MethodPut: ownerTools(owners, s.answerToolCall)})
 	route(p+"/objects/Bot/{name}/start", map[string]http.HandlerFunc{http.MethodPost: s.stopper(false)})
 	route(p+"/workspaces", map[string]http.HandlerFunc{http.MethodGet: s.listWorkspaces})
 	route(p+"/workspaces/{name}", map[string]http.HandlerFunc{http.MethodGet: s.getWorkspace})
@@ -418,6 +427,9 @@ func (s *Server) store(o *object) {
 	}
 	o.value.SetGeneration(generation)
 	s.objects[key] = o
+	if o.kind == v1alpha1.KindBot {
+		s.pruneToolsLocked(o.name)
+	}
 	s.writeStatus(o)
 }
 
@@ -526,6 +538,7 @@ func (s *Server) deleteObject(w http.ResponseWriter, r *http.Request) {
 		delete(s.stopping, name)
 		delete(s.messages, name)
 		delete(s.activity, name)
+		s.pruneToolsLocked(name)
 	}
 	s.changed(v1alpha1.ChangeObject, kind+"/"+name)
 	w.WriteHeader(http.StatusNoContent)

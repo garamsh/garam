@@ -20,15 +20,18 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `workspace put FILE` | Places the workspace in `FILE`, as JSON, among the place's workspaces, replacing one of its name. | `done` |
 | `workspace delete NAME` | Removes the workspace `NAME` from the place. | `done` |
 | `restart` | Restarts the daemon, keeping what DMN-4 keeps. | `done` |
-| `task start BOT SUMMARY` | Tells the daemon, as `BOT`'s host does, that a task began (ACT-1). | `done` |
+| `task start BOT SUMMARY [--message ID]` | Tells the daemon, as `BOT`'s host does, that a task began (ACT-1), handling the message `ID` where it is given (CALL-2). | `done` |
 | `task end BOT OUTCOME [--link URL] [--ago DURATION]` | Tells the daemon that `BOT`'s current task ended with `OUTCOME`, `DURATION` before now, now by default. | `done` |
 | `message BOT ID OUTCOME RESULT` | Ends the task of `BOT`'s waiting message `ID`, as `BOT`'s host does, with `OUTCOME` and `RESULT` (MSG-3, MSG-5). `RESULT` is every argument after `OUTCOME`, joined by single spaces. | `done` |
+| `tool call BOT TOOL NAME ARGUMENTS` | Calls the MCP tool `NAME` of `BOT`'s `garam`-mode entry `TOOL` with `ARGUMENTS`, a JSON object, as `BOT`'s harness does through the daemon's tool proxy, and waits for the call to end (CALL-1, DMN-9). `ARGUMENTS` of `-` reads the object from stdin, for one too large for a command line. A fixture process that is killed ends the harness's request (CALL-7). `result` is the `CallToolResult` the harness reads, and `rpcError` the JSON-RPC error's `code` and `message` where MCP answers one (CALL-10). | `result` or `rpcError` |
+| `tool pending BOT` | Names `BOT`'s open calls no poll has taken, oldest first, and changes nothing (CALL-3, CALL-5). | `ids` |
+| `tool lapse` | Has the `deadline` of every open call pass now (CALL-7). | `done` |
 | `credential AUDIENCE [--lifetime DURATION]` | Issues the place's credential for `AUDIENCE`, living `DURATION`, 10 minutes by default (CRED-2). | `credential` |
 | `login check HARNESS STATE` | Has the harness's check of its login find `STATE`, as the harness itself would report it, and the daemon take it (LOGIN-2). `unknown` is a check that failed. | `done` |
 | `login url HARNESS URL` | Has the harness's next login print `URL` as its address (LOGIN-5). | `done` |
 | `login code HARNESS` | Names the code the harness takes for its session waiting for one, as the person would read it from the address. | `code` |
 | `denied-socket` | Names a socket serving the same place that admits no peer at all (T-4). | `socket` |
-| `controller-socket` | Names a socket serving the same place to an admitted peer that is not a uid the place names as its login's, and the uid it does name, so its login routes are refused (T-5). | `socket`, `owner` |
+| `controller-socket` | Names a socket serving the same place to an admitted peer that is not a uid the place names as its login's, and the uid it does name, so its login and tool routes are refused (T-5, TOOLS-5). | `socket`, `owner` |
 
 ## Server suite
 
@@ -64,6 +67,17 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/messages/gives-reads-and-takes-a-message` | MSG-1's 201 and 409, MSG-3, MSG-7, its 409 after a take included |
 | `server/messages/refuses-a-message-it-cannot-take` | MSG-1's 404 and its identifier and content rules |
 | `server/messages/keeps-across-a-restart-and-drops-with-the-bot` | MSG-6, MSG-8 |
+| `server/tools/keeps-a-bots-tool-list` | TOOLS-1, TOOLS-3, TOOLS-4: kept across a restart, dropped with the Bot |
+| `server/tools/refuses-a-list-it-cannot-take` | TOOLS-2: a Bot that does not exist, an entry with a `server`, a broken list |
+| `server/tools/are-the-place-owners-alone` | TOOLS-5 |
+| `server/tools/delivers-a-call-once-and-takes-its-answer` | CALL-1, CALL-2, CALL-3, CALL-4, CALL-5, its 404 before a poll takes the call and after the answer |
+| `server/tools/ends-a-call-no-client-takes` | CALL-7's `no_client`, CALL-8 |
+| `server/tools/ends-a-call-unanswered-by-its-deadline` | CALL-7's `timed_out`, CALL-5's 404 after it |
+| `server/tools/holds-no-call-without-a-task-or-a-tool` | CALL-2's `no_task`, before a task and after it ends, and the task in hand, not one that ended; CALL-10 |
+| `server/tools/holds-16-open-calls-of-a-bot` | CALL-9 |
+| `server/tools/holds-no-call-past-1-mib` | CALL-6 |
+| `server/tools/ends-a-call-of-a-deleted-bot` | CALL-7's `bot_deleted`, CALL-5's 404 after it |
+| `server/tools/ends-a-call-the-harness-gave-up` | CALL-7's end with the harness's request, for a call no poll has taken |
 | `server/workspaces/answers-the-places-workspaces` | WS-1, WS-2 |
 | `server/bindings/put-creates-then-replaces` | BIND-1, BIND-2 |
 | `server/bindings/a-files-binding-is-read-only` | BIND-1, BIND-3 |
@@ -105,6 +119,7 @@ What the suite does not hold, and why:
 - WATCH-6 is held only as far as the tests wait. WATCH-7's 429 past the daemon's bound is not held: the bound is the daemon's own, and a daemon with none passes.
 - LOGIN-2's verifications and store checks and when they run, the 60 seconds LOGIN-4 and LOGIN-6 hold an answer, LOGIN-7's disk and log, and LOGIN-8's 10 minutes, are not waited out or seen at a socket. LOGIN-4's and LOGIN-8's store left as it was, LOGIN-4's one whole token, LOGIN-8's cancel once the write has begun, and DMN-8, bind the daemon's harness runs, which its own tests hold.
 - CRED-4 binds the server that verifies a credential, not the daemon. VER-3 to VER-5 bind the client.
+- CALL-7's end with the harness's request is held for a call no poll has taken, the one state a test reads without changing it: a taken call shows only to its answer, which would answer it if it were still open.
 
 ## Client suite
 
@@ -128,4 +143,4 @@ The suite for a client (CLI-1 to CLI-6, CLI-9 and CLI-10) is built under `confor
 
 A client that signs no login in skips the last three: it plugs in as a `client.Login` where it does.
 
-CLI-7, CLI-8, CLI-10's disk and log, and CLI-11 are not held: the suite sees what a client sends, not what it writes to a disk or a log, the client's `Client` writes no object, and which client a controller is the suite does not know. The PC app, garam's host connector and the `garam-bot` CLI bind their own clients to the suite where they are built.
+CLI-7, CLI-8, CLI-10's disk and log, CLI-11 and CLI-12 are not held: the suite sees what a client sends, not what it writes to a disk or a log, the client's `Client` writes no object, and which client a controller is the suite does not know. CLI-12 binds a client that serves tools, and the suite's scripted daemon serves no tool routes and `client.ReferenceClient` serves no tools: the hub, the one client that serves them, holds it in its own tests where it is built. The PC app, garam's host connector and the `garam-bot` CLI bind their own clients to the suite where they are built.

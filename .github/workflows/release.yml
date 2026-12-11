@@ -305,7 +305,17 @@ jobs:
           aws-region: ap-northeast-2
       - run: |
           aws s3 cp packaging/out/dist/ "s3://$RELEASES_BUCKET/$VERSION/" --recursive
-          aws s3 cp "s3://$RELEASES_BUCKET/index.json" current-index.json || : >current-index.json
+          # Only a clear "not found" starts an empty list; any other
+          # read error stops the job, so a denied or failed read never
+          # overwrites the release list.
+          if err=$(aws s3 cp "s3://$RELEASES_BUCKET/index.json" current-index.json 2>&1); then
+            :
+          elif printf '%s' "$err" | grep -Eq '\(404\)|NoSuchKey|does not exist'; then
+            : >current-index.json
+          else
+            printf '%s\n' "$err" >&2
+            exit 1
+          fi
           node tooling/release-index.mjs "$VERSION" "$PRERELEASE" packaging/out/dist current-index.json >index.json
           aws s3 cp index.json "s3://$RELEASES_BUCKET/index.json" --content-type application/json --cache-control 'max-age=60'
 

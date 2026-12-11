@@ -34,8 +34,10 @@ after 0230 in the open pull requests.
    `make package`, uploads the files, then builds the new `index.json`
    with `tooling/release-index.mjs` from the one in storage and uploads
    it last, so the index never names a file the storage lacks. A
-   version already listed is replaced, so a re-run repairs a partial
-   release. The bucket and the writing role are the repository
+   version already listed is merged per product, since garam and mvmd
+   upload under one version, so a re-run repairs a partial release. Only
+   a clear not-found on reading `index.json` starts an empty list; any
+   other read error fails the job rather than overwrite the list. The bucket and the writing role are the repository
    variables `RELEASES_BUCKET` and `RELEASES_ROLE_ARN`; while either is
    unset the job fails at its first step, and no address or ARN is in
    the workflow. `mvmd` uploads its own packages under the same

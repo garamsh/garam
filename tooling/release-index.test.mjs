@@ -79,6 +79,41 @@ describe("buildIndex", () => {
     assert.equal(again.releases.length, 2);
   });
 
+  it("merges garam and mvmd under one version, each replacing only itself", () => {
+    const garamOnly = dir("garam-only", { "garam_1.0.0_amd64.deb": "g1" });
+    const mvmdOnly = dir("mvmd-only", { "mvmd-1.0.0.x86_64.rpm": "m1" });
+    const garamAgain = dir("garam-again", { "garam_1.0.0_amd64.deb": "g22" });
+    const one = buildIndex({
+      version: "1.0.0",
+      prerelease: false,
+      dist: garamOnly,
+      now,
+    });
+    const two = buildIndex({
+      version: "1.0.0",
+      prerelease: false,
+      dist: mvmdOnly,
+      current: one,
+      now,
+    });
+    assert.equal(two.releases.length, 1);
+    assert.deepEqual(two.releases[0].files.map((f) => f.product).sort(), [
+      "garam",
+      "mvmd",
+    ]);
+    const three = buildIndex({
+      version: "1.0.0",
+      prerelease: false,
+      dist: garamAgain,
+      current: two,
+      now,
+    });
+    const files = three.releases[0].files;
+    assert.equal(files.length, 2);
+    assert.equal(files.find((f) => f.product === "garam").size, 3);
+    assert.equal(files.find((f) => f.product === "mvmd").size, 2);
+  });
+
   it("refuses a directory without a package", () => {
     const empty = dir("empty", { "notes.txt": "x" });
     assert.throws(

@@ -47,16 +47,22 @@ export function buildIndex({ version, prerelease, dist, current, now }) {
     });
   if (files.length === 0)
     throw new Error(`no package in ${dist}: nothing published`);
-  const others = (current?.releases ?? []).filter((r) => r.version !== version);
+  const releases = current?.releases ?? [];
+  const same = releases.find((r) => r.version === version);
+  // garam and mvmd publish under one version from two repositories, so
+  // a version is merged per product: this run replaces the files of the
+  // products it carries and keeps those of the others.
+  const products = new Set(files.map((f) => f.product));
+  const kept = (same?.files ?? []).filter((f) => !products.has(f.product));
   return {
     releases: [
       {
         version,
         prerelease,
         date: now.toISOString().replace(/\.\d+Z$/u, "Z"),
-        files,
+        files: [...kept, ...files],
       },
-      ...others,
+      ...releases.filter((r) => r.version !== version),
     ],
   };
 }

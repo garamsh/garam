@@ -39,8 +39,8 @@ const done = { state: SecretState.SecretDone, detail: "" };
 const type = (form: HTMLElement, label: string, value: string) =>
   fireEvent.change(within(form).getByLabelText(label), { target: { value } });
 
-const press = (within_: HTMLElement, name: string) =>
-  fireEvent.click(within(within_).getByRole("button", { name }));
+const press = (inside: HTMLElement, name: string) =>
+  fireEvent.click(within(inside).getByRole("button", { name }));
 
 const fill = async () => {
   fireEvent.click(await screen.findByRole("button", { name: "New secret" }));

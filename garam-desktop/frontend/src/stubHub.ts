@@ -1,5 +1,6 @@
 import {
   ConnectorState,
+  DocumentLevel,
   type Group,
   type HubCore,
   type Item,
@@ -60,6 +61,41 @@ export const stubHub: HubCore = {
     throw new Error("no hub");
   },
   removeDocument: async () => {},
+  documentFolders: async () => ({ folders: [], top: [] }),
+  createDocumentFolder: async () => {
+    throw new Error("no hub");
+  },
+  changeDocumentFolder: async () => {
+    throw new Error("no hub");
+  },
+  removeDocumentFolder: async () => {},
+  moveDocument: async () => {
+    throw new Error("no hub");
+  },
+  setDocumentRule: async () => {},
+  documentAccess: async () => DocumentLevel.LevelEdit,
+  documentEditors: async () => [],
+  documentHistory: async () => [],
+  undoDocumentVersion: async () => {
+    throw new Error("no hub");
+  },
+  documentSuggestions: async () => [],
+  suggestDocumentChange: async () => {
+    throw new Error("no hub");
+  },
+  decideDocumentSuggestion: async () => {
+    throw new Error("no hub");
+  },
+  documentCopies: async () => [],
+  documentCopy: async () => {
+    throw new Error("no hub");
+  },
+  writeDocumentCopy: async () => {
+    throw new Error("no hub");
+  },
+  decideDocumentCopy: async () => {
+    throw new Error("no hub");
+  },
   connectors: async () => [],
   addConnector: async () => {
     throw new Error("no hub");

@@ -29,7 +29,12 @@ export {
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 export { Every } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
 export { SignInState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/connectors";
-export { Format as DocumentFormat } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
+export {
+  Format as DocumentFormat,
+  Kind as VersionKind,
+  Level as DocumentLevel,
+  State as ReviewState,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 export { TaskState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 export { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 export type Participant = participant.Participant;
@@ -48,6 +53,18 @@ export type Automation = automation.Automation;
 export type DocumentSummary = document.Summary;
 export type HubDocument = document.Document;
 export type DocumentDraft = document.Draft;
+export type DocumentFolder = document.Folder;
+export type FolderRule = document.Rule;
+export type FolderRules = Awaited<
+  ReturnType<typeof DocumentService.DocumentFolders>
+>;
+export type DocumentEditor = document.Editor;
+export type DocumentVersion = document.Version;
+export type Suggestion = document.Suggestion;
+export type NewSuggestion = document.NewSuggestion;
+export type DraftCopy = document.Copy;
+export type DraftCopyView = document.CopyView;
+export type NewDraftCopy = document.NewCopy;
 export type Connector = connectors.Connector;
 export type NewConnector = connectors.NewConnector;
 export type SignIn = connectors.SignIn;
@@ -144,6 +161,46 @@ export const hubCore = {
   removeDocument: async (id: string) => {
     await DocumentService.RemoveDocument(id);
   },
+  // The folders, each with its rules, and the rules at the top.
+  documentFolders: async () => await DocumentService.DocumentFolders(),
+  createDocumentFolder: async (name: string, parent: string) =>
+    await DocumentService.CreateDocumentFolder({ name, parent }),
+  changeDocumentFolder: async (id: string, name: string, parent: string) =>
+    await DocumentService.ChangeDocumentFolder(id, { name, parent }),
+  removeDocumentFolder: async (id: string) => {
+    await DocumentService.RemoveDocumentFolder(id);
+  },
+  moveDocument: async (id: string, folder: string) =>
+    await DocumentService.MoveDocument(id, folder),
+  // Sets what a participant may do in a folder, "" for the top; no
+  // level takes the rule away.
+  setDocumentRule: async (rule: FolderRule) => {
+    await DocumentService.SetDocumentRule(rule);
+  },
+  // What the owner may do in a document: edit directly, or suggest.
+  documentAccess: async (id: string) =>
+    await DocumentService.DocumentAccess(id),
+  // Who has the document open or changed it a moment ago.
+  documentEditors: async (id: string) =>
+    (await DocumentService.DocumentEditors(id)) ?? [],
+  // Every version, the latest first.
+  documentHistory: async (id: string) =>
+    (await DocumentService.DocumentHistory(id)) ?? [],
+  undoDocumentVersion: async (id: string, number: number) =>
+    await DocumentService.UndoDocumentVersion(id, number),
+  documentSuggestions: async (id: string) =>
+    (await DocumentService.DocumentSuggestions(id)) ?? [],
+  suggestDocumentChange: async (suggestion: NewSuggestion) =>
+    await DocumentService.SuggestDocumentChange(suggestion),
+  decideDocumentSuggestion: async (id: string, accept: boolean) =>
+    await DocumentService.DecideDocumentSuggestion(id, accept),
+  documentCopies: async (id: string) =>
+    (await DocumentService.DocumentCopies(id)) ?? [],
+  documentCopy: async (id: string) => await DocumentService.DocumentCopy(id),
+  writeDocumentCopy: async (copy: NewDraftCopy) =>
+    await DocumentService.WriteDocumentCopy(copy),
+  decideDocumentCopy: async (id: string, apply: boolean) =>
+    await DocumentService.DecideDocumentCopy(id, apply),
   connectors: async () => (await ConnectorService.Connectors()) ?? [],
   addConnector: async (connector: NewConnector) =>
     await ConnectorService.Add(connector),

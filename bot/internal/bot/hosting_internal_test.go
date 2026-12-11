@@ -228,7 +228,7 @@ func TestReports_SendsABotsTasksInOrderRepeatingOnlyWhatTask3Repeats(t *testing.
 				w.WriteHeader(http.StatusNoContent)
 			}
 			member := newTestReports(t, s.client(t, &fakeClock{at: time.Now()})).member("mira")
-			member.TaskStarted("from Ada")
+			member.TaskStarted("from Ada", "m-ada")
 			member.TaskEnded(TaskDone, []TaskLink{{URL: "https://work.test/1", Title: "one"}})
 
 			want := 2
@@ -246,10 +246,10 @@ func TestReports_SendsABotsTasksInOrderRepeatingOnlyWhatTask3Repeats(t *testing.
 			started, ended := got[0], got[len(got)-1]
 			assert.Equal(t, started.path, ended.path, "TASK-2: one task")
 			assert.True(t, strings.HasPrefix(started.path, hosting.BotsPath+"mira"+hosting.TasksSegment))
-			assert.JSONEq(t, `{"summary":"from Ada"}`, started.body)
-			assert.JSONEq(t, `{"summary":"from Ada","outcome":"done","links":[{"url":"https://work.test/1","title":"one"}]}`, ended.body)
+			assert.JSONEq(t, `{"summary":"from Ada","message":"m-ada"}`, started.body)
+			assert.JSONEq(t, `{"summary":"from Ada","outcome":"done","links":[{"url":"https://work.test/1","title":"one"}],"message":"m-ada"}`, ended.body)
 
-			member.TaskStarted("from Bo")
+			member.TaskStarted("from Bo", "")
 			require.Eventually(t, func() bool { return len(s.requests()) == want+1 }, 5*time.Second, time.Millisecond)
 			assert.NotEqual(t, started.path, s.requests()[want].path, "TASK-1: a new identifier for each task")
 		})

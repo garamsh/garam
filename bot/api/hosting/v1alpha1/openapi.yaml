@@ -171,6 +171,7 @@ components:
           maxItems: 10
           items: { $ref: "#/components/schemas/Link" }
           description: What the bot's agent adapter reported of an ended task.
+        message: { type: string, pattern: "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$", description: "The identifier of the message the task handles, interface 12's MSG-1 id for a message given over that API. Since 0.3.0." }
     Link:
       type: object
       required: [url]

@@ -1,0 +1,207 @@
+package toolproxy
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	toolproxy "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
+)
+
+// ErrUnknownTool is a call of an MCP tool absent from the list a Sink holds, answered as MCP answers an
+// unknown tool (interface 12's CALL-10).
+var ErrUnknownTool = errors.New("unknown tool")
+
+// UnknownToolCode is the JSON-RPC code MCP answers a call of an unknown tool with (CALL-10).
+const UnknownToolCode = jsonrpc.CodeInvalidParams
+
+// Sink holds the garam-mode tools a place's client serves: at a PC, the daemon, which hands each call
+// to its owner's client over interface 12 (ADR 0061). Neither method decides a permission.
+type Sink interface {
+	// GaramTools is the list of MCP tools bot's garam-mode entry tool offers, empty where the client
+	// gave none. It answers ErrUnknown where the place holds no bot of bot's name and uid, or the bot
+	// declares no garam-mode entry of that name.
+	GaramTools(ctx context.Context, bot Bot, tool string) ([]daemon.Tool, error)
+	// CallGaramTool holds one call of the MCP tool name until it ends, and answers how it ended: the
+	// client's answer, or a tool error (CALL-7, CALL-8). It answers ErrUnknownTool for a name absent
+	// from the list (CALL-10), and ErrUnknown as GaramTools does.
+	CallGaramTool(ctx context.Context, bot Bot, tool, name string, arguments json.RawMessage) (daemon.ToolAnswer, error)
+}
+
+// GaramConfig is what a Garam serves under.
+type GaramConfig struct {
+	// Sink takes the calls.
+	Sink Sink
+	// SigningKey signs the tool tokens Garam issues, a P-256 key. A key made at each start voids the
+	// tokens of the start before, which the place issues again (interface 7's TOK-1).
+	SigningKey *ecdsa.PrivateKey
+	// Now is the clock. Nil is time.Now.
+	Now func() time.Time
+	// TokenLife is a tool token's life, at least a second. Zero, or above an hour, is an hour.
+	TokenLife time.Duration
+	// BotBurst and BotEvery are each bot's limit on the surface. Zero is 120 calls, one back every half
+	// second, as Proxy's.
+	BotBurst int
+	BotEvery time.Duration
+	// Log takes Garam's failures, never a token, a call's arguments or an answer (DMN-9). Nil discards
+	// them.
+	Log *slog.Logger
+}
+
+// Garam is the tool surface of a place's garam-mode tools, whose server is the place's own client: it
+// answers MCP's initialize, tools/list and tools/call itself, over MCP's Streamable HTTP transport at
+// interface 8's tool paths, and hands each call to its Sink (interface 12's DMN-9). The bot a call is
+// of is the one its tool token names, never a value the request names (CALL-2).
+type Garam struct {
+	cfg    GaramConfig
+	tokens *tokens
+	bots   *limits
+}
+
+// NewGaram returns the Garam under cfg.
+func NewGaram(cfg GaramConfig) (*Garam, error) {
+	switch {
+	case cfg.Sink == nil || cfg.SigningKey == nil:
+		return nil, errors.New("a garam tool surface needs its sink and its signing key")
+	case cfg.SigningKey.Curve != elliptic.P256():
+		return nil, errors.New("the signing key is not a P-256 key, as ES256 signs with")
+	case cfg.TokenLife < 0 || cfg.TokenLife > 0 && cfg.TokenLife < time.Second:
+		return nil, errors.New("a tool token lives at least a second")
+	}
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	if cfg.TokenLife == 0 || cfg.TokenLife > toolproxy.MaxTokenLife {
+		cfg.TokenLife = toolproxy.MaxTokenLife
+	}
+	if cfg.BotBurst <= 0 || cfg.BotEvery <= 0 {
+		cfg.BotBurst, cfg.BotEvery = 120, 500*time.Millisecond
+	}
+	if cfg.Log == nil {
+		cfg.Log = slog.New(slog.DiscardHandler)
+	}
+	return &Garam{
+		cfg: cfg, tokens: &tokens{signing: cfg.SigningKey},
+		bots: &limits{burst: cfg.BotBurst, every: cfg.BotEvery},
+	}, nil
+}
+
+// Issue signs a tool token of bot's garam-mode entry tool, and answers it with its life. It answers
+// ErrUnknown where the sink holds no such bot or entry.
+func (g *Garam) Issue(ctx context.Context, bot Bot, tool string) (string, time.Duration, error) {
+	if _, err := g.cfg.Sink.GaramTools(ctx, bot, tool); err != nil {
+		return "", 0, err
+	}
+	token, err := g.tokens.issue(bot, tool, g.cfg.Now(), g.cfg.TokenLife)
+	return token, g.cfg.TokenLife, err
+}
+
+// Surface serves the tool surface at interface 8's tool paths.
+func (g *Garam) Surface() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if v := recover(); v != nil {
+				if v == http.ErrAbortHandler { //nolint:errorlint // the sentinel is compared, as net/http does
+					panic(v)
+				}
+				g.cfg.Log.Error("the garam tool surface failed a request", "panic", v)
+				writeError(w, http.StatusInternalServerError, toolproxy.CodeTemporarilyUnavailable, "the surface failed")
+			}
+		}()
+		g.serve(w, r)
+	})
+}
+
+func (g *Garam) serve(w http.ResponseWriter, r *http.Request) {
+	name, below := strings.CutPrefix(r.URL.EscapedPath(), toolproxy.ToolsPath)
+	if !below || !toolproxy.IsToolName(name) {
+		writeError(w, http.StatusNotFound, toolproxy.CodeNotFound, "the tool surface serves no such call")
+		return
+	}
+	now := g.cfg.Now()
+	bot, named, err := g.tokens.verify(toolproxy.BearerToken(r.Header.Get(toolproxy.HeaderAuthorization)), now)
+	if err != nil {
+		w.Header().Set(toolproxy.HeaderAuthenticate, `Bearer error="invalid_token"`)
+		writeError(w, http.StatusUnauthorized, toolproxy.CodeInvalidToken, "the tool token is missing, invalid or expired")
+		return
+	}
+	if named != name {
+		writeError(w, http.StatusForbidden, toolproxy.CodeForbidden, "the token is for another tool")
+		return
+	}
+	list, err := g.cfg.Sink.GaramTools(r.Context(), bot, name)
+	switch {
+	case errors.Is(err, ErrUnknown):
+		writeError(w, http.StatusForbidden, toolproxy.CodeForbidden, "the token's bot no longer declares the tool")
+		return
+	case err != nil:
+		g.cfg.Log.Warn("the garam tools could not be read", "bot", bot.Name, "tool", name, "error", err)
+		writeError(w, http.StatusServiceUnavailable, toolproxy.CodeTemporarilyUnavailable, "the place's tools cannot be read now")
+		return
+	}
+	if !g.bots.allow(bot.UID, now) {
+		w.Header().Set(toolproxy.HeaderRetryAfter, strconv.Itoa(g.bots.retryAfter()))
+		writeError(w, http.StatusTooManyRequests, toolproxy.CodeTemporarilyUnavailable, "the bot's limit is reached")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, toolproxy.MaxRequestBody)
+	server := g.server(bot, name, list)
+	mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
+		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}).ServeHTTP(w, r)
+}
+
+// server is the MCP server of one request: list's tools, each call handed to the sink as bot's.
+func (g *Garam) server(bot Bot, tool string, list []daemon.Tool) *mcp.Server {
+	server := mcp.NewServer(&mcp.Implementation{Name: "garam-tools", Version: "1"}, nil)
+	for _, t := range list {
+		offered := &mcp.Tool{Name: t.Name, Title: t.Title, Description: t.Description, InputSchema: t.InputSchema}
+		if len(t.Annotations) > 0 {
+			var annotations mcp.ToolAnnotations
+			if json.Unmarshal(t.Annotations, &annotations) == nil {
+				offered.Annotations = &annotations
+			}
+		}
+		server.AddTool(offered, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			arguments := req.Params.Arguments
+			if len(arguments) == 0 {
+				arguments = json.RawMessage(`{}`)
+			}
+			answer, err := g.cfg.Sink.CallGaramTool(ctx, bot, tool, req.Params.Name, arguments)
+			switch {
+			case errors.Is(err, ErrUnknownTool):
+				return nil, &jsonrpc.Error{Code: UnknownToolCode, Message: "unknown tool " + strconv.Quote(req.Params.Name)}
+			case err != nil:
+				return nil, err
+			}
+			return result(answer), nil
+		})
+	}
+	return server
+}
+
+// result is answer as MCP's CallToolResult, its content passed as given. A block MCP does not take
+// becomes a tool error, so the harness's model reads why.
+func result(answer daemon.ToolAnswer) *mcp.CallToolResult {
+	data, err := json.Marshal(answer)
+	var got mcp.CallToolResult
+	if err == nil {
+		err = json.Unmarshal(data, &got)
+	}
+	if err != nil {
+		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{
+			Text: "invalid_answer: the client's answer holds content MCP does not take",
+		}}}
+	}
+	return &got
+}

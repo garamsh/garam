@@ -323,7 +323,12 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 			return err
 		}
 		d.current, d.given, d.refused = &m, false, 0
-		d.cfg.Tasks.TaskStarted(summaryOf(m))
+		// The message's identifier names the task of the Bot's tool calls (interface 9's TASK-1).
+		message := ""
+		if ValidTaskID(m.ID) {
+			message = m.ID
+		}
+		d.cfg.Tasks.TaskStarted(summaryOf(m), message)
 		if !taskID.MatchString(m.ID) || len(m.Input) == 0 {
 			d.cfg.Logger.Warn("message is no task; rejected", "task", m.ID)
 			return d.finish(ctx, OutcomeRejected)

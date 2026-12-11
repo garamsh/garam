@@ -215,6 +215,7 @@ func (s *service) forgetLocked(name string) {
 	delete(s.egress, name)
 	delete(s.egressRemade, name)
 	s.dropMessagesLocked(name)
+	s.pruneToolsLocked(name)
 }
 
 // ageLocked writes Unresponsive for a Bot whose report is stale (DMN-2) and drops the finished tasks

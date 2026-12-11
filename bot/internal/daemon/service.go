@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -52,6 +53,27 @@ type Service interface {
 	Message(name, id string) (v1alpha1.Message, error)
 	// TakeMessage drops a message whose task has ended (MSG-7).
 	TakeMessage(name, id string) error
+
+	// PutToolList gives the list of the MCP tools a Bot's garam-mode entry offers (TOOLS-1, TOOLS-2).
+	PutToolList(name, tool string, list v1alpha1.ToolList) (v1alpha1.ToolList, error)
+	// ToolList is one list the daemon holds (TOOLS-3).
+	ToolList(name, tool string) (v1alpha1.ToolList, error)
+	// DeleteToolList drops one list (TOOLS-3).
+	DeleteToolList(name, tool string) error
+	// TakeToolCalls takes the calls no poll has taken, waiting up to wait for one (CALL-3, CALL-4).
+	TakeToolCalls(ctx context.Context, wait time.Duration) []v1alpha1.ToolCall
+	// AnswerToolCall ends a taken call with the client's answer (CALL-5).
+	AnswerToolCall(id string, answer v1alpha1.ToolAnswer) error
+	// Tools is the list a Bot's harness is told of for its garam-mode entry tool, nil for none
+	// (TOOLS-4).
+	Tools(name, tool string) []v1alpha1.Tool
+	// CallTool is a Bot's harness calling the MCP tool mcpName of its garam-mode entry tool (DMN-9). It
+	// holds the call for the client until it ends (CALL-1 to CALL-9), and answers ErrUnknownTool for a
+	// name absent from the list (CALL-10).
+	CallTool(ctx context.Context, name, tool, mcpName string, arguments json.RawMessage) (v1alpha1.ToolAnswer, error)
+	// LapseToolCalls has the deadline of every open call pass now (CALL-7). The conformance fixture
+	// drives it, so a test need not wait two minutes.
+	LapseToolCalls()
 
 	// Assignment is what the host child runs (interface 9's ASSIGN-1), and a channel that closes on
 	// the next change of the place.
@@ -189,6 +211,7 @@ type service struct {
 	loginRun sync.Mutex
 	keys     []*signingKey
 	scanned  scanned
+	tools    tools
 }
 
 // changeKey is one resource of the watch feed.
@@ -255,6 +278,7 @@ func NewService(opts Options) (Service, error) {
 		logins:        map[string]*login{},
 		changes:       map[changeKey]changeMark{},
 		wake:          make(chan struct{}),
+		tools:         newTools(),
 	}
 	if err := s.start(); err != nil {
 		return nil, err
@@ -302,6 +326,7 @@ func (s *service) start() error {
 			s.botUIDs[name] = uid
 		}
 	}
+	dropped = s.restoreToolsLocked(kept.Tools) || dropped
 	if err := s.sweepMessagesLocked(); err != nil {
 		return err
 	}
@@ -324,6 +349,9 @@ func (s *service) Run(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
+			s.mu.Lock()
+			s.stopToolsLocked()
+			s.mu.Unlock()
 			return
 		case <-ticker.C:
 			s.Rescan()

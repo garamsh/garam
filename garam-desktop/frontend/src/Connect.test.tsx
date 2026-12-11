@@ -27,6 +27,7 @@ import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
 import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
+import { stubOrganization } from "./stubOrganization";
 import { PROGRESS_MS } from "./useConnection";
 
 afterEach(() => {
@@ -71,6 +72,7 @@ const coreOf = (over: Partial<Core> = {}, bots: Bot[] = []): Core => ({
   ...stubLogin,
   ...stubSettings,
   ...stubHub,
+  ...stubOrganization,
   listBots: async () => ({
     state: ListingState.ListingRead,
     bots,

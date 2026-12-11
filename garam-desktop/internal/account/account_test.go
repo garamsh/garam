@@ -35,6 +35,8 @@ type fake struct {
 	changed chan struct{}
 	queries []string
 	refuse  int
+	// unlisted leaves the person out of an organization's members.
+	unlisted bool
 }
 
 func newFake() *fake {
@@ -102,6 +104,12 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			out = append(out, map[string]any{"grn": grn.Org(f.orgs[i]).String(), "name": f.orgs[i], "createdAt": time.Unix(0, 0)})
 		}
 		send(w, out)
+	case len(parts) == 3 && parts[2] == "members":
+		members := []map[string]any{{"userGrn": "grn:user:u-9", "role": "owner", "since": time.Unix(0, 0)}}
+		if !f.unlisted {
+			members = append(members, map[string]any{"userGrn": "grn:user:u-1", "role": "admin", "since": time.Unix(0, 0)})
+		}
+		send(w, members)
 	case len(parts) == 3 && parts[2] == "installations":
 		out := []map[string]any{}
 		if len(f.places[parts[1]+"/connector"]) > 0 {
@@ -185,6 +193,26 @@ func TestOrgs_ListsThePersonsOrganizations(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, []account.Org{{ID: "acme", Name: "acme"}, {ID: "zeta", Name: "zeta"}}, got)
+}
+
+func TestRole_IsTheOneTheOrganizationListsForThePerson(t *testing.T) {
+	c, _ := signedIn(t, newFake())
+
+	got, err := c.Role(t.Context(), "acme")
+
+	require.NoError(t, err)
+	assert.Equal(t, "admin", got)
+}
+
+func TestRole_IsEmptyWhileTheOrganizationDoesNotListThePerson(t *testing.T) {
+	f := newFake()
+	f.unlisted = true
+	c, _ := signedIn(t, f)
+
+	got, err := c.Role(t.Context(), "acme")
+
+	require.NoError(t, err)
+	assert.Empty(t, got, "no role is made up")
 }
 
 func TestPlaces_WalkEveryOrganizationAndInstallationAsThePerson(t *testing.T) {

@@ -22,6 +22,7 @@ import {
   TaskState,
 } from "./hub";
 import { stubHub } from "./stubHub";
+import { stubOrganization } from "./stubOrganization";
 
 afterEach(() => {
   cleanup();
@@ -69,6 +70,7 @@ const entry = (over: Partial<Entry>): Entry => ({
 
 const hubOf = (over: Partial<HubCore>): HubCore => ({
   ...stubHub,
+  ...stubOrganization,
   participants: async () => [ada, owner],
   ...over,
 });

@@ -109,6 +109,35 @@ func (c *Client) Orgs(ctx context.Context) ([]Org, error) {
 	return listOrgs(ctx, api)
 }
 
+// Role is the role the signed-in person holds in org (owner, admin or
+// member), empty while the organization does not list them.
+func (c *Client) Role(ctx context.Context, org string) (string, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return "", err
+	}
+	me, err := api.MeWithResponse(ctx)
+	if err != nil {
+		return "", errorx.Wrap(err, "read who is signed in", errorx.KindUnavailable)
+	}
+	if me.JSON200 == nil {
+		return "", refusal(me.HTTPResponse, me.Body)
+	}
+	resp, err := api.ListOrgMembersWithResponse(ctx, org)
+	if err != nil {
+		return "", errorx.Wrap(err, "list organization members", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return "", refusal(resp.HTTPResponse, resp.Body)
+	}
+	for _, m := range *resp.JSON200 {
+		if m.UserGrn == me.JSON200.Grn {
+			return string(m.Role), nil
+		}
+	}
+	return "", nil
+}
+
 // Web is the address of garam in a browser.
 func (c *Client) Web() string { return c.session.Endpoint }
 

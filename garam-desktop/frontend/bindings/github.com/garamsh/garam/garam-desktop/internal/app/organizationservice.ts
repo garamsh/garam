@@ -49,6 +49,15 @@ export function Overview(): $CancellablePromise<organization$0.Overview> {
 }
 
 /**
+ * Role answers the role the signed-in account holds in the
+ * organization: owner, admin or member, empty while the organization
+ * does not list it.
+ */
+export function Role(id: string): $CancellablePromise<string> {
+    return $Call.ByID(2504410102, id);
+}
+
+/**
  * SetPublished shows the organization bots beside the representative.
  */
 export function SetPublished(id: string, bots: string[] | null): $CancellablePromise<organization$0.Joined> {

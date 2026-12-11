@@ -16,6 +16,7 @@ import {
 } from "./hub";
 import { Secrets } from "./Secrets";
 import { stubHub } from "./stubHub";
+import { stubOrganization } from "./stubOrganization";
 
 afterEach(cleanup);
 
@@ -56,6 +57,7 @@ test("lists each secret's sites and bots, and which use is not protected", async
     <Secrets
       core={{
         ...stubHub,
+        ...stubOrganization,
         participants: async () => PEOPLE,
         secrets: async () => [STRIPE],
       }}
@@ -134,6 +136,7 @@ test.each([
     <Secrets
       core={{
         ...stubHub,
+        ...stubOrganization,
         addSecret: async () => ({ state, detail: "it said no" }),
       }}
     />,
@@ -150,6 +153,7 @@ test("says why the core refused a secret", async () => {
     <Secrets
       core={{
         ...stubHub,
+        ...stubOrganization,
         addSecret: async () => {
           throw new Error("a site is a host name");
         },
@@ -221,6 +225,7 @@ test("keeps a secret the locked keyring did not remove", async () => {
     <Secrets
       core={{
         ...stubHub,
+        ...stubOrganization,
         secrets: async () => [STRIPE],
         removeSecret: async () => ({
           state: SecretState.SecretKeyringLocked,

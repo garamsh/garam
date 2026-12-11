@@ -16,6 +16,7 @@ import { DocumentFormat, ItemState, Kind } from "./hub";
 import { type Bot, Fault, ListingState } from "./place";
 import { parsePrefs } from "./sidebarPrefs";
 import { stubCore } from "./stubCore";
+import { organizationsOf } from "./stubOrganization";
 
 stubLocalStorage();
 
@@ -72,23 +73,30 @@ const openMenu = (name: string | RegExp) =>
   fireEvent.keyDown(screen.getByRole("button", { name }), { key: "Enter" });
 
 test("switches the organization from the first row", async () => {
-  await show(stubCore({ me: async () => ({ name: "sam", orgs }) }));
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
 
   openMenu("Organization: Acme");
   expect(
     (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
-  ).toEqual(["AAcme", "GGlobex", "This PC only", "Organization settings"]);
+  ).toEqual([
+    "AAcme",
+    "GGlobex",
+    "This PC only",
+    "Organization settings",
+    "Join or create an organization",
+  ]);
   fireEvent.click(screen.getByRole("menuitem", { name: "Globex" }));
+  await screen.findByRole("button", { name: "Organization: Globex" });
   openMenu("Organization: Globex");
   fireEvent.click(
     await screen.findByRole("menuitem", { name: "Organization settings" }),
   );
 
   expect(
-    screen.getByRole("group", { name: "Organization · Globex" }),
+    await screen.findByRole("group", { name: "Organization · Globex" }),
   ).toBeDefined();
   expect(
-    screen.getByRole("heading", { level: 1, name: "Groups and leads" }),
+    await screen.findByRole("heading", { level: 1, name: "This PC here" }),
   ).toBeDefined();
 });
 
@@ -98,11 +106,15 @@ const settingsGroups = () =>
   );
 
 test("keeps Settings in two groups, with every screen in one", async () => {
-  await show(stubCore({ me: async () => ({ name: "sam", orgs }) }));
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
 
   click("Settings");
 
-  expect(sections("Organization · Acme")).toEqual(["Groups and leads"]);
+  await screen.findByRole("button", { name: "Groups and leads" });
+  expect(sections("Organization · Acme")).toEqual([
+    "This PC here",
+    "Groups and leads",
+  ]);
   expect(sections("This PC")).toEqual([
     "Connectors",
     "Secrets",
@@ -114,6 +126,7 @@ test("keeps Settings in two groups, with every screen in one", async () => {
     "Secrets",
     "Automations",
     "Bot-to-bot limits",
+    "This PC here",
     "Groups and leads",
   ]) {
     click(section);
@@ -124,7 +137,7 @@ test("keeps Settings in two groups, with every screen in one", async () => {
 });
 
 test("has the Store last in the menu, with the products in it", async () => {
-  await show(stubCore({ me: async () => ({ name: "sam", orgs }) }));
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
   expect(menu()).toEqual(["Chat", "Documents", "Bots", "Inbox", "Store"]);
 
   click("Store");
@@ -136,13 +149,14 @@ test("has the Store last in the menu, with the products in it", async () => {
 });
 
 test("has no Store, products or groups with This PC only", async () => {
-  await show(stubCore({ me: async () => ({ name: "sam", orgs }) }));
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
   click("Store");
 
   openMenu("Organization: Acme");
   fireEvent.click(
     await screen.findByRole("menuitem", { name: "This PC only" }),
   );
+  await screen.findByRole("button", { name: "Organization: This PC only" });
 
   // Where the Store was, this PC's bots are.
   expect(menu()).toEqual(["Chat", "Documents", "Bots", "Inbox"]);
@@ -150,11 +164,17 @@ test("has no Store, products or groups with This PC only", async () => {
   openMenu("Organization: This PC only");
   expect(
     (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
-  ).toEqual(["AAcme", "GGlobex", "This PC only"]);
+  ).toEqual([
+    "AAcme",
+    "GGlobex",
+    "This PC only",
+    "Join or create an organization",
+  ]);
   fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
 
   click("Settings");
-  expect(settingsGroups()).toHaveLength(1);
+  expect(settingsGroups()).toHaveLength(2);
+  expect(sections("Organization")).toEqual(["Join / Create"]);
   expect(sections("This PC")).toEqual([
     "Connectors",
     "Secrets",
@@ -162,12 +182,12 @@ test("has no Store, products or groups with This PC only", async () => {
     "Bot-to-bot limits",
   ]);
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Connectors" }),
+    await screen.findByRole("heading", { level: 1, name: "Join / Create" }),
   ).toBeDefined();
 });
 
 test("moves the Store with the rest of the menu", async () => {
-  await show(stubCore({ me: async () => ({ name: "sam", orgs }) }));
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
 
   click("Edit menu");
   click("Move Store up");
@@ -217,7 +237,7 @@ const waiting = {
 test("reads out what waits in the collapsed rail", async () => {
   await show(
     stubCore({
-      me: async () => ({ name: "sam", orgs }),
+      ...organizationsOf(orgs, "o1"),
       items: async () => [waiting],
     }),
   );
@@ -236,7 +256,7 @@ test("keeps a hidden Store in the menu while something waits in it", async () =>
   let items = [waiting];
   await show(
     stubCore({
-      me: async () => ({ name: "sam", orgs }),
+      ...organizationsOf(orgs, "o1"),
       items: async () => items,
     }),
   );
@@ -253,7 +273,7 @@ test("keeps a hidden Store in the menu while something waits in it", async () =>
   cleanup();
   await show(
     stubCore({
-      me: async () => ({ name: "sam", orgs }),
+      ...organizationsOf(orgs, "o1"),
       items: async () => items,
     }),
   );

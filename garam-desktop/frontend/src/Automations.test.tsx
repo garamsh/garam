@@ -19,6 +19,7 @@ import {
 } from "./hub";
 import { scheduleWords } from "./schedule";
 import { stubHub } from "./stubHub";
+import { stubOrganization } from "./stubOrganization";
 
 afterEach(cleanup);
 
@@ -54,6 +55,7 @@ function hubWith(first: Automation[], over: Partial<HubCore> = {}) {
   });
   const core: HubCore = {
     ...stubHub,
+    ...stubOrganization,
     participants: async () => [
       who("owner", Kind.KindPerson, "Sam"),
       who("ada", Kind.KindBot, "Ada"),

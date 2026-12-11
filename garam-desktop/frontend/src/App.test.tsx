@@ -20,8 +20,10 @@ import {
 import { ItemState, Kind, TaskState } from "./hub";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
+import { organizationsOf } from "./stubOrganization";
 import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
+import { stubOrganization } from "./stubOrganization";
 import {
   AdmitOutcome,
   type Bot,
@@ -75,6 +77,7 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   ...stubLogin,
   ...stubSettings,
   ...stubHub,
+  ...stubOrganization,
   listBots: async () => ({
     state: ListingState.ListingRead,
     bots: await listBots(),
@@ -374,7 +377,7 @@ function coreWithAHandOff() {
   const clicked = { open: (_: string) => {} };
   const core = {
     ...coreOf(async () => []),
-    me: async () => ({ name: "sam", orgs: [{ id: "o1", name: "Acme" }] }),
+    ...organizationsOf([{ id: "o1", name: "Acme" }], "o1"),
     onOpenItem: (open: (item: string) => void) => {
       clicked.open = open;
       return () => {};
@@ -399,6 +402,7 @@ async function chooseOrganization(from: string, to: string) {
     { key: "Enter" },
   );
   fireEvent.click(await screen.findByRole("menuitem", { name: to }));
+  await screen.findByRole("button", { name: `Organization: ${to}` });
 }
 
 const itemShown = () =>
@@ -429,15 +433,20 @@ test.each([
   ).toBe("page");
 });
 
-test("opens a hand-off clicked before the core says who is signed in", async () => {
-  localStorage.setItem(
-    "garam-desktop:user:sam:sidebar",
-    JSON.stringify({ org: "" }),
-  );
+test("opens a hand-off clicked before the core says which organization it works in", async () => {
   const { core, clicked } = coreWithAHandOff();
+  const joined = organizationsOf([{ id: "o1", name: "Acme" }], "");
   let answer: () => void = () => {};
-  const me = new Promise<void>((resolve) => (answer = resolve));
-  render(<App core={{ ...core, me: () => me.then(core.me) }} />);
+  const read = new Promise<void>((resolve) => (answer = resolve));
+  render(
+    <App
+      core={{
+        ...core,
+        ...joined,
+        organizations: () => read.then(joined.organizations),
+      }}
+    />,
+  );
   await within(mainNav()).findByRole("button", { name: "Settings" });
 
   act(() => clicked.open("i1"));

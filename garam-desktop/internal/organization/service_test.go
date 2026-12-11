@@ -24,6 +24,7 @@ var joinedAt = time.Date(2026, time.December, 11, 10, 0, 0, 0, time.UTC)
 type account struct {
 	orgs []organization.Organization
 	err  error
+	role string
 }
 
 func (a *account) SignedIn(context.Context) bool { return a.orgs != nil }
@@ -31,6 +32,8 @@ func (a *account) SignedIn(context.Context) bool { return a.orgs != nil }
 func (a *account) Organizations(context.Context) ([]organization.Organization, error) {
 	return a.orgs, a.err
 }
+
+func (a *account) Role(context.Context, string) (string, error) { return a.role, a.err }
 
 var (
 	acme   = organization.Organization{ID: "acme", Name: "Acme"}
@@ -272,4 +275,16 @@ func TestOverview_FailsWithAnAccountThatFailsToList(t *testing.T) {
 	assert.Equal(t, errorx.KindUnavailable, errorx.KindOf(err))
 	_, err = h.Join(t.Context(), "acme")
 	assert.Equal(t, errorx.KindUnavailable, errorx.KindOf(err))
+}
+
+func TestRole_IsTheAccountsInTheOrganizationAndNeedsASignedInAccount(t *testing.T) {
+	h := newHub(t, noa)
+	h.account.role = "admin"
+	got, err := h.Role(t.Context(), "acme")
+	require.NoError(t, err)
+	assert.Equal(t, "admin", got)
+
+	h.account.orgs = nil
+	_, err = h.Role(t.Context(), "acme")
+	assert.ErrorIs(t, err, organization.ErrSignedOut)
 }

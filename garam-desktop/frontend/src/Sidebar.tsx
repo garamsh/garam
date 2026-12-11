@@ -29,7 +29,9 @@ export function Sidebar({
   current,
   go,
   openStar,
+  chooseOrg,
   orgSettings,
+  joinOrg,
   settings,
   waiting,
   account,
@@ -42,7 +44,9 @@ export function Sidebar({
   current?: MenuId | "settings";
   go: (id: MenuId) => void;
   openStar: (star: Star) => void;
+  chooseOrg: (id: string) => void;
   orgSettings: () => void;
+  joinOrg: () => void;
   settings: () => void;
   // How many items wait in the Store.
   waiting: number;
@@ -76,8 +80,9 @@ export function Sidebar({
           orgs={orgs}
           current={org}
           compact={compact}
-          choose={(id) => change({ org: id })}
+          choose={chooseOrg}
           settings={orgSettings}
+          join={joinOrg}
         />
         {!compact && (
           <Button

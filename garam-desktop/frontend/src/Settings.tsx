@@ -1,11 +1,15 @@
 import { cn } from "@garam/design/lib/utils";
 import { Separator } from "@garam/design/ui/separator";
 import { MonitorIcon } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import { Automations } from "./Automations";
 import { Connectors } from "./Connectors";
 import { Groups } from "./Groups";
+import { JoinOrg } from "./JoinOrg";
+import { Membership } from "./Membership";
+import { OrgHere } from "./OrgHere";
+import { administers, type Joined, type Overview } from "./organization";
 import { HubSettings } from "./HubSettings";
 import { type Org, OrgBadge } from "./OrgSwitcher";
 import type { Core } from "./place";
@@ -13,6 +17,9 @@ import { Secrets } from "./Secrets";
 
 // Every section of Settings, in its words.
 const SECTIONS = {
+  here: "This PC here",
+  membership: "Your membership",
+  join: "Join / Create",
   groups: "Groups and leads",
   connectors: "Connectors",
   secrets: "Secrets",
@@ -22,7 +29,11 @@ const SECTIONS = {
 
 export type SettingsSection = keyof typeof SECTIONS;
 
-const OF_THE_ORG: SettingsSection[] = ["groups"];
+// The sections of the organization, by what the person is to it. An
+// organization that does not list the person is the member's.
+const OF_AN_ADMIN: SettingsSection[] = ["here", "groups"];
+const OF_A_MEMBER: SettingsSection[] = ["here", "membership"];
+const OF_NO_ORG: SettingsSection[] = ["join"];
 const OF_THIS_PC: SettingsSection[] = [
   "connectors",
   "secrets",
@@ -37,25 +48,67 @@ export function Settings({
   section: asked,
   show,
   org,
+  overview,
+  changed,
 }: {
   core: Core;
   section: SettingsSection;
   show: (section: SettingsSection) => void;
   org?: Org;
+  overview?: Overview;
+  // Called once the core has changed the organizations.
+  changed: () => void;
 }) {
-  // An organization's section is not there with none chosen.
-  const section = !org && OF_THE_ORG.includes(asked) ? OF_THIS_PC[0] : asked;
+  const joined = overview?.joined?.find((one) => one.id === org?.id);
+  // Absent until the core answers.
+  const [role, setRole] = useState<{ org: string; role: string }>();
+  const orgId = org?.id;
+  useEffect(() => {
+    if (!orgId) return;
+    let current = true;
+    core.organizationRole(orgId).then(
+      (answer) => current && setRole({ org: orgId, role: answer }),
+      () => current && setRole({ org: orgId, role: "" }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [core, orgId]);
+  const known = role?.org === orgId ? role?.role : undefined;
+  // Until the role is known only what both have is listed. Joining
+  // another organization is listed where it was asked for.
+  const base = !org
+    ? OF_NO_ORG
+    : known === undefined
+      ? ["here" as const]
+      : administers(known)
+        ? OF_AN_ADMIN
+        : OF_A_MEMBER;
+  const ofTheOrg = org && asked === "join" ? [...base, "join" as const] : base;
+  const ofAnOrg = [...OF_AN_ADMIN, ...OF_A_MEMBER, ...OF_NO_ORG];
+  // A section of an organization is not there for one that has none, or
+  // for a role that lacks it.
+  const section =
+    !ofAnOrg.includes(asked) || (org && known === undefined)
+      ? asked
+      : ofTheOrg.includes(asked)
+        ? asked
+        : ofTheOrg[0];
   const thisPc = { label: "This PC", mark: <PcMark />, sections: OF_THIS_PC };
-  const groups = org
-    ? [
-        {
+  const groups = [
+    org
+      ? {
           label: `Organization · ${org.name}`,
           mark: <OrgBadge org={org} />,
-          sections: OF_THE_ORG,
+          sections: ofTheOrg,
+        }
+      : {
+          label: "Organization",
+          mark: <OrgBadge />,
+          sections: ofTheOrg,
         },
-        thisPc,
-      ]
-    : [thisPc];
+    thisPc,
+  ];
   const location = groups.find((one) => one.sections.includes(section))?.label;
 
   return (
@@ -91,15 +144,45 @@ export function Settings({
           ))}
         </nav>
         <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <Page core={core} section={section} />
+          <Page
+            core={core}
+            section={section}
+            org={org}
+            joined={joined}
+            role={known ?? ""}
+            overview={overview}
+            changed={changed}
+          />
         </div>
       </div>
     </>
   );
 }
 
-function Page({ core, section }: { core: Core; section: SettingsSection }) {
+function Page({
+  core,
+  section,
+  org,
+  joined,
+  role,
+  overview,
+  changed,
+}: {
+  core: Core;
+  section: SettingsSection;
+  org?: Org;
+  joined?: Joined;
+  role: string;
+  overview?: Overview;
+  changed: () => void;
+}) {
   switch (section) {
+    case "here":
+      return joined && <OrgHere core={core} org={joined} changed={changed} />;
+    case "membership":
+      return joined && org && <Membership org={joined} role={role} />;
+    case "join":
+      return <JoinOrg core={core} overview={overview} changed={changed} />;
     case "groups":
       return <Groups core={core} />;
     case "connectors":

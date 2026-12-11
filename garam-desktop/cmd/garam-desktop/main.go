@@ -37,6 +37,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	updates, err := app.UpdateSourcesFromEnvironment(os.Getenv)
+	if err != nil {
+		log.Fatal(err)
+	}
 	local := place.New(nil)
 	db, hub, err := openHub(context.Background(), local, signedIn)
 	if err != nil {
@@ -66,7 +70,7 @@ func main() {
 			application.NewService(app.NewSettingsService(hub.Permissions)),
 			application.NewService(app.NewConnectorService(hub.Connectors)),
 			application.NewService(app.NewSecretService(hub.Secrets)),
-			application.NewService(app.NewUpdateService(app.Version, app.ReleasesURL, nil)),
+			application.NewService(app.NewUpdateService(app.Version, updates, nil)),
 			application.NewService(&delivery{messages: hub.Messages, tools: hub.Tools}),
 			application.NewService(&repair{participants: hub.Participants}),
 			application.NewService(app.NewAutomationService(hub.Automations)),

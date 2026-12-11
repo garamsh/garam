@@ -3,12 +3,15 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
+
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // Version is the version this build was made as, set at link time by
@@ -16,12 +19,51 @@ import (
 // one is a development build and asks nobody to update.
 var Version = ""
 
-// ReleasesURL is where garam.sh lists its releases, and DownloadURL the
-// page that offers them with the signing key's fingerprint.
+// The environment the check reads, and what it uses where one is unset:
+// the release storage's public address, whose index.json lists the
+// releases, and the page that offers them with the signing key's
+// fingerprint.
 const (
-	ReleasesURL = "https://garam.sh/releases"
-	DownloadURL = "https://garam.sh/download"
+	envReleasesURL = "GARAM_RELEASES_URL"
+	envDownloadURL = "GARAM_DOWNLOAD_URL"
+
+	DefaultReleasesURL = "https://dl.garam.sh/garam"
+	DefaultDownloadURL = "https://garam.sh/download"
 )
+
+// UpdateSources are the two addresses a check uses.
+type UpdateSources struct {
+	// Releases is the storage address whose index.json lists releases.
+	Releases string
+	// Download is the page that offers them.
+	Download string
+}
+
+// UpdateSourcesFromEnvironment reads GARAM_RELEASES_URL and
+// GARAM_DOWNLOAD_URL, each defaulting where unset. An address that is
+// not an http(s) URL is an error rather than a silent fallback.
+func UpdateSourcesFromEnvironment(getenv func(string) string) (UpdateSources, error) {
+	read := func(name, fallback string) (string, error) {
+		raw := getenv(name)
+		if raw == "" {
+			return fallback, nil
+		}
+		u, err := url.Parse(raw)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+			return "", errorx.New(errorx.KindInvalidArgument, name+" is not an http(s) address")
+		}
+		return strings.TrimRight(raw, "/"), nil
+	}
+	releases, err := read(envReleasesURL, DefaultReleasesURL)
+	if err != nil {
+		return UpdateSources{}, err
+	}
+	download, err := read(envDownloadURL, DefaultDownloadURL)
+	if err != nil {
+		return UpdateSources{}, err
+	}
+	return UpdateSources{Releases: releases, Download: download}, nil
+}
 
 // maxReleases bounds what the app reads of the list.
 const maxReleases = 1 << 20
@@ -44,40 +86,40 @@ type Update struct {
 // app. It sends nothing but the request for the list.
 type UpdateService struct {
 	current string
-	url     string
+	sources UpdateSources
 	client  *http.Client
 }
 
 // NewUpdateService returns the service for an app of version current,
-// reading the list at url with client.
-func NewUpdateService(current, url string, client *http.Client) *UpdateService {
+// reading the list at sources with client.
+func NewUpdateService(current string, sources UpdateSources, client *http.Client) *UpdateService {
 	if client == nil {
 		client = &http.Client{Timeout: 10 * time.Second}
 	}
-	return &UpdateService{current: current, url: url, client: client}
+	return &UpdateService{current: current, sources: sources, client: client}
 }
 
 // CheckUpdate reads garam.sh's release list and answers whether a newer
 // release of the garam package exists. A development build, whose
 // version is not a release's, is told nothing.
 func (s *UpdateService) CheckUpdate(ctx context.Context) (Update, error) {
-	found := Update{Current: s.current, DownloadURL: DownloadURL}
+	found := Update{Current: s.current, DownloadURL: s.sources.Download}
 	current, ok := parseVersion(s.current)
 	if !ok {
 		found.Current = ""
 		return found, nil
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.sources.Releases+"/index.json", nil)
 	if err != nil {
 		return found, err
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return found, fmt.Errorf("read the release list: %w", err)
+		return found, errorx.Wrap(err, "read the release list", errorx.KindUnavailable)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return found, fmt.Errorf("read the release list: garam.sh answered %s", resp.Status)
+		return found, errorx.New(errorx.KindUnavailable, "read the release list: the storage answered "+resp.Status)
 	}
 	var list struct {
 		Releases []struct {
@@ -88,7 +130,7 @@ func (s *UpdateService) CheckUpdate(ctx context.Context) (Update, error) {
 		} `json:"releases"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxReleases)).Decode(&list); err != nil {
-		return found, fmt.Errorf("read the release list: %w", err)
+		return found, errorx.Wrap(err, "read the release list", errorx.KindUnavailable)
 	}
 	var best version
 	for _, release := range list.Releases {

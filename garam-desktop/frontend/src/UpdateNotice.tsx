@@ -2,20 +2,14 @@ import { Button } from "@garam/design/ui/button";
 import { useState } from "react";
 
 import { VERIFY_HELP } from "./Advanced";
-import type { HubCore } from "./hub";
 import type { Core } from "./place";
-import { useChecksForUpdates, useUpdateCheck } from "./updates";
+import { useUpdates } from "./updates";
 
 // A bar that tells the person a newer version is out, once the check
 // finds one. It says nothing when the check is off, fails or finds
 // none; Settings › This PC › Advanced is where those are read.
-export function UpdateNotice({
-  core,
-}: {
-  core: Pick<Core, "openLink"> & Pick<HubCore, "checkUpdate">;
-}) {
-  const [checks] = useChecksForUpdates();
-  const checked = useUpdateCheck(core, checks);
+export function UpdateNotice({ core }: { core: Pick<Core, "openLink"> }) {
+  const { checked } = useUpdates();
   const [dismissed, setDismissed] = useState<string>();
   if (checked?.state !== "found" || !checked.update.available) return null;
   const { latest, downloadUrl } = checked.update;

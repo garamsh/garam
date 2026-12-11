@@ -25,6 +25,45 @@ func serve(t *testing.T, status int, body string) string {
 	return server.URL
 }
 
+func sources(releases string) UpdateSources {
+	return UpdateSources{Releases: releases, Download: "https://example.test/download"}
+}
+
+func TestCheckUpdateReadsTheIndexUnderTheConfiguredAddress(t *testing.T) {
+	var path string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		_, _ = w.Write([]byte(list))
+	}))
+	t.Cleanup(server.Close)
+	if _, err := NewUpdateService("0.1.0", sources(server.URL+"/garam"), nil).CheckUpdate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if path != "/garam/index.json" {
+		t.Fatalf("read %q", path)
+	}
+}
+
+func TestUpdateSourcesFromEnvironment(t *testing.T) {
+	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+	got, err := UpdateSourcesFromEnvironment(env(nil))
+	if err != nil || got.Releases != DefaultReleasesURL || got.Download != DefaultDownloadURL {
+		t.Fatalf("defaults: %+v, %v", got, err)
+	}
+	got, err = UpdateSourcesFromEnvironment(env(map[string]string{
+		"GARAM_RELEASES_URL": "https://dl.example.test/garam/",
+		"GARAM_DOWNLOAD_URL": "https://example.test/get",
+	}))
+	if err != nil || got.Releases != "https://dl.example.test/garam" || got.Download != "https://example.test/get" {
+		t.Fatalf("set: %+v, %v", got, err)
+	}
+	for _, bad := range []string{"dl.example.test", "ftp://x/y", "https://"} {
+		if _, err := UpdateSourcesFromEnvironment(env(map[string]string{"GARAM_RELEASES_URL": bad})); err == nil {
+			t.Fatalf("%q accepted", bad)
+		}
+	}
+}
+
 func TestCheckUpdate(t *testing.T) {
 	url := serve(t, http.StatusOK, list)
 	for _, tc := range []struct {
@@ -39,14 +78,14 @@ func TestCheckUpdate(t *testing.T) {
 		{"a candidate is told of its release", "0.1.0-rc.1", "0.2.0-rc.1", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := NewUpdateService(tc.current, url, nil).CheckUpdate(context.Background())
+			got, err := NewUpdateService(tc.current, sources(url), nil).CheckUpdate(context.Background())
 			if err != nil {
 				t.Fatal(err)
 			}
 			if got.Latest != tc.latest || got.Available != tc.available {
 				t.Fatalf("got latest %q available %v, want %q %v", got.Latest, got.Available, tc.latest, tc.available)
 			}
-			if got.DownloadURL != DownloadURL {
+			if got.DownloadURL != "https://example.test/download" {
 				t.Fatalf("download url %q", got.DownloadURL)
 			}
 		})
@@ -55,7 +94,7 @@ func TestCheckUpdate(t *testing.T) {
 
 func TestCheckUpdateIgnoresOtherProducts(t *testing.T) {
 	url := serve(t, http.StatusOK, `{"releases":[{"version":"9.0.0","files":[{"product":"mvmd"}]}]}`)
-	got, err := NewUpdateService("0.1.0", url, nil).CheckUpdate(context.Background())
+	got, err := NewUpdateService("0.1.0", sources(url), nil).CheckUpdate(context.Background())
 	if err != nil || got.Available || got.Latest != "" {
 		t.Fatalf("got %+v, %v", got, err)
 	}
@@ -66,7 +105,7 @@ func TestCheckUpdateAsksNothingOfADevelopmentBuild(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true }))
 	defer server.Close()
 	for _, current := range []string{"", "0.0.0-dev", "garbage"} {
-		got, err := NewUpdateService(current, server.URL, nil).CheckUpdate(context.Background())
+		got, err := NewUpdateService(current, sources(server.URL), nil).CheckUpdate(context.Background())
 		if err != nil || got.Available || got.Current != "" {
 			t.Fatalf("%q: got %+v, %v", current, got, err)
 		}
@@ -87,7 +126,7 @@ func TestCheckUpdateRefusesWhatItCannotRead(t *testing.T) {
 		"too big":     {http.StatusOK, `{"releases":[` + strings.Repeat(" ", maxReleases), "release list"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := NewUpdateService("0.1.0", serve(t, tc.status, tc.body), nil).CheckUpdate(context.Background())
+			_, err := NewUpdateService("0.1.0", sources(serve(t, tc.status, tc.body)), nil).CheckUpdate(context.Background())
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("err = %v, want %q", err, tc.want)
 			}

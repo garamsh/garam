@@ -1,9 +1,7 @@
 import { Button } from "@garam/design/ui/button";
-import { useState } from "react";
 
-import type { HubCore } from "./hub";
 import type { Core } from "./place";
-import { useChecksForUpdates, useUpdateCheck } from "./updates";
+import { useUpdates } from "./updates";
 
 // What a downloaded package is checked against: the fingerprint garam.sh
 // publishes beside the download, not one this app holds.
@@ -12,14 +10,8 @@ export const VERIFY_HELP =
 
 // Settings › This PC › Advanced: whether the app looks for a newer
 // release, and what it found.
-export function Advanced({
-  core,
-}: {
-  core: Pick<Core, "openLink"> & Pick<HubCore, "checkUpdate">;
-}) {
-  const [checks, setChecks] = useChecksForUpdates();
-  const [again, setAgain] = useState(0);
-  const checked = useUpdateCheck(core, checks, again);
+export function Advanced({ core }: { core: Pick<Core, "openLink"> }) {
+  const { checks, setChecks, checked, checkNow } = useUpdates();
   const found = checked?.state === "found" ? checked.update : undefined;
   return (
     <section className="flex flex-col gap-4 pt-2">
@@ -28,7 +20,7 @@ export function Advanced({
         <input
           type="checkbox"
           checked={checks}
-          onChange={(event) => setChecks(() => event.target.checked)}
+          onChange={(event) => setChecks(event.target.checked)}
           className="size-4 accent-primary"
         />
         Check garam.sh for a new version
@@ -71,7 +63,7 @@ export function Advanced({
           <Button
             variant="outline"
             disabled={checked?.state === "checking"}
-            onClick={() => setAgain((n) => n + 1)}
+            onClick={() => checkNow()}
           >
             Check now
           </Button>

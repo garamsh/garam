@@ -1,15 +1,18 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
 } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { Advanced } from "./Advanced";
 import type { Update } from "./hub";
 import { UpdateNotice } from "./UpdateNotice";
+import { UpdatesProvider } from "./updates";
 
 const update = (over: Partial<Update> = {}): Update => ({
   current: "0.1.0",
@@ -24,12 +27,19 @@ const core = (answer: () => Promise<Update>) => ({
   openLink: vi.fn(),
 });
 
+type TestCore = ReturnType<typeof core>;
+
+// the app's one check, shared by the bar and Advanced
+const withCheck = (c: TestCore, ...children: ReactNode[]) => (
+  <UpdatesProvider core={c}>{children}</UpdatesProvider>
+);
+
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
 it("tells a newer version is out, opens garam.sh and says how to verify", async () => {
   const c = core(async () => update());
-  render(<Advanced core={c} />);
+  render(withCheck(c, <Advanced core={c} />));
   expect(
     await screen.findByText("garam 0.1.1 is available. You have 0.1.0."),
   ).toBeDefined();
@@ -44,7 +54,7 @@ it("tells a newer version is out, opens garam.sh and says how to verify", async 
 
 it("says the app is current, and checks again on request", async () => {
   const c = core(async () => update({ available: false, latest: "0.1.0" }));
-  render(<Advanced core={c} />);
+  render(withCheck(c, <Advanced core={c} />));
   expect(
     await screen.findByText("garam 0.1.0 is the newest version."),
   ).toBeDefined();
@@ -53,24 +63,18 @@ it("says the app is current, and checks again on request", async () => {
 });
 
 it("says a development build asks nothing", async () => {
-  render(
-    <Advanced
-      core={core(async () =>
-        update({ current: "", available: false, latest: "" }),
-      )}
-    />,
+  const c = core(async () =>
+    update({ current: "", available: false, latest: "" }),
   );
+  render(withCheck(c, <Advanced core={c} />));
   expect(await screen.findByText(/development build/)).toBeDefined();
 });
 
 it("reports a check that failed", async () => {
-  render(
-    <Advanced
-      core={core(async () => {
-        throw new Error("garam.sh answered 503");
-      })}
-    />,
-  );
+  const c = core(async () => {
+    throw new Error("garam.sh answered 503");
+  });
+  render(withCheck(c, <Advanced core={c} />));
   expect((await screen.findByRole("alert")).textContent).toContain(
     "garam.sh answered 503",
   );
@@ -78,7 +82,7 @@ it("reports a check that failed", async () => {
 
 it("asks nothing once the check is turned off, and keeps it off", async () => {
   const c = core(async () => update());
-  const { unmount } = render(<Advanced core={c} />);
+  const { unmount } = render(withCheck(c, <Advanced core={c} />));
   await screen.findByText(/is available/);
   fireEvent.click(
     screen.getByRole("checkbox", { name: "Check garam.sh for a new version" }),
@@ -87,7 +91,7 @@ it("asks nothing once the check is turned off, and keeps it off", async () => {
   const calls = c.checkUpdate.mock.calls.length;
   unmount();
   const again = core(async () => update());
-  render(<UpdateNotice core={again} />);
+  render(withCheck(again, <UpdateNotice core={again} />));
   expect(screen.queryByRole("status")).toBeNull();
   expect(again.checkUpdate).not.toHaveBeenCalled();
   expect(calls).toBe(1);
@@ -95,7 +99,7 @@ it("asks nothing once the check is turned off, and keeps it off", async () => {
 
 it("shows a notice for a new version and lets the person put it off", async () => {
   const c = core(async () => update());
-  render(<UpdateNotice core={c} />);
+  render(withCheck(c, <UpdateNotice core={c} />));
   expect(await screen.findByText("garam 0.1.1 is available.")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Download" }));
   expect(c.openLink).toHaveBeenCalledWith("https://garam.sh/download");
@@ -103,18 +107,42 @@ it("shows a notice for a new version and lets the person put it off", async () =
   expect(screen.queryByText("garam 0.1.1 is available.")).toBeNull();
 });
 
-it("says nothing when no newer version exists or the check fails", async () => {
-  const { unmount } = render(
-    <UpdateNotice core={core(async () => update({ available: false }))} />,
+it("sends one request for the bar and Advanced together, and turning it off reaches both", async () => {
+  const c = core(async () => update());
+  render(withCheck(c, <UpdateNotice core={c} />, <Advanced core={c} />));
+  expect(await screen.findByText("garam 0.1.1 is available.")).toBeDefined();
+  expect(
+    screen.getByText("garam 0.1.1 is available. You have 0.1.0."),
+  ).toBeDefined();
+  expect(c.checkUpdate).toHaveBeenCalledTimes(1);
+  fireEvent.click(
+    screen.getByRole("checkbox", { name: "Check garam.sh for a new version" }),
   );
-  await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
-  unmount();
-  render(
-    <UpdateNotice
-      core={core(async () => {
-        throw new Error("down");
-      })}
-    />,
-  );
-  await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+  expect(screen.queryByText("garam 0.1.1 is available.")).toBeNull();
+});
+
+// The check has finished once its promise has settled and the screen has
+// taken the answer; only then is a silent bar a result and not a wait.
+const settled = async (c: TestCore) => {
+  await waitFor(() => expect(c.checkUpdate).toHaveBeenCalledTimes(1));
+  await act(async () => {
+    await c.checkUpdate.mock.results[0]?.value.catch(() => undefined);
+  });
+};
+
+it("says nothing when no newer version exists", async () => {
+  const c = core(async () => update({ available: false }));
+  render(withCheck(c, <UpdateNotice core={c} />));
+  await settled(c);
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("says nothing when the check fails", async () => {
+  const c = core(async () => {
+    throw new Error("down");
+  });
+  render(withCheck(c, <UpdateNotice core={c} />));
+  await settled(c);
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
 });

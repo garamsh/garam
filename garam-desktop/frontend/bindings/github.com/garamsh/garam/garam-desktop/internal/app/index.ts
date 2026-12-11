@@ -17,6 +17,7 @@ import * as ProductService from "./productservice.js";
 import * as RegistrationService from "./registrationservice.js";
 import * as SecretService from "./secretservice.js";
 import * as SettingsService from "./settingsservice.js";
+import * as StoreService from "./storeservice.js";
 import * as UpdateService from "./updateservice.js";
 export {
     AccountService,
@@ -35,6 +36,7 @@ export {
     RegistrationService,
     SecretService,
     SettingsService,
+    StoreService,
     UpdateService
 };
 

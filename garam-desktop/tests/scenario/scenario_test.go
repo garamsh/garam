@@ -718,6 +718,73 @@ func TestFirstRelease_TheOwnerWorksWithBotsFromChatToAFinishedProduct(t *testing
 		assert.Empty(t, s.notify(t))
 	})
 
+	t.Run("an order a bot places on a published product runs its processes and is delivered to the orderer", func(t *testing.T) {
+		kit, err := s.hub.Products.CreateProduct(ctx, participant.OwnerID,
+			product.ProductDraft{Name: "Kit", Manager: "crew"})
+		require.NoError(t, err)
+		review, err := s.hub.Products.AddProcess(ctx, participant.OwnerID, kit.ID,
+			product.ProcessDraft{Name: "Review", Owner: participant.OwnerID})
+		require.NoError(t, err)
+		draft, err := s.hub.Products.AddProcess(ctx, participant.OwnerID, kit.ID,
+			product.ProcessDraft{Name: "Draft", Owner: "mira", Next: []string{review.ID}})
+		require.NoError(t, err)
+
+		answer := s.call(t, "noor", bottool.PlaceOrder, map[string]string{"product": kit.ID, "title": "Kit", "request": "Make it."})
+		assert.True(t, answer.IsError, "an unpublished product takes no order")
+
+		_, err = s.hub.Products.SetPromotion(ctx, participant.OwnerID, kit.ID,
+			product.Promotion{Title: "Kit", Summary: "A kit made to order"})
+		require.NoError(t, err)
+		_, err = s.hub.Products.Publish(ctx, participant.OwnerID, kit.ID)
+		require.NoError(t, err)
+
+		answer = s.call(t, "noor", bottool.PlaceOrder, map[string]string{"product": kit.ID, "title": "Kit", "request": "Make it."})
+		require.False(t, answer.IsError, text(t, answer))
+		var placed struct{ ID, State string }
+		require.NoError(t, json.Unmarshal(answer.StructuredContent, &placed))
+		assert.Equal(t, "open", placed.State)
+
+		received, err := s.hub.Orders.Received(ctx, "acme")
+		require.NoError(t, err)
+		require.Len(t, received, 1, "the owner reads what the Store received")
+		item := received[0].Item
+		task := s.wake(t, "mira")
+		assert.Contains(t, task.content, item, "the intake wakes the first process's owner through the permission check")
+
+		answer = s.call(t, "mira", bottool.ChangeItem, map[string]string{"id": item, "content": "The kit, made."})
+		require.False(t, answer.IsError, text(t, answer))
+		answer = s.call(t, "mira", bottool.HandOnItem, map[string]any{"id": item, "next": []string{review.ID}})
+		require.False(t, answer.IsError, text(t, answer))
+		s.end(t, "mira", task.id, "")
+		assert.Equal(t, draft.ID, received[0].Steps[0].Process, "the order starts at the product's first process")
+
+		read := func(bot string) v1alpha1.ToolAnswer {
+			return s.call(t, bot, bottool.ReadOrder, map[string]string{"id": placed.ID})
+		}
+		answer = read("noor")
+		require.False(t, answer.IsError, text(t, answer))
+		var progress struct {
+			State, Result string
+			Steps         []struct{ Name string }
+		}
+		require.NoError(t, json.Unmarshal([]byte(text(t, answer)), &progress))
+		assert.Equal(t, "open", progress.State)
+		require.NotEmpty(t, progress.Steps)
+		assert.Equal(t, "Review", progress.Steps[len(progress.Steps)-1].Name, "the orderer sees how far it went")
+		assert.Empty(t, progress.Result)
+		assert.True(t, read("mira").IsError, "another bot's order is none")
+
+		_, err = s.hub.Products.Finish(ctx, participant.OwnerID, "", item)
+		require.NoError(t, err)
+		answer = read("noor")
+		require.False(t, answer.IsError, text(t, answer))
+		require.NoError(t, json.Unmarshal([]byte(text(t, answer)), &progress))
+		assert.Equal(t, "delivered", progress.State)
+		assert.Equal(t, "The kit, made.", progress.Result, "the orderer receives the last item's content")
+		assert.Contains(t, text(t, s.call(t, "noor", bottool.ListOrders, map[string]string{})), placed.ID)
+		s.idle(t, "noor")
+	})
+
 	t.Run("a document the owner stores is read by a bot, and one a bot writes by the owner", func(t *testing.T) {
 		guide, err := s.hub.Documents.Create(ctx, participant.OwnerID, document.Draft{
 			Title: "Style guide", Description: "How we write", Format: document.FormatMarkdown,

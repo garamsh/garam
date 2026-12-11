@@ -79,6 +79,7 @@ func main() {
 				wails.Event.Emit(event, data)
 			})),
 			application.NewService(app.NewProductService(hub.Products)),
+			application.NewService(app.NewStoreService(hub.Orders, hub.Organizations)),
 			application.NewService(app.NewOrganizationService(hub.Organizations)),
 			application.NewService(&resume{products: hub.Products}),
 			application.NewService(&scheduler{automations: hub.Automations}),

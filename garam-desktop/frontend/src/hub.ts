@@ -7,12 +7,14 @@ import {
   ProductService,
   SecretService,
   SettingsService,
+  StoreService,
   UpdateService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as automation from "../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
 import type * as connectors from "../bindings/github.com/garamsh/garam/garam-desktop/internal/connectors";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import type * as message from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
+import type * as order from "../bindings/github.com/garamsh/garam/garam-desktop/internal/order";
 import type * as participant from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 import type * as permission from "../bindings/github.com/garamsh/garam/garam-desktop/internal/permission";
 import type * as product from "../bindings/github.com/garamsh/garam/garam-desktop/internal/product";
@@ -83,6 +85,9 @@ export type Group = participant.Group;
 export type NewGroup = participant.NewGroup;
 export { ItemState };
 export { Woken } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/product";
+export type Order = order.Order;
+export type OrderDraft = order.Draft;
+export { State as OrderState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/order";
 export type Product = product.Product;
 export type ProductDraft = product.ProductDraft;
 export type Promotion = product.Promotion;
@@ -276,6 +281,12 @@ export const hubCore = {
     await ProductService.SetPromotion(id, promotion),
   publish: async (id: string) => await ProductService.Publish(id),
   unpublish: async (id: string) => await ProductService.Unpublish(id),
+  // The orders the current organization's products received, one order
+  // with its steps and result, and an order the owner places.
+  orders: async () => (await StoreService.Orders()) ?? [],
+  order: async (id: string) => await StoreService.Order(id),
+  placeOrder: async (product: string, draft: OrderDraft) =>
+    await StoreService.PlaceOrder(product, draft),
   // Removes the product with its processes and items.
   removeProduct: async (id: string) => {
     await ProductService.RemoveProduct(id);

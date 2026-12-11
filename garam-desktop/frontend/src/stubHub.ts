@@ -168,6 +168,13 @@ export const stubHub: HubCore = {
   unpublish: async () => {
     throw new Error("no hub");
   },
+  orders: async () => [],
+  order: async () => {
+    throw new Error("no hub");
+  },
+  placeOrder: async () => {
+    throw new Error("no hub");
+  },
   removeProduct: async () => {},
   addProcess: async () => {
     throw new Error("no hub");

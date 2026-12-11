@@ -15,6 +15,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/order"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/product"
 )
@@ -113,11 +114,20 @@ type Products interface {
 	Finish(ctx context.Context, actor, task, item string) (product.Item, error)
 }
 
+// Orders is what the tools do with the Store's orders. order.Service is
+// it.
+type Orders interface {
+	Place(ctx context.Context, orderer, productID string, d order.Draft) (order.Order, error)
+	Orders(ctx context.Context, orderer string) ([]order.Order, error)
+	Order(ctx context.Context, orderer, id string) (order.Order, error)
+}
+
 type service struct {
 	messages     Messages
 	participants Participants
 	documents    Documents
 	products     Products
+	orders       Orders
 	connectors   Connectors
 	secrets      Secrets
 }
@@ -125,11 +135,11 @@ type service struct {
 // NewService returns the tools over messages, participants, documents,
 // products, connectors and secrets.
 func NewService(
-	messages Messages, participants Participants, documents Documents, products Products, connectors Connectors,
-	secrets Secrets,
+	messages Messages, participants Participants, documents Documents, products Products, orders Orders,
+	connectors Connectors, secrets Secrets,
 ) Service {
 	return &service{
-		messages: messages, participants: participants, documents: documents, products: products,
+		messages: messages, participants: participants, documents: documents, products: products, orders: orders,
 		connectors: connectors, secrets: secrets,
 	}
 }

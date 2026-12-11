@@ -344,3 +344,31 @@ func TestOpen_GivesTheProductsKeptBeforeOrganizationsTheCurrentOneOrTheFirstJoin
 		})
 	}
 }
+
+func TestOpen_KeepsOrdersAcrossARestartAndRefusesAnOrdererThatIsNobody(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	db, err := store.Open(t.Context(), path)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role, soul) VALUES ('owner', 'person', 'Ada', '', '')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO orders (id, product, organization, orderer, title, request, item, placed_at)
+		VALUES ('o1', 'launch', 'acme', 'owner', 'Kit', 'Three pages.', 'i1', 1)`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO orders (id, product, organization, orderer, title, request, item, placed_at)
+		VALUES ('o2', 'launch', 'acme', 'nobody', 'Kit', 'x', 'i2', 1)`)
+	require.Error(t, err, "an orderer is a participant")
+	_, err = db.Exec(`INSERT INTO orders (id, product, organization, orderer, title, request, item, placed_at)
+		VALUES ('o3', 'launch', 'acme', 'owner', 'Kit', 'x', 'i1', 1)`)
+	require.Error(t, err, "an item runs one order")
+	require.NoError(t, db.Close())
+
+	db, err = store.Open(t.Context(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	var request string
+	var result sql.NullString
+	require.NoError(t, db.QueryRow("SELECT request, result FROM orders WHERE id = 'o1'").Scan(&request, &result))
+	assert.Equal(t, "Three pages.", request)
+	assert.False(t, result.Valid, "an order has no result until it is delivered")
+}

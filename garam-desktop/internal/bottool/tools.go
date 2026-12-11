@@ -45,6 +45,9 @@ const (
 	ChangeItem       = "change_item"
 	HandOnItem       = "hand_on_item"
 	FinishItem       = "finish_item"
+	PlaceOrder       = "place_order"
+	ListOrders       = "list_orders"
+	ReadOrder        = "read_order"
 )
 
 // previewRunes is how much of a mail list_inbox shows.
@@ -110,7 +113,7 @@ var tools = append([]Tool{
 			`"connector":{"type":"string","description":"The connector's id, from list_connectors"}},` +
 			`"required":["connector"],"additionalProperties":false}`),
 	},
-}, slices.Concat(secretTools[:], documentTools[:], productTools[:])...)
+}, slices.Concat(secretTools[:], documentTools[:], productTools[:], orderTools[:])...)
 
 func (s *service) Call(ctx context.Context, c Call) Answer {
 	var (
@@ -180,6 +183,12 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 		value, err = s.handOnItem(ctx, c)
 	case FinishItem:
 		value, err = s.finishItem(ctx, c)
+	case PlaceOrder:
+		value, err = s.placeOrder(ctx, c)
+	case ListOrders:
+		value, err = s.listOrders(ctx, c)
+	case ReadOrder:
+		value, err = s.readOrder(ctx, c)
 	default:
 		if id, tool, ok := connectorTool(c.Name); ok {
 			return s.callConnector(ctx, c, id, tool)
@@ -189,7 +198,7 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 	if err != nil {
 		return failed(err.Error())
 	}
-	if c.Name == ReadDocument || c.Name == ReadDraft || c.Name == ReadItem || c.Name == SendWithSecret {
+	if c.Name == ReadDocument || c.Name == ReadDraft || c.Name == ReadItem || c.Name == ReadOrder || c.Name == SendWithSecret {
 		// A document's, a copy's or an item's content, and an answer's
 		// body, is carried once, so the largest one fits in what the
 		// daemon carries (document.MaxContentBytes, secret.MaxBodyBytes).

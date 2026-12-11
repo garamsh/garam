@@ -56,6 +56,11 @@ type Subject struct {
 	// every tool gives a trustFile. The suite writes ToolTrust back before each case ends.
 	ToolTrust      []byte
 	WriteToolTrust func(tool string, roots []byte) error
+	// SocketTool, where its Socket is set, is a tool named by its socket, and SocketServer the MCP
+	// server stub served at that socket. TOOL-3 runs only with both and TOOL-1's WriteToolToken, in a
+	// session of Session whose one tool is SocketTool.
+	SocketTool   v1alpha1.Tool
+	SocketServer *mcpfake.Server
 }
 
 // Case is one test of the suite.

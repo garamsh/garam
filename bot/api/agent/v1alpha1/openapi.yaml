@@ -205,10 +205,11 @@ components:
         userLogin: { type: boolean, description: "The harness uses the user's own login instead of the model gateway, at a PC alone (MODEL-1). Added in release 0.4.0." }
     Tool:
       type: object
-      required: [name, url, tokenFile]
+      required: [name, tokenFile]
       properties:
         name: { type: string, description: "The server's name as the harness shows it." }
-        url: { type: string }
+        url: { type: string, description: "The server's URL; absent for a server named by its socket (TOOL-1, TOOL-3)." }
+        socket: { type: string, description: "The absolute path in the workspace of the Unix socket the server is served at, its endpoint at the socket's root, in place of url (TOOL-3). Added in release 0.7.0." }
         tokenFile: { type: string, description: "The workspace file holding the short-lived bearer token the server takes." }
         trustFile: { type: string, description: "The workspace file holding the PEM roots the server's certificate is verified against (TOOL-2). Added in release 0.3.0." }
     Service:

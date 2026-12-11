@@ -69,6 +69,9 @@ type HostRunnerOptions struct {
 	// Workspaces are the providers the child's Bots reach their workspaces through, by interface 7.
 	// None, the daemon serves no workspace and the child is given no connector.
 	Workspaces []WorkspaceProvider
+	// ToolSockets is the host directory each workspace's tool sockets are made under, none where
+	// empty (ADR 0063).
+	ToolSockets string
 }
 
 // HostRunner keeps the place's one host child, "garam-bot run", running, and serves it interface 9
@@ -108,7 +111,7 @@ func NewHostRunner(svc Service, opts HostRunnerOptions) (HostRunner, error) {
 		credentialEvery: credentialEvery, credentialCheck: credentialCheck, stopGrace: hostStopGrace}
 	r.handler, err = NewHostingHandler(HostingOptions{Places: HostChild(svc), Origin: origin, Logger: opts.Logger})
 	if err == nil && len(opts.Workspaces) > 0 {
-		r.access, err = NewAccessServer(AccessOptions{Places: HostWorkspaces(svc), Workspaces: opts.Workspaces, Origin: origin, Logger: opts.Logger})
+		r.access, err = NewAccessServer(AccessOptions{Places: HostWorkspaces(svc), Workspaces: opts.Workspaces, ToolSockets: opts.ToolSockets, Origin: origin, Logger: opts.Logger})
 		if err == nil {
 			// Both interfaces are one listener, apart by their paths.
 			mux := http.NewServeMux()

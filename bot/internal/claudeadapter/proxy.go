@@ -2,6 +2,7 @@ package claudeadapter
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -34,7 +35,11 @@ type proxy struct {
 	// exact makes every request go to the upstream URL itself, as an MCP server is one URL. Else
 	// the request's path is appended to the upstream's, as a model gateway's base URL is.
 	exact bool
-	log   *slog.Logger
+	// socket, where set, is the Unix socket the upstream is served at, its endpoint at its root, which
+	// every request is sent to whatever the upstream URL's host names (TOOL-3); carrier reaches it.
+	socket  string
+	carrier *http.Transport
+	log     *slog.Logger
 
 	listener net.Listener
 	server   *http.Server
@@ -45,8 +50,26 @@ type proxy struct {
 	verifier *http.Transport
 }
 
+// socketUpstream is the upstream URL of a server at a socket: the socket's root, of no host the
+// network reaches, as a request to it is sent to the socket alone.
+const socketUpstream = "http://localhost/"
+
 // startProxy listens on a port the kernel picks, on 127.0.0.1 only, and serves until close.
 func startProxy(upstream, tokenFile, trustFile string, exact bool, log *slog.Logger) (*proxy, error) {
+	return listenProxy(&proxy{tokenFile: tokenFile, trustFile: trustFile, exact: exact, log: log}, upstream)
+}
+
+// startSocketProxy is a proxy of the MCP server at the Unix socket path, its endpoint the socket's
+// root (TOOL-3). It reaches that socket alone, and verifies nothing, since a socket is no network.
+func startSocketProxy(path, tokenFile string, log *slog.Logger) (*proxy, error) {
+	carrier := transport.Clone()
+	carrier.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, "unix", path)
+	}
+	return listenProxy(&proxy{tokenFile: tokenFile, exact: true, socket: path, carrier: carrier, log: log}, socketUpstream)
+}
+
+func listenProxy(p *proxy, upstream string) (*proxy, error) {
 	u, err := url.Parse(upstream)
 	if err != nil {
 		return nil, fmt.Errorf("upstream: %w", err)
@@ -55,7 +78,7 @@ func startProxy(upstream, tokenFile, trustFile string, exact bool, log *slog.Log
 	if err != nil {
 		return nil, fmt.Errorf("listen: %w", err)
 	}
-	p := &proxy{upstream: u, tokenFile: tokenFile, trustFile: trustFile, exact: exact, log: log, listener: l}
+	p.upstream, p.listener = u, l
 	p.server = &http.Server{Handler: p, ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = p.server.Serve(l) }()
 
@@ -137,6 +160,9 @@ func clean(p string) bool {
 // alone, as the file holds them now, where the proxy has one, and transport otherwise (MODEL-2). A
 // file that changed gets a new one, and the one before it closes its idle connections.
 func (p *proxy) transport() (http.RoundTripper, error) {
+	if p.carrier != nil {
+		return p.carrier, nil
+	}
 	if p.trustFile == "" {
 		return transport, nil
 	}

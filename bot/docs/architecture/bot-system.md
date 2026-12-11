@@ -202,7 +202,7 @@ The standards are ADR 0037's.
   - **`garam-bot run` is interface 2's caller.** It opens a session from the Bot, starts a task per message, long-polls the events, and rewrites the token files every 40 minutes.
 - **The bot's process puts no long-lived secret into a workspace** (interface 2's CRED-1). Its credentials are the adapter's token, the model gateway's token, the tool tokens and the service tokens. Each lasts at most an hour, and the bot's process rewrites it.
 - **Every tool is an MCP server outside the workspace.** The bot's process, or its tool proxy at the place, adds the tool's own credential in one of three modes:
-  - `garam`: §External apps, for a bot garam declared;
+  - `garam`: §External apps, for a bot garam declared; at a PC, the place owner's client's tools, which the daemon serves on a Unix socket it binds into the workspace, so a workspace with no network reaches them (ADR 0061, ADR 0063);
   - `secretRef`: a Secret the declaration names, read at the place;
   - `federated`: a token exchanged at the tool's issuer.
 - **A bot's code repository is codehub,** used from the workspace with codehub's CLI `ch` or its HTTP API, not as an MCP tool, since codehub has no MCP server (codehub ADR 0026). The Bot names the deployment in `permissions.services` (interface 1's SVC-1). The bot's process exchanges its controller token at the place for a token of codehub's audience alone, under the bot's identity, and writes it where `ch` reads it, every 40 minutes; codehub decides each call for the bot by AuthZEN, as for its other callers (ADR 0054). garam-bot's side is built; garam's exchange and codehub's acceptance of it are not.

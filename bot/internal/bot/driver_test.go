@@ -845,6 +845,24 @@ func TestDriver_NamesAToolsTrustFileToAnAdapterThatKnowsTheMemberAlone(t *testin
 	}
 }
 
+func TestDriver_NamesAToolAtASocketToAnAdapterThatKnowsTheMemberAlone(t *testing.T) {
+	for release, named := range map[string]bool{"0.7.0": true, "1.0.0": true, "0.6.0": false} {
+		t.Run(release, func(t *testing.T) {
+			p := startAdapter(t)
+			p.release.Store(&release)
+			p.space.Tools = append(p.space.Tools, access.Tool{Name: "hub", Socket: "/run/garam-tools/hub"})
+			runDriver(t, p, driverBot(agentfake.Harness), t.TempDir(), &sleeps{}, &logs{})
+			require.Eventually(t, func() bool { _, opened := p.session(); return opened }, 5*time.Second, time.Millisecond)
+			session, _ := p.session()
+			want := []agent.Tool{{Name: tool, URL: p.space.Tools[0].URL, TokenFile: bot.ToolTokenPath(tool)}}
+			if named {
+				want = append(want, agent.Tool{Name: "hub", Socket: "/run/garam-tools/hub", TokenFile: bot.ToolTokenPath("hub")})
+			}
+			assert.Equal(t, want, session.Spec.Tools)
+		})
+	}
+}
+
 func TestDriver_AsksForTheUsersOwnLoginOfAnAdapterThatKnowsItAlone(t *testing.T) {
 	for release, opens := range map[string]bool{"0.4.0": true, "1.0.0": true, "0.3.0": false} {
 		t.Run(release, func(t *testing.T) {

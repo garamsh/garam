@@ -77,7 +77,7 @@ The daemon logs at its start whether it is on. `--no-host-sandbox` turns it off.
 
 **Upgrading from a release that ran `standard` in a container.** The package's `standard` class now names the host sandbox, where the old class file was not changed by hand; one changed by hand is kept, and the new one is written beside it as the package manager does for a changed configuration file. A Bot of the class gets a new, empty workspace at its next task, and where the container flags are still given the daemon deletes its container and the container's volume, with the Bot's files in it. To keep a Bot in its container, give it the class `container` before the upgrade, and keep the container flags below.
 
-**The Claude login** is still signed in through a container, as below, until the daemon runs the sign-in on the host. The token that sign-in writes belongs to the image's uid `65532`, which the sandbox's `garam-bot` account cannot read, so a host sandbox Bot has no login yet.
+**The Claude login** is signed in on the host, as the daemon's account, which the sandbox's Bots run as ([Log in once](#log-in-once)).
 
 ## Give the daemon containers
 
@@ -95,17 +95,21 @@ A workspace has no network. To give it the public internet, uncomment `DAEMON_EX
 
 The internet reaches only a Bot that declares `permissions.egress`: the daemon runs a second provider beside each, the host sandbox and the container, with no network, and a Bot that declares none has its workspace there, even with the flag on. A Bot that declares egress has its workspace narrowed to the hosts it names: the daemon resolves them and writes the addresses the place's rule allows into the workspace's spec, and its `EgressNarrowed` condition is `True` with the reason `HostsEnforced`, naming any host the rule drops. Where every declared host is outside the rule the daemon acquires no workspace, and the condition is `False` with the reason `NoAllowedHosts`. Changing whether a Bot declares egress, or which hosts it declares, makes its workspace again, and its data in the old one is lost until interface 3 has an operation that keeps it (garam-bot#1473); so does the first start after an upgrade of a Bot that declares none, where the flag is on.
 
+A Bot reaches the tools the owner's app serves it, the hub's among them, with or without a network: the daemon binds a directory under `/run/garam-bot-daemon/tools` into each workspace it makes, at `/run/garam-tools`, and serves each of the Bot's `garam`-mode tools there on a Unix socket named by it (ADR 0063). `--tool-socket-dir` names another directory, and `--tool-socket-dir=` turns it off. A workspace made before an upgrade to this release is kept with its data and reaches none of those tools until it is made again.
+
 ## Log in once
 
-This gives the Bots' `claude-code` workspaces your own Claude login. Do it after `make local-images` and before the first Bot runs. Everything stays on this computer: garam never receives, stores or relays the login, and the daemon reaches the folder only by running the harness's own login ([ADR 0058](../architecture/adr/0058-the-places-claude-login-is-signed-in-through-the-daemon-and-kept-outside-every-workspace.md)).
+This gives the Bots' `claude-code` workspaces your own Claude login. Do it before the first Bot runs. Everything stays on this computer: garam never receives, stores or relays the login, and the daemon reaches the folder only by running the harness's own login ([ADR 0058](../architecture/adr/0058-the-places-claude-login-is-signed-in-through-the-daemon-and-kept-outside-every-workspace.md), [ADR 0062](../architecture/adr/0062-the-places-claude-login-is-signed-in-on-the-host-in-a-sandbox-of-its-own-wherever-the-daemon-runs-the-host-sandbox.md)).
 
-Use a folder made for this, not your `~/.claude`. Keep it outside `/home`. It belongs to uid `65532`, the user the workspace image runs as, and nobody else on the host reads it:
+Where the daemon runs the host sandbox, the default, it signs the folder in on the host: it runs the host's own `claude setup-token` and its verification as its own account, each in a sandbox of its own that sees the folder and the `claude` install and nothing else, and reaches Anthropic's hosts alone. It writes the token as its own account, which the Bots in the host sandbox run as. Bots whose class is `container` then get no login; with `--no-host-sandbox` the daemon signs in through containers instead ([below](#with---no-host-sandbox-in-containers)). One folder serves one of the two.
+
+Use a folder made for this, not your `~/.claude`. Keep it outside `/home`. It belongs to the daemon's account, and nobody else on the host reads it; the package's unit lets the daemon write `/var/lib/garam-bot-login` alone:
 
 ```sh
-sudo install -d -m 0700 -o 65532 -g 65532 /var/lib/garam-bot-login
+sudo install -d -m 0700 -o garam-bot -g garam-bot /var/lib/garam-bot-login
 ```
 
-In `/etc/garam-bot/daemon.env`, beside the `DAEMON_WORKSPACE_FLAGS` line, set:
+Install Claude Code where the daemon's account reads it, under the system paths, as for the host sandbox's Bots ([above](#the-host-sandbox)), or name it with `--login-claude=/path/to/claude`. In `/etc/garam-bot/daemon.env`, set:
 
 ```sh
 DAEMON_EXTRA_FLAGS="--workspace-network --user-login-dir=/var/lib/garam-bot-login --login-uid=1000"
@@ -113,7 +117,7 @@ DAEMON_EXTRA_FLAGS="--workspace-network --user-login-dir=/var/lib/garam-bot-logi
 
 `--login-uid` names the uids a login is served to; it is the person's own uid, which `id -u` prints, never the daemon's account and never the `garam-connector` account's, which the daemon refuses. Repeat it for each owner. systemd reads the file literally, so write the number, not a command. `--workspace-network` is needed: without it the harness cannot reach its model. Then restart the daemon where it runs already.
 
-Sign in from the app or the CLI, which runs the harness's own long-lived-token flow in its image and writes the token it prints to the folder:
+Sign in from the app or the CLI, which runs the harness's own long-lived-token flow and writes the token it prints to the folder:
 
 ```sh
 curl --unix-socket /run/garam-bot-daemon/api.sock -X POST \
@@ -122,34 +126,45 @@ curl --unix-socket /run/garam-bot-daemon/api.sock -X POST \
 
 Open the `url` it answers, sign in, and paste the code back with `POST .../logins/claude-code/session/code`. The daemon writes the token only once one small call of the harness with it succeeds, and `GET .../logins/claude-code` then answers `loggedIn`. It makes that call again at its start, when the token in the folder changes, after a task of a Bot that uses it fails, and at least every 12 hours; between calls it reads the folder alone every 15 minutes. Each call is one short request on your subscription. A call that reaches no verdict, such as one that cannot reach Anthropic, leaves the state as the last call found it, and `message` says why and when the token was last verified. The daemon also logs one line for it, `a login's verification reached no verdict`, with the reason: the provider's error status and type, a call that ran out of time, or the harness's exit status where it printed no result. Neither carries any part of the token.
 
-A headless install signs in by hand instead. Run the harness's own flow in the image you built, from the checkout you ran `make local-images` in, and write the token it prints to the folder:
+A headless install signs in by hand instead: run `claude setup-token`, copy the token it prints, whole (it begins `sk-ant-oat`, and a terminal narrower than the token wraps it), and write it as the daemon's account, with nothing else in the file:
 
 ```sh
-sudo docker run --rm -it --user 65532:65532 \
-  -e HOME=/tmp -e CLAUDE_CONFIG_DIR=/tmp \
-  --entrypoint claude "garam-bot-claude-code:$(git rev-parse HEAD)" setup-token
-```
-
-Open the address it prints, sign in, and copy the token it prints, whole: it begins `sk-ant-oat`, and a terminal narrower than the token wraps it. Write it to the folder as the image's user, with nothing else in the file:
-
-```sh
-sudo sh -c 'umask 077; cat > /var/lib/garam-bot-login/oauth-token; chown 65532:65532 /var/lib/garam-bot-login/oauth-token'
+sudo -u garam-bot sh -c 'umask 077; cat > /var/lib/garam-bot-login/oauth-token'
 ```
 
 The daemon reports a token it has not verified as `unknown`, and verifies it within 15 minutes, or at once when it restarts.
 
 The folder's check takes one line of the shape `claude setup-token` prints: `sk-ant-oat`, two digits, `-` and at least 20 more letters, digits, `_` or `-`. Anything else is `missing`. Whether Anthropic then takes the token is decided only by the daemon's call with it. A `claude setup-token` token is the one this guide signs in with. An access token copied from an interactive Claude Code login passes the check where it has that shape, but no call has yet reached a verdict on one: the one tried so far stayed `unknown`. Use `claude setup-token`; where a token stays `unknown`, the reason in `message` and in the daemon's log says what the call met.
 
-An install signed in by hand before this release holds `.credentials.json` in the folder and no `oauth-token`. The daemon reports it `missing`, and its Bots wait. Sign in again as above; then remove the old file with `sudo rm /var/lib/garam-bot-login/.credentials.json`.
+A folder signed in through containers before this release holds a token owned by uid `65532`, which the host runs cannot read, and its check fails: give the folder to the daemon's account and sign in again (`sudo rm /var/lib/garam-bot-login/oauth-token; sudo chown garam-bot:garam-bot /var/lib/garam-bot-login`). One signed in by hand earlier still holds `.credentials.json` and no `oauth-token`; remove that file too.
 
 Know what this grants:
 
-- Every process of every `claude-code` Bot on this computer can read the token and use your account with it, and no Bot can change it. Each Bot mounts the folder read-only, as the uid that owns the token file, and its adapter puts the token in the harness's environment as `CLAUDE_CODE_OAUTH_TOKEN`, which every command the harness runs inherits.
+- Every process of every `claude-code` Bot on this computer that gets the folder can read the token and use your account with it, and no Bot can change it. Each Bot sees the folder read-only, as the account that owns the token file, and its adapter puts the token in the harness's environment as `CLAUDE_CODE_OAUTH_TOKEN`, which every command the harness runs inherits.
 - A Bot that a prompt turns can therefore send the token off this computer, where its workspace has a network. If you suspect that, revoke the token in your Claude account's settings and sign in again.
 - The token is in no answer of the daemon's API, no log of the daemon's, no Bot's status, and no container's configuration. Each Bot's own `CLAUDE_CONFIG_DIR` holds its records, separate from the folder.
 - A Bot whose login is not signed in is reported `Available` `False` with the reason `WaitingForGateway`, so the app asks you to sign in before it takes a task.
-- A workspace made before the setting holds no login. Remove its containers and volumes, named `garam-<place>-gb-...`, so that it is made again.
+- A workspace made before the setting holds no login, and is made again with it once deleted.
 - Removing the flag and restarting the daemon stops the workspaces that hold the login. To end the login itself, remove the folder's `oauth-token`.
+
+### With `--no-host-sandbox`, in containers
+
+With the host sandbox off and the container flags given, the daemon signs the folder in through containers of the harness's image instead, and the Bots whose class is `container` get it. The folder then belongs to uid `65532`, the user the workspace image runs as; the sign-in and the "Know what this grants" points above are the same. Make it so, after `make local-images`, and add `--no-host-sandbox` to the flags:
+
+```sh
+sudo install -d -m 0700 -o 65532 -g 65532 /var/lib/garam-bot-login
+```
+
+A headless install runs the harness's own flow in the image you built, from the checkout you ran `make local-images` in, and writes the token as the image's user:
+
+```sh
+sudo docker run --rm -it --user 65532:65532 \
+  -e HOME=/tmp -e CLAUDE_CONFIG_DIR=/tmp \
+  --entrypoint claude "garam-bot-claude-code:$(git rev-parse HEAD)" setup-token
+sudo sh -c 'umask 077; cat > /var/lib/garam-bot-login/oauth-token; chown 65532:65532 /var/lib/garam-bot-login/oauth-token'
+```
+
+A container workspace made before the setting holds no login. Remove its containers and volumes, named `garam-<place>-gb-...`, so that it is made again.
 
 ## Start
 

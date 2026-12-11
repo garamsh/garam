@@ -33,7 +33,7 @@ func run(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("workspace-provider-reference", flag.ContinueOnError)
 	endpoint := flags.String("endpoint", "", "the socket to serve, unix://<absolute path>.sock")
 	name := flags.String("name", "reference", "the provider's name, which Info answers")
-	capabilities := flags.String("capabilities", "snapshot,egress,stdin,labels,public-network,host-tools", "the capabilities offered, empty for none")
+	capabilities := flags.String("capabilities", "snapshot,egress,stdin,labels,public-network,host-tools,sockets", "the capabilities offered, empty for none")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -76,6 +76,8 @@ func parseCapabilities(list string) (v1alpha1.Capabilities, error) {
 			caps.Labels = true
 		case "host-tools":
 			caps.HostTools = true
+		case "sockets":
+			caps.Sockets = true
 		default:
 			return caps, fmt.Errorf("unknown capability %q", capability)
 		}

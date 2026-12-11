@@ -9,6 +9,7 @@ import {
 import { ReportOrgShell } from "@/app/console/_components/org-shell";
 import { SidebarProvider } from "@garam/design/ui/sidebar";
 import { TooltipProvider } from "@garam/design/ui/tooltip";
+import { stubLocalStorage } from "@garam/design/testing/storage";
 
 const route = vi.hoisted(() => ({ pathname: "/console/orgs" }));
 
@@ -35,7 +36,10 @@ function renderNav(
 }
 
 describe("console navigation", () => {
-  beforeEach(() => window.localStorage.clear());
+  beforeEach(() => {
+    stubLocalStorage();
+    window.localStorage.clear();
+  });
 
   function links(name: string) {
     const role = name === "Organization" ? "list" : "navigation";

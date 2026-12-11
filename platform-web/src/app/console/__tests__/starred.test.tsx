@@ -6,6 +6,7 @@ import { StarButton } from "@/app/console/_components/star-button";
 import { StarredGroup } from "@/app/console/_components/starred-group";
 import { SidebarProvider } from "@garam/design/ui/sidebar";
 import { TooltipProvider } from "@garam/design/ui/tooltip";
+import { stubLocalStorage } from "@garam/design/testing/storage";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/console/orgs/acme/agents/a1",
@@ -23,7 +24,10 @@ function renderStarred() {
 }
 
 describe("starred bots", () => {
-  beforeEach(() => window.localStorage.clear());
+  beforeEach(() => {
+    stubLocalStorage();
+    window.localStorage.clear();
+  });
 
   it("lists a starred bot in the sidebar and takes it out again", async () => {
     const user = userEvent.setup();

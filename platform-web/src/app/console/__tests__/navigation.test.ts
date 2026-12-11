@@ -113,7 +113,7 @@ describe("consoleCrumbs", () => {
     expect(crumbs).toEqual([
       { label: "Organizations", href: "/console/orgs" },
       { label: "Acme", href: "/console/orgs/acme" },
-      { label: "People" },
+      { label: "Members" },
     ]);
   });
 
@@ -127,7 +127,7 @@ describe("consoleCrumbs", () => {
     expect(crumbs).toEqual([
       { label: "Organizations", href: "/console/orgs" },
       { label: "Acme", href: "/console/orgs/acme" },
-      { label: "Teams", href: "/console/orgs/acme/teams" },
+      { label: "Groups and leads", href: "/console/orgs/acme/teams" },
       { label: "Engineering" },
     ]);
   });

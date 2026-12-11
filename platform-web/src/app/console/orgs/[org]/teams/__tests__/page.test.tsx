@@ -31,7 +31,7 @@ describe("teams section", () => {
     );
 
     expect(
-      screen.getByRole("heading", { level: 1, name: "Teams" }),
+      screen.getByRole("heading", { level: 1, name: "Groups and leads" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Engineering" })).toHaveAttribute(
       "href",
@@ -98,7 +98,7 @@ describe("teams section", () => {
     );
     expect(screen.queryByText("No teams")).not.toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { level: 1, name: "Teams" }),
+      screen.getByRole("heading", { level: 1, name: "Groups and leads" }),
     ).toBeInTheDocument();
   });
 

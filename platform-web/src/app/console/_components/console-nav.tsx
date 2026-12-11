@@ -2,7 +2,7 @@
 
 import { SlidersHorizontal } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   SidebarGroup,
@@ -119,6 +119,15 @@ function Menu({
 }) {
   const [raw, store] = useStoredItem(MENU_PREFS_KEY);
   const [editing, setEditing] = useState(false);
+  // Closing the editor removes the focused button, so the focus goes
+  // back to what opened it.
+  const editButton = useRef<HTMLButtonElement>(null);
+  const closed = useRef(false);
+  useEffect(() => {
+    if (editing || !closed.current) return;
+    closed.current = false;
+    editButton.current?.focus();
+  }, [editing]);
   const { state, isMobile } = useSidebar();
   const prefs = parseMenuPrefs(
     raw,
@@ -141,7 +150,10 @@ function Menu({
         prefs={prefs}
         onChange={(next) => store(JSON.stringify(next))}
         onReset={() => store(null)}
-        onDone={() => setEditing(false)}
+        onDone={() => {
+          closed.current = true;
+          setEditing(false);
+        }}
       />
     );
   }
@@ -170,6 +182,7 @@ function Menu({
           )}
         <SidebarMenuItem className="group-data-[collapsible=icon]:hidden">
           <SidebarMenuButton
+            ref={editButton}
             size="sm"
             className="text-muted-foreground"
             onClick={() => setEditing(true)}
@@ -227,7 +240,8 @@ export function ConsoleNav({
 
 /**
  * The sidebar footer's way to Settings: the organization's where one is
- * on screen, and the visitor's own otherwise.
+ * on screen and the caller may read any of it, and the visitor's own
+ * otherwise.
  */
 export function SettingsNavLink({
   orgs,
@@ -236,7 +250,11 @@ export function SettingsNavLink({
 }) {
   const location = parseConsolePath(usePathname());
   const hidden = new Set(useOrgShell()?.hidden);
-  if (location.kind === "org" && !isUnknownOrg(location, orgs)) {
+  if (
+    location.kind === "org" &&
+    !isUnknownOrg(location, orgs) &&
+    SETTINGS_ENTRY.sections.some((segment) => !hidden.has(segment))
+  ) {
     return (
       <SidebarMenu aria-label="Organization">
         <NavItem

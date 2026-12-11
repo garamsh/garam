@@ -23,14 +23,14 @@ import { InviteDialog } from "./_components/invite-dialog";
 import { PendingInvitations } from "./_components/pending-invitations";
 
 /** Head metadata for the people route; Next.js reads it by name. */
-export const metadata: Metadata = { title: "People — garam" };
+export const metadata: Metadata = { title: "Members — garam" };
 
 type Params = {
   params: Promise<{ org: string }>;
   searchParams: Promise<{ team?: string }>;
 };
 
-const TITLE = "People";
+const TITLE = "Members";
 
 const ROLE_LABEL = { owner: "Owner", admin: "Admin", member: "Member" };
 

@@ -70,19 +70,21 @@ test.describe("signed in", () => {
 
     await footer.getByRole("link", { name: "Settings", exact: true }).click();
     await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}/settings`);
-    await settings.getByRole("link", { name: "Teams", exact: true }).click();
+    await settings
+      .getByRole("link", { name: "Groups and leads", exact: true })
+      .click();
     await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}/teams`);
     await expect(
       page.getByText(signedIn.groupName, { exact: true }),
     ).toBeVisible();
 
-    await settings.getByRole("link", { name: "Projects", exact: true }).click();
+    await settings.getByRole("link", { name: "Products", exact: true }).click();
     await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}/projects`);
     await expect(
       page.getByText(signedIn.projectName, { exact: true }),
     ).toBeVisible();
 
-    await settings.getByRole("link", { name: "People", exact: true }).click();
+    await settings.getByRole("link", { name: "Members", exact: true }).click();
     await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}/people`);
     // Substring on purpose: a row's accessible name is all of its
     // cells, and the assertion asks which role one of them shows.
@@ -90,7 +92,7 @@ test.describe("signed in", () => {
       page.getByRole("row", { name: signedIn.userSlug }),
     ).toContainText("Owner");
 
-    await expect(breadcrumb).toContainText("People");
+    await expect(breadcrumb).toContainText("Members");
     await expect(
       footer.getByRole("link", { name: "Settings", exact: true }),
     ).toHaveAttribute("aria-current", "location");

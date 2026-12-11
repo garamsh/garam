@@ -13,7 +13,15 @@ async function renderFrame(pathname: string, hidden?: string[]) {
   await act(async () => {
     render(
       <>
-        {hidden && <ReportOrgShell org="acme" role={null} hidden={hidden} />}
+        {hidden && (
+          <ReportOrgShell
+            org="acme"
+            name={null}
+            user={null}
+            role={null}
+            hidden={hidden}
+          />
+        )}
         <SectionFrame>
           <p>The page</p>
         </SectionFrame>
@@ -35,9 +43,9 @@ describe("the frame around a section's page (ADR-0224)", () => {
     expect(links("You")).toEqual([["Sessions", null]]);
     expect(links("Organization")).toEqual([
       ["General", null],
-      ["People", null],
-      ["Teams", null],
-      ["Projects", null],
+      ["Members", null],
+      ["Groups and leads", null],
+      ["Products", null],
       ["Permissions", null],
       ["Places", "page"],
       ["Apps", null],
@@ -47,14 +55,64 @@ describe("the frame around a section's page (ADR-0224)", () => {
     expect(screen.getByText("The page")).toBeInTheDocument();
   });
 
+  it("names the organization whose settings these are", async () => {
+    route.pathname = "/console/orgs/acme/settings";
+    await act(async () => {
+      render(
+        <>
+          <ReportOrgShell
+            org="acme"
+            name="Acme Inc"
+            user={null}
+            role={null}
+            hidden={[]}
+          />
+          <SectionFrame>
+            <p>The page</p>
+          </SectionFrame>
+        </>,
+      );
+    });
+
+    expect(screen.getByText("Organization · Acme Inc")).toBeInTheDocument();
+  });
+
+  it("marks the visitor's group with their initials", async () => {
+    route.pathname = "/console/orgs/acme/settings";
+    await act(async () => {
+      render(
+        <>
+          <ReportOrgShell
+            org="acme"
+            name={null}
+            user={{ grn: "grn:root/iam/user/alice", nickname: "Alice" }}
+            role={null}
+            hidden={[]}
+          />
+          <SectionFrame>
+            <p>The page</p>
+          </SectionFrame>
+        </>,
+      );
+    });
+
+    expect(screen.getByText("AL")).toBeInTheDocument();
+  });
+
+  it("names it by its slug where the name was not read", async () => {
+    await renderFrame("/console/orgs/acme/settings", []);
+
+    expect(screen.getByText("Organization · acme")).toBeInTheDocument();
+  });
+
   it("leaves out a setting the server denies the caller", async () => {
     await renderFrame("/console/orgs/acme/settings", ["audit", "apps"]);
 
     expect(links("Organization").map(([label]) => label)).toEqual([
       "General",
-      "People",
-      "Teams",
-      "Projects",
+      "Members",
+      "Groups and leads",
+      "Products",
       "Permissions",
       "Places",
       "App access",

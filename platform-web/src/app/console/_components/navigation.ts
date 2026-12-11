@@ -62,7 +62,7 @@ export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
   { segment: "", label: "Home", icon: House },
   {
     segment: "projects",
-    label: "Projects",
+    label: "Products",
     icon: FolderGit2,
     reads: ["iam:project.read"],
     items: { fallback: "Project" },
@@ -76,14 +76,14 @@ export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
   },
   {
     segment: "people",
-    label: "People",
+    label: "Members",
     icon: UserRound,
     reads: ["iam:org.member-list"],
     items: { fallback: "Person" },
   },
   {
     segment: "teams",
-    label: "Teams",
+    label: "Groups and leads",
     icon: UsersRound,
     reads: ["iam:group.read"],
     items: { create: "New team", fallback: "Team" },

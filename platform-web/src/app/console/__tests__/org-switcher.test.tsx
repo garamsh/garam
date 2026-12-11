@@ -26,7 +26,9 @@ function renderSwitcher(
   return render(
     <TooltipProvider>
       <SidebarProvider>
-        {reported && <ReportOrgShell {...reported} hidden={[]} />}
+        {reported && (
+          <ReportOrgShell {...reported} name={null} user={null} hidden={[]} />
+        )}
         <OrgSwitcher orgs={list} />
       </SidebarProvider>
     </TooltipProvider>,

@@ -4,7 +4,12 @@ import { z } from "zod";
 
 import { useStoredItem } from "@/hooks/use-stored-item";
 
-/** A bot the visitor starred: its identifier and the name it had. */
+import { useOrgShell } from "./org-shell";
+
+/**
+ * A bot the visitor starred: its identifier, and the name its page last
+ * showed in this browser.
+ */
 export type StarredBot = { id: string; name: string };
 
 const stored = z.array(z.object({ id: z.string(), name: z.string() }));
@@ -19,20 +24,40 @@ function parseStarred(raw: string | null): readonly StarredBot[] {
 }
 
 /**
- * The bots this browser has starred in `org`, with the way to star or
- * unstar one.
+ * The bots the signed-in person has starred in `org` in this browser,
+ * with the ways to star or unstar one and to keep its name current.
+ * `known` is false until the organization's layout has said who is
+ * signed in; nothing is read or written before that.
  */
 export function useStarred(org: string): {
+  known: boolean;
   starred: readonly StarredBot[];
   toggle: (bot: StarredBot) => void;
+  rename: (bot: StarredBot) => void;
 } {
-  const [raw, store] = useStoredItem(`garam-console-starred:${org}`);
-  const starred = parseStarred(raw);
-  function toggle(bot: StarredBot) {
-    const next = starred.some((other) => other.id === bot.id)
-      ? starred.filter((other) => other.id !== bot.id)
-      : [...starred, bot];
-    store(next.length === 0 ? null : JSON.stringify(next));
+  const user = useOrgShell()?.user?.grn;
+  const known = user !== undefined;
+  const [raw, store] = useStoredItem(
+    `garam-console-starred:${org}:${user ?? ""}`,
+  );
+  const starred = known ? parseStarred(raw) : [];
+  function keep(next: readonly StarredBot[]) {
+    if (known) store(next.length === 0 ? null : JSON.stringify(next));
   }
-  return { starred, toggle };
+  function toggle(bot: StarredBot) {
+    keep(
+      starred.some((other) => other.id === bot.id)
+        ? starred.filter((other) => other.id !== bot.id)
+        : [...starred, bot],
+    );
+  }
+  function rename(bot: StarredBot) {
+    const stale = starred.some(
+      (other) => other.id === bot.id && other.name !== bot.name,
+    );
+    if (stale) {
+      keep(starred.map((other) => (other.id === bot.id ? bot : other)));
+    }
+  }
+  return { known, starred, toggle, rename };
 }

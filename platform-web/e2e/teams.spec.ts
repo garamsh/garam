@@ -52,7 +52,7 @@ test.describe("teams", () => {
     await footer.getByRole("link", { name: "Settings", exact: true }).click();
     await page
       .getByRole("navigation", { name: "Settings", exact: true })
-      .getByRole("link", { name: "Teams", exact: true })
+      .getByRole("link", { name: "Groups and leads", exact: true })
       .click();
     await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}/teams`);
     await page
@@ -69,7 +69,7 @@ test.describe("teams", () => {
     ).toBeVisible();
     // Substring on purpose: the breadcrumb is a trail, and the section
     // and the team are two items in it.
-    await expect(breadcrumb).toContainText("Teams");
+    await expect(breadcrumb).toContainText("Groups and leads");
     await expect(breadcrumb).toContainText(signedIn.groupName);
     await expect(
       footer.getByRole("link", { name: "Settings", exact: true }),
@@ -291,7 +291,7 @@ test.describe("teams", () => {
     await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}/people`);
     // Presence: the section's title stands above its tabs.
     await expect(
-      page.getByRole("heading", { level: 1, name: /^People/ }),
+      page.getByRole("heading", { level: 1, name: /^Members/ }),
     ).toBeVisible();
   });
 

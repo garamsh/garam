@@ -7,12 +7,12 @@ import { expect, test } from "./fixtures";
 // `SELF` stands for the signed-in person's identifier.
 const ROUTES = [
   { name: "Home", segment: "" },
-  { name: "Projects", segment: "/projects" },
+  { name: "Products", segment: "/projects" },
   { name: "App access", segment: "/consents" },
-  { name: "Teams", segment: "/teams" },
+  { name: "Groups and leads", segment: "/teams" },
   { name: "a new team", segment: "/teams/new" },
   { name: "a team's page", segment: "/teams/engineering" },
-  { name: "People", segment: "/people" },
+  { name: "Members", segment: "/people" },
   { name: "a person's page", segment: "/people/SELF" },
   { name: "Places", segment: "/places" },
   { name: "a project's page", segment: "/projects/frontend" },

@@ -24,7 +24,8 @@ import {
 import { useStarred } from "./starred";
 
 function Starred({ org }: { org: string }) {
-  const { starred, toggle } = useStarred(org);
+  const { known, starred, toggle } = useStarred(org);
+  const pathname = usePathname();
   const { setOpen } = useSidebar();
   const [shown, setShown] = useState(true);
   const Chevron = shown ? ChevronDown : ChevronRight;
@@ -57,31 +58,36 @@ function Starred({ org }: { org: string }) {
           Starred
           <Chevron aria-hidden className="size-3.5" />
         </button>
-        {shown && starred.length === 0 && (
+        {shown && known && starred.length === 0 && (
           <p className="px-2 text-xs text-muted-foreground">
             Star a bot to keep it here.
           </p>
         )}
         {shown && starred.length > 0 && (
           <SidebarMenu aria-label="Starred">
-            {starred.map((bot) => (
-              <SidebarMenuItem key={bot.id}>
-                <SidebarMenuButton asChild>
-                  <IntentLink
-                    href={`${orgHref(org, "agents")}/${encodeURIComponent(bot.id)}`}
+            {starred.map((bot) => {
+              const href = `${orgHref(org, "agents")}/${encodeURIComponent(bot.id)}`;
+              const current = pathname === href;
+              return (
+                <SidebarMenuItem key={bot.id}>
+                  <SidebarMenuButton asChild isActive={current}>
+                    <IntentLink
+                      href={href}
+                      aria-current={current ? "page" : undefined}
+                    >
+                      <Badge variant="outline">Bot</Badge>
+                      <span>{bot.name}</span>
+                    </IntentLink>
+                  </SidebarMenuButton>
+                  <SidebarMenuAction
+                    aria-label={`Unstar ${bot.name}`}
+                    onClick={() => toggle(bot)}
                   >
-                    <Badge variant="outline">Bot</Badge>
-                    <span>{bot.name}</span>
-                  </IntentLink>
-                </SidebarMenuButton>
-                <SidebarMenuAction
-                  aria-label={`Unstar ${bot.name}`}
-                  onClick={() => toggle(bot)}
-                >
-                  <Star className="fill-current" />
-                </SidebarMenuAction>
-              </SidebarMenuItem>
-            ))}
+                    <Star className="fill-current" />
+                  </SidebarMenuAction>
+                </SidebarMenuItem>
+              );
+            })}
           </SidebarMenu>
         )}
       </SidebarGroup>

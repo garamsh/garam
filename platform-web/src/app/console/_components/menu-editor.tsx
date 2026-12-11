@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@garam/design/ui/button";
 import { SidebarGroup } from "@garam/design/ui/sidebar";
@@ -12,7 +12,8 @@ import type { MenuEntry } from "./navigation";
 /**
  * The menu while it is being edited: each entry can be dragged or moved
  * a step at a time, and hidden or shown. `entries` come in the order
- * `prefs` gives them.
+ * `prefs` gives them. It takes the focus as it opens, and a move that
+ * has nowhere to go stays focusable, so the keyboard is never dropped.
  */
 export function MenuEditor({
   entries,
@@ -28,6 +29,8 @@ export function MenuEditor({
   onDone: () => void;
 }) {
   const [dragged, setDragged] = useState<string | null>(null);
+  const done = useRef<HTMLButtonElement>(null);
+  useEffect(() => done.current?.focus(), []);
 
   // Positions are counted among the entries on screen, and applied to
   // the whole order, which also holds those this page does not offer.
@@ -91,7 +94,8 @@ export function MenuEditor({
                 variant="ghost"
                 size="icon-xs"
                 aria-label={`Move ${entry.label} up`}
-                disabled={index === 0}
+                aria-disabled={index === 0}
+                className="aria-disabled:opacity-50"
                 onClick={() => move(entry.id, index - 1)}
               >
                 <ArrowUp aria-hidden />
@@ -101,7 +105,8 @@ export function MenuEditor({
                 variant="ghost"
                 size="icon-xs"
                 aria-label={`Move ${entry.label} down`}
-                disabled={index === entries.length - 1}
+                aria-disabled={index === entries.length - 1}
+                className="aria-disabled:opacity-50"
                 onClick={() => move(entry.id, index + 1)}
               >
                 <ArrowDown aria-hidden />
@@ -120,7 +125,7 @@ export function MenuEditor({
         })}
       </ul>
       <div className="flex gap-2">
-        <Button type="button" size="sm" onClick={onDone}>
+        <Button ref={done} type="button" size="sm" onClick={onDone}>
           Done
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onReset}>

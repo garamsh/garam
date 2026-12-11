@@ -8,7 +8,7 @@ test.describe("projects", () => {
     signedIn,
   }) => {
     await page.goto(`/console/orgs/${signedIn.orgSlug}/projects`);
-    const table = page.getByRole("table", { name: "Projects" });
+    const table = page.getByRole("table", { name: "Products" });
     await expect(
       table.getByText(signedIn.projectName, { exact: true }),
     ).toBeVisible();
@@ -46,7 +46,7 @@ test.describe("projects", () => {
 
     await expect(
       page
-        .getByRole("table", { name: "Projects" })
+        .getByRole("table", { name: "Products" })
         .getByText(signedIn.projectName, { exact: true }),
     ).toBeVisible();
     await expect(
@@ -58,7 +58,7 @@ test.describe("projects", () => {
     test(`passes axe in the ${theme} theme`, async ({ page, signedIn }) => {
       await useTheme(page, theme);
       await page.goto(`/console/orgs/${signedIn.orgSlug}/projects`);
-      await expect(page.getByRole("table", { name: "Projects" })).toBeVisible();
+      await expect(page.getByRole("table", { name: "Products" })).toBeVisible();
 
       await expectHydrated(page);
       expect(await axeViolations(page)).toEqual([]);

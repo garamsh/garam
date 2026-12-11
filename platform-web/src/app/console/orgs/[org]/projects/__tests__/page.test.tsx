@@ -36,9 +36,9 @@ describe("projects section", () => {
     // The count sits in the heading beside the title, with no space in
     // its text, so the whole text is matched with the gap optional.
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      /^Projects\s*1$/,
+      /^Products\s*1$/,
     );
-    const table = screen.getByRole("table", { name: "Projects" });
+    const table = screen.getByRole("table", { name: "Products" });
     const row = within(table).getByRole("row", { name: /^Frontend\b/ });
     expect(
       within(row).getByRole("button", {
@@ -60,7 +60,7 @@ describe("projects section", () => {
     // The count sits in the heading beside the title, with no space in
     // its text, so the whole text is matched with the gap optional.
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      /^Projects\s*0$/,
+      /^Products\s*0$/,
     );
   });
 
@@ -91,7 +91,7 @@ describe("projects section", () => {
     ).not.toBeInTheDocument();
     // The control: the same render still lists, so the absence is the
     // deny and not a page that failed to draw.
-    expect(screen.getByRole("table", { name: "Projects" })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Products" })).toBeInTheDocument();
   });
 
   it("says a refused list is not shown, rather than reporting none", async () => {
@@ -105,7 +105,7 @@ describe("projects section", () => {
     expect(screen.queryByText("No projects")).not.toBeInTheDocument();
     // No count is guessed for a list nobody read.
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      /^Projects$/,
+      /^Products$/,
     );
   });
 

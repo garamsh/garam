@@ -27,7 +27,15 @@ function renderNav(
   return render(
     <TooltipProvider>
       <SidebarProvider>
-        {hidden && <ReportOrgShell org="acme" role={null} hidden={hidden} />}
+        {hidden && (
+          <ReportOrgShell
+            org="acme"
+            name={null}
+            user={null}
+            role={null}
+            hidden={hidden}
+          />
+        )}
         <ConsoleNav orgs={orgs} cowork={cowork} />
         <SettingsNavLink orgs={orgs} />
       </SidebarProvider>
@@ -186,6 +194,46 @@ describe("console navigation", () => {
       "Chat",
       "Documents",
     ]);
+  });
+
+  it("keeps the keyboard's place through opening, moving and closing", async () => {
+    const user = userEvent.setup();
+    renderNav("/console/orgs/acme", ORGS, undefined, "https://cowork.example");
+
+    screen.getByRole("button", { name: "Edit menu" }).focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "Done" })).toHaveFocus();
+
+    // Bots reaches the top, where its button has nowhere left to go.
+    const up = screen.getByRole("button", { name: "Move Bots up" });
+    up.focus();
+    await user.keyboard("{Enter}{Enter}");
+    const moved = screen.getByRole("button", { name: "Move Bots up" });
+    expect(moved).toHaveAttribute("aria-disabled", "true");
+    expect(moved).toHaveFocus();
+
+    screen.getByRole("button", { name: "Done" }).focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "Edit menu" })).toHaveFocus();
+  });
+
+  it("leads Settings to the visitor's own where every section is denied", () => {
+    renderNav("/console/orgs/acme", ORGS, [
+      "settings",
+      "people",
+      "teams",
+      "projects",
+      "permissions",
+      "places",
+      "apps",
+      "consents",
+      "audit",
+    ]);
+
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "href",
+      "/console/sessions",
+    );
   });
 
   it("offers no sections for an organization the caller does not hold", () => {

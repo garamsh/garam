@@ -10,7 +10,7 @@ import { CreateProjectDialog } from "./_components/create-project-dialog";
 import { ProjectTable } from "./_components/project-table";
 
 /** Head metadata for the projects route; Next.js reads it by name. */
-export const metadata: Metadata = { title: "Projects — garam" };
+export const metadata: Metadata = { title: "Products — garam" };
 
 type Params = { params: Promise<{ org: string }> };
 
@@ -42,7 +42,7 @@ export default async function ProjectsPage({ params }: Params) {
     projects.status === "unreachable"
   ) {
     return (
-      <ListPage title="Projects">
+      <ListPage title="Products">
         <ApiUnreachable subject="this organization's projects" />
       </ListPage>
     );
@@ -50,7 +50,7 @@ export default async function ProjectsPage({ params }: Params) {
 
   return (
     <ListPage
-      title="Projects"
+      title="Products"
       count={projects.status === "ok" ? projects.data.length : undefined}
       primaryAction={create}
     >

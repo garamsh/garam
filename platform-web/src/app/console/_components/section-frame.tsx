@@ -3,6 +3,7 @@
 import { UserRound } from "lucide-react";
 import { usePathname } from "next/navigation";
 
+import { Avatar, AvatarFallback } from "@garam/design/ui/avatar";
 import { Separator } from "@garam/design/ui/separator";
 
 import { IntentLink } from "./intent-link";
@@ -52,10 +53,25 @@ function SettingsGroup({
   );
 }
 
+/**
+ * Which organization's settings these are. An organization whose name
+ * was not read goes by its slug; the line keeps its height until the
+ * layout has reported, so nothing below it moves.
+ */
+function SettingsLocation({ org }: { org: string }) {
+  const shell = useOrgShell();
+  return (
+    <p className="min-h-4 self-end text-xs text-muted-foreground">
+      {shell && `Organization · ${shell.name ?? org}`}
+    </p>
+  );
+}
+
 function SettingsNav({ org, current }: { org: string; current: string }) {
   // Read here rather than in the frame, so a report re-renders the
   // links alone and never the page beside them.
-  const hidden = new Set(useOrgShell()?.hidden);
+  const shell = useOrgShell();
+  const hidden = new Set(shell?.hidden);
   return (
     <nav
       aria-label={SETTINGS_ENTRY.label}
@@ -64,12 +80,15 @@ function SettingsNav({ org, current }: { org: string; current: string }) {
       <SettingsGroup
         label="You"
         mark={
-          <span
-            aria-hidden
-            className="flex size-5 items-center justify-center rounded-full bg-accent"
-          >
-            <UserRound className="size-3.5" />
-          </span>
+          <Avatar aria-hidden className="size-5">
+            <AvatarFallback className="text-[0.625rem]">
+              {shell?.user ? (
+                shell.user.nickname.slice(0, 2).toUpperCase()
+              ) : (
+                <UserRound className="size-3.5" />
+              )}
+            </AvatarFallback>
+          </Avatar>
         }
         links={[
           { label: SESSIONS_LABEL, href: "/console/sessions", current: false },
@@ -78,7 +97,7 @@ function SettingsNav({ org, current }: { org: string; current: string }) {
       <Separator />
       <SettingsGroup
         label="Organization"
-        mark={<OrgTile name={org} size="sm" />}
+        mark={<OrgTile name={shell?.name ?? org} size="sm" />}
         links={SETTINGS_ENTRY.sections
           .filter((segment) => !hidden.has(segment))
           .flatMap((segment) => navSection(segment) ?? [])
@@ -93,9 +112,10 @@ function SettingsNav({ org, current }: { org: string; current: string }) {
 }
 
 /**
- * What stands around a section's own page (ADR-0224): Settings' own
- * navigation beside each of its sections, the visitor's settings and
- * then those of the organization on screen. A page below a section,
+ * What stands around a section's own page (ADR-0224): the organization
+ * named at the top right, and Settings' own navigation beside each of
+ * its sections, the visitor's settings and then those of the
+ * organization on screen. A page below a section,
  * such as an entry's or a create page, stands alone.
  */
 export function SectionFrame({ children }: { children: React.ReactNode }) {
@@ -108,9 +128,12 @@ export function SectionFrame({ children }: { children: React.ReactNode }) {
     return children;
   }
   return (
-    <div className="grid grid-cols-1 gap-6 md:grid-cols-[11rem_minmax(0,1fr)]">
-      <SettingsNav org={location.org} current={location.section.segment} />
-      <div className="flex min-w-0 flex-col gap-6">{children}</div>
+    <div className="flex flex-col gap-2">
+      <SettingsLocation org={location.org} />
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[11rem_minmax(0,1fr)]">
+        <SettingsNav org={location.org} current={location.section.segment} />
+        <div className="flex min-w-0 flex-col gap-6">{children}</div>
+      </div>
     </div>
   );
 }

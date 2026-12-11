@@ -12,11 +12,11 @@ import { ListPage } from "../../../_components/templates/list-page";
 import { TeamTable } from "./_components/team-table";
 
 /** Head metadata for the teams route; Next.js reads it by name. */
-export const metadata: Metadata = { title: "Teams — garam" };
+export const metadata: Metadata = { title: "Groups and leads — garam" };
 
 type Params = { params: Promise<{ org: string }> };
 
-const TITLE = "Teams";
+const TITLE = "Groups and leads";
 /**
  * The organization's teams, each opening a page of its own. A team is
  * how the console presents a group (ADR-0072): the API, its GRN and its

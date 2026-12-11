@@ -14,7 +14,9 @@ test.describe("console shell on a phone", () => {
     await expect(
       breadcrumb.getByRole("link", { name: signedIn.orgName, exact: true }),
     ).toBeVisible();
-    await expect(breadcrumb.getByText("Teams", { exact: true })).toBeVisible();
+    await expect(
+      breadcrumb.getByText("Groups and leads", { exact: true }),
+    ).toBeVisible();
     // Control: the crumb above the organization gives way for it.
     await expect(
       breadcrumb.getByRole("link", { name: "Organizations", exact: true }),

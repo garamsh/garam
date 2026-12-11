@@ -14,7 +14,7 @@ test.describe("console shell", () => {
     ).toBeVisible();
     const breadcrumb = page.getByRole("navigation", { name: "breadcrumb" });
     await expect(
-      breadcrumb.getByRole("link", { name: "Teams", exact: true }),
+      breadcrumb.getByRole("link", { name: "Groups and leads", exact: true }),
     ).toBeVisible();
     await expect(
       breadcrumb.getByText("Not found", { exact: true }),

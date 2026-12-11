@@ -30,7 +30,6 @@ export function Sidebar({
   go,
   openStar,
   orgSettings,
-  joinOrg,
   settings,
   waiting,
   account,
@@ -44,7 +43,6 @@ export function Sidebar({
   go: (id: MenuId) => void;
   openStar: (star: Star) => void;
   orgSettings: () => void;
-  joinOrg: () => void;
   settings: () => void;
   // The count of what waits, beside Settings.
   waiting: React.ReactNode;
@@ -80,7 +78,6 @@ export function Sidebar({
           compact={compact}
           choose={(id) => change({ org: id })}
           settings={orgSettings}
-          join={joinOrg}
         />
         {!compact && (
           <Button

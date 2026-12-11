@@ -1,6 +1,6 @@
 import { cn } from "@garam/design/lib/utils";
 import { Separator } from "@garam/design/ui/separator";
-import { MonitorIcon, UserIcon } from "lucide-react";
+import { MonitorIcon } from "lucide-react";
 import { Fragment } from "react";
 
 import { Automations } from "./Automations";
@@ -13,107 +13,56 @@ import { Products, WaitingCount } from "./Products";
 
 // Every section of Settings, in its words.
 const SECTIONS = {
-  profile: "Profile",
-  aiAccounts: "AI accounts",
-  notifications: "Notifications",
-  look: "Look and language",
-  thisPcHere: "This PC here",
-  members: "Members",
   groups: "Groups and leads",
   products: "Products",
-  permissions: "Permissions",
-  computers: "Computers",
-  join: "Join or create",
-  workspaces: "Workspaces",
   connectors: "Connectors",
   automations: "Automations",
   limits: "Bot-to-bot limits",
-  advanced: "Advanced",
 } as const;
 
 export type SettingsSection = keyof typeof SECTIONS;
 
-const MINE: SettingsSection[] = [
-  "profile",
-  "aiAccounts",
-  "notifications",
-  "look",
-];
-const OF_AN_ORG: SettingsSection[] = [
-  "thisPcHere",
-  "members",
-  "groups",
-  "products",
-  "permissions",
-  "computers",
-];
 // The products and their groups are the hub's, so they stay reachable
 // with no organization chosen.
-const OF_NO_ORG: SettingsSection[] = ["join", "groups", "products"];
-const OF_THIS_PC: SettingsSection[] = [
-  "workspaces",
-  "connectors",
-  "automations",
-  "limits",
-  "advanced",
-];
+const OF_THE_ORG: SettingsSection[] = ["groups", "products"];
+const OF_THIS_PC: SettingsSection[] = ["connectors", "automations", "limits"];
 
-// The first section of the current organization's group.
-export const orgSection = (org?: Org): SettingsSection =>
-  org ? "thisPcHere" : "join";
-
-// Settings: its sections at the left in three groups (the user's, the
-// current organization's, this PC's), and the chosen one beside them.
+// Settings: its sections at the left in two groups (the current
+// organization's, this PC's), and the chosen one beside them.
 export function Settings({
   core,
   section,
   show,
   org,
-  name,
   openedItem,
 }: {
   core: Core;
   section: SettingsSection;
   show: (section: SettingsSection) => void;
   org?: Org;
-  // Who is signed in, absent where nobody is known.
-  name?: string;
   // The item a clicked notification opened.
   openedItem?: { item: string };
 }) {
-  const orgSections = org ? OF_AN_ORG : OF_NO_ORG;
-  const groups = [
-    {
-      label: name ?? "Me",
-      mark: <PersonMark name={name} />,
-      sections: MINE,
-    },
-    {
-      label: org ? `Organization · ${org.name}` : THIS_PC_ONLY,
-      mark: <OrgBadge org={org} />,
-      sections: orgSections,
-    },
-    {
-      label: "This PC",
-      mark: <PcMark />,
-      sections: OF_THIS_PC,
-    },
-  ];
-  // Joining is asked for from the sidebar with an organization chosen
-  // too, and belongs to none.
-  const location =
-    section === "join"
-      ? SECTIONS.join
-      : (groups.find((group) => group.sections.includes(section))?.label ??
-        // The chosen organization changed under the section shown.
-        groups[1].label);
+  const ofTheOrg = {
+    label: org ? `Organization · ${org.name}` : THIS_PC_ONLY,
+    mark: <OrgBadge org={org} />,
+    sections: OF_THE_ORG,
+  };
+  const ofThisPc = {
+    label: "This PC",
+    mark: <PcMark />,
+    sections: OF_THIS_PC,
+  };
+  const location = OF_THE_ORG.includes(section)
+    ? ofTheOrg.label
+    : ofThisPc.label;
 
   return (
     <>
       <p className="self-end text-xs text-muted-foreground">{location}</p>
       <div className="flex items-start gap-6">
         <nav aria-label="Settings" className="flex w-48 shrink-0 flex-col">
-          {groups.map((group, at) => (
+          {[ofTheOrg, ofThisPc].map((group, at) => (
             <Fragment key={group.label}>
               {at > 0 && <Separator className="my-2" />}
               <div
@@ -149,7 +98,6 @@ export function Settings({
   );
 }
 
-// A section with no screen yet is its name alone.
 function Page({
   core,
   section,
@@ -170,24 +118,7 @@ function Page({
       return <Automations core={core} />;
     case "limits":
       return <HubSettings core={core} />;
-    default:
-      return (
-        <h1 className="text-2xl font-bold tracking-tight">
-          {SECTIONS[section]}
-        </h1>
-      );
   }
-}
-
-function PersonMark({ name }: { name?: string }) {
-  return (
-    <span
-      aria-hidden
-      className="flex size-6 items-center justify-center rounded-full border bg-muted text-xs font-semibold text-muted-foreground uppercase"
-    >
-      {name ? [...name][0] : <UserIcon className="size-3.5" />}
-    </span>
-  );
 }
 
 function PcMark() {

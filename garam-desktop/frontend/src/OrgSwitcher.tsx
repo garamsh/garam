@@ -33,7 +33,6 @@ export function OrgSwitcher({
   compact,
   choose,
   settings,
-  join,
 }: {
   orgs: Org[];
   current?: Org;
@@ -41,7 +40,6 @@ export function OrgSwitcher({
   compact: boolean;
   choose: (id: string) => void;
   settings: () => void;
-  join: () => void;
 }) {
   const name = current?.name ?? THIS_PC_ONLY;
   return (
@@ -78,9 +76,6 @@ export function OrgSwitcher({
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={settings}>
           Organization settings
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={join}>
-          Join or create an organization
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

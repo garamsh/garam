@@ -8,12 +8,16 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
+import { stubLocalStorage } from "@garam/design/testing/storage";
+
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "./App";
 import { DocumentFormat, Kind } from "./hub";
 import { type Bot, Fault, ListingState } from "./place";
 import { parsePrefs } from "./sidebarPrefs";
 import { stubCore } from "./stubCore";
+
+stubLocalStorage();
 
 afterEach(() => {
   cleanup();
@@ -68,13 +72,7 @@ test("switches the organization from the first row", async () => {
   openMenu("Organization: Acme");
   expect(
     (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
-  ).toEqual([
-    "AAcme",
-    "GGlobex",
-    "This PC only",
-    "Organization settings",
-    "Join or create an organization",
-  ]);
+  ).toEqual(["AAcme", "GGlobex", "This PC only", "Organization settings"]);
   fireEvent.click(screen.getByRole("menuitem", { name: "Globex" }));
   openMenu("Organization: Globex");
   fireEvent.click(
@@ -85,11 +83,11 @@ test("switches the organization from the first row", async () => {
     screen.getByRole("group", { name: "Organization · Globex" }),
   ).toBeDefined();
   expect(
-    screen.getByRole("heading", { level: 1, name: "This PC here" }),
+    screen.getByRole("heading", { level: 1, name: "Groups" }),
   ).toBeDefined();
 });
 
-test("keeps Settings in three groups, with every moved screen in one", async () => {
+test("keeps Settings in two groups, with every moved screen in one", async () => {
   await show(stubCore({ me: async () => ({ name: "sam", orgs }) }));
 
   click("Settings");
@@ -98,58 +96,43 @@ test("keeps Settings in three groups, with every moved screen in one", async () 
     within(screen.getByRole("group", { name: group }))
       .getAllByRole("button")
       .map((button) => button.textContent);
-  expect(sections("sam")).toEqual([
-    "Profile",
-    "AI accounts",
-    "Notifications",
-    "Look and language",
-  ]);
   expect(sections("Organization · Acme")).toEqual([
-    "This PC here",
-    "Members",
     "Groups and leads",
     "Products",
-    "Permissions",
-    "Computers",
   ]);
   expect(sections("This PC")).toEqual([
-    "Workspaces",
     "Connectors",
     "Automations",
     "Bot-to-bot limits",
-    "Advanced",
   ]);
   for (const [section, heading] of [
-    ["Profile", "Profile"],
-    ["Groups and leads", "Groups"],
     ["Products", "Products"],
     ["Connectors", "Connectors"],
     ["Automations", "Automations"],
     ["Bot-to-bot limits", "Bot-to-bot limits"],
+    ["Groups and leads", "Groups"],
   ]) {
     click(section);
     expect(await screen.findByRole("heading", { name: heading })).toBeDefined();
   }
 });
 
-test("offers joining, and still the hub's screens, with no organization", async () => {
+test("keeps the hub's screens reachable with no organization", async () => {
   await show();
 
   openMenu("Organization: This PC only");
   fireEvent.click(
-    await screen.findByRole("menuitem", {
-      name: "Join or create an organization",
-    }),
+    await screen.findByRole("menuitem", { name: "Organization settings" }),
   );
 
   expect(
-    screen.getByRole("heading", { level: 1, name: "Join or create" }),
+    await screen.findByRole("heading", { level: 1, name: "Groups" }),
   ).toBeDefined();
   expect(
     within(screen.getByRole("group", { name: "This PC only" }))
       .getAllByRole("button")
       .map((button) => button.textContent),
-  ).toEqual(["Join or create", "Groups and leads", "Products"]);
+  ).toEqual(["Groups and leads", "Products"]);
 });
 
 test("reorders and hides menu items, and keeps that for the user", async () => {

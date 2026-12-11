@@ -63,14 +63,10 @@ hidden, the width, the collapsed and hidden states, the chosen
 organization and the stars are kept in the web view's local storage,
 under the signed-in person's nickname, and in no other place.
 
-Settings is three groups of sections. The person's: profile, AI
-accounts, notifications, look and language. The current
-organization's: this PC there, members, groups and leads, products,
-permissions, computers; with no organization chosen it is joining or
-creating one, groups and leads, and products. This PC's: workspaces,
-connectors, automations, bot-to-bot limits, advanced. Groups and leads,
-products, connectors, automations and bot-to-bot limits have screens;
-every other section is its title alone.
+Settings is two groups of sections. The current organization's, or
+this PC only where none is chosen: groups and leads, and products. This
+PC's: connectors, automations and bot-to-bot limits. The sections #2460
+section 7 names beyond these have no screen and are not listed.
 
 Bots, where the app opens, holds the dashboard of this PC's Bots: one
 sentence on how they are doing, the ones that need the person (not

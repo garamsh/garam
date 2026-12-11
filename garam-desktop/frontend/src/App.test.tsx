@@ -4,9 +4,12 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+
+import { stubLocalStorage } from "@garam/design/testing/storage";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "./App";
@@ -27,6 +30,8 @@ import {
   type OpenedChat,
   StartOutcome,
 } from "./place";
+
+stubLocalStorage();
 
 afterEach(() => {
   cleanup();
@@ -416,7 +421,8 @@ test("opens the chat a clicked chat names at its message, from any screen", asyn
   expect(
     (await screen.findByRole("heading", { level: 1, name: "Ada" })).textContent,
   ).toBe("Ada");
-  expect(conversation).toHaveBeenCalledWith("ada");
+  // The read is an effect, which may run after the heading shows.
+  await waitFor(() => expect(conversation).toHaveBeenCalledWith("ada"));
   expect(
     within(nav)
       .getByRole("button", { name: "Chat" })

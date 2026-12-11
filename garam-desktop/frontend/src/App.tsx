@@ -15,7 +15,7 @@ import { message } from "./message";
 import type { Bot, Core, Listing, OpenedChat } from "./place";
 import { NotAdmitted, ServiceDown, Unsupported } from "./PlaceState";
 import { WaitingCount } from "./Products";
-import { orgSection, Settings, type SettingsSection } from "./Settings";
+import { Settings, type SettingsSection } from "./Settings";
 import { Shell } from "./Shell";
 import { Sidebar } from "./Sidebar";
 import { type MenuId, parsePrefs, type SidebarPrefs } from "./sidebarPrefs";
@@ -44,7 +44,7 @@ interface State {
 export function App({ core }: { core: Core }) {
   const { listBots } = core;
   const [view, setView] = useState<MenuId | "settings">("bots");
-  const [section, setSection] = useState<SettingsSection>("profile");
+  const [section, setSection] = useState<SettingsSection>("groups");
   const [open, setOpen] = useState<string>();
   // The item a clicked notification opened, a new object each click.
   const [openedItem, setOpenedItem] = useState<{ item: string }>();
@@ -276,8 +276,7 @@ export function App({ core }: { core: Core }) {
             current={view}
             go={go}
             openStar={openStar}
-            orgSettings={() => showSection(orgSection(org))}
-            joinOrg={() => showSection("join")}
+            orgSettings={() => showSection("groups")}
             settings={() => go("settings")}
             waiting={<WaitingCount core={core} />}
             account={
@@ -327,7 +326,6 @@ export function App({ core }: { core: Core }) {
             section={section}
             show={showSection}
             org={org}
-            name={signedIn ? person?.name : undefined}
             openedItem={openedItem}
           />
         ) : (

@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { AskDialog } from "./AskDialog";
 import { message } from "./message";
-import type { Bot, StopAnswer, StopMode } from "./place";
+import { type Bot, type StopAnswer, StopMode } from "./place";
 import type { Undoable } from "./Toast";
 
 export function PauseDialog({
@@ -18,7 +18,7 @@ export function PauseDialog({
   close: () => void;
   paused: (done: Undoable) => void;
 }) {
-  const [mode, setMode] = useState<StopMode>("after-current");
+  const [mode, setMode] = useState<StopMode>(StopMode.StopAfterCurrent);
   const [working, setWorking] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [tooOld, setTooOld] = useState(false);
@@ -29,7 +29,7 @@ export function PauseDialog({
       ({ afterCurrentUnsupported }) => {
         if (afterCurrentUnsupported) {
           setTooOld(true);
-          setMode("now");
+          setMode(StopMode.StopNow);
           setWorking(false);
           return;
         }
@@ -65,7 +65,7 @@ export function PauseDialog({
           detail="Finishes the task, then takes no new work."
           checked={mode === "after-current"}
           disabled={tooOld}
-          choose={() => setMode("after-current")}
+          choose={() => setMode(StopMode.StopAfterCurrent)}
         />
         {tooOld && (
           <p role="alert" className="px-3 text-xs text-muted-foreground">
@@ -77,7 +77,7 @@ export function PauseDialog({
           label="Now"
           detail="Stops mid-task. Work not yet saved or posted is lost."
           checked={mode === "now"}
-          choose={() => setMode("now")}
+          choose={() => setMode(StopMode.StopNow)}
         />
       </fieldset>
       <p className="text-xs text-muted-foreground">

@@ -38,9 +38,19 @@ The core is `cmd/garam-desktop/`, which creates one window and binds
 `internal/app/`'s services. The front end is `frontend/`, built by
 Vite into `frontend/dist/`, which `frontend/embed.go` embeds; only the
 `.gitkeep` there is tracked, so the core compiles before the page is
-built. The page calls a bound method by its name and holds no token,
-socket path or daemon address; the one address it reads is garam's own
-in a browser, to open it there. It is a shell
+built. The page reaches the core through the bindings
+`wails3 generate bindings` writes from the bound services into
+`frontend/bindings/`: a module per service whose functions call each
+method by its ID, and the TypeScript types of what the methods take
+and answer, generated from the Go types and their JSON tags.
+`frontend/src/hub.ts`, `account.ts` and `place.ts` call those
+functions and give the page its names for those types; no type of the
+core's is written by hand. The bindings are committed:
+`make -C garam-desktop gen` writes them with the wails3 command go.mod
+pins, and its `check-gen`, part of its `ci`, fails where they are not
+what the generator writes. The page holds no token, socket path or
+daemon address; the one address it reads is garam's own in a browser,
+to open it there. It is a shell
 (a top bar whose navigation is
 the brand's link home and the choice of this PC or the chat, over one
 content column). This PC holds the dashboard of its Bots: one sentence
@@ -366,8 +376,9 @@ account's places and bots are is the platform's.
   place.
 - **That the window opens and the page reaches the core.** No test
   starts the web view; the Bot list is tested at the core's method and
-  at the page's component, and the call between them is a name the page
-  spells (`frontend/src/place.ts`).
+  at the page's component, and the call between them is a generated
+  binding (`frontend/bindings/`) that `check-gen` holds to the bound
+  services, which no test calls.
 
 ## Decisions this rests on
 

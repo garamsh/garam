@@ -7,16 +7,38 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "./App";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
 import { stubHub } from "./stubHub";
-import type { Core, DaemonStart, Listing } from "./place";
+import {
+  AdmitOutcome,
+  type Core,
+  type DaemonStart,
+  Fault,
+  type Listing,
+  ListingState,
+  StartOutcome,
+} from "./place";
 import { NotAdmitted } from "./PlaceState";
 
 afterEach(cleanup);
 
-const DOWN: Listing = { state: "down", detail: "connect: no such file" };
+// A listing that holds what over gives and else the zero value of each.
+const listing = (over: Partial<Listing>): Listing => ({
+  state: ListingState.ListingRead,
+  bots: [],
+  detail: "",
+  user: "",
+  daemonOlder: false,
+  ...over,
+});
+
+const DOWN = listing({
+  state: ListingState.ListingDown,
+  detail: "connect: no such file",
+});
 
 function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
   return {
@@ -24,8 +46,8 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     ...stubLogin,
     ...stubHub,
     listBots: async () => listing,
-    startService: async () => ({ outcome: "started", detail: "" }),
-    admit: async () => ({ outcome: "admitted", detail: "" }),
+    startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
+    admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
     onOpenBot: () => () => {},
     copy: async () => {},
     stop: async () => ({ afterCurrentUnsupported: false }),
@@ -60,7 +82,7 @@ test("starts the service and reads the place again", async () => {
   const listBots = vi
     .fn<() => Promise<Listing>>()
     .mockResolvedValueOnce(DOWN)
-    .mockResolvedValue({ state: "read", bots: [] });
+    .mockResolvedValue(listing({}));
   await show(coreOf(DOWN, { listBots }));
 
   await press("Start the service");
@@ -70,12 +92,15 @@ test("starts the service and reads the place again", async () => {
 
 test.each<[DaemonStart, string]>([
   [
-    { outcome: "noPkexec", detail: "" },
+    { outcome: StartOutcome.NoPkexec, detail: "" },
     "This PC can’t ask for your password here.",
   ],
-  [{ outcome: "refused", detail: "" }, "The password was not accepted."],
   [
-    { outcome: "failed", detail: "Unit not found." },
+    { outcome: StartOutcome.Refused, detail: "" },
+    "The password was not accepted.",
+  ],
+  [
+    { outcome: StartOutcome.StartFailed, detail: "Unit not found." },
     "The service did not start: Unit not found.",
   ],
 ])("offers the command to copy after %o", async (answer, why) => {
@@ -96,20 +121,26 @@ test.each<[DaemonStart, string]>([
 test("asks once to allow the account and reads the place again", async () => {
   const listBots = vi
     .fn<() => Promise<Listing>>()
-    .mockResolvedValueOnce({
-      state: "notAdmitted",
-      detail: "permission denied",
-      user: "mira",
-    })
-    .mockResolvedValue({ state: "read", bots: [] });
+    .mockResolvedValueOnce(
+      listing({
+        state: ListingState.ListingNotAdmitted,
+        detail: "permission denied",
+        user: "mira",
+      }),
+    )
+    .mockResolvedValue(listing({}));
   const admit = vi.fn<Core["admit"]>(async () => ({
-    outcome: "admitted",
+    outcome: AdmitOutcome.Admitted,
     detail: "",
   }));
   render(
     <App
       core={coreOf(
-        { state: "notAdmitted", detail: "permission denied", user: "mira" },
+        listing({
+          state: ListingState.ListingNotAdmitted,
+          detail: "permission denied",
+          user: "mira",
+        }),
         { listBots, admit },
       )}
     />,
@@ -122,12 +153,12 @@ test("asks once to allow the account and reads the place again", async () => {
 test("says why the account was not allowed and offers it again", async () => {
   const admit = vi
     .fn<Core["admit"]>()
-    .mockResolvedValueOnce({ outcome: "refused", detail: "" })
-    .mockResolvedValue({ outcome: "admitted", detail: "" });
+    .mockResolvedValueOnce({ outcome: AdmitOutcome.AdmitRefused, detail: "" })
+    .mockResolvedValue({ outcome: AdmitOutcome.Admitted, detail: "" });
   render(
     <App
       core={coreOf(
-        { state: "notAdmitted", detail: "", user: "mira" },
+        listing({ state: ListingState.ListingNotAdmitted, user: "mira" }),
         { admit },
       )}
     />,
@@ -145,13 +176,13 @@ test("says why the account was not allowed and offers it again", async () => {
 
 test("says what a failed admit reported", async () => {
   const admit = async () => ({
-    outcome: "failed" as const,
+    outcome: AdmitOutcome.AdmitFailed,
     detail: 'garam-bot: unknown command "admit"',
   });
   render(
     <App
       core={coreOf(
-        { state: "notAdmitted", detail: "", user: "mira" },
+        listing({ state: ListingState.ListingNotAdmitted, user: "mira" }),
         { admit },
       )}
     />,
@@ -165,11 +196,11 @@ test("says what a failed admit reported", async () => {
 test("asks once for the run, not again when the screen returns", async () => {
   const asked = { current: false };
   const admit = vi.fn<Core["admit"]>(async () => ({
-    outcome: "refused",
+    outcome: AdmitOutcome.AdmitRefused,
     detail: "",
   }));
   const core = coreOf(
-    { state: "notAdmitted", detail: "", user: "mira" },
+    listing({ state: ListingState.ListingNotAdmitted, user: "mira" }),
     { admit },
   );
   const view = () => (
@@ -201,7 +232,7 @@ test("says where a command could not be copied", async () => {
   };
   await show(
     coreOf(DOWN, {
-      startService: async () => ({ outcome: "refused", detail: "" }),
+      startService: async () => ({ outcome: StartOutcome.Refused, detail: "" }),
       copy,
     }),
   );
@@ -218,11 +249,13 @@ test.each([
 ])(
   "says what to update where the daemon is older: %s",
   async (daemonOlder, title, packageName) => {
-    const core = coreOf({
-      state: "unsupported",
-      detail: "it serves [v1alpha1 1.0.0]",
-      daemonOlder,
-    });
+    const core = coreOf(
+      listing({
+        state: ListingState.ListingUnsupported,
+        detail: "it serves [v1alpha1 1.0.0]",
+        daemonOlder,
+      }),
+    );
 
     expect(await show(core)).toBe(title);
     expect(screen.getByText(packageName)).toBeDefined();
@@ -233,19 +266,21 @@ test.each([
 test("opens the screen of the bot a notification names", async () => {
   let open = (_: string) => {};
   const core = coreOf(
-    {
-      state: "read",
+    listing({
       bots: [
         {
           name: "tester",
+          owner: "",
+          origin: Origin.OriginFile,
+          revision: "",
           role: "",
           stopped: false,
           stopping: false,
           activity: { finished: [] },
-          fault: "",
+          fault: Fault.NoFault,
         },
       ],
-    },
+    }),
     {
       onOpenBot: (callback) => {
         open = callback;

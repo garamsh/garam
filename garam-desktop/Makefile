@@ -12,9 +12,9 @@ include ../tooling/make/go.mk
 # .github/workflows/ci.yml runs it. Nothing uploads what it builds:
 # distribution waits for the owner's decision.
 
-.PHONY: ci system-deps format lint test build package package-deps test-package-arch
+.PHONY: ci system-deps format lint test build gen check-gen package package-deps test-package-arch
 
-ci: system-deps format lint test build
+ci: system-deps format lint test build check-gen
 
 # The packages Wails v3.1.0 links on Linux by default: GTK 4,
 # WebKitGTK 6.0 and libsoup 3 (build tag gtk3 selects GTK 3 and
@@ -47,6 +47,28 @@ build:
 	@$(MAKE) --no-print-directory -C frontend build
 	$(go-build)
 
+# The wails3 command go.mod pins, built with the go flags $(1).
+WAILS3 = go run $(1) github.com/wailsapp/wails/v3/cmd/wails3@$$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)
+
+# The page's typed bindings to the services cmd/garam-desktop binds
+# (#2425): a module per service and the TypeScript interfaces of what
+# they take and answer, committed under frontend/bindings/. The
+# generator only reads the Go packages, so it and they build as
+# purego, which needs no GTK or WebKitGTK to generate.
+BINDINGS := frontend/bindings
+
+gen:
+	CGO_ENABLED=0 $(call WAILS3,-tags purego) generate bindings -ts -i -noevents -f '-tags purego' -d $(BINDINGS) ./cmd/garam-desktop
+
+# check-gen fails, naming what differs, when the committed bindings are
+# not what the generator writes from the bound services.
+check-gen:
+	@test -d '$(BINDINGS)' || { echo 'check-gen: $(BINDINGS) is missing — run make -C garam-desktop gen'; exit 1; }
+	@$(MAKE) --no-print-directory gen
+	@out="$$(git status --porcelain -- $(BINDINGS))"; \
+		test -z "$$out" || { echo "check-gen: the committed bindings are not what the bound services generate — run make -C garam-desktop gen and commit:"; echo "$$out"; git diff -- $(BINDINGS) | head -40; exit 1; }
+	@echo "check-gen: the $$(git ls-files -- $(BINDINGS) | wc -l) files under $(BINDINGS) are what the bound services generate"
+
 VERSION ?= 0.0.0-dev
 OUT := packaging/out
 DIST := $(OUT)/dist
@@ -55,8 +77,7 @@ APPIMAGE := $(DIST)/garam-desktop-x86_64.AppImage
 # No bot proposes a bump of nfpm, linuxdeploy, the AppImage runtime or
 # the Fedora and Arch images and no scheduled review is named, so they
 # are the PM's to move. The digests of the two downloads are the ones
-# GitHub lists for the release's asset. The wails3 command is the
-# version go.mod pins.
+# GitHub lists for the release's asset.
 # Where CI installs the .rpm: the runner is not an rpm-based system.
 FEDORA_IMAGE := fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e
 ARCH_TEST_IMAGE := archlinux:base@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
@@ -97,8 +118,7 @@ package: package-deps
 	$(call fetch,$(LINUXDEPLOY_URL),$(LINUXDEPLOY_SHA256),$(OUT)/appimage/linuxdeploy-x86_64.AppImage)
 	$(call fetch,$(RUNTIME_URL),$(RUNTIME_SHA256),$(OUT)/appimage/runtime-x86_64)
 	LDAI_RUNTIME_FILE='$(CURDIR)/$(OUT)/appimage/runtime-x86_64' LDAI_UPDATE_INFORMATION='$(UPDATE_INFORMATION)' \
-		go run github.com/wailsapp/wails/v3/cmd/wails3@$$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3) \
-		generate appimage -binary $(OUT)/garam-desktop -icon $(OUT)/garam-desktop.svg \
+		$(WAILS3) generate appimage -binary $(OUT)/garam-desktop -icon $(OUT)/garam-desktop.svg \
 		-desktopfile packaging/garam-desktop.desktop -outputdir $(DIST) -builddir $(OUT)/appimage
 	cp $(OUT)/appimage/garam-desktop-x86_64.AppImage.zsync $(DIST)/
 	@# Each artifact is read back: its metadata, and the files it holds.

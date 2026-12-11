@@ -9,6 +9,8 @@ import { message } from "./message";
 // What the form asks nothing about.
 const DEFAULTS: Omit<NewBot, "name" | "soul"> = {
   role: "",
+  harness: "",
+  internet: null,
   size: "",
   sessionFiles: false,
 };

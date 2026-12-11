@@ -10,7 +10,14 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { FRAME_POLICY, frameDocument } from "./DocumentFrame";
 import { Documents } from "./Documents";
-import type { DocumentSummary, HubCore, HubDocument, Participant } from "./hub";
+import {
+  DocumentFormat,
+  type DocumentSummary,
+  type HubCore,
+  type HubDocument,
+  Kind,
+  type Participant,
+} from "./hub";
 import { stubHub } from "./stubHub";
 
 afterEach(cleanup);
@@ -27,7 +34,7 @@ const summary = (over: Partial<DocumentSummary>): DocumentSummary => ({
   id: "d1",
   title: "Plan",
   description: "What we do next",
-  format: "md",
+  format: DocumentFormat.FormatMarkdown,
   author: "ada",
   editor: "ada",
   createdAt: "2026-12-11T10:00:00Z",
@@ -47,8 +54,8 @@ const hubOf = (
 ): HubCore => ({
   ...stubHub,
   participants: async () => [
-    who("owner", "person", "Sam"),
-    who("ada", "bot", "Ada"),
+    who("owner", Kind.KindPerson, "Sam"),
+    who("ada", Kind.KindBot, "Ada"),
   ],
   documents: async () => documents.map(({ content: _, ...summary }) => summary),
   document: async (id) => {
@@ -71,7 +78,7 @@ test("lists each document's title, description, format and author", async () => 
             id: "d2",
             title: "Notes",
             description: "",
-            format: "txt",
+            format: DocumentFormat.FormatText,
             author: "owner",
             editor: "ada",
           }),
@@ -98,7 +105,10 @@ test("shows text as text, in the page and in no frame", async () => {
   const { container } = render(
     <Documents
       core={hubOf([
-        { ...summary({ format: "txt" }), content: "<b>not bold</b>\nline" },
+        {
+          ...summary({ format: DocumentFormat.FormatText }),
+          content: "<b>not bold</b>\nline",
+        },
       ])}
     />,
   );
@@ -112,7 +122,7 @@ test("shows text as text, in the page and in no frame", async () => {
   expect(container.querySelector("iframe")).toBeNull();
 });
 
-test.each(["md", "html"] as const)(
+test.each([DocumentFormat.FormatMarkdown, DocumentFormat.FormatHTML])(
   "shows %s in a frame sandboxed of everything, under a policy that loads nothing",
   async (format) => {
     window.ran = undefined;
@@ -190,7 +200,7 @@ test("the owner writes a new document", async () => {
     expect(createDocument).toHaveBeenCalledWith({
       title: "Brief",
       description: "for Ada",
-      format: "html",
+      format: DocumentFormat.FormatHTML,
       content: "<p>hello</p>",
     }),
   );
@@ -225,7 +235,7 @@ test("the owner edits a document, and reads why a change is refused", async () =
   expect(changeDocument).toHaveBeenLastCalledWith("d1", {
     title: "Plan v2",
     description: "What we do next",
-    format: "md",
+    format: DocumentFormat.FormatMarkdown,
     content: "# Plan",
   });
 });

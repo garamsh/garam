@@ -14,7 +14,12 @@ export const botSettings = (
   stopped: false,
   stopping: false,
   settings: {
-    definition: { role: "Reviews pull requests", instructions: "", harness },
+    definition: {
+      role: "Reviews pull requests",
+      instructions: "",
+      harness,
+      model: "",
+    },
     environment: {
       internet: ["api.anthropic.com"],
       files: Lifetime.LifetimeBot,
@@ -33,6 +38,7 @@ const engine = (
   installed: boolean,
   signIn = "",
   hosts: string[] | null = null,
+  models: Engine["models"] = [],
 ): Engine => ({
   id,
   name,
@@ -42,13 +48,23 @@ const engine = (
     ? { kind: SignInKind.SignInCommand, command: signIn }
     : { kind: SignInKind.SignInPlace, command: "" },
   hosts,
+  models,
 });
 
 // What the core's catalog holds on a PC with Claude Code and Codex.
 export const catalog: Engine[] = [
-  engine("claude-code", "Claude Code", "claude", true, "", [
-    "api.anthropic.com",
-  ]),
+  engine(
+    "claude-code",
+    "Claude Code",
+    "claude",
+    true,
+    "",
+    ["api.anthropic.com"],
+    [
+      { id: "claude-opus-5-5", name: "Opus 5.5" },
+      { id: "claude-sonnet-5-5", name: "Sonnet 5.5" },
+    ],
+  ),
   engine("codex", "Codex", "codex", true, "codex login", ["api.openai.com"]),
   engine("opencode", "opencode", "opencode", false, "opencode auth login"),
   engine("antigravity", "Antigravity", "agy", false, "agy"),
@@ -57,10 +73,11 @@ export const catalog: Engine[] = [
 
 export const stubSettings: Pick<
   Core,
-  "readBot" | "updateBot" | "engines" | "setEngine"
+  "readBot" | "updateBot" | "engines" | "setEngine" | "setModel"
 > = {
   engines: async () => catalog,
   setEngine: async () => {},
+  setModel: async () => {},
   readBot: async () => botSettings(),
   updateBot: async () => ({ afterCurrentUnsupported: false }),
 };

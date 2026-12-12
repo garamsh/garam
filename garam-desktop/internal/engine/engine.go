@@ -34,6 +34,13 @@ type SignIn struct {
 	Command string `json:"command"`
 }
 
+// Model is one model an engine runs, by the name it takes.
+type Model struct {
+	// ID is the name a Bot's spec.agent.model takes.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 // Engine is one engine of the catalog.
 type Engine struct {
 	// ID is the name a Bot's spec.agent.harness takes.
@@ -48,10 +55,25 @@ type Engine struct {
 	// on it may reach when it is given none. Empty is an engine whose
 	// hosts depend on the provider its owner signs in with.
 	Hosts []string `json:"hosts"`
+	// Models are the models a bot on the engine may be given, the
+	// first the largest. Empty is an engine whose model depends on the
+	// account its owner signs in with, which a bot of it leaves to the
+	// engine.
+	Models []Model `json:"models"`
 }
 
 // ErrUnknown is an engine the catalog does not hold.
 var ErrUnknown = errorx.New(errorx.KindInvalidArgument, "garam supports no such engine")
+
+// ErrUnknownModel is a model the engine's catalog entry does not hold.
+var ErrUnknownModel = errorx.New(errorx.KindInvalidArgument,
+	"the engine does not offer that model")
+
+// HasModel reports whether model is empty, the engine's own, or one of
+// the engine's models.
+func (e Engine) HasModel(model string) bool {
+	return model == "" || slices.ContainsFunc(e.Models, func(m Model) bool { return m.ID == model })
+}
 
 // catalog is every engine, in the order the page lists them.
 var catalog = []Engine{
@@ -59,6 +81,12 @@ var catalog = []Engine{
 		ID: "claude-code", Name: "Claude Code", Command: "claude",
 		SignIn: SignIn{Kind: SignInPlace},
 		Hosts:  []string{"api.anthropic.com"},
+		Models: []Model{
+			{ID: "claude-fable-5-2", Name: "Fable 5.2"},
+			{ID: "claude-opus-5-5", Name: "Opus 5.5"},
+			{ID: "claude-sonnet-5-5", Name: "Sonnet 5.5"},
+			{ID: "claude-haiku-5-5", Name: "Haiku 5.5"},
+		},
 	},
 	{
 		ID: "codex", Name: "Codex", Command: "codex",
@@ -93,6 +121,10 @@ func clone(e Engine) Engine {
 	e.Hosts = slices.Clone(e.Hosts)
 	if e.Hosts == nil {
 		e.Hosts = []string{}
+	}
+	e.Models = slices.Clone(e.Models)
+	if e.Models == nil {
+		e.Models = []Model{}
 	}
 	return e
 }

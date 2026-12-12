@@ -282,13 +282,13 @@ func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec
 	spec := agent.SessionSpec{
 		Bot:          agent.Bot{Name: bot.Name},
 		Instructions: bot.Spec.Persona.Instructions,
-		Model:        agent.Model{BaseURL: space.Model.BaseURL, TokenFile: ModelTokenPath},
+		Model:        agent.Model{BaseURL: space.Model.BaseURL, TokenFile: ModelTokenPath, Name: bot.Spec.Agent.Model},
 	}
 	if space.Model.Trust != "" && releaseAtLeast(info.SpecRelease, 0, 2) {
 		spec.Model.TrustFile = ModelTrustPath
 	}
 	if d.cfg.UserLogin {
-		spec.Model = agent.Model{UserLogin: true}
+		spec.Model = agent.Model{UserLogin: true, Name: bot.Spec.Agent.Model}
 	}
 	for _, tool := range space.Tools {
 		named := agent.Tool{Name: tool.Name, URL: tool.URL, TokenFile: ToolTokenPath(tool.Name)}

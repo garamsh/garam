@@ -76,6 +76,11 @@ export interface Definition {
     "role": string;
     "instructions": string;
     "harness": string;
+
+    /**
+     * Model is the model the harness runs, empty for its own default.
+     */
+    "model": string;
 }
 
 /**

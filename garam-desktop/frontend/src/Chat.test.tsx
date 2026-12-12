@@ -143,7 +143,7 @@ test("says where the open bot runs and whether it works", async () => {
         readBot: async () => ({
           ...(await stubCore().readBot("ada")),
           settings: {
-            definition: { role: "", instructions: "", harness: "" },
+            definition: { role: "", instructions: "", harness: "", model: "" },
             environment: {
               internet: null,
               files: "" as never,
@@ -355,6 +355,7 @@ test("sends the draft as a mail where Mail is chosen, and names the engine", asy
             installed: true,
             signIn: { kind: SignInKind.SignInPlace, command: "" },
             hosts: null,
+            models: [],
           },
         ],
       })}

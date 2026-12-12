@@ -58,3 +58,12 @@ export function SetEngine(bot: string, engine: string): $CancellablePromise<part
 export function SetLook(id: string, look: string): $CancellablePromise<void> {
     return $Call.ByID(3635612159, id, look);
 }
+
+/**
+ * SetModel has the bot run model, one of its engine's by its catalog ID
+ * or empty for the engine's own, after its current task, and answers
+ * the bot.
+ */
+export function SetModel(bot: string, model: string): $CancellablePromise<participant$0.Participant> {
+    return $Call.ByID(2285366801, bot, model);
+}

@@ -12,6 +12,11 @@ type Service interface {
 	// catalog ID, after its current task, and answers the bot. Its
 	// SOUL and its memory stay. A person is ErrNotBot.
 	SetEngine(ctx context.Context, id, harness string) (Participant, error)
+	// SetModel has the bot id run model, one of its engine's by its
+	// catalog ID or empty for the engine's own, after its current task,
+	// and answers the bot. A model its engine lacks is
+	// engine.ErrUnknownModel, and a person is ErrNotBot.
+	SetModel(ctx context.Context, id, model string) (Participant, error)
 	// SetLook changes how the bot id is drawn. No participant is
 	// ErrUnknown, and a person is ErrNotBot.
 	SetLook(ctx context.Context, id, look string) error

@@ -3,7 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    bot.garam.sh/spec-release.v1alpha1: 0.6.0
+    bot.garam.sh/spec-release.v1alpha1: 0.7.0
     controller-gen.kubebuilder.io/version: v0.21.0
   name: bots.bot.garam.sh
 spec:
@@ -65,6 +65,14 @@ spec:
                       interface, such as claude-code or codex.
                     maxLength: 63
                     pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                    type: string
+                  model:
+                    description: |-
+                      Model names the model the harness runs, in the harness's own words, such as a Claude model's
+                      name. Empty means the harness's own default. A harness that cannot choose a model refuses a
+                      non-empty value rather than ignoring it (MODEL-1). Added in release 0.7.0.
+                    maxLength: 128
+                    pattern: ^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]*$
                     type: string
                 required:
                 - harness

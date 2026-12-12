@@ -7,5 +7,6 @@ export {
 
 export type {
     Engine,
+    Model,
     SignIn
 } from "./models.js";

@@ -124,6 +124,11 @@ export const core = {
   setEngine: async (bot: string, engineId: string) => {
     await ParticipantService.SetEngine(bot, engineId);
   },
+  // Has the bot run on model, one of its engine's, after its task in
+  // hand; empty is the engine's own. Its instructions and memory stay.
+  setModel: async (bot: string, model: string) => {
+    await ParticipantService.SetModel(bot, model);
+  },
   login: async () => await LoginService.Login(),
   startLogin: async () => await LoginService.Start(),
   // Hands the daemon the code the person pasted. The page keeps it

@@ -26,6 +26,8 @@ type bots struct {
 	foreign map[string]bool
 	// set is each change of engine, in order.
 	set []harnessSet
+	// models is each change of model, in order, as name:model.
+	models []string
 }
 
 // harnessSet is one SetHarness.
@@ -39,6 +41,14 @@ func (b *bots) SetHarness(_ context.Context, name, harness string, hosts []strin
 		return b.fail
 	}
 	b.set = append(b.set, harnessSet{name: name, harness: harness, hosts: hosts})
+	return nil
+}
+
+func (b *bots) SetModel(_ context.Context, name, model string) error {
+	if b.fail != nil {
+		return b.fail
+	}
+	b.models = append(b.models, name+":"+model)
 	return nil
 }
 

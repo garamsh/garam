@@ -8,10 +8,12 @@ type Declaration struct {
 	Name string `json:"name"`
 	// ID marks the Bot this declaration writes, whatever its owner
 	// edits of it. A declaration kept by an earlier build has none.
-	ID           string   `json:"id,omitempty"`
-	Role         string   `json:"role"`
-	Instructions string   `json:"instructions"`
-	Harness      string   `json:"harness"`
+	ID           string `json:"id,omitempty"`
+	Role         string `json:"role"`
+	Instructions string `json:"instructions"`
+	Harness      string `json:"harness"`
+	// Model is the model the engine runs, empty for its own.
+	Model        string   `json:"model,omitempty"`
 	Internet     []string `json:"internet"`
 	Size         string   `json:"size"`
 	SessionFiles bool     `json:"sessionFiles"`
@@ -29,4 +31,7 @@ type Bots interface {
 	// task, adding to the hosts it may reach those of hosts it lacks.
 	// Whatever else it declares is kept.
 	SetHarness(ctx context.Context, name, harness string, hosts []string) error
+	// SetModel has the Bot name run model, empty for its engine's own,
+	// after its current task. Whatever else it declares is kept.
+	SetModel(ctx context.Context, name, model string) error
 }

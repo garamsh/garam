@@ -23,6 +23,7 @@ import { Dot } from "./Dot";
 import { EngineSetting } from "./EngineSetting";
 import { HubAvatar } from "./HubAvatar";
 import { message } from "./message";
+import { ModelSetting } from "./ModelSetting";
 import { PauseDialog } from "./PauseDialog";
 import type { Bot, Core, FinishedTask } from "./place";
 import { RestartDialog } from "./RestartDialog";
@@ -120,6 +121,13 @@ export function BotScreen({
               <Now bot={bot} now={now} resume={start} />
               {waitsForModel(bot) && <ClaudeLogin core={core} waiting />}
               <EngineSetting
+                key={name}
+                core={core}
+                bot={bot}
+                now={now}
+                changed={changed}
+              />
+              <ModelSetting
                 key={name}
                 core={core}
                 bot={bot}

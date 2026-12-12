@@ -44,6 +44,13 @@ func (s *ParticipantService) SetEngine(ctx context.Context, bot, engine string) 
 	return s.participants.SetEngine(ctx, bot, engine)
 }
 
+// SetModel has the bot run model, one of its engine's by its catalog ID
+// or empty for the engine's own, after its current task, and answers
+// the bot.
+func (s *ParticipantService) SetModel(ctx context.Context, bot, model string) (participant.Participant, error) {
+	return s.participants.SetModel(ctx, bot, model)
+}
+
 // SetLook changes how the bot id is drawn.
 func (s *ParticipantService) SetLook(ctx context.Context, id, look string) error {
 	return s.participants.SetLook(ctx, id, look)

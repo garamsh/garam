@@ -155,6 +155,9 @@ type Login struct {
 	CheckedAt *time.Time    `json:"checkedAt,omitempty"`
 	Message   string        `json:"message,omitempty"`
 	Session   *LoginSession `json:"session,omitempty"`
+	// BotSessions lists the session of every Bot whose workspace sign-in the place has started, the
+	// running and the latest ended of each, sorted by Bot; absent where none has (LOGIN-12). Since 0.16.0.
+	BotSessions []LoginSession `json:"botSessions,omitempty"`
 }
 
 // LoginSession is one sign-in to a harness, the latest of its login (LOGIN-3).

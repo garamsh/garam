@@ -265,7 +265,11 @@ func (s *service) slotsLocked() []*login {
 // of a Bot, else the latest session ended. s.mu is held.
 func (s *service) viewLocked(l *login) v1alpha1.Login {
 	out := l.Login
-	if l.Harness != hostworkspace.ClaudeHarness || active(out.Session) {
+	if l.Harness != hostworkspace.ClaudeHarness {
+		return out
+	}
+	out.BotSessions = s.botSessionsLocked()
+	if active(out.Session) {
 		return out
 	}
 	for _, bot := range slices.Sorted(maps.Keys(s.botSlots)) {
@@ -281,6 +285,19 @@ func (s *service) viewLocked(l *login) v1alpha1.Login {
 		}
 	}
 	return out
+}
+
+// botSessionsLocked lists the session of every Bot's slot, sorted by Bot (LOGIN-12), and is nil where no
+// Bot has signed in. A session is replaced whole on each change, so the copy shares nothing a later
+// change writes. s.mu is held.
+func (s *service) botSessionsLocked() []v1alpha1.LoginSession {
+	var sessions []v1alpha1.LoginSession
+	for _, bot := range slices.Sorted(maps.Keys(s.botSlots)) {
+		if session := s.botSlots[bot].Session; session != nil {
+			sessions = append(sessions, *session)
+		}
+	}
+	return sessions
 }
 
 // botSlotLocked is the slot of bot's session, made at the first. s.mu is held.
@@ -430,12 +447,16 @@ func (s *service) startLogin(ctx context.Context, harness, account, bot string, 
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return withSession(place.Login, l), nil
+	return s.withSessionLocked(place.Login, l), nil
 }
 
-// withSession is the login as it answers a request about the session of slot l.
-func withSession(place v1alpha1.Login, l *login) v1alpha1.Login {
+// withSessionLocked is the login as it answers a request about the session of slot l, with the sessions
+// of every Bot (LOGIN-12). s.mu is held.
+func (s *service) withSessionLocked(place v1alpha1.Login, l *login) v1alpha1.Login {
 	place.Session = l.Session
+	if place.Harness == hostworkspace.ClaudeHarness {
+		place.BotSessions = s.botSessionsLocked()
+	}
 	return place
 }
 
@@ -543,18 +564,30 @@ func (s *service) AnswerLoginCode(ctx context.Context, harness, id, code string)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return withSession(place.Login, l), nil
+	return s.withSessionLocked(place.Login, l), nil
 }
 
-// CancelLogin ends a running session as cancelled, and leaves an ended one as it is (LOGIN-8).
-func (s *service) CancelLogin(harness string) (v1alpha1.Login, error) {
+// CancelLogin ends a running session as cancelled, and leaves an ended one as it is (LOGIN-8). Where bot
+// is empty it is the session of the place's own login, and no Bot's; where bot is named it is that
+// Bot's, and no other (LOGIN-11).
+func (s *service) CancelLogin(harness, bot string) (v1alpha1.Login, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	l, err := s.loginLocked(harness)
 	if err != nil {
 		return v1alpha1.Login{}, err
 	}
-	if l.Session == nil && len(s.botSlots) == 0 {
+	if bot != "" {
+		slot, ok := s.botSlots[bot]
+		if !ok || slot.Session == nil {
+			return v1alpha1.Login{}, fmt.Errorf("%w: this Bot has no session", ErrNotFound)
+		}
+		if active(slot.Session) {
+			s.endSessionLocked(slot, v1alpha1.SessionCancelled, "")
+		}
+		return s.withSessionLocked(l.Login, slot), nil
+	}
+	if l.Session == nil {
 		return v1alpha1.Login{}, fmt.Errorf("%w: this harness has no session", ErrNotFound)
 	}
 	if active(l.Session) {
@@ -564,13 +597,6 @@ func (s *service) CancelLogin(harness string) (v1alpha1.Login, error) {
 			return s.viewLocked(l), nil
 		}
 		s.endSessionLocked(l, v1alpha1.SessionCancelled, "")
-		return s.viewLocked(l), nil
-	}
-	// With no session of the place's own running, the cancel ends the Bots' (LOGIN-11).
-	for _, slot := range s.botSlots {
-		if active(slot.Session) {
-			s.endSessionLocked(slot, v1alpha1.SessionCancelled, "")
-		}
 	}
 	return s.viewLocked(l), nil
 }
@@ -771,9 +797,15 @@ func (s *service) loginBlocksLocked(bot *declaration.Bot) bool {
 	return ok && l.harness != nil && l.State != v1alpha1.LoginLoggedIn
 }
 
-// authKindLocked is how a Bot reaches its model (OBJ-9): the place's login where the place keeps a
-// login for the Bot's harness, and the model gateway otherwise. s.mu is held.
+// authKindLocked is how a Bot reaches its model (OBJ-9): the subscription its declaration names
+// (AUTH-1), and else the place's login where the place keeps a login for the Bot's harness, and the
+// model gateway otherwise. A declared `apiKey` lowers nothing: where the place keeps the harness's login
+// the Bot may use it, and where it cannot be told the answer is `subscription` (ADR 0058 decision 6). s.mu
+// is held.
 func (s *service) authKindLocked(bot *declaration.Bot) string {
+	if bot.Spec.Agent.Auth == declaration.AuthSubscription {
+		return v1alpha1.AuthKindSubscription
+	}
 	if _, ok := s.logins[bot.Spec.Agent.Harness]; ok {
 		return v1alpha1.AuthKindSubscription
 	}

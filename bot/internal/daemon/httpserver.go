@@ -649,7 +649,7 @@ func (h *handler) deleteAccount(w http.ResponseWriter, r *http.Request) {
 
 // cancelLogin ends a running session (LOGIN-8).
 func (h *handler) cancelLogin(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.CancelLogin(r.PathValue("harness"))
+	l, err := h.svc.CancelLogin(r.PathValue("harness"), r.URL.Query().Get("bot"))
 	if err != nil {
 		h.fail(w, r, err)
 		return

@@ -19,6 +19,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * AccountLogin reads harness's login, which a further account or an
+ * expired one is signed in through (ACCT-5).
+ */
+export function AccountLogin(harness: string): $CancellablePromise<$models.LoginAnswer> {
+    return $Call.ByID(2900340304, harness);
+}
+
+/**
  * Answer hands the sign-in id the code the person pasted, and answers
  * the login once the daemon has verified it.
  */
@@ -27,10 +35,25 @@ export function Answer(id: string, code: string): $CancellablePromise<$models.Lo
 }
 
 /**
+ * AnswerAccountLogin hands harness's sign-in id the code the person
+ * pasted, which is kept nowhere.
+ */
+export function AnswerAccountLogin(harness: string, id: string, code: string): $CancellablePromise<$models.LoginAnswer> {
+    return $Call.ByID(2953541958, harness, id, code);
+}
+
+/**
  * Cancel ends the running sign-in.
  */
 export function Cancel(): $CancellablePromise<$models.LoginAnswer> {
     return $Call.ByID(2468271566);
+}
+
+/**
+ * CancelAccountLogin ends harness's running sign-in.
+ */
+export function CancelAccountLogin(harness: string): $CancellablePromise<$models.LoginAnswer> {
+    return $Call.ByID(2505871846, harness);
 }
 
 /**
@@ -45,4 +68,12 @@ export function Login(): $CancellablePromise<$models.LoginAnswer> {
  */
 export function Start(): $CancellablePromise<$models.LoginAnswer> {
     return $Call.ByID(4188586016);
+}
+
+/**
+ * StartAccountLogin starts a sign-in of harness that adds a further
+ * account (account is "new") or signs the account of that id in again.
+ */
+export function StartAccountLogin(harness: string, account: string): $CancellablePromise<$models.LoginAnswer> {
+    return $Call.ByID(3177899572, harness, account);
 }

@@ -88,3 +88,71 @@ func TestLogin_AnswersADaemonOlderThanLogins(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, app.LoginDaemonOlder, answer.State)
 }
+
+func TestLogin_AnAccountSignInOfAHarnessWithoutAccountsIsNone(t *testing.T) {
+	serveLogins(t, nil)
+
+	answer, err := app.NewLoginService(place.New(nil)).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount)
+
+	require.NoError(t, err)
+	assert.Equal(t, app.LoginNone, answer.State)
+}
+
+func TestLogin_AccountLoginsReadAndCancelTheNamedHarness(t *testing.T) {
+	serveLogins(t, nil)
+	service := app.NewLoginService(place.New(nil))
+	started, err := service.StartAccountLogin(t.Context(), place.ClaudeCode, "")
+	require.NoError(t, err)
+	require.Equal(t, app.LoginRead, started.State)
+
+	read, err := service.AccountLogin(t.Context(), place.ClaudeCode)
+	require.NoError(t, err)
+	assert.Equal(t, started.Login.Session.ID, read.Login.Session.ID)
+
+	cancelled, err := service.CancelAccountLogin(t.Context(), place.ClaudeCode)
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.SessionCancelled, cancelled.Login.Session.State)
+}
+
+func TestLogin_AnAccountSignInOfADaemonBeforeAccountsIsOlder(t *testing.T) {
+	serveDaemon(t, http.StatusOK, `{"versions":[{"version":"v1alpha1","specRelease":"0.10.0"}]}`)
+
+	answer, err := app.NewLoginService(place.New(nil)).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount)
+
+	require.NoError(t, err)
+	assert.Equal(t, app.LoginDaemonOlder, answer.State)
+}
+
+func TestLogin_AnswerAccountLoginHandsTheCodeOnceAndKeepsItOutOfTheAnswer(t *testing.T) {
+	serveLogins(t, nil)
+	service := app.NewLoginService(place.New(nil))
+	started, err := service.StartAccountLogin(t.Context(), place.ClaudeCode, "")
+	require.NoError(t, err)
+	const code = "wrong-code-1234"
+
+	answered, err := service.AnswerAccountLogin(t.Context(), place.ClaudeCode, started.Login.Session.ID, code)
+
+	require.NoError(t, err)
+	require.Equal(t, app.LoginRead, answered.State)
+	assert.Equal(t, v1alpha1.SessionFailed, answered.Login.Session.State)
+	assert.NotContains(t, answered.Login.Session.Message, code)
+
+	// The session took its one code (LOGIN-6).
+	again, err := service.AnswerAccountLogin(t.Context(), place.ClaudeCode, started.Login.Session.ID, code)
+	require.NoError(t, err)
+	assert.Equal(t, app.LoginNotWaiting, again.State)
+	assert.NotContains(t, again.Detail, code)
+}
+
+func TestLogin_AnswerAccountLoginOfACodeOnTwoLinesIsInvalid(t *testing.T) {
+	serveLogins(t, nil)
+	service := app.NewLoginService(place.New(nil))
+	started, err := service.StartAccountLogin(t.Context(), place.ClaudeCode, "")
+	require.NoError(t, err)
+
+	answered, err := service.AnswerAccountLogin(t.Context(), place.ClaudeCode, started.Login.Session.ID, "secret-part\nsecond")
+
+	require.NoError(t, err)
+	assert.Equal(t, app.LoginInvalid, answered.State)
+	assert.NotContains(t, answered.Detail, "secret-part")
+}

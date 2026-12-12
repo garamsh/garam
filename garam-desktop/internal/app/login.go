@@ -45,6 +45,9 @@ const (
 	LoginBusy LoginState = "busy"
 	// LoginNotWaiting is a code for a sign-in that waits for none.
 	LoginNotWaiting LoginState = "notWaiting"
+	// LoginInvalid is a request the daemon will never admit, such as a
+	// code on two lines.
+	LoginInvalid LoginState = "invalid"
 )
 
 // LoginAnswer is the place's Claude login, or why the step cannot run.
@@ -85,6 +88,37 @@ func (s *LoginService) Cancel(ctx context.Context) (LoginAnswer, error) {
 	})
 }
 
+// AccountLogin reads harness's login, which a further account or an
+// expired one is signed in through (ACCT-5).
+func (s *LoginService) AccountLogin(ctx context.Context, harness string) (LoginAnswer, error) {
+	return s.answer(ctx, func(ctx context.Context) (place.Login, error) {
+		return s.client.Login(ctx, harness)
+	})
+}
+
+// StartAccountLogin starts a sign-in of harness that adds a further
+// account (account is "new") or signs the account of that id in again.
+func (s *LoginService) StartAccountLogin(ctx context.Context, harness, account string) (LoginAnswer, error) {
+	return s.answer(ctx, func(ctx context.Context) (place.Login, error) {
+		return s.client.StartAccountLogin(ctx, harness, account)
+	})
+}
+
+// AnswerAccountLogin hands harness's sign-in id the code the person
+// pasted, which is kept nowhere.
+func (s *LoginService) AnswerAccountLogin(ctx context.Context, harness, id, code string) (LoginAnswer, error) {
+	return s.answer(ctx, func(ctx context.Context) (place.Login, error) {
+		return s.client.AnswerLogin(ctx, harness, id, code)
+	})
+}
+
+// CancelAccountLogin ends harness's running sign-in.
+func (s *LoginService) CancelAccountLogin(ctx context.Context, harness string) (LoginAnswer, error) {
+	return s.answer(ctx, func(ctx context.Context) (place.Login, error) {
+		return s.client.CancelLogin(ctx, harness)
+	})
+}
+
 // answer makes call and reads a refusal the page acts on as an answer;
 // any other failure is an error.
 func (s *LoginService) answer(ctx context.Context,
@@ -107,6 +141,8 @@ func (s *LoginService) answer(ctx context.Context,
 		answer.State = LoginBusy
 	case errors.Is(err, place.ErrLoginNotWaiting):
 		answer.State = LoginNotWaiting
+	case errors.Is(err, place.ErrInvalid):
+		answer.State = LoginInvalid
 	default:
 		return LoginAnswer{}, err
 	}

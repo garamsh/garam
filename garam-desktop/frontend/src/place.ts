@@ -153,6 +153,16 @@ export const core = {
   answerLogin: async (id: string, code: string) =>
     await LoginService.Answer(id, code),
   cancelLogin: async () => await LoginService.Cancel(),
+  // The sign-ins of an engine's accounts: a further account ("new") or
+  // an account signed in again (its id), over the harness's one session.
+  accountLogin: async (harness: string) =>
+    await LoginService.AccountLogin(harness),
+  startAccountLogin: async (harness: string, account: string) =>
+    await LoginService.StartAccountLogin(harness, account),
+  answerAccountLogin: async (harness: string, id: string, code: string) =>
+    await LoginService.AnswerAccountLogin(harness, id, code),
+  cancelAccountLogin: async (harness: string) =>
+    await LoginService.CancelAccountLogin(harness),
   // The accounts an engine of the place runs on, in the place's order.
   listAccounts: async (harness: string) =>
     await EngineAccountService.List(harness),

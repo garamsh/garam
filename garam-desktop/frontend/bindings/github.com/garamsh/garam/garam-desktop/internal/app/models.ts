@@ -398,6 +398,12 @@ export enum LoginState {
      * LoginNotWaiting is a code for a sign-in that waits for none.
      */
     LoginNotWaiting = "notWaiting",
+
+    /**
+     * LoginInvalid is a request the daemon will never admit, such as a
+     * code on two lines.
+     */
+    LoginInvalid = "invalid",
 };
 
 /**

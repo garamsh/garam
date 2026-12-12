@@ -2130,3 +2130,17 @@ ADRs:
   amends 0225 decisions 1, 3 and 7 and 0249 decisions 1, 2 and 4;
   accepted, built in part: the platform model and routes (#2501
   part 1)
+- [0252](./adr/0252-the-desktop-places-a-personal-bot-on-the-default-cluster-through-the-me-route-and-says-what-a-cluster-cannot-host.md)
+  — the desktop places a personal bot on the default cluster from the
+  bot's screen through `/me/default-cluster/declarations`, writing the
+  Bot object in the person's `user-<id>` namespace with who the bot is
+  and its agent and hosts, leaving out and saying what a cluster cannot
+  host (the hub, PC-served tools, secrets, services, harness accounts,
+  the home workspace), the bot of this PC unchanged; accepted, built
+  (#2772)
+- [0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)
+  — a bot reaches no other principal's workspace by path in any
+  workspace kind: the host sandbox refuses a read-only path or socket
+  directory over other bots' folders, and the isolation value (shared
+  kernel, developer mode) is derived for the bot's status; adds to 0250;
+  accepted (#2778; display #2779, owner's access #2781)

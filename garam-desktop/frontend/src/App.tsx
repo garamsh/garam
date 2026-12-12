@@ -8,6 +8,7 @@ import { BotScreen } from "./BotScreen";
 import { Chat } from "./Chat";
 import { ConnectDialog } from "./ConnectDialog";
 import { ClaudeLogin } from "./ClaudeLogin";
+import { ClusterLeftBehind } from "./ClusterLeftBehind";
 import { BotList } from "./BotList";
 import { Documents } from "./Documents";
 import { Inbox } from "./Inbox";
@@ -615,6 +616,7 @@ function Content({
           />
         )}
       </BotList>
+      <ClusterLeftBehind core={core} bots={read.bots.map((bot) => bot.name)} />
     </>
   );
 }

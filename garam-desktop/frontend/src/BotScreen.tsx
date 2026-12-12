@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 
 import { Automations } from "./Automations";
 import { BotConnectors } from "./BotConnectors";
+import { BotCluster } from "./BotCluster";
 import { BotOrganizations } from "./BotOrganizations";
 import { BotPermissions } from "./BotPermissions";
 import { BotInstructions } from "./BotInstructions";
@@ -35,6 +36,7 @@ import { age, clock, stateOf, waitsForModel } from "./state";
 import { TaskSummary } from "./TaskSummary";
 import type { Word } from "./messages.en";
 import type { Undoable } from "./Toast";
+import { BotIsolationStatus } from "./BotIsolationStatus";
 import { WorkspaceKindSetting } from "./WorkspaceKindSetting";
 
 const OUTCOMES: Record<FinishedTask["outcome"], Word> = {
@@ -151,6 +153,7 @@ export function BotScreen({
               <TabsTrigger value="permissions">
                 {t("botPermissions.title")}
               </TabsTrigger>
+              <TabsTrigger value="cluster">{t("botCluster.title")}</TabsTrigger>
               <TabsTrigger value="organizations">
                 {t("botOrganizations.title")}
               </TabsTrigger>
@@ -187,6 +190,11 @@ export function BotScreen({
                 now={now}
                 changed={changed}
               />
+              <BotIsolationStatus
+                key={`isolation-${name}`}
+                core={core}
+                bot={name}
+              />
               <Today bot={bot} openLink={core.openLink} />
             </TabsContent>
             {/* Kept mounted, so an edit not yet saved survives a tab switch. */}
@@ -206,6 +214,9 @@ export function BotScreen({
             </TabsContent>
             <TabsContent value="permissions">
               <BotPermissions core={core} bot={bot} changed={changed} />
+            </TabsContent>
+            <TabsContent value="cluster">
+              <BotCluster core={core} bot={name} />
             </TabsContent>
             <TabsContent value="organizations">
               <BotOrganizations core={core} bot={name} />

@@ -47,6 +47,34 @@ export const botsEn = {
     "To stop being an organization’s main bot, choose another in Settings > This PC here.",
   "botOrganizations.keeps":
     "Ending a registration removes the bot from the organization’s members. The bot and its memory stay with you.",
+  "botCluster.title": "Where it lives",
+  "botCluster.pc": "On this PC, as is.",
+  "botCluster.cluster":
+    "On the default cluster, isolated. It is declared there as you last sent it.",
+  "botCluster.signIn": "Sign in to place this bot on the default cluster.",
+  "botCluster.place": "Place on the default cluster",
+  "botCluster.update": "Send the current settings to the cluster",
+  "botCluster.remove": "Take off the default cluster",
+  "botCluster.placed": "Placed on the default cluster.",
+  "botCluster.removed":
+    "Taken off the default cluster. The bot stays on this PC.",
+  "botCluster.keeps":
+    "The bot on this PC stays as it is and keeps its memory, mail and files. The cluster gets who it is, its agent and the sites it may reach.",
+  "botCluster.stayed": "Stayed on this PC, which a cluster cannot host:",
+  "botCluster.hub": "the hub’s tools",
+  "botCluster.tools": "tools served from this PC",
+  "botCluster.secrets": "secrets kept on this PC",
+  "botCluster.services": "services of this PC’s place",
+  "botCluster.accounts": "harness accounts signed in on this PC",
+  "botCluster.workspace":
+    "the home workspace’s size and file lifetime, which the cluster decides",
+  "botCluster.leftTitle": "Still on the default cluster",
+  "botCluster.left":
+    "{name} is declared on the default cluster, and this PC has no bot of that name.",
+  "botCluster.leftTakeOff": "Take {name} off the default cluster",
+  "botCluster.placeFailed": "Couldn’t place it: {reason}",
+  "botCluster.removeFailed": "Couldn’t take it off: {reason}",
+  "botCluster.readFailed": "Couldn’t read the default cluster: {reason}",
   "botPermissions.title": "Permissions",
   "botPermissions.senders": "Allowed to reach {name}",
   "botPermissions.noSenders": "Nobody has a standing allow yet.",
@@ -211,4 +239,19 @@ export const botsEn = {
   "place.copy": "Copy",
   "place.copied": "Copied",
   "place.copyFailed": "Couldn’t copy",
+
+  "isolation.label": "Isolation",
+  "isolation.isolated": "Isolated: it works in a microVM of its own.",
+  "isolation.asIs": "On this PC as is: it shares this PC with other bots.",
+  "isolation.unknown": "Unknown: this PC can’t say how it is held apart.",
+  "isolation.sharedKernel": "It shares this PC’s kernel.",
+  "isolation.developerMode":
+    "Developer mode is on: it can see the PC’s files, other bots’ folders included.",
+  "isolation.developerModeUnknown":
+    "The daemon doesn’t say whether developer mode is on, so the sandbox can’t be vouched for.",
+  "isolation.unreadable": "Couldn’t read its isolation: {reason}",
+  "isolation.mixed":
+    "This bot has handled material from {count} organizations. Nothing is blocked; keep in mind that what it knows from one can show up in its work for another.",
+  "isolation.mixedUnreadable":
+    "Couldn’t tell whether it has handled several organizations’ material: {reason}",
 } as const;

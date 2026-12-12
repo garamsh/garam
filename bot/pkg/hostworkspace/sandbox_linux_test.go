@@ -384,3 +384,126 @@ func TestSandbox_BoundedRead(t *testing.T) {
 		t.Errorf("a missing file: %v, want ErrFileNotFound", err)
 	}
 }
+
+// outsideTmp is a folder of the host the sandbox does not show at the same path: under /var/tmp, since
+// the sandbox's /tmp is a folder of its own, where a path made under the test's temp folder would be
+// absent for that reason alone.
+func outsideTmp(t *testing.T) string {
+	t.Helper()
+	if err := os.MkdirAll("/var/tmp/garam", 0o700); err != nil {
+		t.Skipf("no /var/tmp/garam: %v", err)
+	}
+	dir, err := os.MkdirTemp("/var/tmp/garam", "hw")
+	if err != nil {
+		t.Skipf("no folder under /var/tmp/garam: %v", err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+
+	return dir
+}
+
+// TestSandbox_ReachesNoOtherWorkspacesFolderByPath holds that a workspace cannot read, list, write or
+// connect to what another workspace keeps on the host, by its path, by a link it plants or by a walk
+// up through DataPath, and sees its own data at DataPath alone (ADR-0253).
+func TestSandbox_ReachesNoOtherWorkspacesFolderByPath(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	root := outsideTmp(t)
+	cfg.StateDir, cfg.RuntimeDir = filepath.Join(root, "state"), filepath.Join(root, "run")
+	p := newTestProvider(t, cfg)
+	running(t, p, "alpha", v1alpha1.Spec{})
+	running(t, p, "beta", v1alpha1.Spec{})
+	if code, out := run(t, p, "beta", "sh", "-c", "echo secret > "+v1alpha1.DataPath+"/own"); code != 0 {
+		t.Fatalf("beta writes its own data: exit %d: %s", code, out)
+	}
+	betaData := filepath.Join(cfg.dir("beta"), "data")
+	if code, out := run(t, p, "alpha", "ln", "-s", betaData, v1alpha1.DataPath+"/link"); code != 0 {
+		t.Fatalf("alpha plants a link: exit %d: %s", code, out)
+	}
+	up := v1alpha1.DataPath + "/" + strings.Repeat("../", 8)
+	for name, argv := range map[string][]string{
+		"read by its path":              {"cat", filepath.Join(betaData, "own")},
+		"list by its path":              {"ls", betaData},
+		"list the state folder":         {"ls", cfg.StateDir},
+		"list the place folder":         {"ls", cfg.placeDir()},
+		"list the runtime folder":       {"ls", cfg.RuntimeDir},
+		"read through a planted link":   {"cat", v1alpha1.DataPath + "/link/own"},
+		"list through a planted link":   {"ls", v1alpha1.DataPath + "/link/"},
+		"read by a walk up from /data":  {"cat", up + strings.TrimPrefix(filepath.Join(betaData, "own"), "/")},
+		"write by its path":             {"sh", "-c", "echo planted > " + filepath.Join(betaData, "planted")},
+		"write through a planted link":  {"sh", "-c", "echo planted > " + v1alpha1.DataPath + "/link/planted"},
+		"remove by its path":            {"rm", filepath.Join(betaData, "own")},
+		"connect to its control socket": {guestHelperPath, "unix-connect", cfg.controlSocket("beta")},
+	} {
+		if code, out := run(t, p, "alpha", argv...); code == 0 {
+			t.Errorf("alpha %s (%q): exit 0, want a refusal; it printed %q", name, argv, out)
+		}
+	}
+	got, err := os.ReadFile(filepath.Join(betaData, "own"))
+	if err != nil || string(got) != "secret\n" {
+		t.Errorf("beta's file is %q, %v; want it untouched", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(betaData, "planted")); err == nil {
+		t.Error("alpha planted a file in beta's data")
+	}
+}
+
+// TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders holds that an operator cannot bind the state,
+// the runtime or the accounts folder, or a folder holding or inside one, or a link that leads to one,
+// into every workspace.
+func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
+	requireSandbox(t)
+	base := testConfig(t)
+	base.ClaudeAccounts = filepath.Join(filepath.Dir(base.StateDir), "accounts")
+	for _, dir := range []string{base.StateDir, base.RuntimeDir, base.ClaudeAccounts} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	links := shortDir(t)
+	link := func(name, target string) string {
+		path := filepath.Join(links, name)
+		if err := os.Symlink(target, path); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	for name, path := range map[string]string{
+		"the state folder":              base.StateDir,
+		"inside the state folder":       filepath.Join(base.StateDir, base.Place, "alpha"),
+		"holding the state":             filepath.Dir(base.StateDir),
+		"the runtime folder":            base.RuntimeDir,
+		"the accounts folder":           base.ClaudeAccounts,
+		"a link to the state folder":    link("state", base.StateDir),
+		"a link to the accounts folder": link("accounts", base.ClaudeAccounts),
+		"below a link to the state":     filepath.Join(link("up", base.StateDir), "later"),
+	} {
+		cfg := base
+		cfg.ReadOnly = []string{path}
+		if p, err := New(cfg); err == nil {
+			_ = p.Close()
+			t.Errorf("%s as a read-only path: no refusal", name)
+		}
+	}
+}
+
+// TestCreate_RefusesASocketDirectoryOfOtherBotsFolders holds that a spec cannot bind another bot's
+// folders, by path, by a link or by a path that is not clean and absolute, as a socket directory.
+func TestCreate_RefusesASocketDirectoryOfOtherBotsFolders(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	p := newTestProvider(t, cfg)
+	link := filepath.Join(shortDir(t), "state")
+	if err := os.Symlink(cfg.StateDir, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, host := range []string{
+		cfg.StateDir, cfg.dir("beta"), cfg.RuntimeDir, link, filepath.Join(link, "x"),
+		"relative/dir", cfg.StateDir + "/../state", "/",
+	} {
+		spec := v1alpha1.Spec{Resources: resources, SocketDirs: []v1alpha1.SocketDir{{Host: host, Path: "/run/garam-tools"}}}
+		if _, _, err := p.Create(t.Context(), "alpha", spec); !errors.Is(err, v1alpha1.ErrInvalid) {
+			t.Errorf("Create with socket directory %s: %v, want ErrInvalid", host, err)
+		}
+	}
+}

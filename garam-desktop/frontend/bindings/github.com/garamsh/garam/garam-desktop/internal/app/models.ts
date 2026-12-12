@@ -104,6 +104,14 @@ export enum AdmitOutcome {
 };
 
 /**
+ * BotIsolation is the isolation of one bot, as the page shows it.
+ */
+export interface BotIsolation {
+    "state": IsolationState;
+    "isolation": place$0.Isolation;
+}
+
+/**
  * BotPermissions is what BotPermissionService answers for one bot.
  */
 export interface BotPermissions {
@@ -322,6 +330,37 @@ export interface FolderList {
     "folders": document$0.Folder[] | null;
     "top": document$0.Rule[] | null;
 }
+
+/**
+ * IsolationState is how a bot's isolation reads on its status. It is
+ * shown and never refuses anything (garam#2481, comment 7654545498,
+ * points 2 and 6).
+ */
+export enum IsolationState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The states of a BotIsolation.
+     *
+     * IsolationIsolated is a bot in a microVM of its own.
+     */
+    IsolationIsolated = "isolated",
+
+    /**
+     * IsolationAsIs is a bot on this PC as it is, with what the PC
+     * cannot close listed in Isolation.Gaps.
+     */
+    IsolationAsIs = "asIs",
+
+    /**
+     * IsolationUnknown is a bot whose isolation the daemon cannot vouch
+     * for, or that the hub does not hold.
+     */
+    IsolationUnknown = "unknown",
+};
 
 /**
  * ItemDetail is an item with its moves, the first first.
@@ -576,6 +615,23 @@ export interface MemoryView {
 }
 
 /**
+ * MixedOrganizations is the organizations whose material a bot has
+ * handled.
+ */
+export interface MixedOrganizations {
+    /**
+     * Count is how many organizations that is.
+     */
+    "count": number;
+
+    /**
+     * Mixed says the bot has handled material of more than one, which
+     * the page tells and nothing refuses.
+     */
+    "mixed": boolean;
+}
+
+/**
  * OrganizationDecisions is what the organizations a bot is shown to
  * decide of what it does on this PC, over the PC's own rules (bot ADR
  * 0080).
@@ -619,6 +675,18 @@ export enum OrgsState {
     OrgsNone = "noOrg",
     OrgsNotAllowed = "notAllowed",
 };
+
+/**
+ * Placed is a bot as the default cluster now holds it.
+ */
+export interface Placed {
+    "bot": account$0.ClusterBot;
+
+    /**
+     * NotHosted names what stayed on this PC, from place.NotHosted*.
+     */
+    "notHosted": string[] | null;
+}
 
 /**
  * ProductDetail is a product with its processes, in the order they

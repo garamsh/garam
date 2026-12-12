@@ -3,6 +3,7 @@
 
 export {
     Fault,
+    Gap,
     RegistrationState,
     StopMode,
     WorkspaceKind
@@ -16,6 +17,7 @@ export type {
     Described,
     EngineAccount,
     Environment,
+    Isolation,
     Login,
     Registration,
     Settings

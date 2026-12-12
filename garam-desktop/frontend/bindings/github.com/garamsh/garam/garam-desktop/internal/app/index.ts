@@ -5,6 +5,8 @@ import * as AccountService from "./accountservice.js";
 import * as AdministrationService from "./administrationservice.js";
 import * as AutomationService from "./automationservice.js";
 import * as BotPermissionService from "./botpermissionservice.js";
+import * as BotStatusService from "./botstatusservice.js";
+import * as ClusterService from "./clusterservice.js";
 import * as ConnectorService from "./connectorservice.js";
 import * as DaemonService from "./daemonservice.js";
 import * as DocumentService from "./documentservice.js";
@@ -27,6 +29,8 @@ export {
     AdministrationService,
     AutomationService,
     BotPermissionService,
+    BotStatusService,
+    ClusterService,
     ConnectorService,
     DaemonService,
     DocumentService,
@@ -51,6 +55,7 @@ export {
     AdmitOutcome,
     ConnectorState,
     DeveloperOutcome,
+    IsolationState,
     ListingState,
     LoginState,
     MemoryState,
@@ -61,6 +66,7 @@ export {
 
 export type {
     AccountsAnswer,
+    BotIsolation,
     BotPermissions,
     ConnectorAnswer,
     DaemonAdmit,
@@ -75,8 +81,10 @@ export type {
     MemoryLine,
     MemoryResult,
     MemoryView,
+    MixedOrganizations,
     OrganizationDecisions,
     OrgsAnswer,
+    Placed,
     ProductDetail,
     SecretAnswer,
     Sender,

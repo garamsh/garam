@@ -541,6 +541,20 @@ The hub is a client of interface 12 and needs from `bot/` a message to
 a Bot, a task's result, and the Bot's tool calls carried to the hub
 (decision 8). It gives a bot one task at a time (decision 9).
 
+A bot's workspace holds its own folder alone, in every workspace kind:
+the host sandbox refuses a read-only path or socket directory over
+other bots' folders, a container binds a socket directory only from the
+daemon's socket root, and a microVM is given its own folder. What the
+PC cannot close, the host's shared kernel and the host sandbox's
+developer mode, `place.IsolationOf` derives as the bot's isolation
+value. The bot's screen shows it as "isolated", "on this PC as is" or
+"unknown" with each gap beside it (a microVM kind the PC does not say it can run reads unknown, not isolated), and tells a bot that has handled
+delivered orders of more than one organization so; neither refuses
+anything, and the PC holds no record of an organization's material
+beyond its orders. The organization's list of registered bots shows it
+once the registered bot's record carries the value (#2779;
+[ADR-0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)).
+
 ## Chat, mail and permission
 
 - Chat wakes a bot as a task and notifies a person; mail piles up
@@ -746,3 +760,5 @@ Where the ADR is silent the hub decides (#2438):
   the file; the hub writes nothing in the volume
 - [ADR 0238](./adr/0238-a-canvas-keeps-the-bytes-of-its-images-in-the-hubs-database-and-the-hub-draws-them-as-data-images.md)
   — a canvas's images are kept in `hub.db` and drawn as data images
+- [ADR 0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)
+  — a bot's own workspace alone by path, and the isolation value

@@ -48,6 +48,22 @@ export interface Bot {
 }
 
 /**
+ * ClusterBot is a bot the person placed on their own instance of the
+ * default cluster (ADR-0250).
+ */
+export interface ClusterBot {
+    /**
+     * Name is the bot's name, which its declaration is found by.
+     */
+    "name": string;
+
+    /**
+     * Generation is 1 when placed and one more at every write.
+     */
+    "generation": number;
+}
+
+/**
  * Language is the language of the app's words the person chose: "en",
  * "ko", or "system" for the one the computer uses. It is kept with the
  * account, so it follows them to any computer.

@@ -49,6 +49,34 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
     "조직의 대표 봇에서 빠지려면 설정 > 이 PC에서 다른 봇을 고르세요.",
   "botOrganizations.keeps":
     "등록을 끊으면 봇이 조직 구성원에서 빠집니다. 봇과 그 기억은 나에게 남습니다.",
+  "botCluster.title": "있는 곳",
+  "botCluster.pc": "이 PC에 있습니다. 그대로 실행됩니다.",
+  "botCluster.cluster":
+    "기본 클러스터에 격리되어 선언되어 있습니다. 마지막으로 보낸 설정 그대로입니다.",
+  "botCluster.signIn": "이 봇을 기본 클러스터에 올리려면 로그인하세요.",
+  "botCluster.place": "기본 클러스터에 올리기",
+  "botCluster.update": "현재 설정을 클러스터에 보내기",
+  "botCluster.remove": "기본 클러스터에서 내리기",
+  "botCluster.placed": "기본 클러스터에 올렸습니다.",
+  "botCluster.removed":
+    "기본 클러스터에서 내렸습니다. 봇은 이 PC에 남아 있습니다.",
+  "botCluster.keeps":
+    "이 PC의 봇은 그대로이며 기억, 메일, 파일도 남습니다. 클러스터에는 봇의 정체, 에이전트, 접속할 수 있는 사이트가 갑니다.",
+  "botCluster.stayed": "클러스터가 담을 수 없어 이 PC에 남은 것:",
+  "botCluster.hub": "허브의 도구",
+  "botCluster.tools": "이 PC에서 제공하는 도구",
+  "botCluster.secrets": "이 PC에 보관된 비밀",
+  "botCluster.services": "이 PC의 서비스",
+  "botCluster.accounts": "이 PC에 로그인된 하네스 계정",
+  "botCluster.workspace":
+    "클러스터가 정하는 홈 작업 공간의 크기와 파일 보존 기간",
+  "botCluster.leftTitle": "아직 기본 클러스터에 있는 봇",
+  "botCluster.left":
+    "{name}은(는) 기본 클러스터에 선언되어 있지만 이 PC에는 그 이름의 봇이 없습니다.",
+  "botCluster.leftTakeOff": "기본 클러스터에서 {name} 내리기",
+  "botCluster.placeFailed": "올리지 못했습니다: {reason}",
+  "botCluster.removeFailed": "내리지 못했습니다: {reason}",
+  "botCluster.readFailed": "기본 클러스터를 읽지 못했습니다: {reason}",
   "botPermissions.title": "권한",
   "botPermissions.senders": "{name}에게 닿을 수 있는 대상",
   "botPermissions.noSenders": "상시 허용한 대상이 아직 없습니다.",
@@ -214,4 +242,20 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "place.copy": "복사",
   "place.copied": "복사됨",
   "place.copyFailed": "복사하지 못했습니다",
+
+  "isolation.label": "격리",
+  "isolation.isolated": "격리됨: 이 봇만의 microVM에서 일합니다.",
+  "isolation.asIs": "PC에 그대로: 이 PC를 다른 봇과 함께 씁니다.",
+  "isolation.unknown":
+    "알 수 없음: 이 PC가 어떻게 분리되어 있는지 알려 주지 않습니다.",
+  "isolation.sharedKernel": "이 PC의 커널을 함께 씁니다.",
+  "isolation.developerMode":
+    "개발자 모드가 켜져 있습니다: PC의 파일과 다른 봇의 폴더가 보입니다.",
+  "isolation.developerModeUnknown":
+    "데몬이 개발자 모드가 켜져 있는지 알려 주지 않아 샌드박스를 보증할 수 없습니다.",
+  "isolation.unreadable": "격리 상태를 읽지 못했습니다: {reason}",
+  "isolation.mixed":
+    "이 봇은 {count}개 조직의 자료를 다뤘습니다. 막는 것은 없습니다. 한 조직에서 알게 된 것이 다른 조직의 일에 나타날 수 있다는 점을 염두에 두세요.",
+  "isolation.mixedUnreadable":
+    "여러 조직의 자료를 다뤘는지 읽지 못했습니다: {reason}",
 };

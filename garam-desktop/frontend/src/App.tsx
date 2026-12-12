@@ -28,7 +28,9 @@ import { ColumnHeader } from "./ListColumn";
 import { Rail } from "./Rail";
 import { MENU_WORDS, type MenuKey, menuOf, YOU } from "./shellMenu";
 import { SpaceMenu } from "./SpaceMenu";
-import { type Tab, TabBar } from "./TabBar";
+import { type Command, Commands } from "./Commands";
+import { useShortcuts } from "./shortcuts";
+import { CLOSE_TAB, NEW_TAB, type Tab, TabBar } from "./TabBar";
 import { SignIn } from "./SignIn";
 import { StarsContext, useStoredStars } from "./stars";
 
@@ -497,6 +499,41 @@ export function App({ core }: { core: Core }) {
       if (next) enter(next, { drill: true }, left);
     }
   };
+  // Ctrl+T shows the screens a tab can be opened on, Ctrl+W closes the
+  // tab shown unless it is the last, and Ctrl+K lists these and the
+  // screens.
+  const [newOpen, setNewOpen] = useState(false);
+  const [commandsOpen, setCommandsOpen] = useState(false);
+  const menus = menuOf(space, admin);
+  const more = menus.filter(
+    (menu) => !openTabs.some((tab) => tabKey(tab) === tabKey({ space, menu })),
+  );
+  const shownKey = shownTab && tabKey(shownTab);
+  const closeShown = () => {
+    if (shownKey && openTabs.length > 1) closeTab(shownKey);
+  };
+  const newTab = () => {
+    if (more.length > 0) setNewOpen(true);
+  };
+  useShortcuts({
+    t: newTab,
+    w: closeShown,
+    k: () => setCommandsOpen((now) => !now),
+  });
+  const commands: Command[] = [
+    { key: "new", label: t("shell.newTab"), keys: NEW_TAB, run: newTab },
+    {
+      key: "close",
+      label: t("commands.closeTab"),
+      keys: CLOSE_TAB,
+      run: closeShown,
+    },
+    ...menus.map((menu) => ({
+      key: menu,
+      label: t("commands.open", { name: wordOf(menu) }),
+      run: () => enter({ space, menu }),
+    })),
+  ];
   // A chat of the dock opened on the Chat screen.
   const openChat = (bot: Participant) => {
     enter({ space, menu: "chat" });
@@ -629,18 +666,13 @@ export function App({ core }: { core: Core }) {
                   if (tab) enter(tab);
                 }}
                 close={closeTab}
-                more={menuOf(space, admin)
-                  .filter(
-                    (menu) =>
-                      !openTabs.some(
-                        (tab) => tabKey(tab) === tabKey({ space, menu }),
-                      ),
-                  )
-                  .map((menu) => ({ key: menu, label: wordOf(menu) }))}
+                more={more.map((menu) => ({ key: menu, label: wordOf(menu) }))}
                 open={(key) => {
-                  const menu = menuOf(space, admin).find((one) => one === key);
+                  const menu = menus.find((one) => one === key);
                   if (menu) enter({ space, menu });
                 }}
+                newOpen={newOpen}
+                setNewOpen={setNewOpen}
               />
             }
             dock={
@@ -781,6 +813,11 @@ export function App({ core }: { core: Core }) {
                 close={() => setConnecting(false)}
               />
             )}
+            <Commands
+              commands={commands}
+              open={commandsOpen}
+              setOpen={setCommandsOpen}
+            />
             {undo && <Toast done={undo} undo={takeBack} dismiss={dismiss} />}
           </Shell>
         </UpdatesProvider>

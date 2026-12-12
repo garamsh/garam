@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/stretchr/testify/assert"
@@ -53,6 +54,15 @@ const envValue = "granted-secret-value-61b0"
 type fakeDaemon struct {
 	mu     sync.Mutex
 	bodies []v1alpha1.NewMessage
+	// busyWith holds the Retry-After of each next PUT the daemon answers 503.
+	busyWith []string
+}
+
+// busy has the daemon answer the next PUTs 503, each with the Retry-After given.
+func (d *fakeDaemon) busy(retryAfter []string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.busyWith = retryAfter
 }
 
 func startDaemon(t *testing.T, release string) *fakeDaemon {
@@ -73,6 +83,17 @@ func startDaemon(t *testing.T, release string) *fakeDaemon {
 		var given v1alpha1.NewMessage
 		_ = json.Unmarshal(body, &given)
 		d.mu.Lock()
+		if len(d.busyWith) > 0 {
+			after := d.busyWith[0]
+			d.busyWith = d.busyWith[1:]
+			d.mu.Unlock()
+			if after != "" {
+				w.Header().Set("Retry-After", after)
+			}
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"error":"temporarily_unavailable","message":"busy"}`))
+			return
+		}
 		d.bodies = append(d.bodies, given)
 		d.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
@@ -160,16 +181,48 @@ func TestGive_GivesAMessageItsFilesWhereTheDaemonTakesThem(t *testing.T) {
 	}, given[0].Files)
 }
 
-func TestGive_GivesAMessageWithFilesNoDaemonBefore0120(t *testing.T) {
+func TestGive_RefusesAMessageWithFilesToADaemonBefore0120SoItsTaskEnds(t *testing.T) {
 	d := startDaemon(t, "0.11.0")
 	bots := daemon.New(place.New(nil), nil)
 
 	err := bots.Give(t.Context(), "ann", "m1", "hello", []message.Upload{{Name: "a.txt", Data: []byte("alpha")}})
-	require.ErrorIs(t, err, message.ErrUnreachable, "an earlier daemon would drop the files")
+	require.ErrorIs(t, err, message.ErrRefused, "a daemon that waits shows the person nothing")
+	assert.ErrorIs(t, err, message.ErrFilesUnsupported)
+	assert.Contains(t, err.Error(), "update the daemon")
 	assert.Empty(t, d.given())
+	assert.ErrorIs(t, bots.Carries(t.Context()), message.ErrFilesUnsupported)
 
 	require.NoError(t, bots.Give(t.Context(), "ann", "m2", "hello", nil), "control: a message with none is given")
 	assert.Len(t, d.given(), 1)
+}
+
+func TestGive_GivesAgainAfterTheDaemonAnswersBusyWaitingAsLongAsItSaysUpToABound(t *testing.T) {
+	d := startDaemon(t, "0.12.0")
+	var waits []time.Duration
+	sleep := func(_ context.Context, w time.Duration) error { waits = append(waits, w); return nil }
+	bots := daemon.New(place.New(sleep), nil)
+	d.busy([]string{"2", "99", ""})
+
+	require.NoError(t, bots.Give(t.Context(), "ann", "m1", "hello", nil))
+
+	assert.Equal(t, []time.Duration{2 * time.Second, 10 * time.Second, time.Second}, waits,
+		"as it says, no longer than the bound, and not none where it says nothing")
+	assert.Len(t, d.given(), 1)
+}
+
+func TestGive_GivesUpWhereTheDaemonStaysBusy(t *testing.T) {
+	d := startDaemon(t, "0.12.0")
+	var waits int
+	sleep := func(context.Context, time.Duration) error { waits++; return nil }
+	bots := daemon.New(place.New(sleep), nil)
+	d.busy([]string{"1", "1", "1", "1", "1", "1"})
+
+	err := bots.Give(t.Context(), "ann", "m1", "hello", nil)
+
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, message.ErrRefused, "a busy daemon is tried again at the next pass")
+	assert.Equal(t, 3, waits)
+	assert.Empty(t, d.given())
 }
 
 func TestGive_RefusesFilesTheDaemonWouldRefuse(t *testing.T) {

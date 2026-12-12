@@ -36,6 +36,14 @@ func (b *Bots) Fits(content string) bool {
 	return place.MessageFits(content)
 }
 
+// Carries implements message.Bots.
+func (b *Bots) Carries(ctx context.Context) error {
+	if err := b.client.CarriesFiles(ctx); errors.Is(err, place.ErrUnsupported) {
+		return message.ErrFilesUnsupported
+	}
+	return nil
+}
+
 // Give implements message.Bots. The environment is read for each
 // message, so a secret taken back is in none given after, and is held
 // only for the call.
@@ -48,6 +56,13 @@ func (b *Bots) Give(ctx context.Context, bot, id, content string, files []messag
 		}
 	}
 	var carried []v1alpha1.MessageFile
+	if len(files) > 0 {
+		// A refused message ends its task: the daemon would drop the
+		// files, and waiting for one that takes them shows nothing.
+		if err := b.Carries(ctx); err != nil {
+			return fmt.Errorf("%w: %w", message.ErrRefused, err)
+		}
+	}
 	for _, f := range files {
 		carried = append(carried, v1alpha1.MessageFile{Name: f.Name, Type: f.Type, Data: f.Data})
 	}

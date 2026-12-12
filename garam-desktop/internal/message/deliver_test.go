@@ -37,6 +37,8 @@ type hub struct {
 	lost int
 	// inputs is what each task was given, by its identifier.
 	inputs sync.Map
+	// old makes the daemon one that takes no files.
+	old bool
 	// carried is the files each task was given, by its identifier.
 	carried sync.Map
 	message.Service
@@ -56,6 +58,13 @@ func (h *hub) Give(ctx context.Context, bot, id, content string, files []message
 		return message.ErrUnreachable
 	}
 	return err
+}
+
+func (h *hub) Carries(ctx context.Context) error {
+	if h.old {
+		return message.ErrFilesUnsupported
+	}
+	return daemon.New(place.New(nil), nil).Carries(ctx)
 }
 
 func (h *hub) Fits(content string) bool {

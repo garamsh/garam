@@ -6,6 +6,9 @@ import "context"
 type Bots interface {
 	// Fits says whether one Give carries content.
 	Fits(content string) bool
+	// Carries is ErrFilesUnsupported where the daemon takes no files with
+	// a message, and nil where it takes them or cannot be asked now.
+	Carries(ctx context.Context) error
 	// Give gives bot the task id with the input content and the files,
 	// which the daemon puts in the bot's workspace. It answers
 	// ErrGiven for an id given before, ErrGone for a bot the daemon does

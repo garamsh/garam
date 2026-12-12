@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"time"
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -23,6 +24,15 @@ const environmentSince = "0.8.0"
 // filesSince is the release that added a message's files (MSG-10,
 // VER-3).
 const filesSince = "0.12.0"
+
+// maxBusyWaits is how many times a message is given again after the
+// daemon answered 503 or 429, and maxBusyWait the longest wait between
+// two (T-9). The daemon answers so when it is reading other large
+// messages (T-7).
+const (
+	maxBusyWaits = 3
+	maxBusyWait  = 10 * time.Second
+)
 
 // The refusals of a message a caller acts on (MSG-1).
 var (
@@ -66,7 +76,7 @@ func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, env m
 		if err := v1alpha1.CheckFiles(files); err != nil {
 			return fmt.Errorf("%w: %w", ErrInvalid, err)
 		}
-		if err := c.requires(ctx, filesSince); err != nil {
+		if err := c.CarriesFiles(ctx); err != nil {
 			return err
 		}
 	}
@@ -81,8 +91,34 @@ func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, env m
 	if len(body) > limit {
 		return fmt.Errorf("%w: the message, its environment and its files pass the daemon's %d bytes", ErrInvalid, limit)
 	}
-	_, err = c.message(ctx, http.MethodPut, bot, id, body, http.StatusCreated)
-	return err
+	if err := c.requires(ctx, messagesSince); err != nil {
+		return err
+	}
+	path := objectPath(v1alpha1.KindBot, bot) + "/messages/" + url.PathEscape(id)
+	for waited := 0; ; waited++ {
+		a, err := sendBody(ctx, http.MethodPut, path, nil, nil, body)
+		if err != nil {
+			return err
+		}
+		if a.status == http.StatusCreated {
+			return nil
+		}
+		busy := a.status == http.StatusServiceUnavailable || a.status == http.StatusTooManyRequests
+		if !busy || waited == maxBusyWaits {
+			return a.failure(http.MethodPut, path)
+		}
+		wait := min(max(a.retryAfter, time.Second), maxBusyWait)
+		if err := c.sleep(ctx, wait); err != nil {
+			return err
+		}
+	}
+}
+
+// CarriesFiles is nil where the daemon takes a message's files, and an
+// ErrUnsupported where it is older than filesSince; a daemon that
+// cannot be asked is that call's own error.
+func (c *Client) CarriesFiles(ctx context.Context) error {
+	return c.requires(ctx, filesSince)
 }
 
 // Message reads the message id of the Bot bot.

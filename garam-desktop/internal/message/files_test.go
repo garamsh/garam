@@ -113,3 +113,36 @@ func TestDeliver_GivesATaskTheFilesItsMessageCarriesInTheOrderTheyWereAttached(t
 	require.True(t, ok)
 	assert.Equal(t, []message.Upload{first, second}, got)
 }
+
+func TestSend_CountsAFilesNameInBytesAsTheDaemonDoes(t *testing.T) {
+	h := newHub(t)
+	threeBytes := "あ"
+	for name, ok := range map[string]bool{
+		strings.Repeat("a", message.MaxFileName):            true,
+		strings.Repeat("a", message.MaxFileName+1):          false,
+		strings.Repeat(threeBytes, message.MaxFileName/3):   true,
+		strings.Repeat(threeBytes, message.MaxFileName/3+1): false,
+	} {
+		_, err := h.chatWith(t, message.Upload{Name: name, Data: []byte("x")})
+		if ok {
+			assert.NoError(t, err, "%d bytes", len(name))
+		} else {
+			assert.ErrorIs(t, err, message.ErrFiles, "%d bytes in %d characters", len(name), len([]rune(name)))
+		}
+	}
+}
+
+func TestSend_RefusesFilesToADaemonThatTakesNoneAndKeepsNothing(t *testing.T) {
+	h := newHub(t)
+	h.old = true
+
+	_, err := h.chatWith(t, message.Upload{Name: "a.txt", Data: []byte("x")})
+	require.ErrorIs(t, err, message.ErrFilesUnsupported)
+	assert.Contains(t, err.Error(), "update the daemon")
+	entries, err := h.Conversation(t.Context(), participant.OwnerID, "mira")
+	require.NoError(t, err)
+	assert.Empty(t, entries, "nothing of the message was kept")
+
+	_, err = h.chatWith(t)
+	assert.NoError(t, err, "control: the same chat without files is sent")
+}

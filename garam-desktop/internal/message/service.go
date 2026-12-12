@@ -149,6 +149,11 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	if err != nil {
 		return Message{}, err
 	}
+	if len(uploads) > 0 {
+		if err := s.bots.Carries(ctx); err != nil {
+			return Message{}, err
+		}
+	}
 	sender, err := s.participants.Resolve(ctx, d.Sender)
 	if err != nil {
 		return Message{}, errorx.Wrap(err, fmt.Sprintf("find the sender %q", d.Sender))

@@ -84,6 +84,16 @@ export interface BotRequest {
 }
 
 /**
+ * ChainLink is a process of how a product is made, with those that may
+ * follow it.
+ */
+export interface ChainLink {
+    "id": string;
+    "name": string;
+    "next": string[] | null;
+}
+
+/**
  * Cluster names a place the person's bots are placed: the default
  * cluster, which is the zero value, or a cluster the person registered
  * as an installation of their own (ADR-0254).
@@ -124,6 +134,22 @@ export interface ClusterBot {
 }
 
 /**
+ * FileContent is a file read: its media type and its bytes.
+ */
+export interface FileContent {
+    "mediaType": string;
+    "data": string | null;
+}
+
+/**
+ * FileUpload is a file the person chose: its name and its bytes.
+ */
+export interface FileUpload {
+    "name": string;
+    "data": string | null;
+}
+
+/**
  * Item is a piece of a product's work, at one process.
  */
 export interface Item {
@@ -145,6 +171,16 @@ export interface Item {
  * account, so it follows them to any computer.
  */
 export type Language = string;
+
+/**
+ * MakerCounts is what the Store says of the organization that makes a
+ * product.
+ */
+export interface MakerCounts {
+    "products": number;
+    "people": number;
+    "bots": number;
+}
 
 /**
  * MakerProduct is a product of an organization (ADR-0266).
@@ -241,6 +277,11 @@ export interface Order {
      */
     "state": string;
     "result": string;
+
+    /**
+     * Turn is whose move it waits for: orderer, maker or none (ADR-0275).
+     */
+    "turn": string;
     "placedAt": string;
     "deliveredAt": string | null;
 }
@@ -252,6 +293,7 @@ export interface OrderDetail {
     "order": Order;
     "steps": OrderStep[] | null;
     "messages": OrderMessage[] | null;
+    "files": OrderFile[] | null;
 }
 
 /**
@@ -264,6 +306,24 @@ export interface OrderDraft {
     "request": string;
     "for": string;
     "subject": string;
+
+    /**
+     * Files are the documents attached to the order.
+     */
+    "files": FileUpload[] | null;
+}
+
+/**
+ * OrderFile is a document an orderer attached or a file the maker
+ * handed over; its bytes are read apart.
+ */
+export interface OrderFile {
+    "id": string;
+    "name": string;
+    "mediaType": string;
+    "size": number;
+    "role": string;
+    "createdAt": string;
 }
 
 /**
@@ -384,6 +444,13 @@ export interface Promotion {
     "summary": string;
     "introduction": string;
     "hasImage": boolean;
+
+    /**
+     * Kind is code, docs, design, ops or other; DurationHours how long it
+     * usually takes, 0 for none stated (ADR-0275).
+     */
+    "kind": string;
+    "durationHours": number;
 }
 
 /**
@@ -440,5 +507,19 @@ export interface StoreProduct {
      */
     "introduction": string;
     "hasImage": boolean;
+
+    /**
+     * Kind is code, docs, design, ops or other; DurationHours how long it
+     * usually takes, 0 where its maker states none (ADR-0275).
+     */
+    "kind": string;
+    "durationHours": number;
+
+    /**
+     * Chain is how it is made, left out by the listing; Maker what the
+     * Store says of the organization, absent from the listing as well.
+     */
+    "chain": ChainLink[] | null;
+    "maker": MakerCounts | null;
     "createdAt": string;
 }

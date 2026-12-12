@@ -9,10 +9,17 @@ import type * as account from "../bindings/github.com/garamsh/garam/garam-deskto
 // page's names for them.
 export type StoreProduct = account.StoreProduct;
 export type Order = account.Order;
-export type OrderDetail = Omit<account.OrderDetail, "steps" | "messages"> & {
+export type OrderDetail = Omit<
+  account.OrderDetail,
+  "steps" | "messages" | "files"
+> & {
   steps: account.OrderStep[];
   messages: account.OrderMessage[];
+  files: account.OrderFile[];
 };
+export type OrderFile = account.OrderFile;
+export type FileUpload = account.FileUpload;
+export type FileContent = account.FileContent;
 export type OrderDraft = account.OrderDraft;
 export type OrderingName = account.OrderingName;
 export type MakerProduct = account.MakerProduct;
@@ -27,14 +34,16 @@ const whole = (detail: account.OrderDetail) => ({
   ...detail,
   steps: detail.steps ?? [],
   messages: detail.messages ?? [],
+  files: detail.files ?? [],
 });
 
 // What the page asks of the core about the Store and about an
 // organization's products (ADR-0266, ADR-0267): garam keeps them, so
 // each call is the signed-in account's.
 export const shopCore = {
-  storeProducts: async (query: string) =>
-    (await ShopService.Products(query)) ?? [],
+  // kind is empty for every kind.
+  storeProducts: async (query: string, kind = "") =>
+    (await ShopService.Products(query, kind)) ?? [],
   storeProduct: async (id: string) => await ShopService.Product(id),
   // A data: URL, empty where the product has no cover.
   storeCover: async (id: string) => await ShopService.Cover(id),
@@ -53,6 +62,10 @@ export const shopCore = {
   withdrawOrder: async (id: string) => {
     await ShopService.Withdraw(id);
   },
+  // A document attached to one of the person's orders, or a file the
+  // maker handed over.
+  myOrderFile: async (order: string, file: string) =>
+    await ShopService.File(order, file),
   orgProducts: async (org: string) => (await MakerService.Products(org)) ?? [],
   productBoard: async (org: string, product: string) => {
     const board = await MakerService.Board(org, product);
@@ -71,6 +84,13 @@ export const shopCore = {
     whole(await MakerService.Order(org, id)),
   sayToOrderer: async (org: string, id: string, body: string) => {
     await MakerService.Say(org, id, body);
+  },
+  receivedOrderFile: async (org: string, order: string, file: string) =>
+    await MakerService.File(org, order, file),
+  addOrderResult: async (org: string, order: string, upload: FileUpload) =>
+    await MakerService.AddResult(org, order, upload),
+  removeOrderResult: async (org: string, order: string, file: string) => {
+    await MakerService.RemoveResult(org, order, file);
   },
   promoteProduct: async (org: string, product: string, about: Promotion) =>
     await MakerService.Promote(org, product, about),

@@ -8,15 +8,12 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import { HeldMail } from "./HeldMail";
-import { type HubCore, ItemState, type Item, Kind, type Process } from "./hub";
+import type { HubCore } from "./hub";
 import { LanguageProvider } from "./i18n";
 import { Inbox } from "./Inbox";
-import { ItemForm, ItemView } from "./ItemView";
 import { MailForm } from "./MailForm";
 import { MailList } from "./MailList";
-import { ProcessFlow, ProcessForm, StateBadge } from "./ProcessFlow";
-import { Products } from "./Products";
-import { productHub, stubHub } from "./stubHub";
+import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
 
 afterEach(() => {
@@ -37,14 +34,6 @@ const korean = (screen: React.ReactNode) => {
 
 const core = { ...stubHub, ...stubOrganization } as HubCore;
 const names = (id: string) => id;
-
-const process: Process = {
-  id: "pr1",
-  product: "p1",
-  name: "Draft",
-  owner: "owner",
-  next: null,
-};
 
 test("the inbox is in Korean", async () => {
   korean(<Inbox core={core} />);
@@ -103,98 +92,6 @@ test("a held mail is in Korean", () => {
       name: "ada이(가) bo에게 메시지를 보내려 합니다",
     }),
   ).toBeTruthy();
-});
-
-test("the Store is in Korean", async () => {
-  korean(<Products org="acme" core={core as never} />);
-
-  expect(await screen.findByRole("heading", { name: "스토어" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "새 제품" })).toBeTruthy();
-  expect(await screen.findByText("아직 제품이 없습니다.")).toBeTruthy();
-});
-
-test("a process flow is in Korean", () => {
-  const item = {
-    id: "i1",
-    product: "p1",
-    process: "pr1",
-    title: "Brief",
-    state: ItemState.StateOpen,
-  } as Item;
-  korean(
-    <ProcessFlow
-      processes={[process]}
-      items={[item]}
-      names={names}
-      openItem={vi.fn()}
-      newItem={vi.fn()}
-      change={vi.fn()}
-      remove={vi.fn()}
-    />,
-  );
-
-  expect(screen.getByRole("list", { name: "흐름" })).toBeTruthy();
-  expect(screen.getByRole("listitem", { name: "1단계" })).toBeTruthy();
-  expect(screen.getByText("마지막")).toBeTruthy();
-  expect(screen.getByText("진행 중")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Draft 삭제" })).toBeTruthy();
-});
-
-test("the process and item forms are in Korean", () => {
-  korean(
-    <>
-      <ProcessForm core={core} product="p1" processes={[]} done={vi.fn()} />
-      <ItemForm core={core} process={process} done={vi.fn()} />
-    </>,
-  );
-
-  expect(screen.getByRole("heading", { name: "새 프로세스" })).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "Draft에 새 항목" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "항목 만들기" })).toBeTruthy();
-});
-
-test("an item's page is in Korean", async () => {
-  const hub = productHub([
-    {
-      id: "owner",
-      kind: Kind.KindPerson,
-      name: "Sam",
-      role: "",
-      look: "",
-    },
-  ]);
-  const made = await hub.createProduct({ name: "Site", manager: "owner" });
-  const first = await hub.addProcess(made.id, {
-    name: "Draft",
-    owner: "owner",
-    next: [],
-  });
-  const item = await hub.createItem({
-    product: made.id,
-    process: first.id,
-    title: "Brief",
-    content: "",
-  });
-  korean(
-    <ItemView
-      core={hub}
-      id={item.id}
-      names={names}
-      open={vi.fn()}
-      back={vi.fn()}
-    />,
-  );
-
-  expect(await screen.findByRole("button", { name: "변경" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "끝내기" })).toBeTruthy();
-  expect(screen.getByText("이동 기록")).toBeTruthy();
-  expect(screen.getByText("Site의 Draft")).toBeTruthy();
-});
-
-test("an item's state is in Korean", () => {
-  korean(<StateBadge state={ItemState.StateDone} />);
-
-  expect(screen.getByText("완료")).toBeTruthy();
 });
 
 test("a held mail's conversation is in Korean", async () => {

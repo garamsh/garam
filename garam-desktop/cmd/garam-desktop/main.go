@@ -63,7 +63,7 @@ func main() {
 	gate := app.NewNotifyGate(signedIn.Notifications, signedIn.SetNotification)
 	speech := app.NewSpeech(signedIn.Language, systemLocale())
 	var window *application.WebviewWindow
-	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, organizations: hub.Organizations, usageTold: organizationsqlite.NewUsageTold(db), titles: app.ItemTitles(hub.Products), speech: speech, open: func(event string, data any) {
+	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, organizations: hub.Organizations, usageTold: organizationsqlite.NewUsageTold(db), speech: speech, open: func(event string, data any) {
 		window.Show()
 		window.UnMinimise()
 		window.Focus()
@@ -80,7 +80,7 @@ func main() {
 		MarshalError: app.MarshalError,
 		Services: []application.Service{
 			application.NewService(app.NewPlaceService(local)),
-			application.NewService(app.NewBotStatusService(local, hub.Participants, hub.Orders, hub.Material)),
+			application.NewService(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
 			application.NewService(app.NewMaterialService(hub.Material)),
 			application.NewService(app.NewLoginService(local)),
 			application.NewService(app.NewEngineAccountService(local)),
@@ -103,15 +103,12 @@ func main() {
 			application.NewService(app.NewAccessedDocumentService(hub.Documents, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			}, app.DocumentOpens{Opens: opens, Documents: hub.Documents})),
-			application.NewService(app.NewProductService(hub.Products, hub.Orders)),
-			application.NewService(app.NewStoreService(hub.Orders, hub.Organizations)),
 			application.NewService(app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))),
 			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered)),
 			application.NewService(app.NewBotRequestService(signedIn)),
 			application.NewService(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
 			application.NewService(app.NewShopService(signedIn)),
 			application.NewService(app.NewMakerService(signedIn)),
-			application.NewService(&resume{products: hub.Products}),
 			application.NewService(&scheduler{automations: hub.Automations}),
 			application.NewService(app.NewDaemonService(app.ExecRunner{})),
 			application.NewService(botNotes),

@@ -6,10 +6,8 @@ import {
   MaterialService,
   MessageService,
   ParticipantService,
-  ProductService,
   SecretService,
   SettingsService,
-  StoreService,
   UpdateService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as automation from "../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
@@ -17,12 +15,9 @@ import type * as connectors from "../bindings/github.com/garamsh/garam/garam-des
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import type * as material from "../bindings/github.com/garamsh/garam/garam-desktop/internal/material";
 import type * as message from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
-import type * as order from "../bindings/github.com/garamsh/garam/garam-desktop/internal/order";
 import type * as participant from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 import type * as permission from "../bindings/github.com/garamsh/garam/garam-desktop/internal/permission";
-import type * as product from "../bindings/github.com/garamsh/garam/garam-desktop/internal/product";
 import type * as secret from "../bindings/github.com/garamsh/garam/garam-desktop/internal/secret";
-import { State as ItemState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/product";
 
 // The types of what the hub takes and answers are generated from the
 // core's Go types (make -C garam-desktop gen); these are the page's
@@ -100,20 +95,6 @@ export type NewSecret = secret.NewSecret;
 export type SecretChange = secret.Change;
 export type Group = participant.Group;
 export type NewGroup = participant.NewGroup;
-export { ItemState };
-export { Woken } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/product";
-export type Order = order.Order;
-export type OrderDraft = order.Draft;
-export { State as OrderState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/order";
-export type Product = product.Product;
-export type ProductDraft = product.ProductDraft;
-export type Promotion = product.Promotion;
-export type Process = product.Process;
-export type ProcessDraft = product.ProcessDraft;
-export type Item = product.Item;
-export type ItemDraft = product.ItemDraft;
-export type Move = product.Move;
-export type ItemFilter = product.Filter;
 
 // The owner's participant id, as the core fixes it.
 export const OWNER = "owner";
@@ -330,61 +311,6 @@ export const hubCore = {
   groups: async () => (await ParticipantService.Groups()) ?? [],
   createGroup: async (group: NewGroup) =>
     await ParticipantService.CreateGroup(group),
-  products: async () => (await ProductService.Products()) ?? [],
-  // A product with its processes, in the order they were added.
-  product: async (id: string) => {
-    const { processes, ...product } = await ProductService.Product(id);
-    return { product, processes: processes ?? [] };
-  },
-  createProduct: async (draft: ProductDraft) =>
-    await ProductService.CreateProduct(draft),
-  changeProduct: async (id: string, draft: ProductDraft) =>
-    await ProductService.ChangeProduct(id, draft),
-  // What the Store shows of a product, and whether it shows it.
-  setPromotion: async (id: string, promotion: Promotion) =>
-    await ProductService.SetPromotion(id, promotion),
-  publish: async (id: string) => await ProductService.Publish(id),
-  unpublish: async (id: string) => await ProductService.Unpublish(id),
-  // The orders the current organization's products received, one order
-  // with its steps and result, and an order the owner places.
-  orders: async () => (await StoreService.Orders()) ?? [],
-  order: async (id: string) => await StoreService.Order(id),
-  placeOrder: async (product: string, draft: OrderDraft) =>
-    await StoreService.PlaceOrder(product, draft),
-  // Removes the product with its processes and items.
-  removeProduct: async (id: string) => {
-    await ProductService.RemoveProduct(id);
-  },
-  addProcess: async (product: string, draft: ProcessDraft) =>
-    await ProductService.AddProcess(product, draft),
-  changeProcess: async (id: string, draft: ProcessDraft) =>
-    await ProductService.ChangeProcess(id, draft),
-  removeProcess: async (id: string) => {
-    await ProductService.RemoveProcess(id);
-  },
-  // The items the filter's non-empty fields match; owner matches a
-  // group's lead too.
-  items: async (filter: Partial<ItemFilter>) =>
-    (await ProductService.Items({
-      product: "",
-      process: "",
-      owner: "",
-      state: ItemState.$zero,
-      ...filter,
-    })) ?? [],
-  // An item with its moves, the first first.
-  item: async (id: string) => {
-    const { moves, ...item } = await ProductService.Item(id);
-    return { item, moves: moves ?? [] };
-  },
-  createItem: async (draft: ItemDraft) =>
-    await ProductService.CreateItem(draft),
-  changeItem: async (id: string, draft: ItemDraft) =>
-    await ProductService.ChangeItem(id, draft),
-  // Hands the item to one next process, or to several as sub-items.
-  handOn: async (item: string, next: string[]) =>
-    await ProductService.HandOn(item, next),
-  finishItem: async (id: string) => await ProductService.FinishItem(id),
   // Asks garam.sh whether a release newer than this app exists.
   checkUpdate: async () => await UpdateService.CheckUpdate(),
 };

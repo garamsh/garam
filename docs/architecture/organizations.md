@@ -216,6 +216,9 @@ that are open, waiting or done, and a promotion the Store shows.
 - A product is published only with a promotion and at least one process.
 - A cover is a PNG, JPEG, WebP or GIF of at most 512 KiB, kept as bytes and
   served from its own path; SVG is refused.
+- A product has a kind (`code`, `docs`, `design`, `ops` or `other`) and a
+  duration in hours (0 for none stated), both part of its promotion
+  ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)).
 - `iam:product.read` and `iam:product.work` go to every member and
   `iam:product.manage` to owners and administrators; no machine identity
   holds one. An item is worked by its process's owner (or a member of the
@@ -252,6 +255,30 @@ Members and bots of an organization talk in its chat
   is asked of a bot. Ending the registration revokes the credential and
   closes the chat.
 
+### Documents
+
+An organization keeps documents in folders that its members edit
+together ([ADR-0277](./adr/0277-an-organization-keeps-documents-in-folders-that-members-edit-together-and-the-console-lists-them-second-in-its-menu.md)).
+
+- A document has a format (`md`, `html`, `txt` or `canvas`), content up
+  to 128 KiB, an access for the organization's members (`edit` or
+  `view`) and a version; every version's content is kept.
+- A change names the version it was written over and is merged into the
+  latest with the desktop's rebase; where the same place changed it is
+  refused as a conflict, and a change that alters nothing is refused.
+- A canvas is accepted only if the desktop's `garam-canvas 1` parser
+  reads it.
+- `iam:document.read` and `iam:document.write` are held by owners,
+  administrators and members, `iam:document.manage` by owners and
+  administrators. A `view` document is changed by its author and by those
+  who manage; sharing is theirs too.
+- A document under another organization's path does not exist, and a
+  non-member is refused before anything is read. Lists carry no content
+  and are read in pages by a cursor.
+- A member files every document they made in a folder, or at the top,
+  with `iam:document.write`; it moves no one else's and writes no
+  version.
+
 ### Presence and work
 
 Members and bots show whether they are online and what each was given
@@ -263,8 +290,10 @@ to do ([ADR-0278](./adr/0278-an-organization-shows-whether-its-members-and-bots-
   active registered bots they own, and for no one else. An active
   registered bot also reports itself with its own credential
   ([ADR-0279](./adr/0279-a-registered-bot-reports-its-own-presence-with-its-credential-and-its-page-shows-its-dot-and-what-it-was-given.md)),
-  which the desktop does every 30 seconds while it runs the bot. No
-  route lets an agent report, so an agent is shown no dot.
+  which the desktop does every 30 seconds while it runs the bot. An
+  agent reports itself on the machine listener under its execution
+  fence ([ADR-0280](./adr/0280-an-agent-reports-its-own-presence-under-its-execution-fence-and-a-member-sets-their-notifications-from-the-web.md)),
+  and is shown its dot as a person is.
 - Every member reads the organization's presence and the work items of
   any of its participants; nothing of another organization is listed,
   and a participant who left is not.
@@ -292,6 +321,26 @@ an order against it is an item at its first process plus a record
   conversation; the maker's organization reads the orders of its products
   with `iam:product.read` and writes with `iam:product.work`.
 - An order outlives the product it was placed against.
+- An order carries documents its orderer attached and files its maker
+  handed over, kept as bytes in the platform's database behind
+  `product.Market` and read only as downloads: at most 8 MiB a file, 10
+  attached and 20 handed over an order, a name without a path
+  ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). `turn` says whose move an open order waits for: the
+  orderer's when the maker spoke last, the maker's otherwise, and none
+  once it is delivered or withdrawn. A file over 8 MiB is refused with a
+  413 and one of a type the platform does not take with a 415; the
+  waiting files of a person are counted under a lock, so two uploads at
+  once cannot pass the cap.
+- A registered bot works products and orders as itself, with the bearer
+  of its own credential: a system policy permits it `iam:product.read`
+  and `iam:product.work` and not `iam:product.manage`, an organization
+  narrows that with a forbid, a bot places an order for itself and reads
+  only its own, and the platform mails a process's owners when an item
+  reaches it ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)).
+- A read of one published product answers its chain of processes and the
+  maker's counts of published products, members and active registered
+  bots; the listing answers neither, and filters by `kind`.
 - `platform/api/openapi.yaml` (tag `product`) is authoritative for the
   routes under `/store` and `/orgs/{org}/product-orders`, and
-  `platform/migrations/000115_store_orders.up.sql` for the tables.
+  `platform/migrations/000115_store_orders.up.sql` and
+  `000120_store_files.up.sql` for the tables.

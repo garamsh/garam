@@ -818,6 +818,48 @@ func (e DeviceTokenRequestGrantType) Valid() bool {
 	}
 }
 
+// Defines values for DocumentAccess.
+const (
+	Edit DocumentAccess = "edit"
+	View DocumentAccess = "view"
+)
+
+// Valid indicates whether the value is a known member of the DocumentAccess enum.
+func (e DocumentAccess) Valid() bool {
+	switch e {
+	case Edit:
+		return true
+	case View:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DocumentFormat.
+const (
+	Canvas DocumentFormat = "canvas"
+	Html   DocumentFormat = "html"
+	Md     DocumentFormat = "md"
+	Txt    DocumentFormat = "txt"
+)
+
+// Valid indicates whether the value is a known member of the DocumentFormat enum.
+func (e DocumentFormat) Valid() bool {
+	switch e {
+	case Canvas:
+		return true
+	case Html:
+		return true
+	case Md:
+		return true
+	case Txt:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExplainedGroundKind.
 const (
 	GroundError        ExplainedGroundKind = "error"
@@ -1027,13 +1069,13 @@ func (e IssuerConfigurationSubjectTypesSupported) Valid() bool {
 
 // Defines values for IssuerConfigurationTokenEndpointAuthMethodsSupported.
 const (
-	None IssuerConfigurationTokenEndpointAuthMethodsSupported = "none"
+	IssuerConfigurationTokenEndpointAuthMethodsSupportedNone IssuerConfigurationTokenEndpointAuthMethodsSupported = "none"
 )
 
 // Valid indicates whether the value is a known member of the IssuerConfigurationTokenEndpointAuthMethodsSupported enum.
 func (e IssuerConfigurationTokenEndpointAuthMethodsSupported) Valid() bool {
 	switch e {
-	case None:
+	case IssuerConfigurationTokenEndpointAuthMethodsSupportedNone:
 		return true
 	default:
 		return false
@@ -1280,6 +1322,27 @@ func (e OrderState) Valid() bool {
 	}
 }
 
+// Defines values for OrderTurn.
+const (
+	OrderTurnMaker   OrderTurn = "maker"
+	OrderTurnNone    OrderTurn = "none"
+	OrderTurnOrderer OrderTurn = "orderer"
+)
+
+// Valid indicates whether the value is a known member of the OrderTurn enum.
+func (e OrderTurn) Valid() bool {
+	switch e {
+	case OrderTurnMaker:
+		return true
+	case OrderTurnNone:
+		return true
+	case OrderTurnOrderer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OrderDraftFor.
 const (
 	OrderDraftForBot          OrderDraftFor = "bot"
@@ -1295,6 +1358,24 @@ func (e OrderDraftFor) Valid() bool {
 	case OrderDraftForMe:
 		return true
 	case OrderDraftForOrganization:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrderFileRole.
+const (
+	Attachment OrderFileRole = "attachment"
+	Result     OrderFileRole = "result"
+)
+
+// Valid indicates whether the value is a known member of the OrderFileRole enum.
+func (e OrderFileRole) Valid() bool {
+	switch e {
+	case Attachment:
+		return true
+	case Result:
 		return true
 	default:
 		return false
@@ -1321,16 +1402,16 @@ func (e OrderMessageKind) Valid() bool {
 
 // Defines values for OrderMessageSide.
 const (
-	Maker   OrderMessageSide = "maker"
-	Orderer OrderMessageSide = "orderer"
+	OrderMessageSideMaker   OrderMessageSide = "maker"
+	OrderMessageSideOrderer OrderMessageSide = "orderer"
 )
 
 // Valid indicates whether the value is a known member of the OrderMessageSide enum.
 func (e OrderMessageSide) Valid() bool {
 	switch e {
-	case Maker:
+	case OrderMessageSideMaker:
 		return true
-	case Orderer:
+	case OrderMessageSideOrderer:
 		return true
 	default:
 		return false
@@ -1481,6 +1562,33 @@ func (e ProductItemState) Valid() bool {
 	case ProductItemStateOpen:
 		return true
 	case ProductItemStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProductKind.
+const (
+	Code   ProductKind = "code"
+	Design ProductKind = "design"
+	Docs   ProductKind = "docs"
+	Ops    ProductKind = "ops"
+	Other  ProductKind = "other"
+)
+
+// Valid indicates whether the value is a known member of the ProductKind enum.
+func (e ProductKind) Valid() bool {
+	switch e {
+	case Code:
+		return true
+	case Design:
+		return true
+	case Docs:
+		return true
+	case Ops:
+		return true
+	case Other:
 		return true
 	default:
 		return false
@@ -2625,6 +2733,134 @@ type DeviceTokenRequestClientId string
 // DeviceTokenRequestGrantType defines model for DeviceTokenRequest.GrantType.
 type DeviceTokenRequestGrantType string
 
+// Document defines model for Document.
+type Document struct {
+	// Access What the organization's members may do to a document beyond reading it.
+	Access DocumentAccess `json:"access"`
+
+	// Author The GRN of the member who wrote it.
+	Author string `json:"author"`
+
+	// CanEdit Whether the caller may change the content, the title, the description and the folder: its access is `edit`, or the caller is its author or holds `iam:document.manage`. The caller's `iam:document.write` is separate.
+	CanEdit bool `json:"canEdit"`
+
+	// CanShare Whether the caller may change its access, being its author or a holder of `iam:document.manage`.
+	CanShare    bool      `json:"canShare"`
+	ChangedAt   time.Time `json:"changedAt"`
+	Content     string    `json:"content"`
+	CreatedAt   time.Time `json:"createdAt"`
+	Description string    `json:"description"`
+
+	// Editor The GRN of the member who last changed it, its author until another does.
+	Editor string `json:"editor"`
+
+	// Folder The identifier of the folder it is in, absent at the top.
+	Folder *string        `json:"folder,omitempty"`
+	Format DocumentFormat `json:"format"`
+	Id     string         `json:"id"`
+	Title  string         `json:"title"`
+
+	// Version The number of its latest version of content, 1 when written.
+	Version int `json:"version"`
+}
+
+// DocumentAccess What the organization's members may do to a document beyond reading it.
+type DocumentAccess string
+
+// DocumentChange defines model for DocumentChange.
+type DocumentChange struct {
+	// Access What the organization's members may do to a document beyond reading it.
+	Access      *DocumentAccess `json:"access,omitempty"`
+	Content     *string         `json:"content,omitempty"`
+	Description *string         `json:"description,omitempty"`
+
+	// Folder The identifier of the folder to move it to, empty for the top.
+	Folder *string `json:"folder,omitempty"`
+	Title  *string `json:"title,omitempty"`
+
+	// Version The version the content was written over.
+	Version *int `json:"version,omitempty"`
+}
+
+// DocumentDraft defines model for DocumentDraft.
+type DocumentDraft struct {
+	// Access What the organization's members may do to a document beyond reading it.
+	Access      *DocumentAccess `json:"access,omitempty"`
+	Content     string          `json:"content"`
+	Description *string         `json:"description,omitempty"`
+
+	// Folder The identifier of a folder of the organization, absent for the top.
+	Folder *string        `json:"folder,omitempty"`
+	Format DocumentFormat `json:"format"`
+	Title  string         `json:"title"`
+}
+
+// DocumentFolder defines model for DocumentFolder.
+type DocumentFolder struct {
+	Documents int    `json:"documents"`
+	Id        string `json:"id"`
+	Name      string `json:"name"`
+}
+
+// DocumentFolderDraft defines model for DocumentFolderDraft.
+type DocumentFolderDraft struct {
+	Name string `json:"name"`
+}
+
+// DocumentFolderList defines model for DocumentFolderList.
+type DocumentFolderList struct {
+	Folders []DocumentFolder `json:"folders"`
+
+	// Top How many documents are in no folder.
+	Top int `json:"top"`
+}
+
+// DocumentFormat defines model for DocumentFormat.
+type DocumentFormat string
+
+// DocumentList defines model for DocumentList.
+type DocumentList struct {
+	Documents []DocumentSummary `json:"documents"`
+
+	// Next The `before` of the next page, absent on the last.
+	Next *string `json:"next,omitempty"`
+}
+
+// DocumentMove defines model for DocumentMove.
+type DocumentMove struct {
+	// Folder The folder to move into; none is the top.
+	Folder *string `json:"folder,omitempty"`
+}
+
+// DocumentMoved defines model for DocumentMoved.
+type DocumentMoved struct {
+	Moved int `json:"moved"`
+}
+
+// DocumentSummary defines model for DocumentSummary.
+type DocumentSummary struct {
+	// Access What the organization's members may do to a document beyond reading it.
+	Access DocumentAccess `json:"access"`
+
+	// Author The GRN of the member who wrote it.
+	Author      string    `json:"author"`
+	ChangedAt   time.Time `json:"changedAt"`
+	CreatedAt   time.Time `json:"createdAt"`
+	Description string    `json:"description"`
+
+	// Editor The GRN of the member who last changed it, its author until another does.
+	Editor string `json:"editor"`
+
+	// Folder The identifier of the folder it is in, absent at the top.
+	Folder *string        `json:"folder,omitempty"`
+	Format DocumentFormat `json:"format"`
+	Id     string         `json:"id"`
+	Title  string         `json:"title"`
+
+	// Version The number of its latest version of content, 1 when written.
+	Version int `json:"version"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	// Kind errorx kind, e.g. `not_found`, `permission_denied`.
@@ -3157,6 +3393,9 @@ type Notifications struct {
 	// Chats A bot writes to the person or replies.
 	Chats bool `json:"chats"`
 
+	// Email The person wants what notifies them sent to their email as well. Off until they turn it on (ADR-0280).
+	Email bool `json:"email"`
+
 	// Faults A bot stops responding or fails to start.
 	Faults bool `json:"faults"`
 
@@ -3167,6 +3406,7 @@ type Notifications struct {
 // NotificationsPatch defines model for NotificationsPatch.
 type NotificationsPatch struct {
 	Chats    *bool `json:"chats,omitempty"`
+	Email    *bool `json:"email,omitempty"`
 	Faults   *bool `json:"faults,omitempty"`
 	HandOffs *bool `json:"handOffs,omitempty"`
 }
@@ -3390,6 +3630,9 @@ type Order struct {
 	Result      string     `json:"result"`
 	State       OrderState `json:"state"`
 	Title       string     `json:"title"`
+
+	// Turn Whose move the order waits for: the orderer's once the maker spoke last, the maker's otherwise while it is open, and nobody's once it is delivered or withdrawn.
+	Turn OrderTurn `json:"turn"`
 }
 
 // OrderFor defines model for Order.For.
@@ -3398,8 +3641,13 @@ type OrderFor string
 // OrderState defines model for Order.State.
 type OrderState string
 
+// OrderTurn Whose move the order waits for: the orderer's once the maker spoke last, the maker's otherwise while it is open, and nobody's once it is delivered or withdrawn.
+type OrderTurn string
+
 // OrderDetail defines model for OrderDetail.
 type OrderDetail struct {
+	// Files The documents attached and the result files handed over.
+	Files    []OrderFile    `json:"files"`
 	Messages []OrderMessage `json:"messages"`
 	Order    Order          `json:"order"`
 	Steps    []OrderStep    `json:"steps"`
@@ -3407,6 +3655,8 @@ type OrderDetail struct {
 
 // OrderDraft defines model for OrderDraft.
 type OrderDraft struct {
+	// Files The identifiers of files uploaded to attach as documents.
+	Files   *[]string     `json:"files,omitempty"`
 	For     OrderDraftFor `json:"for"`
 	Request *string       `json:"request,omitempty"`
 
@@ -3417,6 +3667,19 @@ type OrderDraft struct {
 
 // OrderDraftFor defines model for OrderDraft.For.
 type OrderDraftFor string
+
+// OrderFile defines model for OrderFile.
+type OrderFile struct {
+	CreatedAt time.Time     `json:"createdAt"`
+	Id        string        `json:"id"`
+	MediaType string        `json:"mediaType"`
+	Name      string        `json:"name"`
+	Role      OrderFileRole `json:"role"`
+	Size      int           `json:"size"`
+}
+
+// OrderFileRole defines model for OrderFile.Role.
+type OrderFileRole string
 
 // OrderList defines model for OrderList.
 type OrderList struct {
@@ -3768,6 +4031,9 @@ type ProductItemText struct {
 	Title   string  `json:"title"`
 }
 
+// ProductKind What the Store files a product under.
+type ProductKind string
+
 // ProductList defines model for ProductList.
 type ProductList struct {
 	Products []Product `json:"products"`
@@ -3795,22 +4061,34 @@ type ProductProcessDraft struct {
 
 // ProductPromotion What the Store shows of a product.
 type ProductPromotion struct {
+	// DurationHours Hours the product usually takes; 0 or left out for none stated.
+	DurationHours *int `json:"durationHours,omitempty"`
+
 	// Image A data: URL of a PNG, JPEG, WebP or GIF, empty for none.
 	Image *string `json:"image,omitempty"`
 
 	// Introduction Plain text of at most 128 KiB.
 	Introduction string `json:"introduction"`
-	Summary      string `json:"summary"`
-	Title        string `json:"title"`
+
+	// Kind What the Store files a product under.
+	Kind    *ProductKind `json:"kind,omitempty"`
+	Summary string       `json:"summary"`
+	Title   string       `json:"title"`
 }
 
 // ProductPromotionView defines model for ProductPromotionView.
 type ProductPromotionView struct {
+	// DurationHours How many hours the product usually takes; 0 where its maker states none.
+	DurationHours int `json:"durationHours"`
+
 	// HasImage The cover is read at the product's image path.
 	HasImage     bool   `json:"hasImage"`
 	Introduction string `json:"introduction"`
-	Summary      string `json:"summary"`
-	Title        string `json:"title"`
+
+	// Kind What the Store files a product under.
+	Kind    ProductKind `json:"kind"`
+	Summary string      `json:"summary"`
+	Title   string      `json:"title"`
 }
 
 // ProductPublication defines model for ProductPublication.
@@ -4072,15 +4350,45 @@ type SessionToken struct {
 // SessionTokenTokenType defines model for SessionToken.TokenType.
 type SessionTokenTokenType string
 
+// StoreChainLink One process of how a product is made and the ones after it.
+type StoreChainLink struct {
+	Id   string   `json:"id"`
+	Name string   `json:"name"`
+	Next []string `json:"next"`
+}
+
+// StoreMaker What the Store says of the organization that makes a product.
+type StoreMaker struct {
+	// Bots Its active registered bots.
+	Bots int `json:"bots"`
+
+	// People Its members.
+	People int `json:"people"`
+
+	// Products Its published products.
+	Products int `json:"products"`
+}
+
 // StoreProduct defines model for StoreProduct.
 type StoreProduct struct {
-	CreatedAt time.Time `json:"createdAt"`
-	HasImage  bool      `json:"hasImage"`
-	Id        string    `json:"id"`
+	// Chain How the product is made, its processes in the order they were added. Left out of the listing.
+	Chain     *[]StoreChainLink `json:"chain,omitempty"`
+	CreatedAt time.Time         `json:"createdAt"`
+
+	// DurationHours Hours the product usually takes; 0 where none is stated.
+	DurationHours int    `json:"durationHours"`
+	HasImage      bool   `json:"hasImage"`
+	Id            string `json:"id"`
 
 	// Introduction The introduction; the listing leaves it empty.
 	Introduction string `json:"introduction"`
-	Name         string `json:"name"`
+
+	// Kind What the Store files a product under.
+	Kind ProductKind `json:"kind"`
+
+	// Maker What the Store says of the organization that makes a product.
+	Maker *StoreMaker `json:"maker,omitempty"`
+	Name  string      `json:"name"`
 
 	// Org The maker organization's identifier.
 	Org     string `json:"org"`
@@ -4217,6 +4525,12 @@ type ContractVersion = string
 // DeclarationID defines model for declaration.
 type DeclarationID = string
 
+// DocumentID defines model for document.
+type DocumentID = string
+
+// FileName defines model for fileName.
+type FileName = string
+
 // GroupSlug defines model for group.
 type GroupSlug = string
 
@@ -4246,6 +4560,9 @@ type OperatorSlug = string
 
 // OrderID defines model for order.
 type OrderID = string
+
+// OrderFileID defines model for orderFile.
+type OrderFileID = string
 
 // Org defines model for org.
 type Org = string
@@ -4394,6 +4711,15 @@ type ListCredentialEventsParams struct {
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// ListDocumentsParams defines parameters for ListDocuments.
+type ListDocumentsParams struct {
+	// Folder A folder's identifier, or `top`.
+	Folder *string `form:"folder,omitempty" json:"folder,omitempty"`
+
+	// Before The `next` of the page before, to read the page after it. Opaque.
+	Before *ChatBefore `form:"before,omitempty" json:"before,omitempty"`
+}
+
 // ListGroupsParams defines parameters for ListGroups.
 type ListGroupsParams struct {
 	// Limit Maximum entries to return; 0 means no limit.
@@ -4478,6 +4804,12 @@ type ListPermissionHoldersParams struct {
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// AddOrderResultParams defines parameters for AddOrderResult.
+type AddOrderResultParams struct {
+	// Name The file's name, without a path.
+	Name FileName `form:"name" json:"name"`
+}
+
 // ListProjectsParams defines parameters for ListProjects.
 type ListProjectsParams struct {
 	// Limit Maximum entries to return; 0 means no limit.
@@ -4543,10 +4875,19 @@ type DescribeGrnParams struct {
 	Grn string `form:"grn" json:"grn"`
 }
 
+// UploadOrderFileParams defines parameters for UploadOrderFile.
+type UploadOrderFileParams struct {
+	// Name The file's name, without a path.
+	Name FileName `form:"name" json:"name"`
+}
+
 // ListStoreProductsParams defines parameters for ListStoreProducts.
 type ListStoreProductsParams struct {
 	// Q Words the title, short intro or organization name holds.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Kind Only the products of this kind.
+	Kind *ProductKind `form:"kind,omitempty" json:"kind,omitempty"`
 }
 
 // OauthFormCallbackFormdataRequestBody defines body for OauthFormCallback for application/x-www-form-urlencoded ContentType.
@@ -4635,6 +4976,18 @@ type CheckBotPermissionsJSONRequestBody = BotPermissionCheckRequest
 
 // PostChatMessageJSONRequestBody defines body for PostChatMessage for application/json ContentType.
 type PostChatMessageJSONRequestBody = ChatDraft
+
+// CreateDocumentFolderJSONRequestBody defines body for CreateDocumentFolder for application/json ContentType.
+type CreateDocumentFolderJSONRequestBody = DocumentFolderDraft
+
+// CreateDocumentJSONRequestBody defines body for CreateDocument for application/json ContentType.
+type CreateDocumentJSONRequestBody = DocumentDraft
+
+// MoveOwnDocumentsJSONRequestBody defines body for MoveOwnDocuments for application/json ContentType.
+type MoveOwnDocumentsJSONRequestBody = DocumentMove
+
+// ChangeDocumentJSONRequestBody defines body for ChangeDocument for application/json ContentType.
+type ChangeDocumentJSONRequestBody = DocumentChange
 
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = GroupCreate
@@ -5825,6 +6178,99 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/deletion-preview (the `GetOrgDeletionPreview` operationId).
 	GetOrgDeletionPreview(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListDocumentFolders List the organization's document folders. Requires `iam:document.read`.
+	//
+	// Every folder of the organization by name, with how many documents each holds, and how many documents are at the top, in no folder (ADR-0277).
+	//
+	// Corresponds with GET /orgs/{org}/document-folders (the `ListDocumentFolders` operationId).
+	ListDocumentFolders(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDocumentFolderWithBody Make a document folder. Requires `iam:document.write`.
+	//
+	// A folder's name is 1 to 200 characters and no other folder of the organization has it (ADR-0277).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/document-folders (the `CreateDocumentFolder` operationId).
+	CreateDocumentFolderWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDocumentFolder Make a document folder. Requires `iam:document.write`.
+	//
+	// A folder's name is 1 to 200 characters and no other folder of the organization has it (ADR-0277).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/document-folders (the `CreateDocumentFolder` operationId).
+	CreateDocumentFolder(ctx context.Context, org Org, body CreateDocumentFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDocuments List the organization's documents. Requires `iam:document.read`.
+	//
+	// The documents of the organization without their content, the latest change first, 50 to a page. `folder` is a folder's identifier, or `top` for the documents in no folder; without it every document is listed. `next` of a page is the `before` of the one after it, and is absent on the last. A member reads every document of the organization and no one reads another organization's (ADR-0277).
+	//
+	// Corresponds with GET /orgs/{org}/documents (the `ListDocuments` operationId).
+	ListDocuments(ctx context.Context, org Org, params *ListDocumentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDocumentWithBody Write a new document. Requires `iam:document.write`.
+	//
+	// The caller is its author. Content is up to 128 KiB of text without control characters but tab and line break; a canvas is the line `garam-canvas 1` and its pages, one JSON element a line, and is refused with the line that is wrong. `access` says what the other members may do and is `edit` where absent (ADR-0277).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
+	CreateDocumentWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDocument Write a new document. Requires `iam:document.write`.
+	//
+	// The caller is its author. Content is up to 128 KiB of text without control characters but tab and line break; a canvas is the line `garam-canvas 1` and its pages, one JSON element a line, and is refused with the line that is wrong. `access` says what the other members may do and is `edit` where absent (ADR-0277).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
+	CreateDocument(ctx context.Context, org Org, body CreateDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveOwnDocumentsWithBody Move the documents the caller made into a folder. Requires `iam:document.write`.
+	//
+	// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+	MoveOwnDocumentsWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveOwnDocuments Move the documents the caller made into a folder. Requires `iam:document.write`.
+	//
+	// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+	MoveOwnDocuments(ctx context.Context, org Org, body MoveOwnDocumentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDocument Read a document. Requires `iam:document.read`.
+	//
+	// The document with its content and what the caller may do to it. A document of another organization is answered as one that does not exist (ADR-0277).
+	//
+	// Corresponds with GET /orgs/{org}/documents/{document} (the `GetDocument` operationId).
+	GetDocument(ctx context.Context, org Org, documentID DocumentID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeDocumentWithBody Change a document. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed. Content written over `version` is merged into what others wrote since: where they changed the same place the answer is 409 and the caller reads the latest and writes again over it; without `version` it is written over the latest as it is. A member changes a document whose access is `edit`; its author and the holders of `iam:document.manage` change any, and alone change its `access`. A change that changes nothing is 400 (ADR-0277).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/documents/{document} (the `ChangeDocument` operationId).
+	ChangeDocumentWithBody(ctx context.Context, org Org, documentID DocumentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeDocument Change a document. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed. Content written over `version` is merged into what others wrote since: where they changed the same place the answer is 409 and the caller reads the latest and writes again over it; without `version` it is written over the latest as it is. A member changes a document whose access is `edit`; its author and the holders of `iam:document.manage` change any, and alone change its `access`. A change that changes nothing is 400 (ADR-0277).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/documents/{document} (the `ChangeDocument` operationId).
+	ChangeDocument(ctx context.Context, org Org, documentID DocumentID, body ChangeDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListGroups List an organization's groups. Requires the `member` role.
 	//
 	// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
@@ -6625,6 +7071,27 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/product-orders/{order} (the `GetReceivedOrder` operationId).
 	GetReceivedOrder(ctx context.Context, org Org, orderID OrderID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// AddOrderResultWithBody Hand over a result file of an order. Requires `iam:product.work`.
+	//
+	// The body is the file's bytes, at most 8 MiB (413 above it), and its name ends in an extension a file of an order may have (415 for any other). An order holds at most 20 result files; a withdrawn order takes none.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/product-orders/{order}/files (the `AddOrderResult` operationId).
+	AddOrderResultWithBody(ctx context.Context, org Org, orderID OrderID, params *AddOrderResultParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveOrderResult Remove a result file of an order. Requires `iam:product.work`.
+	//
+	// An attached document is the orderer's record and is not removed.
+	//
+	// Corresponds with DELETE /orgs/{org}/product-orders/{order}/files/{file} (the `RemoveOrderResult` operationId).
+	RemoveOrderResult(ctx context.Context, org Org, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetReceivedOrderFile Download a file of an order the organization received. Requires `iam:product.read`.
+	//
+	// Corresponds with GET /orgs/{org}/product-orders/{order}/files/{file} (the `GetReceivedOrderFile` operationId).
+	GetReceivedOrderFile(ctx context.Context, org Org, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SayToOrdererWithBody Write to the orderer of an order the organization received. Requires `iam:product.work`.
 	//
 	// Takes any type of body and a specified content type.
@@ -7220,6 +7687,15 @@ type ClientInterface interface {
 	// Corresponds with GET /registry/grn (the `DescribeGrn` operationId).
 	DescribeGrn(ctx context.Context, params *DescribeGrnParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UploadOrderFileWithBody Upload a document to attach to an order. Requires a signed-in person.
+	//
+	// The body is the file's bytes, at most 8 MiB (413 above it); its media type is read from the name's extension, which is one of a document, a sheet, a slide deck, text, data, an image or an archive (415 for any other). The file waits as the person's until an order is placed with its identifier, and is removed after an hour if none is. A person has at most 10 waiting files.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /store/files (the `UploadOrderFile` operationId).
+	UploadOrderFileWithBody(ctx context.Context, params *UploadOrderFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListMyOrders List the orders the caller placed. Requires a signed-in person.
 	//
 	// Newest first. An order placed for an organization or a bot is the placing person's to read.
@@ -7251,6 +7727,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /store/orders/{order}/changes (the `AskOrderChanges` operationId).
 	AskOrderChanges(ctx context.Context, orderID OrderID, body AskOrderChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMyOrderFile Download a file of an order the caller placed. Requires a signed-in person.
+	//
+	// An attached document or a result file; the file is sent as an attachment with its own media type.
+	//
+	// Corresponds with GET /store/orders/{order}/files/{file} (the `GetMyOrderFile` operationId).
+	GetMyOrderFile(ctx context.Context, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SayToMakerWithBody Write to the maker of an order the caller placed. Requires a signed-in person.
 	//
@@ -9444,6 +9927,209 @@ func (c *Client) GetOrgDeletionPreview(ctx context.Context, org Org, reqEditors 
 	return c.Client.Do(req)
 }
 
+// ListDocumentFolders List the organization's document folders. Requires `iam:document.read`.
+//
+// Every folder of the organization by name, with how many documents each holds, and how many documents are at the top, in no folder (ADR-0277).
+//
+// Corresponds with GET /orgs/{org}/document-folders (the `ListDocumentFolders` operationId).
+func (c *Client) ListDocumentFolders(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDocumentFoldersRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDocumentFolderWithBody Make a document folder. Requires `iam:document.write`.
+//
+// A folder's name is 1 to 200 characters and no other folder of the organization has it (ADR-0277).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/document-folders (the `CreateDocumentFolder` operationId).
+func (c *Client) CreateDocumentFolderWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDocumentFolderRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDocumentFolder Make a document folder. Requires `iam:document.write`.
+//
+// A folder's name is 1 to 200 characters and no other folder of the organization has it (ADR-0277).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/document-folders (the `CreateDocumentFolder` operationId).
+func (c *Client) CreateDocumentFolder(ctx context.Context, org Org, body CreateDocumentFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDocumentFolderRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDocuments List the organization's documents. Requires `iam:document.read`.
+//
+// The documents of the organization without their content, the latest change first, 50 to a page. `folder` is a folder's identifier, or `top` for the documents in no folder; without it every document is listed. `next` of a page is the `before` of the one after it, and is absent on the last. A member reads every document of the organization and no one reads another organization's (ADR-0277).
+//
+// Corresponds with GET /orgs/{org}/documents (the `ListDocuments` operationId).
+func (c *Client) ListDocuments(ctx context.Context, org Org, params *ListDocumentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDocumentsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDocumentWithBody Write a new document. Requires `iam:document.write`.
+//
+// The caller is its author. Content is up to 128 KiB of text without control characters but tab and line break; a canvas is the line `garam-canvas 1` and its pages, one JSON element a line, and is refused with the line that is wrong. `access` says what the other members may do and is `edit` where absent (ADR-0277).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
+func (c *Client) CreateDocumentWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDocumentRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDocument Write a new document. Requires `iam:document.write`.
+//
+// The caller is its author. Content is up to 128 KiB of text without control characters but tab and line break; a canvas is the line `garam-canvas 1` and its pages, one JSON element a line, and is refused with the line that is wrong. `access` says what the other members may do and is `edit` where absent (ADR-0277).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
+func (c *Client) CreateDocument(ctx context.Context, org Org, body CreateDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDocumentRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveOwnDocumentsWithBody Move the documents the caller made into a folder. Requires `iam:document.write`.
+//
+// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+func (c *Client) MoveOwnDocumentsWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveOwnDocumentsRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveOwnDocuments Move the documents the caller made into a folder. Requires `iam:document.write`.
+//
+// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+func (c *Client) MoveOwnDocuments(ctx context.Context, org Org, body MoveOwnDocumentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveOwnDocumentsRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDocument Read a document. Requires `iam:document.read`.
+//
+// The document with its content and what the caller may do to it. A document of another organization is answered as one that does not exist (ADR-0277).
+//
+// Corresponds with GET /orgs/{org}/documents/{document} (the `GetDocument` operationId).
+func (c *Client) GetDocument(ctx context.Context, org Org, documentID DocumentID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDocumentRequest(c.Server, org, documentID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeDocumentWithBody Change a document. Requires `iam:document.write`.
+//
+// Each field that is present is changed. Content written over `version` is merged into what others wrote since: where they changed the same place the answer is 409 and the caller reads the latest and writes again over it; without `version` it is written over the latest as it is. A member changes a document whose access is `edit`; its author and the holders of `iam:document.manage` change any, and alone change its `access`. A change that changes nothing is 400 (ADR-0277).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /orgs/{org}/documents/{document} (the `ChangeDocument` operationId).
+func (c *Client) ChangeDocumentWithBody(ctx context.Context, org Org, documentID DocumentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeDocumentRequestWithBody(c.Server, org, documentID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeDocument Change a document. Requires `iam:document.write`.
+//
+// Each field that is present is changed. Content written over `version` is merged into what others wrote since: where they changed the same place the answer is 409 and the caller reads the latest and writes again over it; without `version` it is written over the latest as it is. A member changes a document whose access is `edit`; its author and the holders of `iam:document.manage` change any, and alone change its `access`. A change that changes nothing is 400 (ADR-0277).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /orgs/{org}/documents/{document} (the `ChangeDocument` operationId).
+func (c *Client) ChangeDocument(ctx context.Context, org Org, documentID DocumentID, body ChangeDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeDocumentRequest(c.Server, org, documentID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListGroups List an organization's groups. Requires the `member` role.
 //
 // Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
@@ -11194,6 +11880,57 @@ func (c *Client) GetReceivedOrder(ctx context.Context, org Org, orderID OrderID,
 	return c.Client.Do(req)
 }
 
+// AddOrderResultWithBody Hand over a result file of an order. Requires `iam:product.work`.
+//
+// The body is the file's bytes, at most 8 MiB (413 above it), and its name ends in an extension a file of an order may have (415 for any other). An order holds at most 20 result files; a withdrawn order takes none.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/product-orders/{order}/files (the `AddOrderResult` operationId).
+func (c *Client) AddOrderResultWithBody(ctx context.Context, org Org, orderID OrderID, params *AddOrderResultParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddOrderResultRequestWithBody(c.Server, org, orderID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveOrderResult Remove a result file of an order. Requires `iam:product.work`.
+//
+// An attached document is the orderer's record and is not removed.
+//
+// Corresponds with DELETE /orgs/{org}/product-orders/{order}/files/{file} (the `RemoveOrderResult` operationId).
+func (c *Client) RemoveOrderResult(ctx context.Context, org Org, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveOrderResultRequest(c.Server, org, orderID, orderFileID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetReceivedOrderFile Download a file of an order the organization received. Requires `iam:product.read`.
+//
+// Corresponds with GET /orgs/{org}/product-orders/{order}/files/{file} (the `GetReceivedOrderFile` operationId).
+func (c *Client) GetReceivedOrderFile(ctx context.Context, org Org, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetReceivedOrderFileRequest(c.Server, org, orderID, orderFileID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // SayToOrdererWithBody Write to the orderer of an order the organization received. Requires `iam:product.work`.
 //
 // Takes any type of body and a specified content type.
@@ -12539,6 +13276,25 @@ func (c *Client) DescribeGrn(ctx context.Context, params *DescribeGrnParams, req
 	return c.Client.Do(req)
 }
 
+// UploadOrderFileWithBody Upload a document to attach to an order. Requires a signed-in person.
+//
+// The body is the file's bytes, at most 8 MiB (413 above it); its media type is read from the name's extension, which is one of a document, a sheet, a slide deck, text, data, an image or an archive (415 for any other). The file waits as the person's until an order is placed with its identifier, and is removed after an hour if none is. A person has at most 10 waiting files.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /store/files (the `UploadOrderFile` operationId).
+func (c *Client) UploadOrderFileWithBody(ctx context.Context, params *UploadOrderFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUploadOrderFileRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListMyOrders List the orders the caller placed. Requires a signed-in person.
 //
 // Newest first. An order placed for an organization or a bot is the placing person's to read.
@@ -12601,6 +13357,23 @@ func (c *Client) AskOrderChangesWithBody(ctx context.Context, orderID OrderID, c
 // Corresponds with POST /store/orders/{order}/changes (the `AskOrderChanges` operationId).
 func (c *Client) AskOrderChanges(ctx context.Context, orderID OrderID, body AskOrderChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAskOrderChangesRequest(c.Server, orderID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMyOrderFile Download a file of an order the caller placed. Requires a signed-in person.
+//
+// An attached document or a result file; the file is sent as an attachment with its own media type.
+//
+// Corresponds with GET /store/orders/{order}/files/{file} (the `GetMyOrderFile` operationId).
+func (c *Client) GetMyOrderFile(ctx context.Context, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMyOrderFileRequest(c.Server, orderID, orderFileID)
 	if err != nil {
 		return nil, err
 	}
@@ -16678,6 +17451,349 @@ func NewGetOrgDeletionPreviewRequest(server string, org Org) (*http.Request, err
 	return req, nil
 }
 
+// NewListDocumentFoldersRequest constructs an http.Request for the ListDocumentFolders method
+func NewListDocumentFoldersRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/document-folders"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateDocumentFolderRequest calls the generic CreateDocumentFolder builder with application/json body
+func NewCreateDocumentFolderRequest(server string, org Org, body CreateDocumentFolderJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateDocumentFolderRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewCreateDocumentFolderRequestWithBody constructs an http.Request for the CreateDocumentFolder method, with any body, and a specified content type
+func NewCreateDocumentFolderRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/document-folders"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListDocumentsRequest constructs an http.Request for the ListDocuments method
+func NewListDocumentsRequest(server string, org Org, params *ListDocumentsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/documents"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Folder != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "folder", *params.Folder, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateDocumentRequest calls the generic CreateDocument builder with application/json body
+func NewCreateDocumentRequest(server string, org Org, body CreateDocumentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateDocumentRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewCreateDocumentRequestWithBody constructs an http.Request for the CreateDocument method, with any body, and a specified content type
+func NewCreateDocumentRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/documents"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewMoveOwnDocumentsRequest calls the generic MoveOwnDocuments builder with application/json body
+func NewMoveOwnDocumentsRequest(server string, org Org, body MoveOwnDocumentsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMoveOwnDocumentsRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewMoveOwnDocumentsRequestWithBody constructs an http.Request for the MoveOwnDocuments method, with any body, and a specified content type
+func NewMoveOwnDocumentsRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/documents/mine"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetDocumentRequest constructs an http.Request for the GetDocument method
+func NewGetDocumentRequest(server string, org Org, documentID DocumentID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "document", documentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/documents/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeDocumentRequest calls the generic ChangeDocument builder with application/json body
+func NewChangeDocumentRequest(server string, org Org, documentID DocumentID, body ChangeDocumentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeDocumentRequestWithBody(server, org, documentID, "application/json", bodyReader)
+}
+
+// NewChangeDocumentRequestWithBody constructs an http.Request for the ChangeDocument method, with any body, and a specified content type
+func NewChangeDocumentRequestWithBody(server string, org Org, documentID DocumentID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "document", documentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/documents/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListGroupsRequest constructs an http.Request for the ListGroups method
 func NewListGroupsRequest(server string, org Org, params *ListGroupsParams) (*http.Request, error) {
 	var err error
@@ -20096,6 +21212,168 @@ func NewGetReceivedOrderRequest(server string, org Org, orderID OrderID) (*http.
 	return req, nil
 }
 
+// NewAddOrderResultRequestWithBody constructs an http.Request for the AddOrderResult method, with any body, and a specified content type
+func NewAddOrderResultRequestWithBody(server string, org Org, orderID OrderID, params *AddOrderResultParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-orders/" + pathParam1 + "/files"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name", params.Name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemoveOrderResultRequest constructs an http.Request for the RemoveOrderResult method
+func NewRemoveOrderResultRequest(server string, org Org, orderID OrderID, orderFileID OrderFileID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "file", orderFileID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-orders/" + pathParam1 + "/files/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetReceivedOrderFileRequest constructs an http.Request for the GetReceivedOrderFile method
+func NewGetReceivedOrderFileRequest(server string, org Org, orderID OrderID, orderFileID OrderFileID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "file", orderFileID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-orders/" + pathParam1 + "/files/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewSayToOrdererRequest calls the generic SayToOrderer builder with application/json body
 func NewSayToOrdererRequest(server string, org Org, orderID OrderID, body SayToOrdererJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -22694,6 +23972,58 @@ func NewDescribeGrnRequest(server string, params *DescribeGrnParams) (*http.Requ
 	return req, nil
 }
 
+// NewUploadOrderFileRequestWithBody constructs an http.Request for the UploadOrderFile method, with any body, and a specified content type
+func NewUploadOrderFileRequestWithBody(server string, params *UploadOrderFileParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/files"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name", params.Name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListMyOrdersRequest constructs an http.Request for the ListMyOrders method
 func NewListMyOrdersRequest(server string) (*http.Request, error) {
 	var err error
@@ -22798,6 +24128,47 @@ func NewAskOrderChangesRequestWithBody(server string, orderID OrderID, contentTy
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetMyOrderFileRequest constructs an http.Request for the GetMyOrderFile method
+func NewGetMyOrderFileRequest(server string, orderID OrderID, orderFileID OrderFileID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "file", orderFileID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/orders/" + pathParam0 + "/files/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -22914,6 +24285,18 @@ func NewListStoreProductsRequest(server string, params *ListStoreProductsParams)
 		if params.Q != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Kind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -24169,6 +25552,105 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/deletion-preview (the `GetOrgDeletionPreview` operationId).
 	GetOrgDeletionPreviewWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetOrgDeletionPreviewResponse, error)
 
+	// ListDocumentFoldersWithResponse List the organization's document folders. Requires `iam:document.read`.
+	//
+	// Every folder of the organization by name, with how many documents each holds, and how many documents are at the top, in no folder (ADR-0277).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/document-folders (the `ListDocumentFolders` operationId).
+	ListDocumentFoldersWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListDocumentFoldersResponse, error)
+
+	// CreateDocumentFolderWithBodyWithResponse Make a document folder. Requires `iam:document.write`.
+	//
+	// A folder's name is 1 to 200 characters and no other folder of the organization has it (ADR-0277).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/document-folders (the `CreateDocumentFolder` operationId).
+	CreateDocumentFolderWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDocumentFolderResponse, error)
+
+	// CreateDocumentFolderWithResponse Make a document folder. Requires `iam:document.write`.
+	//
+	// A folder's name is 1 to 200 characters and no other folder of the organization has it (ADR-0277).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/document-folders (the `CreateDocumentFolder` operationId).
+	CreateDocumentFolderWithResponse(ctx context.Context, org Org, body CreateDocumentFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDocumentFolderResponse, error)
+
+	// ListDocumentsWithResponse List the organization's documents. Requires `iam:document.read`.
+	//
+	// The documents of the organization without their content, the latest change first, 50 to a page. `folder` is a folder's identifier, or `top` for the documents in no folder; without it every document is listed. `next` of a page is the `before` of the one after it, and is absent on the last. A member reads every document of the organization and no one reads another organization's (ADR-0277).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/documents (the `ListDocuments` operationId).
+	ListDocumentsWithResponse(ctx context.Context, org Org, params *ListDocumentsParams, reqEditors ...RequestEditorFn) (*ListDocumentsResponse, error)
+
+	// CreateDocumentWithBodyWithResponse Write a new document. Requires `iam:document.write`.
+	//
+	// The caller is its author. Content is up to 128 KiB of text without control characters but tab and line break; a canvas is the line `garam-canvas 1` and its pages, one JSON element a line, and is refused with the line that is wrong. `access` says what the other members may do and is `edit` where absent (ADR-0277).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
+	CreateDocumentWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDocumentResponse, error)
+
+	// CreateDocumentWithResponse Write a new document. Requires `iam:document.write`.
+	//
+	// The caller is its author. Content is up to 128 KiB of text without control characters but tab and line break; a canvas is the line `garam-canvas 1` and its pages, one JSON element a line, and is refused with the line that is wrong. `access` says what the other members may do and is `edit` where absent (ADR-0277).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
+	CreateDocumentWithResponse(ctx context.Context, org Org, body CreateDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDocumentResponse, error)
+
+	// MoveOwnDocumentsWithBodyWithResponse Move the documents the caller made into a folder. Requires `iam:document.write`.
+	//
+	// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+	MoveOwnDocumentsWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveOwnDocumentsResponse, error)
+
+	// MoveOwnDocumentsWithResponse Move the documents the caller made into a folder. Requires `iam:document.write`.
+	//
+	// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+	MoveOwnDocumentsWithResponse(ctx context.Context, org Org, body MoveOwnDocumentsJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveOwnDocumentsResponse, error)
+
+	// GetDocumentWithResponse Read a document. Requires `iam:document.read`.
+	//
+	// The document with its content and what the caller may do to it. A document of another organization is answered as one that does not exist (ADR-0277).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/documents/{document} (the `GetDocument` operationId).
+	GetDocumentWithResponse(ctx context.Context, org Org, documentID DocumentID, reqEditors ...RequestEditorFn) (*GetDocumentResponse, error)
+
+	// ChangeDocumentWithBodyWithResponse Change a document. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed. Content written over `version` is merged into what others wrote since: where they changed the same place the answer is 409 and the caller reads the latest and writes again over it; without `version` it is written over the latest as it is. A member changes a document whose access is `edit`; its author and the holders of `iam:document.manage` change any, and alone change its `access`. A change that changes nothing is 400 (ADR-0277).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/documents/{document} (the `ChangeDocument` operationId).
+	ChangeDocumentWithBodyWithResponse(ctx context.Context, org Org, documentID DocumentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeDocumentResponse, error)
+
+	// ChangeDocumentWithResponse Change a document. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed. Content written over `version` is merged into what others wrote since: where they changed the same place the answer is 409 and the caller reads the latest and writes again over it; without `version` it is written over the latest as it is. A member changes a document whose access is `edit`; its author and the holders of `iam:document.manage` change any, and alone change its `access`. A change that changes nothing is 400 (ADR-0277).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/documents/{document} (the `ChangeDocument` operationId).
+	ChangeDocumentWithResponse(ctx context.Context, org Org, documentID DocumentID, body ChangeDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeDocumentResponse, error)
+
 	// ListGroupsWithResponse List an organization's groups. Requires the `member` role.
 	//
 	// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
@@ -25051,6 +26533,31 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/product-orders/{order} (the `GetReceivedOrder` operationId).
 	GetReceivedOrderWithResponse(ctx context.Context, org Org, orderID OrderID, reqEditors ...RequestEditorFn) (*GetReceivedOrderResponse, error)
 
+	// AddOrderResultWithBodyWithResponse Hand over a result file of an order. Requires `iam:product.work`.
+	//
+	// The body is the file's bytes, at most 8 MiB (413 above it), and its name ends in an extension a file of an order may have (415 for any other). An order holds at most 20 result files; a withdrawn order takes none.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/product-orders/{order}/files (the `AddOrderResult` operationId).
+	AddOrderResultWithBodyWithResponse(ctx context.Context, org Org, orderID OrderID, params *AddOrderResultParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddOrderResultResponse, error)
+
+	// RemoveOrderResultWithResponse Remove a result file of an order. Requires `iam:product.work`.
+	//
+	// An attached document is the orderer's record and is not removed.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /orgs/{org}/product-orders/{order}/files/{file} (the `RemoveOrderResult` operationId).
+	RemoveOrderResultWithResponse(ctx context.Context, org Org, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*RemoveOrderResultResponse, error)
+
+	// GetReceivedOrderFileWithResponse Download a file of an order the organization received. Requires `iam:product.read`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/product-orders/{order}/files/{file} (the `GetReceivedOrderFile` operationId).
+	GetReceivedOrderFileWithResponse(ctx context.Context, org Org, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*GetReceivedOrderFileResponse, error)
+
 	// SayToOrdererWithBodyWithResponse Write to the orderer of an order the organization received. Requires `iam:product.work`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -25700,6 +27207,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /registry/grn (the `DescribeGrn` operationId).
 	DescribeGrnWithResponse(ctx context.Context, params *DescribeGrnParams, reqEditors ...RequestEditorFn) (*DescribeGrnResponse, error)
 
+	// UploadOrderFileWithBodyWithResponse Upload a document to attach to an order. Requires a signed-in person.
+	//
+	// The body is the file's bytes, at most 8 MiB (413 above it); its media type is read from the name's extension, which is one of a document, a sheet, a slide deck, text, data, an image or an archive (415 for any other). The file waits as the person's until an order is placed with its identifier, and is removed after an hour if none is. A person has at most 10 waiting files.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /store/files (the `UploadOrderFile` operationId).
+	UploadOrderFileWithBodyWithResponse(ctx context.Context, params *UploadOrderFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadOrderFileResponse, error)
+
 	// ListMyOrdersWithResponse List the orders the caller placed. Requires a signed-in person.
 	//
 	// Newest first. An order placed for an organization or a bot is the placing person's to read.
@@ -25735,6 +27251,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /store/orders/{order}/changes (the `AskOrderChanges` operationId).
 	AskOrderChangesWithResponse(ctx context.Context, orderID OrderID, body AskOrderChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*AskOrderChangesResponse, error)
+
+	// GetMyOrderFileWithResponse Download a file of an order the caller placed. Requires a signed-in person.
+	//
+	// An attached document or a result file; the file is sent as an attachment with its own media type.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /store/orders/{order}/files/{file} (the `GetMyOrderFile` operationId).
+	GetMyOrderFileWithResponse(ctx context.Context, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*GetMyOrderFileResponse, error)
 
 	// SayToMakerWithBodyWithResponse Write to the maker of an order the caller placed. Requires a signed-in person.
 	//
@@ -31475,6 +33000,538 @@ func (r GetOrgDeletionPreviewResponse) ContentType() string {
 	return ""
 }
 
+type ListDocumentFoldersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DocumentFolderList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDocumentFoldersResponse) GetJSON200() *DocumentFolderList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListDocumentFoldersResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListDocumentFoldersResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListDocumentFoldersResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListDocumentFoldersResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDocumentFoldersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDocumentFoldersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDocumentFoldersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDocumentFoldersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateDocumentFolderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *DocumentFolder
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateDocumentFolderResponse) GetJSON201() *DocumentFolder {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateDocumentFolderResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateDocumentFolderResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateDocumentFolderResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateDocumentFolderResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateDocumentFolderResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateDocumentFolderResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateDocumentFolderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateDocumentFolderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateDocumentFolderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateDocumentFolderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListDocumentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DocumentList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDocumentsResponse) GetJSON200() *DocumentList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListDocumentsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListDocumentsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListDocumentsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListDocumentsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListDocumentsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDocumentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDocumentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDocumentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDocumentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateDocumentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Document
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateDocumentResponse) GetJSON201() *Document {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateDocumentResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateDocumentResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateDocumentResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateDocumentResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateDocumentResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateDocumentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateDocumentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateDocumentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateDocumentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MoveOwnDocumentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DocumentMoved
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MoveOwnDocumentsResponse) GetJSON200() *DocumentMoved {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r MoveOwnDocumentsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r MoveOwnDocumentsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r MoveOwnDocumentsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r MoveOwnDocumentsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r MoveOwnDocumentsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r MoveOwnDocumentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MoveOwnDocumentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MoveOwnDocumentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MoveOwnDocumentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDocumentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Document
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDocumentResponse) GetJSON200() *Document {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetDocumentResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetDocumentResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetDocumentResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetDocumentResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDocumentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDocumentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDocumentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDocumentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeDocumentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Document
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeDocumentResponse) GetJSON200() *Document {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ChangeDocumentResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ChangeDocumentResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ChangeDocumentResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ChangeDocumentResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ChangeDocumentResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ChangeDocumentResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeDocumentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeDocumentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeDocumentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeDocumentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListGroupsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -36496,6 +38553,234 @@ func (r GetReceivedOrderResponse) ContentType() string {
 	return ""
 }
 
+type AddOrderResultResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *OrderFile
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *Error
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AddOrderResultResponse) GetJSON201() *OrderFile {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AddOrderResultResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AddOrderResultResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AddOrderResultResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AddOrderResultResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AddOrderResultResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r AddOrderResultResponse) GetJSON413() *Error {
+	return r.JSON413
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r AddOrderResultResponse) GetJSON415() *Error {
+	return r.JSON415
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r AddOrderResultResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AddOrderResultResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddOrderResultResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddOrderResultResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddOrderResultResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveOrderResultResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RemoveOrderResultResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RemoveOrderResultResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RemoveOrderResultResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RemoveOrderResultResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RemoveOrderResultResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveOrderResultResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveOrderResultResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveOrderResultResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveOrderResultResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetReceivedOrderFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetReceivedOrderFileResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetReceivedOrderFileResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetReceivedOrderFileResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetReceivedOrderFileResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetReceivedOrderFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetReceivedOrderFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetReceivedOrderFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetReceivedOrderFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SayToOrdererResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -40099,6 +42384,82 @@ func (r DescribeGrnResponse) ContentType() string {
 	return ""
 }
 
+type UploadOrderFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *OrderFile
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *Error
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r UploadOrderFileResponse) GetJSON201() *OrderFile {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UploadOrderFileResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UploadOrderFileResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r UploadOrderFileResponse) GetJSON413() *Error {
+	return r.JSON413
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r UploadOrderFileResponse) GetJSON415() *Error {
+	return r.JSON415
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r UploadOrderFileResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r UploadOrderFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UploadOrderFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UploadOrderFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UploadOrderFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListMyOrdersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -40286,6 +42647,61 @@ func (r AskOrderChangesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AskOrderChangesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMyOrderFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMyOrderFileResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetMyOrderFileResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetMyOrderFileResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMyOrderFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMyOrderFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMyOrderFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMyOrderFileResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -42473,6 +44889,171 @@ func (c *ClientWithResponses) GetOrgDeletionPreviewWithResponse(ctx context.Cont
 	return ParseGetOrgDeletionPreviewResponse(rsp)
 }
 
+// ListDocumentFoldersWithResponse List the organization's document folders. Requires `iam:document.read`.
+//
+// Every folder of the organization by name, with how many documents each holds, and how many documents are at the top, in no folder (ADR-0277).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/document-folders (the `ListDocumentFolders` operationId).
+func (c *ClientWithResponses) ListDocumentFoldersWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListDocumentFoldersResponse, error) {
+	rsp, err := c.ListDocumentFolders(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDocumentFoldersResponse(rsp)
+}
+
+// CreateDocumentFolderWithBodyWithResponse Make a document folder. Requires `iam:document.write`.
+//
+// A folder's name is 1 to 200 characters and no other folder of the organization has it (ADR-0277).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/document-folders (the `CreateDocumentFolder` operationId).
+func (c *ClientWithResponses) CreateDocumentFolderWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDocumentFolderResponse, error) {
+	rsp, err := c.CreateDocumentFolderWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDocumentFolderResponse(rsp)
+}
+
+// CreateDocumentFolderWithResponse Make a document folder. Requires `iam:document.write`.
+//
+// A folder's name is 1 to 200 characters and no other folder of the organization has it (ADR-0277).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/document-folders (the `CreateDocumentFolder` operationId).
+func (c *ClientWithResponses) CreateDocumentFolderWithResponse(ctx context.Context, org Org, body CreateDocumentFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDocumentFolderResponse, error) {
+	rsp, err := c.CreateDocumentFolder(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDocumentFolderResponse(rsp)
+}
+
+// ListDocumentsWithResponse List the organization's documents. Requires `iam:document.read`.
+//
+// The documents of the organization without their content, the latest change first, 50 to a page. `folder` is a folder's identifier, or `top` for the documents in no folder; without it every document is listed. `next` of a page is the `before` of the one after it, and is absent on the last. A member reads every document of the organization and no one reads another organization's (ADR-0277).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/documents (the `ListDocuments` operationId).
+func (c *ClientWithResponses) ListDocumentsWithResponse(ctx context.Context, org Org, params *ListDocumentsParams, reqEditors ...RequestEditorFn) (*ListDocumentsResponse, error) {
+	rsp, err := c.ListDocuments(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDocumentsResponse(rsp)
+}
+
+// CreateDocumentWithBodyWithResponse Write a new document. Requires `iam:document.write`.
+//
+// The caller is its author. Content is up to 128 KiB of text without control characters but tab and line break; a canvas is the line `garam-canvas 1` and its pages, one JSON element a line, and is refused with the line that is wrong. `access` says what the other members may do and is `edit` where absent (ADR-0277).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
+func (c *ClientWithResponses) CreateDocumentWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDocumentResponse, error) {
+	rsp, err := c.CreateDocumentWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDocumentResponse(rsp)
+}
+
+// CreateDocumentWithResponse Write a new document. Requires `iam:document.write`.
+//
+// The caller is its author. Content is up to 128 KiB of text without control characters but tab and line break; a canvas is the line `garam-canvas 1` and its pages, one JSON element a line, and is refused with the line that is wrong. `access` says what the other members may do and is `edit` where absent (ADR-0277).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
+func (c *ClientWithResponses) CreateDocumentWithResponse(ctx context.Context, org Org, body CreateDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDocumentResponse, error) {
+	rsp, err := c.CreateDocument(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDocumentResponse(rsp)
+}
+
+// MoveOwnDocumentsWithBodyWithResponse Move the documents the caller made into a folder. Requires `iam:document.write`.
+//
+// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+func (c *ClientWithResponses) MoveOwnDocumentsWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveOwnDocumentsResponse, error) {
+	rsp, err := c.MoveOwnDocumentsWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveOwnDocumentsResponse(rsp)
+}
+
+// MoveOwnDocumentsWithResponse Move the documents the caller made into a folder. Requires `iam:document.write`.
+//
+// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+func (c *ClientWithResponses) MoveOwnDocumentsWithResponse(ctx context.Context, org Org, body MoveOwnDocumentsJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveOwnDocumentsResponse, error) {
+	rsp, err := c.MoveOwnDocuments(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveOwnDocumentsResponse(rsp)
+}
+
+// GetDocumentWithResponse Read a document. Requires `iam:document.read`.
+//
+// The document with its content and what the caller may do to it. A document of another organization is answered as one that does not exist (ADR-0277).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/documents/{document} (the `GetDocument` operationId).
+func (c *ClientWithResponses) GetDocumentWithResponse(ctx context.Context, org Org, documentID DocumentID, reqEditors ...RequestEditorFn) (*GetDocumentResponse, error) {
+	rsp, err := c.GetDocument(ctx, org, documentID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDocumentResponse(rsp)
+}
+
+// ChangeDocumentWithBodyWithResponse Change a document. Requires `iam:document.write`.
+//
+// Each field that is present is changed. Content written over `version` is merged into what others wrote since: where they changed the same place the answer is 409 and the caller reads the latest and writes again over it; without `version` it is written over the latest as it is. A member changes a document whose access is `edit`; its author and the holders of `iam:document.manage` change any, and alone change its `access`. A change that changes nothing is 400 (ADR-0277).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/documents/{document} (the `ChangeDocument` operationId).
+func (c *ClientWithResponses) ChangeDocumentWithBodyWithResponse(ctx context.Context, org Org, documentID DocumentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeDocumentResponse, error) {
+	rsp, err := c.ChangeDocumentWithBody(ctx, org, documentID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeDocumentResponse(rsp)
+}
+
+// ChangeDocumentWithResponse Change a document. Requires `iam:document.write`.
+//
+// Each field that is present is changed. Content written over `version` is merged into what others wrote since: where they changed the same place the answer is 409 and the caller reads the latest and writes again over it; without `version` it is written over the latest as it is. A member changes a document whose access is `edit`; its author and the holders of `iam:document.manage` change any, and alone change its `access`. A change that changes nothing is 400 (ADR-0277).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/documents/{document} (the `ChangeDocument` operationId).
+func (c *ClientWithResponses) ChangeDocumentWithResponse(ctx context.Context, org Org, documentID DocumentID, body ChangeDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeDocumentResponse, error) {
+	rsp, err := c.ChangeDocument(ctx, org, documentID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeDocumentResponse(rsp)
+}
+
 // ListGroupsWithResponse List an organization's groups. Requires the `member` role.
 //
 // Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
@@ -43925,6 +46506,49 @@ func (c *ClientWithResponses) GetReceivedOrderWithResponse(ctx context.Context, 
 	return ParseGetReceivedOrderResponse(rsp)
 }
 
+// AddOrderResultWithBodyWithResponse Hand over a result file of an order. Requires `iam:product.work`.
+//
+// The body is the file's bytes, at most 8 MiB (413 above it), and its name ends in an extension a file of an order may have (415 for any other). An order holds at most 20 result files; a withdrawn order takes none.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/product-orders/{order}/files (the `AddOrderResult` operationId).
+func (c *ClientWithResponses) AddOrderResultWithBodyWithResponse(ctx context.Context, org Org, orderID OrderID, params *AddOrderResultParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddOrderResultResponse, error) {
+	rsp, err := c.AddOrderResultWithBody(ctx, org, orderID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddOrderResultResponse(rsp)
+}
+
+// RemoveOrderResultWithResponse Remove a result file of an order. Requires `iam:product.work`.
+//
+// An attached document is the orderer's record and is not removed.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /orgs/{org}/product-orders/{order}/files/{file} (the `RemoveOrderResult` operationId).
+func (c *ClientWithResponses) RemoveOrderResultWithResponse(ctx context.Context, org Org, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*RemoveOrderResultResponse, error) {
+	rsp, err := c.RemoveOrderResult(ctx, org, orderID, orderFileID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveOrderResultResponse(rsp)
+}
+
+// GetReceivedOrderFileWithResponse Download a file of an order the organization received. Requires `iam:product.read`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/product-orders/{order}/files/{file} (the `GetReceivedOrderFile` operationId).
+func (c *ClientWithResponses) GetReceivedOrderFileWithResponse(ctx context.Context, org Org, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*GetReceivedOrderFileResponse, error) {
+	rsp, err := c.GetReceivedOrderFile(ctx, org, orderID, orderFileID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetReceivedOrderFileResponse(rsp)
+}
+
 // SayToOrdererWithBodyWithResponse Write to the orderer of an order the organization received. Requires `iam:product.work`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -45024,6 +47648,21 @@ func (c *ClientWithResponses) DescribeGrnWithResponse(ctx context.Context, param
 	return ParseDescribeGrnResponse(rsp)
 }
 
+// UploadOrderFileWithBodyWithResponse Upload a document to attach to an order. Requires a signed-in person.
+//
+// The body is the file's bytes, at most 8 MiB (413 above it); its media type is read from the name's extension, which is one of a document, a sheet, a slide deck, text, data, an image or an archive (415 for any other). The file waits as the person's until an order is placed with its identifier, and is removed after an hour if none is. A person has at most 10 waiting files.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /store/files (the `UploadOrderFile` operationId).
+func (c *ClientWithResponses) UploadOrderFileWithBodyWithResponse(ctx context.Context, params *UploadOrderFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadOrderFileResponse, error) {
+	rsp, err := c.UploadOrderFileWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUploadOrderFileResponse(rsp)
+}
+
 // ListMyOrdersWithResponse List the orders the caller placed. Requires a signed-in person.
 //
 // Newest first. An order placed for an organization or a bot is the placing person's to read.
@@ -45082,6 +47721,21 @@ func (c *ClientWithResponses) AskOrderChangesWithResponse(ctx context.Context, o
 		return nil, err
 	}
 	return ParseAskOrderChangesResponse(rsp)
+}
+
+// GetMyOrderFileWithResponse Download a file of an order the caller placed. Requires a signed-in person.
+//
+// An attached document or a result file; the file is sent as an attachment with its own media type.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /store/orders/{order}/files/{file} (the `GetMyOrderFile` operationId).
+func (c *ClientWithResponses) GetMyOrderFileWithResponse(ctx context.Context, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*GetMyOrderFileResponse, error) {
+	rsp, err := c.GetMyOrderFile(ctx, orderID, orderFileID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMyOrderFileResponse(rsp)
 }
 
 // SayToMakerWithBodyWithResponse Write to the maker of an order the caller placed. Requires a signed-in person.
@@ -49655,6 +52309,433 @@ func ParseGetOrgDeletionPreviewResponse(rsp *http.Response) (*GetOrgDeletionPrev
 	return response, nil
 }
 
+// ParseListDocumentFoldersResponse parses an HTTP response from a ListDocumentFoldersWithResponse call
+func ParseListDocumentFoldersResponse(rsp *http.Response) (*ListDocumentFoldersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDocumentFoldersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DocumentFolderList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateDocumentFolderResponse parses an HTTP response from a CreateDocumentFolderWithResponse call
+func ParseCreateDocumentFolderResponse(rsp *http.Response) (*CreateDocumentFolderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateDocumentFolderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest DocumentFolder
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListDocumentsResponse parses an HTTP response from a ListDocumentsWithResponse call
+func ParseListDocumentsResponse(rsp *http.Response) (*ListDocumentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDocumentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DocumentList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateDocumentResponse parses an HTTP response from a CreateDocumentWithResponse call
+func ParseCreateDocumentResponse(rsp *http.Response) (*CreateDocumentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateDocumentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Document
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMoveOwnDocumentsResponse parses an HTTP response from a MoveOwnDocumentsWithResponse call
+func ParseMoveOwnDocumentsResponse(rsp *http.Response) (*MoveOwnDocumentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MoveOwnDocumentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DocumentMoved
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDocumentResponse parses an HTTP response from a GetDocumentWithResponse call
+func ParseGetDocumentResponse(rsp *http.Response) (*GetDocumentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDocumentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Document
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeDocumentResponse parses an HTTP response from a ChangeDocumentWithResponse call
+func ParseChangeDocumentResponse(rsp *http.Response) (*ChangeDocumentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeDocumentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Document
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListGroupsResponse parses an HTTP response from a ListGroupsWithResponse call
 func ParseListGroupsResponse(rsp *http.Response) (*ListGroupsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -53845,6 +56926,192 @@ func ParseGetReceivedOrderResponse(rsp *http.Response) (*GetReceivedOrderRespons
 	return response, nil
 }
 
+// ParseAddOrderResultResponse parses an HTTP response from a AddOrderResultWithResponse call
+func ParseAddOrderResultResponse(rsp *http.Response) (*AddOrderResultResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddOrderResultResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest OrderFile
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveOrderResultResponse parses an HTTP response from a RemoveOrderResultWithResponse call
+func ParseRemoveOrderResultResponse(rsp *http.Response) (*RemoveOrderResultResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveOrderResultResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetReceivedOrderFileResponse parses an HTTP response from a GetReceivedOrderFileWithResponse call
+func ParseGetReceivedOrderFileResponse(rsp *http.Response) (*GetReceivedOrderFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetReceivedOrderFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseSayToOrdererResponse parses an HTTP response from a SayToOrdererWithResponse call
 func ParseSayToOrdererResponse(rsp *http.Response) (*SayToOrdererResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -56713,6 +59980,67 @@ func ParseDescribeGrnResponse(rsp *http.Response) (*DescribeGrnResponse, error) 
 	return response, nil
 }
 
+// ParseUploadOrderFileResponse parses an HTTP response from a UploadOrderFileWithResponse call
+func ParseUploadOrderFileResponse(rsp *http.Response) (*UploadOrderFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UploadOrderFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest OrderFile
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListMyOrdersResponse parses an HTTP response from a ListMyOrdersWithResponse call
 func ParseListMyOrdersResponse(rsp *http.Response) (*ListMyOrdersResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -56848,6 +60176,46 @@ func ParseAskOrderChangesResponse(rsp *http.Response) (*AskOrderChangesResponse,
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMyOrderFileResponse parses an HTTP response from a GetMyOrderFileWithResponse call
+func ParseGetMyOrderFileResponse(rsp *http.Response) (*GetMyOrderFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMyOrderFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

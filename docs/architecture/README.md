@@ -2259,11 +2259,24 @@ ADRs:
   organization and read with `iam:chat.read`; a direct message is seen
   by its two participants alone; the console lists Chat first in the
   menu; amends 0260; accepted (#2816)
+- [0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)
+  — an order carries attached documents and result files kept behind
+  `product.Market`, a product a kind and a duration, a product's page its
+  chain and the maker's counts, and an order whose turn it waits for;
+  the desktop's hub-backed product and order services and screens are
+  removed and a notified item opens the organization's Products;
+  accepted (#2836, #2843, #2844)
 - [0276](./adr/0276-a-registered-bot-chats-through-its-own-credential-and-the-console-shows-the-chats-in-a-dock-and-in-its-list-column.md)
   — a registered bot reads and answers an organization's chat with its
   own credential, through the same four operations a member has; the
   console shows the chats in a dock and in its list column; completes
   0274; amends 0260; accepted (#2846, #2847)
+- [0277](./adr/0277-an-organization-keeps-documents-in-folders-that-members-edit-together-and-the-console-lists-them-second-in-its-menu.md)
+  — an organization keeps documents in folders that its members edit
+  together, merged over the version each change was written on, with a
+  canvas format the desktop opens; read with `iam:document.read`; the
+  console lists Documents second in the menu; amends 0260; accepted
+  (#2817)
 - [0278](./adr/0278-an-organization-shows-whether-its-members-and-bots-are-online-and-what-each-was-given-to-do.md)
   — an organization shows whether its members and bots are online and
   what each was given to do, kept per organization and read with
@@ -2272,6 +2285,10 @@ ADRs:
   — a registered bot reports its own presence with its credential and
   its page shows its dot and what it was given; an agent is shown no
   dot; completes 0278; accepted (#2853)
+- [0280](./adr/0280-an-agent-reports-its-own-presence-under-its-execution-fence-and-a-member-sets-their-notifications-from-the-web.md)
+  — an agent reports its own presence under its execution fence and
+  People shows its dot, and a member sets their notifications, email
+  included, from the web gear; completes 0279; accepted (#2860, #2823)
 - [0283](./adr/0283-the-default-cluster-manager-hosts-each-bot-in-one-mvmd-machine-of-its-own-under-a-cap-of-six-with-a-queue-and-a-refusal-that-creates-nothing.md)
   — the default cluster's manager hosts each Bot in one mvmd machine of
   its own under a cap of six, with a queue shown on the Bot's status and

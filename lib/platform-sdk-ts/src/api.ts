@@ -2718,6 +2718,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/document-folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the organization's document folders. Requires `iam:document.read`.
+         * @description Every folder of the organization by name, with how many documents each holds, and how many documents are at the top, in no folder (ADR-0277).
+         */
+        get: operations["listDocumentFolders"];
+        put?: never;
+        /**
+         * Make a document folder. Requires `iam:document.write`.
+         * @description A folder's name is 1 to 200 characters and no other folder of the organization has it (ADR-0277).
+         */
+        post: operations["createDocumentFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the organization's documents. Requires `iam:document.read`.
+         * @description The documents of the organization without their content, the latest change first, 50 to a page. `folder` is a folder's identifier, or `top` for the documents in no folder; without it every document is listed. `next` of a page is the `before` of the one after it, and is absent on the last. A member reads every document of the organization and no one reads another organization's (ADR-0277).
+         */
+        get: operations["listDocuments"];
+        put?: never;
+        /**
+         * Write a new document. Requires `iam:document.write`.
+         * @description The caller is its author. Content is up to 128 KiB of text without control characters but tab and line break; a canvas is the line `garam-canvas 1` and its pages, one JSON element a line, and is refused with the line that is wrong. `access` says what the other members may do and is `edit` where absent (ADR-0277).
+         */
+        post: operations["createDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/documents/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move the documents the caller made into a folder. Requires `iam:document.write`.
+         * @description Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+         */
+        post: operations["moveOwnDocuments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/documents/{document}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a document. Requires `iam:document.read`.
+         * @description The document with its content and what the caller may do to it. A document of another organization is answered as one that does not exist (ADR-0277).
+         */
+        get: operations["getDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a document. Requires `iam:document.write`.
+         * @description Each field that is present is changed. Content written over `version` is merged into what others wrote since: where they changed the same place the answer is 409 and the caller reads the latest and writes again over it; without `version` it is written over the latest as it is. A member changes a document whose access is `edit`; its author and the holders of `iam:document.manage` change any, and alone change its `access`. A change that changes nothing is 400 (ADR-0277).
+         */
+        patch: operations["changeDocument"];
+        trace?: never;
+    };
     "/orgs/{org}/presence": {
         parameters: {
             query?: never;
@@ -3075,6 +3167,87 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a document to attach to an order. Requires a signed-in person.
+         * @description The body is the file's bytes, at most 8 MiB (413 above it); its media type is read from the name's extension, which is one of a document, a sheet, a slide deck, text, data, an image or an archive (415 for any other). The file waits as the person's until an order is placed with its identifier, and is removed after an hour if none is. A person has at most 10 waiting files.
+         */
+        post: operations["uploadOrderFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/orders/{order}/files/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a file of an order the caller placed. Requires a signed-in person.
+         * @description An attached document or a result file; the file is sent as an attachment with its own media type.
+         */
+        get: operations["getMyOrderFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/product-orders/{order}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand over a result file of an order. Requires `iam:product.work`.
+         * @description The body is the file's bytes, at most 8 MiB (413 above it), and its name ends in an extension a file of an order may have (415 for any other). An order holds at most 20 result files; a withdrawn order takes none.
+         */
+        post: operations["addOrderResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/product-orders/{order}/files/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a file of an order the organization received. Requires `iam:product.read`. */
+        get: operations["getReceivedOrderFile"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove a result file of an order. Requires `iam:product.work`.
+         * @description An attached document is the orderer's record and is not removed.
+         */
+        delete: operations["removeOrderResult"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3438,6 +3611,8 @@ export interface components {
             handOffs: boolean;
             /** @description A bot stops responding or fails to start. */
             faults: boolean;
+            /** @description The person wants what notifies them sent to their email as well. Off until they turn it on (ADR-0280). */
+            email: boolean;
         };
         PreferencesPatch: {
             notifications?: components["schemas"]["NotificationsPatch"];
@@ -3447,6 +3622,7 @@ export interface components {
             chats?: boolean;
             handOffs?: boolean;
             faults?: boolean;
+            email?: boolean;
         };
         Registry: {
             services: components["schemas"]["RegistryService"][];
@@ -4890,8 +5066,19 @@ export interface components {
             introduction: string;
             /** @description A data: URL of a PNG, JPEG, WebP or GIF, empty for none. */
             image?: string;
+            kind?: components["schemas"]["ProductKind"];
+            /** @description Hours the product usually takes; 0 or left out for none stated. */
+            durationHours?: number;
         };
+        /**
+         * @description What the Store files a product under.
+         * @enum {string}
+         */
+        ProductKind: "code" | "docs" | "design" | "ops" | "other";
         ProductPromotionView: {
+            kind: components["schemas"]["ProductKind"];
+            /** @description How many hours the product usually takes; 0 where its maker states none. */
+            durationHours: number;
             title: string;
             summary: string;
             introduction: string;
@@ -4990,6 +5177,83 @@ export interface components {
             /** @description How many messages across all the caller's conversations the caller has not read. */
             unread: number;
         };
+        /**
+         * @description What the organization's members may do to a document beyond reading it.
+         * @enum {string}
+         */
+        DocumentAccess: "edit" | "view";
+        /** @enum {string} */
+        DocumentFormat: "md" | "html" | "txt" | "canvas";
+        DocumentFolder: {
+            id: string;
+            name: string;
+            documents: number;
+        };
+        DocumentFolderList: {
+            folders: components["schemas"]["DocumentFolder"][];
+            /** @description How many documents are in no folder. */
+            top: number;
+        };
+        DocumentFolderDraft: {
+            name: string;
+        };
+        DocumentMove: {
+            /** @description The folder to move into; none is the top. */
+            folder?: string;
+        };
+        DocumentMoved: {
+            moved: number;
+        };
+        DocumentSummary: {
+            id: string;
+            title: string;
+            description: string;
+            format: components["schemas"]["DocumentFormat"];
+            /** @description The identifier of the folder it is in, absent at the top. */
+            folder?: string;
+            access: components["schemas"]["DocumentAccess"];
+            /** @description The GRN of the member who wrote it. */
+            author: string;
+            /** @description The GRN of the member who last changed it, its author until another does. */
+            editor: string;
+            /** @description The number of its latest version of content, 1 when written. */
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        DocumentList: {
+            documents: components["schemas"]["DocumentSummary"][];
+            /** @description The `before` of the next page, absent on the last. */
+            next?: string;
+        };
+        Document: components["schemas"]["DocumentSummary"] & {
+            content: string;
+            /** @description Whether the caller may change the content, the title, the description and the folder: its access is `edit`, or the caller is its author or holds `iam:document.manage`. The caller's `iam:document.write` is separate. */
+            canEdit: boolean;
+            /** @description Whether the caller may change its access, being its author or a holder of `iam:document.manage`. */
+            canShare: boolean;
+        };
+        DocumentDraft: {
+            title: string;
+            description?: string;
+            format: components["schemas"]["DocumentFormat"];
+            content: string;
+            /** @description The identifier of a folder of the organization, absent for the top. */
+            folder?: string;
+            access?: components["schemas"]["DocumentAccess"];
+        };
+        DocumentChange: {
+            title?: string;
+            description?: string;
+            content?: string;
+            /** @description The version the content was written over. */
+            version?: number;
+            /** @description The identifier of the folder to move it to, empty for the top. */
+            folder?: string;
+            access?: components["schemas"]["DocumentAccess"];
+        };
         ProductDraft: {
             name: string;
             /** @description The GRN of a member, a group or a bot of the organization. */
@@ -5059,7 +5323,28 @@ export interface components {
             processes: components["schemas"]["ProductProcess"][];
             items: components["schemas"]["ProductItem"][];
         };
+        /** @description One process of how a product is made and the ones after it. */
+        StoreChainLink: {
+            id: string;
+            name: string;
+            next: string[];
+        };
+        /** @description What the Store says of the organization that makes a product. */
+        StoreMaker: {
+            /** @description Its published products. */
+            products: number;
+            /** @description Its members. */
+            people: number;
+            /** @description Its active registered bots. */
+            bots: number;
+        };
         StoreProduct: {
+            kind: components["schemas"]["ProductKind"];
+            /** @description Hours the product usually takes; 0 where none is stated. */
+            durationHours: number;
+            /** @description How the product is made, its processes in the order they were added. Left out of the listing. */
+            chain?: components["schemas"]["StoreChainLink"][];
+            maker?: components["schemas"]["StoreMaker"];
             id: string;
             /** @description The maker organization's identifier. */
             org: string;
@@ -5083,8 +5368,25 @@ export interface components {
             for: "me" | "organization" | "bot";
             /** @description The organization's identifier or the bot's GRN the order is placed for; left out for `me`. */
             subject?: string;
+            /** @description The identifiers of files uploaded to attach as documents. */
+            files?: string[];
+        };
+        OrderFile: {
+            id: string;
+            /** @enum {string} */
+            role: "attachment" | "result";
+            name: string;
+            mediaType: string;
+            size: number;
+            /** Format: date-time */
+            createdAt: string;
         };
         Order: {
+            /**
+             * @description Whose move the order waits for: the orderer's once the maker spoke last, the maker's otherwise while it is open, and nobody's once it is delivered or withdrawn.
+             * @enum {string}
+             */
+            turn: "orderer" | "maker" | "none";
             id: string;
             /** @description The product ordered; left out once its maker removed it. */
             product?: string;
@@ -5130,6 +5432,8 @@ export interface components {
             at: string;
         };
         OrderDetail: {
+            /** @description The documents attached and the result files handed over. */
+            files: components["schemas"]["OrderFile"][];
             order: components["schemas"]["Order"];
             steps: components["schemas"]["OrderStep"][];
             messages: components["schemas"]["OrderMessage"][];
@@ -5178,10 +5482,16 @@ export interface components {
         chatBefore: string;
         /** @description The identifier of the last message of the conversation the caller was shown. */
         chatUpTo: string;
+        /** @description A document's identifier. */
+        document: string;
         /** @description A product's identifier. */
         product: string;
         /** @description An order's identifier. */
         order: string;
+        /** @description A file of an order, by identifier. */
+        orderFile: string;
+        /** @description The file's name, without a path. */
+        fileName: string;
         /** @description A product process's identifier. */
         productProcess: string;
         /** @description A product item's identifier. */
@@ -10752,6 +11062,227 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    listDocumentFolders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The folders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentFolderList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createDocumentFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentFolderDraft"];
+            };
+        };
+        responses: {
+            /** @description The folder. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentFolder"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listDocuments: {
+        parameters: {
+            query?: {
+                /** @description A folder's identifier, or `top`. */
+                folder?: string;
+                /** @description The `next` of the page before, to read the page after it. Opaque. */
+                before?: components["parameters"]["chatBefore"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The documents. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentDraft"];
+            };
+        };
+        responses: {
+            /** @description The document. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    moveOwnDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentMove"];
+            };
+        };
+        responses: {
+            /** @description How many documents moved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMoved"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A document's identifier. */
+                document: components["parameters"]["document"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A document's identifier. */
+                document: components["parameters"]["document"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentChange"];
+            };
+        };
+        responses: {
+            /** @description The document as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     listPresence: {
         parameters: {
             query?: never;
@@ -11160,6 +11691,8 @@ export interface operations {
             query?: {
                 /** @description Words the title, short intro or organization name holds. */
                 q?: string;
+                /** @description Only the products of this kind. */
+                kind?: components["schemas"]["ProductKind"];
             };
             header?: never;
             path?: never;
@@ -11433,6 +11966,167 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    uploadOrderFile: {
+        parameters: {
+            query: {
+                /** @description The file's name, without a path. */
+                name: components["parameters"]["fileName"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The file. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFile"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getMyOrderFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An order's identifier. */
+                order: components["parameters"]["order"];
+                /** @description A file of an order, by identifier. */
+                file: components["parameters"]["orderFile"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file's bytes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    addOrderResult: {
+        parameters: {
+            query: {
+                /** @description The file's name, without a path. */
+                name: components["parameters"]["fileName"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An order's identifier. */
+                order: components["parameters"]["order"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The file. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFile"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getReceivedOrderFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An order's identifier. */
+                order: components["parameters"]["order"];
+                /** @description A file of an order, by identifier. */
+                file: components["parameters"]["orderFile"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file's bytes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    removeOrderResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An order's identifier. */
+                order: components["parameters"]["order"];
+                /** @description A file of an order, by identifier. */
+                file: components["parameters"]["orderFile"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file is removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

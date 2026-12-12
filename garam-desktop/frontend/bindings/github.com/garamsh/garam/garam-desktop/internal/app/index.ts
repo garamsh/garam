@@ -21,13 +21,11 @@ import * as MessageService from "./messageservice.js";
 import * as OrganizationService from "./organizationservice.js";
 import * as ParticipantService from "./participantservice.js";
 import * as PlaceService from "./placeservice.js";
-import * as ProductService from "./productservice.js";
 import * as RegisteredBotService from "./registeredbotservice.js";
 import * as RegistrationService from "./registrationservice.js";
 import * as SecretService from "./secretservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as ShopService from "./shopservice.js";
-import * as StoreService from "./storeservice.js";
 import * as UpdateService from "./updateservice.js";
 export {
     AccountService,
@@ -50,13 +48,11 @@ export {
     OrganizationService,
     ParticipantService,
     PlaceService,
-    ProductService,
     RegisteredBotService,
     RegistrationService,
     SecretService,
     SettingsService,
     ShopService,
-    StoreService,
     UpdateService
 };
 
@@ -85,7 +81,6 @@ export type {
     DaemonStatus,
     DeleteAnswer,
     FolderList,
-    ItemDetail,
     Listing,
     LoginAnswer,
     MemoryLine,
@@ -96,7 +91,6 @@ export type {
     OrganizationDecisions,
     OrgsAnswer,
     Placed,
-    ProductDetail,
     SecretAnswer,
     Sender,
     StopAnswer,

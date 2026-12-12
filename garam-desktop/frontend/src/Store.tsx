@@ -6,8 +6,10 @@ import { useEffect, useState } from "react";
 import { useT } from "./i18n";
 import { InColumn } from "./ListColumn";
 import { message } from "./message";
+import type { Word } from "./messages.en";
 import type { Core } from "./place";
-import type { OrderingName, StoreProduct } from "./shop";
+import type { FileUpload, OrderingName, StoreProduct } from "./shop";
+import { MAX_ATTACHMENTS, readUpload, STORE_KINDS } from "./shopFiles";
 import { StoreOrder, StoreOrders } from "./StoreOrders";
 
 export type StoreCore = Pick<
@@ -22,7 +24,20 @@ export type StoreCore = Pick<
   | "sayToMaker"
   | "askChanges"
   | "withdrawOrder"
+  | "myOrderFile"
 >;
+
+// How long a product usually takes, in words; none where its maker
+// states none.
+function useDurationText() {
+  const t = useT();
+  return (hours: number) =>
+    hours <= 0
+      ? ""
+      : hours % 24 === 0
+        ? t("shop.duration.days", { count: String(hours / 24) })
+        : t("shop.duration.hours", { count: String(hours) });
+}
 
 // Where the Store is: its shop window, one product or one of the
 // person's orders (mockup 9).
@@ -136,11 +151,13 @@ function Window({
   const t = useT();
   const [typed, setTyped] = useState("");
   const [query, setQuery] = useState("");
+  const [kind, setKind] = useState("");
+  const duration = useDurationText();
   const [products, setProducts] = useState<StoreProduct[]>();
   const [failure, setFailure] = useState<string>();
   useEffect(() => {
     let current = true;
-    core.storeProducts(query).then(
+    core.storeProducts(query, kind).then(
       (listed) => {
         if (!current) return;
         setFailure(undefined);
@@ -152,7 +169,7 @@ function Window({
     return () => {
       current = false;
     };
-  }, [core, query, t]);
+  }, [core, query, kind, t]);
   return (
     <div className="flex flex-col gap-4">
       <form
@@ -174,6 +191,24 @@ function Window({
           {t("shop.search")}
         </Button>
       </form>
+      <div
+        role="radiogroup"
+        aria-label={t("shop.kind")}
+        className="flex flex-wrap gap-2"
+      >
+        {["", ...STORE_KINDS].map((one) => (
+          <button
+            key={one || "all"}
+            type="button"
+            role="radio"
+            aria-checked={kind === one}
+            onClick={() => setKind(one)}
+            className={`h-8 rounded-full border px-3 text-sm ${kind === one ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-accent"}`}
+          >
+            {t(`shop.kind.${one || "all"}` as Word)}
+          </button>
+        ))}
+      </div>
       {failure && (
         <p role="alert" className="text-xs text-danger">
           {failure}
@@ -204,6 +239,11 @@ function Window({
                   <span className="text-xs text-muted-foreground">
                     {t("shop.by", { org: product.orgName })}
                   </span>
+                  {duration(product.durationHours) && (
+                    <span className="text-xs text-muted-foreground">
+                      {duration(product.durationHours)}
+                    </span>
+                  )}
                 </span>
               </button>
             </li>
@@ -227,6 +267,7 @@ function ProductPage({
   ordered: (id: string) => void;
 }) {
   const t = useT();
+  const duration = useDurationText();
   const [product, setProduct] = useState<StoreProduct>();
   const [names, setNames] = useState<OrderingName[]>([]);
   const [namesFailure, setNamesFailure] = useState<string>();
@@ -279,6 +320,37 @@ function ProductPage({
             <p className="text-sm whitespace-pre-wrap">
               {product.introduction}
             </p>
+            {product.chain && product.chain.length > 0 && (
+              <section className="flex flex-col gap-1">
+                <h3 className="text-sm font-semibold">{t("shop.howMade")}</h3>
+                <ol className="flex flex-wrap items-center gap-2 text-sm">
+                  {product.chain.map((link, index) => (
+                    <li key={link.id} className="rounded-full border px-3 py-1">
+                      {index > 0 && "→ "}
+                      {link.name}
+                    </li>
+                  ))}
+                </ol>
+                {duration(product.durationHours) && (
+                  <p className="text-xs text-muted-foreground">
+                    {duration(product.durationHours)}
+                  </p>
+                )}
+              </section>
+            )}
+            {product.maker && (
+              <p className="rounded-lg border p-3 text-sm">
+                <span className="font-medium">{product.orgName}</span>
+                <br />
+                <span className="text-xs text-muted-foreground">
+                  {t("shop.maker.counts", {
+                    products: String(product.maker.products),
+                    people: String(product.maker.people),
+                    bots: String(product.maker.bots),
+                  })}
+                </span>
+              </p>
+            )}
           </div>
           <OrderForm
             core={core}
@@ -315,6 +387,7 @@ function OrderForm({
   const [title, setTitle] = useState("");
   const [request, setRequest] = useState("");
   const [as, setAs] = useState("me");
+  const [chosenFiles, setChosenFiles] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string>();
   const send = () => {
@@ -322,13 +395,16 @@ function OrderForm({
     setFailure(undefined);
     const split = as.indexOf(":");
     const chosen = as === "me" ? "me" : as.slice(0, split);
-    core
-      .placeStoreOrder(product, {
-        title: title.trim(),
-        request: request.trim(),
-        for: chosen,
-        subject: as === "me" ? "" : as.slice(split + 1),
-      })
+    Promise.all(chosenFiles.map(readUpload))
+      .then((files: FileUpload[]) =>
+        core.placeStoreOrder(product, {
+          title: title.trim(),
+          request: request.trim(),
+          for: chosen,
+          subject: as === "me" ? "" : as.slice(split + 1),
+          files,
+        }),
+      )
       .then(
         (order) => ordered(order.id),
         (error) => {
@@ -361,6 +437,21 @@ function OrderForm({
           value={request}
           onChange={(event) => setRequest(event.target.value)}
         />
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        <span>{t("shop.order.attach")}</span>
+        <Input
+          type="file"
+          multiple
+          onChange={(event) =>
+            setChosenFiles(
+              Array.from(event.target.files ?? []).slice(0, MAX_ATTACHMENTS),
+            )
+          }
+        />
+        <span className="text-xs text-muted-foreground">
+          {t("shop.order.attachHint")}
+        </span>
       </label>
       <div className="flex flex-col gap-1 text-sm">
         <span id="shop-order-as">{t("shop.order.as")}</span>

@@ -31,6 +31,14 @@ export function Cover(id: string): $CancellablePromise<string> {
 }
 
 /**
+ * File reads a document the person attached to an order or a file the
+ * maker handed over.
+ */
+export function File(order: string, file: string): $CancellablePromise<account$0.FileContent> {
+    return $Call.ByID(652177447, order, file);
+}
+
+/**
  * Names answers the names an order may be placed in besides the
  * person's own.
  */
@@ -68,10 +76,11 @@ export function Product(id: string): $CancellablePromise<account$0.StoreProduct>
 }
 
 /**
- * Products lists the published products, narrowed by query.
+ * Products lists the published products, narrowed by query and by
+ * kind where one is named.
  */
-export function Products(query: string): $CancellablePromise<account$0.StoreProduct[] | null> {
-    return $Call.ByID(2198577081, query);
+export function Products(query: string, kind: string): $CancellablePromise<account$0.StoreProduct[] | null> {
+    return $Call.ByID(2198577081, query, kind);
 }
 
 /**

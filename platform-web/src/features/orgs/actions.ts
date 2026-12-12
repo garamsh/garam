@@ -161,12 +161,20 @@ export {
   reportPresence,
 } from "./api/presence-writes";
 export {
+  changeDocument,
+  createDocument,
+  createDocumentFolder,
+  moveOwnDocuments,
+  shareDocument,
+} from "./api/document-writes";
+export {
   addProductItem,
   addProductProcess,
   createProduct,
   moveProductItem,
   promoteProduct,
   publishProduct,
+  removeOrderResult,
   sayToOrderer,
 } from "./api/product-writes";
 export {

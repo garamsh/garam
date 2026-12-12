@@ -1,7 +1,9 @@
 package account
 
 import (
+	"bytes"
 	"context"
+	"net/http"
 	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -15,6 +17,10 @@ type Promotion struct {
 	Summary      string `json:"summary"`
 	Introduction string `json:"introduction"`
 	HasImage     bool   `json:"hasImage"`
+	// Kind is code, docs, design, ops or other; DurationHours how long it
+	// usually takes, 0 for none stated (ADR-0275).
+	Kind          string `json:"kind"`
+	DurationHours int    `json:"durationHours"`
 }
 
 // MakerProduct is a product of an organization (ADR-0266).
@@ -66,6 +72,7 @@ func makerProduct(p platformsdk.Product) MakerProduct {
 		Promotion: Promotion{
 			Title: p.Promotion.Title, Summary: p.Promotion.Summary,
 			Introduction: p.Promotion.Introduction, HasImage: p.Promotion.HasImage,
+			Kind: string(p.Promotion.Kind), DurationHours: p.Promotion.DurationHours,
 		},
 	}
 }
@@ -193,9 +200,14 @@ func (c *Client) Promote(ctx context.Context, org, product string, p Promotion) 
 	if err != nil {
 		return MakerProduct{}, err
 	}
-	resp, err := api.PromoteProductWithResponse(ctx, org, product, platformsdk.ProductPromotion{
-		Title: p.Title, Summary: p.Summary, Introduction: p.Introduction,
-	})
+	body := platformsdk.ProductPromotion{
+		Title: p.Title, Summary: p.Summary, Introduction: p.Introduction, DurationHours: &p.DurationHours,
+	}
+	if p.Kind != "" {
+		kind := platformsdk.ProductKind(p.Kind)
+		body.Kind = &kind
+	}
+	resp, err := api.PromoteProductWithResponse(ctx, org, product, body)
 	if err != nil {
 		return MakerProduct{}, errorx.Wrap(err, "change what the Store shows", errorx.KindUnavailable)
 	}
@@ -219,4 +231,52 @@ func (c *Client) Publish(ctx context.Context, org, product string, shown bool) (
 		return MakerProduct{}, refusal(resp.HTTPResponse, resp.Body)
 	}
 	return makerProduct(*resp.JSON200), nil
+}
+
+// ReceivedOrderFile reads a file of an order the organization
+// received: a document the orderer attached or a result it handed over.
+func (c *Client) ReceivedOrderFile(ctx context.Context, org, order, file string) (FileContent, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return FileContent{}, err
+	}
+	resp, err := api.GetReceivedOrderFileWithResponse(ctx, org, order, file)
+	if err != nil {
+		return FileContent{}, errorx.Wrap(err, "read the received order's file", errorx.KindUnavailable)
+	}
+	return content(resp.HTTPResponse, resp.Body)
+}
+
+// AddOrderResult hands a file over with the result of an order the
+// organization received.
+func (c *Client) AddOrderResult(ctx context.Context, org, order string, f FileUpload) (OrderFile, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return OrderFile{}, err
+	}
+	resp, err := api.AddOrderResultWithBodyWithResponse(ctx, org, order, &platformsdk.AddOrderResultParams{Name: f.Name},
+		"application/octet-stream", bytes.NewReader(f.Data))
+	if err != nil {
+		return OrderFile{}, errorx.Wrap(err, "hand the file over", errorx.KindUnavailable)
+	}
+	if resp.JSON201 == nil {
+		return OrderFile{}, refusal(resp.HTTPResponse, resp.Body)
+	}
+	return orderFile(*resp.JSON201), nil
+}
+
+// RemoveOrderResult takes a result file back from an order.
+func (c *Client) RemoveOrderResult(ctx context.Context, org, order, file string) error {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.RemoveOrderResultWithResponse(ctx, org, order, file)
+	if err != nil {
+		return errorx.Wrap(err, "take the file back", errorx.KindUnavailable)
+	}
+	if resp.StatusCode() != http.StatusNoContent {
+		return refusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
 }

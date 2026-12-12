@@ -76,11 +76,7 @@ func (s *service) Refuse(ctx context.Context, id string) error {
 	return err
 }
 
-// granted is the action approving m for good grants its sender: a
-// hand-off's is the wake, which a chat's grant does not cover.
+// granted is the action approving m for good grants its sender.
 func granted(m Message) (permission.Action, error) {
-	if m.Item != "" {
-		return permission.ActionWake, nil
-	}
 	return action(m.Kind)
 }

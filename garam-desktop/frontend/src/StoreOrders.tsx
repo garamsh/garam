@@ -7,6 +7,7 @@ import { useT } from "./i18n";
 import { message } from "./message";
 import type { Word } from "./messages.en";
 import type { StoreCore } from "./Store";
+import { OrderFiles } from "./OrderFiles";
 import type { Order, OrderDetail } from "./shop";
 
 const STATES: Record<string, Word> = {
@@ -19,6 +20,17 @@ const STATES: Record<string, Word> = {
 export function useStateWord() {
   const t = useT();
   return (state: string) => (STATES[state] ? t(STATES[state]) : state);
+}
+
+// The state of an order the person placed: Your turn where it is open
+// and waits for them, else the state (ADR-0275).
+function useOrdererState() {
+  const t = useT();
+  const stateWord = useStateWord();
+  return (order: Order) =>
+    order.state === "open" && order.turn === "orderer"
+      ? t("shop.order.turn.orderer")
+      : stateWord(order.state);
 }
 
 // The person's orders, the newest first, as the column's list: each
@@ -37,7 +49,7 @@ export function StoreOrders({
   reload?: unknown;
 }) {
   const t = useT();
-  const stateWord = useStateWord();
+  const stateWord = useOrdererState();
   const [orders, setOrders] = useState<Order[]>();
   const [failure, setFailure] = useState<string>();
   useEffect(() => {
@@ -85,7 +97,7 @@ export function StoreOrders({
                     {order.productName}
                   </span>
                 </span>
-                <Badge variant="secondary">{stateWord(order.state)}</Badge>
+                <Badge variant="secondary">{stateWord(order)}</Badge>
               </button>
             </li>
           ))}
@@ -110,13 +122,13 @@ export function StoreOrder({
 }: {
   core: Pick<
     StoreCore,
-    "myOrder" | "sayToMaker" | "askChanges" | "withdrawOrder"
+    "myOrder" | "myOrderFile" | "sayToMaker" | "askChanges" | "withdrawOrder"
   >;
   id: string;
   back: () => void;
 }) {
   const t = useT();
-  const stateWord = useStateWord();
+  const stateWord = useOrdererState();
   const [detail, setDetail] = useState<OrderDetail>();
   const [failure, setFailure] = useState<string>();
   const [writing, setWriting] = useState<Writing>();
@@ -169,7 +181,10 @@ export function StoreOrder({
         {failure}
       </p>
     ) : null;
-  const { order, steps, messages } = detail;
+  const { order, steps, messages, files } = detail;
+  const attached = files.filter((file) => file.role === "attachment");
+  const results = files.filter((file) => file.role === "result");
+  const readFile = (file: string) => core.myOrderFile(id, file);
   const when = (at: string) => new Date(at).toLocaleString();
   return (
     <div className="flex flex-col gap-4">
@@ -181,7 +196,7 @@ export function StoreOrder({
       <header className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">{order.title}</h2>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <Badge variant="secondary">{stateWord(order.state)}</Badge>
+          <Badge variant="secondary">{stateWord(order)}</Badge>
           <span>{order.productName}</span>
           <span>{when(order.placedAt)}</span>
         </div>
@@ -195,6 +210,14 @@ export function StoreOrder({
         <section className="flex flex-col gap-1">
           <h3 className="text-sm font-semibold">{t("shop.order.request")}</h3>
           <p className="text-sm whitespace-pre-wrap">{order.request}</p>
+        </section>
+      )}
+      {attached.length > 0 && (
+        <section className="flex flex-col gap-1">
+          <h3 className="text-sm font-semibold">
+            {t("shop.order.attachments")}
+          </h3>
+          <OrderFiles files={attached} read={readFile} />
         </section>
       )}
       <section className="flex flex-col gap-1">
@@ -230,6 +253,12 @@ export function StoreOrder({
           <p className="text-sm text-muted-foreground">
             {t("shop.order.noResult")}
           </p>
+        )}
+        {results.length > 0 && (
+          <>
+            <h4 className="text-xs font-semibold">{t("shop.order.files")}</h4>
+            <OrderFiles files={results} read={readFile} />
+          </>
         )}
       </section>
       <section className="flex flex-col gap-2">

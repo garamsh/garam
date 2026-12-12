@@ -58,7 +58,7 @@ export function scheduleWords(
   }
 }
 
-// A moment as "Sat, Dec 12, 09:00 AM", in the computer's local time and
+// A moment as "Sat, Dec 12, 09:00", in the computer's local time and
 // the person's language.
 export function moment(
   format: ReturnType<typeof useFormat>,
@@ -69,6 +69,7 @@ export function moment(
     day: "numeric",
     month: "short",
     hour: "2-digit",
+    hour12: false,
     minute: "2-digit",
   });
 }

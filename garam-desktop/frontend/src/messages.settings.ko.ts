@@ -5,13 +5,13 @@ import type { settingsEn } from "./messages.settings.en";
 export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.title": "비밀 값",
   "secrets.new": "새 비밀 값",
-  "secrets.kept": "값은 이 컴퓨터의 키링에 보관되며 다시 표시되지 않습니다.",
+  "secrets.kept": "값은 이 PC의 키링에 보관되며 다시 표시되지 않습니다.",
   "secrets.unreadable": "비밀 값을 읽지 못했습니다: {reason}",
   "secrets.none": "아직 비밀 값이 없습니다.",
   "secrets.noKeyring":
-    "이 컴퓨터에는 비밀 값을 보관할 키링이 없습니다. GNOME Keyring 같은 Secret Service 키링을 설치하고 실행한 뒤 다시 시도해 주세요.",
+    "이 PC에는 비밀 값을 보관할 키링이 없습니다. GNOME Keyring 같은 Secret Service 키링을 설치하고 실행한 뒤 다시 시도해 주세요.",
   "secrets.locked":
-    "키링이 잠겨 있습니다. 컴퓨터가 요청하면 잠금을 해제한 뒤 다시 시도해 주세요.",
+    "키링이 잠겨 있습니다. PC가 요청하면 잠금을 해제한 뒤 다시 시도해 주세요.",
   "secrets.refused": "키링이 거부했습니다: {detail}",
   "secrets.sites": "허용된 사이트",
   "secrets.addFailed": "비밀 값을 추가하지 못했습니다: {reason}",
@@ -39,7 +39,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "connectors.unreadable": "커넥터를 읽지 못했습니다: {reason}",
   "connectors.none": "아직 커넥터가 없습니다.",
   "connectors.noKeyring":
-    "이 컴퓨터에는 커넥터의 토큰을 보관할 키링이 없습니다. GNOME Keyring 같은 Secret Service 키링을 설치하고 실행한 뒤 다시 시도해 주세요.",
+    "이 PC에는 커넥터의 토큰을 보관할 키링이 없습니다. GNOME Keyring 같은 Secret Service 키링을 설치하고 실행한 뒤 다시 시도해 주세요.",
   "connectors.signInAgain":
     "서버가 토큰을 거부했거나 키링에 더 이상 토큰이 없습니다. 커넥터를 삭제하고 서버가 받아들이는 토큰으로 다시 추가해 주세요.",
   "connectors.noAnswer": "서버가 응답하지 않습니다: {detail}",
@@ -70,7 +70,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "connectors.addServer": "MCP 서버 추가",
   "connectors.serverUrl": "서버 URL",
   "connectors.token": "토큰 (선택)",
-  "connectors.tokenKept": "이 컴퓨터의 키링에 보관되며 이 서버로만 전송됩니다.",
+  "connectors.tokenKept": "이 PC의 키링에 보관되며 이 서버로만 전송됩니다.",
   "connectors.add": "커넥터 추가",
   "connectors.signInAgainTo": "{service}에 다시 로그인",
   "connectors.connect": "{service} 연결",

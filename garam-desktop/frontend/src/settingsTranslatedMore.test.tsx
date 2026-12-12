@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
+import { AutomationForm } from "./AutomationForm";
 import { Automations } from "./Automations";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { Connectors } from "./Connectors";
@@ -10,6 +11,7 @@ import { LanguageProvider } from "./i18n";
 import { ModelSetting } from "./ModelSetting";
 import { Secrets } from "./Secrets";
 import { stubWorkspace } from "./workspaceKind";
+import { WorkspaceKindSetting } from "./WorkspaceKindSetting";
 import { WorkspaceDefault } from "./WorkspaceDefault";
 
 afterEach(() => {
@@ -197,5 +199,45 @@ test("the default workspace is in Korean", async () => {
     screen.getByRole("heading", { name: "봇이 작업하는 곳" }),
   ).toBeTruthy();
   expect(await screen.findByLabelText("기본 작업 공간")).toBeTruthy();
+  expect(screen.getByRole("option", { name: "컨테이너" })).toBeTruthy();
+});
+
+test("the automation form is in Korean", () => {
+  korean(
+    <AutomationForm
+      bots={[{ id: "b", name: "Ada" } as never]}
+      save={async () => {}}
+      cancel={() => {}}
+    />,
+  );
+
+  expect(screen.getByRole("heading", { name: "새 자동화" })).toBeTruthy();
+  expect(screen.getByLabelText("봇")).toBeTruthy();
+  expect(screen.getByLabelText("반복")).toBeTruthy();
+  expect(screen.getByLabelText("시각")).toBeTruthy();
+  expect(screen.getByLabelText("내용")).toBeTruthy();
+  expect(screen.getByRole("option", { name: "요일별" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "자동화 만들기" })).toBeTruthy();
+});
+
+test("a bot's workspace setting is in Korean", async () => {
+  korean(
+    <WorkspaceKindSetting
+      core={
+        {
+          ...stubWorkspace,
+          participants: async () => [{ id: "ada", workspaceKind: "" }],
+        } as never
+      }
+      bot={{ name: "ada", activity: {} } as never}
+      now={0}
+      changed={() => {}}
+    />,
+  );
+
+  expect(await screen.findByLabelText("작업 공간")).toBeTruthy();
+  expect(
+    screen.getByRole("option", { name: "PC 기본값 (이 PC (샌드박스))" }),
+  ).toBeTruthy();
   expect(screen.getByRole("option", { name: "컨테이너" })).toBeTruthy();
 });

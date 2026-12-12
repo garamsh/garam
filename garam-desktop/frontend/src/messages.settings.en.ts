@@ -218,7 +218,7 @@ export const settingsEn = {
   "engine.askRestarts": "Changing the engine restarts the bot.",
   "engine.signInFirst": "Sign in to {engine} first, from a bot’s screen.",
   "engine.signInWith": "Sign in first with",
-  "engine.onThisPc": "on this PC.",
+  "engine.onThisPc": " on this PC.",
   "workspace.hostSandbox": "This PC, sandboxed",
   "workspace.container": "Container",
   "workspace.mvmd": "MicroVM (mvmd)",

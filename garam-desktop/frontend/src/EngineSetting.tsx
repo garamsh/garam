@@ -196,7 +196,7 @@ export function EngineSetting({
             )}
           {signIn?.kind === SignInKind.SignInCommand && (
             <p className="text-xs text-muted-foreground">
-              {t("engine.signInWith")} <code>{signIn.command}</code>{" "}
+              {t("engine.signInWith")} <code>{signIn.command}</code>
               {t("engine.onThisPc")}
             </p>
           )}

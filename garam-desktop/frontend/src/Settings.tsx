@@ -8,6 +8,7 @@ import type { Person } from "./account";
 import { Automations } from "./Automations";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { Connectors } from "./Connectors";
+import { Computers } from "./Computers";
 import { Groups } from "./Groups";
 import { JoinOrg } from "./JoinOrg";
 import { useT } from "./i18n";
@@ -20,6 +21,7 @@ import { administers, type Joined, type Overview } from "./organization";
 import { HubSettings } from "./HubSettings";
 import { type Org, OrgBadge } from "./OrgSwitcher";
 import type { Core } from "./place";
+import { Permissions } from "./Permissions";
 import { Profile } from "./Profile";
 import { Secrets } from "./Secrets";
 import { WorkspaceDefault } from "./WorkspaceDefault";
@@ -34,6 +36,8 @@ const SECTIONS = {
   membership: "settings.membership",
   join: "settings.join",
   groups: "settings.groups",
+  permissions: "settings.permissions",
+  computers: "settings.computers",
   connectors: "settings.connectors",
   secrets: "settings.secrets",
   automations: "settings.automations",
@@ -47,7 +51,12 @@ export type SettingsSection = keyof typeof SECTIONS;
 // The sections of the organization, by what the person is to it. An
 // organization that does not list the person is the member's.
 const OF_THE_PERSON: SettingsSection[] = ["profile", "ai", "notifications", "look"];
-const OF_AN_ADMIN: SettingsSection[] = ["here", "groups"];
+const OF_AN_ADMIN: SettingsSection[] = [
+  "here",
+  "groups",
+  "permissions",
+  "computers",
+];
 const OF_A_MEMBER: SettingsSection[] = ["here", "membership"];
 const OF_NO_ORG: SettingsSection[] = ["join"];
 const OF_THIS_PC: SettingsSection[] = [
@@ -250,6 +259,10 @@ function Page({
       return <JoinOrg core={core} overview={overview} changed={changed} />;
     case "groups":
       return <Groups core={core} />;
+    case "permissions":
+      return joined && <Permissions core={core} org={joined.id} />;
+    case "computers":
+      return joined && <Computers core={core} org={joined.id} />;
     case "connectors":
       return <Connectors core={core} />;
     case "secrets":

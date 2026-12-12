@@ -148,7 +148,14 @@ const updateUser = `-- name: UpdateUser :one
 UPDATE users SET
     nickname   = coalesce($1, nickname),
     policies   = coalesce($2::text[], policies),
-    preferences = coalesce($3::jsonb, preferences),
+    -- A merge in the statement, not a read and a write: the row is locked
+    -- while it runs, so a patch that names another field is not lost.
+    preferences = CASE WHEN $3::jsonb IS NULL THEN preferences ELSE
+        (preferences || ($3::jsonb - 'notifications'))
+        || jsonb_build_object('notifications',
+            coalesce(preferences->'notifications', '{}'::jsonb)
+            || coalesce($3::jsonb->'notifications', '{}'::jsonb))
+    END,
     updated_at = $4
 WHERE grn = $5
 RETURNING grn, nickname, policies, created_at, updated_at, preferences

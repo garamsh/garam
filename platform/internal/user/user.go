@@ -93,3 +93,32 @@ func ParseNickname(s string) (string, error) {
 	}
 	return n, nil
 }
+
+// PreferencesPatch names the preferences to change; a nil field is left
+// as it was.
+type PreferencesPatch struct {
+	Notifications *NotificationsPatch `json:"notifications,omitempty"`
+}
+
+// NotificationsPatch names the notification kinds to turn on or off.
+type NotificationsPatch struct {
+	Chats    *bool `json:"chats,omitempty"`
+	HandOffs *bool `json:"handOffs,omitempty"`
+	Faults   *bool `json:"faults,omitempty"`
+}
+
+// Apply is p over base: what a store holds once it has applied p.
+func (p PreferencesPatch) Apply(base Preferences) Preferences {
+	if n := p.Notifications; n != nil {
+		if n.Chats != nil {
+			base.Notifications.Chats = *n.Chats
+		}
+		if n.HandOffs != nil {
+			base.Notifications.HandOffs = *n.HandOffs
+		}
+		if n.Faults != nil {
+			base.Notifications.Faults = *n.Faults
+		}
+	}
+	return base
+}

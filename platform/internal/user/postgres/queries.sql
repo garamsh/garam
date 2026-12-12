@@ -24,7 +24,14 @@ ORDER BY grn;
 UPDATE users SET
     nickname   = coalesce(sqlc.narg('nickname'), nickname),
     policies   = coalesce(sqlc.narg('policies')::text[], policies),
-    preferences = coalesce(sqlc.narg('preferences')::jsonb, preferences),
+    -- A merge in the statement, not a read and a write: the row is locked
+    -- while it runs, so a patch that names another field is not lost.
+    preferences = CASE WHEN sqlc.narg('preferences')::jsonb IS NULL THEN preferences ELSE
+        (preferences || (sqlc.narg('preferences')::jsonb - 'notifications'))
+        || jsonb_build_object('notifications',
+            coalesce(preferences->'notifications', '{}'::jsonb)
+            || coalesce(sqlc.narg('preferences')::jsonb->'notifications', '{}'::jsonb))
+    END,
     updated_at = sqlc.arg('updated_at')
 WHERE grn = sqlc.arg('grn')
 RETURNING *;

@@ -100,7 +100,7 @@ func (s *fakeUserStore) Update(_ context.Context, g grn.GRN, p user.Patch) (*use
 		u.Nickname = *p.Nickname
 	}
 	if p.Preferences != nil {
-		u.Preferences = *p.Preferences
+		u.Preferences = p.Preferences.Apply(u.Preferences)
 	}
 	return u, nil
 }

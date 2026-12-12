@@ -402,19 +402,11 @@ func (s *Server) UpdateMyPreferences(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	prefs := u.Preferences
+	patch := user.PreferencesPatch{}
 	if n := body.Notifications; n != nil {
-		if n.Chats != nil {
-			prefs.Notifications.Chats = *n.Chats
-		}
-		if n.HandOffs != nil {
-			prefs.Notifications.HandOffs = *n.HandOffs
-		}
-		if n.Faults != nil {
-			prefs.Notifications.Faults = *n.Faults
-		}
+		patch.Notifications = &user.NotificationsPatch{Chats: n.Chats, HandOffs: n.HandOffs, Faults: n.Faults}
 	}
-	updated, err := s.users.Update(r.Context(), u.GRN, user.Patch{Preferences: &prefs})
+	updated, err := s.users.Update(r.Context(), u.GRN, user.Patch{Preferences: &patch})
 	if err != nil {
 		writeError(w, err)
 		return

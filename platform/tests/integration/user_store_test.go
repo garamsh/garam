@@ -2,6 +2,8 @@ package integration_test
 
 import (
 	"context"
+	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -138,13 +140,49 @@ func TestUserStore_PreferencesDefaultAndFollowTheUser(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, user.DefaultPreferences(), got.Preferences)
 
+	off := false
+	updated, err := s.Update(ctx, g, user.Patch{Preferences: &user.PreferencesPatch{
+		Notifications: &user.NotificationsPatch{Chats: &off},
+	}})
+	require.NoError(t, err)
 	chosen := user.DefaultPreferences()
 	chosen.Notifications.Chats = false
-	updated, err := s.Update(ctx, g, user.Patch{Preferences: &chosen})
-	require.NoError(t, err)
 	assert.Equal(t, chosen, updated.Preferences)
+
+	updated, err = s.Update(ctx, g, user.Patch{Preferences: &user.PreferencesPatch{
+		Notifications: &user.NotificationsPatch{Faults: &off},
+	}})
+	require.NoError(t, err)
+	chosen.Notifications.Faults = false
+	assert.Equal(t, chosen, updated.Preferences, "a patch naming another field keeps the first")
 
 	renamed, err := s.Update(ctx, g, user.Patch{Nickname: ptr("prefs2")})
 	require.NoError(t, err)
 	assert.Equal(t, chosen, renamed.Preferences, "a rename leaves them")
+}
+
+// TestUserStore_ConcurrentPreferencePatchesAllStand holds that patches
+// naming different fields, made at once, do not undo one another.
+func TestUserStore_ConcurrentPreferencePatchesAllStand(t *testing.T) {
+	ctx := context.Background()
+	s := userpg.New(pool(t))
+	off := false
+	for round := range 20 {
+		g := grnOf("user", fmt.Sprintf("race%d", round))
+		require.NoError(t, s.Create(ctx, user.New(g, "race")))
+		var wg sync.WaitGroup
+		for _, n := range []user.NotificationsPatch{{Chats: &off}, {HandOffs: &off}, {Faults: &off}} {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				_, err := s.Update(ctx, g, user.Patch{Preferences: &user.PreferencesPatch{Notifications: &n}})
+				assert.NoError(t, err)
+			}()
+		}
+		wg.Wait()
+
+		got, err := s.Get(ctx, g)
+		require.NoError(t, err)
+		assert.Equal(t, user.Notifications{}, got.Preferences.Notifications, "round %d", round)
+	}
 }

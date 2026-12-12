@@ -325,9 +325,11 @@ function DocumentView({
     useCallback(() => core.documentEditors(id), [core, id]),
   );
   const suggestions = usePolled(
-    useCallback(() => core.documentSuggestions(id), [core, id]),
+    useCallback(() => core.documentSuggestionSet(id), [core, id]),
   );
-  const open = suggestions.data?.filter((s) => s.state === "open").length;
+  const open = suggestions.data?.suggestions.filter(
+    (s) => s.state === "open",
+  ).length;
   // Read again as it goes, for the owner's access follows the folder's
   // permissions, which change while the document is open.
   const access = usePolled(
@@ -337,7 +339,7 @@ function DocumentView({
   const canvasImages = useMemo(() => canvasImagesOf(core, id), [core, id]);
   const inline = useMemo(
     () =>
-      (suggestions.data ?? [])
+      (suggestions.data?.suggestions ?? [])
         .filter((s) => s.state === ReviewState.StateOpen && s.place)
         .map((suggestion) => ({
           suggestion,
@@ -469,6 +471,7 @@ function DocumentView({
                 id={id}
                 format={shown.document.format}
                 suggestions={inline}
+                checkpoint={suggestions.data?.stateVector}
                 decide={decideInline}
               />
             ) : (

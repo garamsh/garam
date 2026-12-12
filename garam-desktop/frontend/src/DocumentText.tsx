@@ -23,6 +23,7 @@ import type * as Y from "yjs";
 
 import { DocumentFormat, type Suggestion } from "./hub";
 import { useT } from "./i18n";
+import { placedThrough } from "./suggestionPlaces";
 
 // A suggestion as the editor draws it: where it stands in the text, and
 // who made it.
@@ -103,7 +104,9 @@ class SuggestionWidget extends WidgetType {
 // The hub's place is in its live text at the moment it answered, which
 // this page's text may differ from by edits not sent yet or not
 // received yet. So it is trusted only where it matches the text here
-// exactly. An insertion has no text to match, so it is never drawn.
+// exactly. An insertion has no text to match, so it is drawn where the
+// hub says it stands, once the place is mapped through the edits the
+// hub had not seen (suggestionPlaces.ts).
 interface Anchor {
   // What the hub said, to tell a place that moved from one that did not.
   key: string;
@@ -116,7 +119,7 @@ const keyOf = (s: Suggestion) => JSON.stringify([s.place, s.old, s.new]);
 
 function anchorFor(doc: Text, s: Suggestion): Anchor | undefined {
   const at = s.place;
-  if (!at || !s.old || at.end - at.start !== s.old.length) return undefined;
+  if (!at || at.end - at.start !== s.old.length) return undefined;
   if (at.end > doc.length || doc.sliceString(at.start, at.end) !== s.old)
     return undefined;
   return { key: keyOf(s), start: at.start, end: at.end, old: s.old };
@@ -127,8 +130,9 @@ function anchorFor(doc: Text, s: Suggestion): Anchor | undefined {
 function carried(doc: Text, anchors: Map<string, Anchor>, tr: Transaction) {
   const kept = new Map<string, Anchor>();
   for (const [id, a] of anchors) {
-    const start = tr.changes.mapPos(a.start, 1, MapMode.TrackDel);
-    const end = tr.changes.mapPos(a.end, -1, MapMode.TrackDel);
+    // An insertion stays before what is typed at its place.
+    const start = tr.changes.mapPos(a.start, a.old ? 1 : -1, MapMode.TrackDel);
+    const end = a.old ? tr.changes.mapPos(a.end, -1, MapMode.TrackDel) : start;
     if (start === null || end === null) continue;
     if (doc.sliceString(start, end) !== a.old) continue;
     kept.set(id, { ...a, start, end });
@@ -163,11 +167,12 @@ function mark(
       hidden.push(one.suggestion.id);
       continue;
     }
-    builder.add(
-      at.start,
-      at.end,
-      Decoration.mark({ class: "rounded-sm bg-danger/10 line-through" }),
-    );
+    if (at.end > at.start)
+      builder.add(
+        at.start,
+        at.end,
+        Decoration.mark({ class: "rounded-sm bg-danger/10 line-through" }),
+      );
     builder.add(
       at.end,
       at.end,
@@ -228,6 +233,20 @@ function suggestionField(actions: SuggestionActions) {
   });
 }
 
+// The suggestions with their places mapped into the text now.
+function mapped(
+  text: Y.Text,
+  checkpoint: Uint8Array | undefined,
+  all: InlineSuggestion[],
+): InlineSuggestion[] {
+  const places = placedThrough(
+    text,
+    checkpoint,
+    all.map((one) => one.suggestion),
+  );
+  return all.map((one, i) => ({ ...one, suggestion: places[i] }));
+}
+
 const look = EditorView.theme({
   "&": { fontSize: "0.875rem", minHeight: "24rem" },
   "&.cm-focused": { outline: "2px solid var(--color-ring)" },
@@ -252,11 +271,14 @@ export function DocumentText({
   text,
   format,
   suggestions,
+  checkpoint,
   decide,
 }: {
   text: Y.Text;
   format: DocumentFormat;
   suggestions: InlineSuggestion[];
+  // The state vector the suggestions' places are in the text of.
+  checkpoint?: Uint8Array;
   decide: SuggestionActions["decide"];
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -266,6 +288,8 @@ export function DocumentText({
   latest.current = decide;
   const first = useRef(suggestions);
   first.current = suggestions;
+  const vector = useRef(checkpoint);
+  vector.current = checkpoint;
   const t = useT();
   const [hidden, setHidden] = useState(0);
   const [refused, setRefused] = useState(false);
@@ -303,7 +327,9 @@ export function DocumentText({
         look,
       ],
     });
-    made.dispatch({ effects: setSuggestions.of(first.current) });
+    made.dispatch({
+      effects: setSuggestions.of(mapped(text, vector.current, first.current)),
+    });
     view.current = made;
     return () => {
       made.destroy();
@@ -320,8 +346,10 @@ export function DocumentText({
     )
     .join("\n");
   useEffect(() => {
-    view.current?.dispatch({ effects: setSuggestions.of(first.current) });
-  }, [shown]);
+    view.current?.dispatch({
+      effects: setSuggestions.of(mapped(text, vector.current, first.current)),
+    });
+  }, [shown, checkpoint]);
 
   return (
     <div className="flex flex-col gap-2">

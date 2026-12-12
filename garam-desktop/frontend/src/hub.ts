@@ -258,6 +258,17 @@ export const hubCore = {
     await DocumentService.UndoDocumentVersion(id, number),
   documentSuggestions: async (id: string) =>
     (await DocumentService.DocumentSuggestions(id))?.suggestions ?? [],
+  // The open suggestions with the Yjs state vector of the text their
+  // places refer to; none where the hub sent no vector.
+  documentSuggestionSet: async (id: string) => {
+    const set = await DocumentService.DocumentSuggestions(id);
+    return {
+      stateVector: set?.stateVector
+        ? Uint8Array.from(atob(set.stateVector), (c) => c.charCodeAt(0))
+        : undefined,
+      suggestions: set?.suggestions ?? [],
+    };
+  },
   suggestDocumentChange: async (suggestion: NewSuggestion) =>
     await DocumentService.SuggestDocumentChange(suggestion),
   decideDocumentSuggestion: async (id: string, accept: boolean) =>

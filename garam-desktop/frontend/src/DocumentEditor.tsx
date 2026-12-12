@@ -48,6 +48,7 @@ export function LiveEditor({
   id,
   format,
   suggestions,
+  checkpoint,
   decide,
 }: {
   core: HubCore;
@@ -55,6 +56,8 @@ export function LiveEditor({
   id: string;
   format: DocumentFormat;
   suggestions: InlineSuggestion[];
+  // The state vector their places are in the text of.
+  checkpoint?: Uint8Array;
   decide: (suggestion: Suggestion, accept: boolean) => void;
 }) {
   const t = useT();
@@ -114,6 +117,7 @@ export function LiveEditor({
             text={synced.text}
             format={format}
             suggestions={suggestions}
+            checkpoint={checkpoint}
             decide={decide}
           />
         </Suspense>

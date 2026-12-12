@@ -24,7 +24,8 @@ type Profile struct {
 	// agent keeps its login when the user moved it.
 	LoginEnv []string
 	// Gateway points the agent at the model gateway through the loopback proxy at base, writing what
-	// it needs under home, the session's own folder that is the agent's home, and answers the
+	// it needs under home, the session's own folder, which the adapter writes again at each start of
+	// the agent, and answers the
 	// variables it adds to the agent's environment. Nothing it writes or answers is a credential:
 	// the key it gives the agent is placeholderKey, which the proxy replaces. Nil, the agent cannot
 	// be pointed at a base URL, and a session through the gateway is refused (MODEL-1).

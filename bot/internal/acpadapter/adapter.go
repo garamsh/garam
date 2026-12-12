@@ -134,7 +134,10 @@ type session struct {
 	model   *harnessproxy.Proxy
 	tools   map[string]*harnessproxy.Proxy
 	servers []mcpServer
-	env     []string
+	// pre and post are the agent's environment before and after what the gateway's configuration
+	// adds; home is the session's folder that configuration is written in.
+	pre, post []string
+	home      string
 
 	mu    sync.Mutex
 	agent *agent
@@ -174,17 +177,22 @@ type agent struct {
 
 // prepare makes the session's folder, its proxies and the agent's environment.
 func (s *session) prepare() (err error) {
+	// home is the session's own folder, where the gateway's configuration is written: not the
+	// volume, which the Bot writes between tasks.
 	home := filepath.Join(s.dir, "home")
-	if s.spec.Home != nil {
-		// Under a home the agent's HOME is the volume's, with the Bot's other records (ADR 0059
-		// decision 1).
-		home = filepath.Join(s.cfg.DefaultDir, ".home")
-		if err := os.MkdirAll(home, 0o700); err != nil {
-			return err
-		}
-	} else if err := os.Mkdir(home, 0o700); err != nil {
+	if err := os.Mkdir(home, 0o700); err != nil {
 		return err
 	}
+	agentHome := home
+	if s.spec.Home != nil && !s.spec.Model.UserLogin {
+		// Under a home the agent's HOME is the volume's, with the Bot's other records (ADR 0059
+		// decision 1).
+		agentHome = filepath.Join(s.cfg.DefaultDir, ".home")
+		if err := os.MkdirAll(agentHome, 0o700); err != nil {
+			return err
+		}
+	}
+	s.home = home
 	for _, t := range s.spec.Tools {
 		var p *harnessproxy.Proxy
 		if t.Socket != "" {
@@ -216,19 +224,17 @@ func (s *session) prepare() (err error) {
 		if s.model, err = harnessproxy.Start(s.spec.Model.BaseURL, s.spec.Model.TokenFile, s.spec.Model.TrustFile, false, s.cfg.Log); err != nil {
 			return err
 		}
-		added, err := s.cfg.Profile.Gateway(home, s.model.URL(), s.spec.Model.Name)
-		if err != nil {
-			return err
-		}
-		env = append(append(env, "HOME="+home), added...)
+		env = append(env, "HOME="+agentHome)
 	}
+	s.pre = env
+	env = nil
 	// ch reads its token file on each call and talks to codehub itself (SVC-1).
 	for _, service := range s.spec.Services {
 		if service.Name == v1alpha1.ServiceCodehub {
 			env = append(env, "CH_SERVER="+service.URL, "CH_TOKEN_FILE="+service.TokenFile)
 		}
 	}
-	s.env = append(append(env, harnessproxy.EgressEnv()...), s.cfg.Env...)
+	s.post = append(append(env, harnessproxy.EgressEnv()...), s.cfg.Env...)
 
 	return nil
 }
@@ -239,11 +245,21 @@ func (s *session) prepare() (err error) {
 // The agent's environment is the task's, then the session's, so a variable of the adapter's own of the
 // same name wins: the last of a name is the one a process is given (ENV-1).
 func (s *session) startAgent(ctx context.Context, taskEnv map[string]string, model string) (*agent, error) {
-	env := make([]string, 0, len(taskEnv)+len(s.env))
+	env := make([]string, 0, len(taskEnv)+len(s.pre)+len(s.post)+4)
 	for _, name := range slices.Sorted(maps.Keys(taskEnv)) {
 		env = append(env, name+"="+taskEnv[name])
 	}
-	full := append(env, s.env...)
+	full := append(env, s.pre...)
+	if !s.spec.Model.UserLogin {
+		// The gateway's configuration is written again at every start of the agent, so a Bot that
+		// changed it cannot keep the change.
+		added, err := s.cfg.Profile.Gateway(s.home, s.model.URL(), s.spec.Model.Name)
+		if err != nil {
+			return nil, err
+		}
+		full = append(full, added...)
+	}
+	full = append(full, s.post...)
 	if s.spec.Model.UserLogin && s.cfg.Profile.Prepare != nil {
 		if err := s.cfg.Profile.Prepare(full); err != nil {
 			return nil, err
@@ -359,6 +375,7 @@ func (s *session) open(ctx context.Context, a *agent, model string) error {
 func (s *session) newSession(ctx context.Context, a *agent, dir, instructions, model string) error {
 	params := newSessionParams{Cwd: dir, MCPServers: s.servers}
 	a.systemPrompt, a.instructions, a.model = false, instructions, ""
+	a.modelOption, a.defaultModel = "", ""
 	if instructions != "" && a.takesSystemPrompt {
 		params.SystemPrompt = &systemPrompt{Mode: "append", Content: []contentBlock{{Type: "text", Text: instructions}}}
 		a.systemPrompt = true
@@ -425,7 +442,10 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 	a := s.agent
 	s.mu.Unlock()
 	model := cmp.Or(task.Model, s.spec.Model.Name)
-	if a != nil && !a.hasExited() && (!maps.Equal(a.env, task.Environment) || (s.spec.Home == nil && model == "" && a.model != "" && a.defaultModel == "")) {
+	// Under a home each task starts the agent again: it reads the gateway's configuration at its
+	// start, which is written afresh then, so a Bot cannot keep a change to it, and the session is
+	// made new for the task (HOME-2).
+	if a != nil && !a.hasExited() && (s.spec.Home != nil || !maps.Equal(a.env, task.Environment) || (s.spec.Home == nil && model == "" && a.model != "" && a.defaultModel == "")) {
 		a.stop()
 		a = nil
 	}

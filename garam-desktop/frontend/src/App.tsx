@@ -19,6 +19,7 @@ import { ClusterLeftBehind } from "./ClusterLeftBehind";
 import { BotList } from "./BotList";
 import { Documents, type DocumentsAsk } from "./Documents";
 import { Inbox } from "./Inbox";
+import { OrgBots } from "./OrgBots";
 import { message } from "./message";
 import { type Participant, Kind } from "./hub";
 import { LooksContext } from "./HubAvatar";
@@ -91,6 +92,8 @@ export function App({ core }: { core: Core }) {
   const [hub, setHub] = useState<Participant[] | null>();
   const [section, setSection] = useState<SettingsSection>("here");
   const [open, setOpen] = useState<string>();
+  // The offer form of the organization's Bots is shown.
+  const [offering, setOffering] = useState(false);
   // The item a clicked notification opened, a new object each click.
   const [openedItem, setOpenedItem] = useState<{ item: string }>();
   // The chat a clicked notification opened, a new object each click.
@@ -583,8 +586,7 @@ export function App({ core }: { core: Core }) {
               // Bots fills the room once it has a bot to show.
               (shown === "bots" &&
                 !signingIn &&
-                !state.blocked &&
-                !!state.read?.bots.length)
+                (!!org || (!state.blocked && !!state.read?.bots.length)))
             }
             wide={
               (shown === "settings" || shown === "store" || shown === "chat") &&
@@ -689,9 +691,9 @@ export function App({ core }: { core: Core }) {
                         <Button
                           variant="ghost"
                           size="icon-sm"
-                          aria-label={t("chat.newBot")}
-                          title={t("chat.newBot")}
-                          onClick={newBot}
+                          aria-label={t(org ? "orgBots.offer" : "chat.newBot")}
+                          title={t(org ? "orgBots.offer" : "chat.newBot")}
+                          onClick={org ? () => setOffering(true) : newBot}
                         >
                           <PlusIcon aria-hidden />
                         </Button>
@@ -836,6 +838,17 @@ export function App({ core }: { core: Core }) {
                 core={core}
                 opened={openedDocument}
                 ask={documentsAsk}
+              />
+            ) : shown === "bots" && org ? (
+              <OrgBots
+                core={core}
+                org={org}
+                offering={offering}
+                setOffering={setOffering}
+                openBot={(bot) => {
+                  enter({ space: YOU, menu: "bots" });
+                  setOpen(bot);
+                }}
               />
             ) : shown === "store" && org ? (
               <Products core={core} org={org.id} opened={openedItem} />

@@ -42,12 +42,6 @@ func (s *OrganizationService) Choose(ctx context.Context, id string) error {
 	return s.organizations.Choose(ctx, id)
 }
 
-// EndRegistration ends a bot's registration with the organization; the
-// bot and its memory stay with this PC.
-func (s *OrganizationService) EndRegistration(ctx context.Context, id, bot string) (organization.Joined, error) {
-	return s.organizations.EndRegistration(ctx, id, bot)
-}
-
 // Leave forgets the organization on this PC. Its bots and documents
 // stay.
 func (s *OrganizationService) Leave(ctx context.Context, id string) error {

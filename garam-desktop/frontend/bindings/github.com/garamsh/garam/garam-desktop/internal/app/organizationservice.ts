@@ -33,14 +33,6 @@ export function Choose(id: string): $CancellablePromise<void> {
 }
 
 /**
- * EndRegistration ends a bot's registration with the organization; the
- * bot and its memory stay with this PC.
- */
-export function EndRegistration(id: string, bot: string): $CancellablePromise<organization$0.Joined> {
-    return $Call.ByID(2332229030, id, bot);
-}
-
-/**
  * Join joins one of the signed-in account's organizations and makes it
  * current.
  */

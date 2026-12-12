@@ -1,0 +1,150 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { OrgBots } from "./OrgBots";
+import type { Bot } from "./place";
+import { RegistrationState } from "./registeredBots";
+import { stubCore } from "./stubCore";
+import { registrationOf } from "./stubRegisteredBots";
+
+afterEach(cleanup);
+
+const org = { id: "o1", name: "Acme" };
+
+const own = (name: string) => ({ name }) as Bot;
+
+const withBots = (names: string[]) => ({
+  listBots: async () => ({
+    state: "read" as never,
+    bots: names.map(own),
+    detail: "",
+    user: "",
+    daemonOlder: false,
+  }),
+  readBot: async () =>
+    ({ settings: { definition: { soul: "Paint." } } }) as never,
+});
+
+test("lists the active bots and the ones waiting, of this organization alone", async () => {
+  const core = stubCore({
+    registrations: async () => [
+      registrationOf({
+        id: "a",
+        name: "Painter",
+        state: RegistrationState.StateActive,
+        bot: "painter",
+      }),
+      registrationOf({ id: "b", name: "Scribe" }),
+      registrationOf({ id: "c", name: "Other", organization: "o2" }),
+    ],
+  });
+  render(
+    <OrgBots
+      core={core}
+      org={org}
+      offering={false}
+      setOffering={() => {}}
+      openBot={() => {}}
+    />,
+  );
+  expect(await screen.findByText("Waiting to join")).toBeTruthy();
+  expect(screen.getByText("Acme bots")).toBeTruthy();
+  expect(screen.getAllByText("Scribe").length).toBeGreaterThan(0);
+  expect(screen.queryByText("Other")).toBeNull();
+});
+
+test("opens the active bot and ends its registration after asking", async () => {
+  const endRegistered = vi.fn(async () => {});
+  const openBot = vi.fn();
+  const core = stubCore({
+    registrations: async () => [
+      registrationOf({
+        id: "a",
+        name: "Painter",
+        state: RegistrationState.StateActive,
+        bot: "painter",
+      }),
+    ],
+    endRegistered,
+  });
+  render(
+    <OrgBots
+      core={core}
+      org={org}
+      offering={false}
+      setOffering={() => {}}
+      openBot={openBot}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Open the bot" }));
+  expect(openBot).toHaveBeenCalledWith("painter");
+  fireEvent.click(screen.getByRole("button", { name: "End registration" }));
+  expect(endRegistered).not.toHaveBeenCalled();
+  expect(
+    screen.getByText(/The bot you offered it from is not touched/),
+  ).toBeTruthy();
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "End registration" }).at(-1)!,
+  );
+  await waitFor(() => expect(endRegistered).toHaveBeenCalledWith("a"));
+});
+
+test("offers a bot with its name and SOUL", async () => {
+  const offerBot = vi.fn(async (organization: string, name: string) =>
+    registrationOf({ organization, name }),
+  );
+  const core = stubCore({ ...withBots(["mira"]), offerBot });
+  render(
+    <OrgBots
+      core={core}
+      org={org}
+      offering
+      setOffering={() => {}}
+      openBot={() => {}}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Offer" }));
+  await waitFor(() =>
+    expect(offerBot).toHaveBeenCalledWith("o1", "mira", "Paint."),
+  );
+});
+
+test("answers an invitation with one of the owner's bots, or declines it", async () => {
+  const answerInvitation = vi.fn(async (id: string, name: string) =>
+    registrationOf({ id, name }),
+  );
+  const endRegistered = vi.fn(async () => {});
+  const core = stubCore({
+    ...withBots(["mira"]),
+    registrations: async () => [
+      registrationOf({
+        id: "i1",
+        name: "Painter",
+        state: RegistrationState.StateInvited,
+      }),
+    ],
+    answerInvitation,
+    endRegistered,
+  });
+  render(
+    <OrgBots
+      core={core}
+      org={org}
+      offering={false}
+      setOffering={() => {}}
+      openBot={() => {}}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+  await waitFor(() =>
+    expect(answerInvitation).toHaveBeenCalledWith("i1", "Painter", "Paint."),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+  await waitFor(() => expect(endRegistered).toHaveBeenCalledWith("i1"));
+});

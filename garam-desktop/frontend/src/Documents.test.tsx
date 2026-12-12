@@ -20,6 +20,7 @@ import {
 } from "./hub";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
+import { stubRegisteredBots } from "./stubRegisteredBots";
 
 afterEach(cleanup);
 
@@ -57,6 +58,7 @@ const hubOf = (
 ): HubCore => ({
   ...stubHub,
   ...stubOrganization,
+  ...stubRegisteredBots,
   participants: async () => [
     who("owner", Kind.KindPerson, "Sam"),
     who("ada", Kind.KindBot, "Ada"),

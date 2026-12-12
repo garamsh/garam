@@ -11,7 +11,6 @@ export const stubOrganization: Pick<
   | "chooseOrganization"
   | "leaveOrganization"
   | "leaveMembership"
-  | "endRegistration"
   | "organizationRole"
   | "botUsage"
   | "members"
@@ -36,12 +35,6 @@ export const stubOrganization: Pick<
   chooseOrganization: async () => {},
   leaveOrganization: async () => {},
   leaveMembership: async () => {},
-  endRegistration: async (id) => ({
-    id,
-    name: id,
-    joinedAt: "2026-12-11T10:00:00Z",
-    registered: [],
-  }),
   organizationRole: async () => "",
   botUsage: async () => ({
     period: "2026-12-01",

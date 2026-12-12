@@ -18,6 +18,7 @@ import { accountCore } from "./account";
 import { hubCore } from "./hub";
 import { clusterCore } from "./cluster";
 import { organizationCore } from "./organization";
+import { registeredBotCore } from "./registeredBots";
 import { workspaceCore } from "./workspaceKind";
 
 // The types of what the place takes and answers are generated from the
@@ -111,6 +112,7 @@ export const core = {
   ...accountCore,
   ...hubCore,
   ...organizationCore,
+  ...registeredBotCore,
   ...clusterCore,
   ...workspaceCore,
   listBots: async () => await PlaceService.Bots(),

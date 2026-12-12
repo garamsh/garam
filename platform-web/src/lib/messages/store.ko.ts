@@ -16,6 +16,8 @@ export const storeKo = {
   "store.order.need": "무엇이 필요하세요?",
   "store.order.title": "제목",
   "store.order.as": "누구 이름으로",
+  "store.order.namesFailed":
+    "주문할 수 있는 다른 이름을 읽지 못했습니다. 본인 이름으로는 계속 주문할 수 있습니다.",
   "store.order.you": "나",
   "store.order.bot": "{name} (봇)",
   "store.order.free": "지금은 무료 · 이 버전에는 결제가 없어요",

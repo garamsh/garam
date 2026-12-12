@@ -30,13 +30,16 @@ and
    for each published product, with its cover), a product (introduction,
    maker, and Order), an order, and my orders (steps, the conversation
    with the maker, the result, and asking for changes or withdrawing).
-   The console routes them under `/console/store`; the desktop shows
-   them as tabs Browse and Your orders with a product and an order open
-   in place.
-3. **An order names who it is for.** The form offers the person, each
-   organization they may order for, and each of their bots, from the
-   platform's `ordering-names`; no payment is asked. Sending it places
-   the order on the platform and opens it.
+   The console routes them under `/console/store`. Both put Browse and
+   the person's orders, each with its state, in the list column and the
+   shop window, a product or an order beside it.
+3. **An order names who it is for.** The form offers, as chips, the
+   person, each organization they may order for (`iam:product.order`
+   allowed) and each of their own active bots; no payment is asked.
+   An organization that denies it, or a bot of someone else, is left
+   out. A read that fails any other way is said in the form, which still
+   orders in the person's own name. Sending it places the order on the
+   platform and opens it.
 4. **An organization's Products screen on the desktop is the maker's
    side.** It reads `/orgs/{org}/products` and the received orders: a
    product picker, a work board (each process with its items, an item

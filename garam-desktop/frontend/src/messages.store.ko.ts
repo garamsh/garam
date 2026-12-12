@@ -16,6 +16,8 @@ export const storeKo: Record<keyof typeof storeEn, string> = {
   "shop.order.need": "무엇이 필요하세요?",
   "shop.order.title": "제목",
   "shop.order.as": "주문하는 이름",
+  "shop.order.namesFailed":
+    "주문할 수 있는 다른 이름을 읽지 못했습니다: {reason}. 본인 이름으로는 계속 주문할 수 있습니다.",
   "shop.order.you": "나",
   "shop.order.organization": "{name} (조직)",
   "shop.order.bot": "{name} (봇)",

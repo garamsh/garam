@@ -168,8 +168,9 @@ restart and delete). Pause or Resume is in the header.
 The Store is an icon on the rail that opens the shop window for the
 person and not for an organization
 ([ADR-0272](./adr/0272-the-desktop-and-the-console-show-the-store-as-a-shop-window-a-product-an-order-and-my-orders-and-an-organizations-products-read-from-the-platform.md),
-#2810): Browse and Your orders, a product, and an order with its steps,
-conversation and result. An organization's Products screen is the
+#2810): Browse and Your orders in the list column, and beside it the
+shop window, a product, or an order with its steps, conversation and
+result. An organization's Products screen is the
 maker's side: a work board, the received orders and the promotion, all
 read from the platform. A published-product kind filter, a duration and
 a process chain wait for the API (#2836).

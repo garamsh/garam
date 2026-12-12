@@ -25,7 +25,7 @@ type Params = { params: Promise<{ product: string }> };
 export default async function StoreProductPage({ params }: Params) {
   const { product: id } = await params;
   const t = translator(await readLocale());
-  const [product, names] = await Promise.all([
+  const [product, ordering] = await Promise.all([
     lookupStoreProduct(id),
     lookupOrderingNames(),
   ]);
@@ -64,7 +64,11 @@ export default async function StoreProductPage({ params }: Params) {
             {shown.introduction}
           </p>
         </div>
-        <OrderForm product={shown.id} names={names} />
+        <OrderForm
+          product={shown.id}
+          names={ordering.names}
+          namesFailed={ordering.failed}
+        />
       </div>
     </div>
   );

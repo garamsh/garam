@@ -133,10 +133,20 @@ test("orders as an organization the person may order for", async () => {
     screen.getByText("Free for now · no payment in this version"),
   ).toBeTruthy();
   await user.type(screen.getByLabelText("Title"), "Two mugs");
-  await user.selectOptions(
-    screen.getByLabelText("Order as"),
-    "organization:acme",
-  );
+  expect(screen.getAllByRole("radio").map((chip) => chip.textContent)).toEqual([
+    "You",
+    "Acme (organization)",
+    "Desk (bot)",
+  ]);
+  expect(
+    screen.getByRole("radio", { name: "You" }).getAttribute("aria-checked"),
+  ).toBe("true");
+  await user.click(screen.getByRole("radio", { name: "Acme (organization)" }));
+  expect(
+    screen
+      .getByRole("radio", { name: "Acme (organization)" })
+      .getAttribute("aria-checked"),
+  ).toBe("true");
   await user.click(screen.getByRole("button", { name: "Send order" }));
 
   await waitFor(() =>
@@ -171,6 +181,28 @@ test("orders in the person's own name without a subject", async () => {
   );
 });
 
+test("says when the other names could not be read and still orders as the person", async () => {
+  const user = userEvent.setup();
+  show({
+    orderingNames: async () => {
+      throw new Error("the platform is unreachable");
+    },
+  });
+
+  await user.click(
+    await screen.findByRole("button", { name: /Hand-made mug/ }),
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Couldn’t read the other names you may order in: the platform is unreachable",
+  );
+  expect(screen.getAllByRole("radio")).toHaveLength(1);
+  expect(
+    (screen.getByRole("button", { name: "Send order" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+});
+
 test("says why an order was not sent and keeps the form", async () => {
   const user = userEvent.setup();
   show({
@@ -193,11 +225,8 @@ test("says why an order was not sent and keeps the form", async () => {
   );
 });
 
-test("lists the person's orders with their state", async () => {
-  const user = userEvent.setup();
+test("lists the person's orders with their state in the column", async () => {
   show({ myOrders: async () => [order()] });
-
-  await user.click(screen.getByRole("tab", { name: "Your orders" }));
 
   const list = await screen.findByRole("list", { name: "Your orders" });
   expect(within(list).getByText("Two mugs")).toBeTruthy();
@@ -213,7 +242,6 @@ test("reads a delivered order: steps, result, conversation, and asks for changes
     askChanges: asked,
   });
 
-  await user.click(screen.getByRole("tab", { name: "Your orders" }));
   await user.click(await screen.findByText("Two mugs"));
 
   expect(await screen.findByText("Shipped to you.")).toBeTruthy();
@@ -240,7 +268,6 @@ test("writes to the maker and withdraws an open order after asking", async () =>
     withdrawOrder: withdrawn,
   });
 
-  await user.click(screen.getByRole("tab", { name: "Your orders" }));
   await user.click(await screen.findByText("Two mugs"));
   await user.click(await screen.findByRole("button", { name: "Message acme" }));
   await user.type(screen.getByLabelText("Message acme"), "Hello");
@@ -260,7 +287,6 @@ test("offers nothing on a withdrawn order", async () => {
     myOrder: async () => detail({ state: "withdrawn" }),
   });
 
-  await user.click(screen.getByRole("tab", { name: "Your orders" }));
   await user.click(await screen.findByText("Two mugs"));
 
   expect(await screen.findByText("Make it green")).toBeTruthy();
@@ -287,6 +313,5 @@ test("the Store is in Korean", async () => {
 
   expect(await screen.findByRole("heading", { name: "스토어" })).toBeTruthy();
   expect(await screen.findByText("Acme 제작")).toBeTruthy();
-  fireEvent.click(screen.getByRole("tab", { name: "내 주문" }));
   expect(await screen.findByText("아직 주문이 없습니다.")).toBeTruthy();
 });

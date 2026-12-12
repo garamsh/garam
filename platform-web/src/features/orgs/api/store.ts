@@ -94,13 +94,22 @@ export type OrderingName = {
 /**
  * The names the person may order in besides their own: each
  * organization where the server lets them order for it, and each of
- * their active registered bots. A read the server refuses or does not
- * answer leaves its names out; the order itself is checked again where
- * it is placed.
+ * their active registered bots. An organization that denies the check
+ * or the bot list is left out, since the person may not act for it; a
+ * read that fails any other way sets `failed`, so the form says so
+ * instead of offering fewer names in silence. The order itself is
+ * checked again where it is placed.
  */
-export async function lookupOrderingNames(): Promise<OrderingName[]> {
+export async function lookupOrderingNames(): Promise<{
+  names: OrderingName[];
+  failed: boolean;
+}> {
+  let failed = false;
   const [orgs, session] = await Promise.all([
-    listOrgs().catch(() => []),
+    listOrgs().catch(() => {
+      failed = true;
+      return [];
+    }),
     getSession(),
   ]);
   const me = session.status === "signed-in" ? session.user.grn : null;
@@ -113,6 +122,10 @@ export async function lookupOrderingNames(): Promise<OrderingName[]> {
         }).catch(() => null),
         lookupRegisteredBots(slug).catch(() => null),
       ]);
+      // An answer that is neither a decision nor a refusal is a read
+      // that failed.
+      if (may === null || may.get("order") === "unknown") failed = true;
+      if (bots === null || bots.status === "unreachable") failed = true;
       const found: OrderingName[] = [];
       if (may?.get("order") === "allowed") {
         found.push({ kind: "organization", subject: slug, name: org.name });
@@ -131,5 +144,5 @@ export async function lookupOrderingNames(): Promise<OrderingName[]> {
       return found;
     }),
   );
-  return names.flat();
+  return { names: names.flat(), failed };
 }

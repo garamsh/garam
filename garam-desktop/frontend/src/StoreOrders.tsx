@@ -21,13 +21,20 @@ export function useStateWord() {
   return (state: string) => (STATES[state] ? t(STATES[state]) : state);
 }
 
-// The person's orders, the newest first, each opening its order.
+// The person's orders, the newest first, as the column's list: each
+// with its state, the one shown marked, opening its order. It reads
+// again when `reload` changes, so an order just placed or withdrawn is
+// listed as it now stands.
 export function StoreOrders({
   core,
   open,
+  selected,
+  reload,
 }: {
   core: Pick<StoreCore, "myOrders">;
   open: (id: string) => void;
+  selected?: string;
+  reload?: unknown;
 }) {
   const t = useT();
   const stateWord = useStateWord();
@@ -36,43 +43,46 @@ export function StoreOrders({
   useEffect(() => {
     let current = true;
     core.myOrders().then(
-      (read) => current && setOrders(read),
+      (read) => {
+        if (!current) return;
+        setOrders(read);
+        setFailure(undefined);
+      },
       (error) =>
         current && setFailure(t("shop.readFailed", { reason: message(error) })),
     );
     return () => {
       current = false;
     };
-  }, [core, t]);
+  }, [core, t, reload]);
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-1">
       {failure && (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="px-2 text-xs text-danger">
           {failure}
         </p>
       )}
       {orders && orders.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t("shop.noOrders")}</p>
+        <p className="px-2 text-sm text-muted-foreground">
+          {t("shop.noOrders")}
+        </p>
       )}
       {orders && orders.length > 0 && (
-        <ul
-          aria-label={t("shop.yourOrders")}
-          className="divide-y rounded-xl border bg-card"
-        >
+        <ul aria-label={t("shop.yourOrders")} className="flex flex-col gap-0.5">
           {orders.map((order) => (
             <li key={order.id}>
               <button
                 type="button"
                 onClick={() => open(order.id)}
-                className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-accent"
+                aria-current={order.id === selected || undefined}
+                className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-muted/50 ${order.id === selected ? "bg-muted" : ""}`}
               >
-                <span className="flex min-w-0 flex-col">
+                <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm font-semibold">
                     {order.title}
                   </span>
-                  <span className="text-xs text-muted-foreground">
-                    {order.productName} ·{" "}
-                    {new Date(order.placedAt).toLocaleDateString()}
+                  <span className="truncate text-xs text-muted-foreground">
+                    {order.productName}
                   </span>
                 </span>
                 <Badge variant="secondary">{stateWord(order.state)}</Badge>

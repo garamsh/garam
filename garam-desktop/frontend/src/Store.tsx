@@ -4,6 +4,7 @@ import { Textarea } from "@garam/design/ui/textarea";
 import { useEffect, useState } from "react";
 
 import { useT } from "./i18n";
+import { InColumn } from "./ListColumn";
 import { message } from "./message";
 import type { Core } from "./place";
 import type { OrderingName, StoreProduct } from "./shop";
@@ -23,69 +24,75 @@ export type StoreCore = Pick<
   | "withdrawOrder"
 >;
 
-// Where the Store is: its shop window, one product, the person's
-// orders or one of them (mockup 9).
+// Where the Store is: its shop window, one product or one of the
+// person's orders (mockup 9).
 type View =
   | { at: "window" }
   | { at: "product"; id: string }
-  | { at: "orders" }
   | { at: "order"; id: string };
 
 // The Store (ADR-0267): every published product as a card, a product
 // with the order form, and the person's own orders with their
 // conversation. It is nobody's space: the person orders in their own
-// name, an organization's or a bot's, and nothing is paid.
+// name, an organization's or a bot's, and nothing is paid. Browse and
+// the person's orders are the column's list, as the mockup has them.
 export function Store({ core }: { core: StoreCore }) {
   const t = useT();
   const [view, setView] = useState<View>({ at: "window" });
-  const browsing = view.at === "window" || view.at === "product";
+  const browsing = view.at !== "order";
   return (
-    <section aria-label={t("shop.title")} className="flex flex-col gap-4">
-      <h1 className="pt-2 text-2xl font-bold tracking-tight">
-        {t("shop.title")}
-      </h1>
-      <div role="tablist" className="flex gap-2">
-        <Button
-          role="tab"
-          aria-selected={browsing}
-          variant={browsing ? "default" : "outline"}
-          size="sm"
-          onClick={() => setView({ at: "window" })}
+    <div className="flex min-h-0 flex-1">
+      <InColumn>
+        <nav
+          aria-label={t("shop.title")}
+          className="flex shrink-0 flex-col gap-1"
         >
-          {t("shop.browse")}
-        </Button>
-        <Button
-          role="tab"
-          aria-selected={!browsing}
-          variant={!browsing ? "default" : "outline"}
-          size="sm"
-          onClick={() => setView({ at: "orders" })}
-        >
-          {t("shop.yourOrders")}
-        </Button>
-      </div>
-      {view.at === "window" && (
-        <Window core={core} open={(id) => setView({ at: "product", id })} />
-      )}
-      {view.at === "product" && (
-        <ProductPage
-          core={core}
-          id={view.id}
-          back={() => setView({ at: "window" })}
-          ordered={(id) => setView({ at: "order", id })}
-        />
-      )}
-      {view.at === "orders" && (
-        <StoreOrders core={core} open={(id) => setView({ at: "order", id })} />
-      )}
-      {view.at === "order" && (
-        <StoreOrder
-          core={core}
-          id={view.id}
-          back={() => setView({ at: "orders" })}
-        />
-      )}
-    </section>
+          <button
+            type="button"
+            aria-current={browsing || undefined}
+            onClick={() => setView({ at: "window" })}
+            className={`flex w-full items-center rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-muted/50 ${browsing ? "bg-muted" : ""}`}
+          >
+            {t("shop.browse")}
+          </button>
+          <h2 className="px-2 pt-3 text-xs font-semibold text-muted-foreground">
+            {t("shop.yourOrders")}
+          </h2>
+          <StoreOrders
+            core={core}
+            selected={view.at === "order" ? view.id : undefined}
+            reload={view}
+            open={(id) => setView({ at: "order", id })}
+          />
+        </nav>
+      </InColumn>
+      <section
+        aria-label={t("shop.title")}
+        className="flex min-w-0 flex-1 flex-col gap-4"
+      >
+        <h1 className="pt-2 text-2xl font-bold tracking-tight">
+          {t("shop.title")}
+        </h1>
+        {view.at === "window" && (
+          <Window core={core} open={(id) => setView({ at: "product", id })} />
+        )}
+        {view.at === "product" && (
+          <ProductPage
+            core={core}
+            id={view.id}
+            back={() => setView({ at: "window" })}
+            ordered={(id) => setView({ at: "order", id })}
+          />
+        )}
+        {view.at === "order" && (
+          <StoreOrder
+            core={core}
+            id={view.id}
+            back={() => setView({ at: "window" })}
+          />
+        )}
+      </section>
+    </div>
   );
 }
 
@@ -222,6 +229,7 @@ function ProductPage({
   const t = useT();
   const [product, setProduct] = useState<StoreProduct>();
   const [names, setNames] = useState<OrderingName[]>([]);
+  const [namesFailure, setNamesFailure] = useState<string>();
   const [failure, setFailure] = useState<string>();
   useEffect(() => {
     let current = true;
@@ -230,10 +238,14 @@ function ProductPage({
       (error) =>
         current && setFailure(t("shop.readFailed", { reason: message(error) })),
     );
-    // A read of the names that fails leaves the person's own.
+    // A read of the names that fails is said, and leaves the person's own.
     core.orderingNames().then(
       (read) => current && setNames(read),
-      () => {},
+      (error) =>
+        current &&
+        setNamesFailure(
+          t("shop.order.namesFailed", { reason: message(error) }),
+        ),
     );
     return () => {
       current = false;
@@ -272,6 +284,7 @@ function ProductPage({
             core={core}
             product={product.id}
             names={names}
+            namesFailure={namesFailure}
             cancel={back}
             ordered={ordered}
           />
@@ -287,12 +300,14 @@ function OrderForm({
   core,
   product,
   names,
+  namesFailure,
   cancel,
   ordered,
 }: {
   core: Pick<StoreCore, "placeStoreOrder">;
   product: string;
   names: OrderingName[];
+  namesFailure?: string;
   cancel: () => void;
   ordered: (id: string) => void;
 }) {
@@ -347,26 +362,41 @@ function OrderForm({
           onChange={(event) => setRequest(event.target.value)}
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm">
-        <span>{t("shop.order.as")}</span>
-        <select
-          value={as}
-          onChange={(event) => setAs(event.target.value)}
-          className="h-9 rounded-md border bg-background px-2 text-sm"
+      <div className="flex flex-col gap-1 text-sm">
+        <span id="shop-order-as">{t("shop.order.as")}</span>
+        <div
+          role="radiogroup"
+          aria-labelledby="shop-order-as"
+          className="flex flex-wrap gap-2"
         >
-          <option value="me">{t("shop.order.you")}</option>
-          {names.map((name) => (
-            <option
-              key={`${name.kind}:${name.subject}`}
-              value={`${name.kind}:${name.subject}`}
+          {[
+            { value: "me", label: t("shop.order.you") },
+            ...names.map((name) => ({
+              value: `${name.kind}:${name.subject}`,
+              label:
+                name.kind === "bot"
+                  ? t("shop.order.bot", { name: name.name })
+                  : t("shop.order.organization", { name: name.name }),
+            })),
+          ].map((choice) => (
+            <button
+              key={choice.value}
+              type="button"
+              role="radio"
+              aria-checked={as === choice.value}
+              onClick={() => setAs(choice.value)}
+              className={`h-8 rounded-full border px-3 text-sm ${as === choice.value ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-accent"}`}
             >
-              {name.kind === "bot"
-                ? t("shop.order.bot", { name: name.name })
-                : t("shop.order.organization", { name: name.name })}
-            </option>
+              {choice.label}
+            </button>
           ))}
-        </select>
-      </label>
+        </div>
+        {namesFailure && (
+          <p role="alert" className="text-xs text-danger">
+            {namesFailure}
+          </p>
+        )}
+      </div>
       <p className="text-xs text-muted-foreground">{t("shop.order.free")}</p>
       {failure && (
         <p role="alert" className="text-xs text-danger">

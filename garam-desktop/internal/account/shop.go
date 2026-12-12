@@ -304,8 +304,11 @@ func (c *Client) Withdraw(ctx context.Context, id string) error {
 
 // OrderingNames lists the names the person may order in besides their
 // own: each organization the platform lets them order for, and each of
-// their active registered bots. A read the platform refuses leaves its
-// names out; the order is checked again where it is placed.
+// their active registered bots. An organization whose answer is a
+// denial, or that no longer exists, is left out, since the person may
+// not act for it; a read that fails any other way is the call's error,
+// so the form says so rather than offering fewer names in silence. The
+// order is checked again where it is placed.
 func (c *Client) OrderingNames(ctx context.Context) ([]OrderingName, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
@@ -325,11 +328,20 @@ func (c *Client) OrderingNames(ctx context.Context) ([]OrderingName, error) {
 	var names []OrderingName
 	for _, org := range orgs {
 		decisions, err := c.CheckPermissions(ctx, org.ID, []Check{{Action: "iam:product.order"}})
+		if err != nil && !leftOut(err) {
+			return nil, err
+		}
 		if err == nil && len(decisions) == 1 && decisions[0].Decision == "allow" {
 			names = append(names, OrderingName{Kind: "organization", Subject: org.ID, Name: org.Name})
 		}
 		bots, err := api.ListRegisteredBotsWithResponse(ctx, org.ID)
-		if err != nil || bots.JSON200 == nil {
+		if err != nil {
+			return nil, errorx.Wrap(err, "read the registered bots", errorx.KindUnavailable)
+		}
+		if bots.JSON200 == nil {
+			if err := refusal(bots.HTTPResponse, bots.Body); !leftOut(err) {
+				return nil, err
+			}
 			continue
 		}
 		for _, b := range bots.JSON200.Bots {
@@ -339,4 +351,10 @@ func (c *Client) OrderingNames(ctx context.Context) ([]OrderingName, error) {
 		}
 	}
 	return names, nil
+}
+
+// leftOut says whether a refused read only means the person may not act
+// there: the platform denied it or the organization is gone.
+func leftOut(err error) bool {
+	return errorx.IsKind(err, errorx.KindPermissionDenied) || errorx.IsKind(err, errorx.KindNotFound)
 }

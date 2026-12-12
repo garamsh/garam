@@ -14,6 +14,8 @@ export const storeEn = {
   "shop.order.need": "What do you need?",
   "shop.order.title": "Title",
   "shop.order.as": "Order as",
+  "shop.order.namesFailed":
+    "Couldn’t read the other names you may order in: {reason}. You can still order as yourself.",
   "shop.order.you": "You",
   "shop.order.organization": "{name} (organization)",
   "shop.order.bot": "{name} (bot)",

@@ -143,16 +143,74 @@ describe("the Store", () => {
       StoreProductPage({ params: Promise.resolve({ product: PRODUCT }) }),
     );
 
-    const choose = screen.getByRole("combobox", { name: "Order as" });
-    const options = Array.from(choose.querySelectorAll("option")).map(
-      (option) => option.value,
-    );
-    expect(options).toContain("me");
-    expect(options).toContain("organization:acme");
-    expect(options).toContain("bot:grn:root/iam/org/acme/bot/desk");
+    const chips = screen.getAllByRole("radio").map((chip) => chip.textContent);
+    expect(chips).toEqual(["You", "Acme (organization)", "Desk · Acme (bot)"]);
+    expect(screen.getByRole("radio", { name: "You" })).toBeChecked();
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(
       screen.getByText("Free for now · no payment in this version"),
     ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Send order" })).toBeEnabled();
+  });
+
+  it("leaves out an organization that denies ordering and a bot of someone else", async () => {
+    const bot = (name: string, owner: string, ownerName: string) => ({
+      grn: `grn:root/iam/org/acme/bot/${name}`,
+      name,
+      state: "active",
+      startedBy: "owner",
+      owner: { grn: owner, name: ownerName },
+      createdAt: "2026-12-13T00:00:00Z",
+    });
+    server.use(
+      http.get(`${API_URL}/store/products/${PRODUCT}`, () =>
+        HttpResponse.json(storeProduct),
+      ),
+      http.get(`${API_URL}/orgs`, () => HttpResponse.json([acme])),
+      answerPermissionChecks(() => "deny"),
+      http.get(`${API_URL}/orgs/acme/registered-bots`, () =>
+        HttpResponse.json({
+          bots: [
+            bot("mine", alice.grn, "Alice"),
+            bot("theirs", "grn:root/iam/user/kim", "Kim"),
+          ],
+        }),
+      ),
+    );
+    await renderServerComponent(
+      StoreProductPage({ params: Promise.resolve({ product: PRODUCT }) }),
+    );
+
+    expect(
+      screen.getAllByRole("radio").map((chip) => chip.textContent),
+    ).toEqual(["You", "mine · Acme (bot)"]);
+    // A denial is an answer, not a failed read.
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says when the other names could not be read and still orders as the person", async () => {
+    server.use(
+      http.get(`${API_URL}/store/products/${PRODUCT}`, () =>
+        HttpResponse.json(storeProduct),
+      ),
+      http.get(`${API_URL}/orgs`, () => HttpResponse.json([acme])),
+      http.post(
+        `${API_URL}/orgs/acme/permission-checks`,
+        () => new HttpResponse(null, { status: 503 }),
+      ),
+      http.get(
+        `${API_URL}/orgs/acme/registered-bots`,
+        () => new HttpResponse(null, { status: 503 }),
+      ),
+    );
+    await renderServerComponent(
+      StoreProductPage({ params: Promise.resolve({ product: PRODUCT }) }),
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Couldn’t read the other names you may order in.",
+    );
+    expect(screen.getAllByRole("radio")).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Send order" })).toBeEnabled();
   });
 

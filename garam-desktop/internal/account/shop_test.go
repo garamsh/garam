@@ -236,6 +236,54 @@ func TestOrderingNames_AreTheOrganizationsAndBotsThePersonMayOrderIn(t *testing.
 	}, got)
 }
 
+func TestOrderingNames_LeaveOutADeniedOrganizationAndAForeignBot(t *testing.T) {
+	bot := func(org, name, owner string) map[string]any {
+		return map[string]any{"grn": "grn:root/iam/org/" + org + "/bot/" + name, "name": name, "state": "active", "startedBy": "owner",
+			"owner": map[string]any{"grn": "grn:root/iam/user/" + owner, "name": owner}, "createdAt": placedAt}
+	}
+	api := &shopAPI{answers: map[string]any{
+		"GET /me": map[string]any{"grn": "grn:root/iam/user/sam", "nickname": "sam"},
+		"GET /orgs": []any{
+			map[string]any{"grn": "grn:root/iam/org/acme", "name": "Acme", "role": "member"},
+			map[string]any{"grn": "grn:root/iam/org/beta", "name": "Beta", "role": "member"},
+		},
+		"POST /orgs/acme/permission-checks": map[string]any{"results": []any{map[string]any{"action": "iam:product.order", "decision": "deny"}}},
+		"POST /orgs/beta/permission-checks": map[string]any{"results": []any{map[string]any{"action": "iam:product.order", "decision": "allow"}}},
+		"GET /orgs/acme/registered-bots":    map[string]any{"bots": []any{bot("acme", "theirs", "kim")}},
+		"GET /orgs/beta/registered-bots":    map[string]any{"bots": []any{bot("beta", "mine", "sam"), bot("beta", "theirs", "kim")}},
+	}}
+	c := api.client(t)
+
+	got, err := c.OrderingNames(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, []account.OrderingName{
+		{Kind: "organization", Subject: "beta", Name: "Beta"},
+		{Kind: "bot", Subject: "grn:root/iam/org/beta/bot/mine", Name: "mine · Beta"},
+	}, got)
+}
+
+func TestOrderingNames_ASuspendedOrganizationIsLeftOutAndAFailedReadIsSaid(t *testing.T) {
+	answers := func() map[string]any {
+		return map[string]any{
+			"GET /me":                           map[string]any{"grn": "grn:root/iam/user/sam", "nickname": "sam"},
+			"GET /orgs":                         []any{map[string]any{"grn": "grn:root/iam/org/acme", "name": "Acme", "role": "member"}},
+			"POST /orgs/acme/permission-checks": map[string]any{"results": []any{map[string]any{"action": "iam:product.order", "decision": "allow"}}},
+			"GET /orgs/acme/registered-bots":    map[string]any{"bots": []any{}},
+		}
+	}
+
+	denied := &shopAPI{answers: answers(), statuses: map[string]int{"GET /orgs/acme/registered-bots": http.StatusForbidden}}
+	got, err := denied.client(t).OrderingNames(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []account.OrderingName{{Kind: "organization", Subject: "acme", Name: "Acme"}}, got)
+
+	broken := &shopAPI{answers: answers(), statuses: map[string]int{"POST /orgs/acme/permission-checks": http.StatusServiceUnavailable}}
+	_, err = broken.client(t).OrderingNames(t.Context())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "refused here")
+}
+
 func TestOrgProducts_BoardAndOrders(t *testing.T) {
 	product := map[string]any{"id": "p-1", "org": "acme", "name": "Mug", "manager": "grn:root/iam/user/sam", "published": true,
 		"processes": 1, "openItems": 1, "createdAt": placedAt,

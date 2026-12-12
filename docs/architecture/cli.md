@@ -4,8 +4,7 @@ What the one client CLI, the `garam` binary `garam-cli/` builds, is
 responsible for: how a person signs one in, how an agent runs it, what
 it keeps between runs, what it calls, and what it does not decide. The
 server binaries' commands are [overview.md](./overview.md)'s module
-list, [deployment-contract.md](./deployment-contract.md)'s and
-[cowork.md](../../cowork/docs/cowork.md)'s.
+list, and [deployment-contract.md](./deployment-contract.md)'s.
 
 ## Contents
 - What it is
@@ -27,8 +26,8 @@ server's `platform/cmd/garam`
 [ADR-0132](./adr/0132-a-root-folder-is-an-executable-unit-named-service-surface-and-code-libraries-sit-under-lib.md)).
 Both binaries are named `garam`; the client carries no server command
 and the server no user command. It is the one client of every service
-on the platform: cowork's client commands are its too, and the
-`cowork` binary carries none
+on the platform: a service's client commands are its too, and a
+service's binary carries none
 ([ADR-0133](./adr/0133-garam-is-the-one-client-cli-and-carries-every-services-commands-from-garam-cli.md)).
 It imports no service's `internal/`. The user commands sit at the top
 level:
@@ -43,25 +42,20 @@ level:
 | `garam operators ...` | the organization's operators, their keys, delegation and control endpoint, derived (§The commands it derives) |
 | `garam agents list`, `garam agents get <agent>` | the organization's agents, with each one's name |
 | `garam agents rename <agent> <name>`, `--clear` | names an agent, or clears its name ([ADR-0119](./adr/0119-a-managed-agent-carries-a-display-name-on-its-own-record-set-at-creation-and-renamed-on-agent-rename.md)) |
-| `garam cowork ...` | cowork's pages, channels and their messages, tasks and artifacts, derived (§The commands it derives) |
-| `garam cowork pages read <page>`, `pages create`, `search <query>` | a page's content as Markdown, a page created with its paragraphs, and pages and messages found, through cowork's MCP tools (§What it calls) |
-| `garam mcp cowork` | serves cowork's tools to a local MCP client over stdio, as the session |
 
 Every one of them takes `--endpoint`, `--org` and `--output`
 (`-o table`, the default, or `-o json`, which writes the API's own
-objects). `cowork` and `mcp cowork` also take `--cowork-endpoint`.
+objects).
 
 ## The commands it derives
 
 Every browser API operation becomes a command derived from
-`platform/api/openapi.yaml` ([ADR-0122](./adr/0122-the-cli-derives-a-command-for-every-browser-api-operation-and-writes-a-secret-to-a-file-alone.md)), and every operation of
-`cowork/api/openapi.yaml` one under `garam cowork` (ADR-0133).
+`platform/api/openapi.yaml` ([ADR-0122](./adr/0122-the-cli-derives-a-command-for-every-browser-api-operation-and-writes-a-secret-to-a-file-alone.md)).
+
 `garam-cli/internal/cli/cligen` writes
 `garam-cli/internal/cli/commands.gen.go` from the platform's
-specification and `garam-cli/internal/cli/commands.yaml`, and
-`garam-cli/internal/cli/cowork.gen.go` from cowork's and
-`garam-cli/internal/cli/cowork.yaml`, which `make -C garam-cli gen`
-runs and `make -C garam-cli check-gen` holds current.
+specification and `garam-cli/internal/cli/commands.yaml`, which
+`make -C garam-cli gen` runs and `make -C garam-cli check-gen` holds current.
 
 - **Grammar.** `garam <noun>... <verb> [arguments]`:
   - the nouns are the path's static segments;
@@ -72,8 +66,8 @@ runs and `make -C garam-cli check-gen` holds current.
     (`invitations accept <token>`);
   - query parameters and body properties are kebab-case flags, an
     object one as JSON or `@file`, and `--body` sends the whole body,
-    except where a body property is itself named `body`, as a cowork
-    message's is: the flag is that property's.
+    except where a body property is itself named `body`: the flag is that
+    property's.
   - `commands.yaml` renames the few whose derived name reads badly.
 - **Sessions.** An operation the specification lets a caller reach
   with none (`security: []`, as `getInvitation` is) sends no session,
@@ -92,7 +86,7 @@ runs and `make -C garam-cli check-gen` holds current.
   removed if garam refuses or cannot be reached. The command prints the
   answer without the secret and names the file on stderr; without
   `--out`, or with a file already there, it sends nothing.
-- **Coverage.** Each of the platform's 111 operations and cowork's 28
+- **Coverage.** Each of the platform's 111 operations
   is derived, served by a hand-written command, excluded with its
   reason, or pending, and in exactly one of those. `cligen` refuses
   anything else, and so does
@@ -124,8 +118,7 @@ out.
 lets an agent run the CLI as itself, with no sign-in and no browser
 step. Today every command presents a person's session. When it is
 built it is read where the session's bearer is answered,
-`lib/session`, so cowork's commands and its bridge take
-it with the platform's (ADR-0133).
+`lib/session`, so every command takes it (ADR-0133).
 
 - **A service that rests on garam reads the same token.** codehub's
   `ch` reads the garam session, or the file `GARAM_TOKEN_FILE` names,
@@ -174,18 +167,6 @@ grant and the refresh, and the bearer every command presents
   `lib/platform-sdk-go`, the client and types oapi-codegen generates
   from `platform/api/openapi.yaml`, for every operation
   (`make -C lib/platform-sdk-go gen`; `check-gen` holds it current).
-- **cowork's API**, through `lib/cowork-sdk-go`, generated from
-  `cowork/api/openapi.yaml` on the same terms, as the platform session
-  the command holds. cowork is the origin `--cowork-endpoint` names,
-  else `COWORK_ENDPOINT`, else `https://cowork.garam.sh`, on the
-  endpoint's terms below, since the session's tokens cross it too. The
-  API is at `<origin>/api` (ADR-0135).
-- **cowork's MCP tools** for what its API does not carry, a page's
-  content: `pages read`, `pages create` and `search` call `read_page`,
-  `create_page` and `search` at cowork's `/mcp`, and `mcp cowork`
-  relays a local client's messages there. A tool's refusal exits by
-  the kind its `_meta` names
-  ([cowork.md](../../cowork/docs/cowork.md) §MCP).
 - **The endpoint.** It comes from `--endpoint`, else `GARAM_ENDPOINT`,
   else `https://garam.sh`, and is an origin. It is `https`, or `http` to
   a loopback address alone, because a session's tokens cross it. The
@@ -235,8 +216,7 @@ API's message under its kind.
   platform through a generated SDK
 - [ADR-0133](./adr/0133-garam-is-the-one-client-cli-and-carries-every-services-commands-from-garam-cli.md)
   — `garam`, built from `garam-cli/`, is the one client of every
-  service, with cowork's commands under `garam cowork`, its bridge as
-  `garam mcp cowork`, and one package for the session
+  service, with one package for the session
 - [ADR-0141](./adr/0141-garam-is-an-oidc-issuer-that-exchanges-sessions-for-audience-bound-tokens-and-services-call-the-policy-service-directly.md)
   — the session the CLI holds is exchanged at garam's issuer for a
   token bound to one service; unbuilt

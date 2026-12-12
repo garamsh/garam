@@ -127,7 +127,11 @@ export function Settings({
       ? asked
       : ofTheOrg[0];
   const thisPc = { label: t("settings.thisPc"), mark: <PcMark />, sections: OF_THIS_PC };
-  const me = { label: t("settings.me"), mark: <PersonMark />, sections: OF_THE_PERSON };
+  const me = {
+    label: t("settings.me"),
+    mark: <PersonMark name={account.person?.name} />,
+    sections: OF_THE_PERSON,
+  };
   const groups = [
     me,
     org
@@ -261,13 +265,16 @@ function Page({
   }
 }
 
-function PersonMark() {
+// The mark of "Me": the first letter of the person's name, or a person's
+// outline until the core has told it.
+function PersonMark({ name }: { name?: string }) {
+  const initial = name?.trim().slice(0, 1).toUpperCase();
   return (
     <span
       aria-hidden
-      className="flex size-6 items-center justify-center rounded-full border bg-muted"
+      className="flex size-6 items-center justify-center rounded-full border bg-muted text-xs font-semibold"
     >
-      <UserIcon className="size-3.5 text-muted-foreground" />
+      {initial || <UserIcon className="size-3.5 text-muted-foreground" />}
     </span>
   );
 }

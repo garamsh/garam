@@ -347,3 +347,10 @@ test("lists the person's sections first and opens AI accounts with the Claude lo
   ).toBeDefined();
   expect(screen.getByRole("button", { name: "Sign in again" })).toBeDefined();
 });
+
+test("the mark of Me is the first letter of the person's name", () => {
+  show("profile");
+
+  const group = screen.getByRole("group", { name: "Me" });
+  expect(group.textContent).toContain("S");
+});

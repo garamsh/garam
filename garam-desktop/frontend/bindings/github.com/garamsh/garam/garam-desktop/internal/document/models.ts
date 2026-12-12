@@ -393,6 +393,18 @@ export interface Suggestion {
 }
 
 /**
+ * SuggestionSet is the open suggestions on a document with the
+ * checkpoint their places refer to: Version is the version of the live
+ * text at that checkpoint and StateVector its Yjs state vector, so a
+ * page maps each place through the updates it holds beyond them.
+ */
+export interface SuggestionSet {
+    "version": number;
+    "stateVector": string | null;
+    "suggestions": Suggestion[] | null;
+}
+
+/**
  * Summary is a document without its content, as a list shows it.
  */
 export interface Summary {

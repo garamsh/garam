@@ -244,6 +244,16 @@ type Suggestion struct {
 	DecidedAt time.Time `json:"decidedAt,omitzero"`
 }
 
+// SuggestionSet is the open suggestions on a document with the
+// checkpoint their places refer to: Version is the version of the live
+// text at that checkpoint and StateVector its Yjs state vector, so a
+// page maps each place through the updates it holds beyond them.
+type SuggestionSet struct {
+	Version     int          `json:"version"`
+	StateVector []byte       `json:"stateVector"`
+	Suggestions []Suggestion `json:"suggestions"`
+}
+
 // NewSuggestion is a suggested change to Version's content: Old, which
 // stands there once, replaced by New, or the span At replaced by New.
 type NewSuggestion struct {

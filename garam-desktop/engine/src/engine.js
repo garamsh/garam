@@ -36,6 +36,7 @@ globalThis.engine = {
     Y.applyUpdate(doc(handle), update);
   },
   state: (handle) => Y.encodeStateAsUpdate(doc(handle)),
+  stateVector: (handle) => Y.encodeStateVector(doc(handle)),
   text: (handle) => doc(handle).getText(FIELD).toString(),
   // edit applies a delta of retain, delete and insert operations, as a
   // JSON array, in one transaction, and answers the update it made.

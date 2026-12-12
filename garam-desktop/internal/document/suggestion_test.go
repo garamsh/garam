@@ -8,6 +8,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 func TestSuggestion_IsPlacedAfterTheDocumentMovesAndAcceptedOverIt(t *testing.T) {
@@ -197,4 +198,36 @@ func TestCopy_ThatNoLongerMergesIsShownAgainstItsVersion(t *testing.T) {
 	got, err := h.Get(ctx, d.ID)
 	require.NoError(t, err)
 	assert.Equal(t, "Intro\nA new body\nEnd\n", got.Content)
+}
+
+func TestSuggestionsAt_AnswersTheCheckpointVersionAndStateVectorTheirPlacesRefer(t *testing.T) {
+	h := newHub(t)
+	ctx := t.Context()
+	d, err := h.Create(ctx, participant.OwnerID, textDraft("Ship the hub on Friday.\n"))
+	require.NoError(t, err)
+	page := h.join(participant.OwnerID, d.ID)
+	_, err = h.Suggest(ctx, "mira", document.NewSuggestion{
+		Document: d.ID, Version: 1, Old: "Friday", New: "Monday", Note: "the release moved",
+	})
+	require.NoError(t, err)
+
+	require.NoError(t, page.push(page.edit(document.Op{Insert: "Plan: "})))
+	first, err := h.SuggestionsAt(ctx, d.ID)
+	require.NoError(t, err)
+	vector, err := page.content.StateVector()
+	require.NoError(t, err)
+	assert.Equal(t, 2, first.Version, "the live edit is checkpointed with the places")
+	assert.Equal(t, vector, first.StateVector, "the vector holds the edit the places include")
+	require.Len(t, first.Suggestions, 1)
+	assert.Equal(t, &document.Range{Start: 22, End: 28}, first.Suggestions[0].Place)
+
+	require.NoError(t, page.push(page.edit(document.Op{Insert: "Hub "})))
+	second, err := h.SuggestionsAt(ctx, d.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 3, second.Version)
+	assert.NotEqual(t, first.StateVector, second.StateVector)
+	assert.Equal(t, &document.Range{Start: 26, End: 32}, second.Suggestions[0].Place)
+
+	_, err = h.SuggestionsAt(ctx, "missing")
+	assert.Equal(t, errorx.KindNotFound, errorx.KindOf(err))
 }

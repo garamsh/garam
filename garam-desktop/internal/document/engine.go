@@ -15,6 +15,9 @@ type Content interface {
 	Apply(update []byte) error
 	// State answers the whole state as one update.
 	State() ([]byte, error)
+	// StateVector answers the state vector of the state: which edits
+	// of each client it holds, in Yjs's encoding.
+	StateVector() ([]byte, error)
 	// Text answers the content as text.
 	Text() (string, error)
 	// Edit applies delta in one step and answers the update it made.

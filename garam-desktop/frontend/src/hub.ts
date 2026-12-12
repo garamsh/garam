@@ -257,7 +257,7 @@ export const hubCore = {
   undoDocumentVersion: async (id: string, number: number) =>
     await DocumentService.UndoDocumentVersion(id, number),
   documentSuggestions: async (id: string) =>
-    (await DocumentService.DocumentSuggestions(id)) ?? [],
+    (await DocumentService.DocumentSuggestions(id))?.suggestions ?? [],
   suggestDocumentChange: async (suggestion: NewSuggestion) =>
     await DocumentService.SuggestDocumentChange(suggestion),
   decideDocumentSuggestion: async (id: string, accept: boolean) =>

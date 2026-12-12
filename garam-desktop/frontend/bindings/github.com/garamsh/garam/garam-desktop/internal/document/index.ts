@@ -24,6 +24,7 @@ export type {
     Rule,
     Session,
     Suggestion,
+    SuggestionSet,
     Summary,
     Version
 } from "./models.js";

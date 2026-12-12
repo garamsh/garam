@@ -138,9 +138,10 @@ export function DocumentHistory(id: string): $CancellablePromise<document$0.Vers
 }
 
 /**
- * DocumentSuggestions answers the open suggestions on the document.
+ * DocumentSuggestions answers the open suggestions on the document with
+ * the version and Yjs state vector of the live text their places refer to.
  */
-export function DocumentSuggestions(id: string): $CancellablePromise<document$0.Suggestion[] | null> {
+export function DocumentSuggestions(id: string): $CancellablePromise<document$0.SuggestionSet> {
     return $Call.ByID(437730682, id);
 }
 

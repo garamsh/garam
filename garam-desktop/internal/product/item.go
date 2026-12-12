@@ -1,6 +1,7 @@
 package product
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -113,7 +114,7 @@ func (s *service) CreateItem(ctx context.Context, actor, task string, d ItemDraf
 	}
 	now := s.now().UTC()
 	i := Item{
-		ID: rand.Text(), Product: at.Product, Process: at.ID, Title: d.Title, Content: d.Content,
+		ID: cmp.Or(d.ID, rand.Text()), Product: at.Product, Process: at.ID, Title: d.Title, Content: d.Content,
 		State: StateOpen, SubItems: []string{}, ChangedAt: now,
 	}
 	r := record(actor, task, i, Process{}, at, now,

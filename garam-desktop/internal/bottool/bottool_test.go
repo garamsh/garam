@@ -346,7 +346,7 @@ func TestCall_SendsAsTheCallFromItsTask(t *testing.T) {
 
 func TestCall_ChatsToTheConversationItNames(t *testing.T) {
 	sent := &messages{}
-	s := bottool.NewService(sent, participants{}, newDocuments(), newProducts(), &servers{}, nil)
+	s := bottool.NewService(sent, participants{}, newDocuments(), newProducts(), &orders{}, &servers{}, nil)
 
 	answer := s.Call(t.Context(), call(bottool.SendChat, `{"to":"owner","text":"hi","conversation":"c1"}`))
 
@@ -480,7 +480,7 @@ func TestCall_ExportsACanvasPageWithTheImagesTheHubKeeps(t *testing.T) {
 	d := canvasDocuments()
 	d.held.Content = "garam-canvas 1\n" + `# {"id":"p1","name":"Page 1"}` + "\n" +
 		`{"id":"i1","type":"image","x":5,"y":6,"width":40,"height":30,"fileId":"f1"}`
-	s := bottool.NewService(&messages{}, participants{}, d, newProducts(), &servers{}, nil)
+	s := bottool.NewService(&messages{}, participants{}, d, newProducts(), &orders{}, &servers{}, nil)
 
 	bare := s.Call(t.Context(), call(bottool.ExportCanvasPage, `{"id":"d1","page":"p1"}`))
 	d.images = []document.Image{{Document: "d1", ID: "f1", Mime: "image/png", Data: data}}

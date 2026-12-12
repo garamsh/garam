@@ -50,6 +50,9 @@ on `dev` and in the open pull requests, which hold none after 0234.
    hold or a denial reads as the move's own outcome. The orderer needs
    no permission toward the owner of the process: ordering is the
    Store's, and the Store's intake is the owner's.
+   The order is kept before its item, under the identifier the item
+   takes, so that a write that fails leaves no item without an order;
+   where the item cannot be made the order is forgotten again.
 4. **Progress is what the item's moves reached.** An order is `open`
    while its item is, `delivered` when its item is done and `withdrawn`
    when its item or product is gone and no result was kept. It lists
@@ -59,6 +62,9 @@ on `dev` and in the open pull requests, which hold none after 0234.
    done.** The result is the content of the item as the last process
    left it; it is stored with the time it was first read done and is
    not changed by later edits to the item or the removal of the product.
+   Removing a product from the page first keeps the delivery of every
+   order of it whose item is done and not yet read, so that the removal
+   does not turn a finished order into a withdrawn one.
    Reading is delivery: nothing is pushed, since the orderer is on this
    PC and reads through `read_order` or the Store.
 6. **Whoever reads sees only their orders; the owner sees all.** An

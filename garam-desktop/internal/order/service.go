@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -29,6 +30,10 @@ type Service interface {
 	// Received answers the orders placed on the products of
 	// organization, whoever placed them, the latest first.
 	Received(ctx context.Context, organization string) ([]Order, error)
+	// Settle keeps the delivery of every order of the product whose item
+	// is done and not yet read, which the removal of the product would
+	// otherwise take with its items.
+	Settle(ctx context.Context, productID string) error
 }
 
 type service struct {
@@ -59,21 +64,34 @@ func (s *service) Place(ctx context.Context, orderer, productID string, d Draft)
 	if len(processes) == 0 {
 		return Order{}, ErrNoProcess
 	}
-	item, err := s.products.CreateItem(ctx, participant.OwnerID, "", product.ItemDraft{
-		Product: prod.ID, Process: entry(processes).ID, Title: d.Title,
-		Content: fmt.Sprintf("Order from %s.\n\n%s", orderer, d.Request),
-	})
-	if err != nil {
-		return Order{}, err
-	}
+	// The order is kept before its item exists, under the identifier the
+	// item will take, so that a write that fails leaves no item without
+	// an order: an order whose item was never made reads as withdrawn,
+	// and is forgotten again below.
 	r := Record{
 		ID: rand.Text(), Product: prod.ID, Organization: prod.Organization, Orderer: orderer,
-		Title: item.Title, Request: d.Request, Item: item.ID, PlacedAt: s.now(),
+		Title: strings.TrimSpace(d.Title), Request: d.Request, Item: rand.Text(), PlacedAt: s.now(),
 	}
 	if err := s.repository.Add(ctx, r); err != nil {
 		return Order{}, err
 	}
+	_, err = s.products.CreateItem(ctx, participant.OwnerID, "", product.ItemDraft{
+		ID: r.Item, Product: prod.ID, Process: entry(processes).ID, Title: d.Title,
+		Content: fmt.Sprintf("Order from %s.\n\n%s", orderer, d.Request),
+	})
+	if err != nil {
+		return Order{}, errors.Join(err, s.repository.Remove(context.WithoutCancel(ctx), r.ID))
+	}
 	return s.read(ctx, r)
+}
+
+func (s *service) Settle(ctx context.Context, productID string) error {
+	records, err := s.repository.OfProduct(ctx, productID)
+	if err != nil {
+		return err
+	}
+	_, err = s.readAll(ctx, records)
+	return err
 }
 
 // orderer answers nil where id is a participant, not a group.

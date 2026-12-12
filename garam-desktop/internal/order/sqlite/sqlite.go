@@ -81,6 +81,32 @@ func (r *Repository) Deliver(ctx context.Context, id, result string, at time.Tim
 	return nil
 }
 
+// Remove implements order.Repository.
+func (r *Repository) Remove(ctx context.Context, id string) error {
+	if _, err := r.db.ExecContext(ctx, "DELETE FROM orders WHERE id = ?", id); err != nil {
+		return errorx.Wrap(err, "forget the order")
+	}
+	return nil
+}
+
+// OfProduct implements order.Repository.
+func (r *Repository) OfProduct(ctx context.Context, product string) (all []order.Record, err error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT "+columns+" FROM orders WHERE product = ? ORDER BY seq DESC", product)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the orders of the product")
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	all = []order.Record{}
+	for rows.Next() {
+		o, err := scan(rows)
+		if err != nil {
+			return nil, errorx.Wrap(err, "list the orders of the product")
+		}
+		all = append(all, o)
+	}
+	return all, rows.Err()
+}
+
 type scanner interface{ Scan(dest ...any) error }
 
 func scan(row scanner) (order.Record, error) {

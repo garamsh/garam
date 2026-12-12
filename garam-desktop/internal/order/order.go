@@ -117,4 +117,8 @@ type Repository interface {
 	// Deliver keeps result as the delivery of the order id unless it
 	// has one.
 	Deliver(ctx context.Context, id, result string, at time.Time) error
+	// Remove forgets the order id, which is none when it is unknown.
+	Remove(ctx context.Context, id string) error
+	// OfProduct answers the orders placed on the product.
+	OfProduct(ctx context.Context, product string) ([]Record, error)
 }

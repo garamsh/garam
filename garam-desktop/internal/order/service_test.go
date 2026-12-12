@@ -3,6 +3,7 @@ package order_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -217,4 +218,67 @@ func TestPlace_RefusesAPublishedProductThatRunsNoProcess(t *testing.T) {
 	_, err := orders.Place(t.Context(), "mira", "p1", order.Draft{Title: "x", Request: "x"})
 
 	assert.ErrorIs(t, err, order.ErrNoProcess)
+}
+
+// TestOrder_DoneBeforeItsProductWentStillReadsDeliveredWithItsResult
+// holds that the removal of a product keeps the result of an item that
+// was done and not yet read: settling the product's orders first, as
+// the page's removal does, keeps the delivery.
+func TestOrder_DoneBeforeItsProductWentStillReadsDeliveredWithItsResult(t *testing.T) {
+	h := newHub(t)
+	ctx := t.Context()
+	p, processes := h.published()
+	placed, err := h.orders.Place(ctx, "mira", p.ID, order.Draft{Title: "Kit", Request: "a"})
+	require.NoError(t, err)
+	_, err = h.products.HandOn(ctx, "kai", "", placed.Item, []string{processes[1].ID})
+	require.NoError(t, err)
+	_, err = h.products.ChangeItem(ctx, "lena", placed.Item, product.ItemDraft{Title: "Kit", Content: "The kit."})
+	require.NoError(t, err)
+	_, err = h.products.Finish(ctx, "lena", "", placed.Item)
+	require.NoError(t, err)
+
+	require.NoError(t, h.orders.Settle(ctx, p.ID))
+	require.NoError(t, h.products.RemoveProduct(ctx, participant.OwnerID, p.ID))
+
+	got, err := h.orders.Order(ctx, "mira", placed.ID)
+	require.NoError(t, err)
+	assert.Equal(t, order.StateDelivered, got.State)
+	assert.Equal(t, "The kit.", got.Result)
+}
+
+// failing is a Products whose item cannot be made.
+type failing struct{ order.Products }
+
+func (failing) CreateItem(context.Context, string, string, product.ItemDraft) (product.Item, error) {
+	return product.Item{}, errors.New("the item cannot be kept")
+}
+
+// TestPlace_LeavesNoOrderWhenItsItemCannotBeMade holds that a write that
+// fails after the order was kept forgets the order again, and that an
+// order is kept before its item, under the identifier the item takes.
+func TestPlace_LeavesNoOrderWhenItsItemCannotBeMade(t *testing.T) {
+	h := newHub(t)
+	p, _ := h.published()
+	participants := participant.NewService(participantsqlite.New(h.db), noDaemon{})
+	orders := order.NewService(ordersqlite.New(h.db), failing{h.products}, participants, func() time.Time { return h.now })
+
+	_, err := orders.Place(t.Context(), "mira", p.ID, order.Draft{Title: "Kit", Request: "a"})
+
+	require.Error(t, err)
+	got, err := orders.Orders(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Empty(t, got)
+}
+
+func TestPlace_TakesTheIdentifierItsOrderWasKeptWith(t *testing.T) {
+	h := newHub(t)
+	p, _ := h.published()
+	placed, err := h.orders.Place(t.Context(), "mira", p.ID, order.Draft{Title: "Kit", Request: "a"})
+	require.NoError(t, err)
+	records, err := ordersqlite.New(h.db).OfProduct(t.Context(), p.ID)
+	require.NoError(t, err)
+	require.Len(t, records, 1)
+	assert.Equal(t, placed.Item, records[0].Item)
+	_, _, err = h.products.Item(t.Context(), records[0].Item)
+	assert.NoError(t, err, "the item exists under the identifier the order holds")
 }

@@ -239,4 +239,17 @@ export const botsEn = {
   "place.copy": "Copy",
   "place.copied": "Copied",
   "place.copyFailed": "Couldn’t copy",
+
+  "isolation.label": "Isolation",
+  "isolation.isolated": "Isolated: it works in a microVM of its own.",
+  "isolation.asIs": "On this PC as is: it shares this PC with other bots.",
+  "isolation.unknown": "Unknown: this PC can’t say how it is held apart.",
+  "isolation.sharedKernel": "It shares this PC’s kernel.",
+  "isolation.developerMode":
+    "Developer mode is on: it can see the PC’s files, other bots’ folders included.",
+  "isolation.developerModeUnknown":
+    "The daemon doesn’t say whether developer mode is on, so the sandbox can’t be vouched for.",
+  "isolation.unreadable": "Couldn’t read its isolation: {reason}",
+  "isolation.mixed":
+    "This bot has handled material from {count} organizations. Nothing is blocked; keep in mind that what it knows from one can show up in its work for another.",
 } as const;

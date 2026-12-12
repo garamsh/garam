@@ -1,0 +1,105 @@
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, test } from "vitest";
+
+import { BotIsolationStatus } from "./BotIsolationStatus";
+import { LanguageProvider } from "./i18n";
+import { Gap, IsolationState, WorkspaceKind } from "./workspaceKind";
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+
+const isolated = {
+  state: IsolationState.IsolationIsolated,
+  isolation: {
+    kind: WorkspaceKind.KindMvmd,
+    isolated: true,
+    ownWorkspaceOnly: true,
+    gaps: [],
+  },
+};
+
+test("shows an isolated bot as isolated and tells nothing of other organizations", async () => {
+  render(
+    <>
+      <BotIsolationStatus
+        core={{
+          botIsolation: async () => isolated,
+          botMixed: async () => ({ count: 1, mixed: false }),
+        }}
+        bot="ada"
+      />
+    </>,
+  );
+  await waitFor(() => screen.getByText(/Isolated: it works in a microVM/));
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+test("shows what the PC cannot close and the notice of mixed organizations", async () => {
+  render(
+    <>
+      <BotIsolationStatus
+        core={{
+          botIsolation: async () => ({
+            state: IsolationState.IsolationAsIs,
+            isolation: {
+              kind: WorkspaceKind.KindHostSandbox,
+              isolated: false,
+              ownWorkspaceOnly: false,
+              gaps: [Gap.GapSharedKernel, Gap.GapDeveloperMode],
+            },
+          }),
+          botMixed: async () => ({ count: 3, mixed: true }),
+        }}
+        bot="ada"
+      />
+    </>,
+  );
+  await waitFor(() => screen.getByText(/On this PC as is/));
+  screen.getByText(/shares this PC’s kernel/);
+  screen.getByText(/Developer mode is on/);
+  expect(screen.getByRole("status").textContent).toContain("3 organizations");
+});
+
+test("shows an unknown isolation as unknown", async () => {
+  render(
+    <>
+      <BotIsolationStatus
+        core={{
+          botIsolation: async () => ({
+            state: IsolationState.IsolationUnknown,
+            isolation: {
+              kind: WorkspaceKind.KindHostSandbox,
+              isolated: false,
+              ownWorkspaceOnly: false,
+              gaps: [Gap.GapSharedKernel, Gap.GapUnknown],
+            },
+          }),
+          botMixed: async () => ({ count: 0, mixed: false }),
+        }}
+        bot="ada"
+      />
+    </>,
+  );
+  await waitFor(() => screen.getByText(/Unknown: this PC can’t say/));
+});
+
+test("says the isolation and the mix of organizations in Korean", async () => {
+  localStorage.setItem("garam-desktop:language", "ko");
+  render(
+    <LanguageProvider
+      core={{ language: async () => "ko", setLanguage: async () => "ko" }}
+    >
+      <BotIsolationStatus
+        core={{
+          botIsolation: async () => isolated,
+          botMixed: async () => ({ count: 2, mixed: true }),
+        }}
+        bot="ada"
+      />
+    </LanguageProvider>,
+  );
+  await waitFor(() => screen.getByText(/격리됨: 이 봇만의 microVM/));
+  expect(screen.getByRole("status").textContent).toContain("2개 조직");
+});

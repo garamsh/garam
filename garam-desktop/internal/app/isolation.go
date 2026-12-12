@@ -1,0 +1,106 @@
+package app
+
+import (
+	"context"
+	"slices"
+
+	"github.com/garamsh/garam/garam-desktop/internal/order"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+)
+
+// IsolationState is how a bot's isolation reads on its status. It is
+// shown and never refuses anything (garam#2481, comment 7654545498,
+// points 2 and 6).
+type IsolationState string
+
+// The states of a BotIsolation.
+const (
+	// IsolationIsolated is a bot in a microVM of its own.
+	IsolationIsolated IsolationState = "isolated"
+	// IsolationAsIs is a bot on this PC as it is, with what the PC
+	// cannot close listed in Isolation.Gaps.
+	IsolationAsIs IsolationState = "asIs"
+	// IsolationUnknown is a bot whose isolation the daemon cannot vouch
+	// for, or that the hub does not hold.
+	IsolationUnknown IsolationState = "unknown"
+)
+
+// BotIsolation is the isolation of one bot, as the page shows it.
+type BotIsolation struct {
+	State     IsolationState  `json:"state"`
+	Isolation place.Isolation `json:"isolation"`
+}
+
+// MixedOrganizations is the organizations whose material a bot has
+// handled.
+type MixedOrganizations struct {
+	// Count is how many organizations that is.
+	Count int `json:"count"`
+	// Mixed says the bot has handled material of more than one, which
+	// the page tells and nothing refuses.
+	Mixed bool `json:"mixed"`
+}
+
+// BotStatusService is what a bot's status shows beside its state: the
+// isolation of its workspace and a mix of organizations' material.
+type BotStatusService struct {
+	client       *place.Client
+	participants participant.Service
+	orders       order.Service
+}
+
+// NewBotStatusService returns the service over the place, the hub's
+// participants and its orders.
+func NewBotStatusService(client *place.Client, participants participant.Service, orders order.Service) *BotStatusService {
+	return &BotStatusService{client: client, participants: participants, orders: orders}
+}
+
+// Isolation answers the isolation of the bot's workspace: the kind it
+// names, or else the PC's default, with what the daemon says of itself.
+// A daemon that cannot be read leaves the host sandbox's developer mode
+// unknown, which is an answer and no error.
+func (s *BotStatusService) Isolation(ctx context.Context, bot string) (BotIsolation, error) {
+	one, err := s.participants.Resolve(ctx, bot)
+	if err != nil {
+		return BotIsolation{}, err
+	}
+	kind := one.WorkspaceKind
+	if kind == "" {
+		if kind, err = s.participants.WorkspaceDefault(ctx); err != nil {
+			return BotIsolation{}, err
+		}
+	}
+	ctx, cancel := context.WithTimeout(ctx, listWait)
+	defer cancel()
+	daemon, err := s.client.Daemon(ctx)
+	if err != nil {
+		daemon = place.DaemonStatus{}
+	}
+	is := place.IsolationOf(place.WorkspaceKind(kind), daemon)
+	state := IsolationAsIs
+	switch {
+	case is.Isolated:
+		state = IsolationIsolated
+	case slices.Contains(is.Gaps, place.GapUnknown):
+		state = IsolationUnknown
+	}
+	return BotIsolation{State: state, Isolation: is}, nil
+}
+
+// Mixed answers how many organizations' material the bot has handled:
+// those whose products it ordered from and got a result back. The PC
+// holds no other record of where material came from.
+func (s *BotStatusService) Mixed(ctx context.Context, bot string) (MixedOrganizations, error) {
+	orders, err := s.orders.Orders(ctx, bot)
+	if err != nil {
+		return MixedOrganizations{}, err
+	}
+	seen := map[string]bool{}
+	for _, o := range orders {
+		if o.State == order.StateDelivered {
+			seen[o.Organization] = true
+		}
+	}
+	return MixedOrganizations{Count: len(seen), Mixed: len(seen) > 1}, nil
+}

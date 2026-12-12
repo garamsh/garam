@@ -36,6 +36,7 @@ import { age, clock, stateOf, waitsForModel } from "./state";
 import { TaskSummary } from "./TaskSummary";
 import type { Word } from "./messages.en";
 import type { Undoable } from "./Toast";
+import { BotIsolationStatus } from "./BotIsolationStatus";
 import { WorkspaceKindSetting } from "./WorkspaceKindSetting";
 
 const OUTCOMES: Record<FinishedTask["outcome"], Word> = {
@@ -188,6 +189,11 @@ export function BotScreen({
                 bot={bot}
                 now={now}
                 changed={changed}
+              />
+              <BotIsolationStatus
+                key={`isolation-${name}`}
+                core={core}
+                bot={name}
               />
               <Today bot={bot} openLink={core.openLink} />
             </TabsContent>

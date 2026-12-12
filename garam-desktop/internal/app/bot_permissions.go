@@ -2,12 +2,14 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // BotPermissionService is what one bot's own permissions are on this
@@ -97,13 +99,39 @@ func (s *BotPermissionService) Permissions(ctx context.Context, bot string) (Bot
 	return answer, nil
 }
 
+// ErrNotAllowable is an allow for the bot itself or for the owner,
+// which a check never asks for and the screen could not take back.
+var ErrNotAllowable = errorx.NewWithCode(errorx.KindInvalidArgument, "app.not-allowable",
+	"the bot itself and the owner are not allowed", nil)
+
 // Allow keeps a standing allow for sender to chat with, mail and wake
 // the bot, which a mail waiting for the owner's answer no longer needs.
+// All three are kept or none: a failure takes back the ones made.
 func (s *BotPermissionService) Allow(ctx context.Context, bot, sender string) error {
+	self, err := s.participants.Resolve(ctx, bot)
+	if err != nil {
+		return fmt.Errorf("allow on %q: %w", bot, err)
+	}
+	from, err := s.participants.Resolve(ctx, sender)
+	if err != nil {
+		return fmt.Errorf("allow %q: %w", sender, err)
+	}
+	if from.ID == self.ID || from.ID == participant.OwnerID {
+		return ErrNotAllowable
+	}
+	var made []permission.Grant
 	for _, action := range reaching {
-		if err := s.permissions.Grant(ctx, permission.Grant{Principal: sender, Action: action, Resource: bot}); err != nil {
-			return fmt.Errorf("allow %q to %s %q: %w", sender, action, bot, err)
+		g := permission.Grant{Principal: from.ID, Action: action, Resource: self.ID}
+		if err := s.permissions.Grant(ctx, g); err != nil {
+			err = fmt.Errorf("allow %q to %s %q: %w", sender, action, bot, err)
+			for _, done := range made {
+				if undo := s.permissions.Revoke(ctx, done); undo != nil {
+					err = errors.Join(err, fmt.Errorf("take back %s: %w", done.Action, undo))
+				}
+			}
+			return err
 		}
+		made = append(made, g)
 	}
 	return nil
 }

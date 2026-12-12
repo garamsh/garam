@@ -609,8 +609,7 @@ Where the ADR is silent the hub decides (#2438):
   is read. The sites a bot may reach are its declaration's
   `permissions.egress`, read and written through the place like the rest
   of its definition (bot ADR 0074); the app keeps no copy. A tool's
-  grant stays with Connectors. What an organization's policy service
-  would add to these is not here.
+  grant stays with Connectors. An organization's policy over a bot is not here: #2709.
 - Documents are readable by every participant, and their HTML runs no
   script (decision 18): it is kept to an allowlist and shown in a
   sandboxed frame (ADR 0221). People and bots edit them together

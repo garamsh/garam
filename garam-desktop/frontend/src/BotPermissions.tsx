@@ -47,7 +47,7 @@ export function BotPermissions({
           t("botPermissions.readFailed", { reason: message(error, t) }),
         ),
       );
-  }, [core, name]);
+  }, [core, name, t]);
 
   const run = (step: Promise<unknown>) => {
     setBusy(true);
@@ -67,15 +67,26 @@ export function BotPermissions({
   const hosts = declared?.settings.environment.internet ?? [];
   const writable =
     declared?.owner === OWN && declared.origin !== Origin.OriginFile;
-  const writeHosts = (next: string[]) => {
-    if (!declared) return;
-    const form = {
-      ...declared.settings,
-      environment: { ...declared.settings.environment, internet: next },
-    };
+  // The declaration is read again for each write, so a change made on
+  // another tab since this one opened is kept, and only the sites change.
+  const writeHosts = (change: (current: string[]) => string[]) => {
     void run(
-      core.updateBot(name, form).then(() => {
-        setDeclared({ ...declared, settings: form });
+      core.readBot(name).then(async (fresh) => {
+        const current = fresh.settings.environment.internet ?? [];
+        const next = change(current);
+        if (
+          next.length === current.length &&
+          next.every((h, i) => h === current[i])
+        ) {
+          setDeclared(fresh);
+          return;
+        }
+        const form = {
+          ...fresh.settings,
+          environment: { ...fresh.settings.environment, internet: next },
+        };
+        await core.updateBot(name, form);
+        setDeclared({ ...fresh, settings: form });
         changed();
       }),
     );
@@ -87,15 +98,22 @@ export function BotPermissions({
       return;
     }
     setHost("");
-    if (!hosts.includes(one)) writeHosts([...hosts, one]);
+    writeHosts((current) =>
+      current.includes(one) ? current : [...current, one],
+    );
   };
 
   const limits = data?.limits;
   return (
     <div className="flex flex-col gap-5">
-      {(failure || problem) && (
+      {problem && (
         <p role="alert" className="text-xs text-danger">
-          {problem ?? t("botPermissions.readFailed", { reason: failure ?? "" })}
+          {problem}
+        </p>
+      )}
+      {failure && (
+        <p role="alert" className="text-xs text-danger">
+          {t("botPermissions.readFailed", { reason: failure })}
         </p>
       )}
       <section className="flex flex-col gap-2">
@@ -198,7 +216,9 @@ export function BotPermissions({
                     size="sm"
                     disabled={busy || bot.stopping}
                     aria-label={t("botPermissions.removeHost", { host: one })}
-                    onClick={() => writeHosts(hosts.filter((h) => h !== one))}
+                    onClick={() =>
+                      writeHosts((current) => current.filter((h) => h !== one))
+                    }
                   >
                     {t("botConnectors.takeBack")}
                   </Button>

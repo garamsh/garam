@@ -12,7 +12,7 @@ import { BotPermissions } from "./BotPermissions";
 import { Kind } from "./hub";
 import type { BotPermissions as Read } from "./hub";
 import { LanguageProvider } from "./i18n";
-import type { Bot } from "./place";
+import type { Bot, BotSettings } from "./place";
 import { Fault } from "./place";
 import { stubCore } from "./stubCore";
 import { botSettings } from "./stubSettings";
@@ -115,9 +115,13 @@ test("says which PC-wide limit overrides an allow", async () => {
 });
 
 test("adds and removes a site through the declaration", async () => {
-  const updateBot = vi.fn(async () => ({ afterCurrentUnsupported: false }));
+  let kept = botSettings();
+  const updateBot = vi.fn(async (_: string, form: BotSettings["settings"]) => {
+    kept = { ...kept, settings: form };
+    return { afterCurrentUnsupported: false };
+  });
   const changed = vi.fn();
-  const core = { ...stubCore(), updateBot };
+  const core = { ...stubCore(), updateBot, readBot: async () => kept };
   render(<BotPermissions core={core} bot={bot} changed={changed} />);
 
   fireEvent.click(
@@ -191,4 +195,74 @@ test("speaks Korean", async () => {
   expect(screen.getByText(/봇끼리 닿을 수 없습니다/)).toBeTruthy();
   expect(screen.getByText("닿을 수 있는 사이트")).toBeTruthy();
   expect(screen.getByRole("button", { name: "사이트 추가" })).toBeTruthy();
+});
+
+test("a site edit keeps what another tab changed since this one opened", async () => {
+  const updateBot = vi.fn(async () => ({ afterCurrentUnsupported: false }));
+  let current = botSettings();
+  const core = { ...stubCore(), updateBot, readBot: async () => current };
+  render(<BotPermissions core={core} bot={bot} changed={vi.fn()} />);
+  await screen.findByText("api.anthropic.com");
+
+  current = botSettings("claude-code", {
+    settings: {
+      ...botSettings().settings,
+      definition: {
+        ...botSettings().settings.definition,
+        soul: "Changed elsewhere.",
+      },
+    },
+  });
+  fireEvent.change(screen.getByLabelText("Site"), {
+    target: { value: "example.com" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add site" }));
+
+  await waitFor(() => expect(updateBot).toHaveBeenCalledTimes(1));
+  expect(updateBot.mock.calls[0]).toMatchObject([
+    "ada",
+    {
+      definition: { soul: "Changed elsewhere." },
+      environment: { internet: ["api.anthropic.com", "example.com"] },
+    },
+  ]);
+});
+
+test("a site already declared is not written again", async () => {
+  const updateBot = vi.fn(async () => ({ afterCurrentUnsupported: false }));
+  const core = { ...stubCore(), updateBot };
+  render(<BotPermissions core={core} bot={bot} changed={vi.fn()} />);
+  await screen.findByText("api.anthropic.com");
+
+  fireEvent.change(screen.getByLabelText("Site"), {
+    target: { value: "api.anthropic.com" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add site" }));
+
+  await waitFor(() =>
+    expect(screen.getByLabelText("Site")).toHaveProperty("value", ""),
+  );
+  expect(updateBot).not.toHaveBeenCalled();
+});
+
+test("a failed read of the allows does not hide a failed write", async () => {
+  const core = {
+    ...stubCore(),
+    botPermissions: async () => {
+      throw new Error("no hub");
+    },
+    updateBot: async () => {
+      throw new Error("refused");
+    },
+  };
+  render(<BotPermissions core={core} bot={bot} changed={vi.fn()} />);
+  await screen.findByText(/Couldn’t read the permissions/);
+
+  fireEvent.change(screen.getByLabelText("Site"), {
+    target: { value: "example.com" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add site" }));
+
+  expect(await screen.findByText(/Couldn’t change it/)).toBeTruthy();
+  expect(screen.getByText(/Couldn’t read the permissions/)).toBeTruthy();
 });

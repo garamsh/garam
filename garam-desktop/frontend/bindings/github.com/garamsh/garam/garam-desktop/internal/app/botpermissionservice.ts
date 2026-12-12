@@ -21,6 +21,7 @@ import * as $models from "./models.js";
 /**
  * Allow keeps a standing allow for sender to chat with, mail and wake
  * the bot, which a mail waiting for the owner's answer no longer needs.
+ * All three are kept or none: a failure takes back the ones made.
  */
 export function Allow(bot: string, sender: string): $CancellablePromise<void> {
     return $Call.ByID(1761308084, bot, sender);

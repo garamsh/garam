@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -24,6 +25,19 @@ func (noBots) SetHarness(context.Context, string, string, []string) error       
 func (noBots) SetModel(context.Context, string, string) error                   { return nil }
 func (noBots) Kinds(context.Context) ([]participant.KindStatus, error)          { return nil, nil }
 func (noBots) SetKind(context.Context, string, participant.WorkspaceKind) error { return nil }
+
+// failingOn is a permission service whose Grant fails for one action.
+type failingOn struct {
+	permission.Service
+	action permission.Action
+}
+
+func (f failingOn) Grant(ctx context.Context, g permission.Grant) error {
+	if g.Action == f.action {
+		return errors.New("disk full")
+	}
+	return f.Service.Grant(ctx, g)
+}
 
 type noHistory struct{}
 
@@ -103,4 +117,52 @@ func TestBotPermissions_SaysWhereTheBotToBotSwitchOverridesAnAllow(t *testing.T)
 	require.Len(t, got.Senders, 1)
 	assert.True(t, got.Senders[0].BotToBotOff)
 	assert.Equal(t, permission.Settings{MailsPerHour: 7, WakeDepth: 2, Wakes: 3}, got.Limits)
+}
+
+func TestBotPermissions_AllowIsAllOrNothing(t *testing.T) {
+	_, perms, people := botPermissions(t)
+	ann, bob := idOf(t, people, "ann"), idOf(t, people, "bob")
+	svc := app.NewBotPermissionService(failingOn{Service: perms, action: permission.ActionWake}, people)
+
+	require.ErrorContains(t, svc.Allow(t.Context(), ann, bob), "disk full")
+
+	for _, action := range []permission.Action{permission.ActionChatSend, permission.ActionMailSend} {
+		who, err := perms.Principals(t.Context(), action, ann)
+		require.NoError(t, err)
+		assert.Empty(t, who, action)
+	}
+}
+
+func TestBotPermissions_AllowRefusesWhatCannotBeTakenBack(t *testing.T) {
+	svc, perms, people := botPermissions(t)
+	ann := idOf(t, people, "ann")
+
+	require.ErrorIs(t, svc.Allow(t.Context(), ann, ann), app.ErrNotAllowable)
+	require.ErrorIs(t, svc.Allow(t.Context(), ann, participant.OwnerID), app.ErrNotAllowable)
+	require.Error(t, svc.Allow(t.Context(), ann, "nobody"))
+	require.Error(t, svc.Allow(t.Context(), "nobody", ann))
+
+	who, err := perms.Principals(t.Context(), permission.ActionChatSend, ann)
+	require.NoError(t, err)
+	assert.Empty(t, who)
+	_, err = svc.Permissions(t.Context(), "nobody")
+	require.Error(t, err)
+}
+
+func TestBotPermissions_TheLimitsStandOverAnAllow(t *testing.T) {
+	svc, perms, people := botPermissions(t)
+	ann, bob := idOf(t, people, "ann"), idOf(t, people, "bob")
+	require.NoError(t, svc.Allow(t.Context(), ann, bob))
+	asks := func(action permission.Action) permission.Answer {
+		answer, err := perms.Check(t.Context(), bob, action, ann, permission.About{})
+		require.NoError(t, err)
+		return answer
+	}
+	require.Equal(t, permission.AnswerAllow, asks(permission.ActionMailSend))
+
+	require.NoError(t, perms.SetSettings(t.Context(), permission.Settings{BotToBot: false, MailsPerHour: 30, WakeDepth: 8, Wakes: 32}))
+	assert.Equal(t, permission.AnswerDeny, asks(permission.ActionChatSend))
+
+	require.NoError(t, perms.SetSettings(t.Context(), permission.Settings{BotToBot: true, MailsPerHour: 0, WakeDepth: 8, Wakes: 32}))
+	assert.Equal(t, permission.AnswerDeny, asks(permission.ActionMailSend))
 }

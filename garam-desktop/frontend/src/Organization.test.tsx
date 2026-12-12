@@ -72,6 +72,7 @@ function show(
         person: { name: "Sam", orgs: [] },
         signIn: () => {},
         signOut: () => {},
+        rename: async () => {},
       }}
     />,
   );

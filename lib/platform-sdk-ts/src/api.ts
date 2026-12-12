@@ -349,7 +349,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change the signed-in user's nickname.
+         * @description The user is the one the session names, so a person changes only their own nickname. The nickname is trimmed; it must keep at least one character and be at most 100 characters of UTF-8 text without NUL, or the answer is 400.
+         */
+        patch: operations["updateMe"];
         trace?: never;
     };
     "/registry": {
@@ -2070,6 +2074,10 @@ export interface components {
         User: {
             /** @example grn:garam/iam/user/117421510527410544321 */
             grn: string;
+            nickname: string;
+        };
+        UserPatch: {
+            /** @description The new nickname, 1 to 100 characters once trimmed. */
             nickname: string;
         };
         Registry: {
@@ -3878,6 +3886,32 @@ export interface operations {
                     "application/json": components["schemas"]["User"];
                 };
             };
+            401: components["responses"]["Error"];
+        };
+    };
+    updateMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserPatch"];
+            };
+        };
+        responses: {
+            /** @description The user, with the new nickname. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
         };
     };

@@ -1,6 +1,9 @@
 import { Button } from "@garam/design/ui/button";
+import { Input } from "@garam/design/ui/input";
+import { useState } from "react";
 
 import type { Person } from "./account";
+import { message } from "./message";
 
 // Who is signed in, and the way out of it or in.
 export function Profile({
@@ -8,6 +11,7 @@ export function Profile({
   person,
   signIn,
   signOut,
+  rename,
 }: {
   // Absent until the core answers.
   signedIn?: boolean;
@@ -15,7 +19,28 @@ export function Profile({
   person?: Person;
   signIn: () => void;
   signOut: () => void;
+  // Changes the person's name.
+  rename?: (name: string) => Promise<void>;
 }) {
+  // The name while it is being changed.
+  const [name, setName] = useState<string>();
+  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const save = () => {
+    if (!rename || name === undefined || saving || !name.trim()) return;
+    setSaving(true);
+    setFailure(undefined);
+    rename(name).then(
+      () => {
+        setName(undefined);
+        setSaving(false);
+      },
+      (error) => {
+        setFailure(`Couldn’t change the name: ${message(error)}`);
+        setSaving(false);
+      },
+    );
+  };
   if (signedIn === undefined) return null;
   if (!signedIn) {
     return (
@@ -38,9 +63,64 @@ export function Profile({
       <dl className="flex flex-col gap-3 text-sm">
         <div className="flex flex-col gap-0.5">
           <dt className="text-xs text-muted-foreground">Name</dt>
-          <dd className="font-medium break-words">
-            {person ? person.name : "Couldn’t read the name."}
-          </dd>
+          {name === undefined ? (
+            <dd className="flex items-center gap-2 font-medium break-words">
+              {person ? person.name : "Couldn’t read the name."}
+              {person && rename && (
+                <Button
+                  variant="outline"
+                  size="xs"
+                  onClick={() => {
+                    setFailure(undefined);
+                    setName(person.name);
+                  }}
+                >
+                  Change
+                </Button>
+              )}
+            </dd>
+          ) : (
+            <dd>
+              <form
+                className="flex items-center gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  save();
+                }}
+              >
+                <Input
+                  autoFocus
+                  aria-label="Name"
+                  value={name}
+                  maxLength={100}
+                  onChange={(event) => setName(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") setName(undefined);
+                  }}
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={saving || !name.trim()}
+                >
+                  Save
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setName(undefined)}
+                >
+                  Cancel
+                </Button>
+              </form>
+            </dd>
+          )}
+          {failure && (
+            <dd role="alert" className="text-xs text-danger">
+              {failure}
+            </dd>
+          )}
         </div>
         <div className="flex flex-col gap-0.5">
           <dt className="text-xs text-muted-foreground">Organizations</dt>

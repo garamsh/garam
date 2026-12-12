@@ -93,3 +93,71 @@ test("the app starts in the theme that was kept", () => {
   expect(storedTheme()).toBe("dark");
   expect(document.documentElement.classList.contains("dark")).toBe(true);
 });
+
+test("the name is changed from the profile and the new one is asked for", async () => {
+  const rename = vi.fn(async () => {});
+  render(
+    <Profile
+      signedIn
+      person={sam}
+      signIn={() => {}}
+      signOut={() => {}}
+      rename={rename}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Change" }));
+  fireEvent.change(screen.getByLabelText("Name"), {
+    target: { value: "Sam L." },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(rename).toHaveBeenCalledWith("Sam L.");
+  expect(await screen.findByRole("button", { name: "Change" })).toBeDefined();
+});
+
+test("a name the platform refuses is said and stays in the box", async () => {
+  const rename = vi.fn(async () => {
+    throw new Error("a nickname is at most 100 characters");
+  });
+  render(
+    <Profile
+      signedIn
+      person={sam}
+      signIn={() => {}}
+      signOut={() => {}}
+      rename={rename}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Change" }));
+  fireEvent.change(screen.getByLabelText("Name"), {
+    target: { value: "x" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t change the name: a nickname is at most 100 characters",
+  );
+  expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("x");
+});
+
+test("an empty name cannot be saved", () => {
+  render(
+    <Profile
+      signedIn
+      person={sam}
+      signIn={() => {}}
+      signOut={() => {}}
+      rename={async () => {}}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Change" }));
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "  " } });
+
+  expect(
+    (screen.getByRole("button", { name: "Save" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+});

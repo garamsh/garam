@@ -38,6 +38,12 @@ func (s *AccountService) Me(ctx context.Context) (account.Person, error) {
 	return s.client.Me(ctx)
 }
 
+// Rename changes the signed-in person's nickname and answers the one
+// kept.
+func (s *AccountService) Rename(ctx context.Context, name string) (string, error) {
+	return s.client.Rename(ctx, name)
+}
+
 // Web is the address of garam in a browser.
 func (s *AccountService) Web() string { return s.client.Web() }
 

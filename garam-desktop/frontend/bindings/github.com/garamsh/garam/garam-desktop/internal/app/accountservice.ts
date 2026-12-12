@@ -52,6 +52,14 @@ export function Places(): $CancellablePromise<account$0.Place[] | null> {
 }
 
 /**
+ * Rename changes the signed-in person's nickname and answers the one
+ * kept.
+ */
+export function Rename(name: string): $CancellablePromise<string> {
+    return $Call.ByID(1248292992, name);
+}
+
+/**
  * SignOut revokes the session.
  */
 export function SignOut(): $CancellablePromise<void> {

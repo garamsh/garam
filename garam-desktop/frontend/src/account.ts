@@ -36,6 +36,8 @@ export const accountCore = {
     await AccountService.SignOut();
   },
   me: async () => await AccountService.Me(),
+  // Changes the person's name; answers the one kept, which is trimmed.
+  rename: async (name: string) => await AccountService.Rename(name),
   // The address of garam in a browser.
   web: async () => await AccountService.Web(),
   orgs: async () => await RegistrationService.Orgs(),

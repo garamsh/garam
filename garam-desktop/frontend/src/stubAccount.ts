@@ -9,6 +9,7 @@ export const stubAccount: Pick<
   | "finishSignIn"
   | "signOut"
   | "me"
+  | "rename"
   | "web"
   | "orgs"
   | "defaultName"
@@ -21,6 +22,7 @@ export const stubAccount: Pick<
   finishSignIn: async () => {},
   signOut: async () => {},
   me: async () => ({ name: "sam", orgs: [] }),
+  rename: async (name) => name.trim(),
   web: async () => "https://garam.example",
   orgs: async () => ({ state: OrgsState.OrgsAllowed, orgs: [] }),
   defaultName: async () => "",

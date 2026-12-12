@@ -77,6 +77,7 @@ export function Settings({
     person?: Person;
     signIn: () => void;
     signOut: () => void;
+    rename: (name: string) => Promise<void>;
   };
   // Called once the core has changed the organizations.
   changed: () => void;

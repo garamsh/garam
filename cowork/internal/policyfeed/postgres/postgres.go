@@ -342,6 +342,13 @@ func (s *Switch) Stop(ctx context.Context) (int64, error) {
 	return removed, fail(err, "stop")
 }
 
+// Outbox counts the marks the outbox holds.
+func (s *Switch) Outbox(ctx context.Context) (int64, error) {
+	var marks int64
+	err := s.pool.QueryRow(ctx, `SELECT count(*) FROM policy_outbox`).Scan(&marks)
+	return marks, fail(err, "count marks")
+}
+
 // Enabled reports whether the feed is on.
 func (s *Switch) Enabled(ctx context.Context) (bool, error) {
 	var enabled bool

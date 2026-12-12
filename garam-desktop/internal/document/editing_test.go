@@ -1,6 +1,8 @@
 package document_test
 
 import (
+	"cmp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -201,6 +203,43 @@ func TestEditing_OneReadAnswersEveryDocumentBeingEdited(t *testing.T) {
 	editing, err = h.Editing(ctx)
 	require.NoError(t, err)
 	assert.Empty(t, editing)
+}
+
+func TestEditing_SeveralDocumentsAreListedByIDAndTheirEditorsByWhenTheyJoined(t *testing.T) {
+	h := newHub(t)
+	ctx := t.Context()
+	first, err := h.Create(ctx, participant.OwnerID, textDraft("abc"))
+	require.NoError(t, err)
+	second, err := h.Create(ctx, participant.OwnerID, textDraft("def"))
+	require.NoError(t, err)
+	h.now = start.Add(document.EditingWindow + time.Second)
+	late := h.now.Add(time.Minute)
+
+	// Mira joins the second document before the owner, and the owner joins the
+	// first twice: the earlier join is the one that counts.
+	h.now = late
+	h.join("mira", second.ID)
+	h.now = late.Add(time.Minute)
+	h.join(participant.OwnerID, second.ID)
+	h.now = late.Add(2 * time.Minute)
+	h.join(participant.OwnerID, first.ID)
+	h.now = late.Add(3 * time.Minute)
+	h.join(participant.OwnerID, first.ID)
+
+	editing, err := h.Editing(ctx)
+	require.NoError(t, err)
+	want := []document.Editing{
+		{Document: first.ID, Editors: []document.Editor{{Participant: participant.OwnerID, Since: late.Add(2 * time.Minute)}}},
+		{Document: second.ID, Editors: []document.Editor{
+			{Participant: "mira", Since: late},
+			{Participant: participant.OwnerID, Since: late.Add(time.Minute)},
+		}},
+	}
+	slices.SortFunc(want, func(a, b document.Editing) int { return cmp.Compare(a.Document, b.Document) })
+	assert.Equal(t, want, editing, "by document, and within one by who joined first")
+	one, err := h.Editors(ctx, second.ID)
+	require.NoError(t, err)
+	assert.Equal(t, want[slices.IndexFunc(want, func(e document.Editing) bool { return e.Document == second.ID })].Editors, one)
 }
 
 func TestEditing_AnUpdateTheHubCannotKeepEndsTheSession(t *testing.T) {

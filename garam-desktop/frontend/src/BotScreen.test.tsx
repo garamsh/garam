@@ -88,7 +88,14 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
       user: "",
       daemonOlder: false,
     })),
-    startService: vi.fn(async () => ({
+    daemonStatus: async () => ({
+    state: ListingState.ListingRead,
+    status: { version: "0.1.0", kind: "pc", providers: [] },
+    detail: "",
+    user: "",
+    daemonOlder: false,
+  }),
+  startService: vi.fn(async () => ({
       outcome: StartOutcome.Started,
       detail: "",
     })),

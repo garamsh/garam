@@ -52,6 +52,13 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     ...stubWorkspace,
     ...stubOrganization,
     listBots: async () => listing,
+    daemonStatus: async () => ({
+      state: listing.state,
+      status: { version: "0.1.0", kind: "pc", providers: [] },
+      detail: listing.detail,
+      user: listing.user,
+      daemonOlder: listing.daemonOlder,
+    }),
     startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
     admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
     onOpenBot: () => () => {},

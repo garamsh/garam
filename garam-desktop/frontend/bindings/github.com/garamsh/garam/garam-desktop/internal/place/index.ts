@@ -11,6 +11,7 @@ export {
 export type {
     Availability,
     Bot,
+    DaemonStatus,
     Definition,
     Described,
     Environment,

@@ -1,0 +1,102 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+
+import { DaemonSection } from "./DaemonSection";
+import { type DaemonStatus, ListingState, StartOutcome } from "./place";
+
+afterEach(cleanup);
+
+const answer = (over: Partial<DaemonStatus> = {}): DaemonStatus => ({
+  state: ListingState.ListingRead,
+  status: {
+    version: "0.1.0",
+    kind: "pc",
+    providers: [
+      { name: "host-sandbox", ready: true },
+      { name: "container", ready: false, message: "no container engine answers" },
+    ],
+  },
+  detail: "",
+  user: "",
+  daemonOlder: false,
+  ...over,
+});
+
+const core = (status: () => Promise<DaemonStatus>) => ({
+  daemonStatus: vi.fn(status),
+  startService: vi.fn(async () => ({ outcome: StartOutcome.Started, detail: "" })),
+});
+
+it("shows the daemon's release and how each provider stands", async () => {
+  render(<DaemonSection core={core(async () => answer())} />);
+
+  expect(await screen.findByText("Daemon release 0.1.0")).toBeDefined();
+  expect(screen.getByText("host-sandbox: ready")).toBeDefined();
+  expect(
+    screen.getByText("container: not ready (no container engine answers)"),
+  ).toBeDefined();
+});
+
+it("offers starting a daemon that is down, and reads it again once it started", async () => {
+  const down = answer({ state: ListingState.ListingDown, detail: "no socket" });
+  const c = core(async () => down);
+  render(<DaemonSection core={c} />);
+  expect(await screen.findByText("The daemon isn’t answering: no socket")).toBeDefined();
+
+  c.daemonStatus.mockImplementation(async () => answer());
+  fireEvent.click(screen.getByRole("button", { name: "Start the daemon" }));
+
+  expect(await screen.findByText("Daemon release 0.1.0")).toBeDefined();
+  expect(c.startService).toHaveBeenCalledOnce();
+});
+
+it("says why a start did not happen", async () => {
+  const c = core(async () => answer({ state: ListingState.ListingDown, detail: "x" }));
+  c.startService.mockImplementation(async () => ({
+    outcome: StartOutcome.Refused,
+    detail: "",
+  }));
+  render(<DaemonSection core={c} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Start the daemon" }));
+
+  expect(
+    await screen.findByText(
+      "Couldn’t start the daemon: The password was not accepted.",
+    ),
+  ).toBeDefined();
+});
+
+it("names the account the daemon does not admit and which side is older", async () => {
+  const c = core(async () =>
+    answer({ state: ListingState.ListingNotAdmitted, user: "sam" }),
+  );
+  render(<DaemonSection core={c} />);
+  expect(await screen.findByText(/sam isn’t admitted to the daemon/)).toBeDefined();
+
+  c.daemonStatus.mockImplementation(async () =>
+    answer({ state: ListingState.ListingUnsupported, daemonOlder: true }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Read again" }));
+  await waitFor(() =>
+    expect(screen.getByText(/The daemon is older than this app/)).toBeDefined(),
+  );
+});
+
+it("says so when the core could not read the daemon", async () => {
+  render(
+    <DaemonSection
+      core={core(async () => {
+        throw new Error("boom");
+      })}
+    />,
+  );
+
+  expect(await screen.findByText(/The daemon isn’t answering: .*boom/)).toBeDefined();
+});

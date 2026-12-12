@@ -85,3 +85,12 @@ export enum Origin {
      */
     OriginFile = "file",
 };
+
+/**
+ * Provider is one interface 3 provider of the place.
+ */
+export interface Provider {
+    "name": string;
+    "ready": boolean;
+    "message"?: string;
+}

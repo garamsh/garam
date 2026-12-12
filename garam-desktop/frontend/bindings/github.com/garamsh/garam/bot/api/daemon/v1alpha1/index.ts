@@ -11,5 +11,6 @@ export type {
     FinishedTask,
     Link,
     Login,
-    LoginSession
+    LoginSession,
+    Provider
 } from "./models.js";

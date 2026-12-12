@@ -147,3 +147,16 @@ func TestKindOfClass_ReadsTheClassesTheAppMakes(t *testing.T) {
 	assert.Equal(t, place.KindMvmd, place.KindOfClass("mvmd"))
 	assert.Equal(t, place.WorkspaceKind(""), place.KindOfClass("big"))
 }
+
+func TestDaemon_AnswersTheDaemonsOwnReleaseAndProviders(t *testing.T) {
+	serveProviders(t, v1alpha1.Provider{Name: "host-sandbox", Ready: true})
+
+	status, err := place.New(nil).Daemon(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, place.DaemonStatus{
+		Version:   "reference",
+		Kind:      v1alpha1.PlacePC,
+		Providers: []v1alpha1.Provider{{Name: "host-sandbox", Ready: true}},
+	}, status)
+}

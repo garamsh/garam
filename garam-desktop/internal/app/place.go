@@ -81,6 +81,50 @@ func (s *PlaceService) Bots(ctx context.Context) (Listing, error) {
 	return listing, nil
 }
 
+// DaemonStatus is the daemon's own account of itself, or why there is
+// none. State and the other fields are the Listing's: a daemon that is
+// down, refuses this account or serves no release the app speaks is an
+// answer the page reads.
+type DaemonStatus struct {
+	State ListingState `json:"state"`
+	// Status is set where State is read.
+	Status place.DaemonStatus `json:"status"`
+	// Detail is the core's error, where State is not read.
+	Detail string `json:"detail"`
+	// User is the account to admit, where State is notAdmitted.
+	User string `json:"user"`
+	// DaemonOlder says the daemon, not the app, is behind, where State
+	// is unsupported.
+	DaemonOlder bool `json:"daemonOlder"`
+}
+
+// Daemon reads what the PC's daemon says of itself.
+func (s *PlaceService) Daemon(ctx context.Context) (DaemonStatus, error) {
+	ctx, cancel := context.WithTimeout(ctx, listWait)
+	defer cancel()
+	status, err := s.client.Daemon(ctx)
+	if err == nil {
+		return DaemonStatus{State: ListingRead, Status: status}, nil
+	}
+	got := DaemonStatus{Detail: err.Error()}
+	switch {
+	case errors.Is(err, place.ErrNotAdmitted):
+		account, userErr := user.Current()
+		if userErr != nil {
+			return DaemonStatus{}, errors.Join(err, userErr)
+		}
+		got.State, got.User = ListingNotAdmitted, account.Username
+	case errors.Is(err, place.ErrUnreachable):
+		got.State = ListingDown
+	case errors.Is(err, place.ErrUnsupported):
+		got.State = ListingUnsupported
+		got.DaemonOlder = errors.Is(err, place.ErrDaemonOlder)
+	default:
+		return DaemonStatus{}, err
+	}
+	return got, nil
+}
+
 // StopAnswer is what a stop that failed in no other way came to.
 type StopAnswer struct {
 	// AfterCurrentUnsupported says the daemon is too old to wait for

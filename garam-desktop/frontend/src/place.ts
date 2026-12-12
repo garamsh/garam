@@ -32,6 +32,7 @@ export {
 export type FinishedTask = daemon.FinishedTask;
 export type Bot = place.Bot;
 export type Listing = app.Listing;
+export type DaemonStatus = app.DaemonStatus;
 export type DaemonStart = app.DaemonStart;
 export type DaemonAdmit = app.DaemonAdmit;
 export type StopAnswer = app.StopAnswer;
@@ -88,6 +89,8 @@ export const core = {
   ...organizationCore,
   ...workspaceCore,
   listBots: async () => await PlaceService.Bots(),
+  // What the PC's daemon says of itself, or why it says nothing.
+  daemonStatus: async () => await PlaceService.Daemon(),
   startService: async () => await DaemonService.Start(),
   admit: async () => await DaemonService.Admit(),
   // Calls open with the Bot a clicked notification names, and answers

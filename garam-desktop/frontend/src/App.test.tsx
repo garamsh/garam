@@ -87,6 +87,13 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
     user: "",
     daemonOlder: false,
   }),
+  daemonStatus: async () => ({
+    state: ListingState.ListingRead,
+    status: { version: "0.1.0", kind: "pc", providers: [] },
+    detail: "",
+    user: "",
+    daemonOlder: false,
+  }),
   startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
   onOpenBot: () => () => {},

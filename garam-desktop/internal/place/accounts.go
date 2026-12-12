@@ -1,0 +1,94 @@
+package place
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// accountsSince is the release that added engine accounts (ACCT-1 to
+// ACCT-4).
+const accountsSince = "0.10.0"
+
+// ErrNoAccounts is a harness the place keeps no accounts for (ACCT-1).
+var ErrNoAccounts = errorx.New(errorx.KindNotFound,
+	"the place keeps no accounts for the harness")
+
+// EngineAccount is one login an engine runs on, read through
+// v1alpha1.Account, which holds no credential (LOGIN-7).
+type EngineAccount = v1alpha1.Account
+
+// EngineAccounts reads harness's accounts in the place's order. A daemon
+// older than accountsSince is ErrUnsupported, and a harness the place
+// keeps no accounts for is ErrNoAccounts.
+func (c *Client) EngineAccounts(ctx context.Context, harness string) ([]EngineAccount, error) {
+	return c.accounts(ctx, http.MethodGet, accountsPath(harness), http.StatusOK, nil)
+}
+
+// OrderEngineAccounts sets the order of harness's accounts, which names
+// each once (ACCT-2), and answers the accounts in it.
+func (c *Client) OrderEngineAccounts(ctx context.Context, harness string, order []string) ([]EngineAccount, error) {
+	body, err := json.Marshal(v1alpha1.AccountOrder{Order: order})
+	if err != nil {
+		return nil, errorx.Wrap(err, "write the order's request", errorx.KindInternal)
+	}
+	return c.accounts(ctx, http.MethodPut, accountsPath(harness)+"/order", http.StatusOK, body)
+}
+
+// RenameEngineAccount gives account id of harness the label (ACCT-3)
+// and answers the accounts.
+func (c *Client) RenameEngineAccount(ctx context.Context, harness, id, label string) ([]EngineAccount, error) {
+	body, err := json.Marshal(v1alpha1.AccountLabel{Label: label})
+	if err != nil {
+		return nil, errorx.Wrap(err, "write the label's request", errorx.KindInternal)
+	}
+	return c.accounts(ctx, http.MethodPut, accountsPath(harness)+"/"+url.PathEscape(id), http.StatusOK, body)
+}
+
+// RemoveEngineAccount removes account id of harness and its login from
+// the place (ACCT-4) and answers the accounts that remain.
+func (c *Client) RemoveEngineAccount(ctx context.Context, harness, id string) ([]EngineAccount, error) {
+	if _, err := c.accounts(ctx, http.MethodDelete, accountsPath(harness)+"/"+url.PathEscape(id), http.StatusNoContent, nil); err != nil {
+		return nil, err
+	}
+	return c.EngineAccounts(ctx, harness)
+}
+
+func accountsPath(harness string) string {
+	return v1alpha1.Prefix + "/accounts/" + url.PathEscape(harness)
+}
+
+// accounts makes one call of an accounts route and reads the list it
+// answers; a route that answers none (a 204) gives nil.
+func (c *Client) accounts(ctx context.Context, method, path string, want int, body []byte) ([]EngineAccount, error) {
+	if err := c.requires(ctx, accountsSince); err != nil {
+		return nil, err
+	}
+	a, err := sendBody(ctx, method, path, nil, nil, body)
+	if err != nil {
+		return nil, err
+	}
+	if a.status != want {
+		failure := a.failure(method, path)
+		var refusal v1alpha1.Error
+		_ = json.Unmarshal(a.body, &refusal)
+		if refusal.Error == v1alpha1.ErrNotFound && method == http.MethodGet {
+			return nil, fmt.Errorf("%w: %w", ErrNoAccounts, failure)
+		}
+		return nil, failure
+	}
+	if want == http.StatusNoContent {
+		return nil, nil
+	}
+	var list v1alpha1.List[EngineAccount]
+	if err := json.Unmarshal(a.body, &list); err != nil {
+		return nil, fmt.Errorf("read the accounts' answer: %w", err)
+	}
+	return list.Items, nil
+}

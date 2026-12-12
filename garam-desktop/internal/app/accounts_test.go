@@ -1,0 +1,61 @@
+package app_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
+
+	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+)
+
+func ids(accounts []place.EngineAccount) []string {
+	out := make([]string, 0, len(accounts))
+	for _, a := range accounts {
+		out = append(out, a.ID)
+	}
+	return out
+}
+
+func TestEngineAccounts_ListOrderRenameAndRemove(t *testing.T) {
+	serveLogins(t, nil)
+	service := app.NewEngineAccountService(place.New(nil))
+
+	listed, err := service.List(t.Context(), reference.AccountHarness)
+	require.NoError(t, err)
+	assert.Equal(t, app.AccountsRead, listed.State)
+	assert.Equal(t, []string{"default", "second"}, ids(listed.Accounts))
+
+	ordered, err := service.Order(t.Context(), reference.AccountHarness, []string{"second", "default"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"second", "default"}, ids(ordered.Accounts))
+
+	renamed, err := service.Rename(t.Context(), reference.AccountHarness, "second", "Work")
+	require.NoError(t, err)
+	assert.Equal(t, "Work", renamed.Accounts[0].Label)
+
+	removed, err := service.Remove(t.Context(), reference.AccountHarness, "second")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"default"}, ids(removed.Accounts))
+}
+
+func TestEngineAccounts_RefusesTheEnginesOwnLoginRemoval(t *testing.T) {
+	serveLogins(t, nil)
+
+	_, err := app.NewEngineAccountService(place.New(nil)).
+		Remove(t.Context(), reference.AccountHarness, "default")
+
+	require.Error(t, err)
+}
+
+func TestEngineAccounts_AnswersNoneForAHarnessWithoutAccounts(t *testing.T) {
+	serveLogins(t, nil)
+
+	answer, err := app.NewEngineAccountService(place.New(nil)).List(t.Context(), "opencode")
+
+	require.NoError(t, err)
+	assert.Equal(t, app.AccountsNone, answer.State)
+}

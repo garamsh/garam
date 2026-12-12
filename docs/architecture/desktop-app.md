@@ -333,6 +333,18 @@ dashboard's empty state opens for a signed-in person.
   playing the connector's claim and report over the socket, against a
   fake of the API's routes. None runs with garam's connector or stack.
 
+## Engine accounts
+
+`internal/place/` lists, orders, renames and removes the accounts of an
+engine over interface 12 (ACCT-1 to ACCT-4, ADR 0070), and
+`internal/app/`'s `EngineAccountService` binds them. Settings > AI
+accounts shows the accounts of `codex` and `opencode` in the place's
+order with their state, and a resting account's resume time. A daemon
+older than release 0.10.0, or a place that keeps no accounts of an
+engine, shows nothing for it. A Bot whose Available condition has the
+reason `AuthExhausted` shows the daemon's message as its sentence.
+Signing a new account in is not here yet (#2643).
+
 ## Signing the bots in to Claude
 
 `internal/place/` reads the place's `claude-code` login and starts,

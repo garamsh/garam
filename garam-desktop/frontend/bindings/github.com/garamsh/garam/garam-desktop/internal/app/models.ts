@@ -21,6 +21,50 @@ import * as product$0 from "../product/models.js";
 import * as secret$0 from "../secret/models.js";
 
 /**
+ * AccountsAnswer is a harness's accounts, or why there are none to show.
+ */
+export interface AccountsAnswer {
+    "state": AccountsState;
+
+    /**
+     * Accounts are in the place's order, set where State is read.
+     */
+    "accounts": place$0.EngineAccount[] | null;
+
+    /**
+     * Detail is the core's error, where State is not read.
+     */
+    "detail": string;
+}
+
+/**
+ * AccountsState says what reading or changing the accounts came to.
+ */
+export enum AccountsState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The states of an AccountsAnswer.
+     *
+     * AccountsRead carries the accounts as the daemon answered them.
+     */
+    AccountsRead = "read",
+
+    /**
+     * AccountsDaemonOlder is a daemon older than the accounts' release.
+     */
+    AccountsDaemonOlder = "daemonOlder",
+
+    /**
+     * AccountsNone is a harness the place keeps no accounts for.
+     */
+    AccountsNone = "none",
+};
+
+/**
  * AdmitOutcome says what asking for this account's admission came to.
  */
 export enum AdmitOutcome {

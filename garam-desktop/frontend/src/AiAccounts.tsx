@@ -1,0 +1,239 @@
+import { Button } from "@garam/design/ui/button";
+import { Input } from "@garam/design/ui/input";
+import { useCallback, useEffect, useState } from "react";
+
+import { useFormat, useT } from "./i18n";
+import { message } from "./message";
+import type { AccountsAnswer, Core, EngineAccount } from "./place";
+
+// The engines a place keeps accounts for: the ones whose login the
+// daemon copies into a workspace (ADR 0070).
+const HARNESSES = ["codex", "opencode"];
+
+// The accounts of every engine the place keeps accounts for, in the
+// place's order, which the person changes here: the order a Bot moves
+// along when an account reaches its limit or is refused. No account
+// carries a credential, so the page holds none.
+export function AiAccounts({ core }: { core: Core }) {
+  const [names, setNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    void core.engines().then((engines) =>
+      setNames(Object.fromEntries(engines.map((e) => [e.id, e.name]))),
+    );
+  }, [core]);
+  return (
+    <div className="flex flex-col gap-6">
+      {HARNESSES.map((harness) => (
+        <Engine
+          key={harness}
+          core={core}
+          harness={harness}
+          name={names[harness] ?? harness}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Engine({
+  core,
+  harness,
+  name,
+}: {
+  core: Core;
+  harness: string;
+  name: string;
+}) {
+  const [answer, setAnswer] = useState<AccountsAnswer>();
+  const [failure, setFailure] = useState<string>();
+
+  // Whether a change is on its way: a second one waits for it, so each
+  // order is built from the list the daemon last answered.
+  const [busy, setBusy] = useState(false);
+
+  // Runs a call and answers why the daemon refused it, if it did.
+  const run = useCallback(
+    (call: () => Promise<AccountsAnswer>): Promise<string | undefined> => {
+      setBusy(true);
+      return call()
+        .then(
+          (next) => {
+            setAnswer(next);
+            setFailure(undefined);
+            return undefined;
+          },
+          (error: unknown) => {
+            setFailure(message(error));
+            return message(error);
+          },
+        )
+        .finally(() => setBusy(false));
+    },
+    [],
+  );
+  useEffect(() => {
+    void run(() => core.listAccounts(harness));
+  }, [core, harness, run]);
+
+  const accounts = answer?.state === "read" ? (answer.accounts ?? []) : [];
+  // A place that keeps none for the engine, or a daemon too old, shows
+  // nothing for it.
+  if (answer && answer.state !== "read") return null;
+  if (!answer && !failure) return null;
+
+  const move = (from: number, by: number) => {
+    const ids = accounts.map((a) => a.id);
+    ids.splice(from + by, 0, ...ids.splice(from, 1));
+    void run(() => core.orderAccounts(harness, ids));
+  };
+  return (
+    <section aria-label={name} className="flex flex-col gap-2">
+      <h2 className="text-lg font-semibold">{name}</h2>
+      {failure && (
+        <p role="alert" className="text-sm text-destructive">
+          {failure}
+        </p>
+      )}
+      <ul className="flex flex-col gap-2">
+        {accounts.map((account, i) => (
+          <Row
+            key={account.id}
+            account={account}
+            busy={busy}
+            first={i === 0}
+            last={i === accounts.length - 1}
+            up={() => move(i, -1)}
+            down={() => move(i, 1)}
+            rename={(label) =>
+              run(() => core.renameAccount(harness, account.id, label))
+            }
+            remove={() => run(() => core.removeAccount(harness, account.id))}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Row({
+  account,
+  busy,
+  first,
+  last,
+  up,
+  down,
+  rename,
+  remove,
+}: {
+  account: EngineAccount;
+  busy: boolean;
+  first: boolean;
+  last: boolean;
+  up: () => void;
+  down: () => void;
+  rename: (label: string) => Promise<string | undefined>;
+  remove: () => Promise<string | undefined>;
+}) {
+  const t = useT();
+  const format = useFormat();
+  const [label, setLabel] = useState<string>();
+  const [removing, setRemoving] = useState(false);
+  // Why the daemon refused the new name.
+  const [refusal, setRefusal] = useState<string>();
+  const state =
+    account.state === "resting" && account.restUntil
+      ? t("aiAccounts.resting", {
+          time: format.time(account.restUntil, {
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23",
+          }),
+        })
+      : account.state === "expired"
+        ? t("aiAccounts.expired")
+        : t("aiAccounts.ready");
+  return (
+    <li className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2">
+      {label === undefined ? (
+        <span className="font-medium">{account.label}</span>
+      ) : (
+        <form
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void rename(label).then((refused) => {
+              setRefusal(refused);
+              if (refused === undefined) setLabel(undefined);
+            });
+          }}
+        >
+          <Input
+            aria-label={t("aiAccounts.label")}
+            value={label}
+            maxLength={128}
+            onChange={(event) => setLabel(event.target.value)}
+          />
+          <Button
+            type="submit"
+            size="sm"
+            disabled={busy || label.trim() === ""}
+          >
+            {t("aiAccounts.save")}
+          </Button>
+          {refusal && (
+            <span role="alert" className="text-sm text-destructive">
+              {refusal}
+            </span>
+          )}
+        </form>
+      )}
+      <span className="text-sm text-muted-foreground">
+        {account.kind === "apiKey"
+          ? t("aiAccounts.apiKey")
+          : t("aiAccounts.subscription")}
+        {" · "}
+        {state}
+      </span>
+      <span className="ml-auto flex gap-1">
+        <Button variant="ghost" size="sm" disabled={busy || first} onClick={up}>
+          {t("aiAccounts.up")}
+        </Button>
+        <Button variant="ghost" size="sm" disabled={busy || last} onClick={down}>
+          {t("aiAccounts.down")}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setLabel(account.label)}
+        >
+          {t("aiAccounts.rename")}
+        </Button>
+        {account.id !== "default" &&
+          (removing ? (
+            <>
+              <span className="text-sm">{t("aiAccounts.removeWarning")}</span>
+              <Button
+                variant="destructive"
+                size="sm"
+                disabled={busy}
+                onClick={() => void remove()}
+              >
+                {t("aiAccounts.confirmRemove")}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setRemoving(false)}
+              >
+                {t("aiAccounts.cancel")}
+              </Button>
+            </>
+          ) : (
+            <Button variant="ghost" size="sm" onClick={() => setRemoving(true)}>
+              {t("aiAccounts.remove")}
+            </Button>
+          ))}
+      </span>
+    </li>
+  );
+}

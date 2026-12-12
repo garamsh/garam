@@ -1,9 +1,16 @@
-import { type Core, LoginState } from "./place";
+import { AccountsState, type Core, LoginState } from "./place";
 
 // A place whose bots are signed in to Claude, for a test to override.
 export const stubLogin: Pick<
   Core,
-  "login" | "startLogin" | "answerLogin" | "cancelLogin"
+  | "login"
+  | "startLogin"
+  | "answerLogin"
+  | "cancelLogin"
+  | "listAccounts"
+  | "orderAccounts"
+  | "renameAccount"
+  | "removeAccount"
 > = {
   login: async () => ({
     state: LoginState.LoginRead,
@@ -17,4 +24,13 @@ export const stubLogin: Pick<
   startLogin: () => new Promise(() => {}),
   answerLogin: () => new Promise(() => {}),
   cancelLogin: () => new Promise(() => {}),
+  // A place that keeps no accounts of an engine besides its own login.
+  listAccounts: async () => ({
+    state: AccountsState.AccountsNone,
+    accounts: [],
+    detail: "",
+  }),
+  orderAccounts: () => new Promise(() => {}),
+  renameAccount: () => new Promise(() => {}),
+  removeAccount: () => new Promise(() => {}),
 };

@@ -51,16 +51,16 @@ in part, in one place: the sidebar of the console's shell.
    sections' routes stand. The list column only hides what the server
    refuses; each route below answers a member itself:
 
-   | Route          | The server's check                                            |
-   | -------------- | ------------------------------------------------------------- |
-   | `/teams`       | `iam:group.read` on the groups list                           |
-   | `/projects`    | `iam:project.read` on the projects list                       |
-   | `/places`      | `iam:operator.read` on the operators list                     |
-   | `/apps`        | `iam:app.read` on the apps list                               |
-   | `/permissions` | `iam:policy.read` on the policies list                        |
-   | `/consents`    | `iam:consent.read` on the consents list                       |
-   | `/audit`       | `iam:audit.read` on the audit records                         |
-   | `/settings`    | `iam:org.update` and `iam:org.delete` on the writes it offers |
+   | Route          | The server's check                                               |
+   | -------------- | ---------------------------------------------------------------- |
+   | `/teams`       | `iam:group.read` on the groups list                              |
+   | `/projects`    | `iam:project.read` on the projects list                          |
+   | `/places`      | `iam:operator.read`, `iam:bot.read`, `iam:app.read` on its lists |
+   | `/apps`        | `iam:app.read` on the apps list                                  |
+   | `/permissions` | `iam:policy.read` on the policies list                           |
+   | `/consents`    | `iam:consent.read` on the consents list                          |
+   | `/audit`       | `iam:audit.read` on the audit records                            |
+   | `/settings`    | `iam:org.update` and `iam:org.delete` on the writes it offers    |
 
    A refused read is said ("You can't view …") and never shown as an
    empty list; `admin-routes.test.tsx` opens each route as a member.

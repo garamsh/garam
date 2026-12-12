@@ -131,3 +131,20 @@ func TestEgressNarrower_OneBotsFailureDoesNotStopTheOthers(t *testing.T) {
 	assert.Contains(t, err.Error(), `"A"`)
 	assert.Contains(t, err.Error(), `"B"`)
 }
+
+// failing is a policy service whose View errors.
+type failing struct{ orgpolicy.Service }
+
+func (failing) View(context.Context, string, []orgpolicy.Check) (orgpolicy.View, error) {
+	return orgpolicy.View{}, errors.New("the policy cannot be read")
+}
+
+func TestEgressNarrower_AnErrorReadingTheDecisionsDeclaresNoHost(t *testing.T) {
+	p := &narrowing{hosts: map[string][]string{"reg": {"github.com", "paste.example"}}, narrow: map[string][]string{}}
+	registered := listed{all: []registeredbot.Registration{{Name: "Reviewer", Bot: "reg", State: registeredbot.StateActive}}}
+
+	require.NoError(t, app.NewEgressNarrower(registered, failing{}, p).Narrow(t.Context()))
+
+	assert.Equal(t, map[string][]string{"reg": {"github.com", "paste.example"}}, p.narrow,
+		"whatever keeps the decision from being read, every host is left out")
+}

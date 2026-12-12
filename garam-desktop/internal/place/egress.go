@@ -43,48 +43,54 @@ func narrowed(hosts, denied []string) []string {
 
 // NarrowEgress has the Bot name declare to the daemon the hosts its
 // owner declared less denied, by an update after its current task as
-// UpdateBot's. With none denied the Bot declares the owner's hosts
-// again. A Bot that declares what it would be given is left alone, not
-// restarted. The daemon enforces the Bot's declared egress when it
-// acquires the workspace, so this is how an organization's site-reach
-// deny narrows the network (bot ADR 0083).
+// UpdateBot's, and records the owner's hosts so that a host allowed
+// later is declared again. The record stays once made: a Bot that has
+// been narrowed is one an organization governs, and UpdateBot keeps it
+// narrowed (bot ADR 0083). A Bot that declares what it would be given is
+// left alone, not restarted. The daemon enforces the Bot's declared
+// egress when it acquires the workspace, so this is how an
+// organization's site-reach deny narrows the network.
 func (c *Client) NarrowEgress(ctx context.Context, name string, denied []string) error {
 	return c.editObject(ctx, name, nil,
 		func(bot Described) bool {
-			want := narrowed(bot.Settings.Environment.Internet, denied)
-			return slices.Equal(want, egressOf(bot.object.Spec)) && narrowRecorded(bot.object, denied)
+			_, recorded := declaredEgress(bot.object)
+			return recorded && slices.Equal(narrowed(bot.Settings.Environment.Internet, denied), egressOf(bot.object.Spec))
 		},
 		func(bot *declared.Bot) {
 			owner, ok := declaredEgress(*bot)
 			if !ok {
 				owner = egressOf(bot.Spec)
 			}
-			want := narrowed(owner, denied)
-			bot.Spec.Permissions.Egress = nil
-			for _, host := range want {
-				bot.Spec.Permissions.Egress = append(bot.Spec.Permissions.Egress, declared.EgressPermission{Host: host})
-			}
-			if slices.Equal(want, owner) {
-				delete(bot.Annotations, AnnotationDeclaredEgress)
-				return
-			}
-			raw, _ := json.Marshal(owner)
-			if bot.Annotations == nil {
-				bot.Annotations = map[string]string{}
-			}
-			bot.Annotations[AnnotationDeclaredEgress] = string(raw)
+			setEgress(bot, owner, narrowed(owner, denied))
 		})
 }
 
-// narrowRecorded says the record of the owner's hosts is as narrowing
-// by denied would leave it: present where a declared host is denied,
-// absent where none is.
-func narrowRecorded(bot declared.Bot, denied []string) bool {
-	owner, ok := declaredEgress(bot)
-	if !ok {
-		owner = egressOf(bot.Spec)
+// setEgress declares the hosts want and records the owner's.
+func setEgress(bot *declared.Bot, owner, want []string) {
+	bot.Spec.Permissions.Egress = nil
+	for _, host := range want {
+		bot.Spec.Permissions.Egress = append(bot.Spec.Permissions.Egress, declared.EgressPermission{Host: host})
 	}
-	return ok == !slices.Equal(narrowed(owner, denied), owner)
+	raw, _ := json.Marshal(owner)
+	if bot.Annotations == nil {
+		bot.Annotations = map[string]string{}
+	}
+	bot.Annotations[AnnotationDeclaredEgress] = string(raw)
+}
+
+// keepNarrowed writes the owner's hosts of a form onto a Bot that was
+// narrowed, declaring of them only those the Bot already declared, so a
+// host the organization denied stays out and a host added waits for its
+// decision; the next narrowing declares it.
+func keepNarrowed(bot *declared.Bot, declaredBefore []string) {
+	owner := egressOf(bot.Spec)
+	want := []string{}
+	for _, h := range owner {
+		if slices.Contains(declaredBefore, h) {
+			want = append(want, h)
+		}
+	}
+	setEgress(bot, owner, want)
 }
 
 // egressOf is the hosts spec declares.

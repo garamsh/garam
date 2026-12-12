@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
@@ -68,13 +69,25 @@ func (n *EgressNarrower) narrow(ctx context.Context, bot string) error {
 		return err
 	}
 	hosts := described.Settings.Environment.Internet
+	// Whatever keeps the decision from being read leaves the bot with no
+	// declared host rather than with the ones it had.
+	denied, err := n.denied(ctx, bot, hosts)
+	if err != nil {
+		slog.Warn("an organization's decision on a registered bot's hosts could not be read; none is declared", "error", err)
+		return n.place.NarrowEgress(ctx, bot, hosts)
+	}
+	return n.place.NarrowEgress(ctx, bot, denied)
+}
+
+// denied answers the hosts the organization denies of hosts.
+func (n *EgressNarrower) denied(ctx context.Context, bot string, hosts []string) ([]string, error) {
 	checks := make([]orgpolicy.Check, len(hosts))
 	for i, h := range hosts {
 		checks[i] = orgpolicy.Check{Action: orgpolicy.SiteReach, Target: h}
 	}
 	view, err := n.decisions.View(ctx, bot, checks)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var denied []string
 	for _, o := range view.Organizations {
@@ -84,5 +97,14 @@ func (n *EgressNarrower) narrow(ctx context.Context, bot string) error {
 			}
 		}
 	}
-	return n.place.NarrowEgress(ctx, bot, denied)
+	return denied, nil
+}
+
+// containEgress has bot declare none of the hosts its owner declared.
+func containEgress(ctx context.Context, p EgressPlace, bot string) error {
+	described, err := p.Describe(ctx, bot)
+	if err != nil {
+		return err
+	}
+	return p.NarrowEgress(ctx, bot, described.Settings.Environment.Internet)
 }

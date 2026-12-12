@@ -96,6 +96,9 @@ type HubParts struct {
 	// Notify shows a notice on the screen: a personal bot opened a bot
 	// of an organization that is none of its own. Nil shows none.
 	Notify func(Notice)
+	// Egress is the place a registered bot's declared egress is narrowed
+	// in; nil has the PC narrow none.
+	Egress EgressPlace
 	// NotifyEnded shows that a registration ended. Nil shows none.
 	NotifyEnded func(EndedNotice)
 	// Isolation says how a bot working in a kind is isolated on this PC.
@@ -172,7 +175,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	registered := registeredbot.NewService(registeredbotsqlite.New(db), platform2, keyringCredentials{values: parts.Values},
 		registeredHub{
 			participants: participants, organizations: organizations, messages: messages,
-			isolation: parts.Isolation, ended: parts.NotifyEnded,
+			isolation: parts.Isolation, ended: parts.NotifyEnded, egress: parts.Egress,
 		}, organizations, parts.Now)
 	registrations.registered = registered
 	access := botaccess.NewService(botaccesssqlite.New(db),

@@ -40,7 +40,7 @@ func TestNarrowEgress_DeclaresTheHostsNotDeniedAndRestoresThemWhenAllowed(t *tes
 
 	restored := rawBot(t, "mira")
 	assert.Equal(t, []string{"github.com", "paste.example"}, hostsOf(restored))
-	assert.NotContains(t, restored.Annotations, place.AnnotationDeclaredEgress)
+	assert.Contains(t, restored.Annotations, place.AnnotationDeclaredEgress, "the bot stays one an organization governs")
 }
 
 func TestNarrowEgress_DenyingEveryHostDeclaresNone(t *testing.T) {
@@ -59,6 +59,7 @@ func TestNarrowEgress_LeavesABotThatDeclaresWhatItWouldBeGivenAlone(t *testing.T
 	client := place.New(nil)
 	_, err := client.CreateBot(t.Context(), "mira", settings("Reviewer"))
 	require.NoError(t, err)
+	require.NoError(t, client.NarrowEgress(t.Context(), "mira", []string{"other.example"}))
 	before, err := client.Describe(t.Context(), "mira")
 	require.NoError(t, err)
 
@@ -69,12 +70,34 @@ func TestNarrowEgress_LeavesABotThatDeclaresWhatItWouldBeGivenAlone(t *testing.T
 	assert.Equal(t, before.Revision, after.Revision, "nothing is replaced, so the Bot is not restarted")
 }
 
-func TestUpdateBot_ForgetsWhatANarrowingKept(t *testing.T) {
+func TestUpdateBot_KeepsANarrowedBotNarrowedAndASavedHostWaits(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	s := settings("Reviewer")
+	s.Environment.Internet = []string{"github.com", "paste.example"}
+	_, err := client.CreateBot(t.Context(), "mira", s)
+	require.NoError(t, err)
+	require.NoError(t, client.NarrowEgress(t.Context(), "mira", []string{"paste.example"}))
+	next := settings("Reviewer")
+	next.Environment.Internet = []string{"github.com", "paste.example", "example.com"}
+
+	require.NoError(t, client.UpdateBot(t.Context(), "mira", next))
+
+	got := rawBot(t, "mira")
+	assert.Equal(t, []string{"github.com"}, hostsOf(got), "neither the denied host nor the new one is declared by a save")
+	described, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, next.Environment.Internet, described.Settings.Environment.Internet, "the form shows what the owner saved")
+
+	require.NoError(t, client.NarrowEgress(t.Context(), "mira", []string{"paste.example"}))
+	assert.Equal(t, []string{"github.com", "example.com"}, hostsOf(rawBot(t, "mira")), "the next narrowing declares the new host")
+}
+
+func TestUpdateBot_LeavesABotNeverNarrowedAsTheOwnerSavedIt(t *testing.T) {
 	serve(t)
 	client := place.New(nil)
 	_, err := client.CreateBot(t.Context(), "mira", settings("Reviewer"))
 	require.NoError(t, err)
-	require.NoError(t, client.NarrowEgress(t.Context(), "mira", []string{"github.com"}))
 	next := settings("Reviewer")
 	next.Environment.Internet = []string{"example.com"}
 

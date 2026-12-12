@@ -333,10 +333,15 @@ func (d Described) own() error {
 func (c *Client) UpdateBot(ctx context.Context, name string, s Settings) error {
 	return c.editObject(ctx, name, func() error { return c.ensureClass(ctx, s.Environment.Size) }, nil,
 		func(bot *declared.Bot) {
+			_, narrowedBefore := declaredEgress(*bot)
+			before := egressOf(bot.Spec)
 			apply(&bot.Spec, s)
-			// The form wrote the hosts the owner declares, so what an
-			// organization's narrowing kept of the old ones is stale.
 			delete(bot.Annotations, AnnotationDeclaredEgress)
+			if narrowedBefore {
+				// An organization governs this Bot: the form writes the
+				// owner's hosts and the Bot stays as narrowed as it was.
+				keepNarrowed(bot, before)
+			}
 		})
 }
 

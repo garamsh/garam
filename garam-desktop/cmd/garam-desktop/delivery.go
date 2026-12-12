@@ -59,7 +59,7 @@ func (d *delivery) carry(ctx context.Context) {
 			// trace is told with the bot's own credential, so a refusal of that
 			// is logged.
 			signedOut bool
-		}{{d.registered.Sync, true}, {d.registered.Deliver, true}, {d.access.Flush, false}, {d.egress.Narrow, true}} {
+		}{{d.registered.Sync, true}, {d.egress.Narrow, true}, {d.registered.Deliver, true}, {d.access.Flush, false}} {
 			err := step.run(ctx)
 			if err != nil && ctx.Err() == nil && !(step.signedOut && errorx.IsKind(err, errorx.KindUnauthenticated)) {
 				log.Print(err)

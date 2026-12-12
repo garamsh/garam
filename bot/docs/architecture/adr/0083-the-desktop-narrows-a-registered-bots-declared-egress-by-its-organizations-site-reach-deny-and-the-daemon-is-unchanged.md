@@ -40,14 +40,28 @@ Only the bot registered with an organization is bound (ADR 0082).
    declared whenever the spec holds fewer. The settings form reads the
    annotation, so the owner sees and edits what they declared, and a
    host the organization allows again is declared again. Saving the form
-   writes the owner's hosts and drops the annotation; the next pass
-   narrows them again.
-4. **The carrier's round does it.** Every 30 seconds, after the mail,
-   each active registered bot is read and narrowed. A Bot that already
+   of a bot that was narrowed keeps it narrowed: the owner's hosts are
+   written to the annotation, and the spec keeps only those it already
+   declared, so a host the owner adds waits for the next pass and none
+   the organization denied is declared in between.
+4. **The carrier's round does it, before the mail.** Every 30 seconds
+   each active registered bot is read and narrowed, and only then is its
+   mail delivered, so no task starts on a wider network than the pass
+   allows. A Bot that already
    declares what it would be given is not replaced, so nothing restarts
    without a change. A change replaces the Bot after its current task,
    as every edit of a declaration does.
-5. **A personal bot is not touched.** Only a bot whose registration is
+5. **A bot is contained before it has a credential.** On acceptance the
+   desktop has the place declare none of the hosts the owner declared,
+   keeping them in the annotation, before it issues the bot's
+   credential. Where that fails, no credential is issued and the next
+   sync tries again, so the first task never runs on the owner's list.
+6. **A decision that cannot be read declares nothing.** Any error
+   reading the decision (the policy service, the place, the daemon being
+   busy), and not only an organization that cannot be reached, leaves the
+   bot declaring no host until the decision is read. A registration that
+   ended is not narrowed: the bot is removed from this PC (ADR 0082).
+7. **A personal bot is not touched.** Only a bot whose registration is
    active is narrowed; the others keep what their owner declared.
 
 ## Consequences
@@ -57,8 +71,8 @@ Only the bot registered with an organization is bound (ADR 0082).
   it allows again comes back the same way.
 - A change of decision restarts the bot after its task, as any edit of
   its declaration does. Decisions change rarely.
-- Between a form save and the next round the Bot declares all the
-  owner's hosts, at most 30 seconds.
+- A host the owner adds is reachable from the next round, at most 30
+  seconds after the save, and never wider than the organization allows.
 
 ## Signs the decision was wrong
 

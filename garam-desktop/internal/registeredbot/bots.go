@@ -14,6 +14,10 @@ type Hub interface {
 	CreateBot(ctx context.Context, name, soul string) (string, error)
 	// Tag shows bot to organization as one of its registered bots.
 	Tag(ctx context.Context, organization, bot string) error
+	// Contain has the bot declare no egress until its organization's
+	// decision on each host is held, so that its first task reaches
+	// nothing the organization could deny (bot ADR 0083).
+	Contain(ctx context.Context, bot string) error
 	// Untag takes the tag away; the bot, its chats and its memory stay.
 	Untag(ctx context.Context, organization, bot string) error
 	// Remove stops the bot at once and deletes it from this PC, so it

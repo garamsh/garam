@@ -31,6 +31,9 @@ type registeredHub struct {
 	isolation func(ctx context.Context, kind participant.WorkspaceKind) string
 	// ended shows the owner that a registration ended; nil shows none.
 	ended func(EndedNotice)
+	// egress is the place the bot's declared egress is narrowed in; nil
+	// narrows none.
+	egress EgressPlace
 }
 
 var _ registeredbot.Hub = registeredHub{}
@@ -95,6 +98,14 @@ func (h registeredHub) Tag(ctx context.Context, org, bot string) error {
 	}
 	_, err = h.organizations.SetRegistered(ctx, org, append(slices.Clone(joined.Registered), bot))
 	return err
+}
+
+// Contain implements registeredbot.Hub.
+func (h registeredHub) Contain(ctx context.Context, bot string) error {
+	if h.egress == nil {
+		return nil
+	}
+	return containEgress(ctx, h.egress, bot)
 }
 
 // Untag implements registeredbot.Hub.

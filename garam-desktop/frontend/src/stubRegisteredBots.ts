@@ -18,6 +18,7 @@ export const registrationOf = (over: Partial<Registration>): Registration => ({
   createdAt: "2026-12-13T10:00:00Z",
   endedAt: "0001-01-01T00:00:00Z",
   isolation: "on_this_pc",
+  workspaceKind: "",
   removed: false,
   credentialed: false,
   ...over,

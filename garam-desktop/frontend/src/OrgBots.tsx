@@ -10,6 +10,7 @@ import { Input } from "@garam/design/ui/input";
 import { type FormEvent, useCallback, useState } from "react";
 
 import { HubAvatar } from "./HubAvatar";
+import { WorkspaceKindChoice } from "./WorkspaceKindChoice";
 import { useT } from "./i18n";
 import { InColumn } from "./ListColumn";
 import { message } from "./message";
@@ -457,6 +458,7 @@ function Answer({
 }) {
   const t = useT();
   const [bot, setBot] = useState("");
+  const [kind, setKind] = useState("");
   const [working, setWorking] = useState(false);
   const [failure, setFailure] = useState<string>();
   const listing = useRead(core.listBots);
@@ -469,7 +471,7 @@ function Answer({
     setFailure(undefined);
     try {
       const soul = (await core.readBot(chosen)).settings.definition.soul;
-      await core.answerInvitation(r.id, r.name, soul);
+      await core.answerInvitation(r.id, r.name, soul, kind);
       changed();
     } catch (error) {
       setFailure(t("orgBots.answerFailed", { reason: message(error, t) }));
@@ -490,6 +492,7 @@ function Answer({
           <BotSelect value={chosen} names={mine} change={setBot} />
         </label>
       )}
+      <WorkspaceKindChoice core={core} value={kind} change={setKind} />
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={working || !chosen}>
           {t("orgBots.answerSend")}
@@ -565,6 +568,7 @@ function OfferForm({
   const mine = ownBots(listing.data?.bots, taken);
   const [bot, setBot] = useState("");
   const [name, setName] = useState<string>();
+  const [kind, setKind] = useState("");
   const [working, setWorking] = useState(false);
   const [failure, setFailure] = useState<string>();
   const chosen = bot || mine[0] || "";
@@ -576,7 +580,7 @@ function OfferForm({
     setFailure(undefined);
     try {
       const soul = (await core.readBot(chosen)).settings.definition.soul;
-      sent(await core.offerBot(org.id, called.trim(), soul));
+      sent(await core.offerBot(org.id, called.trim(), soul, kind));
     } catch (error) {
       setFailure(t("offer.failed", { reason: message(error, t) }));
       setWorking(false);
@@ -609,6 +613,7 @@ function OfferForm({
               onChange={(event) => setName(event.target.value)}
             />
           </label>
+          <WorkspaceKindChoice core={core} value={kind} change={setKind} />
         </>
       )}
       <div className="flex gap-2">

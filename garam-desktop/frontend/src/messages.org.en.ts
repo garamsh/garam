@@ -7,6 +7,9 @@ export const orgEn = {
   "orgBots.offer": "Offer a bot",
   "orgBots.list": "Bots of {name}",
   "orgBots.readFailed": "Couldn’t read the registrations: {reason}",
+  "orgBots.workspace": "Where it works",
+  "orgBots.workspaceHint":
+    "Where the bot works. The organization is told whether that place is isolated or on this PC.",
   "orgBots.isolation": "Runs",
   "orgBots.isolated": "Isolated",
   "orgBots.onThisPc": "On this PC",

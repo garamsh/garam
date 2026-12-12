@@ -638,6 +638,13 @@ export interface MixedOrganizations {
 export interface Offer {
     "name": string;
     "soul": string;
+
+    /**
+     * WorkspaceKind is where the registered bot works, which the person
+     * chooses among the kinds this PC can run. Empty follows the PC's
+     * default.
+     */
+    "workspaceKind": string;
 }
 
 /**

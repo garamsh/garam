@@ -11,7 +11,7 @@ import (
 type Hub interface {
 	// CreateBot makes a bot named name, seeded with soul alone, and
 	// answers its identifier. It shares nothing with another bot.
-	CreateBot(ctx context.Context, name, soul string) (string, error)
+	CreateBot(ctx context.Context, name, soul, kind string) (string, error)
 	// Tag shows bot to organization as one of its registered bots.
 	Tag(ctx context.Context, organization, bot string) error
 	// Contain has the bot declare no egress until its organization's

@@ -112,7 +112,7 @@ test("offers a bot with its name and SOUL", async () => {
   await screen.findByRole("option", { name: "mira" });
   fireEvent.click(screen.getByRole("button", { name: "Offer" }));
   await waitFor(() =>
-    expect(offerBot).toHaveBeenCalledWith("o1", "mira", "Paint."),
+    expect(offerBot).toHaveBeenCalledWith("o1", "mira", "Paint.", ""),
   );
 });
 
@@ -146,7 +146,12 @@ test("answers an invitation with one of the owner's bots, or declines it", async
   await screen.findByRole("option", { name: "mira" });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   await waitFor(() =>
-    expect(answerInvitation).toHaveBeenCalledWith("i1", "Painter", "Paint."),
+    expect(answerInvitation).toHaveBeenCalledWith(
+      "i1",
+      "Painter",
+      "Paint.",
+      "",
+    ),
   );
   fireEvent.click(screen.getByRole("button", { name: "Decline" }));
   await waitFor(() => expect(endRegistered).toHaveBeenCalledWith("i1"));
@@ -185,4 +190,74 @@ test("shows the bot an organization asked for with its SOUL, and accepts or refu
   fireEvent.click(await screen.findByRole("button", { name: /Painter/ }));
   fireEvent.click(screen.getByRole("button", { name: "Refuse" }));
   await waitFor(() => expect(refuseBotRequest).toHaveBeenCalledWith("q1"));
+});
+
+test("offers a bot into the workspace kind the person chose", async () => {
+  const offerBot = vi.fn(async (organization: string, name: string) =>
+    registrationOf({ organization, name }),
+  );
+  const core = stubCore({
+    ...withBots(["mira"]),
+    offerBot,
+    workspaceKinds: async () => [
+      { kind: "host_sandbox", ready: true, message: "" },
+      { kind: "mvmd", ready: true, message: "" },
+    ],
+  } as never);
+  render(
+    <OrgBots
+      core={core}
+      org={org}
+      offering
+      setOffering={() => {}}
+      openBot={() => {}}
+    />,
+  );
+  await screen.findByRole("option", { name: "mira" });
+  fireEvent.change(screen.getByLabelText("Where it works"), {
+    target: { value: "mvmd" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Offer" }));
+  await waitFor(() =>
+    expect(offerBot).toHaveBeenCalledWith("o1", "mira", "Paint.", "mvmd"),
+  );
+});
+
+test("answers an invitation into the workspace kind the person chose", async () => {
+  const answerInvitation = vi.fn(async (id: string, name: string) =>
+    registrationOf({ id, name }),
+  );
+  const core = stubCore({
+    ...withBots(["mira"]),
+    registrations: async () => [
+      registrationOf({
+        id: "i1",
+        name: "Painter",
+        state: RegistrationState.StateInvited,
+      }),
+    ],
+    answerInvitation,
+  });
+  render(
+    <OrgBots
+      core={core}
+      org={org}
+      offering={false}
+      setOffering={() => {}}
+      openBot={() => {}}
+    />,
+  );
+  await screen.findByRole("option", { name: "mira" });
+  fireEvent.change(screen.getByLabelText("Where it works"), {
+    target: { value: "container" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() =>
+    expect(answerInvitation).toHaveBeenCalledWith(
+      "i1",
+      "Painter",
+      "Paint.",
+      "container",
+    ),
+  );
 });

@@ -8,6 +8,9 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "orgBots.offer": "봇 제안하기",
   "orgBots.list": "{name}의 봇",
   "orgBots.readFailed": "등록을 읽지 못했습니다: {reason}",
+  "orgBots.workspace": "작업 위치",
+  "orgBots.workspaceHint":
+    "봇이 일하는 곳입니다. 조직에는 그곳이 격리되어 있는지, 이 PC에서 도는지 알려집니다.",
   "orgBots.isolation": "실행",
   "orgBots.isolated": "격리됨",
   "orgBots.onThisPc": "이 PC",

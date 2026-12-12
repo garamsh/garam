@@ -24,11 +24,19 @@ export const registeredBotCore = {
   invitations: async () => (await RegisteredBotService.Invitations()) ?? [],
   // Offers a bot to the organization by its name and SOUL; an
   // administrator accepts or refuses it.
-  offerBot: async (org: string, name: string, soul: string) =>
-    await RegisteredBotService.Request(org, { name, soul }),
+  offerBot: async (
+    org: string,
+    name: string,
+    soul: string,
+    workspaceKind = "",
+  ) => await RegisteredBotService.Request(org, { name, soul, workspaceKind }),
   // Answers an invitation with the name and SOUL of a bot.
-  answerInvitation: async (id: string, name: string, soul: string) =>
-    await RegisteredBotService.Answer(id, { name, soul }),
+  answerInvitation: async (
+    id: string,
+    name: string,
+    soul: string,
+    workspaceKind = "",
+  ) => await RegisteredBotService.Answer(id, { name, soul, workspaceKind }),
   // Reads where each registration stands, which makes the bot of one
   // that was accepted and removes the bot of one that ended.
   refreshRegistrations: async () => {

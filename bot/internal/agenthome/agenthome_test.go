@@ -98,6 +98,7 @@ func TestPrepare_MemoryIsNotFollowedThroughALinkOrShownPastTheBound(t *testing.T
 	task, err := agenthome.Prepare(root, cfg, home(), "t1")
 	require.NoError(t, err)
 	assert.NotContains(t, task.Prompt, "TOPSECRET")
+	assert.Contains(t, task.Prompt, "is a link", "the harness is told it is not shown")
 
 	require.NoError(t, os.Remove(filepath.Join(root, "MEMORY.md")))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "MEMORY.md"), []byte(strings.Repeat("a", agenthome.MaxMemoryFile+1)), 0o644))
@@ -114,4 +115,20 @@ func TestPrepare_RefusesAnUnsafeTaskIdentifier(t *testing.T) {
 		assert.Error(t, err, "%q", id)
 	}
 	assert.NoDirExists(t, filepath.Join(root, "tasks"), "nothing is made for a refused task")
+}
+
+func TestPrepare_FailsATaskWhoseMemoryCannotBeRead(t *testing.T) {
+	root, cfg := filepath.Join(t.TempDir(), "w"), filepath.Join(t.TempDir(), "cfg")
+	require.NoError(t, os.MkdirAll(root, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "MEMORY.md"), []byte("x"), 0o000))
+	if f, err := os.Open(filepath.Join(root, "MEMORY.md")); err == nil {
+		f.Close()
+		t.Skip("the file is readable whatever its mode, as for root")
+	}
+
+	_, err := agenthome.Prepare(root, cfg, home(), "t1")
+	assert.ErrorContains(t, err, "reading MEMORY.md")
+
+	_, err = agenthome.Prepare(filepath.Join(t.TempDir(), "none"), cfg, home(), "t1")
+	assert.NoError(t, err, "control: no MEMORY.md is no error")
 }

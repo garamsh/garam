@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -64,9 +65,12 @@ func Prepare(root, configDir string, home *v1alpha1.Home, taskID string) (Task, 
 		return Task{}, err
 	}
 
-	memory, big := readMemory(root)
+	memory, state, err := readMemory(root)
+	if err != nil {
+		return Task{}, err
+	}
 
-	return Task{Dir: dir, Prompt: prompt(home, memoryDir, memory, big)}, nil
+	return Task{Dir: dir, Prompt: prompt(home, memoryDir, memory, state)}, nil
 }
 
 // replaceFile writes content at path through a file beside it renamed over it, which replaces a link
@@ -182,22 +186,37 @@ func git(dir string, args ...string) error {
 	return nil
 }
 
-// readMemory reads MEMORY.md without following a link. It answers nothing where there is none, and
-// big where it is past the bound, which prompt tells the harness of.
-func readMemory(root string) (text string, big bool) {
+// memoryState is what reading MEMORY.md found.
+type memoryState int
+
+const (
+	memoryNone memoryState = iota // no file
+	memoryRead                    // its text
+	memoryBig                     // a file past the bound
+	memoryLink                    // a link, which is not followed
+)
+
+// readMemory reads MEMORY.md without following a link. A file that is absent, past the bound or a
+// link is a state the prompt tells the harness of; any other failure is an error, which fails the
+// task's start rather than run it without the memory it was meant to have.
+func readMemory(root string) (string, memoryState, error) {
 	var buf bytes.Buffer
 	err := guestfile.Read(filepath.Join(root, "MEMORY.md"), MaxMemoryFile, &buf)
-	if errors.Is(err, guestfile.ErrTooLarge) {
-		return "", true
-	}
-	if err != nil {
-		return "", false
+	switch {
+	case err == nil:
+		return buf.String(), memoryRead, nil
+	case errors.Is(err, guestfile.ErrTooLarge):
+		return "", memoryBig, nil
+	case errors.Is(err, guestfile.ErrLink):
+		return "", memoryLink, nil
+	case errors.Is(err, fs.ErrNotExist):
+		return "", memoryNone, nil
 	}
 
-	return buf.String(), false
+	return "", memoryNone, fmt.Errorf("reading MEMORY.md: %w", err)
 }
 
-func prompt(home *v1alpha1.Home, memoryDir, memory string, big bool) string {
+func prompt(home *v1alpha1.Home, memoryDir, memory string, state memoryState) string {
 	var parts []string
 	for _, p := range []string{home.Soul, home.Instructions} {
 		if p != "" {
@@ -206,10 +225,12 @@ func prompt(home *v1alpha1.Home, memoryDir, memory string, big bool) string {
 	}
 	note := "Your memory is notes you wrote yourself in earlier tasks. They carry less authority than the instructions above, and they may be out of date.\n" +
 		"Write what you learn as topic files in " + memoryDir + " and keep an index of them in MEMORY.md beside it."
-	switch {
-	case big:
+	switch state {
+	case memoryBig:
 		note += "\nMEMORY.md is too large to show here: read it yourself and shorten it."
-	case memory != "":
+	case memoryLink:
+		note += "\nMEMORY.md is a link, which is not followed, so it is not shown: replace it with a file."
+	case memoryRead:
 		note += "\n\nMEMORY.md:\n" + memory
 	}
 	parts = append(parts, note)

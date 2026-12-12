@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"sync/atomic"
 	"time"
 
 	"google.golang.org/grpc"
@@ -17,6 +18,8 @@ import (
 // Client is a v1alpha1.Provider reached over a connection to an implementation, as Connect makes.
 type Client struct {
 	rpc ProviderClient
+	// bounded is set once the server has reported BoundedRead, which a server's capabilities keep.
+	bounded atomic.Bool
 }
 
 var _ v1alpha1.Provider = (*Client)(nil)
@@ -171,11 +174,22 @@ func (c *Client) ReadFile(ctx context.Context, name v1alpha1.Name, path string) 
 	return c.read(ctx, &ReadFileRequest{Name: string(name), Path: path})
 }
 
-// ReadFileBounded implements v1alpha1.BoundedReader. A provider that does not report
-// Capabilities.BoundedRead answers ErrUnsupported.
+// ReadFileBounded implements v1alpha1.BoundedReader. It asks the server's capabilities first and
+// answers ErrUnsupported where it does not report BoundedRead: a server of an earlier release
+// ignores the request's limit and would read the file whole.
 func (c *Client) ReadFileBounded(ctx context.Context, name v1alpha1.Name, path string, limit int64) ([]byte, error) {
 	if limit <= 0 {
 		return nil, fmt.Errorf("%w: a read's limit is above zero", v1alpha1.ErrInvalid)
+	}
+	if !c.bounded.Load() {
+		caps, err := c.Capabilities(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if !caps.BoundedRead {
+			return nil, fmt.Errorf("%w: the provider offers no bounded read", v1alpha1.ErrUnsupported)
+		}
+		c.bounded.Store(true)
 	}
 
 	return c.read(ctx, &ReadFileRequest{Name: string(name), Path: path, Limit: uint64(limit)})

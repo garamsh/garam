@@ -1,3 +1,4 @@
+import type { Word } from "./messages.en";
 import { ParticipantService } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import {
   type DefaultChange,
@@ -10,10 +11,10 @@ export { WorkspaceKind };
 export type { DefaultChange, KindStatus };
 
 // Where a kind of workspace is named, in the words a person reads.
-export const KIND_WORDS: Record<string, string> = {
-  [WorkspaceKind.KindHostSandbox]: "This PC, sandboxed",
-  [WorkspaceKind.KindContainer]: "Container",
-  [WorkspaceKind.KindMvmd]: "MicroVM (mvmd)",
+export const KIND_WORDS: Record<string, Word> = {
+  [WorkspaceKind.KindHostSandbox]: "workspace.hostSandbox",
+  [WorkspaceKind.KindContainer]: "workspace.container",
+  [WorkspaceKind.KindMvmd]: "workspace.mvmd",
 };
 
 // What the page asks of the core about where bots work, through the

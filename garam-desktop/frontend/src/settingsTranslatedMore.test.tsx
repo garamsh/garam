@@ -9,6 +9,8 @@ import { EngineSetting } from "./EngineSetting";
 import { LanguageProvider } from "./i18n";
 import { ModelSetting } from "./ModelSetting";
 import { Secrets } from "./Secrets";
+import { stubWorkspace } from "./workspaceKind";
+import { WorkspaceDefault } from "./WorkspaceDefault";
 
 afterEach(() => {
   cleanup();
@@ -175,4 +177,12 @@ test("the model and engine settings are in Korean", async () => {
   expect(screen.getByText("변경하면 봇이 다시 시작됩니다.")).toBeTruthy();
   expect(screen.getByText("엔진")).toBeTruthy();
   expect(screen.getByRole("option", { name: "Other (설치되지 않음)" })).toBeTruthy();
+});
+
+test("the default workspace is in Korean", async () => {
+  korean(<WorkspaceDefault core={stubWorkspace} />);
+
+  expect(screen.getByRole("heading", { name: "봇이 작업하는 곳" })).toBeTruthy();
+  expect(await screen.findByLabelText("기본 작업 공간")).toBeTruthy();
+  expect(screen.getByRole("option", { name: "컨테이너" })).toBeTruthy();
 });

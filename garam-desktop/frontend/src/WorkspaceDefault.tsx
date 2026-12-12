@@ -1,6 +1,7 @@
 import { Button } from "@garam/design/ui/button";
 import { useEffect, useId, useState } from "react";
 
+import { useT } from "./i18n";
 import { message } from "./message";
 import type { Core } from "./place";
 import {
@@ -24,6 +25,7 @@ export function WorkspaceDefault({
     | "setWorkspaceDefault"
   >;
 }) {
+  const t = useT();
   const [kept, setKept] = useState<WorkspaceKind>();
   const [kinds, setKinds] = useState<KindStatus[]>([]);
   const [picked, setPicked] = useState<WorkspaceKind>();
@@ -35,7 +37,7 @@ export function WorkspaceDefault({
 
   useEffect(() => {
     core.workspaceDefault().then(setKept, (error: unknown) => {
-      setFailure(`Couldn’t read the default: ${message(error)}`);
+      setFailure(t("workspace.defaultUnreadable", { reason: message(error) }));
     });
     core.workspaceKinds().then(setKinds, () => setKinds([]));
   }, [core]);
@@ -49,7 +51,7 @@ export function WorkspaceDefault({
       (answer) => setChange(answer),
       (error: unknown) => {
         setPicked(undefined);
-        setFailure(`Couldn’t tell which bots would restart: ${message(error)}`);
+        setFailure(t("workspace.previewFailed", { reason: message(error) }));
       },
     );
   };
@@ -62,7 +64,7 @@ export function WorkspaceDefault({
       setPicked(undefined);
       setChange(undefined);
     } catch (error) {
-      setFailure(`Couldn’t change the default: ${message(error)}`);
+      setFailure(t("workspace.defaultFailed", { reason: message(error) }));
     } finally {
       setSaving(false);
     }
@@ -72,10 +74,12 @@ export function WorkspaceDefault({
   const pending = picked !== undefined && picked !== kept;
   return (
     <section className="flex flex-col gap-4 pt-2">
-      <h1 className="text-2xl font-bold tracking-tight">Where bots work</h1>
+      <h1 className="text-2xl font-bold tracking-tight">
+        {t("workspace.where")}
+      </h1>
       <div className="flex flex-col gap-1">
         <label htmlFor={id} className="text-sm font-semibold">
-          Default workspace
+          {t("workspace.default")}
         </label>
         <select
           id={id}
@@ -93,29 +97,33 @@ export function WorkspaceDefault({
               return (
                 <option key={kind} value={kind} disabled={lacks}>
                   {lacks
-                    ? `${KIND_WORDS[kind]} (this PC can’t run it${status.message ? `: ${status.message}` : ""})`
-                    : KIND_WORDS[kind]}
+                    ? status.message
+                      ? t("workspace.cannotRunWhy", {
+                          kind: t(KIND_WORDS[kind]),
+                          reason: status.message,
+                        })
+                      : t("workspace.cannotRun", { kind: t(KIND_WORDS[kind]) })
+                    : t(KIND_WORDS[kind])}
                 </option>
               );
             })}
         </select>
         <p id={hint} className="max-w-prose text-xs text-muted-foreground">
-          Bots that don’t choose their own work here. A bot’s own choice is on
-          its screen.
+          {t("workspace.defaultHint")}
         </p>
       </div>
       {pending && change && (
         <div className="flex flex-col items-start gap-2" aria-live="polite">
           <p role="status" className="text-sm">
             {restarts === 0
-              ? "No bot restarts for this."
+              ? t("workspace.restartsNone")
               : restarts === 1
-                ? "1 bot restarts for this, after its current task."
-                : `${restarts} bots restart for this, each after its current task.`}
+                ? t("workspace.restartsOne")
+                : t("workspace.restartsMany", { count: restarts })}
           </p>
           <div className="flex gap-2">
             <Button disabled={saving} onClick={() => void save(change.kind)}>
-              {saving ? "Changing…" : "Change default"}
+              {saving ? t("workspace.changing") : t("workspace.changeDefault")}
             </Button>
             <Button
               variant="outline"
@@ -125,7 +133,7 @@ export function WorkspaceDefault({
                 setChange(undefined);
               }}
             >
-              Cancel
+              {t("workspace.cancel")}
             </Button>
           </div>
         </div>

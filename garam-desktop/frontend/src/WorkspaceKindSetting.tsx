@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 
 import { AskDialog } from "./AskDialog";
+import { useT } from "./i18n";
 import { message } from "./message";
 import type { Bot, Core } from "./place";
 import { KIND_WORDS, type KindStatus, WorkspaceKind } from "./workspaceKind";
@@ -26,6 +27,7 @@ export function WorkspaceKindSetting({
   // The bot was changed: the list is read again.
   changed: () => void;
 }) {
+  const t = useT();
   const { name } = bot;
   // Absent until the hub answers, and where the hub holds no such bot.
   const [own, setOwn] = useState<WorkspaceKind>();
@@ -48,7 +50,7 @@ export function WorkspaceKindSetting({
         setOwn(one?.workspaceKind ?? WorkspaceKind.$zero);
       },
       (error: unknown) =>
-        setUnread(`Couldn’t read where it works: ${message(error)}`),
+        setUnread(message(error)),
     );
     core.workspaceDefault().then(setFallback, () => {});
     // Without what this PC can run, every kind is offered and the
@@ -70,7 +72,7 @@ export function WorkspaceKindSetting({
       setPicked(undefined);
       changed();
     } catch (error) {
-      setFailure(`Couldn’t change where it works: ${message(error)}`);
+      setFailure(t("workspace.changeFailed", { reason: message(error) }));
     } finally {
       setSaving(false);
     }
@@ -79,7 +81,7 @@ export function WorkspaceKindSetting({
   if (!held || own === undefined) {
     return unread ? (
       <p role="alert" className="text-xs text-danger">
-        {unread}
+        {t("workspace.unreadable", { reason: unread })}
       </p>
     ) : null;
   }
@@ -88,19 +90,18 @@ export function WorkspaceKindSetting({
     kinds.find((one) => one.kind === kind);
   const words = (choice: string) =>
     choice === FOLLOW
-      ? `PC default (${KIND_WORDS[fallback]})`
-      : KIND_WORDS[choice];
+      ? t("workspace.pcDefault", { kind: t(KIND_WORDS[fallback]) })
+      : t(KIND_WORDS[choice]);
   return (
     <>
       <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 text-sm">
         <div className="flex flex-1 items-center justify-between gap-3">
           <div className="flex flex-col">
             <label htmlFor={id} className="font-semibold">
-              Workspace
+              {t("workspace.label")}
             </label>
             <span id={hint} className="text-xs text-muted-foreground">
-              Where its work runs. Changing it waits for the bot’s current task,
-              then restarts the bot.
+              {t("workspace.hint")}
             </span>
           </div>
           <select
@@ -122,8 +123,15 @@ export function WorkspaceKindSetting({
                 return (
                   <option key={kind} value={kind} disabled={lacks}>
                     {lacks
-                      ? `${KIND_WORDS[kind]} (this PC can’t run it${status.message ? `: ${status.message}` : ""})`
-                      : KIND_WORDS[kind]}
+                      ? status.message
+                        ? t("workspace.cannotRunWhy", {
+                            kind: t(KIND_WORDS[kind]),
+                            reason: status.message,
+                          })
+                        : t("workspace.cannotRun", {
+                            kind: t(KIND_WORDS[kind]),
+                          })
+                      : t(KIND_WORDS[kind])}
                   </option>
                 );
               })}
@@ -132,15 +140,15 @@ export function WorkspaceKindSetting({
       </div>
       {unread && (
         <p role="alert" className="text-xs text-danger">
-          {unread}
+          {t("workspace.unreadable", { reason: unread })}
         </p>
       )}
       {picked && (
         <AskDialog
           bot={bot}
           now={now}
-          title={`Move ${name} to ${words(picked)}?`}
-          action={saving ? "Changing…" : "Change workspace"}
+          title={t("workspace.askTitle", { name, kind: words(picked) })}
+          action={saving ? t("workspace.changing") : t("workspace.change")}
           working={saving}
           failure={failure}
           confirm={() => void save(picked)}
@@ -148,8 +156,8 @@ export function WorkspaceKindSetting({
         >
           <p className="text-sm">
             {bot.activity.current
-              ? "The change waits for this task to end, then restarts the bot."
-              : "Changing where it works restarts the bot."}
+              ? t("workspace.askWaits")
+              : t("workspace.askRestarts")}
           </p>
         </AskDialog>
       )}

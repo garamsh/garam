@@ -219,4 +219,36 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "engine.signInFirst": "먼저 봇 화면에서 {engine}에 로그인해 주세요.",
   "engine.signInWith": "먼저 이 PC에서",
   "engine.onThisPc": "로 로그인해 주세요.",
+  "workspace.hostSandbox": "이 PC (샌드박스)",
+  "workspace.container": "컨테이너",
+  "workspace.mvmd": "마이크로VM (mvmd)",
+  "workspace.cannotRun": "{kind} (이 PC에서 실행할 수 없음)",
+  "workspace.cannotRunWhy": "{kind} (이 PC에서 실행할 수 없음: {reason})",
+  "workspace.defaultUnreadable": "기본값을 읽지 못했습니다: {reason}",
+  "workspace.previewFailed":
+    "어떤 봇이 다시 시작되는지 확인하지 못했습니다: {reason}",
+  "workspace.defaultFailed": "기본값을 변경하지 못했습니다: {reason}",
+  "workspace.where": "봇이 작업하는 곳",
+  "workspace.default": "기본 작업 공간",
+  "workspace.defaultHint":
+    "작업 공간을 직접 고르지 않은 봇이 여기서 작업합니다. 봇별 선택은 해당 봇의 화면에 있습니다.",
+  "workspace.restartsNone": "이 변경으로 다시 시작되는 봇은 없습니다.",
+  "workspace.restartsOne":
+    "이 변경으로 봇 1개가 현재 작업이 끝난 뒤 다시 시작됩니다.",
+  "workspace.restartsMany":
+    "이 변경으로 봇 {count}개가 각각 현재 작업이 끝난 뒤 다시 시작됩니다.",
+  "workspace.changing": "변경하는 중…",
+  "workspace.changeDefault": "기본값 변경",
+  "workspace.cancel": "취소",
+  "workspace.unreadable": "작업하는 곳을 읽지 못했습니다: {reason}",
+  "workspace.changeFailed": "작업하는 곳을 변경하지 못했습니다: {reason}",
+  "workspace.pcDefault": "PC 기본값 ({kind})",
+  "workspace.label": "작업 공간",
+  "workspace.hint":
+    "작업이 실행되는 곳입니다. 변경하면 봇의 현재 작업이 끝나기를 기다린 뒤 봇이 다시 시작됩니다.",
+  "workspace.askTitle": "{name}을(를) {kind}(으)로 옮길까요?",
+  "workspace.change": "작업 공간 변경",
+  "workspace.askWaits":
+    "이 작업이 끝나기를 기다린 뒤 봇이 다시 시작됩니다.",
+  "workspace.askRestarts": "작업하는 곳을 변경하면 봇이 다시 시작됩니다.",
 };

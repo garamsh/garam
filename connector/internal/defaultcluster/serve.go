@@ -37,7 +37,7 @@ func (s *service) serve(ctx context.Context, grn string) {
 			s.cfg.Log.Warn("garam withdrew the instance's key; the "+
 				"instance is dropped and the others go on",
 				"instance", grn)
-			s.forget(context.WithoutCancel(ctx), grn)
+			s.forget(context.WithoutCancel(ctx), grn, true)
 		default:
 			s.cfg.Log.Error("the instance is no longer served",
 				"instance", grn, "error", err)
@@ -59,7 +59,12 @@ func (s *service) instance(ctx context.Context, grn string) error {
 	r := &reader{s: s, grn: grn, id: held}
 	err = r.run(ctx)
 	stop()
-	<-rotated
+	// Run returns only once its context ends; anything else it returns
+	// is a loss of rotation for this instance alone, which is logged.
+	if ended := <-rotated; ended != nil && !errors.Is(ended, context.Canceled) {
+		s.cfg.Log.Error("the instance's key rotation stopped",
+			"instance", grn, "error", ended)
+	}
 	return err
 }
 
@@ -221,6 +226,11 @@ func (r *reader) keep(ctx context.Context, cursor string,
 	if held == nil {
 		return errorx.New(errorx.KindFailedPrecondition,
 			"the default instance is not held")
+	}
+	// A poll that changed nothing writes nothing: a save is a sync of
+	// the whole file.
+	if held.Cursor == cursor && maps.Equal(held.Outcomes, outcomes) {
+		return nil
 	}
 	held.Cursor, held.Outcomes = cursor, outcomes
 	return errorx.Wrap(r.s.saveLocked(ctx), "keep the instance's cursor")

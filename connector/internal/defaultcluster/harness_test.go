@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -49,15 +50,17 @@ func keys(t *testing.T) []*rsa.PrivateKey {
 
 // garam is a fake of garam's cluster-connection API for many instances.
 type garam struct {
-	mu       sync.Mutex
-	changes  map[string][]declaration.Change // by instance
-	expired  map[string]bool
-	revoked  map[string]bool
-	refused  map[string]bool
-	polled   map[string][]string // the cursors each instance was asked after
-	reported map[string][]report.Report
-	keysSeen map[string]string // instance to its key's modulus
-	wake     chan struct{}
+	mu         sync.Mutex
+	changes    map[string][]declaration.Change // by instance
+	expired    map[string]bool
+	revoked    map[string]bool
+	refused    map[string]bool
+	polled     map[string][]string // the cursors each instance was asked after
+	reported   map[string][]report.Report
+	keysSeen   map[string]string // instance to its key's modulus
+	registered map[string]int
+	rotated    map[string]int
+	wake       chan struct{}
 }
 
 func newGaram() *garam {
@@ -65,7 +68,8 @@ func newGaram() *garam {
 		expired: map[string]bool{}, revoked: map[string]bool{},
 		refused: map[string]bool{}, polled: map[string][]string{},
 		reported: map[string][]report.Report{},
-		keysSeen: map[string]string{}, wake: make(chan struct{}, 64)}
+		keysSeen: map[string]string{}, registered: map[string]int{},
+		rotated: map[string]int{}, wake: make(chan struct{}, 64)}
 }
 
 // place adds a declaration to the instance.
@@ -94,6 +98,7 @@ func (g *garam) Register(_ context.Context, token identity.RegistrationToken,
 		return identity.Record{}, identity.ErrRefused
 	}
 	g.keysSeen[instance] = key.N.String()
+	g.registered[instance]++
 	return identity.Record{GRN: instance, ClientID: instance,
 		TokenURL: "https://garam.test/token"}, nil
 }
@@ -109,7 +114,18 @@ func (g *garam) Exchange(_ context.Context,
 		Lifetime: time.Hour}, nil
 }
 
-func (g *garam) Rotate(context.Context, identity.Rotation) error { return nil }
+func (g *garam) Rotate(_ context.Context, rotation identity.Rotation) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.rotated[rotation.Record.GRN]++
+	return nil
+}
+
+func (g *garam) count(counts map[string]int, instance string) int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return counts[instance]
+}
 
 func (g *garam) Declarations(ctx context.Context, bearer, after string,
 	wait time.Duration) (declaration.Page, error) {
@@ -256,7 +272,22 @@ type world struct {
 	op      *operator
 	applier *applied
 	dir     string
-	next    int
+	next    atomic.Int64
+	// skew is how far the connector's clock is ahead of the real one.
+	skew time.Duration
+	// saves counts what the connector wrote to its state.
+	saves atomic.Int64
+}
+
+// counting counts the saves a Store is asked for.
+type counting struct {
+	defaultcluster.Store
+	saves *atomic.Int64
+}
+
+func (c counting) Save(ctx context.Context, state defaultcluster.State) error {
+	c.saves.Add(1)
+	return c.Store.Save(ctx, state)
 }
 
 func newWorld(t *testing.T) *world {
@@ -275,14 +306,14 @@ func (w *world) start() (stop func()) {
 	require.NoError(w.t, err)
 	pool := keys(w.t)
 	generate := func() (*rsa.PrivateKey, error) {
-		w.next++
-		return pool[(w.next-1)%len(pool)], nil
+		return pool[int(w.next.Add(1)-1)%len(pool)], nil
 	}
 	service, err := defaultcluster.NewService(w.t.Context(), defaultcluster.Config{
-		Store: defaultfile.New(files), Operator: w.op, Token: operatorToken{},
+		Store: counting{Store: defaultfile.New(files), saves: &w.saves}, Operator: w.op, Token: operatorToken{},
 		Garam: w.garam, Applier: w.applier, Version: "test",
 		Log:         slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Sleep:       quickly,
+		Now:         func() time.Time { return time.Now().Add(w.skew) },
 		GenerateKey: generate})
 	require.NoError(w.t, err)
 	ctx, cancel := context.WithCancel(w.t.Context())

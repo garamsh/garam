@@ -42,6 +42,7 @@ func TestStore_KeepsEachInstancesKeyRecordCursorAndOutcomes(t *testing.T) {
 	require.NoError(t, err)
 	since := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	want := defaultcluster.State{ListCursor: "grn:a/iam/instance/1",
+		Withdrawn: map[string]bool{"grn:c/iam/instance/3": true},
 		Held: map[string]*defaultcluster.Held{
 			"grn:a/iam/instance/1": {Org: "grn:a", Cursor: "c7",
 				Identity: identity.State{Binding: &identity.Binding{
@@ -60,6 +61,7 @@ func TestStore_KeepsEachInstancesKeyRecordCursorAndOutcomes(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, want.ListCursor, loaded.ListCursor)
+	assert.Equal(t, want.Withdrawn, loaded.Withdrawn)
 	require.Len(t, loaded.Held, 2)
 	held := loaded.Held["grn:a/iam/instance/1"]
 	assert.Equal(t, "c7", held.Cursor)

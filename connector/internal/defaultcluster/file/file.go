@@ -5,6 +5,8 @@ package file
 import (
 	"context"
 	"encoding/json"
+	"maps"
+	"slices"
 
 	"github.com/garamsh/garam/connector/internal/declaration"
 	"github.com/garamsh/garam/connector/internal/defaultcluster"
@@ -28,6 +30,7 @@ func New(files *identityfile.Store) *Store { return &Store{files: files} }
 type stored struct {
 	ListCursor string                `json:"listCursor,omitempty"`
 	Instances  map[string]storedHeld `json:"instances,omitempty"`
+	Withdrawn  []string              `json:"withdrawn,omitempty"`
 }
 
 type storedHeld struct {
@@ -54,7 +57,10 @@ func (s *Store) Load(context.Context) (defaultcluster.State, error) {
 		return defaultcluster.State{}, corrupt()
 	}
 	state := defaultcluster.State{ListCursor: read.ListCursor,
-		Held: map[string]*defaultcluster.Held{}}
+		Held: map[string]*defaultcluster.Held{}, Withdrawn: map[string]bool{}}
+	for _, grn := range read.Withdrawn {
+		state.Withdrawn[grn] = true
+	}
 	for grn, held := range read.Instances {
 		id, err := identityfile.Unmarshal(held.Identity)
 		if err != nil {
@@ -91,6 +97,7 @@ func (s *Store) Save(_ context.Context, state defaultcluster.State) error {
 		}
 		out.Instances[grn] = kept
 	}
+	out.Withdrawn = slices.Sorted(maps.Keys(state.Withdrawn))
 	data, err := json.Marshal(out)
 	if err != nil {
 		return errorx.Wrap(err, "encode the default cluster's state",

@@ -1,8 +1,12 @@
 package defaultcluster_test
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 
@@ -218,4 +222,79 @@ func TestRun_StopsServingAnInstanceTheListNoLongerNames(t *testing.T) {
 		"the named instance is served again")
 	assert.Len(t, w.garam.cursors(instanceA), polled,
 		"the instance the list dropped is not polled after another restart")
+}
+
+func TestRun_RotatesEachInstancesKeyAfterThirtyDaysUnderItsOwnRecord(t *testing.T) {
+	w := newWorld(t)
+	w.op.set(a, b)
+	w.garam.place(instanceA, "bot-a", 1)
+	w.garam.place(instanceB, "bot-b", 1)
+	stop := w.start()
+	eventually(t, func() bool {
+		return len(outcomes(w, instanceA)) == 1 && len(outcomes(w, instanceB)) == 1
+	}, "both are registered and served")
+	stop()
+	assert.Zero(t, w.garam.count(w.garam.rotated, instanceA))
+	w.skew = 31 * 24 * time.Hour
+
+	stop = w.start()
+	defer stop()
+
+	eventually(t, func() bool {
+		return w.garam.count(w.garam.rotated, instanceA) == 1 &&
+			w.garam.count(w.garam.rotated, instanceB) == 1
+	}, "each instance's key is rotated once")
+}
+
+func TestRun_DoesNotRegisterAgainAnInstanceWhoseKeyGaramWithdrewWhileTheListNamesIt(t *testing.T) {
+	w := newWorld(t)
+	w.op.set(a, b)
+	w.garam.place(instanceB, "bot-b", 1)
+	w.garam.mu.Lock()
+	w.garam.revoked[instanceA] = true
+	w.garam.mu.Unlock()
+	stop := w.start()
+	eventually(t, func() bool {
+		data, _ := os.ReadFile(filepath.Join(w.dir, "default-cluster.json"))
+		return strings.Contains(string(data), `"withdrawn"`)
+	}, "the withdrawal is kept")
+	stop()
+
+	stop = w.start()
+	eventually(t, func() bool { return len(outcomes(w, instanceB)) == 1 },
+		"the other instance is served again")
+	stop()
+
+	assert.Equal(t, 1, w.garam.count(w.garam.registered, instanceA),
+		"the withdrawn instance is not registered on the next listing")
+	w.op.set(b)
+	stop = w.start()
+	stop()
+	w.op.set(a, b)
+	w.garam.mu.Lock()
+	w.garam.revoked[instanceA] = false
+	w.garam.mu.Unlock()
+	stop = w.start()
+	defer stop()
+	eventually(t, func() bool { return w.garam.count(w.garam.registered, instanceA) == 2 },
+		"an instance the list stopped naming is registered when it is named again")
+}
+
+func TestRun_WritesNoStateForAPollThatChangedNothing(t *testing.T) {
+	w := newWorld(t)
+	w.op.set(a)
+	w.garam.place(instanceA, "bot-a", 1)
+	stop := w.start()
+	defer stop()
+	eventually(t, func() bool { return len(outcomes(w, instanceA)) == 1 },
+		"the declaration is read")
+	eventually(t, func() bool { return len(w.garam.cursors(instanceA)) >= 3 },
+		"the instance is polled again")
+	settled := w.saves.Load()
+
+	before := len(w.garam.cursors(instanceA))
+	eventually(t, func() bool { return len(w.garam.cursors(instanceA)) >= before+5 },
+		"five more polls answer nothing new")
+
+	assert.Equal(t, settled, w.saves.Load())
 }

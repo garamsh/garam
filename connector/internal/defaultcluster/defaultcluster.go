@@ -33,6 +33,10 @@ type State struct {
 	ListCursor string
 	// Held is what each registered instance keeps, by instance GRN.
 	Held map[string]*Held
+	// Withdrawn holds the instances whose key garam withdrew and that
+	// the list still names: they are not registered again until a
+	// listing no longer names them.
+	Withdrawn map[string]bool
 }
 
 // Held is what the connector keeps of one instance.

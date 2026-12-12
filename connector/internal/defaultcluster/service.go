@@ -104,6 +104,9 @@ func NewService(ctx context.Context, cfg Config) (Service, error) {
 	if state.Held == nil {
 		state.Held = map[string]*Held{}
 	}
+	if state.Withdrawn == nil {
+		state.Withdrawn = map[string]bool{}
+	}
 	return &service{cfg: cfg, state: state,
 		running: map[string]context.CancelFunc{}}, nil
 }
@@ -207,6 +210,9 @@ func (s *service) page(ctx context.Context, after string) (InstancePage, error) 
 func (s *service) keepListCursor(ctx context.Context, cursor string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.state.ListCursor == cursor {
+		return nil
+	}
 	s.state.ListCursor = cursor
 	return s.saveLocked(ctx)
 }
@@ -222,8 +228,9 @@ func (s *service) admit(ctx context.Context, instance Instance) error {
 	s.mu.Lock()
 	held := s.state.Held[instance.GRN]
 	registered := held != nil && held.Identity.Binding != nil
+	withdrawn := s.state.Withdrawn[instance.GRN]
 	s.mu.Unlock()
-	if registered {
+	if registered || withdrawn {
 		return nil
 	}
 	token, err := s.registrationToken(ctx, instance)
@@ -264,9 +271,22 @@ func (s *service) registrationToken(ctx context.Context,
 }
 
 // release stops serving, and forgets, each held instance the listing
-// did not name.
+// did not name, and forgets a withdrawal of an instance it did not name:
+// the instance comes back registered if the list names it again.
 func (s *service) release(ctx context.Context, named map[string]bool) {
 	s.mu.Lock()
+	cleared := false
+	for grn := range s.state.Withdrawn {
+		if !named[grn] {
+			delete(s.state.Withdrawn, grn)
+			cleared = true
+		}
+	}
+	if cleared {
+		if err := s.saveLocked(ctx); err != nil {
+			s.cfg.Log.Error("the list's change was not stored", "error", err)
+		}
+	}
 	var gone []string
 	for grn := range s.state.Held {
 		if !named[grn] {
@@ -277,13 +297,18 @@ func (s *service) release(ctx context.Context, named map[string]bool) {
 	for _, grn := range gone {
 		s.cfg.Log.Info("the list no longer names the instance",
 			"instance", grn)
-		s.forget(ctx, grn)
+		s.forget(ctx, grn, false)
 	}
 }
 
-// forget stops serving an instance and drops what is kept of it.
-func (s *service) forget(ctx context.Context, grn string) {
+// forget stops serving an instance and drops what is kept of it. A
+// withdrawn instance is remembered, so the next listing, which still
+// names it, does not register it again.
+func (s *service) forget(ctx context.Context, grn string, withdrawn bool) {
 	s.mu.Lock()
+	if withdrawn {
+		s.state.Withdrawn[grn] = true
+	}
 	if stop := s.running[grn]; stop != nil {
 		stop()
 	}

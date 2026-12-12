@@ -137,8 +137,10 @@ Behaviour:
   the set lacks.
 - Each key is rotated every 30 days as the host connector's is. An
   instance whose key garam withdrew is dropped and the others keep
-  running; one refused registration leaves the others served.
+  running, and it is not registered again while the list names it; a
+  listing that no longer names it forgets the withdrawal; one refused registration leaves the others served.
 - The state file `default-cluster.json` in the state directory holds
   each instance's key, record, cursor and outcomes, and the listing
-  cursor. It is 0600 in a 0700 directory, and the connector refuses
+  cursor, and the withdrawn instances. It writes the file only when a
+  cursor, an outcome or a key changed. It is 0600 in a 0700 directory, and the connector refuses
   to start over a file another account may read.

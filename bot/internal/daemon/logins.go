@@ -128,6 +128,8 @@ type login struct {
 	harness LoginHarness
 	// run is the running sign-in, nil when none runs (LOGIN-4).
 	run LoginSignIn
+	// stop ends the start of a Bot's session that is still waiting for its address; nil otherwise.
+	stop context.CancelFunc
 	// decided is the digest of the token the last verification reached a verdict on, and decidedAt
 	// when: a check that finds another token in the store has it verified (LOGIN-2).
 	decided   string
@@ -165,6 +167,17 @@ func (s *service) loginLocked(harness string) (*login, error) {
 	return l, nil
 }
 
+// sessionLoginLocked is loginLocked, except that where bots is true a place that keeps no `claude-code`
+// login and signs Bots in serves their sessions on a login it does not keep (LOGIN-11): a Bot signs in
+// inside its workspace and needs no Claude account of the PC. s.mu is held.
+func (s *service) sessionLoginLocked(harness string, bots bool) (*login, error) {
+	l, err := s.loginLocked(harness)
+	if err != nil && bots && s.signer != nil && harness == hostworkspace.ClaudeHarness && errors.Is(err, ErrNotFound) {
+		return &login{Login: v1alpha1.Login{Harness: harness, State: v1alpha1.LoginUnknown, Message: claudeLoginMessage}}, nil
+	}
+	return l, err
+}
+
 // Logins lists the place's logins, sorted by harness (LOGIN-1).
 func (s *service) Logins() []v1alpha1.Login {
 	s.mu.Lock()
@@ -172,7 +185,7 @@ func (s *service) Logins() []v1alpha1.Login {
 	s.ageLoginsLocked()
 	logins := make([]v1alpha1.Login, 0, len(s.logins))
 	for _, name := range slices.Sorted(maps.Keys(s.logins)) {
-		logins = append(logins, s.logins[name].Login)
+		logins = append(logins, s.viewLocked(s.logins[name]))
 	}
 	return logins
 }
@@ -181,11 +194,11 @@ func (s *service) Logins() []v1alpha1.Login {
 func (s *service) Login(harness string) (v1alpha1.Login, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	l, err := s.loginLocked(harness)
+	l, err := s.sessionLoginLocked(harness, true)
 	if err != nil {
 		return v1alpha1.Login{}, err
 	}
-	return l.Login, nil
+	return s.viewLocked(l), nil
 }
 
 // updateSessionLocked replaces l's session with a changed copy of it. A session a reader holds, from
@@ -203,6 +216,10 @@ func sessionIs(l *login, id string) bool { return l.Session != nil && l.Session.
 // endSessionLocked ends l's running session in state, dropping its address and its run (LOGIN-8).
 // s.mu is held.
 func (s *service) endSessionLocked(l *login, state, message string) {
+	if l.stop != nil {
+		l.stop()
+		l.stop = nil
+	}
 	if l.run != nil {
 		l.run.End()
 		l.run = nil
@@ -223,7 +240,7 @@ func (s *service) endSessionLocked(l *login, state, message string) {
 // (LOGIN-8). s.mu is held.
 func (s *service) ageLoginsLocked() {
 	now := s.clock()
-	for _, l := range s.logins {
+	for _, l := range s.slotsLocked() {
 		if l.Session != nil && l.Session.State == v1alpha1.SessionWaitingForCode &&
 			l.Session.ExpiresAt != nil && !now.Before(*l.Session.ExpiresAt) {
 			s.endSessionLocked(l, v1alpha1.SessionExpired, "no code came within 10 minutes")
@@ -231,12 +248,81 @@ func (s *service) ageLoginsLocked() {
 	}
 }
 
+// slotsLocked are the places a session is kept: each login's, and each Bot's own (LOGIN-11), so that a
+// Bot's sign-in neither waits for nor blocks another's or the place's. s.mu is held.
+func (s *service) slotsLocked() []*login {
+	slots := make([]*login, 0, len(s.logins)+len(s.botSlots))
+	for _, l := range s.logins {
+		slots = append(slots, l)
+	}
+	for _, l := range s.botSlots {
+		slots = append(slots, l)
+	}
+	return slots
+}
+
+// viewLocked is the login as a reader sees it: its own session where one runs, else the running session
+// of a Bot, else the latest session ended. s.mu is held.
+func (s *service) viewLocked(l *login) v1alpha1.Login {
+	out := l.Login
+	if l.Harness != hostworkspace.ClaudeHarness || active(out.Session) {
+		return out
+	}
+	for _, bot := range slices.Sorted(maps.Keys(s.botSlots)) {
+		next := s.botSlots[bot].Session
+		if next == nil {
+			continue
+		}
+		if active(next) || out.Session == nil || next.UpdatedAt.After(out.Session.UpdatedAt) {
+			out.Session = next
+			if active(next) {
+				break
+			}
+		}
+	}
+	return out
+}
+
+// botSlotLocked is the slot of bot's session, made at the first. s.mu is held.
+func (s *service) botSlotLocked(bot string) *login {
+	if s.botSlots == nil {
+		s.botSlots = map[string]*login{}
+	}
+	slot, ok := s.botSlots[bot]
+	if !ok {
+		slot = &login{Login: v1alpha1.Login{Harness: hostworkspace.ClaudeHarness, State: v1alpha1.LoginUnknown}}
+		s.botSlots[bot] = slot
+	}
+	return slot
+}
+
 // StartLogin starts a session of a harness's login and answers the login with its new session
 // (LOGIN-4). It holds the answer up to SessionHeld for the session to leave starting, and answers it
 // still starting past that; the watch carries the rest.
 func (s *service) StartLogin(ctx context.Context, harness, account string) (v1alpha1.Login, error) {
+	return s.startLogin(ctx, harness, account, "", nil)
+}
+
+// StartBotLogin starts a session that signs in the workspace of bot, which is a Bot of claude-code
+// (LOGIN-11). The Bot's workspace is found before the session is made, so that a Bot with no
+// workspace, or one that does not run, is refused and starts no session.
+func (s *service) StartBotLogin(ctx context.Context, harness, bot string) (v1alpha1.Login, error) {
+	signer, err := s.botSignerOf(harness, bot)
+	if err != nil {
+		return v1alpha1.Login{}, err
+	}
+	start, err := signer.Prepare(ctx, bot)
+	if err != nil {
+		return v1alpha1.Login{}, err
+	}
+
+	return s.startLogin(ctx, harness, "", bot, start)
+}
+
+// startLogin starts a session of the place's login of harness, of account, or of the workspace of bot.
+func (s *service) startLogin(ctx context.Context, harness, account, bot string, prepared func(context.Context) (LoginSignIn, error)) (v1alpha1.Login, error) {
 	s.mu.Lock()
-	l, err := s.loginLocked(harness)
+	l, err := s.sessionLoginLocked(harness, bot != "")
 	if err != nil {
 		s.mu.Unlock()
 		if harness == hostworkspace.ClaudeHarness && errors.Is(err, ErrNotFound) {
@@ -244,34 +330,61 @@ func (s *service) StartLogin(ctx context.Context, harness, account string) (v1al
 		}
 		return v1alpha1.Login{}, err
 	}
-	signIn, err := s.accountSignInLocked(l, harness, account)
+	signIn := prepared
+	if bot == "" {
+		signIn, err = s.accountSignInLocked(l, harness, account)
+	}
 	if err != nil {
 		s.mu.Unlock()
 		return v1alpha1.Login{}, err
 	}
-	if active(l.Session) {
-		state := l.Session.State
+	// A Bot's sign-in has the slot of that Bot, which no other session of the place holds.
+	target := l
+	if bot != "" {
+		target = s.botSlotLocked(bot)
+	}
+	if active(target.Session) {
+		state := target.Session.State
 		s.mu.Unlock()
-		return v1alpha1.Login{}, fmt.Errorf("%w: a session of this harness is %s", ErrLoginInProgress, state)
+		owner := "harness"
+		if bot != "" {
+			owner = "Bot"
+		}
+		return v1alpha1.Login{}, fmt.Errorf("%w: a session of this %s is %s", ErrLoginInProgress, owner, state)
 	}
 	now := s.clock()
 	session := &v1alpha1.LoginSession{ID: newUUID(), State: v1alpha1.SessionStarting, CreatedAt: now, UpdatedAt: now}
 	if account != "" && account != accounts.DefaultID {
 		session.Account = account
 	}
-	l.Session, l.run = session, nil
+	session.Bot = bot
+	target.Session, target.run = session, nil
 	s.changed(v1alpha1.ChangeLogin, harness)
 	s.mu.Unlock()
 
 	// The run outlives the request that started it: a client that disconnects, or an address that
 	// takes longer than the hold, leaves the session to the watch (LOGIN-4).
 	runCtx := context.WithoutCancel(ctx)
+	if bot != "" {
+		// A Bot's sign-in touches no store of the place, so it takes no part in loginRun, and ending
+		// the session ends its wait for the address.
+		var stop context.CancelFunc
+		runCtx, stop = context.WithCancel(runCtx)
+		s.mu.Lock()
+		target.stop = stop
+		s.mu.Unlock()
+	}
+	place, l := l, target
 	updated := make(chan struct{})
 	go func() {
 		defer close(updated)
-		s.loginRun.Lock()
+		if bot == "" {
+			s.loginRun.Lock()
+		}
 		run, err := signIn(runCtx)
-		s.loginRun.Unlock()
+		if bot == "" {
+			s.loginRun.Unlock()
+		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if !sessionIs(l, session.ID) || l.Session.State != v1alpha1.SessionStarting {
@@ -317,7 +430,13 @@ func (s *service) StartLogin(ctx context.Context, harness, account string) (v1al
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return l.Login, nil
+	return withSession(place.Login, l), nil
+}
+
+// withSession is the login as it answers a request about the session of slot l.
+func withSession(place v1alpha1.Login, l *login) v1alpha1.Login {
+	place.Session = l.Session
+	return place
 }
 
 // awaitDevice follows a device sign-in to its end (LOGIN-10): the person types the code at the
@@ -358,10 +477,19 @@ func (s *service) AnswerLoginCode(ctx context.Context, harness, id, code string)
 		return v1alpha1.Login{}, fmt.Errorf("%w: a code is one line of 1 to 1024 bytes", ErrInvalidRequest)
 	}
 	s.mu.Lock()
-	l, err := s.loginLocked(harness)
+	l, err := s.sessionLoginLocked(harness, true)
 	if err != nil {
 		s.mu.Unlock()
 		return v1alpha1.Login{}, err
+	}
+	place := l
+	if !sessionIs(l, id) {
+		// The session of a Bot's own slot.
+		for _, slot := range s.botSlots {
+			if sessionIs(slot, id) {
+				l = slot
+			}
+		}
 	}
 	if l.Session == nil || l.Session.ID != id || l.Session.State != v1alpha1.SessionWaitingForCode {
 		s.mu.Unlock()
@@ -381,9 +509,13 @@ func (s *service) AnswerLoginCode(ctx context.Context, harness, id, code string)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		s.loginRun.Lock()
+		if l == place {
+			s.loginRun.Lock()
+		}
 		digest, err := run.Code(code)
-		s.loginRun.Unlock()
+		if l == place {
+			s.loginRun.Unlock()
+		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if err == nil {
@@ -411,7 +543,7 @@ func (s *service) AnswerLoginCode(ctx context.Context, harness, id, code string)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return l.Login, nil
+	return withSession(place.Login, l), nil
 }
 
 // CancelLogin ends a running session as cancelled, and leaves an ended one as it is (LOGIN-8).
@@ -422,18 +554,25 @@ func (s *service) CancelLogin(harness string) (v1alpha1.Login, error) {
 	if err != nil {
 		return v1alpha1.Login{}, err
 	}
-	if l.Session == nil {
+	if l.Session == nil && len(s.botSlots) == 0 {
 		return v1alpha1.Login{}, fmt.Errorf("%w: this harness has no session", ErrNotFound)
 	}
 	if active(l.Session) {
 		if l.Session.State == v1alpha1.SessionVerifying && l.run != nil && !l.run.End() {
 			// The run has begun writing the store, which a cancel no longer stops: the session ends
 			// as the write does (LOGIN-8).
-			return l.Login, nil
+			return s.viewLocked(l), nil
 		}
 		s.endSessionLocked(l, v1alpha1.SessionCancelled, "")
+		return s.viewLocked(l), nil
 	}
-	return l.Login, nil
+	// With no session of the place's own running, the cancel ends the Bots' (LOGIN-11).
+	for _, slot := range s.botSlots {
+		if active(slot.Session) {
+			s.endSessionLocked(slot, v1alpha1.SessionCancelled, "")
+		}
+	}
+	return s.viewLocked(l), nil
 }
 
 // LoginOwners are the uids the place names as its login's (T-5).
@@ -444,7 +583,7 @@ func (s *service) LoginOwners() []int { return s.opts.LoginOwners }
 func (s *service) SetLoginState(harness, state, account string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	l, err := s.loginLocked(harness)
+	l, err := s.sessionLoginLocked(harness, true)
 	if err != nil {
 		return err
 	}

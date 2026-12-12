@@ -6,6 +6,7 @@ import { Textarea } from "@garam/design/ui/textarea";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { type FormEvent, useEffect, useId, useState } from "react";
 
+import { BotWorkspaceSignIn } from "./BotWorkspaceSignIn";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { useT } from "./i18n";
 import type { Participant } from "./hub";
@@ -48,6 +49,11 @@ export function NewBotCard({
   const [workerModel, setWorkerModel] = useState("");
   const t = useT();
   const [needsSignIn, setNeedsSignIn] = useState(false);
+  // Where a new bot works by default; a bot of a container or a mvmd
+  // machine signs in to Claude there, after it is made.
+  const [workspace, setWorkspace] = useState<WorkspaceKind>();
+  // The bot just made, whose workspace is signed in before the card ends.
+  const [made, setMade] = useState<Participant>();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   // The fields name their form rather than sit in it: the Claude
@@ -65,8 +71,21 @@ export function NewBotCard({
   // lists the core's default before. With none, the core decides.
   const engine = engines.find((each) => each.id === picked) ?? engines[0];
   const models = engine?.models ?? [];
+  useEffect(() => {
+    core.workspaceDefault().then(setWorkspace, () => setWorkspace(undefined));
+  }, [core]);
   const signsInHere = !engine || engine.signIn.kind === SignInKind.SignInPlace;
-  const ready = name.trim() && purpose.trim() && !(signsInHere && needsSignIn);
+  const inWorkspace =
+    workspace === WorkspaceKind.KindContainer ||
+    workspace === WorkspaceKind.KindMvmd;
+  // The place's own sign-in is for a bot that works on this PC; one in
+  // its own workspace signs in there.
+  const signsInWorkspace =
+    signsInHere && inWorkspace && engine?.id === "claude-code";
+  const ready =
+    name.trim() &&
+    purpose.trim() &&
+    !(signsInHere && !signsInWorkspace && needsSignIn);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!ready || busy) return;
@@ -88,11 +107,19 @@ export function NewBotCard({
         workerModel,
         workspaceKind: WorkspaceKind.$zero,
       })
-      .then(created, (error) => {
-        setFailure(t("newBot.failed", { reason: message(error) }));
-        setBusy(false);
-      });
+      .then(
+        (bot) => (signsInWorkspace ? setMade(bot) : created(bot)),
+        (error) => {
+          setFailure(t("newBot.failed", { reason: message(error) }));
+          setBusy(false);
+        },
+      );
   };
+  if (made) {
+    return (
+      <BotWorkspaceSignIn core={core} bot={made} done={() => created(made)} />
+    );
+  }
   const Chevron = more ? ChevronDownIcon : ChevronRightIcon;
   return (
     <div className="flex flex-col gap-4 pt-2">
@@ -131,7 +158,9 @@ export function NewBotCard({
           className="min-h-20 font-normal"
         />
       </label>
-      {signsInHere ? (
+      {signsInWorkspace ? (
+        <p className="text-sm text-muted-foreground">{t("botSignIn.after")}</p>
+      ) : signsInHere ? (
         <ClaudeLogin core={core} waiting={false} choose={setNeedsSignIn} />
       ) : (
         <p className="text-sm text-muted-foreground">

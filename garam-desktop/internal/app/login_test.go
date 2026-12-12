@@ -156,3 +156,37 @@ func TestLogin_AnswerAccountLoginOfACodeOnTwoLinesIsInvalid(t *testing.T) {
 	assert.Equal(t, app.LoginInvalid, answered.State)
 	assert.NotContains(t, answered.Detail, "secret-part")
 }
+
+func TestLogin_ABotsWorkspaceThatIsNotThereYetOrNotRunningIsNotReady(t *testing.T) {
+	for code, body := range map[int]string{
+		http.StatusNotFound: `{"error":"no_home","message":"mira has no workspace yet"}`,
+		http.StatusConflict: `{"error":"workspace_stopped","message":"mira's workspace is not running"}`,
+	} {
+		serveLogins(t, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(code)
+			_, _ = w.Write([]byte(body))
+		})
+
+		answer, err := app.NewLoginService(place.New(nil)).StartBot(t.Context(), "mira")
+
+		require.NoError(t, err)
+		assert.Equal(t, app.LoginNotReady, answer.State, body)
+	}
+}
+
+func TestLogin_ABotSignInAnswersTheSessionWaitingForItsCode(t *testing.T) {
+	serveLogins(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"harness":"claude-code","state":"unknown","session":{"id":"s1","state":"waitingForCode",` +
+			`"url":"https://claude.ai/oauth/authorize?x=1","bot":"mira","createdAt":"2026-12-12T00:00:00Z","updatedAt":"2026-12-12T00:00:00Z"}}`))
+	})
+
+	answer, err := app.NewLoginService(place.New(nil)).StartBot(t.Context(), "mira")
+
+	require.NoError(t, err)
+	require.Equal(t, app.LoginRead, answer.State)
+	assert.Equal(t, "mira", answer.Login.Session.Bot)
+	assert.Equal(t, "https://claude.ai/oauth/authorize?x=1", answer.Login.Session.URL)
+}

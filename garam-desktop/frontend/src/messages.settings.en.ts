@@ -225,6 +225,15 @@ export const settingsEn = {
   "claude.expired": "The sign-in expired.",
   "claude.unchecked": "Couldn’t check the sign-in: {reason}",
   "claude.uncheckedPlain": "Couldn’t check the sign-in.",
+  "botSignIn.title": "Sign in to Claude for {bot}",
+  "botSignIn.about":
+    "{bot} works in its own workspace, so it signs in to Claude there. The sign-in stays inside the workspace; garam never holds it.",
+  "botSignIn.waiting": "Waiting for {bot}’s workspace to start…",
+  "botSignIn.signedIn": "{bot} is signed in to Claude.",
+  "botSignIn.continue": "Done",
+  "botSignIn.later": "Skip for now",
+  "botSignIn.after":
+    "This bot works in its own workspace. After it is made, you’ll sign in to Claude for it.",
   "model.unreadable": "Couldn’t read the model: {reason}",
   "model.changeFailed": "Couldn’t change the model: {reason}",
   "model.engineOwn": "{engine}’s own",

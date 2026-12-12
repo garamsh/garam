@@ -319,3 +319,25 @@ func objectsReportTheAuthKind(t *testing.T, _ string) {
 		"a Bot of a harness the place keeps no login for uses the gateway (OBJ-9)")
 	assert.Equal(t, v1alpha1.AuthKindAPIKey, getEntry(t, "Bot", other).AuthKind, "a read answers it too (OBJ-9)")
 }
+
+// loginsRefuseABotSession holds LOGIN-11's refusals: a session names a Bot of a place that holds it,
+// for claude-code alone, and never together with an account, and a refusal starts no session. A
+// session that signs a Bot's workspace in needs a running workspace and Claude Code in it, and is held
+// by the daemon's own tests.
+func loginsRefuseABotSession(t *testing.T, _ string) {
+	for _, l := range loginList(t) {
+		path := "/logins/" + l.Harness + "/session"
+		before := loginOf(t, l.Harness).Session
+		both, _ := json.Marshal(v1alpha1.LoginSessionStart{Bot: "no-such-bot", Account: v1alpha1.NewAccount})
+		assert.Equal(t, http.StatusBadRequest, api(t, http.MethodPost, path, both).status, l.Harness+" a Bot with an account")
+		unknown, _ := json.Marshal(v1alpha1.LoginSessionStart{Bot: "no-such-bot"})
+		got := api(t, http.MethodPost, path, unknown)
+		if l.Harness == "claude-code" {
+			assert.Equal(t, http.StatusNotFound, got.status, l.Harness+" a Bot the place does not hold: "+string(got.raw))
+		} else {
+			assert.Equal(t, http.StatusBadRequest, got.status, l.Harness+" signs in no Bot's workspace: "+string(got.raw))
+		}
+		// Control: the refusals started no session.
+		assert.Equal(t, before, loginOf(t, l.Harness).Session, l.Harness)
+	}
+}

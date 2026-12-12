@@ -28,8 +28,6 @@ of #1833 (ADR-0152), whose line numbers differ from that commit's in
 - garam/server: migrate
 - garam/console
 - garam/site
-- garam/cowork: serve and migrate
-- garam/cowork-web
 - garam/policy: serve and migrate
 - Public names
 - codehub as a caller
@@ -54,11 +52,9 @@ none of this onto any deployment kind.
   stays in [deployment-contract.md](./deployment-contract.md), which
   this document does not restate: §What readiness reports,
   §What the binary enforces about key material, §Termination, §The
-  migrate job, §cowork's host and §Not established.
+  migrate job and §Not established.
 - The chart deploys `garam/server`, `garam/console`, `garam/site` and
-  `garam/policy`. It deploys neither `garam/cowork` nor
-  `garam/cowork-web`, so for those two this document is the only
-  description of a deployment
+  `garam/policy`, the four images a release publishes
   ([deployment-contract.md](./deployment-contract.md) §What it is).
 - Where a state of the code is unbuilt it is said so before it is
   described; nothing below describes a mechanism the source does not
@@ -67,10 +63,9 @@ none of this onto any deployment kind.
 ## Reading the entries
 
 - A path without a directory in a `garam/server` entry is under
-  `platform/internal/cli/`; in a `garam/cowork` entry, under
-  `cowork/internal/cli/`; in a `garam/policy` entry, under
-  `policy/crates/server/src/`; in a console, site or cowork-web entry,
-  under that app's `src/`.
+  `platform/internal/cli/`; in a `garam/policy` entry, under
+  `policy/crates/server/src/`; in a console or site entry, under that
+  app's `src/`.
 - A setting is **required** where the process refuses to start without
   it, and **optional** otherwise. A name alone says nothing about which.
 - A setting listed as read is read from the process environment. The
@@ -88,16 +83,13 @@ none of this onto any deployment kind.
 | `garam migrate` | 2 | 0 | 0 |
 | `garam/console` | 3 (+3 image) | 0 | 1 |
 | `garam/site` | 3 (+3 image) | 0 | 1 |
-| `cowork serve` | 19 | 2 | 2 |
-| `cowork migrate` | 2 | 0 | 0 |
-| `garam/cowork-web` | 4 (+3 image) | 0 | 1 |
 | `policy serve` | 7 | 3 | 2 |
 | `policy migrate` | 1 | 0 | 0 |
 
 ## The images
 
-Six repositories, one tag per release
-(`.github/workflows/release.yml:102-222`). Each is built from one
+Four repositories, one tag per release
+(`.github/workflows/release.yml:28-198`). Each is built from one
 Dockerfile under `deploy/local/`.
 
 | Image | Built from | Runs as | Command |
@@ -105,54 +97,48 @@ Dockerfile under `deploy/local/`.
 | `garam/server` | `Dockerfile` | `garam`, uid 10001 | `ENTRYPOINT ["garam"]` |
 | `garam/console` | `Dockerfile.web`, `APP=platform-web` | `node`, uid 1000 | `CMD ["node", "server.js"]` |
 | `garam/site` | `Dockerfile.web`, `APP=site-web` | `node`, uid 1000 | as the console |
-| `garam/cowork` | `Dockerfile.cowork` | `cowork`, uid 10001 | `ENTRYPOINT ["cowork"]` |
-| `garam/cowork-web` | `Dockerfile.web`, `APP=cowork-web` | `node`, uid 1000 | as the console |
 | `garam/policy` | `Dockerfile.policy` | `policy`, uid 10001 | `ENTRYPOINT ["policy"]` |
 
-- Sources: `deploy/local/Dockerfile:46-76`,
-  `deploy/local/Dockerfile.cowork:46-59`,
+- Sources: `deploy/local/Dockerfile:51-77`,
   `deploy/local/Dockerfile.policy:36-50`,
-  `deploy/local/Dockerfile.web:42-74`. The uid of `node` is the chart
+  `deploy/local/Dockerfile.web:40-72`. The uid of `node` is the chart
   README's (`deploy/charts/garam/README.md` §What it renders), not read
   from the base image.
-- `garam/server`, `garam/cowork` and `garam/policy` are scratch images
+- `garam/server` and `garam/policy` are scratch images
   with the binary, a CA bundle and a passwd and group file naming the
   account, so a command that needs a shell, a file utility or `curl`
-  has none to run. `garam/server` and `garam/cowork` carry their
+  has none to run. `garam/server` carries its
   migrations at `/app/migrations`; `garam/policy` carries none, since
   its migrations are compiled into the binary
   (`deploy/local/Dockerfile.policy:20-21`,
   `policy/crates/server/src/lib.rs:87-92`).
 - The web image sets `NODE_ENV=production`, `HOSTNAME=0.0.0.0` and
-  `PORT=3000` and exposes 3000 (`deploy/local/Dockerfile.web:46,72-73`).
+  `PORT=3000` and exposes 3000 (`deploy/local/Dockerfile.web:44,71-72`).
   Its working directory is `/app/<app>` and the server is Next.js
   `output: "standalone"` (`platform-web/next.config.ts:12`,
-  `site-web/next.config.ts:12`, `cowork-web/next.config.ts:11`).
+  `site-web/next.config.ts:12`).
   The image sets placeholder `*.invalid` values for the address
   settings at build and the runtime values replace them
-  (`deploy/local/Dockerfile.web:31-34`). The local stack probes it with
+  (`deploy/local/Dockerfile.web:31-32`). The local stack probes it with
   `wget` against `/readyz`, so the node image carries a shell and
   `wget` (`deploy/local/docker-compose.yml`, the web services'
   healthchecks); the Go and Rust images carry neither.
 - The local stack (`deploy/local/docker-compose.yml`) is the one place
-  all six images run together, and it does not cover everything here:
+  all four images run together, and it does not cover everything here:
   it sets `GARAM_POLICY_ADDR`, `GARAM_POLICY_CA_FILE`,
   `GARAM_POLICY_SIGNING_KEY_FILE` and `GARAM_POLICY_TOKEN_ISSUER` on the
   api and runs `garam policy-feed start` once the api's database is
   migrated (`deploy/local/docker-compose.yml`, the `policy-keys` and
-  `policy-feed` services). It also runs the machine listener, turns the
-  identity issuer on for the api and the listener, and gives cowork its
-  five policy settings (the `machine-material`, `cowork-keys` and
-  `machine` services), then runs `cowork policy-feed start` once
-  cowork's database is migrated (the `cowork-policy-feed` service).
+  `policy-feed` services). It also runs the machine listener and turns the
+  identity issuer on for the api and the listener (the
+  `machine-material` and `machine` services).
   What it orders by `depends_on` is its own choice and is stated
   under each entry's Before start.
 - The Go processes' only probe command is their own:
-  `garam probe`, `cowork probe` and `policy probe <url>`, an HTTP GET
+  `garam probe` and `policy probe <url>`, an HTTP GET
   that fails unless the answer is 200
   (`policy/crates/server/src/probes.rs:63-86`,
-  `platform/internal/cli/cli.go:147`,
-  `cowork/internal/cli/cli.go:73`).
+  `platform/internal/cli/cli.go:147`).
 
 ## garam/server: serve api
 
@@ -380,116 +366,6 @@ image shape on port 3000.
 - **Before start.** Nothing is read; the local stack starts it after the
   api is healthy (`deploy/local/docker-compose.yml:234-236`), which is
   that stack's choice. **Stop.** Not established.
-
-## garam/cowork: serve and migrate
-
-`cowork serve` is cowork's server: pages, channels, tasks, artifacts and
-the MCP tools (`cowork/internal/cli/serve.go:189-270`). Image
-`garam/cowork`, commands `serve`, `migrate`, `probe`,
-`policy-feed start|stop` (`cowork/internal/cli/cli.go:73`).
-
-**Settings, `serve`, 19** (declarations `cli.go:15-45`):
-
-| Setting | Required | If unset |
-|---|---|---|
-| `COWORK_DATABASE_URL` | yes | invalid argument, exit 2 (`serve.go:196-199`) |
-| `COWORK_PLATFORM_URL` | yes | the same; the root of the platform's browser API, an absolute URL (`platform/http/http.go:36-43`) |
-| `COWORK_LISTEN_ADDR` | no | `:8090` (`serve.go:234`) |
-| `COWORK_WEB_ORIGINS` | no | a comma list of host patterns; none means a browser's WebSocket and a framed artifact come from cowork's own host only (`serve.go:50-53,223`) |
-| `COWORK_BLOB_STORE` | no | artifacts unavailable, a warning logged; `memory` loses them on stop; `s3` reads the six below; any other value is an error (`serve.go:151-177`) |
-| `COWORK_S3_ENDPOINT` | no | no endpoint override (`blob/s3/s3.go:63-68`) |
-| `COWORK_S3_REGION` | no | `us-east-1` (`blob/s3/s3.go:50-53`) |
-| `COWORK_S3_BUCKET`, `COWORK_S3_ACCESS_KEY`, `COWORK_S3_SECRET_KEY` | with `s3` | refused (`blob/s3/s3.go:46-49`) |
-| `COWORK_S3_PATH_STYLE` | no | false (`serve.go:160`) |
-| `COWORK_S3_CREATE_BUCKET` | no | false; true creates the bucket when absent (`serve.go:168-172`) |
-| `COWORK_USERCONTENT_ORIGIN` | no | no user-content listener and no HTML artifact view (`serve.go:179-187`) |
-| `COWORK_USERCONTENT_ADDR` | no | `:8092`, only when the origin is set (`serve.go:245`) |
-| `COWORK_USERCONTENT_SECRET` | with the origin | refused unless at least 32 bytes (`usercontent/usercontent.go:32,52-54`) |
-| `COWORK_POLICY_ADDR`, `COWORK_POLICY_CA_FILE`, `COWORK_MACHINE_TOKEN_URL`, `COWORK_IDENTITY_ISSUER`, `COWORK_DEPLOYMENT_KEY_FILE` | all five | invalid argument, exit 2, naming each one unset: cowork asks the policy service alone and has no other way to decide (`cli/policy_feed.go:26-49`) |
-
-- `COWORK_MIGRATIONS_DIR` is `migrate`'s and not `serve`'s.
-- `COWORK_USERCONTENT_ORIGIN` must be an `http` or `https` origin with
-  no path; a `*` in its host, once, is replaced by the artifact's
-  identifier (`usercontent/usercontent.go`, `NewSigner`).
-- **Files, three.** `COWORK_POLICY_CA_FILE`: PEM, read at start; the
-  gRPC to the policy service trusts only it, and the token request
-  trusts the system roots and it (`policy/client.go:29`,
-  `policy/tokens.go:56-82`). `COWORK_DEPLOYMENT_KEY_FILE`: owner-only,
-  owner the process's uid, an RSA PEM key of 2048 to 4096 bits, read at
-  each token exchange and not at start
-  (`policy/keyfile.go:12-34`, `policy/tokens.go:122`,
-  `policy/assertion.go:23-55`). Its public half is garam's
-  `GARAM_IDENTITY_SERVICE_KEYS_FILE` entry for `cowork`
-  ([deployment-contract.md](./deployment-contract.md) §The identity
-  issuer is off until it is named).
-  `COWORK_USERCONTENT_SECRET` is not a file; it is read as bytes from
-  the environment.
-- **Listeners.** `COWORK_LISTEN_ADDR`: HTTP, plaintext,
-  `ReadHeaderTimeout` 10s; the API with `/api` already stripped, the
-  sync and live WebSockets, `/mcp` with a bearer, and `GET /healthz`
-  and `GET /readyz` on the same port (`serve.go:233-238`,
-  `cowork/internal/api/httpserver.go:16-17`,
-  `cowork/internal/mcp/mcp.go:26`, `cowork/internal/api/sync.go:22`,
-  `cowork/internal/api/live.go:13`). `COWORK_USERCONTENT_ADDR`: HTTP,
-  plaintext, serving only HTML artifact versions at signed addresses
-  (`serve.go:136-146,239-249`).
-- **Probes.** `/healthz` answers 200; `/readyz` pings the database pool
-  and answers 503 on failure, with no time bound read
-  (`serve.go:131`, `cowork/internal/api/httpserver.go:16-17`).
-- **Stop.** SIGINT or SIGTERM; one 10s context is shared by the servers
-  in turn; a failure of the shutdown returns an error and exit 1,
-  otherwise exit 0. A hijacked WebSocket outlives `Shutdown` and ends
-  with the server's context (`serve.go:194,231-269`).
-- **Before start.** `cowork migrate` complete; whether `serve` checks is
-  not established.
-- **Calls.** PostgreSQL (`COWORK_DATABASE_URL`, its own database); the
-  platform's browser API (`COWORK_PLATFORM_URL`), asking `me` and
-  `listOrgs` with the caller's own credential, and no permission check
-  (`platform/http/http.go:45-114`); S3 where configured (operations
-  `PutObject`, `GetObject`, `DeleteObject`, and `HeadBucket` and bucket
-  creation only under `COWORK_S3_CREATE_BUCKET`;
-  `blob/s3/s3.go:73-127`); the policy service and the machine token
-  endpoint, always: every decision is the policy service's.
-- **`cowork migrate`.** Two settings: `COWORK_DATABASE_URL`, required,
-  exit 2 when unset, and `COWORK_MIGRATIONS_DIR`
-  (`cowork/internal/cli/migrate.go`). It listens on nothing, refuses a
-  dirty database and applies the 12 files under `cowork/migrations/`,
-  the last `000006_policy_outbox`. The migrations library is
-  golang-migrate v4.20.1 (`cowork/go.mod:15`).
-- cowork holds no `LISTEN`: its fan-out hub is in the process
-  (`serve.go:98`), and a case-sensitive search of `cowork/` and
-  `policy/` for `LISTEN`, `pg_notify` and `NOTIFY` in Go, Rust and SQL
-  found nothing.
-
-## garam/cowork-web
-
-`garam/cowork-web` is cowork's web app, port 3000
-(`deploy/local/Dockerfile.web`).
-
-| Setting | Required | If unset |
-|---|---|---|
-| `COWORK_API_URL` | yes | the schema fails at import (`env.ts:5-11`) |
-| `GARAM_API_URL` | yes | the same (`env.ts:14`) |
-| `GARAM_SITE_URL` | yes | the same (`env.ts:17`) |
-| `COWORK_SYNC_URL` | yes | the same (`env.ts:22`) |
-
-- `COWORK_API_URL` is cowork's server as the web app reaches it, with no
-  prefix; `COWORK_SYNC_URL` is the same server as the browser reaches
-  it, on this app's own host and under `/api`, a `ws` or `wss` URL
-  (`env.ts:9-22`; [deployment-contract.md](./deployment-contract.md)
-  §cowork's host).
-- **Files.** None. **Listener.** One, port 3000, HTTP, plaintext.
-- **Probes.** `/healthz` and `/readyz`, port 3000
-  (`src/app/healthz/route.ts`, `src/app/readyz/route.ts`); the proxy
-  leaves them and `/auth/` public (`proxy.ts:34`).
-- **Calls.** cowork's server (`COWORK_API_URL`) with the caller's
-  cookie, and the platform's browser API (`GARAM_API_URL`), asking which
-  organizations the caller belongs to (`env.ts:9-14`). A visitor
-  without a session is sent to the site (`proxy.ts:18-28`).
-- **Before start.** Nothing is read: the probes read nothing of cowork.
-  The local stack starts it after cowork is healthy
-  (`deploy/local/docker-compose.yml:589-591`), which is that stack's
-  choice. **Stop.** Not established.
 
 ## garam/policy: serve and migrate
 

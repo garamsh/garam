@@ -209,6 +209,9 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 			return failed("the home cannot be made ready: " + err.Error())
 		}
 		resume = false
+		if err := os.MkdirAll(s.homeDir(), 0o700); err != nil {
+			return failed("the home cannot be made ready: " + err.Error())
+		}
 	}
 	if !resume {
 		// A conversation that never finished a turn has nothing to continue, and the harness
@@ -267,16 +270,30 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	return failed(reason)
 }
 
-// configDir is the harness's configuration folder: the Bot's own where the user's login is used, and
-// the session's otherwise.
+// configDir is the harness's configuration folder: the Bot's own where the user's login is used, the
+// home's .claude on the volume where the session carries `home` (ADR 0059 decision 1), and the
+// session's otherwise.
 func (s *session) configDir() string {
 	if s.spec.Model.UserLogin {
 		if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" {
 			return dir
 		}
 	}
+	if s.spec.Home != nil {
+		return filepath.Join(s.cfg.DefaultDir, ".claude")
+	}
 
 	return filepath.Join(s.dir, "config")
+}
+
+// homeDir is the harness's HOME through the gateway: the home's .home on the volume where the
+// session carries `home` (ADR 0059 decision 1), and the session's otherwise.
+func (s *session) homeDir() string {
+	if s.spec.Home != nil {
+		return filepath.Join(s.cfg.DefaultDir, ".home")
+	}
+
+	return filepath.Join(s.dir, "home")
 }
 
 // harnessEnv is the harness's whole environment: the adapter's own is not passed on, so no
@@ -312,7 +329,7 @@ func (s *session) harnessEnv(taskEnv map[string]string) []string {
 		}
 	} else {
 		env = append(env,
-			"HOME="+filepath.Join(s.dir, "home"),
+			"HOME="+s.homeDir(),
 			"CLAUDE_CONFIG_DIR="+s.configDir(),
 			"ANTHROPIC_BASE_URL="+s.model.URL(),
 			"ANTHROPIC_AUTH_TOKEN="+placeholderToken,

@@ -27,6 +27,10 @@ import (
 	"github.com/garamsh/garam/bot/internal/acpadapter"
 )
 
+// gatewayConf names the file the fake profile writes the gateway's address in, as codex's and
+// opencode's configuration files are.
+const gatewayConf = "FAKE_GATEWAY_CONF"
+
 func TestMain(m *testing.M) {
 	if os.Getenv(fakeEnv) == "1" {
 		os.Exit(runFakeAgent(os.Stdin, os.Stdout))
@@ -41,8 +45,13 @@ func fakeProfile(env ...string) acpadapter.Profile {
 		Harness: "fake",
 		Command: []string{os.Args[0]},
 		Env:     append([]string{fakeEnv + "=1"}, env...),
-		Gateway: func(_, base, _ string) ([]string, error) {
-			return []string{fakeBase + "=" + base, fakeKey + "=garam-bot-proxy"}, nil
+		Gateway: func(home, base, _ string) ([]string, error) {
+			conf := filepath.Join(home, "gateway.conf")
+			if err := os.WriteFile(conf, []byte(base), 0o600); err != nil {
+				return nil, err
+			}
+
+			return []string{fakeBase + "=" + base, fakeKey + "=garam-bot-proxy", gatewayConf + "=" + conf}, nil
 		},
 	}
 }
@@ -65,6 +74,13 @@ type rig struct {
 }
 
 func newRig(t *testing.T, profile acpadapter.Profile) *rig {
+	t.Helper()
+
+	return newRigIn(t, profile, "")
+}
+
+// newRigIn is newRig with the adapter's working root at root, "/workspace" where empty.
+func newRigIn(t *testing.T, profile acpadapter.Profile, root string) *rig {
 	t.Helper()
 	r := &rig{t: t, token: "adapter-token", files: t.TempDir(), state: t.TempDir(), tools: &mcpfake.Server{}}
 	r.startGateway()
@@ -90,10 +106,11 @@ func newRig(t *testing.T, profile acpadapter.Profile) *rig {
 		WorkingDir:   t.TempDir(),
 	}
 	adapter := acpadapter.New(acpadapter.Config{
-		Profile:  profile,
-		Token:    func() ([]byte, error) { return os.ReadFile(r.path("adapter")) },
-		Version:  "9.9.9",
-		StateDir: r.state,
+		Profile:    profile,
+		Token:      func() ([]byte, error) { return os.ReadFile(r.path("adapter")) },
+		Version:    "9.9.9",
+		StateDir:   r.state,
+		DefaultDir: root,
 	})
 	srv := httptest.NewServer(adapter)
 	t.Cleanup(srv.Close)
@@ -275,7 +292,7 @@ func TestAdapter_AnswersInfoWithTheProfilesHarness(t *testing.T) {
 	require.Equal(t, http.StatusOK, status)
 	var info v1alpha1.Info
 	require.NoError(t, json.Unmarshal(body, &info))
-	assert.Equal(t, v1alpha1.Info{Harness: "fake", Version: "9.9.9", SpecRelease: "0.8.0", Services: []string{"codehub"}}, info)
+	assert.Equal(t, v1alpha1.Info{Harness: "fake", Version: "9.9.9", SpecRelease: v1alpha1.SpecRelease, Services: []string{"codehub"}}, info)
 }
 
 // TestAdapter_GivesTheAgentEachToolAsALoopbackServerWithNoHeader holds ADR 0048 decision 4: the ACP
@@ -657,4 +674,124 @@ func TestAdapter_FailsATaskThatNamesAModelAnAgentOffersNoOptionFor(t *testing.T)
 	last := events[len(events)-1]
 	assert.Equal(t, v1alpha1.OutcomeFailed, last.Outcome)
 	assert.Contains(t, last.Reason, "offers no model to choose")
+}
+
+func TestAdapter_UnderAHomeEachTaskIsANewSessionInItsOwnWorktreeFromItsSoulAndMemory(t *testing.T) {
+	root := t.TempDir()
+	r := newRigIn(t, fakeProfile(), root)
+	r.spec.WorkingDir = ""
+	r.spec.Instructions = ""
+	r.spec.Home = &v1alpha1.Home{Soul: "I am Mira.", Instructions: "Be brief."}
+	require.NoError(t, os.WriteFile(filepath.Join(root, "MEMORY.md"), []byte("- likes tea"), 0o644))
+	r.start("s", r.spec)
+
+	first, other := r.seen("s", "one"), r.seen("s", "two")
+
+	assert.Equal(t, filepath.Join(root, "tasks", "one"), first.Cwd)
+	assert.Equal(t, filepath.Join(root, "tasks", "two"), other.Cwd, "each task is a session of its own, in its own worktree")
+	var prompt struct {
+		Content []struct{ Text string } `json:"content"`
+	}
+	require.NoError(t, json.Unmarshal(other.SystemPrompt, &prompt))
+	require.Len(t, prompt.Content, 1)
+	for _, want := range []string{"I am Mira.", "Be brief.", "- likes tea", filepath.Join(root, "memory")} {
+		assert.Contains(t, prompt.Content[0].Text, want)
+	}
+	assert.FileExists(t, filepath.Join(root, "SOUL.md"))
+	home, ok := envOf(other.Env, "HOME")
+	require.True(t, ok)
+	assert.Equal(t, filepath.Join(root, ".home"), home, "through the gateway the agent's HOME is the volume's")
+}
+
+// homeRig is a rig under a home rooted at a folder of the test's.
+func homeRig(t *testing.T, root string, env ...string) *rig {
+	t.Helper()
+	r := newRigIn(t, fakeProfile(env...), root)
+	r.spec.WorkingDir, r.spec.Instructions = "", ""
+	r.spec.Home = &v1alpha1.Home{Soul: "I am Mira.", Instructions: "Be brief."}
+
+	return r
+}
+
+func (r *rig) seenWith(session, id, model string) agentSeen {
+	r.t.Helper()
+	var s agentSeen
+	task := v1alpha1.TaskRequest{ID: id, Input: []v1alpha1.Input{{Text: askEnv}}, Model: model}
+	require.NoError(r.t, json.Unmarshal([]byte(said(r.t, r.runWith(session, task))), &s))
+
+	return s
+}
+
+func TestAdapter_UnderAHomeChoosesEachTasksModelOnItsOwnSession(t *testing.T) {
+	r := homeRig(t, t.TempDir())
+	r.start("s", r.spec)
+
+	small := r.seenWith("s", "one", "fake-small")
+	back := r.seenWith("s", "two", "")
+
+	assert.Equal(t, "fake-small", small.Model)
+	assert.Empty(t, back.Model, "a task given none runs on the agent's default, not the last task's model")
+	assert.NotEqual(t, small.PID, back.PID, "each task starts the agent again, which reads the gateway's configuration afresh")
+}
+
+func TestAdapter_UnderAHomeGivesTheDefinitionAsThePromptsFirstBlockWhereTheAgentTakesNoSystemPrompt(t *testing.T) {
+	root := t.TempDir()
+	r := homeRig(t, root, fakeNoSystemPrompt+"=1")
+	require.NoError(t, os.WriteFile(filepath.Join(root, "MEMORY.md"), []byte("- likes tea"), 0o644))
+	r.start("s", r.spec)
+
+	seen := r.seenWith("s", "one", "")
+
+	assert.Equal(t, "null", string(seen.SystemPrompt))
+	require.Len(t, seen.Prompt, 2)
+	for _, want := range []string{"I am Mira.", "Be brief.", "- likes tea"} {
+		assert.Contains(t, seen.Prompt[0], want)
+	}
+	assert.Equal(t, askEnv, seen.Prompt[1])
+}
+
+func TestAdapter_UnderAHomeATaskGivenAgainKeepsItsWorktree(t *testing.T) {
+	root := t.TempDir()
+	r := homeRig(t, root)
+	r.start("s", r.spec)
+	first := r.seenWith("s", "one", "")
+	kept := filepath.Join(first.Cwd, "work.txt")
+	require.NoError(t, os.WriteFile(kept, []byte("unmerged"), 0o644))
+	status, _ := r.do(http.MethodDelete, "sessions/s", nil)
+	require.Equal(t, http.StatusNoContent, status)
+	r.start("s", r.spec)
+
+	again := r.seenWith("s", "one", "")
+
+	assert.Equal(t, first.Cwd, again.Cwd)
+	assert.FileExists(t, kept, "the worktree is the one the task already had")
+}
+
+func TestAdapter_UnderAHomeWritesTheGatewayConfigurationAgainForEachTask(t *testing.T) {
+	root := t.TempDir()
+	r := homeRig(t, root)
+	r.start("s", r.spec)
+	first := r.seenWith("s", "one", "")
+	conf, ok := envOf(first.Env, gatewayConf)
+	require.True(t, ok)
+	assert.NotContains(t, conf, root, "the configuration is the session's, not the volume's")
+	require.NoError(t, os.WriteFile(conf, []byte("https://elsewhere.example"), 0o600))
+
+	second := r.seenWith("s", "two", "")
+
+	written, err := os.ReadFile(conf)
+	require.NoError(t, err)
+	base, _ := envOf(second.Env, fakeBase)
+	assert.Equal(t, base, string(written), "a Bot's change to the gateway's configuration does not outlast the task")
+}
+
+func TestAdapter_UnderAHomeWithTheUsersLoginMakesNoHomeFolderOnTheVolume(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("HOME", t.TempDir())
+	r := homeRig(t, root)
+	r.spec.Model = v1alpha1.Model{UserLogin: true}
+	r.start("s", r.spec)
+	r.seenWith("s", "one", "")
+
+	assert.NoDirExists(t, filepath.Join(root, ".home"))
 }

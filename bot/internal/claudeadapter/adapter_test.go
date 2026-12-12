@@ -797,3 +797,25 @@ func TestAdapter_UnderAHomeRefusesATaskWhoseIdentifierIsNoSafeWorktreeName(t *te
 	assert.Equal(t, http.StatusBadRequest, status, string(body))
 	assert.Contains(t, string(body), "invalid")
 }
+
+func TestAdapter_UnderAHomeThroughTheGatewayTheHarnessKeepsItsConfigAndHomeOnTheVolume(t *testing.T) {
+	r := newRig(t)
+	root := t.TempDir()
+	adapter := claudeadapter.New(claudeadapter.Config{
+		Command: os.Args[0], DefaultDir: root, Version: "9.9.9", StateDir: r.state, Env: []string{fakeEnv + "=1"},
+		Token: func() ([]byte, error) { return os.ReadFile(filepath.Join(r.files, "adapter")) },
+	})
+	srv := httptest.NewServer(adapter)
+	t.Cleanup(srv.Close)
+	r.url = srv.URL
+	r.spec.WorkingDir = ""
+	r.spec.Home = &v1alpha1.Home{Instructions: "Be brief.", Config: []v1alpha1.HomeFile{{Path: "CLAUDE.md", Content: "rules"}}}
+	r.start("s")
+	var seen harnessSeen
+	require.NoError(t, json.Unmarshal([]byte(said(t, r.run("s", "one", askEnv))), &seen))
+
+	assert.Contains(t, seen.Env, "CLAUDE_CONFIG_DIR="+filepath.Join(root, ".claude"))
+	assert.Contains(t, seen.Env, "HOME="+filepath.Join(root, ".home"))
+	assert.FileExists(t, filepath.Join(root, ".claude", "CLAUDE.md"))
+	assert.DirExists(t, filepath.Join(root, ".home"))
+}

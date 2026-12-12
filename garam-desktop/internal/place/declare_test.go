@@ -562,3 +562,41 @@ func TestUpdateBot_OfABotThatIsPausingIsRefusedAndChangesNothing(t *testing.T) {
 	require.ErrorIs(t, err, place.ErrBotBusy)
 	assert.Equal(t, "Game Lead", rawBot(t, "mira").Spec.Persona.Role)
 }
+
+func TestSetModel_LeavesABotAlreadyOnTheModelAloneWhileItsTaskRuns(t *testing.T) {
+	daemon := serve(t)
+	var waits int
+	client := place.New(func(_ context.Context, _ time.Duration) error {
+		waits++
+		return daemon.EndTask("mira", v1alpha1.OutcomeDone, nil, 0)
+	})
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
+	before, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+
+	require.NoError(t, client.SetModel(t.Context(), "mira", ""))
+
+	after, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Zero(t, waits, "the Bot's task was not waited for")
+	assert.Equal(t, before.Revision, after.Revision, "the Bot was not replaced")
+	assert.False(t, after.Stopping)
+	assert.False(t, after.Stopped)
+}
+
+func TestSetModel_ReplacesABotOnAnotherModelAfterItsTask(t *testing.T) {
+	daemon := serve(t)
+	client := place.New(func(_ context.Context, _ time.Duration) error {
+		return daemon.EndTask("mira", v1alpha1.OutcomeDone, nil, 0)
+	})
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
+
+	require.NoError(t, client.SetModel(t.Context(), "mira", "claude-opus-5-5"))
+	require.NoError(t, client.SetModel(t.Context(), "mira", "claude-opus-5-5"))
+
+	assert.Equal(t, "claude-opus-5-5", rawBot(t, "mira").Spec.Agent.Model)
+}

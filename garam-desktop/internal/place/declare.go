@@ -334,8 +334,18 @@ func (c *Client) SetHarness(ctx context.Context, name, harness string, hosts []s
 
 // SetModel has the Bot name run model, empty for its harness's own, by
 // an update after its current task as UpdateBot's. The rest of its spec
-// stays.
+// stays. A Bot that runs model already is left alone, not restarted.
 func (c *Client) SetModel(ctx context.Context, name, model string) error {
+	bot, err := c.Describe(ctx, name)
+	if err != nil {
+		return err
+	}
+	if err := bot.own(); err != nil {
+		return err
+	}
+	if bot.object.Spec.Agent.Model == model {
+		return nil
+	}
 	return c.edit(ctx, name, nil, func(spec *declared.BotSpec) { spec.Agent.Model = model })
 }
 

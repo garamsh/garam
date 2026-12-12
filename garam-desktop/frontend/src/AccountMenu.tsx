@@ -10,6 +10,7 @@ import {
 import { LogInIcon, UserIcon } from "lucide-react";
 
 import type { Person } from "./account";
+import { useT } from "./i18n";
 
 // The sidebar's last row: the account's menu, or the way to sign in.
 export function AccountMenu({
@@ -27,22 +28,23 @@ export function AccountMenu({
   signIn: () => void;
   signOut: () => void;
 }) {
+  const t = useT();
   if (!signedIn) {
     return (
       <Button
         variant="outline"
         size={compact ? "icon" : "sm"}
-        aria-label={compact ? "Sign in" : undefined}
+        aria-label={compact ? t("account.signIn") : undefined}
         onClick={signIn}
       >
-        {compact ? <LogInIcon aria-hidden /> : "Sign in"}
+        {compact ? <LogInIcon aria-hidden /> : t("account.signIn")}
       </Button>
     );
   }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label="Account"
+        aria-label={t("account.account")}
         className="flex h-row min-w-0 items-center gap-2 rounded-md px-2 text-sm hover:bg-sidebar-accent"
       >
         <span className="flex size-6 shrink-0 items-center justify-center rounded-full border bg-muted text-muted-foreground">
@@ -57,13 +59,15 @@ export function AccountMenu({
               <span className="block truncate">{person.name}</span>
               <span className="block truncate text-xs font-normal text-muted-foreground">
                 {person.orgs?.map((org) => org.name).join(", ") ||
-                  "No organization"}
+                  t("account.noOrganization")}
               </span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
           </>
         )}
-        <DropdownMenuItem onSelect={signOut}>Sign out</DropdownMenuItem>
+        <DropdownMenuItem onSelect={signOut}>
+          {t("account.signOut")}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

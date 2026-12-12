@@ -3,12 +3,14 @@ import { Button } from "@garam/design/ui/button";
 import { ChevronDownIcon, ChevronRightIcon, StarIcon } from "lucide-react";
 
 import { HubAvatar } from "./HubAvatar";
+import { useT } from "./i18n";
+import type { Word } from "./messages.en";
 import { type Star, useStars } from "./stars";
 
-const KINDS: Record<Star["kind"], string> = {
-  chat: "Chat",
-  document: "Doc",
-  bot: "Bot",
+const KINDS: Record<Star["kind"], Word> = {
+  chat: "starred.chat",
+  document: "starred.document",
+  bot: "starred.bot",
 };
 
 // The sidebar's collapsible group of starred things.
@@ -21,6 +23,7 @@ export function Starred({
   toggle: () => void;
   go: (star: Star) => void;
 }) {
+  const t = useT();
   const stars = useStars();
   const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
   return (
@@ -31,16 +34,16 @@ export function Starred({
         onClick={toggle}
         className="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
       >
-        Starred
+        {t("sidebar.starred")}
         <Chevron aria-hidden className="size-3.5" />
       </button>
       {open && stars.all.length === 0 && (
         <p className="px-2 text-xs text-muted-foreground">
-          Star a chat, document or bot to keep it here.
+          {t("starred.empty")}
         </p>
       )}
       {open && stars.all.length > 0 && (
-        <ul aria-label="Starred" className="flex flex-col gap-0.5">
+        <ul aria-label={t("sidebar.starred")} className="flex flex-col gap-0.5">
           {stars.all.map((star) => (
             <li
               key={`${star.kind}:${star.id}`}
@@ -56,13 +59,13 @@ export function Starred({
                 )}
                 <span className="truncate">{star.name}</span>
                 <Badge variant="outline" className="ml-auto text-caption">
-                  {KINDS[star.kind]}
+                  {t(KINDS[star.kind])}
                 </Badge>
               </button>
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={`Unstar ${star.name}`}
+                aria-label={t("starred.unstar", { name: star.name })}
                 onClick={() => stars.toggle(star)}
               >
                 <StarIcon aria-hidden className="fill-current text-primary" />

@@ -10,6 +10,8 @@ export const stubAccount: Pick<
   | "signOut"
   | "me"
   | "rename"
+  | "language"
+  | "setLanguage"
   | "notifications"
   | "setNotification"
   | "web"
@@ -25,6 +27,8 @@ export const stubAccount: Pick<
   signOut: async () => {},
   me: async () => ({ name: "sam", orgs: [] }),
   rename: async (name) => name.trim(),
+  language: async () => "system",
+  setLanguage: async (language) => language,
   notifications: async () => ({ chats: true, handOffs: true, faults: true }),
   setNotification: async (kind, on) => ({
     chats: true,

@@ -26,6 +26,7 @@ import { type MenuId, parsePrefs, type SidebarPrefs } from "./sidebarPrefs";
 import { SignIn } from "./SignIn";
 import { type Star, StarsContext, useStoredStars } from "./stars";
 
+import { useLanguage } from "./i18n";
 import { moveStored, useStored } from "./stored";
 import { Toast, type Undoable } from "./Toast";
 import { UpdateNotice } from "./UpdateNotice";
@@ -53,6 +54,7 @@ type View = MenuId | "settings" | "new" | "first";
 // The window: the shell holding the sidebar and the screen it names,
 // or the sign-in.
 export function App({ core }: { core: Core }) {
+  const { refresh: refreshLanguage } = useLanguage();
   const { listBots, participants } = core;
   // Absent until the first reads say which screen to open on.
   const [view, setView] = useState<View>();
@@ -248,6 +250,9 @@ export function App({ core }: { core: Core }) {
     setSigningIn(false);
     setSignedIn(true);
     setAccountFailure(undefined);
+    // The language this account chose, which may be another than this
+    // PC last kept.
+    refreshLanguage();
   };
   // The layout and stars kept under the old name follow the new one.
   const rename = async (name: string) => {

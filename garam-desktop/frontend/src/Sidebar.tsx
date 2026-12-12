@@ -2,6 +2,7 @@ import { BrandMark } from "@garam/design/components/brand-mark";
 import { Button } from "@garam/design/ui/button";
 import { PanelLeftCloseIcon, SettingsIcon, StarIcon } from "lucide-react";
 
+import { useT } from "./i18n";
 import { type Org, OrgSwitcher } from "./OrgSwitcher";
 import { SidebarEntry, SidebarMenu } from "./SidebarMenu";
 import {
@@ -52,17 +53,18 @@ export function Sidebar({
   waiting: number;
   account: React.ReactNode;
 }) {
+  const t = useT();
   const compact = prefs.collapsed;
   return (
     <nav
-      aria-label="Main"
+      aria-label={t("sidebar.main")}
       style={{ width: compact ? RAIL_WIDTH : prefs.width }}
       className="relative flex shrink-0 flex-col gap-2 border-r border-sidebar-border bg-sidebar p-2 text-sidebar-foreground"
     >
       {compact && (
         <button
           type="button"
-          aria-label="Expand sidebar"
+          aria-label={t("sidebar.expand")}
           onClick={() => change({ collapsed: false })}
           className="flex h-row items-center justify-center rounded-md hover:bg-sidebar-accent"
         >
@@ -88,8 +90,8 @@ export function Sidebar({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Hide sidebar"
-            title="Hide sidebar (Ctrl+B)"
+            aria-label={t("sidebar.hide")}
+            title={t("sidebar.hideTitle")}
             onClick={() => change({ closed: true })}
           >
             <PanelLeftCloseIcon aria-hidden />
@@ -108,7 +110,7 @@ export function Sidebar({
         />
         {compact ? (
           <SidebarEntry
-            label="Starred"
+            label={t("sidebar.starred")}
             Icon={StarIcon}
             compact
             onClick={() => change({ collapsed: false, starredOpen: true })}
@@ -123,7 +125,7 @@ export function Sidebar({
       </div>
       <div className="flex flex-col gap-0.5 border-t border-sidebar-border pt-2">
         <SidebarEntry
-          label="Settings"
+          label={t("sidebar.settings")}
           Icon={SettingsIcon}
           current={current === "settings"}
           compact={compact}
@@ -157,6 +159,7 @@ function ResizeHandle({
   prefs: SidebarPrefs;
   change: (to: Partial<SidebarPrefs>) => void;
 }) {
+  const t = useT();
   const shown = collapsed ? RAIL_WIDTH : width;
   // The sidebar starts at the window's left edge, so where the pointer
   // is across the window is how wide it asks the sidebar to be.
@@ -195,7 +198,7 @@ function ResizeHandle({
   return (
     <div
       role="separator"
-      aria-label="Resize sidebar"
+      aria-label={t("sidebar.resize")}
       aria-orientation="vertical"
       aria-valuenow={shown}
       aria-valuemin={RAIL_WIDTH}

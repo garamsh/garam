@@ -47,6 +47,10 @@ export const accountCore = {
       kind as account.NotificationKind,
       on,
     ),
+  // The language of the app's words, as the account keeps it.
+  language: async () => await AccountService.Language(),
+  setLanguage: async (language: string) =>
+    await AccountService.SetLanguage(language),
   // The address of garam in a browser.
   web: async () => await AccountService.Web(),
   orgs: async () => await RegistrationService.Orgs(),

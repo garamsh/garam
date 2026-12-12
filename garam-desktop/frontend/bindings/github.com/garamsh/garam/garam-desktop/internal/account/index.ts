@@ -9,6 +9,7 @@ export {
 export type {
     Availability,
     Bot,
+    Language,
     Notifications,
     Org,
     Person,

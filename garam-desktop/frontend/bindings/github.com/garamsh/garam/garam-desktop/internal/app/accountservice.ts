@@ -38,6 +38,14 @@ export function FinishSignIn(): $CancellablePromise<void> {
 }
 
 /**
+ * Language reads the language the person chose, as their account keeps
+ * it.
+ */
+export function Language(): $CancellablePromise<account$0.Language> {
+    return $Call.ByID(3748791300);
+}
+
+/**
  * Me reads who is signed in.
  */
 export function Me(): $CancellablePromise<account$0.Person> {
@@ -65,6 +73,14 @@ export function Places(): $CancellablePromise<account$0.Place[] | null> {
  */
 export function Rename(name: string): $CancellablePromise<string> {
     return $Call.ByID(1248292992, name);
+}
+
+/**
+ * SetLanguage keeps the language the person chose with their account
+ * and answers what it kept.
+ */
+export function SetLanguage(language: account$0.Language): $CancellablePromise<account$0.Language> {
+    return $Call.ByID(2405607324, language);
 }
 
 /**

@@ -33,7 +33,7 @@ var apiOperations = []apiOperation{
 		ID: "getMyPreferences", Method: "GET", Path: "/me/preferences",
 		Words: []string{"me", "preferences"}, Verb: "get", Short: "Read the signed-in user's preferences.",
 		Args: []string(nil), FromOrg: false,
-		Columns: []string{"notifications.chats", "notifications.handOffs", "notifications.faults"},
+		Columns: []string{"notifications.chats", "notifications.handOffs", "notifications.faults", "language"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetMyPreferencesRequest(server)
 		},
@@ -44,9 +44,10 @@ var apiOperations = []apiOperation{
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
 			{Name: "notifications", In: "body", Kind: "json", Required: false, Help: ""},
+			{Name: "language", In: "body", Kind: "string", Required: false, Help: "The language of the apps' words: English, Korean, or the one the computer uses."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"notifications.chats", "notifications.handOffs", "notifications.faults"},
+		Columns:  []string{"notifications.chats", "notifications.handOffs", "notifications.faults", "language"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewUpdateMyPreferencesRequestWithBody(server, contentType, body)
 		},

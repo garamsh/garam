@@ -7,13 +7,13 @@ import {
 } from "@garam/design/ui/dropdown-menu";
 import { CheckIcon, ChevronDownIcon, MonitorIcon } from "lucide-react";
 
+import { useT } from "./i18n";
+
 // An organization as the sidebar names it.
 export interface Org {
   id: string;
   name: string;
 }
-
-export const THIS_PC_ONLY = "This PC only";
 
 // An organization's mark, or this PC's where there is no organization.
 export function OrgBadge({ org }: { org?: Org }) {
@@ -45,11 +45,12 @@ export function OrgSwitcher({
   settings: () => void;
   join: () => void;
 }) {
-  const name = current?.name ?? THIS_PC_ONLY;
+  const t = useT();
+  const name = current?.name ?? t("org.thisPcOnly");
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={`Organization: ${name}`}
+        aria-label={t("org.switcher", { name })}
         className="flex h-row min-w-0 items-center gap-2 rounded-md px-2 text-sm font-semibold hover:bg-sidebar-accent"
       >
         <OrgBadge org={current} />
@@ -71,7 +72,7 @@ export function OrgSwitcher({
             aria-current={org?.id === current?.id}
           >
             <OrgBadge org={org} />
-            <span className="truncate">{org?.name ?? THIS_PC_ONLY}</span>
+            <span className="truncate">{org?.name ?? t("org.thisPcOnly")}</span>
             {org?.id === current?.id && (
               <CheckIcon aria-hidden className="ml-auto" />
             )}
@@ -80,11 +81,11 @@ export function OrgSwitcher({
         <DropdownMenuSeparator />
         {current && (
           <DropdownMenuItem onSelect={settings}>
-            Organization settings
+            {t("org.settings")}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={join}>
-          Join or create an organization
+          {t("org.join")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

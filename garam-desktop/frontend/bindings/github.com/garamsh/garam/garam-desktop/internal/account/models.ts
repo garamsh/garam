@@ -48,6 +48,13 @@ export interface Bot {
 }
 
 /**
+ * Language is the language of the app's words the person chose: "en",
+ * "ko", or "system" for the one the computer uses. It is kept with the
+ * account, so it follows them to any computer.
+ */
+export type Language = string;
+
+/**
  * NotificationKind names one of the notifications.
  */
 export enum NotificationKind {

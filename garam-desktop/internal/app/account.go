@@ -70,6 +70,18 @@ func (s *AccountService) Rename(ctx context.Context, name string) (string, error
 	return s.client.Rename(ctx, name)
 }
 
+// Language reads the language the person chose, as their account keeps
+// it.
+func (s *AccountService) Language(ctx context.Context) (account.Language, error) {
+	return s.client.Language(ctx)
+}
+
+// SetLanguage keeps the language the person chose with their account
+// and answers what it kept.
+func (s *AccountService) SetLanguage(ctx context.Context, language account.Language) (account.Language, error) {
+	return s.client.SetLanguage(ctx, language)
+}
+
 // Web is the address of garam in a browser.
 func (s *AccountService) Web() string { return s.client.Web() }
 

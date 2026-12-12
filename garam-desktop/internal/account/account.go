@@ -191,6 +191,45 @@ func notificationsOf(n platformsdk.Notifications) Notifications {
 	return Notifications{Chats: n.Chats, HandOffs: n.HandOffs, Faults: n.Faults}
 }
 
+// Language is the language of the app's words the person chose: "en",
+// "ko", or "system" for the one the computer uses. It is kept with the
+// account, so it follows them to any computer.
+type Language string
+
+// Language reads the language the signed-in person chose.
+func (c *Client) Language(ctx context.Context) (Language, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return "", err
+	}
+	resp, err := api.GetMyPreferencesWithResponse(ctx)
+	if err != nil {
+		return "", errorx.Wrap(err, "read the language", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return "", refusal(resp.HTTPResponse, resp.Body)
+	}
+	return Language(resp.JSON200.Language), nil
+}
+
+// SetLanguage keeps the signed-in person's language with their account
+// and answers what the platform kept.
+func (c *Client) SetLanguage(ctx context.Context, l Language) (Language, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return "", err
+	}
+	language := platformsdk.Language(l)
+	resp, err := api.UpdateMyPreferencesWithResponse(ctx, platformsdk.PreferencesPatch{Language: &language})
+	if err != nil {
+		return "", errorx.Wrap(err, "change the language", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return "", refusal(resp.HTTPResponse, resp.Body)
+	}
+	return Language(resp.JSON200.Language), nil
+}
+
 // Orgs lists the organizations the signed-in person belongs to.
 func (c *Client) Orgs(ctx context.Context) ([]Org, error) {
 	api, err := c.session.SignedIn(ctx)

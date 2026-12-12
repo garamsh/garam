@@ -177,7 +177,7 @@ test("has no Store, products or groups with This PC only", async () => {
 
   click("Settings");
   expect(settingsGroups()).toHaveLength(3);
-  expect(sections("Me")).toEqual(["Profile", "AI accounts", "Notifications", "Look"]);
+  expect(sections("Me")).toEqual(["Profile", "AI accounts", "Notifications", "Look and language"]);
   expect(sections("Organization")).toEqual(["Join / Create"]);
   expect(sections("This PC")).toEqual([
     "Connectors",

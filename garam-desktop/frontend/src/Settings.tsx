@@ -10,7 +10,9 @@ import { ClaudeLogin } from "./ClaudeLogin";
 import { Connectors } from "./Connectors";
 import { Groups } from "./Groups";
 import { JoinOrg } from "./JoinOrg";
+import { useT } from "./i18n";
 import { Look } from "./Look";
+import type { Word } from "./messages.en";
 import { Membership } from "./Membership";
 import { Notifications } from "./Notifications";
 import { OrgHere } from "./OrgHere";
@@ -24,21 +26,21 @@ import { WorkspaceDefault } from "./WorkspaceDefault";
 
 // Every section of Settings, in its words.
 const SECTIONS = {
-  profile: "Profile",
-  ai: "AI accounts",
-  notifications: "Notifications",
-  look: "Look",
-  here: "This PC here",
-  membership: "Your membership",
-  join: "Join / Create",
-  groups: "Groups and leads",
-  connectors: "Connectors",
-  secrets: "Secrets",
-  automations: "Automations",
-  workspaces: "Where bots work",
-  limits: "Bot-to-bot limits",
-  advanced: "Advanced",
-} as const;
+  profile: "settings.profile",
+  ai: "settings.ai",
+  notifications: "settings.notifications",
+  look: "settings.look",
+  here: "settings.here",
+  membership: "settings.membership",
+  join: "settings.join",
+  groups: "settings.groups",
+  connectors: "settings.connectors",
+  secrets: "settings.secrets",
+  automations: "settings.automations",
+  workspaces: "settings.workspaces",
+  limits: "settings.limits",
+  advanced: "settings.advanced",
+} as const satisfies Record<string, Word>;
 
 export type SettingsSection = keyof typeof SECTIONS;
 
@@ -84,6 +86,7 @@ export function Settings({
   // Called once the core has changed the organizations.
   changed: () => void;
 }) {
+  const t = useT();
   const joined = overview?.joined?.find((one) => one.id === org?.id);
   // Absent until the core answers.
   const [role, setRole] = useState<{
@@ -123,18 +126,18 @@ export function Settings({
     : ofTheOrg.includes(asked)
       ? asked
       : ofTheOrg[0];
-  const thisPc = { label: "This PC", mark: <PcMark />, sections: OF_THIS_PC };
-  const me = { label: "Me", mark: <PersonMark />, sections: OF_THE_PERSON };
+  const thisPc = { label: t("settings.thisPc"), mark: <PcMark />, sections: OF_THIS_PC };
+  const me = { label: t("settings.me"), mark: <PersonMark />, sections: OF_THE_PERSON };
   const groups = [
     me,
     org
       ? {
-          label: `Organization · ${org.name}`,
+          label: t("settings.organizationNamed", { name: org.name }),
           mark: <OrgBadge org={org} />,
           sections: ofTheOrg,
         }
       : {
-          label: "Organization",
+          label: t("settings.organization"),
           mark: <OrgBadge />,
           sections: ofTheOrg,
         },
@@ -146,7 +149,7 @@ export function Settings({
     <>
       <p className="self-end text-xs text-muted-foreground">{location}</p>
       <div className="flex items-start gap-6">
-        <nav aria-label="Settings" className="flex w-48 shrink-0 flex-col">
+        <nav aria-label={t("settings.nav")} className="flex w-48 shrink-0 flex-col">
           {groups.map((group, at) => (
             <Fragment key={group.label}>
               {at > 0 && <Separator className="my-2" />}
@@ -167,7 +170,7 @@ export function Settings({
                       one === section && "bg-accent font-semibold",
                     )}
                   >
-                    {SECTIONS[one]}
+                    {t(SECTIONS[one])}
                   </button>
                 ))}
               </div>
@@ -177,7 +180,7 @@ export function Settings({
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           {role?.org === orgId && role?.failed && (
             <p role="status" className="text-xs text-muted-foreground">
-              Couldn’t read your role, so this is the member view.
+              {t("settings.roleFailed")}
             </p>
           )}
           <Page
@@ -215,13 +218,19 @@ function Page({
   changed: () => void;
   account: Parameters<typeof Settings>[0]["account"];
 }) {
+  const t = useT();
   switch (section) {
     case "profile":
       return <Profile {...account} />;
     case "ai":
       return (
-        <section aria-label="AI accounts" className="flex flex-col gap-4 pt-2">
-          <h1 className="text-2xl font-bold tracking-tight">AI accounts</h1>
+        <section
+          aria-label={t("settings.ai")}
+          className="flex flex-col gap-4 pt-2"
+        >
+          <h1 className="text-2xl font-bold tracking-tight">
+            {t("settings.ai")}
+          </h1>
           <ClaudeLogin core={core} waiting={false} always />
         </section>
       );

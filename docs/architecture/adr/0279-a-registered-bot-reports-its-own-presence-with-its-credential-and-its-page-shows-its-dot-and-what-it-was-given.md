@@ -39,9 +39,10 @@ therefore drew every bot offline, which is a claim nobody made.
 3. **An agent is not shown a dot.** No route lets an agent report its
    presence, and a dot that can only ever say offline says something
    untrue. People draws none on an agent's row. An agent still holds
-   work, which the API reads and gives, and a route for an agent to
-   report can be added on the machine listener without changing this
-   decision's shape.
+   work, which the API reads and gives. A route for an agent to
+   report belongs on the machine listener and needs a credential
+   decision of its own (#2860). The agent's own page draws no dot
+   either.
 4. **A registered bot's page shows its dot and "Working on".** The
    registration page of an active bot shows the bot's dot in the header
    and the same "Working on" the person's page does: its items, the
@@ -57,7 +58,8 @@ therefore drew every bot offline, which is a claim nobody made.
 ## Consequences
 
 - **A bot is as online as its PC.** A bot on a cluster has no desktop to
-  report it, so it stays unreported until a cluster reports for itself.
+  report it, so it stays unreported until an agent can report for
+  itself (#2860).
 - **People does not list registered bots.** They are reached from the
   Bots screen, where the dot is; adding them to People's list is a
   decision about that list, not this one.

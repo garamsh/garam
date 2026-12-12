@@ -3,7 +3,9 @@ package api_test
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -369,4 +371,50 @@ func TestPresence_ARegisteredBotReportsForItselfWithItsOwnCredential(t *testing.
 	// the credential still says.
 	delete(f.store.botOwners[o], bot.Grn)
 	assert.Equal(t, http.StatusNotFound, f.bearerDo(t, "PUT", path, `{"status":"online"}`, token).Code)
+}
+
+func TestPresence_ARegisteredBotsCredentialReportsForNoOtherBotOrOrganization(t *testing.T) {
+	f := newPresenceFixture(t)
+	bot, token := f.activeBot(t)
+	o := orgGRNOf(f.slug)
+	f.store.participants[o][bot.Grn] = true
+	f.store.botOwners[o][bot.Grn] = userGRNOf("member-sub").String()
+
+	// A second active bot of the same organization, with its own credential.
+	other := f.request(t, strings.Replace(offerBody, "Reviewer", "Auditor", 1))
+	require.Equal(t, http.StatusOK, f.do(t, "POST", f.botPath(other, "/approval"), `{"soulVersion":1}`, f.admin).Code)
+	rec := f.do(t, "POST", f.botPath(other, "/credential"), "", f.member)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	otherToken := decodeBody[apigen.RegisteredBotCredential](t, rec).Token
+	f.store.participants[o][other.Grn] = true
+	f.store.botOwners[o][other.Grn] = userGRNOf("member-sub").String()
+
+	body := `{"status":"online"}`
+	assert.Equal(t, http.StatusNotFound, f.bearerDo(t, "PUT", f.botPath(bot, "/presence"), body, otherToken).Code,
+		"another bot's credential is not found at this bot's path")
+	assert.Equal(t, http.StatusNotFound, f.bearerDo(t, "PUT", f.botPath(other, "/presence"), body, token).Code)
+	assert.NotContains(t, f.statuses(t, f.admin, f.path("/presence")), bot.Grn, "and nothing was written for either")
+	assert.NotContains(t, f.statuses(t, f.admin, f.path("/presence")), other.Grn)
+
+	// The same credential at another organization's path.
+	elsewhere := createOrg(t, f.fixture, f.admin, "elsewhere")
+	slug := bot.Grn[len("grn:"+f.slug+"/iam/bot/"):]
+	assert.Equal(t, http.StatusNotFound,
+		f.bearerDo(t, "PUT", "/orgs/"+elsewhere+"/registered-bots/"+slug+"/presence", body, token).Code)
+	assert.Empty(t, f.store.entries[orgGRNOf(elsewhere)])
+
+	// No credential, an empty one, a wrong scheme and one that is not a bot's.
+	for name, header := range map[string]string{
+		"none": "", "empty bearer": "Bearer ", "basic": "Basic " + token, "not a bot credential": "Bearer not-a-credential",
+	} {
+		req := httptest.NewRequest("PUT", f.botPath(bot, "/presence"), strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		if header != "" {
+			req.Header.Set("Authorization", header)
+		}
+		rec := httptest.NewRecorder()
+		f.handler.ServeHTTP(rec, req)
+		assert.Equal(t, http.StatusUnauthorized, rec.Code, name)
+	}
+	assert.NotContains(t, f.statuses(t, f.admin, f.path("/presence")), bot.Grn)
 }

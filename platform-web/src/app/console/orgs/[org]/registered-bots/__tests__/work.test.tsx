@@ -9,6 +9,8 @@ import { API_URL, answerPermissionChecks } from "@/testing/mocks/handlers";
 import { renderServerComponent } from "@/testing/render";
 import { server } from "@/testing/setup";
 
+import { aliceMembership } from "@/testing/mocks/handlers";
+
 import { ACTIVE, REQUESTED } from "./fixtures";
 
 vi.mock("@/lib/locale-server", () => ({ readLocale: async () => "en" }));
@@ -117,5 +119,77 @@ describe("a registered bot's presence and Working on", () => {
 
     expect(asked).toEqual([]);
     expect(screen.queryByRole("region", { name: "Working on" })).toBeNull();
+  });
+
+  it("says a refused read of the bot's work, never an empty list", async () => {
+    server.use(
+      http.get(`${API_URL}/orgs/acme/registered-bots/rex`, () =>
+        HttpResponse.json(ACTIVE),
+      ),
+      http.get(`${API_URL}/orgs/acme/work-items`, () =>
+        HttpResponse.json(
+          { kind: "permission_denied", message: "no" },
+          { status: 403 },
+        ),
+      ),
+      http.get(`${API_URL}/orgs/acme/presence`, () =>
+        HttpResponse.json({ entries: [] }),
+      ),
+      answerPermissionChecks(() => "allow"),
+    );
+    await renderOne("rex");
+
+    expect(
+      screen.getByText("You can't view what this person was given."),
+    ).toBeVisible();
+    expect(screen.queryByText("Nothing has been given yet.")).toBeNull();
+  });
+
+  it("says an unanswered read of the bot's work", async () => {
+    server.use(
+      http.get(`${API_URL}/orgs/acme/registered-bots/rex`, () =>
+        HttpResponse.json(ACTIVE),
+      ),
+      http.get(`${API_URL}/orgs/acme/work-items`, () => HttpResponse.error()),
+      http.get(`${API_URL}/orgs/acme/presence`, () =>
+        HttpResponse.json({ entries: [] }),
+      ),
+      answerPermissionChecks(() => "allow"),
+    );
+    await renderOne("rex");
+
+    expect(
+      screen.getByText("garam didn't answer. Try again in a moment."),
+    ).toBeVisible();
+  });
+
+  it("lets the bot's owner move what it was given and no one else", async () => {
+    const answer = (owner: string) =>
+      server.use(
+        http.get(`${API_URL}/orgs/acme/registered-bots/rex`, () =>
+          HttpResponse.json({
+            ...ACTIVE,
+            owner: { grn: owner, name: "Owner" },
+          }),
+        ),
+        http.get(`${API_URL}/orgs/acme/work-items`, () =>
+          HttpResponse.json({ items: [item("w1", "Review the release")] }),
+        ),
+        http.get(`${API_URL}/orgs/acme/presence`, () =>
+          HttpResponse.json({ entries: [] }),
+        ),
+        answerPermissionChecks(() => "allow"),
+      );
+
+    answer(aliceMembership.userGrn);
+    const { unmount } = await renderOne("rex");
+    expect(screen.getAllByRole("button", { name: /^Mark/ })).not.toHaveLength(
+      0,
+    );
+    unmount();
+
+    answer("grn:root/iam/user/someone-else");
+    await renderOne("rex");
+    expect(screen.queryByRole("button", { name: /^Mark/ })).toBeNull();
   });
 });

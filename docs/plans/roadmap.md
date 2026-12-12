@@ -100,8 +100,7 @@ already expose, built in parallel rather than gating P3.
   Spans are minted and propagated but not exported: there is nowhere to
   ship them yet.
 - Container image and a minimal deploy path — built. The images come
-  from `deploy/local/Dockerfile`, `Dockerfile.web` and
-  `Dockerfile.cowork`, and the chart at
+  from `deploy/local/Dockerfile` and `Dockerfile.web`, and the chart at
   `deploy/charts/garam/` is the description of a deployment (ADR-0042),
   checked by `make -C deploy/charts ci` inside `make ci`. What a
   deployment must plan for is
@@ -122,16 +121,17 @@ already expose, built in parallel rather than gating P3.
 ## Collaboration platform (decided, not started)
 
 The owner decided on 2026-10-27 that garam grows into an agent-based
-collaboration platform: a document service ("cowork"), product
-management, agents working beside people, and organization-level
+collaboration platform: documents, chat and mail
+([ADR-0245](../architecture/adr/0245-cowork-is-removed-and-documents-chat-and-mail-take-its-role.md)),
+product management, agents working beside people, and organization-level
 model configuration. #1655 records the decisions and orders the work.
 
 - The repository becomes a monorepo of services (ADR-0125). #1659
   moves today's tree, #1661 runs CI per affected module, and #1660
   splits the web app into `site-web/` and `platform-web/`.
 - Agents reach models through an AI gateway (#1658).
-- `ai-gateway/` and `cowork/` are filed once those decisions are
-  recorded. Product management has no design yet.
+- `ai-gateway/` is filed once that decision is recorded. Product
+  management has no design yet.
 
 P3's workflow core is not dropped. Where it lands among these
 services is decided when its work starts.

@@ -98,7 +98,7 @@ The standards are ADR 0037's.
 | A bot declared at its place | none from garam | — | — | open with garam |
 | A tool or a model | garam's model and tool tokens, DPoP-bound to the bot process's key; in the workspace, tokens the place's gateway and tool proxy issue for their own use | at most one hour; the workspace's in token files (interface 2's CRED-1) | — | interface 5 (G3); the tool proxy (G6, B6); garam#2078 |
 | A bot's workspace at codehub | RFC 8693 exchange of the bot's controller token for codehub's audience, by the bot's process at the place, with a DPoP proof naming that token by `ath` (ADR 0054) | at most one hour, bound to no key, in the workspace's token file `ch` reads (interface 2's CRED-1) | — | the exchange's unbound JWT, the registered audience and the bot's grants (garam); a bot principal and `ch` released (codehub); the process's exchange and file, the Bot field and `ch` in the image (garam-bot) |
-| A first-party service (cowork, codehub) | `private_key_jwt` with a key in Transit | at most 300 seconds, for the policy service | garam ADR-0129, `docs/architecture/machine-identity.md` §cowork's principal | garam#2061, codehub#327 |
+| A first-party service (codehub) | `private_key_jwt` with a key in Transit | at most 300 seconds, for the policy service | garam `docs/architecture/machine-identity.md` §A platform app's principal | garam#2061, codehub#327 |
 | A naru caller | a certificate the signer issues, renewed by its holder | 90 days at most | `mvmctl caller credential`, by hand | naru#409 |
 
 - **The bot-token exchange** (ADR 0037), for garam#2049 to specify:
@@ -154,7 +154,7 @@ The standards are ADR 0037's.
      - codehub#327: the AuthZEN and registry keys in Transit, no shared secrets.
   3. garam-bot#1207: the manager and the control service through the connector, bot tokens by RFC 8693, no gateway TLS.
   4. aurora#864. aurora ADR 0037 (aurora#862) built ahead of the switch:
-     - the Transit keys `garam-kek`, `garam-issuer`, `garam-policy-feed`, `garam-message`, `codehub-authzen` and `cowork-deployment`;
+     - the Transit keys `garam-kek`, `garam-issuer`, `garam-policy-feed`, `garam-message` and `codehub-authzen`;
      - a PKI root with the intermediates `pki_garam_machine` and `pki_int`;
      - the issuers `openbao-internal` and `openbao-garam-machine`;
      - trust-manager's bundle `aurora-internal-ca`.
@@ -238,7 +238,7 @@ The standards are ADR 0037's.
   | Repository | Holds |
   |---|---|
   | garam-bot | everything that runs bots without garam: the runtime, the CLI and `garam-bot daemon` (root module `github.com/garamsh/garam-bot`), the interfaces (`api/`, tags `api/vX.Y.Z`), the manager, the place server, the model gateway and the tool proxy (`operator/`, tags `operator/vX.Y.Z`, moved from garam-bot-operator by #1205), and the `garam-bot` chart. Until garam-bot#1369, also the cluster connector and interface 4 |
-  | garam | the platform server, the console, cowork, the PC app (garam#2128), and garam's connectors of a cluster and of a PC or mvmd-host place as the module `connector/` (tags `connector/vX.Y.Z`, garam ADR-0196), each pinning a released `garam-bot/api`, after garam#2133 |
+  | garam | the platform server, the console, the PC app (garam#2128), and garam's connectors of a cluster and of a PC or mvmd-host place as the module `connector/` (tags `connector/vX.Y.Z`, garam ADR-0196), each pinning a released `garam-bot/api`, after garam#2133 |
   | codehub | unchanged |
   | naru, mvmd | kept separate (sauce, comment 19996025): naru is the service of many hosts' Machines, mvmd one host's runtime, and they meet only at mvmd's versioned runtime API |
   | aurora | unchanged, private |
@@ -350,10 +350,9 @@ A key made in code from a template that names it in no document or script is out
 | garam | `GARAM_POLICY_SIGNING_KEY_FILE` and its `jwks.json` | `key-material.sh`; aurora's `garam/{signing-key,policy-jwks}/aurora` | shared across purposes (the policy feed and the OIDC issuer) and made by a shell script | Transit `garam-policy-feed` and `garam-issuer`, rotated, JWKS | garam#2061 |
 | garam | message signing keys | sealed under the KEK in garam's database (ADR-0101); Transit is optional and off in aurora | key sealed under a hand-made KEK | Transit `garam-message` only | garam#2061, aurora#864 |
 | garam | operator identities, an issued PEM each | garam ADR-0102, `operators.md` §Issued PEM identity | issued PEM | none: the connector's token (RFC 8693) | garam#2061, garam-bot#1207 |
-| garam (cowork) | `COWORK_DEPLOYMENT_KEY_FILE` | aurora's `aurora/signing-key/cowork-deployment-key`, made and piped by hand | hand-made key | Transit `cowork-deployment`, JWKS | garam#2061, aurora#864 |
 | garam | `GARAM_IDENTITY_SERVICE_KEYS_FILE`, public keys | placed by hand; aurora's committed `garam-service-keys` | hand-placed trust | each service's JWKS URL | garam#2061, aurora#864 |
-| garam | `deploy/local/{machine-material,policy-keys,policy-tls,cowork-keys,codehub-e2e-keys}.sh`, `deploy/local/minikube/{machine,policy}-key-material.sh` | `deploy/local/` | shell key generation | an OpenBao dev server and cert-manager, or material in memory | garam#2061 |
-| garam | `tooling/codehub-e2e.sh`, `tooling/cowork-image-e2e.sh` | `tooling/` | shell key generation in test fixtures | material in memory | garam#2061 |
+| garam | `deploy/local/{machine-material,policy-keys,policy-tls,codehub-e2e-keys}.sh`, `deploy/local/minikube/{machine,policy}-key-material.sh` | `deploy/local/` | shell key generation | an OpenBao dev server and cert-manager, or material in memory | garam#2061 |
+| garam | `tooling/codehub-e2e.sh` | `tooling/` | shell key generation in test fixtures | material in memory | garam#2061 |
 | garam | the earlier per-organization CA keys, sealed under the KEK | the `certificate_authorities` rows (ADR-0118) | hand-made keys | dropped | garam#1630 |
 | garam | naru `caller` pair named `garam` | naru `docs/architecture/machines.md` §The first user: "garam holds a `caller` pair named `garam` in AWS Secrets Manager", replaced by naru#378's comment of 2026-11-24T12:39:34Z | issued certificate, by hand | none: garam does not call naru | naru#409, garam#2042 |
 | garam-bot | the in-house agent gateway's CA, server and client certificates | `deploy/local/README.md` §Certificates, `openssl` | hand-made certificates | none: `sherlock agent` is removed | ADR 0040, garam-bot#1207 |
@@ -379,9 +378,9 @@ A key made in code from a template that names it in no document or script is out
 | aurora | `openbao-root`, five years, `rotationPolicy: Never` | `kubernetes/applications/openbao.yaml` | a root that never rotates | rotating, or the reason recorded | aurora#864 |
 | aurora | the PKI root (twenty years) and its intermediates `pki_garam_machine` (ten years) and `pki_int` (five years) | `platform/openbao/pki.tf`, aurora ADR 0037 | certificates re-signed by a person's plan, not rotated; the first is due in 2031 | re-signed on a schedule, or the reason recorded | aurora#864 |
 | aurora | the committed `garam-service-keys` | `kubernetes/components/garam/service-keys.yaml`, replaced by hand with each key | hand-placed trust | rendered from Transit, or each service's JWKS URL | aurora#864, garam#2061 |
-| aurora | `garam-trust` in `cowork` and `codehub` | rendered from the policy CA's and the server root's certificates in KV | hand-placed trust | trust-manager's `aurora-internal-ca` | aurora#864 |
+| aurora | `garam-trust` in `codehub` | rendered from the policy CA's and the server root's certificates in KV | hand-placed trust | trust-manager's `aurora-internal-ca` | aurora#864 |
 | aurora | the Transit key `aurora-garam-machine`, with the `garam-machine` role and policy | `platform/openbao/garam-machine.tf` | declared, read by nothing | used by garam, or removed (aurora `secrets.md`'s open question) | aurora#864 |
-| aurora | the Transit keys `garam-kek`, `garam-issuer`, `garam-policy-feed`, `garam-message`, `codehub-authzen`, `cowork-deployment` | `platform/openbao/transit.tf`, aurora ADR 0037 | built, read by nothing until the switch | read by their consumers through roles from the PM's map | aurora#864 |
+| aurora | the Transit keys `garam-kek`, `garam-issuer`, `garam-policy-feed`, `garam-message`, `codehub-authzen` | `platform/openbao/transit.tf`, aurora ADR 0037 | built, read by nothing until the switch | read by their consumers through roles from the PM's map | aurora#864 |
 | aurora | RustFS's pairs `aurora/rustfs/user/root`, `codehub/rustfs/user/codehub`, `qnt/rustfs/user/qnt-github-actions` | OpenBao KV, each pair made by a person (aurora `secrets.md` §RustFS's credentials) | hand-made credentials | generated in place and rotated | aurora#864 |
 | aurora | OpenBao's unseal and recovery output | sauce's USB, `clusters/aurora/openbao-init.txt` | emergency keys | stay offline on USB (comment 19858505) | — |
 | aurora | `aurora/github/token/aurora-argocd`, `aurora/proxmox/api-token/infra`, `aurora/cloudflare/token/aurora-cert-manager`, `garam/bot/minimax/api-key/garam`, `garam/google/oauth-client/console-dev` | AWS Secrets Manager and OpenBao | external service tokens | stay, handled by people | — |

@@ -1,6 +1,6 @@
 # ADR 0070: The daemon keeps more than one login of an engine and moves a Bot to the next at a usage limit or a refusal
 
-> Status: accepted
+> Status: accepted; its Claude accounts are kept as folders by ADR 0077
 > Date: 2026-12-12
 
 ## Context

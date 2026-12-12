@@ -1,6 +1,6 @@
 # ADR 0076: A container claude-code workspace reads its Claude token from a folder of its own, which the daemon replaces whole
 
-> Status: accepted; follows ADR 0073 for containers, and settles what its decision 8 left to a later decision
+> Status: accepted; follows ADR 0073 for containers, and settles what its decision 8 left to a later decision; superseded in part by ADR 0077 (all of it: a container workspace gets no token folder from the daemon)
 > Date: 2026-12-12
 
 ## Context

@@ -116,6 +116,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0074` — A Bot's definition is its declaration alone, its SOUL, instructions and harness configuration inline, and every client reads it from there
 - `0075` — A chat message carries files the daemon keeps and puts in the Bot's workspace for its task
 - `0076` — A container claude-code workspace reads its Claude token from a folder of its own, which the daemon replaces whole
+- `0077` — A Claude account is a Claude Code configuration folder the person signs in to, and the daemon never reads or copies a token
 
 ### Modules
 

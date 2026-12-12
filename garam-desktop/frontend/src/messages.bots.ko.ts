@@ -46,7 +46,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botInbox.readFailed": "받은편지함을 읽지 못했습니다: {reason}",
 
   "instructions.title": "지침",
-  "instructions.onThisPc": "이 PC에 저장된 지침입니다.",
+  "instructions.onThisPc":
+    "이 PC에 선언된 봇의 정체성과 일하는 방식입니다. 앱의 메모리 안내는 따로 보관합니다.",
   "instructions.pausing":
     "봇이 일시 중지하는 중이라 지금은 바꿀 수 없습니다. 봇을 다시 시작하거나 일시 중지될 때까지 기다리세요.",
   "instructions.waits":

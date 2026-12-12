@@ -44,7 +44,8 @@ export const botsEn = {
   "botInbox.readFailed": "Couldn’t read the inbox: {reason}",
 
   "instructions.title": "Instructions",
-  "instructions.onThisPc": "These are the instructions on this PC.",
+  "instructions.onThisPc":
+    "This is who the bot is and how it works, as this PC declares it. The app’s memory note is kept apart.",
   "instructions.pausing":
     "The bot is pausing, so it can’t be changed now. Start it again first, or wait until it has paused.",
   "instructions.waits":

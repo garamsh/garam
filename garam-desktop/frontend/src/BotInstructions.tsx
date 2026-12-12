@@ -10,8 +10,10 @@ import type { Bot, BotSettings, Core } from "./place";
 // The owner of the place's own Bot, the one the app may write.
 const OWN = "cluster";
 
-// The instructions a bot runs on (its SOUL.md), read and written
-// through the place. Saving restarts a running bot.
+// The SOUL a bot runs on (its SOUL.md), the Bot's persona.soul, read
+// and written through the place. The app's memory note, its
+// persona.instructions, is kept as read and never shown here (bot ADR
+// 0074 decision 6). Saving restarts a running bot.
 export function BotInstructions({
   core,
   bot,
@@ -33,14 +35,14 @@ export function BotInstructions({
     core.readBot(name).then(
       (read) => {
         setDeclared(read);
-        setText(read.settings.definition.instructions);
+        setText(read.settings.definition.soul);
       },
       (error: unknown) =>
         setFailure(t("instructions.readFailed", { reason: message(error, t) })),
     );
   }, [core, name]);
 
-  const kept = declared?.settings.definition.instructions;
+  const kept = declared?.settings.definition.soul;
   const writable =
     declared?.owner === OWN && declared.origin !== Origin.OriginFile;
   const save = () => {
@@ -50,7 +52,7 @@ export function BotInstructions({
     const { settings } = declared;
     const form = {
       ...settings,
-      definition: { ...settings.definition, instructions: text },
+      definition: { ...settings.definition, soul: text },
     };
     core.updateBot(name, form).then(
       () => {

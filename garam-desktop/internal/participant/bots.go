@@ -8,8 +8,13 @@ type Declaration struct {
 	Name string `json:"name"`
 	// ID marks the Bot this declaration writes, whatever its owner
 	// edits of it. A declaration kept by an earlier build has none.
-	ID           string `json:"id,omitempty"`
-	Role         string `json:"role"`
+	ID   string `json:"id,omitempty"`
+	Role string `json:"role"`
+	// Soul is the owner's SOUL, the Bot's persona.soul. A declaration
+	// kept by an earlier build has none, and holds it in Instructions.
+	Soul string `json:"soul,omitempty"`
+	// Instructions are the memory note, the Bot's persona.instructions
+	// (bot ADR 0074 decision 6).
 	Instructions string `json:"instructions"`
 	Harness      string `json:"harness"`
 	// Model is the model the engine runs, empty for its own.

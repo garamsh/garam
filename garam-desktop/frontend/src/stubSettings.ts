@@ -17,6 +17,7 @@ export const botSettings = (
   settings: {
     definition: {
       role: "Reviews pull requests",
+      soul: "",
       instructions: "",
       harness,
       model: "",

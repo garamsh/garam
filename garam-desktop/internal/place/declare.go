@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -57,13 +58,31 @@ var ErrStartedMeanwhile = errorx.New(errorx.KindAborted,
 // Definition is the part of a bot that says who it is and how it
 // thinks (garam-bot#1450).
 type Definition struct {
-	Role         string `json:"role"`
+	Role string `json:"role"`
+	// Soul is who the bot is and how it works, the text its owner
+	// edits: the Bot's persona.soul (bot ADR 0074).
+	Soul string `json:"soul"`
+	// Instructions are the Bot's standing instructions; a bot the app
+	// made holds the app's memory note there.
 	Instructions string `json:"instructions"`
 	Harness      string `json:"harness"`
 	// Model is the model the harness runs, empty for its own default.
 	Model string `json:"model"`
 	// WorkerModel is the model each task runs on, empty for Model.
 	WorkerModel string `json:"workerModel"`
+}
+
+// Apart reads a Definition the app wrote before a Bot had its own SOUL,
+// whose Instructions are the SOUL followed by note, as the two apart.
+// Any other Definition is returned as it is.
+func (d Definition) Apart(note string) Definition {
+	if d.Soul != "" {
+		return d
+	}
+	if soul, ok := strings.CutSuffix(d.Instructions, "\n\n"+note); ok {
+		d.Soul, d.Instructions = strings.TrimSpace(soul), note
+	}
+	return d
 }
 
 // Environment is the part of a bot that says where it works. Image and
@@ -135,6 +154,7 @@ func settingsOf(spec declared.BotSpec) Settings {
 	s := Settings{
 		Definition: Definition{
 			Role:         spec.Persona.Role,
+			Soul:         spec.Persona.Soul,
 			Instructions: spec.Persona.Instructions,
 			Harness:      spec.Agent.Harness,
 			Model:        spec.Agent.Model,
@@ -169,6 +189,7 @@ func settingsOf(spec declared.BotSpec) Settings {
 func apply(spec *declared.BotSpec, s Settings) {
 	declareHub(spec)
 	spec.Persona.Role = s.Definition.Role
+	spec.Persona.Soul = s.Definition.Soul
 	spec.Persona.Instructions = s.Definition.Instructions
 	spec.Agent.Harness = s.Definition.Harness
 	spec.Agent.Model = s.Definition.Model

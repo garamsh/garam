@@ -654,3 +654,29 @@ func TestSetHarness_ClearsTheWorkerModelWithTheModel(t *testing.T) {
 
 	assert.Empty(t, rawBot(t, "mira").Spec.Agent.WorkerModel, "a model is one harness's name")
 }
+
+func TestDefinitionApart_ReadsAnEarlierBotsInstructionsAsItsSoulAndTheNote(t *testing.T) {
+	const note = "Keep your memory."
+	for name, c := range map[string]struct{ given, want place.Definition }{
+		"the SOUL followed by the note": {
+			given: place.Definition{Instructions: "You lead.\n\n" + note},
+			want:  place.Definition{Soul: "You lead.", Instructions: note},
+		},
+		"the note alone": {
+			given: place.Definition{Instructions: note},
+			want:  place.Definition{Instructions: note},
+		},
+		"a Bot with a SOUL of its own": {
+			given: place.Definition{Soul: "You lead.", Instructions: "Mine.\n\n" + note},
+			want:  place.Definition{Soul: "You lead.", Instructions: "Mine.\n\n" + note},
+		},
+		"instructions the app did not write": {
+			given: place.Definition{Instructions: "Keep the release notes short."},
+			want:  place.Definition{Instructions: "Keep the release notes short."},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			assert.Equal(t, c.want, c.given.Apart(note))
+		})
+	}
+}

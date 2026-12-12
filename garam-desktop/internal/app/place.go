@@ -10,6 +10,7 @@ import (
 	"os/user"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
 
@@ -155,7 +156,12 @@ func (s *PlaceService) Restart(ctx context.Context, name string) error {
 // Settings reads the Bot name whole, which a form needs before it
 // changes one: a list's Bot carries no spec.
 func (s *PlaceService) Settings(ctx context.Context, name string) (place.Described, error) {
-	return s.client.Describe(ctx, name)
+	described, err := s.client.Describe(ctx, name)
+	// A bot the app made before it had a SOUL of its own reads as its
+	// SOUL and the memory note apart, and the next save writes them so
+	// (bot ADR 0074 decision 6).
+	described.Settings.Definition = described.Settings.Definition.Apart(participant.MemoryNote)
+	return described, err
 }
 
 // CreateBot writes a new Bot of this PC's own from the form. A name any

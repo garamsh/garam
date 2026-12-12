@@ -22,7 +22,6 @@ import { orgHref } from "../../../../_components/navigation";
 import { PageHeader } from "../../../../_components/page-header";
 import { RefusedRead } from "../../../../_components/refused-read";
 import { Section } from "../../../../_components/section";
-import { StarButton } from "../../../../_components/star-button";
 import {
   DetailPage,
   type DetailTab,
@@ -79,14 +78,14 @@ export default async function AgentPage({ params }: Params) {
     events,
     readings,
   ] = await Promise.all([
-      getOrg(org),
-      lookupAgents(org),
-      lookupOperators(org),
-      listHostedOperators(org),
-      lookupAgentSupervisors(org),
-      lookupAgentEvents(org, agent),
-      access,
-    ]);
+    getOrg(org),
+    lookupAgents(org),
+    lookupOperators(org),
+    listHostedOperators(org),
+    lookupAgentSupervisors(org),
+    lookupAgentEvents(org, agent),
+    access,
+  ]);
 
   const fallback = <PageHeader title="Agent" />;
   if (
@@ -188,7 +187,6 @@ export default async function AgentPage({ params }: Params) {
         name={name}
         actions={
           <>
-            <StarButton org={org} id={agent} name={name} />
             <BotMenu
               org={org}
               agent={agent}

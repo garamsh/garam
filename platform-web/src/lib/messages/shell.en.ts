@@ -1,0 +1,27 @@
+// The console shell's rail and list column, in English. Merged into
+// `en` in en.ts.
+export const shellEn = {
+  "shell.main": "Main",
+  "shell.spaces": "Organizations",
+  "shell.addOrg": "Join or create an organization",
+  "shell.account": "Your account",
+  "shell.menu": "Menu",
+  "shell.back": "Back to the menu",
+  "shell.search": "Search",
+  "shell.menu.bots": "Bots",
+  "shell.menu.people": "People",
+  "shell.menu.admin": "Admin",
+  "shell.admin.members": "Members",
+  "shell.admin.groups": "Groups",
+  "shell.admin.projects": "Projects",
+  "shell.admin.permissions": "Permissions",
+  "shell.admin.places": "Places",
+  "shell.admin.apps": "Apps",
+  "shell.admin.consents": "App access",
+  "shell.admin.audit": "Access log",
+  "shell.admin.settings": "Settings",
+  "shell.bots.bots": "Bots",
+  "shell.bots.registered": "Registered bots",
+  "shell.bots.requests": "Requests",
+  "shell.bots.new": "New bot",
+} as const;

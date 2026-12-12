@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  CONSOLE_MENU,
   CONSOLE_SECTIONS,
-  SETTINGS_ENTRY,
   consoleCrumbs,
-  navSection,
   parseConsolePath,
 } from "@/app/console/_components/navigation";
 
@@ -249,51 +246,13 @@ describe("consoleCrumbs", () => {
   });
 });
 
-describe("the sidebar's entries", () => {
-  const sections = CONSOLE_MENU.filter((entry) => "sections" in entry);
-  const entries = [...sections, SETTINGS_ENTRY];
-
-  it("is Bots (ADR-0224)", () => {
-    expect(CONSOLE_MENU.map((entry) => entry.label)).toEqual(["Bots"]);
-  });
-
-  it("reach every section but Home exactly once (ADR-0224)", () => {
-    const listed = entries.flatMap((entry) => entry.sections);
-
-    // Home is reached through the organization switcher.
-    expect([...listed, ""].sort()).toEqual(
-      CONSOLE_SECTIONS.map((section) => section.segment).sort(),
-    );
-    expect(SETTINGS_ENTRY.sections).toEqual([
-      "settings",
-      "people",
-      "teams",
-      "projects",
-      "permissions",
-      "places",
-      "registered-bots",
-      "apps",
-      "consents",
-      "audit",
-    ]);
-  });
-
-  it("gates every section but Home on a read", () => {
+describe("the sections", () => {
+  it("gate every section but Home on a read", () => {
     const ungated = CONSOLE_SECTIONS.filter(
       (section) => section.reads === undefined,
     ).map((section) => section.label);
 
     expect(ungated).toEqual(["Home"]);
-  });
-
-  it("resolves every entry to a section", () => {
-    for (const entry of entries) {
-      for (const segment of entry.sections) {
-        expect(navSection(segment)).toBeDefined();
-      }
-    }
-    // The control: a segment no section declares resolves to none.
-    expect(navSection("operators")).toBeUndefined();
   });
 });
 

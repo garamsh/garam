@@ -2118,7 +2118,7 @@ ADRs:
   the plan table's personal plan (tentative, settings only), placed
   through `/me/default-cluster/declarations`; amends 0246 and 0247
   where they say only organizations hold one; accepted, built in part
-  (#2766; own cluster #2771, desktop #2772)
+  (#2766; own cluster 0254, desktop #2772)
 - [0252](./adr/0252-the-desktop-places-a-personal-bot-on-the-default-cluster-through-the-me-route-and-says-what-a-cluster-cannot-host.md)
   — the desktop places a personal bot on the default cluster from the
   bot's screen through `/me/default-cluster/declarations`, writing the
@@ -2133,3 +2133,9 @@ ADRs:
   directory over other bots' folders, and the isolation value (shared
   kernel, developer mode) is derived for the bot's status; adds to 0250;
   accepted (#2778; display #2779, owner's access #2781)
+- [0254](./adr/0254-a-person-registers-a-cluster-of-their-own-as-a-person-owned-connector-installation-and-places-a-personal-bot-on-it.md)
+  — a person registers a cluster of their own by installing
+  `garam-bot-connector` for themselves under `/me/installations`, makes
+  its instances and places a personal bot on one in any namespace,
+  decided by the person with no policy asked, so only an app that
+  requests no action; adds to 0250; accepted (#2771; desktop #2787)

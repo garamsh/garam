@@ -66,7 +66,7 @@ func TestReleaseWorkflow_ChecksTheTagThroughThisCommandBeforeAnyCredential(t *te
 		if strings.Contains(s.Run, "go run ./hack/releasetag") && check < 0 {
 			check = i
 		}
-		if strings.HasPrefix(s.Uses, "aws-actions/configure-aws-credentials@") && credential < 0 {
+		if strings.HasPrefix(s.Uses, "docker/login-action@") && credential < 0 {
 			credential = i
 		}
 	}
@@ -78,4 +78,33 @@ func TestReleaseWorkflow_ChecksTheTagThroughThisCommandBeforeAnyCredential(t *te
 	// The tag reaches the command through the environment, not the command text.
 	assert.NotContains(t, steps[check].Run, "github.ref_name")
 	assert.Contains(t, steps[check].Run, `"$REF_NAME"`)
+}
+
+func TestReleaseWorkflow_AdmitsDevOnlyForADevTag(t *testing.T) {
+	raw, err := os.ReadFile("../../../../.github/workflows/operator-release.yml")
+	require.NoError(t, err)
+	var workflow struct {
+		Jobs map[string]struct {
+			Steps []step `json:"steps"`
+		} `json:"jobs"`
+	}
+	require.NoError(t, yaml.Unmarshal(raw, &workflow))
+
+	var ancestry string
+	for _, s := range workflow.Jobs["publish"].Steps {
+		if strings.Contains(s.Run, "merge-base --is-ancestor") {
+			ancestry = s.Run
+		}
+	}
+	require.NotEmpty(t, ancestry, "operator-release.yml does not check which branch holds the commit")
+
+	// main admits every release; dev admits only a version whose pre-release is dev.N (ADR 0109).
+	main := strings.Index(ancestry, "origin/main")
+	dev := strings.Index(ancestry, "origin/dev")
+	devTag := strings.Index(ancestry, `"$VERSION" == *-dev.*`)
+	require.GreaterOrEqual(t, main, 0)
+	require.GreaterOrEqual(t, devTag, 0, "the dev branch must be admitted for a -dev version alone")
+	assert.Less(t, main, devTag)
+	assert.Less(t, devTag, dev, "origin/dev is tested only after the version is known to be -dev")
+	assert.Equal(t, 1, strings.Count(ancestry, "origin/dev"))
 }

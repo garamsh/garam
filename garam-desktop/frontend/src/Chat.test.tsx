@@ -326,7 +326,7 @@ test("sends a message, waits and shows the reply as it arrives", async () => {
   fireEvent.change(box, { target: { value: "Hello" } });
   await act(async () => void fireEvent.keyDown(box, { key: "Enter" }));
 
-  expect(send).toHaveBeenCalledWith("ada", "Hello", "default");
+  expect(send).toHaveBeenCalledWith("ada", "Hello");
   expect(screen.getByRole("status").textContent).toBe("Waiting for Ada…");
 
   said = [
@@ -410,55 +410,21 @@ test("keeps what was typed while a message was being sent", async () => {
   expect(box.value).toBe("And one more");
 });
 
-test("shows a bot's chats with other bots, which the owner only reads", async () => {
-  const bo = who("bo", Kind.KindBot, "Bo");
-  const conversations = vi.fn(async (who: string) =>
-    who === "owner"
-      ? []
-      : [
-          {
-            with: "bo",
-            last: {
-              ...entry({ sender: "bo", recipient: "ada", body: "Done" }),
-            },
-          },
-          { with: "owner", last: entry({}) },
-        ],
-  );
-  const conversationBetween = vi.fn(async () => [
-    entry({ sender: "ada", recipient: "bo", body: "Check the report" }),
-    entry({ id: "2", sender: "bo", recipient: "ada", body: "Done" }),
-  ]);
+test("offers no list of a bot's chats: a bot has one chat", async () => {
   render(
     <Chat
       finding={false}
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
-      core={hubOf({
-        participants: async () => [ada, bo, owner],
-        conversations,
-        conversationBetween,
-      })}
+      core={hubOf({})}
     />,
   );
-  fireEvent.keyDown(await screen.findByRole("button", { name: "More" }), {
-    key: "Enter",
-  });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "With bots" }));
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
 
-  const list = await screen.findByRole("list", { name: "Conversations" });
-  expect(conversations).toHaveBeenCalledWith("ada");
-  expect([...list.children].map((row) => row.textContent)).toEqual([
-    "BoBo: Done",
-  ]);
-
-  fireEvent.click(within(list).getByRole("button"));
-
-  const said = await screen.findByRole("list", { name: "Conversation" });
-  expect(conversationBetween).toHaveBeenCalledWith("ada", "bo");
-  expect(said.textContent).toBe("Ada saidCheck the reportBo saidDone");
-  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+  expect(screen.queryByRole("menuitem", { name: "With bots" })).toBeNull();
+  expect(screen.queryByRole("list", { name: "Conversations" })).toBeNull();
 });
 
 test("opens the chat a click names at its message, and at the end once another arrives", async () => {
@@ -742,13 +708,12 @@ test("sends a file with the message", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
   await waitFor(() => expect(sendWithFiles).toHaveBeenCalledTimes(1));
-  const [bot, body, files, thread] = sendWithFiles.mock.calls[0] as unknown as [
+  const [bot, body, files] = sendWithFiles.mock.calls[0] as unknown as [
     string,
     string,
     { name: string; type: string; data: string }[],
-    string,
   ];
-  expect([bot, body, thread]).toEqual(["ada", "See this", "default"]);
+  expect([bot, body]).toEqual(["ada", "See this"]);
   expect(files).toEqual([
     { name: "notes.txt", type: "text/plain", data: btoa("hi") },
   ]);

@@ -319,7 +319,7 @@ test("keeps the chats collapsed at first, opens them as a list and then a chat",
   });
   fireEvent.click(within(room).getByRole("button", { name: "Send" }));
   await act(async () => {});
-  expect(send).toHaveBeenCalledWith("ada", "hello", "default");
+  expect(send).toHaveBeenCalledWith("ada", "hello");
 
   fireEvent.click(within(room).getByRole("button", { name: "Back to chats" }));
   expect(screen.getByRole("dialog", { name: "Chats" })).toBeDefined();

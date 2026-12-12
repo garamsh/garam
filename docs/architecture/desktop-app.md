@@ -149,6 +149,14 @@ and its clusters (the platform's operators) and bots; the screens change
 nothing. Usage has no screen: the core binds none of what it reads, and
 it is not listed.
 
+A bot of this PC has one screen
+([ADR-0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md),
+#2807): its one chat in the centre, and at the right, always open, a
+Work tab (the task in hand with its steps, the automations that run
+next, the tasks done, each quotable into the chat) and a Settings tab
+(instructions, memory, model, workspace, connectors, who may reach it,
+restart and delete). Pause or Resume is in the header.
+
 The app opens on Chat where the PC has a bot, in the hub or at the
 daemon. Where it has none, it opens on the card that makes the first
 one, a personal assistant. The card asks for a name, what the bot is
@@ -710,6 +718,8 @@ account's places and bots are is the platform's.
   — the rail, the column, the tab bar and the chat dock
 - [ADR-0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md)
   — the You space's Chat, Inbox and Documents, and the tab keys
+- [ADR-0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
+  — a bot's one chat beside its work and settings
 - [ADR-0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md)
   — joining an organization as a record of the hub, and the current
   organization the core keeps

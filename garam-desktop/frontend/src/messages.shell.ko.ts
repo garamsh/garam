@@ -113,8 +113,6 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "conversation.detach": "{name} 빼기",
   "conversation.mailNoFiles":
     "메일에는 파일을 담을 수 없습니다. 파일을 빼거나 채팅으로 보내세요.",
-  "conversation.more": "더 보기",
-  "conversation.withBots": "봇과 함께",
   "conversation.you": "나",
   "conversation.mailSent": "메일을 보냈습니다",
   "conversation.mailTo": "{name}에게 메일",
@@ -128,11 +126,6 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
 
   "error.message.body_invalid":
     "메시지에는 데몬이 받을 수 있는 길이의 내용이 있어야 합니다.",
-  "error.message.thread_not_found": "이 봇과의 그런 대화가 없습니다.",
-  "error.message.thread_closed": "이 대화는 닫혀 있습니다.",
-  "error.message.thread_title": "대화 제목은 1자에서 80자 사이여야 합니다.",
-  "error.message.thread_default":
-    "기본 대화는 이름을 바꾸거나 닫을 수 없습니다.",
   "error.message.denied":
     "보내지 못했습니다. 메일 한도나 깨우기 연쇄 한도를 넘었거나, 봇끼리는 메시지를 보낼 수 없습니다.",
   "error.message.daemon_unreachable":

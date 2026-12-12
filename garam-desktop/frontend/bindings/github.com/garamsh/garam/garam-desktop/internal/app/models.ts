@@ -641,8 +641,8 @@ export interface Offer {
 }
 
 /**
- * OrganizationDecisions is what the organizations a bot is shown to
- * decide of what it does on this PC, over the PC's own rules (bot ADR
+ * OrganizationDecisions is what the organization a bot is registered with
+ * decides of what it does on this PC, over the PC's own rules (bot ADR
  * 0080).
  */
 export interface OrganizationDecisions {

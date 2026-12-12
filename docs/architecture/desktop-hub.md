@@ -77,11 +77,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   held messages, grant requests, the task each chat to a bot becomes and
   the bot's reply, with its SQLite code in `sqlite/` and its daemon code
   in `daemon/`. It answers the chat between any two participants and
-  every chat one takes part in, latest first. A bot has a default
-  conversation and topic conversations with the owner (ADR 0230): each
-  chat message is in one thread, a task carries its thread's title,
-  hand-off path and earlier messages, and a bot's `send_chat` names the
-  conversation it answers. `internal/app/` binds
+  every chat one takes part in, latest first. A bot has one
+  chat with the owner (ADR 0265, which supersedes ADR 0230's topic
+  conversations; migration 0039 folded the topics kept into it), and a
+  bot's `send_chat` answers it. `internal/app/` binds
   sending, conversations, the inbox, held messages, grant requests and
   the settings to the page.
 - The owner's chat carries up to 10 files, each up to 10 MiB and all up
@@ -809,9 +808,9 @@ Where the ADR is silent the hub decides (#2438):
 - [ADR 0229](./adr/0229-a-canvas-is-a-document-of-pages-and-excalidraw-element-lines-that-the-hub-reads-draws-as-svg-and-keeps-within-limits.md)
   — a canvas is a document of pages and Excalidraw element lines,
   drawn as SVG and kept within limits
-- [ADR 0230](./adr/0230-a-bot-has-a-default-conversation-and-topic-conversations-that-each-keep-their-own-messages-and-hand-off-while-soul-and-memory-stay-the-bots.md)
-  — a default conversation and topic conversations for each bot, each
-  with its own messages and hand-off, SOUL and memory the bot's
+- [ADR 0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
+  — a bot has one chat, replacing the topic conversations of ADR 0230,
+  and its screen shows the chat beside its work and settings
 - [ADR 0233](./adr/0233-the-app-shows-a-bots-memory-and-changes-or-forgets-one-line-of-it-through-the-daemon-which-writes-the-file-the-bot-reads-next.md)
   — a bot's memory read and changed through the daemon, which writes
   the file; the hub writes nothing in the volume

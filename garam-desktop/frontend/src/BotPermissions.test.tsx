@@ -322,7 +322,9 @@ test("shows what an organization denies of the bot, with when it was fetched", a
   expect(screen.getByText(/garam\.sh can’t be reached/)).toBeTruthy();
   expect(screen.getByText("Notes")).toBeTruthy();
   expect(screen.getByText("the organization acme denies this")).toBeTruthy();
-  expect(screen.getByText(/no current decision of the organization acme/)).toBeTruthy();
+  expect(
+    screen.getByText(/no current decision of the organization acme/),
+  ).toBeTruthy();
   expect(screen.queryByText("ok.example")).toBeNull();
 });
 

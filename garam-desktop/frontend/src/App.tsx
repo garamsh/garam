@@ -576,16 +576,18 @@ export function App({ core }: { core: Core }) {
         <UpdatesProvider core={core}>
           <Shell
             bleed={
-              (shown === "chat" ||
+              ((shown === "chat" ||
                 shown === "inbox" ||
                 shown === "documents") &&
-              !signingIn
+                !signingIn) ||
+              // Bots fills the room once it has a bot to show.
+              (shown === "bots" &&
+                !signingIn &&
+                !state.blocked &&
+                !!state.read?.bots.length)
             }
             wide={
-              (shown === "settings" ||
-                shown === "store" ||
-                shown === "bots" ||
-                shown === "chat") &&
+              (shown === "settings" || shown === "store" || shown === "chat") &&
               !signingIn
             }
             rail={
@@ -968,11 +970,13 @@ function Content({
   return (
     <>
       {failure && (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="px-6 pt-3 text-xs text-danger">
           {t("shell.checkFailedNow", { reason: failure })}
         </p>
       )}
-      <ClaudeLogin core={core} waiting={read.bots.some(waitsForModel)} />
+      <div className="px-6 empty:hidden">
+        <ClaudeLogin core={core} waiting={read.bots.some(waitsForModel)} />
+      </div>
       <BotList
         bots={read.bots}
         selected={selected}
@@ -992,7 +996,12 @@ function Content({
           />
         )}
       </BotList>
-      <ClusterLeftBehind core={core} bots={read.bots.map((bot) => bot.name)} />
+      <div className="px-6 empty:hidden">
+        <ClusterLeftBehind
+          core={core}
+          bots={read.bots.map((bot) => bot.name)}
+        />
+      </div>
     </>
   );
 }

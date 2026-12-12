@@ -1,12 +1,6 @@
 import { Button } from "@garam/design/ui/button";
 import { Textarea } from "@garam/design/ui/textarea";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@garam/design/ui/dropdown-menu";
-import { ArrowUpIcon, EllipsisIcon, PaperclipIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, PaperclipIcon, XIcon } from "lucide-react";
 import {
   type Dispatch,
   type SetStateAction,
@@ -16,13 +10,7 @@ import {
   useState,
 } from "react";
 
-import {
-  DEFAULT_THREAD,
-  EventKind,
-  type HubCore,
-  type Participant,
-  type Upload,
-} from "./hub";
+import { EventKind, type HubCore, type Participant, type Upload } from "./hub";
 import { HubAvatar } from "./HubAvatar";
 import { useFormat, useT } from "./i18n";
 import { message } from "./message";
@@ -51,7 +39,7 @@ function upload(file: File): Promise<Upload> {
 // The chat between the owner and other, which is the one they have.
 // shown is a message to scroll to and mark, as a clicked notification
 // asks, a new object each click. doing opens what the bot is doing,
-// where other is a bot, and bots its chats with other bots.
+// where other is a bot.
 export function Conversation({
   core,
   other,
@@ -62,7 +50,6 @@ export function Conversation({
   where,
   engine,
   doing,
-  bots,
   sent,
 }: {
   core: HubCore;
@@ -78,19 +65,15 @@ export function Conversation({
   // The engine the other runs on, by name, where the catalog has it.
   engine?: string;
   doing?: () => void;
-  bots?: () => void;
   // Told when a message went, for the list to show it.
   sent: () => void;
 }) {
   const t = useT();
   const format = useFormat();
   const names = (id: string) => (id === other.id ? other.name : id);
-  const read = useCallback(
-    () => core.conversation(other.id, DEFAULT_THREAD),
-    [core, other.id],
-  );
+  const read = useCallback(() => core.conversation(other.id), [core, other.id]);
   const readEvents = useCallback(
-    () => core.conversationEvents(other.id, DEFAULT_THREAD),
+    () => core.conversationEvents(other.id),
     [core, other.id],
   );
   const { data: events } = usePolled(readEvents);
@@ -139,9 +122,9 @@ export function Conversation({
       ? core.sendMail(other.id, draft, "")
       : going.length
         ? Promise.all(going.map(upload)).then((all) =>
-            core.sendWithFiles(other.id, draft, all, DEFAULT_THREAD),
+            core.sendWithFiles(other.id, draft, all),
           )
-        : core.send(other.id, draft, DEFAULT_THREAD)
+        : core.send(other.id, draft)
     ).then(
       () => {
         // What was typed meanwhile stays.
@@ -194,21 +177,6 @@ export function Conversation({
             <Button variant="outline" onClick={doing}>
               {t("conversation.doing")}
             </Button>
-          )}
-          {bots && (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                aria-label={t("conversation.more")}
-                className="flex size-9 items-center justify-center rounded-lg border hover:bg-muted"
-              >
-                <EllipsisIcon aria-hidden className="size-4" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={bots}>
-                  {t("conversation.withBots")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
           )}
         </div>
       </header>

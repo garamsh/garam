@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { DEFAULT_THREAD, type HubCore, type Participant } from "./hub";
+import type { HubCore, Participant } from "./hub";
 import { HubAvatar } from "./HubAvatar";
 import { useT } from "./i18n";
 import { message } from "./message";
@@ -175,10 +175,7 @@ function Room({
   bot: Participant;
 }) {
   const t = useT();
-  const read = useCallback(
-    () => core.conversation(bot.id, DEFAULT_THREAD),
-    [core, bot.id],
-  );
+  const read = useCallback(() => core.conversation(bot.id), [core, bot.id]);
   const { data: entries, failure: readFailure, refresh } = usePolled(read);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -192,7 +189,7 @@ function Room({
     if (sending || !draft.trim()) return;
     setSending(true);
     setSendFailure(undefined);
-    core.send(bot.id, draft, DEFAULT_THREAD).then(
+    core.send(bot.id, draft).then(
       () => {
         // What was typed meanwhile stays.
         setDraft((now) => (now === draft ? "" : now));

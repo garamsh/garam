@@ -55,10 +55,6 @@ export type Upload = message.Upload;
 // One message as the hub keeps it.
 export type Sent = message.Message;
 export type Conversation = message.Conversation;
-// One conversation of a bot with the owner: its default one, whose id
-// is DEFAULT_THREAD, or a topic.
-export type Thread = message.Thread;
-export const DEFAULT_THREAD = "default";
 export type Mail = message.Mail;
 // What a bot asks the owner to grant it.
 export type GrantRequest = message.Request;
@@ -127,56 +123,27 @@ export const hubCore = {
   setLook: async (bot: string, look: string) => {
     await ParticipantService.SetLook(bot, look);
   },
-  conversation: async (bot: string, thread?: string) =>
-    (thread && thread !== DEFAULT_THREAD
-      ? await MessageService.ConversationIn(bot, thread)
-      : await MessageService.Conversation(bot)) ?? [],
+  conversation: async (bot: string) =>
+    (await MessageService.Conversation(bot)) ?? [],
   // What happened in the conversation besides messages: the tools the bot
   // used and the answers other bots sent it, in order.
-  conversationEvents: async (bot: string, thread?: string) =>
-    (await MessageService.ConversationEvents(
-      bot,
-      thread && thread !== DEFAULT_THREAD ? thread : "",
-    )) ?? [],
-  // The bot's open conversations, the default one first.
-  threads: async (bot: string) => (await MessageService.Threads(bot)) ?? [],
-  createThread: async (bot: string, title: string) =>
-    await MessageService.CreateThread(bot, title),
-  renameThread: async (thread: string, title: string) => {
-    await MessageService.RenameThread(thread, title);
-  },
-  // A closed topic takes no message and is no longer listed.
-  closeThread: async (thread: string) => {
-    await MessageService.CloseThread(thread);
-  },
+  conversationEvents: async (bot: string) =>
+    (await MessageService.ConversationEvents(bot)) ?? [],
   // The chat between two participants, which the owner only reads.
   conversationBetween: async (a: string, b: string) =>
     (await MessageService.ConversationBetween(a, b)) ?? [],
+  // The messages whose tasks wait in the hub for the bot, oldest first.
+  waiting: async (bot: string) => (await MessageService.Waiting(bot)) ?? [],
   // Every chat the participant takes part in, the latest first.
   conversations: async (participant: string) =>
     (await MessageService.Conversations(participant)) ?? [],
-  send: async (bot: string, body: string, thread?: string) => {
-    if (thread && thread !== DEFAULT_THREAD) {
-      await MessageService.SendMessageIn(bot, thread, body);
-    } else {
-      await MessageService.SendMessage(bot, body);
-    }
+  send: async (bot: string, body: string) => {
+    await MessageService.SendMessage(bot, body);
   },
-  // Sends the chat with files attached, in the default conversation or a
-  // topic's; the core keeps each file's bytes and lists its name, type and
-  // size on the entry.
-  sendWithFiles: async (
-    bot: string,
-    body: string,
-    files: Upload[],
-    thread?: string,
-  ) => {
-    await MessageService.SendMessageWithFiles(
-      bot,
-      thread || DEFAULT_THREAD,
-      body,
-      files,
-    );
+  // Sends the chat with files attached; the core keeps each file's bytes
+  // and lists its name, type and size on the entry.
+  sendWithFiles: async (bot: string, body: string, files: Upload[]) => {
+    await MessageService.SendMessageWithFiles(bot, body, files);
   },
   // The file at index of a message, in the order it was attached.
   messageFile: async (message: string, index: number) =>

@@ -1,19 +1,11 @@
 import { Button } from "@garam/design/ui/button";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { BotConversations } from "./BotConversations";
 import { useFormat, useT } from "./i18n";
 import { ChatList } from "./ChatList";
 import { Conversation } from "./Conversation";
-import {
-  DEFAULT_THREAD,
-  type HubCore,
-  OWNER,
-  type Participant,
-  type Sent,
-} from "./hub";
+import { type HubCore, OWNER, type Participant, type Sent } from "./hub";
 import { message } from "./message";
-import { nameOf } from "./names";
 import type { Core, OpenedChat } from "./place";
 import { clock, stateOf } from "./state";
 import { usePolled } from "./usePolled";
@@ -55,7 +47,6 @@ export function Chat({
   const [missing, setMissing] = useState<string>();
   // What was typed in each chat and not sent, by id.
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
-  const [reading, setReading] = useState(false);
   // The opened last acted on, so a later read of the participants
   // does not open it again.
   const acted = useRef<OpenedChat>(undefined);
@@ -119,14 +110,11 @@ export function Chat({
     );
   }, [core]);
   // The latest message of each chat, which the list shows and orders
-  // by. A chat has one conversation: what an older version kept in
-  // topics is not shown.
+  // by.
   const last = useMemo(
     () =>
       new Map<string, Sent>(
-        (chatsRead.data ?? [])
-          .filter((one) => !one.thread || one.thread === DEFAULT_THREAD)
-          .map((one) => [one.with, one.last] as const),
+        (chatsRead.data ?? []).map((one) => [one.with, one.last] as const),
       ),
     [chatsRead.data],
   );
@@ -164,7 +152,6 @@ export function Chat({
     const other = all.find(
       (one) => one.id !== OWNER && one.id === opened.participant,
     );
-    setReading(false);
     setOpen(other);
     setShown(other && opened);
     setMissing(other ? undefined : opened.participant);
@@ -173,25 +160,12 @@ export function Chat({
   const choose = (one: Participant) => {
     setShown(undefined);
     setMissing(undefined);
-    setReading(false);
     setOpen(one);
     setFinding(false);
     setQuery("");
   };
 
   const pane = () => {
-    if (open && reading) {
-      return (
-        <BotConversations
-          key={open.id}
-          core={core}
-          bot={open}
-          bots={new Set(bots?.map((one) => one.id))}
-          names={nameOf(all)}
-          back={() => setReading(false)}
-        />
-      );
-    }
     if (open) {
       return (
         <Conversation
@@ -216,7 +190,6 @@ export function Chat({
           where={where.get(open.id)}
           engine={open.harness ? engines.get(open.harness) : undefined}
           doing={open.kind === "bot" ? () => botSettings(open.id) : undefined}
-          bots={open.kind === "bot" ? () => setReading(true) : undefined}
           sent={chatsRead.refresh}
         />
       );

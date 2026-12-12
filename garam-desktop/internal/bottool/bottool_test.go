@@ -363,17 +363,6 @@ func TestCall_SendsAsTheCallFromItsTask(t *testing.T) {
 	assert.JSONEq(t, `{"id":"m1","state":"sent"}`, string(answer.Structured))
 }
 
-func TestCall_ChatsToTheConversationItNames(t *testing.T) {
-	sent := &messages{}
-	s := bottool.NewService(sent, participants{}, newDocuments(), newProducts(), &orders{}, &servers{}, nil, never)
-
-	answer := s.Call(t.Context(), call(bottool.SendChat, `{"to":"owner","text":"hi","conversation":"c1"}`))
-
-	require.False(t, answer.Failed, answer.Text)
-	require.Len(t, sent.drafts, 1)
-	assert.Equal(t, "c1", sent.drafts[0].Thread)
-}
-
 func TestCall_TellsTheBotWhyItFailed(t *testing.T) {
 	for name, c := range map[string]struct {
 		call   bottool.Call
@@ -576,4 +565,25 @@ func TestLists_ARestrictedBotIsAdvertisedTheMessagingToolsAlone(t *testing.T) {
 	}
 	assert.ElementsMatch(t, []string{bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail}, names("mira"))
 	assert.Contains(t, names("noor"), bottool.ListDocuments, "a bot that is not restricted is advertised them all")
+}
+
+// A registered bot's steps are what the Work tab of its screen shows:
+// the messaging tools it was served are traced, and a tool it is
+// refused is not, so the screen never lists a step the rule table
+// denied.
+func TestCall_ARestrictedBotsServedCallsAreTracedAndRefusedOnesAreNot(t *testing.T) {
+	recorded := &messages{}
+	limited := func(context.Context, string) (bool, error) { return true, nil }
+	s := bottool.NewService(recorded, participants{}, newDocuments(), newProducts(), &orders{}, owned(), nil, limited)
+	withTask := func(name string) bottool.Call {
+		c := call(name, `{}`)
+		c.Bot, c.Task = "mira", "task-1"
+		return c
+	}
+
+	assert.False(t, s.Call(t.Context(), withTask(bottool.ListInbox)).Failed)
+	assert.True(t, s.Call(t.Context(), withTask(bottool.ListDocuments)).Failed)
+	assert.True(t, s.Call(t.Context(), withTask(bottool.ListParticipants)).Failed)
+
+	assert.Equal(t, [][3]string{{"mira", "task-1", bottool.ListInbox}}, recorded.used)
 }

@@ -113,8 +113,6 @@ export const shellEn = {
   "conversation.detach": "Leave out {name}",
   "conversation.mailNoFiles":
     "A mail carries no files. Leave them out, or send as Chat.",
-  "conversation.more": "More",
-  "conversation.withBots": "With bots",
   "conversation.you": "You",
   "conversation.mailSent": "Mail sent",
   "conversation.mailTo": "Mail to {name}",
@@ -128,12 +126,6 @@ export const shellEn = {
 
   "error.message.body_invalid":
     "A message needs text, and not more than the daemon takes.",
-  "error.message.thread_not_found":
-    "There is no such conversation with this bot.",
-  "error.message.thread_closed": "This conversation is closed.",
-  "error.message.thread_title": "A conversation’s title is 1 to 80 characters.",
-  "error.message.thread_default":
-    "The default conversation can’t be renamed or closed.",
   "error.message.denied":
     "Not sent: over the mail limit or the wake chain’s, or bots may not message each other.",
   "error.message.daemon_unreachable":

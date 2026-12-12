@@ -23,16 +23,9 @@ export const stubHub: HubCore = {
   setLook: async () => {},
   conversation: async () => [],
   conversationEvents: async () => [],
-  threads: async (bot) => [
-    { id: "default", bot, title: "", createdAt: "", closed: false },
-  ],
-  createThread: async () => {
-    throw new Error("no hub");
-  },
-  renameThread: async () => {},
-  closeThread: async () => {},
-  conversationBetween: async () => [],
   conversations: async () => [],
+  waiting: async () => [],
+  conversationBetween: async () => [],
   send: async () => {},
   sendWithFiles: async () => {},
   messageFile: async () => ({ name: "", type: "", data: "" }),

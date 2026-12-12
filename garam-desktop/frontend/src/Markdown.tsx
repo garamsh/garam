@@ -79,10 +79,14 @@ function Code({ text }: { text: string }) {
         aria-label="Copy code"
         className="absolute top-1.5 right-1.5 rounded p-1 text-muted-foreground hover:text-foreground"
         onClick={() => {
-          void navigator.clipboard?.writeText(text).then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          });
+          void navigator.clipboard?.writeText(text).then(
+            () => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            },
+            // A refused copy leaves the icon as it was.
+            () => setCopied(false),
+          );
         }}
       >
         {copied ? <Check size={14} /> : <Copy size={14} />}

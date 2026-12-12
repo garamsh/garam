@@ -47,6 +47,11 @@ test("the profile shows nothing before the core says whether it is signed in", (
   expect(container.textContent).toBe("");
 });
 
+test("the profile says so when the person could not be read", () => {
+  render(<Profile signedIn signIn={() => {}} signOut={() => {}} />);
+  expect(screen.getByText("Couldn’t read the name.")).toBeDefined();
+});
+
 function store() {
   const kept = new Map<string, string>();
   vi.stubGlobal("localStorage", {

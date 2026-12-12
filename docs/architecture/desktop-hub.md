@@ -230,8 +230,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   its difference by lines; one who edits the document accepts or
   refuses it, and its author withdraws it (decision 6). The answer
   carries the version of the live text its places refer to and that
-  text's Yjs state vector, read with the places under the room's lock,
-  so a page maps a place only through the updates it holds beyond them.
+  text's Yjs state vector and snapshot (the vector with the delete
+  set), read with the places under the room's lock, so a page maps a
+  place only through the updates it holds beyond them: the snapshot
+  tells it which units a deletion since removed were held, which the
+  vector alone does not, and its size grows with the separate runs of
+  deleted text in the history, with no limit applied.
 - `internal/app/` binds the documents to the page as the owner, and
   sends it the `document-update` and `document-changed` events;
   `frontend/src/documentSync.ts` keeps a page's `Y.Doc` in step with

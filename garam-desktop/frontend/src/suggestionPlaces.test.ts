@@ -111,6 +111,25 @@ describe("placedThrough", () => {
     expect(place(t, vector, suggestion(7, 7))).toEqual({ start: 7, end: 7 });
   });
 
+  it("counts text that reached the page already deleted by another client", () => {
+    const { doc } = checkpointed("Ship it now.");
+    const other = new Y.Doc();
+    Y.applyUpdate(other, Y.encodeStateAsUpdate(doc));
+    other.getText("content").insert(5, "XX");
+    // The hub held the other client's text, which it then deleted.
+    const hubDoc = new Y.Doc();
+    Y.applyUpdate(hubDoc, Y.encodeStateAsUpdate(other));
+    const vector = Y.encodeSnapshot(Y.snapshot(hubDoc));
+    other.getText("content").delete(5, 2);
+    // The page receives the text and its deletion together.
+    const page = new Y.Doc();
+    Y.applyUpdate(page, Y.encodeStateAsUpdate(other));
+    const t = page.getText("content");
+    expect(t.toString()).toBe("Ship it now.");
+    expect(place(t, vector, suggestion(7, 9))).toEqual({ start: 5, end: 7 });
+    expect(place(t, vector, suggestion(7, 7))).toEqual({ start: 5, end: 5 });
+  });
+
   it("does not count text the checkpoint had already deleted", () => {
     const { t } = checkpointed("Ship it now.");
     t.delete(0, 5);

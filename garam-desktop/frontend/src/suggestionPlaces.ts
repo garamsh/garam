@@ -16,6 +16,12 @@ import type { Suggestion } from "./hub";
 // tests in suggestionPlaces.test.ts exercise each and fail where it
 // does.
 
+// The snapshot's delete set holds one range per run of deleted units,
+// which Yjs merges where they touch, so it grows with the number of
+// separate deletions in the document's history and not with its size.
+// It is sent with every answer and decoded here once per answer; no
+// limit is applied, and its cost is a few bytes per deleted run.
+//
 // Where each unit of the checkpoint's text stands in the page's text
 // now: from is the index it starts at, and to the index after it. A
 // unit an edit since deleted stands at one index, so from and to are
@@ -42,7 +48,12 @@ function checkpointUnits(
   const units: Units = { from: [], to: [] };
   let at = 0;
   for (let item = text._start; item; item = item.right) {
-    if (!item.countable) continue;
+    // An item that arrived already deleted holds ContentDeleted, which
+    // is not countable but still takes its units in the checkpoint's
+    // text. The only other uncountable items are formatting, which this
+    // plain text never holds.
+    if (!item.countable && !(item.content instanceof Y.ContentDeleted))
+      continue;
     const { client, clock } = item.id;
     const held = Math.min(
       Math.max((sv.get(client) ?? 0) - clock, 0),

@@ -5,21 +5,25 @@ import { useState } from "react";
 
 import { WhoPicker } from "./Groups";
 import type { HubCore, Item, ItemState, Process, ProcessDraft } from "./hub";
+import { useT } from "./i18n";
 import { message } from "./message";
+import type { Word } from "./messages.en";
 import type { Names } from "./names";
 
 // An item's state in the screen's words.
-export const STATES: Record<ItemState, string> = {
-  "": "",
-  open: "Open",
-  waiting: "Waiting on sub-items",
-  done: "Done",
+export const STATES: Record<ItemState, Word | undefined> = {
+  "": undefined,
+  open: "item.state.open",
+  waiting: "item.state.waiting",
+  done: "item.state.done",
 };
 
 export function StateBadge({ state }: { state: ItemState }) {
+  const t = useT();
+  const word = STATES[state];
   return (
     <Badge variant={state === "open" ? "default" : "secondary"}>
-      {STATES[state]}
+      {word && t(word)}
     </Badge>
   );
 }
@@ -76,19 +80,20 @@ export function ProcessFlow({
   change: (process: Process) => void;
   remove: (process: Process) => void;
 }) {
+  const t = useT();
   const nameOfProcess = (id: string) =>
     processes.find((one) => one.id === id)?.name ?? id;
   return (
     <div
       role="list"
-      aria-label="Flow"
+      aria-label={t("flow.flow")}
       className="flex items-start gap-3 overflow-x-auto pb-2"
     >
       {flowColumns(processes).map((column, step) => (
         <div
           key={step}
           role="listitem"
-          aria-label={`Step ${step + 1}`}
+          aria-label={t("flow.step", { number: step + 1 })}
           className="flex w-56 shrink-0 flex-col gap-3"
         >
           {column.map((process) => {
@@ -104,16 +109,18 @@ export function ProcessFlow({
                   {process.name}
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Owner: {names(process.owner)}
+                  {t("flow.owner", { name: names(process.owner) })}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {next.length
-                    ? `Then: ${next.map(nameOfProcess).join(", ")}`
-                    : "Final"}
+                    ? t("flow.then", {
+                        names: next.map(nameOfProcess).join(", "),
+                      })
+                    : t("flow.final")}
                 </p>
                 {here.length > 0 && (
                   <ul
-                    aria-label={`Items in ${process.name}`}
+                    aria-label={t("flow.itemsIn", { name: process.name })}
                     className="flex flex-col gap-1.5"
                   >
                     {here.map((item) => (
@@ -136,26 +143,26 @@ export function ProcessFlow({
                   <Button
                     variant="outline"
                     size="sm"
-                    aria-label={`New item in ${process.name}`}
+                    aria-label={t("flow.newItemIn", { name: process.name })}
                     onClick={() => newItem(process)}
                   >
-                    New item
+                    {t("flow.newItem")}
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label={`Change ${process.name}`}
+                    aria-label={t("flow.changeNamed", { name: process.name })}
                     onClick={() => change(process)}
                   >
-                    Change
+                    {t("flow.change")}
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label={`Remove ${process.name}`}
+                    aria-label={t("flow.removeNamed", { name: process.name })}
                     onClick={() => remove(process)}
                   >
-                    Remove
+                    {t("flow.remove")}
                   </Button>
                 </div>
               </section>
@@ -182,6 +189,7 @@ export function ProcessForm({
   editing?: Process;
   done: () => void;
 }) {
+  const t = useT();
   const [name, setName] = useState(editing?.name ?? "");
   const [owner, setOwner] = useState(editing?.owner ?? "");
   const [next, setNext] = useState<string[]>(editing?.next ?? []);
@@ -194,7 +202,7 @@ export function ProcessForm({
     event.preventDefault();
     if (!name.trim()) return;
     if (!owner) {
-      setFailure("Choose who owns the process.");
+      setFailure(t("flow.chooseOwner"));
       return;
     }
     setBusy(true);
@@ -204,7 +212,7 @@ export function ProcessForm({
       ? core.changeProcess(editing.id, draft)
       : core.addProcess(product, draft)
     ).then(done, (error) => {
-      setFailure(`Couldn’t save the process: ${message(error)}`);
+      setFailure(t("flow.saveFailed", { reason: message(error) }));
       setBusy(false);
     });
   };
@@ -212,24 +220,29 @@ export function ProcessForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-4 pt-2">
       <h1 className="text-2xl font-bold tracking-tight">
-        {editing ? "Change process" : "New process"}
+        {editing ? t("flow.changeProcess") : t("flow.newProcess")}
       </h1>
       <fieldset disabled={busy} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Name
+          {t("flow.name")}
           <Input
             value={name}
             onChange={(event) => setName(event.target.value)}
             className="font-normal"
           />
         </label>
-        <WhoPicker core={core} label="Owner" value={owner} change={setOwner} />
+        <WhoPicker
+          core={core}
+          label={t("flow.ownerLabel")}
+          value={owner}
+          change={setOwner}
+        />
         <fieldset className="flex flex-col gap-1.5">
-          <legend className="text-sm font-medium">Next processes</legend>
+          <legend className="text-sm font-medium">
+            {t("flow.nextProcesses")}
+          </legend>
           {others.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No other process yet.
-            </p>
+            <p className="text-sm text-muted-foreground">{t("flow.noOther")}</p>
           ) : (
             <div className="flex flex-wrap gap-x-4 gap-y-2">
               {others.map(({ id, name }) => (
@@ -251,9 +264,7 @@ export function ProcessForm({
               ))}
             </div>
           )}
-          <p className="text-xs text-muted-foreground">
-            None makes it final; several make a branch.
-          </p>
+          <p className="text-xs text-muted-foreground">{t("flow.nextHelp")}</p>
         </fieldset>
         {failure && (
           <p role="alert" className="text-xs text-danger">
@@ -262,10 +273,10 @@ export function ProcessForm({
         )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={done}>
-            Cancel
+            {t("flow.cancel")}
           </Button>
           <Button type="submit" disabled={!name.trim()}>
-            {busy ? "Saving…" : editing ? "Save" : "Add process"}
+            {busy ? t("flow.saving") : editing ? t("flow.save") : t("flow.add")}
           </Button>
         </div>
       </fieldset>

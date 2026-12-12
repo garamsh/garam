@@ -14,7 +14,9 @@ import { BotUsage } from "./BotUsage";
 import { WhoPicker } from "./Groups";
 import { type HubCore, ItemState, OWNER, type Process } from "./hub";
 import { ItemForm, ItemView } from "./ItemView";
+import { useT } from "./i18n";
 import { message } from "./message";
+import type { Word } from "./messages.en";
 import { nameOf, type Names } from "./names";
 import type { Core } from "./place";
 import { ProcessFlow, ProcessForm } from "./ProcessFlow";
@@ -110,9 +112,10 @@ export function useWaitingCount(core: HubCore) {
 
 // That count, beside the menu's Store.
 export function WaitingCount({ count }: { count: number }) {
+  const t = useT();
   return (
     <Badge
-      aria-label={`${count} waiting for you`}
+      aria-label={t("store.waitingCount", { count })}
       className="ml-1.5 text-caption"
     >
       {count}
@@ -133,29 +136,32 @@ function ProductList({
   openItem: (id: string) => void;
   create: () => void;
 }) {
+  const t = useT();
   const { data: products, failure } = usePolled(core.products);
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3 pt-2">
-        <h1 className="text-2xl font-bold tracking-tight">Store</h1>
+        <h1 className="text-2xl font-bold tracking-tight">
+          {t("store.title")}
+        </h1>
         <Button className="ml-auto" onClick={create}>
-          New product
+          {t("store.newProduct")}
         </Button>
       </div>
       <BotUsage core={core} org={org} />
       <WaitingForYou core={core} openItem={openItem} />
       {failure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read the products: {failure}
+          {t("store.readFailed", { reason: failure })}
         </p>
       )}
       {products?.length === 0 && (
-        <p className="text-sm text-muted-foreground">No products yet.</p>
+        <p className="text-sm text-muted-foreground">{t("store.none")}</p>
       )}
       {products && products.length > 0 && (
         <ul
-          aria-label="Products"
+          aria-label={t("store.products")}
           className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3"
         >
           {products.map((product) => (
@@ -185,6 +191,7 @@ function WaitingForYou({
   core: HubCore;
   openItem: (id: string) => void;
 }) {
+  const t = useT();
   const read = useCallback(async () => {
     const items = await waitingFor(core);
     const products = await Promise.all(
@@ -196,19 +203,22 @@ function WaitingForYou({
   const where = (product: string, process: string) => {
     const found = data?.products.find((one) => one.product.id === product);
     const at = found?.processes.find((one) => one.id === process);
-    return `in ${at?.name ?? process} of ${found?.product.name ?? product}`;
+    return t("store.where", {
+      process: at?.name ?? process,
+      product: found?.product.name ?? product,
+    });
   };
 
   return (
-    <section aria-label="Waiting for you" className="flex flex-col gap-2">
+    <section aria-label={t("store.waiting")} className="flex flex-col gap-2">
       {failure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read what waits for you: {failure}
+          {t("store.waitingFailed", { reason: failure })}
         </p>
       )}
       {data && data.items.length > 0 && (
         <>
-          <h2 className="text-sm font-semibold">Waiting for you</h2>
+          <h2 className="text-sm font-semibold">{t("store.waiting")}</h2>
           <ul className="divide-y rounded-xl border bg-card">
             {data.items.map((item) => (
               <li key={item.id}>
@@ -261,6 +271,9 @@ function ProductView({
     return { ...shown, items };
   }, [core, id]);
   const { data, failure, refresh } = usePolled(read);
+  const t = useT();
+  const howMany = (n: number, one: Word, many: Word) =>
+    t(n === 1 ? one : many, { count: n });
   const [writing, setWriting] = useState<Writing>();
   const [removing, setRemoving] = useState<"product" | Process>();
 
@@ -290,12 +303,12 @@ function ProductView({
     <div className="flex flex-col gap-4">
       <div className="pt-2">
         <Button variant="ghost" size="sm" onClick={back}>
-          All products
+          {t("store.all")}
         </Button>
       </div>
       {failure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read the product: {failure}
+          {t("store.productFailed", { reason: failure })}
         </p>
       )}
       {data && (
@@ -306,33 +319,32 @@ function ProductView({
                 {data.product.name}
               </h1>
               <p className="text-xs text-muted-foreground">
-                Managed by {names(data.product.manager)}
+                {t("store.managedBy", { name: names(data.product.manager) })}
               </p>
             </div>
             <div className="ml-auto flex shrink-0 gap-2">
               <Button variant="outline" onClick={edit}>
-                Change
+                {t("store.change")}
               </Button>
               <Button variant="outline" onClick={() => setRemoving("product")}>
-                Remove
+                {t("store.remove")}
               </Button>
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <h2 className="text-sm font-semibold">Processes</h2>
+            <h2 className="text-sm font-semibold">{t("store.processes")}</h2>
             <Button
               variant="outline"
               size="sm"
               className="ml-auto"
               onClick={() => setWriting({ at: "process" })}
             >
-              Add process
+              {t("store.addProcess")}
             </Button>
           </div>
           {data.processes.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No process yet. Add the first one; the processes after it make a
-              chain or branches.
+              {t("store.noProcess")}
             </p>
           ) : (
             <ProcessFlow
@@ -349,8 +361,19 @@ function ProductView({
           )}
           {removing === "product" && (
             <RemoveDialog
-              title={`Remove “${data.product.name}”?`}
-              description={`Its ${howMany(data.processes.length, "process", "processes")} and ${howMany(data.items.length, "item", "items")} go with it, for you and for every bot, and can’t be brought back.`}
+              title={t("store.removeProduct", { name: data.product.name })}
+              description={t("store.removeProductBody", {
+                processes: howMany(
+                  data.processes.length,
+                  "store.processCount",
+                  "store.processesCount",
+                ),
+                items: howMany(
+                  data.items.length,
+                  "store.itemCount",
+                  "store.itemsCount",
+                ),
+              })}
               remove={() => core.removeProduct(id)}
               removed={back}
               close={() => setRemoving(undefined)}
@@ -358,8 +381,8 @@ function ProductView({
           )}
           {removing && removing !== "product" && (
             <RemoveDialog
-              title={`Remove the process “${removing.name}”?`}
-              description="A process that holds items, or that another names next, stays."
+              title={t("store.removeProcess", { name: removing.name })}
+              description={t("store.removeProcessBody")}
               remove={() => core.removeProcess(removing.id)}
               removed={() => {
                 setRemoving(undefined);
@@ -374,9 +397,6 @@ function ProductView({
   );
 }
 
-const howMany = (n: number, one: string, many: string) =>
-  `${n} ${n === 1 ? one : many}`;
-
 function RemoveDialog({
   title,
   description,
@@ -390,13 +410,14 @@ function RemoveDialog({
   removed: () => void;
   close: () => void;
 }) {
+  const t = useT();
   const [working, setWorking] = useState(false);
   const [failure, setFailure] = useState<string>();
   const confirm = () => {
     setWorking(true);
     setFailure(undefined);
     remove().then(removed, (error) => {
-      setFailure(`Couldn’t remove it: ${message(error)}`);
+      setFailure(t("store.removeFailed", { reason: message(error) }));
       setWorking(false);
     });
   };
@@ -413,9 +434,11 @@ function RemoveDialog({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <AlertDialogCancel disabled={working}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={working}>
+            {t("store.cancel")}
+          </AlertDialogCancel>
           <Button variant="destructive" onClick={confirm} disabled={working}>
-            Remove
+            {t("store.remove")}
           </Button>
         </div>
       </AlertDialogContent>
@@ -434,6 +457,7 @@ function ProductForm({
   id?: string;
   done: (id?: string) => void;
 }) {
+  const t = useT();
   const [name, setName] = useState("");
   const [manager, setManager] = useState("");
   // Absent while the product to change is read.
@@ -458,7 +482,7 @@ function ProductForm({
     event.preventDefault();
     if (!name.trim()) return;
     if (!manager) {
-      setFailure("Choose who manages the product.");
+      setFailure(t("store.chooseManager"));
       return;
     }
     setBusy(true);
@@ -467,7 +491,7 @@ function ProductForm({
     (id ? core.changeProduct(id, draft) : core.createProduct(draft)).then(
       (kept) => done(kept.id),
       (error) => {
-        setFailure(`Couldn’t save the product: ${message(error)}`);
+        setFailure(t("store.saveFailed", { reason: message(error) }));
         setBusy(false);
       },
     );
@@ -476,18 +500,18 @@ function ProductForm({
   return (
     <form onSubmit={save} className="flex flex-col gap-4 pt-2">
       <h1 className="text-2xl font-bold tracking-tight">
-        {id ? "Change product" : "New product"}
+        {id ? t("store.changeProduct") : t("store.newProduct")}
       </h1>
       {readFailure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read the product: {readFailure}
+          {t("store.productFailed", { reason: readFailure })}
         </p>
       )}
       {ready && (
         // Nothing changes under a save on its way.
         <fieldset disabled={busy} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Name
+            {t("store.name")}
             <Input
               value={name}
               onChange={(event) => setName(event.target.value)}
@@ -496,7 +520,7 @@ function ProductForm({
           </label>
           <WhoPicker
             core={core}
-            label="Manager"
+            label={t("store.manager")}
             value={manager}
             change={(chosen) => {
               setManager(chosen);
@@ -510,10 +534,14 @@ function ProductForm({
           )}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => done(id)}>
-              Cancel
+              {t("store.cancel")}
             </Button>
             <Button type="submit" disabled={!name.trim()}>
-              {busy ? "Saving…" : id ? "Save" : "Create product"}
+              {busy
+                ? t("store.saving")
+                : id
+                  ? t("store.save")
+                  : t("store.create")}
             </Button>
           </div>
         </fieldset>

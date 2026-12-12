@@ -10,22 +10,23 @@ import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
 import { useCallback, useState } from "react";
 
-import { useFormat } from "./i18n";
+import { useFormat, useT } from "./i18n";
 import type { HubCore, Item, Move, Process, Woken } from "./hub";
 import { message } from "./message";
+import type { Word } from "./messages.en";
 import type { Names } from "./names";
 import { StateBadge } from "./ProcessFlow";
 import { usePolled } from "./usePolled";
 
 // What became of telling the next owner, in words that hold for a
 // person and a bot alike.
-const WOKEN: Record<Woken, string> = {
-  "": "The next owner isn’t told yet",
-  woken: "The next owner was told",
-  notified: "The next owner was told",
-  held: "Held: your approval waits in the Inbox",
-  denied: "The next owner wasn’t told: the wake was refused",
-  "not-woken": "Nobody was told",
+const WOKEN: Record<Woken, Word> = {
+  "": "item.woken.not",
+  woken: "item.woken.told",
+  notified: "item.woken.told",
+  held: "item.woken.held",
+  denied: "item.woken.denied",
+  "not-woken": "item.woken.nobody",
 };
 
 // One item: its content, its sub-items and where they are, how it
@@ -43,6 +44,7 @@ export function ItemView({
   open: (id: string) => void;
   back: (product?: string) => void;
 }) {
+  const t = useT();
   const read = useCallback(async () => {
     const { item, moves } = await core.item(id);
     const [{ product, processes }, items] = await Promise.all([
@@ -75,7 +77,7 @@ export function ItemView({
     core
       .finishItem(id)
       .then(refresh, (error) =>
-        setActFailure(`Couldn’t finish the item: ${message(error)}`),
+        setActFailure(t("item.finishFailed", { reason: message(error) })),
       )
       .finally(() => setFinishing(false));
   };
@@ -94,12 +96,14 @@ export function ItemView({
           size="sm"
           onClick={() => back(data?.product.id)}
         >
-          {data ? `Back to ${data.product.name}` : "All products"}
+          {data
+            ? t("item.backTo", { name: data.product.name })
+            : t("store.all")}
         </Button>
       </div>
       {failure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read the item: {failure}
+          {t("item.readFailed", { reason: failure })}
         </p>
       )}
       {actFailure && (
@@ -117,12 +121,15 @@ export function ItemView({
               <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <StateBadge state={data.item.state} />
                 <span>
-                  In {processName(data.item.process)} of {data.product.name}
+                  {t("item.where", {
+                    process: processName(data.item.process),
+                    product: data.product.name,
+                  })}
                 </span>
               </p>
               {parent && (
                 <p className="text-xs text-muted-foreground">
-                  A sub-item of{" "}
+                  {t("item.subItemOf")}{" "}
                   <button
                     type="button"
                     onClick={() => open(parent.id)}
@@ -138,14 +145,16 @@ export function ItemView({
             {data.item.state !== "done" && (
               <div className="ml-auto flex shrink-0 gap-2">
                 <Button variant="outline" onClick={() => setChanging(true)}>
-                  Change
+                  {t("item.change")}
                 </Button>
                 {data.item.state === "open" &&
                   (next.length > 0 ? (
-                    <Button onClick={() => setHanding(true)}>Hand on</Button>
+                    <Button onClick={() => setHanding(true)}>
+                      {t("item.handOn")}
+                    </Button>
                   ) : (
                     <Button onClick={finish} disabled={finishing}>
-                      Finish
+                      {t("item.finish")}
                     </Button>
                   ))}
               </div>
@@ -153,8 +162,7 @@ export function ItemView({
           </div>
           {data.item.state === "waiting" && (
             <p className="text-sm text-muted-foreground">
-              It waits here until each of its sub-items is done, and is then
-              open again.
+              {t("item.waitsHere")}
             </p>
           )}
           {data.item.content && (
@@ -164,7 +172,7 @@ export function ItemView({
           )}
           {(data.item.subItems ?? []).length > 0 && (
             <section className="flex flex-col gap-2">
-              <h2 className="text-sm font-semibold">Sub-items</h2>
+              <h2 className="text-sm font-semibold">{t("item.subItems")}</h2>
               <SubItems
                 of={data.item}
                 items={data.items}
@@ -174,7 +182,7 @@ export function ItemView({
             </section>
           )}
           <section className="flex flex-col gap-2">
-            <h2 className="text-sm font-semibold">How it moved</h2>
+            <h2 className="text-sm font-semibold">{t("item.howMoved")}</h2>
             <Moves moves={data.moves} names={names} processName={processName} />
           </section>
           {handing && process && (
@@ -209,9 +217,10 @@ function SubItems({
   processName: (id: string) => string;
   open: (id: string) => void;
 }) {
+  const t = useT();
   return (
     <ul
-      aria-label={`Sub-items of ${of.title}`}
+      aria-label={t("item.subItemsOf", { title: of.title })}
       className="flex flex-col gap-1.5 border-l pl-3"
     >
       {(of.subItems ?? []).map((id) => {
@@ -226,7 +235,7 @@ function SubItems({
             >
               <span className="break-words">{sub.title}</span>
               <span className="text-xs text-muted-foreground">
-                in {processName(sub.process)}
+                {t("item.inProcess", { process: processName(sub.process) })}
               </span>
               <StateBadge state={sub.state} />
             </button>
@@ -255,21 +264,25 @@ function Moves({
   processName: (id: string) => string;
 }) {
   const format = useFormat();
+  const t = useT();
   if (moves.length === 0)
-    return <p className="text-sm text-muted-foreground">No move yet.</p>;
+    return <p className="text-sm text-muted-foreground">{t("item.noMove")}</p>;
   return (
-    <ol aria-label="Moves" className="divide-y rounded-xl border bg-card">
+    <ol
+      aria-label={t("item.moves")}
+      className="divide-y rounded-xl border bg-card"
+    >
       {moves.map((move) => {
         const to = (move.to ?? []).map(processName).join(", ");
         return (
           <li key={move.id} className="flex flex-col gap-0.5 px-4 py-2.5">
             <span className="text-sm">
               {move.from
-                ? `${processName(move.from)} → ${to}`
-                : `Created in ${to}`}
+                ? t("item.moved", { from: processName(move.from), to })
+                : t("item.createdIn", { to })}
             </span>
             <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-              <span>by {names(move.by)}</span>
+              <span>{t("item.by", { name: names(move.by) })}</span>
               <time dateTime={move.at}>· {format.dateTime(move.at)}</time>
             </span>
             <span
@@ -279,7 +292,7 @@ function Moves({
                   : "text-xs text-muted-foreground"
               }
             >
-              {WOKEN[move.woken]}
+              {t(WOKEN[move.woken])}
             </span>
           </li>
         );
@@ -305,6 +318,7 @@ function HandOnDialog({
   handed: () => void;
   close: () => void;
 }) {
+  const t = useT();
   const [chosen, setChosen] = useState<string[]>(next.length === 1 ? next : []);
   const [working, setWorking] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -312,7 +326,7 @@ function HandOnDialog({
     setWorking(true);
     setFailure(undefined);
     core.handOn(item.id, chosen).then(handed, (error) => {
-      setFailure(`Couldn’t hand the item on: ${message(error)}`);
+      setFailure(t("item.handFailed", { reason: message(error) }));
       setWorking(false);
     });
   };
@@ -320,11 +334,9 @@ function HandOnDialog({
     <AlertDialog open onOpenChange={(open) => !open && !working && close()}>
       <AlertDialogContent className="gap-3 p-6">
         <AlertDialogTitle className="text-xl font-bold">
-          Hand on “{item.title}”
+          {t("item.handOnTitle", { title: item.title })}
         </AlertDialogTitle>
-        <AlertDialogDescription>
-          Choose where it goes next. Its owner there is told.
-        </AlertDialogDescription>
+        <AlertDialogDescription>{t("item.handOnBody")}</AlertDialogDescription>
         <fieldset disabled={working} className="flex flex-col gap-2">
           {next.map((id) => (
             <label key={id} className="flex items-center gap-2 text-sm">
@@ -346,9 +358,11 @@ function HandOnDialog({
         </fieldset>
         {chosen.length > 1 && (
           <p className="rounded-lg bg-muted px-3.5 py-3 text-sm">
-            This makes {chosen.length} sub-items, one in each of{" "}
-            {chosen.map(processName).join(" and ")}. “{item.title}” waits until
-            they are all done.
+            {t("item.makesSub", {
+              count: chosen.length,
+              names: chosen.map(processName).join(t("item.and")),
+              title: item.title,
+            })}
           </p>
         )}
         {failure && (
@@ -357,9 +371,11 @@ function HandOnDialog({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <AlertDialogCancel disabled={working}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={working}>
+            {t("item.cancel")}
+          </AlertDialogCancel>
           <Button onClick={handOn} disabled={working || chosen.length === 0}>
-            {chosen.length > 1 ? "Make sub-items" : "Hand on"}
+            {chosen.length > 1 ? t("item.makeSub") : t("item.handOn")}
           </Button>
         </div>
       </AlertDialogContent>
@@ -381,6 +397,7 @@ export function ItemForm({
   editing?: Item;
   done: (item?: Item) => void;
 }) {
+  const t = useT();
   const [title, setTitle] = useState(editing?.title ?? "");
   const [content, setContent] = useState(editing?.content ?? "");
   const [busy, setBusy] = useState(false);
@@ -405,7 +422,7 @@ export function ItemForm({
           content,
         })
     ).then(done, (error) => {
-      setFailure(`Couldn’t save the item: ${message(error)}`);
+      setFailure(t("item.saveFailed", { reason: message(error) }));
       setBusy(false);
     });
   };
@@ -413,11 +430,13 @@ export function ItemForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-4 pt-2">
       <h1 className="text-2xl font-bold tracking-tight">
-        {editing ? "Change item" : `New item in ${process?.name}`}
+        {editing
+          ? t("item.changeItem")
+          : t("item.newItemIn", { name: process?.name ?? "" })}
       </h1>
       <fieldset disabled={busy} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Title
+          {t("item.title")}
           <Input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
@@ -425,7 +444,7 @@ export function ItemForm({
           />
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Content
+          {t("item.content")}
           <Textarea
             value={content}
             onChange={(event) => setContent(event.target.value)}
@@ -439,10 +458,14 @@ export function ItemForm({
         )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={() => done()}>
-            Cancel
+            {t("item.cancel")}
           </Button>
           <Button type="submit" disabled={!title.trim()}>
-            {busy ? "Saving…" : editing ? "Save" : "Create item"}
+            {busy
+              ? t("item.saving")
+              : editing
+                ? t("item.save")
+                : t("item.create")}
           </Button>
         </div>
       </fieldset>

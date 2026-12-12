@@ -16,6 +16,7 @@ import {
   newPage,
 } from "./canvasDocument";
 import type { CanvasImages } from "./canvasImages";
+import { useLanguage, useT } from "./i18n";
 import { message } from "./message";
 
 // Excalidraw is large and only a canvas needs it, so it is read when
@@ -49,6 +50,8 @@ export function CanvasEditor({
   // is change, put when one is added.
   images?: CanvasImages;
 }) {
+  const t = useT();
+  const { spoken } = useLanguage();
   const [current, setCurrent] = useState(pages[0].id);
   const [dark, setDark] = useState(darkNow);
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
@@ -195,7 +198,7 @@ export function CanvasEditor({
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${found.name.replace(/[\\/:*?"<>|]/g, "_") || "Page"}.png`;
+      link.download = `${found.name.replace(/[\\/:*?"<>|]/g, "_") || t("canvas.page")}.png`;
       link.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -213,7 +216,7 @@ export function CanvasEditor({
     <div className="flex flex-col gap-2">
       <div
         role="tablist"
-        aria-label="Pages"
+        aria-label={t("canvas.pages")}
         className="flex items-center gap-1 overflow-x-auto"
       >
         {pages.map((p) => (
@@ -234,7 +237,7 @@ export function CanvasEditor({
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label="Add page"
+            aria-label={t("canvas.addPage")}
             disabled={pages.length >= MAX_CANVAS_PAGES}
             onClick={add}
           >
@@ -245,7 +248,7 @@ export function CanvasEditor({
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label="Export PNG"
+          aria-label={t("canvas.exportPng")}
           className="ml-auto"
           disabled={!api || page.elements.length === 0}
           onClick={() => void exportPng()}
@@ -266,6 +269,7 @@ export function CanvasEditor({
             initialData={{ elements: page.elements, scrollToContent: true }}
             viewModeEnabled={!change}
             theme={dark ? "dark" : "light"}
+            langCode={spoken === "ko" ? "ko-KR" : "en"}
             onChange={
               change
                 ? (elements, state, files) => draw(elements, state, files)

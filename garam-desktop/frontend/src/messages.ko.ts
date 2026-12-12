@@ -1,6 +1,8 @@
 import { botsKo } from "./messages.bots.ko";
 import { chatKo } from "./messages.chat.ko";
+import { docsKo } from "./messages.docs.ko";
 import type { Word } from "./messages.en";
+import { inboxKo } from "./messages.inbox.ko";
 import { settingsKo } from "./messages.settings.ko";
 
 // The app's words in Korean. Every word of the English is here, which
@@ -272,4 +274,6 @@ export const ko: Record<Word, string> = {
     "앱에 내부 오류가 발생했습니다. 앱을 다시 시작한 뒤 다시 시도하세요.",
   ...chatKo,
   ...botsKo,
+  ...docsKo,
+  ...inboxKo,
 };

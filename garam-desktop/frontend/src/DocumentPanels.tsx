@@ -10,17 +10,37 @@ import {
   type Suggestion,
   VersionKind,
 } from "./hub";
-import { useFormat } from "./i18n";
+import { useFormat, useT } from "./i18n";
 import { message } from "./message";
+import type { Word } from "./messages.en";
 import type { Names } from "./names";
 import { HubAvatar } from "./HubAvatar";
 import { usePolled } from "./usePolled";
 
+// A review state or an author kind in the person's words; one the app
+// does not know is shown as it came.
+function stateWord(t: ReturnType<typeof useT>, state: string): string {
+  const words: Record<string, Word> = {
+    accepted: "docs.state.accepted",
+    refused: "docs.state.refused",
+    withdrawn: "docs.state.withdrawn",
+    open: "docs.state.open",
+  };
+  return words[state] ? t(words[state]) : state;
+}
+
+function authorKindWord(t: ReturnType<typeof useT>, kind: string): string {
+  if (kind === "bot") return t("docs.author.bot");
+  if (kind === "person") return t("docs.author.person");
+  return kind;
+}
+
 // What the buttons of a decision say: a failed one is told in place.
 function useDecision(done: () => void) {
+  const t = useT();
   const [working, setWorking] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const run = (what: string, action: () => Promise<unknown>) => {
+  const run = (what: Word, action: () => Promise<unknown>) => {
     setWorking(true);
     setFailure(undefined);
     action().then(
@@ -29,7 +49,7 @@ function useDecision(done: () => void) {
         done();
       },
       (error) => {
-        setFailure(`Couldn’t ${what}: ${message(error)}`);
+        setFailure(t(what, { reason: message(error) }));
         setWorking(false);
       },
     );
@@ -51,6 +71,7 @@ export function Suggestions({
   changed: () => void;
 }) {
   const format = useFormat();
+  const t = useT();
   const read = useCallback(() => core.documentSuggestions(id), [core, id]);
   const { data, failure, refresh } = usePolled(read);
   const decision = useDecision(() => {
@@ -58,21 +79,23 @@ export function Suggestions({
     changed();
   });
   const decide = (one: Suggestion, accept: boolean) =>
-    decision.run(
-      accept ? "accept the suggestion" : "refuse the suggestion",
-      () => core.decideDocumentSuggestion(one.id, accept),
+    decision.run(accept ? "docs.acceptFailed" : "docs.refuseFailed", () =>
+      core.decideDocumentSuggestion(one.id, accept),
     );
   return (
     <div className="flex flex-col gap-2">
       {(failure || decision.failure) && (
         <p role="alert" className="text-xs text-danger">
-          {decision.failure ?? `Couldn’t read the suggestions: ${failure}`}
+          {decision.failure ??
+            t("docs.suggestionsFailed", { reason: failure ?? "" })}
         </p>
       )}
       {data?.length === 0 && (
-        <p className="text-sm text-muted-foreground">No suggestions.</p>
+        <p className="text-sm text-muted-foreground">
+          {t("docs.noSuggestions")}
+        </p>
       )}
-      <ul aria-label="Suggestions" className="flex flex-col gap-2">
+      <ul aria-label={t("docs.suggestions")} className="flex flex-col gap-2">
         {data?.map((one) => {
           const open = one.state === ReviewState.StateOpen;
           return (
@@ -88,9 +111,11 @@ export function Suggestions({
                 <time dateTime={one.createdAt}>
                   {format.dateTime(one.createdAt)}
                 </time>
-                {!open && <Badge variant="secondary">{one.state}</Badge>}
+                {!open && (
+                  <Badge variant="secondary">{stateWord(t, one.state)}</Badge>
+                )}
                 {open && !one.place && (
-                  <Badge variant="secondary">Out of date</Badge>
+                  <Badge variant="secondary">{t("docs.outOfDate")}</Badge>
                 )}
               </div>
               <p className="font-mono text-sm break-words whitespace-pre-wrap">
@@ -114,14 +139,14 @@ export function Suggestions({
                     disabled={decision.working}
                     onClick={() => decide(one, false)}
                   >
-                    Refuse
+                    {t("docs.refuse")}
                   </Button>
                   <Button
                     size="sm"
                     disabled={decision.working || !one.place}
                     onClick={() => decide(one, true)}
                   >
-                    Accept
+                    {t("docs.accept")}
                   </Button>
                 </div>
               )}
@@ -153,24 +178,25 @@ export function Copies({
   changed: () => void;
 }) {
   const format = useFormat();
+  const t = useT();
   const read = useCallback(() => core.documentCopies(id), [core, id]);
   const { data, failure, refresh } = usePolled(read);
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center">
         <Button className="ml-auto" variant="outline" size="sm" onClick={write}>
-          New copy
+          {t("docs.newCopy")}
         </Button>
       </div>
       {failure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read the copies: {failure}
+          {t("docs.copiesFailed", { reason: failure })}
         </p>
       )}
       {data?.length === 0 && (
-        <p className="text-sm text-muted-foreground">No copies.</p>
+        <p className="text-sm text-muted-foreground">{t("docs.noCopies")}</p>
       )}
-      <ul aria-label="Copies" className="flex flex-col gap-2">
+      <ul aria-label={t("docs.copies")} className="flex flex-col gap-2">
         {data?.map((copy) => (
           <li key={copy.id} className="rounded-xl border bg-card">
             <button
@@ -184,7 +210,7 @@ export function Copies({
               {copy.note && <span className="truncate">{copy.note}</span>}
               <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
                 {copy.state !== ReviewState.StateOpen && (
-                  <Badge variant="secondary">{copy.state}</Badge>
+                  <Badge variant="secondary">{stateWord(t, copy.state)}</Badge>
                 )}
                 <time dateTime={copy.changedAt}>
                   {format.dateTime(copy.changedAt)}
@@ -219,6 +245,7 @@ function CopyDiff({
   copy: DraftCopy;
   decided: () => void;
 }) {
+  const t = useT();
   const read = useCallback(() => core.documentCopy(copy.id), [core, copy.id]);
   const { data, failure } = usePolled(read);
   const decision = useDecision(decided);
@@ -227,12 +254,13 @@ function CopyDiff({
     <div className="flex flex-col gap-2 border-t p-3">
       {(failure || decision.failure) && (
         <p role="alert" className="text-xs text-danger">
-          {decision.failure ?? `Couldn’t read the copy: ${failure}`}
+          {decision.failure ??
+            t("docs.copyReadFailed", { reason: failure ?? "" })}
         </p>
       )}
       {data && (
         <pre
-          aria-label="Difference"
+          aria-label={t("docs.difference")}
           className="overflow-x-auto rounded-lg border bg-background p-3 font-mono text-sm"
         >
           {data.diff?.map((hunk, i, all) =>
@@ -259,9 +287,7 @@ function CopyDiff({
         </pre>
       )}
       {data && open && !data.merges && (
-        <p className="text-xs text-muted-foreground">
-          The document changed since this copy was made.
-        </p>
+        <p className="text-xs text-muted-foreground">{t("docs.copyStale")}</p>
       )}
       {open && (
         <div className="flex justify-end gap-2">
@@ -270,23 +296,23 @@ function CopyDiff({
             size="sm"
             disabled={decision.working}
             onClick={() =>
-              decision.run("leave the copy", () =>
+              decision.run("docs.leaveFailed", () =>
                 core.decideDocumentCopy(copy.id, false),
               )
             }
           >
-            Leave
+            {t("docs.leave")}
           </Button>
           <Button
             size="sm"
             disabled={decision.working || !data?.merges}
             onClick={() =>
-              decision.run("apply the copy", () =>
+              decision.run("docs.applyFailed", () =>
                 core.decideDocumentCopy(copy.id, true),
               )
             }
           >
-            Apply
+            {t("docs.apply")}
           </Button>
         </div>
       )}
@@ -308,6 +334,7 @@ function Unchanged({
   first: boolean;
   last: boolean;
 }) {
+  const t = useT();
   const [all, setAll] = useState(false);
   const lines = text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
   const kept = (first ? 0 : CONTEXT_LINES) + (last ? 0 : CONTEXT_LINES);
@@ -328,7 +355,7 @@ function Unchanged({
         onClick={() => setAll(true)}
         className="my-1 block w-full rounded-md bg-muted px-2 py-0.5 text-left text-xs text-muted-foreground hover:text-foreground"
       >
-        {folded} unchanged lines
+        {t("docs.unchanged", { count: folded })}
       </button>
       <span className="whitespace-pre-wrap text-muted-foreground">
         {lines.slice(lines.length - tail).join("")}
@@ -337,13 +364,13 @@ function Unchanged({
   );
 }
 
-const KIND_WORDS: Record<VersionKind, string> = {
-  [VersionKind.$zero]: "",
-  [VersionKind.KindCreate]: "Created",
-  [VersionKind.KindEdit]: "Edited",
-  [VersionKind.KindSuggestion]: "Suggestion accepted",
-  [VersionKind.KindCopy]: "Copy applied",
-  [VersionKind.KindUndo]: "Undone",
+const KIND_WORDS: Record<VersionKind, Word | undefined> = {
+  [VersionKind.$zero]: undefined,
+  [VersionKind.KindCreate]: "docs.kind.created",
+  [VersionKind.KindEdit]: "docs.kind.edited",
+  [VersionKind.KindSuggestion]: "docs.kind.suggestion",
+  [VersionKind.KindCopy]: "docs.kind.copy",
+  [VersionKind.KindUndo]: "docs.kind.undone",
 };
 
 // Every version of a document, the latest first, who made it and what
@@ -361,6 +388,7 @@ export function History({
   changed: () => void;
 }) {
   const format = useFormat();
+  const t = useT();
   const read = useCallback(() => core.documentHistory(id), [core, id]);
   const { data, failure, refresh } = usePolled(read);
   const decision = useDecision(() => {
@@ -371,17 +399,24 @@ export function History({
     data?.filter((v) => v.kind === VersionKind.KindUndo).map((v) => v.undoes),
   );
   const line = (v: DocumentVersion) =>
-    [KIND_WORDS[v.kind], v.from && `from ${names(v.from)}`]
+    [
+      KIND_WORDS[v.kind] && t(KIND_WORDS[v.kind] as Word),
+      v.from && t("docs.from", { name: names(v.from) }),
+    ]
       .filter(Boolean)
       .join(" ");
   return (
     <div className="flex flex-col gap-2">
       {(failure || decision.failure) && (
         <p role="alert" className="text-xs text-danger">
-          {decision.failure ?? `Couldn’t read the history: ${failure}`}
+          {decision.failure ??
+            t("docs.historyFailed", { reason: failure ?? "" })}
         </p>
       )}
-      <ol aria-label="History" className="divide-y rounded-xl border bg-card">
+      <ol
+        aria-label={t("docs.history")}
+        className="divide-y rounded-xl border bg-card"
+      >
         {data?.map((v) => (
           <li
             key={v.number}
@@ -394,7 +429,9 @@ export function History({
             <span className="flex min-w-0 flex-col">
               <span className="truncate">
                 <span className="font-semibold">{names(v.author)}</span>{" "}
-                <Badge variant="secondary">{v.authorKind}</Badge>
+                <Badge variant="secondary">
+                  {authorKindWord(t, v.authorKind)}
+                </Badge>
               </span>
               <span className="truncate text-xs text-muted-foreground">
                 {line(v)}
@@ -412,12 +449,12 @@ export function History({
                 size="sm"
                 disabled={decision.working || undone.has(v.number)}
                 onClick={() =>
-                  decision.run("undo the version", () =>
+                  decision.run("docs.undoFailed", () =>
                     core.undoDocumentVersion(id, v.number),
                   )
                 }
               >
-                {undone.has(v.number) ? "Undone" : "Undo"}
+                {undone.has(v.number) ? t("docs.undone") : t("docs.undo")}
               </Button>
             )}
           </li>

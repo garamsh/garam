@@ -2,7 +2,9 @@ import { Button } from "@garam/design/ui/button";
 import { useCallback, useState } from "react";
 
 import type { HubCore, Sent } from "./hub";
+import { useT } from "./i18n";
 import { message } from "./message";
+import type { Word } from "./messages.en";
 import type { Names } from "./names";
 import { Transcript } from "./Transcript";
 import { usePolled } from "./usePolled";
@@ -22,10 +24,11 @@ export function HeldMail({
   done: () => void;
   leave: () => void;
 }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
 
-  const answer = (what: string, call: () => Promise<void>) => {
+  const answer = (what: Word, call: () => Promise<void>) => {
     setBusy(true);
     setFailure(undefined);
     call().then(
@@ -35,7 +38,7 @@ export function HeldMail({
       },
       (error) => {
         setBusy(false);
-        setFailure(`Couldn’t ${what}: ${message(error)}`);
+        setFailure(t(what, { reason: message(error) }));
       },
     );
   };
@@ -43,11 +46,13 @@ export function HeldMail({
   return (
     <div className="flex flex-col items-start gap-3">
       <p className="text-sm">
-        <strong>{names(held.sender)}</strong> to{" "}
-        <strong>{names(held.recipient)}</strong>
+        {t("held.fromTo", {
+          sender: names(held.sender),
+          recipient: names(held.recipient),
+        })}
       </p>
       <p className="text-sm break-words whitespace-pre-wrap">{held.body}</p>
-      <p className="text-sm text-muted-foreground">No rule allows this mail.</p>
+      <p className="text-sm text-muted-foreground">{t("held.noRule")}</p>
       <Context core={core} held={held} names={names} />
       {failure && (
         <p role="alert" className="text-xs text-danger">
@@ -59,23 +64,25 @@ export function HeldMail({
           size="sm"
           disabled={busy}
           onClick={() =>
-            answer("allow the mail", () => core.approveMessage(held.id, false))
+            answer("held.allowFailed", () =>
+              core.approveMessage(held.id, false),
+            )
           }
         >
-          Allow once
+          {t("held.allowOnce")}
         </Button>
         <Button
           variant="outline"
           size="sm"
           disabled={busy}
           onClick={() =>
-            answer("deny the mail", () => core.refuseMessage(held.id))
+            answer("held.denyFailed", () => core.refuseMessage(held.id))
           }
         >
-          Deny
+          {t("held.deny")}
         </Button>
         <Button variant="ghost" size="sm" disabled={busy} onClick={leave}>
-          Leave it
+          {t("held.leave")}
         </Button>
       </div>
     </div>
@@ -93,6 +100,7 @@ function Context({
   held: Sent;
   names: Names;
 }) {
+  const t = useT();
   const [shown, setShown] = useState(false);
   return (
     <>
@@ -104,7 +112,7 @@ function Context({
         aria-expanded={shown}
         onClick={() => setShown(!shown)}
       >
-        Conversation
+        {t("held.conversation")}
       </Button>
       {shown && <HeldConversation core={core} held={held} names={names} />}
     </>
@@ -120,6 +128,7 @@ function HeldConversation({
   held: Sent;
   names: Names;
 }) {
+  const t = useT();
   const read = useCallback(
     () => core.conversationBetween(held.sender, held.recipient),
     [core, held.sender, held.recipient],
@@ -128,14 +137,17 @@ function HeldConversation({
   if (failure) {
     return (
       <p role="alert" className="text-xs text-danger">
-        Couldn’t read the conversation: {failure}
+        {t("held.readFailed", { reason: failure })}
       </p>
     );
   }
   if (entries?.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
-        {names(held.sender)} and {names(held.recipient)} haven’t chatted yet.
+        {t("held.noChat", {
+          sender: names(held.sender),
+          recipient: names(held.recipient),
+        })}
       </p>
     );
   }

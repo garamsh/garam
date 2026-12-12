@@ -2,7 +2,7 @@ import { Button } from "@garam/design/ui/button";
 import { ArrowLeftIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { useFormat } from "./i18n";
+import { useFormat, useT } from "./i18n";
 import { HeldMail } from "./HeldMail";
 import { HubAvatar } from "./HubAvatar";
 import { type HubCore, Kind, type Mail, OWNER, type Sent } from "./hub";
@@ -27,6 +27,7 @@ export function Inbox({ core }: { core: HubCore }) {
   const names = nameOf(participants);
   const isBot = (id: string) =>
     participants?.find((one) => one.id === id)?.kind === Kind.KindBot;
+  const t = useT();
   const read = useCallback(() => core.inbox(OWNER), [core]);
   const { data: mails, failure, refresh } = usePolled(read);
   const held = usePolled(core.heldMessages);
@@ -70,7 +71,7 @@ export function Inbox({ core }: { core: HubCore }) {
     core
       .markRead(row.mail.id)
       .then(refresh, (error) =>
-        setMarkFailure(`Couldn’t mark the mail read: ${message(error)}`),
+        setMarkFailure(t("inbox.markFailed", { reason: message(error) })),
       );
   };
 
@@ -78,11 +79,13 @@ export function Inbox({ core }: { core: HubCore }) {
   const empty = mails && held.data && rows.length === 0;
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="pt-2 text-2xl font-bold tracking-tight">Inbox</h1>
+      <h1 className="pt-2 text-2xl font-bold tracking-tight">
+        {t("inbox.title")}
+      </h1>
       <Waiting core={core} names={names} />
       {readFailure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read the inbox: {readFailure}
+          {t("inbox.readFailed", { reason: readFailure })}
         </p>
       )}
       {markFailure && (
@@ -90,12 +93,14 @@ export function Inbox({ core }: { core: HubCore }) {
           {markFailure}
         </p>
       )}
-      {empty && <p className="text-sm text-muted-foreground">No mail yet.</p>}
+      {empty && (
+        <p className="text-sm text-muted-foreground">{t("inbox.none")}</p>
+      )}
       {rows.length > 0 && (
         <div className="flex items-start gap-6">
           <ul
             ref={list}
-            aria-label="Mail"
+            aria-label={t("inbox.mail")}
             className={`w-full flex-col gap-0.5 md:flex md:w-72 md:shrink-0 ${chosen ? "hidden" : "flex"}`}
           >
             {rows.map((row) => {
@@ -126,12 +131,12 @@ export function Inbox({ core }: { core: HubCore }) {
                         </span>
                         {unread && (
                           <span className="text-xs font-semibold text-primary">
-                            Unread
+                            {t("mail.unread")}
                           </span>
                         )}
                         {"held" in row && (
                           <span className="text-xs font-semibold text-danger">
-                            Held
+                            {t("inbox.held")}
                           </span>
                         )}
                         <time
@@ -153,17 +158,17 @@ export function Inbox({ core }: { core: HubCore }) {
           <section
             ref={pane}
             tabIndex={-1}
-            aria-label="Opened mail"
+            aria-label={t("inbox.opened")}
             className={`min-w-0 flex-1 flex-col gap-3 md:flex ${chosen ? "flex" : "hidden"}`}
           >
             <Button
               variant="ghost"
               size="sm"
               className="self-start md:hidden"
-              aria-label="Back to the mail list"
+              aria-label={t("inbox.backToList")}
               onClick={close}
             >
-              <ArrowLeftIcon aria-hidden /> Mail
+              <ArrowLeftIcon aria-hidden /> {t("inbox.mail")}
             </Button>
             {chosen && "held" in chosen && (
               <HeldMail
@@ -194,7 +199,9 @@ export function Inbox({ core }: { core: HubCore }) {
                 </div>
                 <Reply key={chosen.mail.id}>
                   <MailForm
-                    label={`Reply to ${names(chosen.mail.sender)}`}
+                    label={t("inbox.replyTo", {
+                      name: names(chosen.mail.sender),
+                    })}
                     send={(body) =>
                       core.sendMail(chosen.mail.sender, body, chosen.mail.id)
                     }

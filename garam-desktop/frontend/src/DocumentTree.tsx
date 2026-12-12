@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight, FileText, Folder } from "lucide-react";
 
 import type { DocumentFolder, DocumentSummary } from "./hub";
+import { useT } from "./i18n";
 
 // What the tree has selected: a document, or a folder, "" being the
 // top.
@@ -27,6 +28,7 @@ export function DocumentTree({
   select: (what: Selected) => void;
   toggle: (folder: string) => void;
 }) {
+  const t = useT();
   const level = (parent: string, depth: number): React.ReactNode => [
     ...folders
       .filter((f) => f.parent === parent)
@@ -76,11 +78,11 @@ export function DocumentTree({
   ];
 
   return (
-    <nav aria-label="Documents" className="flex flex-col gap-0.5">
+    <nav aria-label={t("docs.title")} className="flex flex-col gap-0.5">
       <Row
         depth={0}
         active={selected?.at === "folder" && selected.id === ""}
-        label="All documents"
+        label={t("docs.all")}
         onClick={() => select({ at: "folder", id: "" })}
         icon={<Folder className="size-4" aria-hidden />}
       />

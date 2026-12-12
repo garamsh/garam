@@ -22,6 +22,7 @@ import { yCollab } from "y-codemirror.next";
 import type * as Y from "yjs";
 
 import { DocumentFormat, type Suggestion } from "./hub";
+import { useT } from "./i18n";
 
 // A suggestion as the editor draws it: where it stands in the text, and
 // who made it.
@@ -32,6 +33,8 @@ export interface InlineSuggestion {
 
 export interface SuggestionActions {
   decide: (suggestion: Suggestion, accept: boolean) => void;
+  // The words of the buttons, in the person's language.
+  t: ReturnType<typeof useT>;
 }
 
 const setSuggestions = StateEffect.define<InlineSuggestion[]>();
@@ -69,8 +72,8 @@ class SuggestionWidget extends WidgetType {
     by.textContent = author;
     root.append(by);
     for (const [label, accept] of [
-      ["Refuse", false],
-      ["Accept", true],
+      [this.actions.t("docs.refuse"), false],
+      [this.actions.t("docs.accept"), true],
     ] as const) {
       const button = document.createElement("button");
       button.type = "button";
@@ -79,7 +82,7 @@ class SuggestionWidget extends WidgetType {
       button.textContent = label;
       button.setAttribute(
         "aria-label",
-        `${label} the suggestion from ${author}`,
+        this.actions.t("docs.suggestionFrom", { action: label, author }),
       );
       button.addEventListener("mousedown", (e) => e.preventDefault());
       button.addEventListener("click", () =>
@@ -263,6 +266,7 @@ export function DocumentText({
   latest.current = decide;
   const first = useRef(suggestions);
   first.current = suggestions;
+  const t = useT();
   const [hidden, setHidden] = useState(0);
   const [refused, setRefused] = useState(false);
 
@@ -270,6 +274,7 @@ export function DocumentText({
     if (!host.current) return;
     let made: EditorView | undefined;
     const field = suggestionField({
+      t,
       decide: (s, accept) => {
         // Accepting is allowed only where the text it replaces still
         // stands, which others may have changed since it was drawn.
@@ -288,7 +293,7 @@ export function DocumentText({
       extensions: [
         keymap.of(defaultKeymap),
         EditorView.lineWrapping,
-        EditorView.contentAttributes.of({ "aria-label": "Content" }),
+        EditorView.contentAttributes.of({ "aria-label": t("docs.content") }),
         ...languageOf(format),
         yCollab(text, null),
         field,
@@ -304,7 +309,7 @@ export function DocumentText({
       made.destroy();
       view.current = undefined;
     };
-  }, [text, format]);
+  }, [text, format, t]);
 
   // What is drawn changes with the suggestions' content, not with the
   // identity of the list that carries them.
@@ -323,15 +328,15 @@ export function DocumentText({
       <div ref={host} className="rounded-md border bg-background" />
       {refused && (
         <p role="alert" className="text-xs text-danger">
-          The text it replaces changed, so it was not accepted.
+          {t("docs.notAccepted")}
         </p>
       )}
       {hidden > 0 && (
         <p className="text-xs text-muted-foreground">
           {hidden === 1
-            ? "1 suggestion is not shown here."
-            : `${hidden} suggestions are not shown here.`}{" "}
-          See Suggestions.
+            ? t("docs.hiddenOne")
+            : t("docs.hiddenMany", { count: hidden })}{" "}
+          {t("docs.seeSuggestions")}
         </p>
       )}
     </div>

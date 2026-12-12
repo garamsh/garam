@@ -34,15 +34,17 @@ import { HubAvatar } from "./HubAvatar";
 import { message } from "./message";
 import { type Names, nameOf } from "./names";
 import { StarButton } from "./StarButton";
+import { useT } from "./i18n";
+import type { Word } from "./messages.en";
 import { usePolled } from "./usePolled";
 
 // The formats, in the words the form shows them in. Go's zero value,
 // which the core never answers, has none.
-const FORMATS: Partial<Record<DocumentFormat, string>> = {
-  md: "Markdown",
-  html: "HTML",
-  txt: "Text",
-  canvas: "Canvas",
+const FORMATS: Partial<Record<DocumentFormat, Word>> = {
+  md: "docs.format.md",
+  html: "docs.format.html",
+  txt: "docs.format.txt",
+  canvas: "docs.format.canvas",
 };
 
 // What the screen shows beside the tree: what the tree has selected, or
@@ -62,6 +64,7 @@ export function Documents({
   // How a document is edited live.
   link?: DocumentLink;
 }) {
+  const t = useT();
   const participants = usePolled(core.participants);
   const names = nameOf(participants.data);
   const documents = usePolled(core.documents);
@@ -87,17 +90,19 @@ export function Documents({
     <div className="flex gap-6">
       <aside className="flex w-64 shrink-0 flex-col gap-3 pt-2">
         <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-bold tracking-tight">Documents</h1>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {t("docs.title")}
+          </h1>
         </div>
         <div className="flex gap-2">
           <Button
             size="sm"
             onClick={() => setShowing({ at: "writing", folder: here })}
           >
-            New document
+            {t("docs.newDocument")}
           </Button>
           <Button variant="outline" size="sm" onClick={() => setNaming(true)}>
-            New folder
+            {t("docs.newFolder")}
           </Button>
         </div>
         {naming && (
@@ -115,7 +120,7 @@ export function Documents({
         )}
         {failure && (
           <p role="alert" className="text-xs text-danger">
-            Couldn’t read the documents: {failure}
+            {t("docs.readFailed", { reason: failure })}
           </p>
         )}
         <DocumentTree
@@ -191,6 +196,7 @@ function FolderForm({
   parent: string;
   done: (made?: DocumentFolder) => void;
 }) {
+  const t = useT();
   const [name, setName] = useState("");
   const [failure, setFailure] = useState<string>();
   const make = (event: React.FormEvent) => {
@@ -199,13 +205,13 @@ function FolderForm({
     core
       .createDocumentFolder(name.trim(), parent)
       .then(done, (error) =>
-        setFailure(`Couldn’t make the folder: ${message(error)}`),
+        setFailure(t("docs.makeFolderFailed", { reason: message(error) })),
       );
   };
   return (
     <form onSubmit={make} className="flex flex-col gap-2">
       <Input
-        aria-label="Folder name"
+        aria-label={t("docs.folderName")}
         autoFocus
         value={name}
         onChange={(event) => setName(event.target.value)}
@@ -222,10 +228,10 @@ function FolderForm({
           size="sm"
           onClick={() => done()}
         >
-          Cancel
+          {t("docs.cancel")}
         </Button>
         <Button type="submit" size="sm" disabled={!name.trim()}>
-          Make
+          {t("docs.make")}
         </Button>
       </div>
     </form>
@@ -241,11 +247,12 @@ function About({
   names: Names;
 }) {
   const format = useFormat();
+  const t = useT();
   return (
     <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-      <span>by {names(document.author)}</span>
+      <span>{t("docs.by", { name: names(document.author) })}</span>
       {document.editor !== document.author && (
-        <span>· changed by {names(document.editor)}</span>
+        <span>· {t("docs.changedBy", { name: names(document.editor) })}</span>
       )}
       <time dateTime={document.changedAt}>
         · {format.dateTime(document.changedAt)}
@@ -256,12 +263,12 @@ function About({
 
 const VIEWS = ["read", "edit", "suggestions", "copies", "history"] as const;
 type View = (typeof VIEWS)[number];
-const VIEW_WORDS: Record<View, string> = {
-  read: "Read",
-  edit: "Edit",
-  suggestions: "Suggestions",
-  copies: "Copies",
-  history: "History",
+const VIEW_WORDS: Record<View, Word> = {
+  read: "docs.view.read",
+  edit: "docs.view.edit",
+  suggestions: "docs.suggestions",
+  copies: "docs.copies",
+  history: "docs.history",
 };
 
 function DocumentView({
@@ -279,6 +286,7 @@ function DocumentView({
   back: () => void;
   edit: () => void;
 }) {
+  const t = useT();
   // Absent until the core answers. html is the frame's, for md and
   // html.
   const [shown, setShown] = useState<{
@@ -346,11 +354,13 @@ function DocumentView({
         },
         (error) =>
           setDecideFailure(
-            `Couldn’t ${accept ? "accept" : "refuse"} the suggestion: ${message(error)}`,
+            t(accept ? "docs.acceptFailed" : "docs.refuseFailed", {
+              reason: message(error),
+            }),
           ),
       );
     },
-    [core, suggestions, again],
+    [core, suggestions, again, t],
   );
 
   return (
@@ -358,10 +368,10 @@ function DocumentView({
       {failure && (
         <div className="flex flex-col items-start gap-2">
           <p role="alert" className="text-xs text-danger">
-            Couldn’t read the document: {failure}
+            {t("docs.documentFailed", { reason: failure })}
           </p>
           <Button variant="outline" onClick={read}>
-            Try again
+            {t("docs.tryAgain")}
           </Button>
         </div>
       )}
@@ -379,21 +389,27 @@ function DocumentView({
               )}
               <About document={shown.document} names={names} />
               <p className="text-xs text-muted-foreground">
-                Access: {LEVEL_WORDS[level ?? shown.level]}
+                {t("docs.accessIs", {
+                  level: t(LEVEL_WORDS[level ?? shown.level]),
+                })}
               </p>
             </div>
             <div className="ml-auto flex shrink-0 gap-2">
               <StarButton kind="document" id={id} name={shown.document.title} />
               <Button variant="outline" onClick={edit}>
-                Details
+                {t("docs.details")}
               </Button>
               <Button variant="outline" onClick={() => setRemoving(true)}>
-                Remove
+                {t("docs.remove")}
               </Button>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label="View" className="flex gap-1">
+            <div
+              role="group"
+              aria-label={t("docs.view")}
+              className="flex gap-1"
+            >
               {VIEWS.map((one) => (
                 <Button
                   key={one}
@@ -405,18 +421,18 @@ function DocumentView({
                     setWriting(false);
                   }}
                 >
-                  {VIEW_WORDS[one]}
+                  {t(VIEW_WORDS[one])}
                   {one === "suggestions" && open ? ` ${open}` : ""}
                 </Button>
               ))}
             </div>
             {editors.data && editors.data.length > 0 && (
               <p
-                aria-label="Editing now"
+                aria-label={t("docs.editingNow")}
                 className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground"
               >
                 <span aria-hidden className="size-2 rounded-full bg-ok" />
-                Editing:{" "}
+                {t("docs.editing")}{" "}
                 {editors.data.map((e, i) => (
                   <span key={e.participant} className="flex items-center gap-1">
                     <HubAvatar id={e.participant} size={18} />
@@ -515,13 +531,14 @@ function RemoveDialog({
   removed: () => void;
   close: () => void;
 }) {
+  const t = useT();
   const [working, setWorking] = useState(false);
   const [failure, setFailure] = useState<string>();
   const remove = () => {
     setWorking(true);
     setFailure(undefined);
     core.removeDocument(document.id).then(removed, (error) => {
-      setFailure(`Couldn’t remove the document: ${message(error)}`);
+      setFailure(t("docs.removeDocFailed", { reason: message(error) }));
       setWorking(false);
     });
   };
@@ -529,10 +546,10 @@ function RemoveDialog({
     <AlertDialog open onOpenChange={(open) => !open && !working && close()}>
       <AlertDialogContent className="gap-3 p-6">
         <AlertDialogTitle className="text-xl font-bold">
-          Remove “{document.title}”?
+          {t("docs.removeDocAsk", { title: document.title })}
         </AlertDialogTitle>
         <AlertDialogDescription>
-          It is gone for you and for every bot, and can’t be brought back.
+          {t("docs.removeDocBody")}
         </AlertDialogDescription>
         {failure && (
           <p role="alert" className="text-xs text-danger">
@@ -540,9 +557,11 @@ function RemoveDialog({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <AlertDialogCancel disabled={working}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={working}>
+            {t("docs.cancel")}
+          </AlertDialogCancel>
           <Button variant="destructive" onClick={remove} disabled={working}>
-            Remove
+            {t("docs.remove")}
           </Button>
         </div>
       </AlertDialogContent>
@@ -575,6 +594,7 @@ function DocumentForm({
   folders: DocumentFolder[];
   done: (id?: string) => void;
 }) {
+  const t = useT();
   // Absent while the document to change is read.
   const [draft, setDraft] = useState<DocumentDraft | undefined>(
     id ? undefined : { ...EMPTY, folder },
@@ -621,7 +641,7 @@ function DocumentForm({
     ).then(
       (kept) => done(kept.id),
       (error) => {
-        setFailure(`Couldn’t save the document: ${message(error)}`);
+        setFailure(t("docs.saveFailed", { reason: message(error) }));
         setSaving(false);
       },
     );
@@ -630,18 +650,18 @@ function DocumentForm({
   return (
     <form onSubmit={save} className="flex flex-col gap-4 pt-2">
       <h1 className="text-2xl font-bold tracking-tight">
-        {id ? "Details" : "New document"}
+        {id ? t("docs.details") : t("docs.newDocument")}
       </h1>
       {readFailure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read the document: {readFailure}
+          {t("docs.documentFailed", { reason: readFailure })}
         </p>
       )}
       {draft && (
         // Nothing changes under a save on its way.
         <fieldset disabled={saving} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Title
+            {t("docs.titleLabel")}
             <Input
               value={draft.title}
               onChange={(event) => change({ title: event.target.value })}
@@ -649,7 +669,7 @@ function DocumentForm({
             />
           </label>
           <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Description
+            {t("docs.description")}
             <Input
               value={draft.description}
               onChange={(event) => change({ description: event.target.value })}
@@ -657,13 +677,13 @@ function DocumentForm({
             />
           </label>
           <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Folder
+            {t("docs.folder")}
             <select
               value={draft.folder}
               onChange={(event) => change({ folder: event.target.value })}
               className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
             >
-              <option value="">All documents</option>
+              <option value="">{t("docs.all")}</option>
               {folders.map((one) => (
                 <option key={one.id} value={one.id}>
                   {one.name}
@@ -673,7 +693,7 @@ function DocumentForm({
           </label>
           {!id && (
             <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Format
+              {t("docs.format")}
               <select
                 value={draft.format}
                 onChange={(event) =>
@@ -683,7 +703,7 @@ function DocumentForm({
               >
                 {(Object.keys(FORMATS) as DocumentFormat[]).map((format) => (
                   <option key={format} value={format}>
-                    {FORMATS[format]}
+                    {FORMATS[format] && t(FORMATS[format])}
                   </option>
                 ))}
               </select>
@@ -696,10 +716,10 @@ function DocumentForm({
           )}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => done(id)}>
-              Cancel
+              {t("docs.cancel")}
             </Button>
             <Button type="submit" disabled={!draft.title.trim()}>
-              Save
+              {t("docs.save")}
             </Button>
           </div>
         </fieldset>

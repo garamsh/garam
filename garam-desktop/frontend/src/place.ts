@@ -112,6 +112,13 @@ export const core = {
   restart: async (name: string) => {
     await PlaceService.Restart(name);
   },
+  // Whether a change of the Bot waits for its current task.
+  changePending: async (name: string) => await PlaceService.ChangePending(name),
+  // Drops the change that waits; the task goes on and the bot stays as
+  // it was.
+  cancelChange: async (name: string) => {
+    await PlaceService.CancelChange(name);
+  },
   readBot: async (name: string) => await PlaceService.Settings(name),
   // Changes the Bot to the form. A running Bot restarts, which cancels
   // the task in hand.

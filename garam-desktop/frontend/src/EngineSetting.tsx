@@ -123,12 +123,15 @@ export function EngineSetting({
                   Engine
                 </label>
                 <span id={hint} className="text-xs text-muted-foreground">
-                  Changing it waits for the bot’s current task, then restarts the bot.
+                  {bot.stopping
+                    ? "The bot is pausing, so it can’t be changed now. Start it again first, or wait until it has paused."
+                    : "Changing it waits for the bot’s current task, then restarts the bot."}
                 </span>
               </div>
               <select
                 id={id}
                 aria-describedby={hint}
+                disabled={bot.stopping && !saving}
                 value={current}
                 onChange={(event) => {
                   setFailure(undefined);

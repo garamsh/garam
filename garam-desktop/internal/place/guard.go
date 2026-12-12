@@ -13,12 +13,60 @@ import (
 var ErrBotBusy = errorx.New(errorx.KindFailedPrecondition,
 	"the bot is stopping or being deleted: change it once it has stopped, or start it first")
 
+// ErrChangeCancelled is a change that was dropped by CancelChange while
+// it waited for the Bot's task: nothing was changed.
+var ErrChangeCancelled = errorx.New(errorx.KindCanceled,
+	"the change was cancelled before it was made")
+
+// ErrNoChange is a CancelChange for a Bot that has no change waiting.
+var ErrNoChange = errorx.New(errorx.KindFailedPrecondition,
+	"the bot has no change waiting for its task")
+
 // guard orders the changes of one Bot: they run one at a time, each on
 // the Bot the one before left, and a delete in wait is not undone by one.
 type guard struct {
 	mu       sync.Mutex
 	turns    map[string]chan struct{}
 	deleting map[string]int
+	// waits is the cancel of the change of each Bot that waits for its
+	// task to end.
+	waits map[string]context.CancelCauseFunc
+}
+
+// waiting marks the Bot name as holding a change that waits for its
+// task, which cancel drops, and answers the function that clears it.
+func (g *guard) waiting(name string, cancel context.CancelCauseFunc) func() {
+	g.mu.Lock()
+	if g.waits == nil {
+		g.waits = map[string]context.CancelCauseFunc{}
+	}
+	g.waits[name] = cancel
+	g.mu.Unlock()
+	return func() {
+		g.mu.Lock()
+		delete(g.waits, name)
+		g.mu.Unlock()
+	}
+}
+
+// cancelWait drops the change of the Bot name that waits, and reports
+// whether there was one.
+func (g *guard) cancelWait(name string) bool {
+	g.mu.Lock()
+	cancel, ok := g.waits[name]
+	g.mu.Unlock()
+	if ok {
+		cancel(ErrChangeCancelled)
+	}
+	return ok
+}
+
+// isWaiting reports whether a change of the Bot name waits for its task.
+func (g *guard) isWaiting(name string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	_, ok := g.waits[name]
+	return ok
 }
 
 // turn waits until no other change of the Bot name runs, or ctx ends,

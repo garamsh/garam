@@ -12,7 +12,7 @@ import {
   TabsTrigger,
 } from "@garam/design/ui/tabs";
 import { EllipsisIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Automations } from "./Automations";
 import { BotConnectors } from "./BotConnectors";
@@ -61,6 +61,21 @@ export function BotScreen({
 }) {
   const [asking, setAsking] = useState<"pause" | "stop-now" | "restart">();
   const [failure, setFailure] = useState<string>();
+  // A change of the bot waits for its task, as the core holds it.
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    core.changePending(name).then(setPending, () => setPending(false));
+  }, [core, name, bot]);
+  const cancelChange = () => {
+    setFailure(undefined);
+    core.cancelChange(name).then(
+      () => {
+        setPending(false);
+        changed();
+      },
+      (error: unknown) => setFailure(message(error)),
+    );
+  };
   const close = () => setAsking(undefined);
   const start = () => {
     setFailure(undefined);
@@ -122,6 +137,8 @@ export function BotScreen({
                 bot={bot}
                 now={now}
                 resume={start}
+                pending={pending}
+                cancelChange={cancelChange}
                 stopNow={() => setAsking("stop-now")}
               />
               {waitsForModel(bot) && <ClaudeLogin core={core} waiting />}
@@ -204,11 +221,16 @@ function Now({
   bot,
   now,
   resume,
+  pending,
+  cancelChange,
   stopNow,
 }: {
   bot: Bot;
   now: number;
   resume: () => void;
+  // A change of the bot waits for this task to end.
+  pending: boolean;
+  cancelChange: () => void;
   stopNow: () => void;
 }) {
   const state = stateOf(bot);
@@ -235,17 +257,21 @@ function Now({
       )}
       {state.kind === "pausing" && current && (
         <div className="flex items-center gap-2">
-          <p className="text-xs text-muted-foreground">
-            A change to the bot waits for this task to end.
-          </p>
-          <Button
-            size="sm"
-            variant="outline"
-            className="ml-auto"
-            onClick={stopNow}
-          >
-            Stop the task now…
-          </Button>
+          {pending && (
+            <p className="text-xs text-muted-foreground">
+              A change to the bot waits for this task to end.
+            </p>
+          )}
+          <div className="ml-auto flex gap-2">
+            {pending && (
+              <Button size="sm" variant="outline" onClick={cancelChange}>
+                Cancel the change
+              </Button>
+            )}
+            <Button size="sm" variant="outline" onClick={stopNow}>
+              Stop the task now…
+            </Button>
+          </div>
         </div>
       )}
       {bot.stopped && (

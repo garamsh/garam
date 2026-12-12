@@ -380,7 +380,7 @@ func (c *Client) edit(ctx context.Context, name string, ready func() error, chan
 		if _, err := c.Stop(ctx, name, StopAfterCurrent); err != nil {
 			return err
 		}
-		if err := c.awaitStopped(ctx, name); err != nil {
+		if err := c.wait(ctx, name); err != nil {
 			// The Bot goes on as it was, on its old spec: the stop
 			// pending is cancelled by a start that the end of ctx
 			// does not stop.
@@ -395,6 +395,41 @@ func (c *Client) edit(ctx context.Context, name string, ready func() error, chan
 		err = errors.Join(err, fmt.Errorf("%s is stopped and was not started again: %w", name, startErr))
 	}
 	return err
+}
+
+// wait is awaitStopped as a change that can be dropped: while it runs,
+// ChangePending is true and CancelChange ends it with ErrChangeCancelled.
+func (c *Client) wait(ctx context.Context, name string) error {
+	waitCtx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	defer c.guard.waiting(name, cancel)()
+	err := c.awaitStopped(waitCtx, name)
+	if err != nil && ctx.Err() == nil && errors.Is(context.Cause(waitCtx), ErrChangeCancelled) {
+		return errorx.Wrap(ErrChangeCancelled, name)
+	}
+	return err
+}
+
+// ChangePending reports whether a change of the Bot name waits for its
+// current task to end.
+func (c *Client) ChangePending(name string) bool {
+	return c.guard.isWaiting(name)
+}
+
+// CancelChange drops the change of the Bot name that waits for its
+// task, which the change's caller is told by ErrChangeCancelled, and
+// returns once the Bot runs on its old spec again. A Bot with no change
+// waiting is ErrNoChange. The task is not stopped.
+func (c *Client) CancelChange(ctx context.Context, name string) error {
+	if !c.guard.cancelWait(name) {
+		return errorx.Wrap(ErrNoChange, name)
+	}
+	end, err := c.guard.turn(ctx, name)
+	if err != nil {
+		return err
+	}
+	end()
+	return nil
 }
 
 // resume starts the Bot name again after a wait that failed, unless

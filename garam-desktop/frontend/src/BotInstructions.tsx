@@ -84,12 +84,22 @@ export function BotInstructions({
       )}
       {writable && (
         <div className="flex items-center justify-end gap-3">
-          {!bot.stopped && (
+          {bot.stopping && !saving ? (
             <span className="text-xs text-muted-foreground">
-              Saving waits for the bot’s current task, then restarts the bot.
+              The bot is pausing, so it can’t be changed now. Start it again
+              first, or wait until it has paused.
             </span>
+          ) : (
+            !bot.stopped && (
+              <span className="text-xs text-muted-foreground">
+                Saving waits for the bot’s current task, then restarts the bot.
+              </span>
+            )
           )}
-          <Button onClick={save} disabled={saving || text === kept}>
+          <Button
+            onClick={save}
+            disabled={saving || text === kept || (bot.stopping && !saving)}
+          >
             {saving ? "Saving…" : "Save"}
           </Button>
         </div>

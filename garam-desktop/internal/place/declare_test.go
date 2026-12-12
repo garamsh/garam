@@ -501,3 +501,64 @@ func TestDeleteAfterTask_RefusesABotReadFromAFile(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, before.Revision, after.Revision)
 }
+
+func TestCancelChange_DropsTheChangeWaitingForTheTaskAndLeavesTheTaskRunning(t *testing.T) {
+	daemon := serve(t)
+	waiting := make(chan struct{})
+	var once sync.Once
+	client := place.New(func(ctx context.Context, _ time.Duration) error {
+		once.Do(func() { close(waiting) })
+		<-ctx.Done()
+		return ctx.Err()
+	})
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
+	assert.False(t, client.ChangePending("mira"), "nothing waits before a change is asked")
+	errs := make(chan error, 1)
+	go func() { errs <- client.UpdateBot(t.Context(), "mira", settings("Engineer")) }()
+	<-waiting
+	assert.True(t, client.ChangePending("mira"))
+
+	require.NoError(t, client.CancelChange(t.Context(), "mira"))
+
+	require.ErrorIs(t, <-errs, place.ErrChangeCancelled)
+	assert.False(t, client.ChangePending("mira"))
+	assert.Equal(t, "Game Lead", rawBot(t, "mira").Spec.Persona.Role)
+	after, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.False(t, after.Stopped)
+	assert.False(t, after.Stopping, "the Bot does not stop when its task ends")
+}
+
+func TestCancelChange_OfABotWithNoChangeWaitingIsRefused(t *testing.T) {
+	daemon := serve(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
+	_, err = client.Stop(t.Context(), "mira", place.StopAfterCurrent)
+	require.NoError(t, err)
+
+	err = client.CancelChange(t.Context(), "mira")
+
+	require.ErrorIs(t, err, place.ErrNoChange)
+	after, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.True(t, after.Stopping, "a pause of someone else's is not a change and stays")
+}
+
+func TestUpdateBot_OfABotThatIsPausingIsRefusedAndChangesNothing(t *testing.T) {
+	daemon := serve(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
+	_, err = client.Stop(t.Context(), "mira", place.StopAfterCurrent)
+	require.NoError(t, err)
+
+	err = client.UpdateBot(t.Context(), "mira", settings("Engineer"))
+
+	require.ErrorIs(t, err, place.ErrBotBusy)
+	assert.Equal(t, "Game Lead", rawBot(t, "mira").Spec.Persona.Role)
+}

@@ -205,8 +205,11 @@ without actions can report a dismissal as a click.
   quitting ends, which the app starts again on the spec it had. Changes
   of one Bot run one after another; one asked of a Bot that is being
   deleted, or is stopping for a pause, is refused, so it never undoes
-  either. The Bot's screen says a change waits for the task and offers
-  to stop it now. A Bot that was stopped stays so. The page lists
+  either: the forms of a pausing Bot are disabled and say so. While a
+  change waits (`PlaceService.ChangePending`), the Bot's screen says so
+  and offers to cancel it (`PlaceService.CancelChange`, which leaves
+  the task running and the Bot on its old spec) apart from stopping
+  the task now. A Bot that was stopped stays so. The page lists
   the engines of the catalog, each with what this PC lacks to run it,
   changes a bot's engine through `ParticipantService.SetEngine` so the
   hub's record follows, and asks before the change, saying it restarts

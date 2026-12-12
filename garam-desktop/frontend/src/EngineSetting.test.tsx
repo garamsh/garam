@@ -250,3 +250,13 @@ test("says why the engine could not be read", async () => {
     "Couldn’t read the engine: the place is down",
   );
 });
+
+test("cannot be changed while the bot is pausing, and says why", async () => {
+  await open(fake(botSettings()).core, { ...busy, stopping: true });
+
+  expect(select().disabled).toBe(true);
+  const hint = select().getAttribute("aria-describedby")!;
+  expect(document.getElementById(hint)?.textContent).toContain(
+    "The bot is pausing, so it can’t be changed now.",
+  );
+});

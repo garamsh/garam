@@ -130,6 +130,18 @@ func (s *PlaceService) UpdateBot(ctx context.Context, name string, form place.Se
 	return StopAnswer{}, err
 }
 
+// ChangePending reports whether a change of the Bot name waits for its
+// current task to end.
+func (s *PlaceService) ChangePending(name string) bool {
+	return s.client.ChangePending(name)
+}
+
+// CancelChange drops the change of the Bot name that waits for its
+// current task. The task is not stopped, and the Bot runs on as it was.
+func (s *PlaceService) CancelChange(ctx context.Context, name string) error {
+	return s.client.CancelChange(ctx, name)
+}
+
 // DeleteAnswer is what a delete that failed in no other way came to.
 type DeleteAnswer struct {
 	// Deleted says the Bot is gone. False with no error is an undo: the

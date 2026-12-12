@@ -28,6 +28,22 @@ export function Bots(): $CancellablePromise<$models.Listing> {
 }
 
 /**
+ * CancelChange drops the change of the Bot name that waits for its
+ * current task. The task is not stopped, and the Bot runs on as it was.
+ */
+export function CancelChange(name: string): $CancellablePromise<void> {
+    return $Call.ByID(4067188556, name);
+}
+
+/**
+ * ChangePending reports whether a change of the Bot name waits for its
+ * current task to end.
+ */
+export function ChangePending(name: string): $CancellablePromise<boolean> {
+    return $Call.ByID(815683957, name);
+}
+
+/**
  * CreateBot writes a new Bot of this PC's own from the form. A name any
  * Bot of the place holds is refused with place.ErrExists.
  */

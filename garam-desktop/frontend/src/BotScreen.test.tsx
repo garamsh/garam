@@ -70,8 +70,9 @@ const stopped: Bot = {
 
 // A core holding one Bot, whose stop and start change it as the
 // daemon's do. tooOld answers as a 0.1 daemon does.
-function fake(first: Bot, { tooOld = false } = {}) {
+function fake(first: Bot, { tooOld = false, pending = false } = {}) {
   let bot = first;
+  let waiting = pending;
   const core = {
     ...stubAccount,
     ...stubLogin,
@@ -108,6 +109,11 @@ function fake(first: Bot, { tooOld = false } = {}) {
       bot = busy;
     }),
     restart: vi.fn(async () => {}),
+    changePending: vi.fn(async () => waiting),
+    cancelChange: vi.fn(async () => {
+      waiting = false;
+      bot = busy;
+    }),
     openLink: vi.fn(),
   } satisfies Core;
   return core;
@@ -234,11 +240,50 @@ test("pauses after the task by default, and undoes it", async () => {
   expect(row()).toContain("Working");
 });
 
-test("offers to stop a task that a pause or a change waits for", async () => {
-  const core = fake({ ...busy, stopping: true });
+test("says a change waits only while one is pending, and offers to cancel it", async () => {
+  const core = fake({ ...busy, stopping: true }, { pending: true });
   await openBot(core);
 
-  expect(screen.getByText(/waits for this task to end/)).toBeTruthy();
+  expect(await screen.findByText(/waits for this task to end/)).toBeTruthy();
+  await press("Cancel the change");
+
+  expect(core.cancelChange).toHaveBeenCalledWith("reviewer");
+  expect(core.stop).not.toHaveBeenCalled();
+  expect(screen.queryByText(/waits for this task to end/)).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Cancel the change" }),
+  ).toBeNull();
+  expect(row()).toContain("Working");
+});
+
+test("says nothing of a change for a pause nobody's change waits on", async () => {
+  await openBot(fake({ ...busy, stopping: true }));
+
+  await screen.findByRole("button", { name: "Stop the task now…" });
+  expect(screen.queryByText(/waits for this task to end/)).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Cancel the change" }),
+  ).toBeNull();
+});
+
+test("shows where cancelling the change failed", async () => {
+  const core = fake({ ...busy, stopping: true }, { pending: true });
+  core.cancelChange.mockRejectedValueOnce(
+    new Error("the bot has no change waiting"),
+  );
+  await openBot(core);
+
+  await screen.findByText(/waits for this task to end/);
+  await press("Cancel the change");
+
+  expect(screen.getByRole("alert").textContent).toContain("no change waiting");
+});
+
+test("offers to stop a task that a pause or a change waits for", async () => {
+  const core = fake({ ...busy, stopping: true }, { pending: true });
+  await openBot(core);
+
+  expect(await screen.findByText(/waits for this task to end/)).toBeTruthy();
   await press("Stop the task now…");
   expect(core.stop).not.toHaveBeenCalled();
   await press("Pause now");

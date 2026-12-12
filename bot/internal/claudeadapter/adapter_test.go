@@ -122,7 +122,13 @@ func (r *rig) start(id string) {
 // run gives the session a task of one input and returns the task's events, after it ended.
 func (r *rig) run(session, task, input string) []v1alpha1.Event {
 	r.t.Helper()
-	status, body := r.do(http.MethodPost, "sessions/"+session+"/tasks", v1alpha1.TaskRequest{ID: task, Input: []v1alpha1.Input{{Text: input}}})
+	return r.runWith(session, v1alpha1.TaskRequest{ID: task, Input: []v1alpha1.Input{{Text: input}}})
+}
+
+// runWith gives the session the task and returns the task's events, after it ended.
+func (r *rig) runWith(session string, task v1alpha1.TaskRequest) []v1alpha1.Event {
+	r.t.Helper()
+	status, body := r.do(http.MethodPost, "sessions/"+session+"/tasks", task)
 	require.Equal(r.t, http.StatusAccepted, status, string(body))
 	var events []v1alpha1.Event
 	var after uint64
@@ -133,15 +139,15 @@ func (r *rig) run(session, task, input string) []v1alpha1.Event {
 		require.NoError(r.t, json.Unmarshal(body, &page))
 		after = page.Next
 		for _, e := range page.Events {
-			if e.Task == task {
+			if e.Task == task.ID {
 				events = append(events, e)
 			}
-			if e.Task == task && e.Type == v1alpha1.EventTaskDone {
+			if e.Task == task.ID && e.Type == v1alpha1.EventTaskDone {
 				return events
 			}
 		}
 	}
-	r.t.Fatalf("task %s did not end; events %+v", task, events)
+	r.t.Fatalf("task %s did not end; events %+v", task.ID, events)
 
 	return nil
 }
@@ -694,4 +700,35 @@ func TestAdapter_RefusesASessionNamingAServiceItDoesNotPresent(t *testing.T) {
 
 	assert.Equal(t, http.StatusBadRequest, status, string(body))
 	assert.Contains(t, string(body), v1alpha1.CodeInvalid)
+}
+
+func TestAdapter_GivesTheHarnessTheTasksEnvironmentAlone(t *testing.T) {
+	const value = "granted-secret-value-a41c"
+	r := newRig(t)
+	r.start("s")
+	envOf := func(task v1alpha1.TaskRequest) map[string]string {
+		var seen harnessSeen
+		require.NoError(t, json.Unmarshal([]byte(said(t, r.runWith("s", task))), &seen))
+		env := map[string]string{}
+		for _, entry := range seen.Env {
+			name, value, _ := strings.Cut(entry, "=")
+			env[name] = value
+		}
+		return env
+	}
+
+	env := envOf(v1alpha1.TaskRequest{ID: "one", Input: []v1alpha1.Input{{Text: askEnv}}, Environment: map[string]string{
+		"API_KEY": value,
+	}})
+	assert.Equal(t, value, env["API_KEY"], "the harness, and what it starts, has the task's variable (ENV-1)")
+	assert.Equal(t, "garam-bot-proxy", env["ANTHROPIC_AUTH_TOKEN"], "the adapter's own variable is the harness's")
+
+	status, body := r.do(http.MethodPost, "sessions/s/tasks", v1alpha1.TaskRequest{ID: "reserved", Input: []v1alpha1.Input{{Text: askEnv}},
+		Environment: map[string]string{"ANTHROPIC_AUTH_TOKEN": value}})
+	assert.Equal(t, http.StatusBadRequest, status, "a task cannot name a variable of the adapter's own (ENV-1)")
+	assert.NotContains(t, string(body), value)
+
+	env = envOf(v1alpha1.TaskRequest{ID: "two", Input: []v1alpha1.Input{{Text: askEnv}}})
+	assert.NotContains(t, env, "API_KEY", "the next task, given none, has none")
+
 }

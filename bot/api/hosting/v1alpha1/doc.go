@@ -18,7 +18,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states (VER-1).
-const SpecRelease = "0.3.0"
+const SpecRelease = "0.4.0"
 
 // Version is the version of the protocol these names speak.
 const Version = "hosting/v1alpha1"
@@ -30,11 +30,15 @@ const PathPrefix = "/" + Version + "/"
 const (
 	// AssignmentPath is the assignment's long poll (ASSIGN-1).
 	AssignmentPath = PathPrefix + "assignment"
-	// BotsPath is followed by a bot's name and AvailabilitySuffix (REP-1), or by its name, TasksSegment
-	// and a task's identifier (TASK-1).
+	// BotsPath is followed by a bot's name and AvailabilitySuffix (REP-1), by its name, TasksSegment
+	// and a task's identifier (TASK-1), or by its name, MessagesSegment, a message's identifier and
+	// EnvironmentSuffix (ENV-1).
 	BotsPath           = PathPrefix + "bots/"
 	AvailabilitySuffix = "/availability"
 	TasksSegment       = "/tasks/"
+	// MessagesSegment and EnvironmentSuffix name a message's environment (ENV-1). Since 0.4.0.
+	MessagesSegment   = "/messages/"
+	EnvironmentSuffix = "/environment"
 )
 
 // The query parameters of the assignment (ASSIGN-2).
@@ -196,6 +200,16 @@ var (
 	// messageForm is interface 12's MSG-1 form of a message's identifier.
 	messageForm = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$`)
 )
+
+// MessageEnvironment is the answer of a message's environment (ENV-1): the variables the place holds
+// for the message, by name, which the host gives the harness of the message's task alone (interface
+// 2's ENV-1). Since 0.4.0.
+type MessageEnvironment struct {
+	Environment map[string]string `json:"environment"`
+}
+
+// ValidMessageID says whether id is interface 12's MSG-1 form of a message's identifier (ENV-1).
+func ValidMessageID(id string) bool { return messageForm.MatchString(id) }
 
 // CheckTask refuses a task, under its identifier, that TASK-1 does not take.
 func CheckTask(id string, t Task) error {

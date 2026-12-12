@@ -46,7 +46,7 @@ type hub struct {
 // Give gives through the daemon, and answers as one whose answer was
 // lost on the way back while lost lasts.
 func (h *hub) Give(ctx context.Context, bot, id, content string) error {
-	err := daemon.New(place.New(nil)).Give(ctx, bot, id, content)
+	err := daemon.New(place.New(nil), nil).Give(ctx, bot, id, content)
 	h.inputs.Store(id, content)
 	if h.lost > 0 {
 		h.lost--
@@ -56,15 +56,15 @@ func (h *hub) Give(ctx context.Context, bot, id, content string) error {
 }
 
 func (h *hub) Fits(content string) bool {
-	return daemon.New(place.New(nil)).Fits(content)
+	return daemon.New(place.New(nil), nil).Fits(content)
 }
 
 func (h *hub) Read(ctx context.Context, bot, id string) (message.Result, error) {
-	return daemon.New(place.New(nil)).Read(ctx, bot, id)
+	return daemon.New(place.New(nil), nil).Read(ctx, bot, id)
 }
 
 func (h *hub) Take(ctx context.Context, bot, id string) error {
-	return daemon.New(place.New(nil)).Take(ctx, bot, id)
+	return daemon.New(place.New(nil), nil).Take(ctx, bot, id)
 }
 
 // start opens the app over what an earlier start kept.

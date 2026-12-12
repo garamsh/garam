@@ -122,6 +122,8 @@ func NewHostingHandler(opts HostingOptions) (http.Handler, error) {
 	mux.HandleFunc("GET "+hosting.AssignmentPath, s.authenticated(s.assignment))
 	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.AvailabilitySuffix, s.authenticated(s.report))
 	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.TasksSegment+"{task}", s.authenticated(s.task))
+	mux.HandleFunc("GET "+hosting.BotsPath+"{name}"+hosting.MessagesSegment+"{message}"+hosting.EnvironmentSuffix,
+		s.authenticated(s.environment))
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		refuseHost(w, http.StatusNotFound, hosting.CodeNotFound, "no such call")
 	})
@@ -262,20 +264,49 @@ func (s *hostingServer) task(w http.ResponseWriter, r *http.Request, session Hos
 	taken(w, session.Place.ReportTask(session.Instance, name, id, body))
 }
 
-// assignedBody reads the body of a call about the Bot name into body, refusing a Bot the instance is
-// not assigned before reading anything of it, and a body check refuses.
-func assignedBody(w http.ResponseWriter, r *http.Request, session HostingSession, name string, limit int64, body any, check func() error) bool {
+// environment answers the variables the place holds for one message of an assigned Bot, {} where it
+// holds none (ENV-1). Nothing of them reaches a log line or a refusal (ENV-2).
+func (s *hostingServer) environment(w http.ResponseWriter, r *http.Request, session HostingSession) {
+	if !noBody(w, r) {
+		return
+	}
+	if len(r.URL.Query()) > 0 {
+		refuseHost(w, http.StatusBadRequest, hosting.CodeInvalid, "the call takes no query parameter")
+		return
+	}
+	name, message := r.PathValue("name"), r.PathValue("message")
+	if !assignedTo(session, name) {
+		refuseHost(w, http.StatusForbidden, hosting.CodeUnknownBot, "the place assigned the instance no such bot")
+		return
+	}
+	if !hosting.ValidMessageID(message) {
+		refuseHost(w, http.StatusBadRequest, hosting.CodeInvalid, "the message's identifier is not of MSG-1's form")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	answer(w, http.StatusOK, hosting.MessageEnvironment{Environment: session.Place.MessageEnvironment(name, message)})
+}
+
+// assignedTo says whether the place assigned the Bot name to the session's instance.
+func assignedTo(session HostingSession, name string) bool {
 	assignment, _ := session.Place.Assignment()
-	assigned := false
 	for _, b := range assignment.Bots {
 		var head struct {
 			Metadata struct {
 				Name string `json:"name"`
 			} `json:"metadata"`
 		}
-		assigned = assigned || json.Unmarshal(b.Bot, &head) == nil && head.Metadata.Name == name
+		if json.Unmarshal(b.Bot, &head) == nil && head.Metadata.Name == name {
+			return true
+		}
 	}
-	if !assigned {
+	return false
+}
+
+// assignedBody reads the body of a call about the Bot name into body, refusing a Bot the instance is
+// not assigned before reading anything of it, and a body check refuses.
+func assignedBody(w http.ResponseWriter, r *http.Request, session HostingSession, name string, limit int64, body any, check func() error) bool {
+	if !assignedTo(session, name) {
 		refuseHost(w, http.StatusForbidden, hosting.CodeUnknownBot, "the place assigned the instance no such bot")
 		return false
 	}

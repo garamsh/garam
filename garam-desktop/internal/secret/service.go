@@ -34,6 +34,11 @@ type Service interface {
 	Give(ctx context.Context, id, bot, env string) error
 	// TakeBack takes the secret id back from a bot.
 	TakeBack(ctx context.Context, id, bot string) error
+	// Environment answers the variables the bot's code is given, each
+	// the value of a secret given to it with a variable, read now: a
+	// secret taken back or removed is in no answer after. It is held
+	// only to give one message, and never kept.
+	Environment(ctx context.Context, bot string) (map[string]Value, error)
 
 	// Send sends r as bot. It asks the hub's permission check whether
 	// the bot may use the secret, asking the owner for the grant it
@@ -49,17 +54,23 @@ type service struct {
 	grants     Grants
 	requests   Requests
 	client     *http.Client
+	// reserved says whether the bot's harness reserves a variable's name.
+	reserved func(name string) bool
 }
 
 // NewService returns the Service over repository, with values in
 // keyring, the bots given a secret in grants and their requests for one
 // in requests, sending requests over transport. It follows no redirect,
-// so a value goes to a site of the secret alone.
+// so a value goes to a site of the secret alone. A variable for which
+// reserved answers true is refused when a bot is given a secret with it:
+// the hub's packages reach the bot's interfaces through place alone, so
+// the wiring gives the harness's own list.
 func NewService(
 	repository Repository, keyring Keyring, grants Grants, requests Requests, transport http.RoundTripper,
+	reserved func(name string) bool,
 ) Service {
 	return &service{
-		repository: repository, keyring: keyring, grants: grants, requests: requests,
+		repository: repository, keyring: keyring, grants: grants, requests: requests, reserved: reserved,
 		client: &http.Client{
 			Transport: transport,
 			Timeout:   sendTimeout,

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	automationsqlite "github.com/garamsh/garam/garam-desktop/internal/automation/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
@@ -80,7 +81,21 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	}
 	kept := messagesqlite.New(db)
 	permissions := permission.NewService(permissionsqlite.New(db), participants, kept, parts.Now)
-	messages := message.NewService(kept, participants, permissions, messagedaemon.New(parts.Daemon), parts.Now)
+	// The secrets ask the messages for a grant, so a message reads its
+	// bot's environment from them once both are made.
+	var secrets secret.Service
+	environment := func(ctx context.Context, bot string) (map[string]string, error) {
+		values, err := secrets.Environment(ctx, bot)
+		if err != nil {
+			return nil, err
+		}
+		env := make(map[string]string, len(values))
+		for name, value := range values {
+			env[name] = string(value)
+		}
+		return env, nil
+	}
+	messages := message.NewService(kept, participants, permissions, messagedaemon.New(parts.Daemon, environment), parts.Now)
 	engine, err := documentgoja.New()
 	if err != nil {
 		return Hub{}, err
@@ -93,7 +108,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if account == nil {
 		account = AccountOrganizations{}
 	}
-	secrets := secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites)
+	secrets = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
+		agent.ReservedEnvironmentName)
 	return Hub{
 		Organizations: organization.NewService(organizationsqlite.New(db), participants, account, parts.Now),
 		Participants:  participants,

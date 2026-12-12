@@ -281,7 +281,7 @@ func (a *Adapter) postTask(w http.ResponseWriter, r *http.Request, id string) {
 		return
 	}
 	if earlier, ok := s.tasks[task.ID]; ok {
-		if !reflect.DeepEqual(earlier, task) {
+		if !earlier.Same(task) {
 			refuse(w, http.StatusConflict, v1alpha1.CodeConflict, "task "+task.ID+" holds another body")
 			return
 		}
@@ -292,7 +292,10 @@ func (a *Adapter) postTask(w http.ResponseWriter, r *http.Request, id string) {
 		refuse(w, http.StatusConflict, v1alpha1.CodeBusy, "task "+s.running+" runs")
 		return
 	}
-	s.tasks[task.ID] = task
+	// The environment is the running task's alone, never kept with the session's tasks (ENV-2).
+	kept := task
+	kept.Environment = nil
+	s.tasks[task.ID] = kept
 	texts := make([]string, 0, len(task.Input))
 	for _, in := range task.Input {
 		texts = append(texts, in.Text)

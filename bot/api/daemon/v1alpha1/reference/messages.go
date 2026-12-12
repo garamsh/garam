@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"time"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
@@ -47,6 +48,11 @@ func (s *Server) putMessage(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "content is empty or too long")
 		return
 	}
+	// What a refusal says names a variable at most, never a value (MSG-9).
+	if err := agent.CheckEnvironment(given.Environment); err != nil {
+		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, err.Error())
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.objects[v1alpha1.KindBot+"/"+bot]; !ok {
@@ -62,6 +68,7 @@ func (s *Server) putMessage(w http.ResponseWriter, r *http.Request) {
 		s.messages[bot] = map[string]*v1alpha1.Message{}
 	}
 	s.messages[bot][id] = m
+	// The reference runs no host, so the variables are held for none: nothing keeps them (MSG-9).
 	answer(w, http.StatusCreated, m)
 }
 

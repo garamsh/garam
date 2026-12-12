@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
@@ -97,6 +99,9 @@ func hostedPart(reports *reports, pc func() bool) func(*service, *v1alpha1.Bot) 
 		part.botHeader, part.userLogin = bot.Name, pc()
 		part.available = member.available
 		part.options.TaskHooks = func(BotRef) (TaskReporter, *Drain) { return member, member.drain }
+		part.options.Environments = func(BotRef) EnvironmentSource {
+			return messageEnvironments{client: reports.client, bot: bot.Name}
+		}
 	}
 }
 
@@ -232,6 +237,40 @@ func unavailable(reason string, generation int64, message string, now time.Time)
 // taskPath is the path of the bot's task.
 func taskPath(bot, task string) string {
 	return hosting.BotsPath + url.PathEscape(bot) + hosting.TasksSegment + url.PathEscape(task)
+}
+
+// messageEnvironments reads the environment of a message of bot from the hosting server (interface
+// 9's ENV-1 and ENV-3).
+type messageEnvironments struct {
+	client *hostingClient
+	bot    string
+}
+
+// Environment answers the message's variables. A server before 0.4.0 answers the call 404, which is
+// none; any other failure is answered, so the task waits for the call to be answered.
+func (m messageEnvironments) Environment(ctx context.Context, message string) (map[string]string, error) {
+	answer, err := m.client.call(ctx, http.MethodGet, environmentPath(m.bot, message), nil, nil, hostingTimeout)
+	var refused *hostingRefusal
+	if errors.As(err, &refused) && refused.status == http.StatusNotFound {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var env hosting.MessageEnvironment
+	if err := json.Unmarshal(answer, &env); err != nil {
+		return nil, errors.New("the hosting server answered no environment")
+	}
+	// The error names a variable at most, never a value.
+	if err := agent.CheckEnvironment(env.Environment); err != nil {
+		return nil, fmt.Errorf("the hosting server answered an environment that is not one: %w", err)
+	}
+	return env.Environment, nil
+}
+
+// environmentPath is the path of the environment of the bot's message.
+func environmentPath(bot, message string) string {
+	return hosting.BotsPath + url.PathEscape(bot) + hosting.MessagesSegment + url.PathEscape(message) + hosting.EnvironmentSuffix
 }
 
 func availabilityPath(bot string) string {

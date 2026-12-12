@@ -69,6 +69,7 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/messages/keeps-across-a-restart-and-drops-with-the-bot` | MSG-6, MSG-8 |
 | `server/memory/is-the-place-owners-alone` | MEM-4 |
 | `server/memory/refuses-what-it-cannot-read-or-change` | MEM-1's 404, MEM-2's file rule, MEM-5's and MEM-6's request rules |
+| `server/messages/takes-an-environment-and-answers-none-of-it` | MSG-9: a message given with `environment` is 201, and neither its `PUT`'s answer nor its `GET` holds a value of it; one whose environment breaks interface 2's ENV-1 is 400 `invalid` naming no value. That the daemon writes no value to its directory or a log, and gives it to the host for the message alone, the daemon's own tests hold (`internal/daemon`'s `TestMessageEnvironment_…`) |
 | `server/tools/keeps-a-bots-tool-list` | TOOLS-1, TOOLS-3, TOOLS-4: kept across a restart, dropped with the Bot |
 | `server/tools/refuses-a-list-it-cannot-take` | TOOLS-2: a Bot that does not exist, an entry with a `server`, a broken list |
 | `server/tools/are-the-place-owners-alone` | TOOLS-5 |

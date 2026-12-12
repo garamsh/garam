@@ -12,16 +12,23 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
 
+// Environment answers the variables the task of a message given to bot
+// is given, read when the message is given (interface 12's MSG-9). Its
+// error names no value.
+type Environment func(ctx context.Context, bot string) (map[string]string, error)
+
 // Bots is the message.Bots over the PC's own place.
 type Bots struct {
-	client *place.Client
+	client      *place.Client
+	environment Environment
 }
 
 var _ message.Bots = (*Bots)(nil)
 
-// New returns the Bots over client.
-func New(client *place.Client) *Bots {
-	return &Bots{client: client}
+// New returns the Bots over client, each message given the environment
+// environment answers for its bot. Nil, a message is given none.
+func New(client *place.Client, environment Environment) *Bots {
+	return &Bots{client: client, environment: environment}
 }
 
 // Fits implements message.Bots.
@@ -29,9 +36,18 @@ func (b *Bots) Fits(content string) bool {
 	return place.MessageFits(content)
 }
 
-// Give implements message.Bots.
+// Give implements message.Bots. The environment is read for each
+// message, so a secret taken back is in none given after, and is held
+// only for the call.
 func (b *Bots) Give(ctx context.Context, bot, id, content string) error {
-	return translate(b.client.GiveMessage(ctx, bot, id, content))
+	var env map[string]string
+	if b.environment != nil {
+		var err error
+		if env, err = b.environment(ctx, bot); err != nil {
+			return fmt.Errorf("read the bot's environment: %w", err)
+		}
+	}
+	return translate(b.client.GiveMessage(ctx, bot, id, content, env))
 }
 
 // Read implements message.Bots.

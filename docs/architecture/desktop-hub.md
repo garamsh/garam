@@ -294,6 +294,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   domain, with a port where it is not 443. The bots given a secret are
   its `secret.use` grants, and a bot given it with an environment
   variable's name is listed with that variable and not protected.
+  `Environment` reads those variables' values from the keyring when
+  the hub gives the bot a message, and `message/daemon/` gives them
+  with it to a daemon of interface 12's 0.8.0 or later alone, refusing
+  a message with variables to an earlier one, so the value reaches the
+  harness of that message's task and nothing the hub keeps (ADR 0227,
+  garam-bot ADR 0066).
   Removing a secret deletes its keyring entry, then closes the requests
   and takes back the grants on it, as removing a connector does.
   `internal/app/` binds adding, listing, changing, removing, giving and

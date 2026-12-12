@@ -7,6 +7,7 @@ package server
 import (
 	"crypto/tls"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -61,6 +62,9 @@ func TestServer(t *testing.T) {
 		{"TASK-1/a task of a bot not assigned to the instance is unknown_bot", taskUnassigned},
 		{"TASK-4/a repeated report changes nothing, and a new task cancels the one in hand", taskRepeated},
 		{"TASK-5/a task its host's end cut short is cancelled", taskCutShort},
+		{"ENV-1/a message's environment is answered to its bot alone, and {} for one the place holds none for", environmentAnswered},
+		{"ENV-1/an environment of a bot not assigned to the instance is unknown_bot, and a bad identifier invalid", environmentRefused},
+		{"ENV-2/a refusal and a report carry no value of an environment", environmentNotInRefusal},
 		{"DRAIN-1/a pending stop marks the bot to drain, wakes a held read, and a start clears it", drainMarked},
 		{"DRAIN-2/the end of the task in hand completes the pending stop", drainCompletes},
 		{"PLACE-1/the assignment of a host at a PC says so, and no other does", placePC},
@@ -672,4 +676,73 @@ func secretsNotInRefusal(t *testing.T) {
 		require.GreaterOrEqual(t, refused.status, 400, refused.raw)
 		assert.NotContains(t, refused.raw, h.credential)
 	}
+}
+
+// envValue is the value the ENV cases give, which no refusal may hold.
+const envValue = "conformance-env-value-91af"
+
+// environment reads the environment of the bot's message.
+func (h *host) environment(t *testing.T, name, message string) answered {
+	t.Helper()
+	return h.call(t, http.MethodGet, v1alpha1.BotsPath+name+v1alpha1.MessagesSegment+message+v1alpha1.EnvironmentSuffix, nil)
+}
+
+// environmentOf requires the bot's message's environment answered, and answers it.
+func (h *host) environmentOf(t *testing.T, name, message string) map[string]string {
+	t.Helper()
+	a := h.environment(t, name, message)
+	require.Equal(t, http.StatusOK, a.status, a.raw)
+	assert.Equal(t, "no-store", a.header.Get("Cache-Control"), "an environment is never cached (ENV-1)")
+	var env v1alpha1.MessageEnvironment
+	require.NoError(t, json.Unmarshal([]byte(a.raw), &env), a.raw)
+	require.NotNil(t, env.Environment, "environment is {} where the place holds none: %s", a.raw)
+	return env.Environment
+}
+
+func environmentAnswered(t *testing.T) {
+	h := newHost(t)
+	h.assign(t, "mira")
+	h.assign(t, "nova")
+	run(t, "give-message", h.instance, "mira", "m-1", "API_KEY="+envValue, "REGION=eu")
+	assert.Equal(t, map[string]string{"API_KEY": envValue, "REGION": "eu"}, h.environmentOf(t, "mira", "m-1"))
+	assert.Empty(t, h.environmentOf(t, "nova", "m-1"), "another bot's message of the same identifier holds nothing of mira's")
+	assert.Empty(t, h.environmentOf(t, "mira", "m-2"), "a message the place does not know has {}")
+	run(t, "give-message", h.instance, "mira", "m-3")
+	assert.Empty(t, h.environmentOf(t, "mira", "m-3"), "a message given with no variable has {}")
+}
+
+func environmentRefused(t *testing.T) {
+	h := newHost(t)
+	h.assign(t, "mira")
+	run(t, "give-message", h.instance, "mira", "m-1", "API_KEY="+envValue)
+	unassigned := h.environment(t, "nova", "m-1")
+	assert.Equal(t, http.StatusForbidden, unassigned.status, unassigned.raw)
+	assert.Equal(t, v1alpha1.CodeUnknownBot, unassigned.code)
+	bad := h.environment(t, "mira", ".hidden")
+	assert.Equal(t, http.StatusBadRequest, bad.status, bad.raw)
+	assert.Equal(t, v1alpha1.CodeInvalid, bad.code)
+	query := h.call(t, http.MethodGet, v1alpha1.BotsPath+"mira"+v1alpha1.MessagesSegment+"m-1"+v1alpha1.EnvironmentSuffix+"?all=1", nil)
+	assert.Equal(t, http.StatusBadRequest, query.status, query.raw)
+	other := newHost(t)
+	other.assign(t, "mira")
+	assert.Empty(t, other.environmentOf(t, "mira", "m-1"), "another host's Bot of the same name holds nothing of this one's")
+	run(t, "unassign", h.instance, "mira")
+	gone := h.environment(t, "mira", "m-1")
+	assert.Equal(t, http.StatusForbidden, gone.status, "a Bot taken from the host is no longer answered: %s", gone.raw)
+}
+
+func environmentNotInRefusal(t *testing.T) {
+	h := newHost(t)
+	h.assign(t, "mira")
+	run(t, "give-message", h.instance, "mira", "m-1", "API_KEY="+envValue)
+	for _, refused := range []answered{
+		h.environment(t, "nova", "m-1"),
+		h.environment(t, "mira", ".hidden"),
+		h.process.call(t, h.credential, http.MethodGet,
+			v1alpha1.BotsPath+"mira"+v1alpha1.MessagesSegment+"m-1"+v1alpha1.EnvironmentSuffix, nil, proofOptions{corrupt: true}),
+	} {
+		require.GreaterOrEqual(t, refused.status, 400, refused.raw)
+		assert.NotContains(t, refused.raw, envValue)
+	}
+	assert.NotContains(t, fmt.Sprint(h.activity(t, "mira")), envValue)
 }

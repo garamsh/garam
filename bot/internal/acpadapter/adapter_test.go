@@ -159,7 +159,13 @@ func (r *rig) start(id string, spec v1alpha1.SessionSpec) {
 // run gives the session a task of one input and returns the task's events, after it ended.
 func (r *rig) run(session, task, input string) []v1alpha1.Event {
 	r.t.Helper()
-	status, body := r.do(http.MethodPost, "sessions/"+session+"/tasks", v1alpha1.TaskRequest{ID: task, Input: []v1alpha1.Input{{Text: input}}})
+	return r.runWith(session, v1alpha1.TaskRequest{ID: task, Input: []v1alpha1.Input{{Text: input}}})
+}
+
+// runWith gives the session the task and returns the task's events, after it ended.
+func (r *rig) runWith(session string, task v1alpha1.TaskRequest) []v1alpha1.Event {
+	r.t.Helper()
+	status, body := r.do(http.MethodPost, "sessions/"+session+"/tasks", task)
 	require.Equal(r.t, http.StatusAccepted, status, string(body))
 	var events []v1alpha1.Event
 	var after uint64
@@ -170,15 +176,15 @@ func (r *rig) run(session, task, input string) []v1alpha1.Event {
 		require.NoError(r.t, json.Unmarshal(body, &page))
 		after = page.Next
 		for _, e := range page.Events {
-			if e.Task == task {
+			if e.Task == task.ID {
 				events = append(events, e)
 			}
-			if e.Task == task && e.Type == v1alpha1.EventTaskDone {
+			if e.Task == task.ID && e.Type == v1alpha1.EventTaskDone {
 				return events
 			}
 		}
 	}
-	r.t.Fatalf("task %s did not end; events %+v", task, events)
+	r.t.Fatalf("task %s did not end; events %+v", task.ID, events)
 
 	return nil
 }
@@ -558,4 +564,30 @@ func TestVersion_IsTheVersionTheAgentAnswersInitializeWith(t *testing.T) {
 
 	assert.Equal(t, "1.2.3", acpadapter.Version(ctx, fakeProfile()))
 	assert.Equal(t, "unknown", acpadapter.Version(ctx, acpadapter.Profile{Command: []string{filepath.Join(t.TempDir(), "absent")}}))
+}
+
+func TestAdapter_StartsTheAgentAgainForAnotherEnvironment(t *testing.T) {
+	const value = "granted-secret-value-e07d"
+	r := newRig(t, fakeProfile())
+	r.start("s", r.spec)
+	seenWith := func(id string, env map[string]string) agentSeen {
+		var s agentSeen
+		task := v1alpha1.TaskRequest{ID: id, Input: []v1alpha1.Input{{Text: askEnv}}, Environment: env}
+		require.NoError(t, json.Unmarshal([]byte(said(t, r.runWith("s", task))), &s))
+		return s
+	}
+	granted := map[string]string{"API_KEY": value}
+
+	first := seenWith("one", granted)
+	key, ok := envOf(first.Env, "API_KEY")
+	assert.True(t, ok, "the agent, and what it starts, has the task's variable (ENV-1)")
+	assert.Equal(t, value, key)
+
+	same := seenWith("two", granted)
+	assert.Equal(t, first.PID, same.PID, "control: an agent of the same environment runs on")
+
+	taken := seenWith("three", nil)
+	assert.NotEqual(t, first.PID, taken.PID, "the agent is started again for another environment")
+	_, ok = envOf(taken.Env, "API_KEY")
+	assert.False(t, ok, "a variable taken back leaves with the agent that held it")
 }

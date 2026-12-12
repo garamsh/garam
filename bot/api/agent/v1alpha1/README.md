@@ -10,6 +10,7 @@ The normative specification of garam-bot's interface 2, the agent, at version `v
 - Tasks and events
 - Model and tools
 - Services
+- The task's environment
 - Credentials in the workspace
 - Versioning and compatibility
 - Open questions
@@ -65,7 +66,7 @@ The first two implementations the suite runs against are `agentfake` and the cla
 
 ## Tasks and events
 
-- **TASK-1.** A task is identified by the caller, 1 to 128 of `[A-Za-z0-9._-]`, and carries one or more inputs from the bot's mailbox. `POST` is idempotent by identifier: the same body answers 202 and runs nothing a second time, and another body MUST be answered 409 `conflict`. One task runs at a time, and a `POST` of another while one runs MUST be answered 409 `busy`.
+- **TASK-1.** A task is identified by the caller, 1 to 128 of `[A-Za-z0-9._-]`, and carries one or more inputs from the bot's mailbox. `POST` is idempotent by identifier: the same body answers 202 and runs nothing a second time, and another body MUST be answered 409 `conflict`. A body that differs only in `environment` is the same body: it answers 202 and the task keeps the environment it was first given (ENV-1). One task runs at a time, and a `POST` of another while one runs MUST be answered 409 `busy`.
 - **TASK-2.** A stop of a running task MUST end it, with the outcome `stopped`. A stop of a task that has ended answers 202 and changes nothing, and one of a task the session does not hold is 404.
 - **EVT-1.** A session's events are numbered from 1 without a gap, in the order they happened. A read answers the events after `after`, 0 when absent, oldest first, with `next`, the number to read after next. When none is there, the adapter MUST hold the read up to `wait` seconds, 0 to `MaxWait` (50) and 50 when absent, and answer as soon as one is added. A `wait` outside that range is 400 `invalid`. The events live as long as the session.
 - **EVT-2.** Every task the adapter took MUST end with exactly one `taskDone` event, its last, whose outcome is `completed`, `failed` or `stopped`, with a reason for the last two.
@@ -116,10 +117,19 @@ A service is reached by the harness directly, with the service's own client in t
 - **SVC-2.** `info` answers in `services` the names the adapter presents, and the adapter MUST refuse with 400 `invalid` a session naming any other. A caller names a service only to an adapter that answers it.
   - **A caller sends `services`** only to an adapter whose `specRelease` is 0.5.0 or later.
 
+## The task's environment
+
+A bot whose code must hold a value its owner gave it, such as an API key its own program reads, is given that value as an environment variable of its harness. The owner sees such a use as not protected: everything the harness runs can read the value and send it on (garam-bot ADR 0066).
+
+- **ENV-1.** A task MAY carry `environment`, an object of variable names to values. Each name is a letter or `_`, then letters, digits or `_`, at most 128, and is not reserved (below); at most `MaxEnvironmentVariables` (64) are named; names and values together hold at most `MaxEnvironmentBytes` (64 KiB); no value holds a NUL. The adapter MUST refuse a task that breaks one of these with 400 `invalid`, naming no value (`CheckEnvironment`). The reserved names are those the harness or its model, tools and services depend on, which an owner's grant can neither set nor redirect: every name beginning `ANTHROPIC_`, `CLAUDE_`, `GARAM_` or `CH_`, every name ending `_PROXY` or `_proxy`, and `LD_PRELOAD`, `LD_LIBRARY_PATH`, `NODE_OPTIONS`, `BASH_ENV`, `ENV`, `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL` and `TMPDIR` (`ReservedEnvironmentName`); a bot's own code names its key another way. The place that holds the owner's values refuses such a grant when it is made. It MUST give the harness process that runs the task each variable, so the processes the harness starts inherit it, and MUST NOT give it to a task that does not carry it. A variable the adapter sets itself for the harness, those of MODEL-1, SVC-1 and its own, keeps the adapter's value: `environment` cannot redirect the harness's model, tools or services. A harness process that outlives a task, as an ACP agent does, MUST be started again for a task whose environment differs from the one it was started with.
+- **ENV-2.** The adapter MUST hold a task's environment in memory alone, for that task, and MUST NOT write any value of it to a file, a log, an event, an answer or a refusal. A session's spec does not hold it, so `GET` of a session never answers it.
+- **A caller sends it** only to an adapter whose `specRelease` is 0.8.0 or later, since an earlier one refuses the member (WIRE-1); a task whose environment it cannot give is not given to such an adapter.
+
 ## Credentials in the workspace
 
-- **CRED-1.** The caller puts no secret into a workspace. The caller MUST NOT write any credential into it but the tokens this protocol names: the adapter's token, the model token, the tool tokens and the service tokens. Each MUST live at most an hour, and the caller rewrites it before it expires. The bot's own token is an RFC 8693 exchange made at the place (`docs/architecture/bot-system.md` §Authentication, garam-bot#1208), and stays there.
+- **CRED-1.** The caller puts no secret into a workspace's files. The caller MUST NOT write any credential into it but the tokens this protocol names: the adapter's token, the model token, the tool tokens and the service tokens. Each MUST live at most an hour, and the caller rewrites it before it expires. The bot's own token is an RFC 8693 exchange made at the place (`docs/architecture/bot-system.md` §Authentication, garam-bot#1208), and stays there.
   - **A service token** is a token of the service's audience alone, under the bot's own identity, which the bot's process obtains at the place by a further RFC 8693 exchange of its controller token at the controller binding's token endpoint (ADR 0054). It is bound to no key, and it lives no longer than the controller token.
+- **A task's environment** (ENV-1) is the owner's choice for the bot, at the place that holds the owner's values, and reaches the harness's processes alone, never a file of the workspace, so CRED-1 does not bind it. Its value lives as long as the owner gives it: taking it back leaves it out of the next task.
 - **A user's login** (MODEL-1) is the user's own, at a PC alone. Where the harness needs it inside the workspace, the place puts it there, never the caller, and where the place names its token file the adapter gives it to the harness process for the session alone (release 0.6.0), so CRED-1 does not bound its lifetime.
 
 ## Versioning and compatibility
@@ -131,6 +141,7 @@ A service is reached by the harness directly, with the service's own client in t
   - **Release 0.5.0** adds `services`, an optional member of a request (SVC-1), `info`'s `services`, a member of an answer (SVC-2), and the service tokens of CRED-1.
   - **Release 0.6.0** adds `CLAUDE_CODE_OAUTH_TOKEN_FILE`, an optional input of the adapter's environment that names the file of the place's login token; its absence keeps the user's login of release 0.4.0 (MODEL-1). It is no member of a request: the place, not the caller, puts the login in the workspace.
   - **Release 0.7.0** adds a tool's `socket`, an optional member of a request, in place of its `url` (TOOL-3).
+  - **Release 0.8.0** adds a task's `environment`, an optional member of a request (ENV-1, ENV-2, garam-bot ADR 0066).
 - **A new version is required** to remove or rename anything, make a member required, tighten a rule of `check.go`, or change what an operation means, its idempotency or the state it leaves after a failure. A new version is served at a new path, beside the earlier one while callers move.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, which `info` answers, and the `api/` module's tag moves with every release.
 - **VER-2.** A caller MUST skip an event type it does not know, and read a session state it does not know as `unknown`. This is what makes adding either a compatible release.

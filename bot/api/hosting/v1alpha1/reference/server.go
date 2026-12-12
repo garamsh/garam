@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -57,6 +58,8 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("GET "+v1alpha1.AssignmentPath, s.authenticated(s.assignment))
 	mux.HandleFunc("PUT "+v1alpha1.BotsPath+"{name}"+v1alpha1.AvailabilitySuffix, s.authenticated(s.report))
 	mux.HandleFunc("PUT "+v1alpha1.BotsPath+"{name}"+v1alpha1.TasksSegment+"{task}", s.authenticated(s.task))
+	mux.HandleFunc("GET "+v1alpha1.BotsPath+"{name}"+v1alpha1.MessagesSegment+"{message}"+v1alpha1.EnvironmentSuffix,
+		s.authenticated(s.environment))
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		refuse(w, http.StatusNotFound, v1alpha1.CodeNotFound, "no such call")
 	})
@@ -348,6 +351,36 @@ func (s *server) task(w http.ResponseWriter, r *http.Request, inst *instance) {
 	}
 	p.mu.Unlock()
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// environment answers the variables the place holds for one message of an assigned bot, {} where it
+// holds none (ENV-1).
+func (s *server) environment(w http.ResponseWriter, r *http.Request, inst *instance) {
+	name, message := r.PathValue("name"), r.PathValue("message")
+	if !noBody(w, r) {
+		return
+	}
+	if len(r.URL.Query()) > 0 {
+		refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, "the call takes no query parameter")
+		return
+	}
+	p := s.place
+	p.mu.Lock()
+	_, assigned := inst.bots[name]
+	env := maps.Clone(inst.environments[name][message])
+	p.mu.Unlock()
+	switch {
+	case !assigned:
+		refuse(w, http.StatusForbidden, v1alpha1.CodeUnknownBot, "the place assigned the instance no such bot")
+		return
+	case !v1alpha1.ValidMessageID(message):
+		refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, "the message's identifier is not of MSG-1's form")
+		return
+	}
+	if env == nil {
+		env = map[string]string{}
+	}
+	writeJSON(w, http.StatusOK, v1alpha1.MessageEnvironment{Environment: env})
 }
 
 // noBody refuses a request whose body is not empty or {} with 400 invalid, so a member the server does

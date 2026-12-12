@@ -10,6 +10,7 @@ The normative specification of garam-bot's interface 9, hosting, at version `v1a
 - Assignment
 - Reports
 - Tasks
+- A message's environment
 - Drain
 - Limits
 - Secrets
@@ -51,19 +52,20 @@ The normative specification of garam-bot's interface 9, hosting, at version `v1a
 | `GET .../assignment?after=<cursor>&wait=<seconds>` | The Bots assigned to the host instance, held while nothing changed (ASSIGN-1, ASSIGN-2) |
 | `PUT .../bots/{name}/availability` | One bot's availability (REP-1) |
 | `PUT .../bots/{name}/tasks/{task}` | One bot's task, begun or ended (TASK-1) |
+| `GET .../bots/{name}/messages/{message}/environment` | The variables the place holds for one message of a bot (ENV-1). Since 0.4.0 |
 
 ## Answers and refusals
 
 | Status | Code | Meaning |
 |---|---|---|
-| 200 | — | `Assignment` (ASSIGN-1) |
+| 200 | — | `Assignment` (ASSIGN-1), `MessageEnvironment` (ENV-1) |
 | 204 | — | The report or the task is taken (REP-1, TASK-1) |
-| 400 | `invalid` | A body, member, query parameter or `wait` the specification refuses, or a report or task `CheckReport` or `CheckTask` refuses (T-2, ASSIGN-2, REP-1, TASK-1) |
+| 400 | `invalid` | A body, member, query parameter or `wait` the specification refuses, a report or task `CheckReport` or `CheckTask` refuses, or a message identifier not of MSG-1's form (T-2, ASSIGN-2, REP-1, TASK-1, ENV-1) |
 | 401 | `invalid_credential` | The place's credential is missing, does not verify, has expired, names another audience or more than one, lives longer than an hour, was issued before the server started, or is not bound to a running workload instance (CRED-2) |
 | 401 | `invalid_dpop_proof` | The proof is missing, does not verify, names another method, URL or credential, is outside the clock window, or replays a `jti` (PROOF-1) |
 | 401 | `invalid_key` | The proof's key is not the key pinned to the instance (PIN-1) |
 | 403 | `unknown_host` | The credential's instance is no host of Bots at the place (HOST-1) |
-| 403 | `unknown_bot` | A report or a task names a bot the place did not assign to the instance (REP-1, TASK-1) |
+| 403 | `unknown_bot` | A report, a task or a message's environment names a bot the place did not assign to the instance (REP-1, TASK-1, ENV-1) |
 | 404 | `not_found` | No such call |
 | 429 | `temporarily_unavailable` | The instance's limit is reached: try again after `Retry-After` (LIMIT-1) |
 | 503 | `temporarily_unavailable` | The server cannot answer now: try again after `Retry-After` where it is given |
@@ -139,6 +141,14 @@ A task is one message a Bot's part handles, from taking it to being done with it
 
 A place that keeps no activity takes the reports and answers 204.
 
+## A message's environment
+
+The Bot's owner may give a Bot a value its own code reads, such as an API key, as an environment variable of its harness; the owner sees that use as not protected (garam-bot ADR 0066). The owner's client gives the variables with the message, over interface 12 (MSG-9), and the host takes them for that message's task alone.
+
+- **ENV-1.** `GET .../bots/{name}/messages/{message}/environment` answers 200 `MessageEnvironment`, `{"environment": {<name>: <value>}}`, the variables the place holds for the message `{message}` of the Bot `{name}`, with `Cache-Control: no-store`. `environment` is `{}` where the place holds none, for a message it does not know as for one given without variables, so the answer says nothing of another Bot's messages. A name the place did not assign to the instance is answered 403 `unknown_bot`, a `{message}` not of interface 12's MSG-1 form 400 `invalid`, and the call takes no body and no query parameter (T-2).
+- **ENV-2.** The place MUST hold a message's variables in memory alone, from the message's being given until its task is done, the message is taken or the Bot is deleted, and answer them for that Bot's message alone. Neither side may write a value of them to a file, a log, a metric, an event, a status, a task report or a refusal: each MUST NOT. A place that restarts holds none, and answers `{}` for every message given before.
+- **ENV-3.** Before it gives the agent adapter a task of a message whose identifier it knows, the client MUST make this call, and MUST give the task exactly the variables answered as interface 2's `environment` (its ENV-1), each time it gives the task. It MUST give no task of the message while the call is answered 401, 429, 503 or another 5xx, or not answered, and MUST repeat it as AUTH-2 and REN-1 time it. A server of an earlier release answers 404, which the client reads as `{}`. It MUST hold the answer in memory only until the task is given, and MUST NOT give the variables to another task. An adapter whose release takes no `environment` is given no task of a message whose environment is not empty: the client ends the message rejected rather than run it without the variables.
+
 ## Drain
 
 - **DRAIN-1.** While a Bot's `drain` is true, its part MUST take no new message for the Bot, from any source, and MUST let the task in hand run to its end and report it (TASK-2). The part keeps running and reporting its availability. When `drain` is absent again, as after interface 12's STOP-8, it takes messages again.
@@ -151,7 +161,7 @@ A place that keeps no activity takes the reports and answers 204.
 
 ## Secrets
 
-- **SEC-1.** Neither side may write a credential or a proof to a log, a metric, an event, a status or a refusal: each MUST NOT. The server logs a call with the host instance, the call and its outcome, and nothing more.
+- **SEC-1.** Neither side may write a credential, a proof or a value of a message's environment (ENV-2) to a log, a metric, an event, a status or a refusal: each MUST NOT. The server logs a call with the host instance, the call and its outcome, and nothing more.
 
 ## Versioning and compatibility
 
@@ -177,6 +187,8 @@ A place that keeps no activity takes the reports and answers 204.
   - **No host client of release 0.1.0 is built**, so the client rules it adds bind every client that is. A client of 0.1.0 would ignore `drain` and `pc` (T-2).
   - **A client of 0.2.0 at a server of 0.1.0** is answered 404 for a task and does not repeat it (TASK-3), and reads neither member.
 - **Release 0.3.0** adds `Task`'s `message` (TASK-1), which interface 12's tool calls name their task by (ADR 0061).
+- **Release 0.4.0** adds a message's environment (ENV-1 to ENV-3), a call, and the values of SEC-1 (ADR 0066).
+  - **A client of 0.4.0 at a server of 0.3.0** is answered 404 for the call and gives each task no environment, which is what that server holds. The daemon serves this interface and runs its client in one binary, so the two move together.
   - **A client of 0.3.0 at a server of 0.2.0** is answered 400 for a task that carries `message`, and does not repeat it (TASK-3): the task is missing from the Bot's activity. The daemon serves this interface and runs its client in one binary, so the two move together.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the daemon and the cluster connector.

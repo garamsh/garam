@@ -612,7 +612,7 @@ func (h *homeProvider) Exec(ctx context.Context, name workspace.Name, req worksp
 	if h.special[homeFile{name, req.Command[7]}] {
 		return workspace.ExecResult{Stdout: []byte("fifo|0\n")}, nil
 	}
-	data, err := h.Provider.ReadFile(ctx, name, req.Command[7])
+	data, err := h.ReadFile(ctx, name, req.Command[7])
 	switch {
 	case errors.Is(err, workspace.ErrFileNotFound):
 		return workspace.ExecResult{ExitCode: 1, Stderr: []byte("stat: can't stat '" + req.Command[7] + "': No such file or directory\n")}, nil

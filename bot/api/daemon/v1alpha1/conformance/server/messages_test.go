@@ -122,3 +122,50 @@ func messagesKeptAndDropped(t *testing.T) {
 		assert.Equal(t, http.StatusNotFound, got.status, got.raw)
 	}
 }
+
+// sinceEnvironment skips a test of a message's environment, release 0.8.0's, against a daemon that
+// serves an earlier one.
+func sinceEnvironment(test func(t *testing.T)) func(*testing.T) {
+	return func(t *testing.T) {
+		var versions v1alpha1.Versions
+		do(t, socket, http.MethodGet, v1alpha1.VersionsPath, nil).unmarshal(t, &versions)
+		for _, v := range versions.Versions {
+			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, 8) {
+				t.Skipf("the daemon serves %s %s, before 0.8.0", v.Version, v.SpecRelease)
+			}
+		}
+		test(t)
+	}
+}
+
+// envValue is the value the environment case gives, which no answer may hold.
+const envValue = "conformance-env-value-c03e"
+
+func messagesEnvironment(t *testing.T) {
+	bot, id := unique("env"), unique("task")
+	putBot(t, bot, "")
+	giveWith := func(id string, env map[string]string) answer {
+		body, err := json.Marshal(v1alpha1.NewMessage{Content: "hello", Environment: env})
+		require.NoError(t, err)
+		return api(t, http.MethodPut, messagePath(bot, id), body)
+	}
+
+	got := giveWith(id, map[string]string{"API_KEY": envValue})
+	require.Equal(t, http.StatusCreated, got.status, got.raw)
+	assert.NotContains(t, got.raw, envValue, "the PUT's answer holds no value (MSG-9)")
+	read := api(t, http.MethodGet, messagePath(bot, id), nil)
+	require.Equal(t, http.StatusOK, read.status, read.raw)
+	assert.NotContains(t, read.raw, envValue, "the message's GET holds no value (MSG-9)")
+	object := api(t, http.MethodGet, "/objects/Bot/"+bot, nil)
+	assert.NotContains(t, object.raw, envValue, "the Bot's object holds no value (MSG-9)")
+
+	for label, env := range map[string]map[string]string{
+		"a name with a dash":    {"API-KEY": envValue},
+		"a value holding a NUL": {"API_KEY": envValue + "\x00"},
+	} {
+		refused := giveWith(unique("task"), env)
+		assert.Equal(t, http.StatusBadRequest, refused.status, "%s: %s", label, refused.raw)
+		assert.Equal(t, v1alpha1.ErrInvalidRequest, refused.code, label)
+		assert.NotContains(t, refused.raw, envValue, "%s: the refusal names no value", label)
+	}
+}

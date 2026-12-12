@@ -19,9 +19,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -220,7 +222,7 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	}
 	cmd := exec.CommandContext(ctx, s.cfg.Command, args...)
 	cmd.Dir = dir
-	cmd.Env = s.harnessEnv()
+	cmd.Env = s.harnessEnv(task.Environment)
 	cmd.Stdin = strings.NewReader(prompt(task))
 	var stderr tail
 	cmd.Stderr = &stderr
@@ -252,12 +254,20 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 // credential or model endpoint in it reaches the harness (MODEL-1). Through the gateway, the harness
 // has a home of the session's, the proxy's address and the placeholder. With the user's login, it has
 // the user's home and configuration directory, and their names, which a system keychain is read by.
-func (s *session) harnessEnv() []string {
-	env := []string{
-		"PATH=" + os.Getenv("PATH"),
+//
+// The task's environment comes first, so a variable of the adapter's own of the same name wins: the
+// last of a name is the one a process is given (ENV-1). It is the task's alone, and the next task is
+// given its own.
+func (s *session) harnessEnv(taskEnv map[string]string) []string {
+	env := make([]string, 0, len(taskEnv)+16)
+	for _, name := range slices.Sorted(maps.Keys(taskEnv)) {
+		env = append(env, name+"="+taskEnv[name])
+	}
+	env = append(env,
+		"PATH="+os.Getenv("PATH"),
 		"DISABLE_AUTOUPDATER=1",
 		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
-	}
+	)
 	if s.spec.Model.UserLogin {
 		// The harness's own configuration directory is the Bot's, writable, and separate from the
 		// read-only store the token is read from (ADR 0058 decision 4). The token is in the harness

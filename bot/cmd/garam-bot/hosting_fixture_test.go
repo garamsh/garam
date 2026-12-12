@@ -254,6 +254,8 @@ func (p *hostingPlaces) run(name string, args []string) (any, error) {
 		return activity, err
 	case "availability":
 		return availability(h.svc, bot)
+	case "give-message":
+		return giveMessage(h.svc, bot, args[2:])
 	}
 	return nil, fmt.Errorf("unknown subcommand %q", name)
 }
@@ -353,3 +355,21 @@ func availability(svc daemon.Service, name string) (any, error) {
 }
 
 var _ daemon.HostingPlaces = (*hostingPlaces)(nil)
+
+// giveMessage gives the Bot a message under the identifier args[0] with the variables NAME=VALUE the
+// rest name, as interface 12's MSG-9 gives them.
+func giveMessage(svc daemon.Service, name string, args []string) (any, error) {
+	if len(args) == 0 {
+		return nil, errors.New("give-message takes INSTANCE NAME MESSAGE and NAME=VALUE pairs")
+	}
+	env := map[string]string{}
+	for _, pair := range args[1:] {
+		variable, value, ok := strings.Cut(pair, "=")
+		if !ok {
+			return nil, errors.New("a variable is NAME=VALUE")
+		}
+		env[variable] = value
+	}
+	_, err := svc.GiveMessage(name, args[0], "a message the conformance suite gives", env)
+	return struct{}{}, err
+}

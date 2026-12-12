@@ -7,11 +7,13 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strings"
 )
 
 var (
 	sessionPattern = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`)
 	taskPattern    = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
+	envPattern     = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 )
 
 // CheckSession returns the first rule of SES-1 that the session identifier id or spec breaks, nil
@@ -88,6 +90,69 @@ func (t TaskRequest) Check() error {
 	}
 	if len(t.Input) == 0 {
 		return errors.New("input is empty")
+	}
+
+	return CheckEnvironment(t.Environment)
+}
+
+// Same says whether t and other are one task's body as TASK-1 compares them: its identifier and its
+// inputs, and not its environment (ENV-1).
+func (t TaskRequest) Same(other TaskRequest) bool {
+	return t.ID == other.ID && slices.Equal(t.Input, other.Input)
+}
+
+// reservedEnvironmentNames are the variables a task's environment never names (ENV-1): they
+// load code into the harness's processes, change what they run or where they look, or are the
+// harness's own account.
+var reservedEnvironmentNames = []string{
+	"LD_PRELOAD", "LD_LIBRARY_PATH", "NODE_OPTIONS", "BASH_ENV", "ENV",
+	"PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR",
+}
+
+// reservedEnvironmentPrefixes start the names that are the adapter's for MODEL-1 and SVC-1, and
+// those of garam itself.
+var reservedEnvironmentPrefixes = []string{"ANTHROPIC_", "CLAUDE_", "GARAM_", "CH_"}
+
+// ReservedEnvironmentName says whether name is one ENV-1 reserves: the names of
+// reservedEnvironmentNames, any with a prefix of reservedEnvironmentPrefixes, and any that ends in
+// _PROXY or _proxy.
+func ReservedEnvironmentName(name string) bool {
+	if slices.Contains(reservedEnvironmentNames, name) {
+		return true
+	}
+	if strings.HasSuffix(name, "_PROXY") || strings.HasSuffix(name, "_proxy") {
+		return true
+	}
+	for _, prefix := range reservedEnvironmentPrefixes {
+		if strings.HasPrefix(name, prefix) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// CheckEnvironment returns the first rule of ENV-1 the environment env breaks, nil when it breaks
+// none. What it says names a variable at most, never a value.
+func CheckEnvironment(env map[string]string) error {
+	if len(env) > MaxEnvironmentVariables {
+		return fmt.Errorf("environment names more than %d variables", MaxEnvironmentVariables)
+	}
+	size := 0
+	for name, value := range env {
+		if !envPattern.MatchString(name) {
+			return errors.New("an environment variable's name is not a letter or _, then letters, digits or _, at most 128")
+		}
+		if ReservedEnvironmentName(name) {
+			return fmt.Errorf("environment variable %s is reserved", name)
+		}
+		if strings.ContainsRune(value, 0) {
+			return fmt.Errorf("environment variable %s holds a NUL", name)
+		}
+		size += len(name) + len(value)
+	}
+	if size > MaxEnvironmentBytes {
+		return fmt.Errorf("environment holds more than %d bytes", MaxEnvironmentBytes)
 	}
 
 	return nil

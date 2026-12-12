@@ -3,6 +3,7 @@ package daemon
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,12 +27,16 @@ func InboxDir(stateDir string) string { return filepath.Join(stateDir, inboxName
 // MessagesDir is where the state directory stateDir holds the Bots' message records.
 func MessagesDir(stateDir string) string { return filepath.Join(stateDir, messagesName) }
 
-func (s *service) GiveMessage(name, id, content string) (v1alpha1.Message, error) {
+func (s *service) GiveMessage(name, id, content string, env map[string]string) (v1alpha1.Message, error) {
 	switch {
 	case !bot.ValidTaskID(id):
 		return v1alpha1.Message{}, fmt.Errorf("%w: %q is not a message identifier", ErrInvalidRequest, id)
 	case content == "" || len(content) > bot.MaxMessage:
 		return v1alpha1.Message{}, fmt.Errorf("%w: content is 1 to %d bytes", ErrInvalidRequest, bot.MaxMessage)
+	}
+	// What it says names a variable at most, never a value (MSG-9).
+	if err := agent.CheckEnvironment(env); err != nil {
+		return v1alpha1.Message{}, fmt.Errorf("%w: %v", ErrInvalidRequest, err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -54,7 +59,36 @@ func (s *service) GiveMessage(name, id, content string) (v1alpha1.Message, error
 	if err != nil {
 		return v1alpha1.Message{}, fmt.Errorf("%w: %v", ErrNotKept, errors.Join(err, records.Remove(id)))
 	}
+	if len(env) > 0 {
+		if s.environments[name] == nil {
+			s.environments[name] = map[string]map[string]string{}
+		}
+		s.environments[name][id] = maps.Clone(env)
+	}
 	return v1alpha1.Message{ID: id, State: v1alpha1.MessageWaiting, GivenAt: given}, nil
+}
+
+func (s *service) MessageEnvironment(name, id string) map[string]string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	env, ok := s.environments[name][id]
+	if !ok {
+		return map[string]string{}
+	}
+	// A task once done is never given again, so its variables are held no longer (interface 9's ENV-2).
+	if _, record, err := s.recordLocked(name, id); err != nil || record.Outcome != "" {
+		s.forgetEnvironmentLocked(name, id)
+		return map[string]string{}
+	}
+	return maps.Clone(env)
+}
+
+// forgetEnvironmentLocked forgets the variables of the message id of the Bot name. s.mu is held.
+func (s *service) forgetEnvironmentLocked(name, id string) {
+	delete(s.environments[name], id)
+	if len(s.environments[name]) == 0 {
+		delete(s.environments, name)
+	}
 }
 
 func (s *service) Message(name, id string) (v1alpha1.Message, error) {
@@ -81,6 +115,7 @@ func (s *service) TakeMessage(name, id string) error {
 	if err := os.Remove(filepath.Join(InboxDir(s.opts.StateDir), name, id)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
+	s.forgetEnvironmentLocked(name, id)
 	if err := records.Take(id); err != nil {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
@@ -137,6 +172,7 @@ func message(r bot.MessageRecord) v1alpha1.Message {
 // dropMessagesLocked drops the messages and results of a Bot that no longer exists. The inbox's
 // directory stays, since a host part may still read it. s.mu is held.
 func (s *service) dropMessagesLocked(name string) {
+	delete(s.environments, name)
 	if err := os.RemoveAll(filepath.Join(MessagesDir(s.opts.StateDir), name)); err != nil {
 		s.log.Error("a deleted Bot's messages are not dropped", "bot", name, "error", err)
 	}

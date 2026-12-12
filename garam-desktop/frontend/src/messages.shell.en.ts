@@ -146,4 +146,99 @@ export const shellEn = {
   "error.connector.keyring_refused": "The Secret Service keyring refused.",
   "error.connector.credential_in_url":
     "The server address holds a user, a password, a query or a fragment. Give a secret as the token instead.",
+  "error.automation.schedule":
+    "A schedule is every N minutes or hours, daily at a time, or weekly on days at a time.",
+  "error.automation.text": "An automation needs a text.",
+  "error.automation.long": "The text is longer than a message to a bot takes.",
+  "error.automation.bot": "An automation is for a bot. Choose one.",
+  "error.automation.unknown": "There is no such automation.",
+  "error.document.canvas": "This canvas can’t be read as pages of elements.",
+  "error.document.unknown_page": "The canvas has no such page.",
+  "error.document.title":
+    "A document needs a title of at most {max} characters.",
+  "error.document.description":
+    "A document’s description is at most {max} characters.",
+  "error.document.format": "A document’s format is md, html, txt or canvas.",
+  "error.document.too_large": "A document’s content is at most {kib} KiB.",
+  "error.document.encoding":
+    "A document is text in UTF-8, with no control character but a tab or a line break.",
+  "error.document.author": "A document is written by a participant.",
+  "error.document.unknown": "There is no such document.",
+  "error.document.suggest_only":
+    "You may only suggest changes to this document. Suggest the change or write a draft copy.",
+  "error.document.conflict":
+    "The document changed where you wrote since the version you started from. Read the latest version and write it again over that.",
+  "error.document.no_change": "This changes nothing.",
+  "error.document.owner_only": "Only the owner does this.",
+  "error.document.unknown_folder": "There is no such folder.",
+  "error.document.folder_name":
+    "A folder needs a name of at most {max} characters.",
+  "error.document.folder_not_empty":
+    "A folder is removed once it holds no document and no folder.",
+  "error.document.folder_loop": "A folder cannot be inside itself.",
+  "error.document.level": "A level is edit or suggest.",
+  "error.document.unknown_version": "The document has no such version.",
+  "error.document.first_version":
+    "The first version created the document. Remove the document instead.",
+  "error.document.unknown_suggestion": "There is no such suggestion.",
+  "error.document.unknown_copy": "There is no such draft copy.",
+  "error.document.decided": "It is no longer open.",
+  "error.document.not_author": "Only its author changes it.",
+  "error.document.old":
+    "Name text that stands exactly once in that version, or a span inside it.",
+  "error.document.note": "A note is text of at most {max} characters.",
+  "error.document.unknown_session":
+    "This editing session has ended. Open the document again.",
+  "error.document.resync":
+    "This edit was refused, so the editor opens the document again.",
+  "error.document.image":
+    "An image of a canvas is a png, jpeg, gif or webp of at most {mib} MiB.",
+  "error.document.stale":
+    "The document changed in another process. Read it again.",
+  "error.organization.join_signed_out":
+    "Sign in to garam.sh to join an organization.",
+  "error.organization.not_member":
+    "The signed-in account does not belong to that organization. Join it on garam.sh first.",
+  "error.organization.unknown": "This PC has not joined that organization.",
+  "error.organization.bot":
+    "Only this PC’s bots can be registered with an organization.",
+  "error.product.name":
+    "A product or a process needs a name of at most {max} characters.",
+  "error.product.title": "An item needs a title of at most {max} characters.",
+  "error.product.too_large": "An item’s content is at most {kib} KiB.",
+  "error.product.encoding":
+    "A product is text in UTF-8, with no control character but a tab or a line break.",
+  "error.product.manager":
+    "A product needs a manager: a participant or a group.",
+  "error.product.owner": "A process needs an owner: a participant or a group.",
+  "error.product.actor": "A product is changed by a participant.",
+  "error.product.not_allowed":
+    "Only the owner, the product’s manager or the process’s owner may change it.",
+  "error.product.next":
+    "A process’s next processes are other processes of its product.",
+  "error.product.not_next":
+    "An item is handed on to one or more of its process’s next processes.",
+  "error.product.not_final":
+    "An item is finished only at a final process. Hand it on instead.",
+  "error.product.done": "The item is done and is not changed again.",
+  "error.product.waiting": "The item waits until its sub-items are done.",
+  "error.product.moved": "The item moved meanwhile. Read it again.",
+  "error.product.in_use":
+    "A process is removed only while it holds no item and no process names it next.",
+  "error.product.state": "An item’s state is open, waiting or done.",
+  "error.product.promotion":
+    "A promotion has a title of at most {title} characters, a short intro of at most {intro} characters and an introduction of at most {kib} KiB.",
+  "error.product.image":
+    "A cover image is a PNG, JPEG, WebP or GIF as a data: URL of at most {kib} KiB.",
+  "error.product.not_publishable":
+    "A product is published with a promotion title, a short intro and at least one process.",
+  "error.product.published":
+    "Unpublish the product before removing its last process.",
+  "error.product.no_organization":
+    "Choose an organization to make a product in.",
+  "error.product.unknown_product": "There is no such product.",
+  "error.product.unknown_process": "There is no such process.",
+  "error.product.unknown_item": "There is no such item.",
+  "error.registration.token_not_delivered":
+    "The place {name} was created, but its token did not reach the daemon.",
 } as const;

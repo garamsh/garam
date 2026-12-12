@@ -44,11 +44,11 @@ const (
 
 // ErrCanvas is canvas content the hub cannot read as pages of elements;
 // the error that wraps it says which line and why.
-var ErrCanvas = errorx.New(errorx.KindInvalidArgument,
-	fmt.Sprintf("a canvas is the line %q, then pages: a %q line with {\"id\",\"name\"}, and its elements, one JSON object a line", CanvasSignature, canvasPage))
+var ErrCanvas = errorx.NewWithCode(errorx.KindInvalidArgument, "document.canvas",
+	fmt.Sprintf("a canvas is the line %q, then pages: a %q line with {\"id\",\"name\"}, and its elements, one JSON object a line", CanvasSignature, canvasPage), nil)
 
 // ErrUnknownPage is a page a canvas does not have.
-var ErrUnknownPage = errorx.New(errorx.KindNotFound, "the canvas has no such page")
+var ErrUnknownPage = errorx.NewWithCode(errorx.KindNotFound, "document.unknown_page", "the canvas has no such page", nil)
 
 // CanvasPage is one page of a canvas.
 type CanvasPage struct {

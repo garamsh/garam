@@ -6,6 +6,7 @@ package document
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -83,37 +84,37 @@ type Draft struct {
 
 var (
 	// ErrTitle is a document with no title, or one too long.
-	ErrTitle = errorx.New(errorx.KindInvalidArgument,
-		fmt.Sprintf("a document needs a title of at most %d characters", MaxTitleRunes))
+	ErrTitle = errorx.NewWithCode(errorx.KindInvalidArgument, "document.title",
+		fmt.Sprintf("a document needs a title of at most %d characters", MaxTitleRunes), map[string]string{"max": strconv.Itoa(MaxTitleRunes)})
 	// ErrDescription is a description too long.
-	ErrDescription = errorx.New(errorx.KindInvalidArgument,
-		fmt.Sprintf("a document's description is at most %d characters", MaxDescribeRunes))
+	ErrDescription = errorx.NewWithCode(errorx.KindInvalidArgument, "document.description",
+		fmt.Sprintf("a document's description is at most %d characters", MaxDescribeRunes), map[string]string{"max": strconv.Itoa(MaxDescribeRunes)})
 	// ErrFormat is content in a format the hub does not keep.
-	ErrFormat = errorx.New(errorx.KindInvalidArgument, "a document's format is md, html, txt or canvas")
+	ErrFormat = errorx.NewWithCode(errorx.KindInvalidArgument, "document.format", "a document's format is md, html, txt or canvas", nil)
 	// ErrTooLarge is content over MaxContentBytes.
-	ErrTooLarge = errorx.New(errorx.KindInvalidArgument,
-		fmt.Sprintf("a document's content is at most %d bytes (%d KiB)", MaxContentBytes, MaxContentBytes>>10))
+	ErrTooLarge = errorx.NewWithCode(errorx.KindInvalidArgument, "document.too_large",
+		fmt.Sprintf("a document's content is at most %d bytes (%d KiB)", MaxContentBytes, MaxContentBytes>>10), map[string]string{"kib": strconv.Itoa(MaxContentBytes >> 10)})
 	// ErrEncoding is content, a title or a description that is not UTF-8,
 	// or that holds a control character but a tab or a line break.
-	ErrEncoding = errorx.New(errorx.KindInvalidArgument,
-		"a document is text in UTF-8, with no control character but a tab or a line break")
+	ErrEncoding = errorx.NewWithCode(errorx.KindInvalidArgument, "document.encoding",
+		"a document is text in UTF-8, with no control character but a tab or a line break", nil)
 	// ErrAuthor is a writer that is no participant of the hub.
-	ErrAuthor = errorx.New(errorx.KindInvalidArgument, "a document is written by a participant")
+	ErrAuthor = errorx.NewWithCode(errorx.KindInvalidArgument, "document.author", "a document is written by a participant", nil)
 	// ErrUnknown is a document the hub does not hold.
-	ErrUnknown = errorx.New(errorx.KindNotFound, "no such document")
+	ErrUnknown = errorx.NewWithCode(errorx.KindNotFound, "document.unknown", "no such document", nil)
 	// ErrSuggestOnly is a direct change by a participant who may only
 	// suggest in the document's folder.
-	ErrSuggestOnly = errorx.New(errorx.KindPermissionDenied,
-		"you may only suggest changes to this document: suggest the change or write a draft copy")
+	ErrSuggestOnly = errorx.NewWithCode(errorx.KindPermissionDenied, "document.suggest_only",
+		"you may only suggest changes to this document: suggest the change or write a draft copy", nil)
 	// ErrConflict is a change written over an earlier version whose
 	// place others have changed since, so it does not merge.
-	ErrConflict = errorx.New(errorx.KindAborted,
+	ErrConflict = errorx.NewWithCode(errorx.KindAborted, "document.conflict",
 		"the document changed where this was written since its version: "+
-			"read the latest version and write it again over that")
+			"read the latest version and write it again over that", nil)
 	// ErrNoChange is a change that changes nothing.
-	ErrNoChange = errorx.New(errorx.KindInvalidArgument, "this changes nothing")
+	ErrNoChange = errorx.NewWithCode(errorx.KindInvalidArgument, "document.no_change", "this changes nothing", nil)
 	// ErrOwnerOnly is something only the owner does.
-	ErrOwnerOnly = errorx.New(errorx.KindPermissionDenied, "only the owner does this")
+	ErrOwnerOnly = errorx.NewWithCode(errorx.KindPermissionDenied, "document.owner_only", "only the owner does this", nil)
 )
 
 // Kind says what made a version.
@@ -369,44 +370,44 @@ const MaxNoteRunes = 1000
 
 var (
 	// ErrUnknownFolder is a folder the hub does not hold.
-	ErrUnknownFolder = errorx.New(errorx.KindNotFound, "no such folder")
+	ErrUnknownFolder = errorx.NewWithCode(errorx.KindNotFound, "document.unknown_folder", "no such folder", nil)
 	// ErrFolderName is a folder with no name, or one too long.
-	ErrFolderName = errorx.New(errorx.KindInvalidArgument,
-		fmt.Sprintf("a folder needs a name of at most %d characters", MaxTitleRunes))
+	ErrFolderName = errorx.NewWithCode(errorx.KindInvalidArgument, "document.folder_name",
+		fmt.Sprintf("a folder needs a name of at most %d characters", MaxTitleRunes), map[string]string{"max": strconv.Itoa(MaxTitleRunes)})
 	// ErrFolderNotEmpty is a folder removed while it holds something.
-	ErrFolderNotEmpty = errorx.New(errorx.KindFailedPrecondition,
-		"a folder is removed once it holds no document and no folder")
+	ErrFolderNotEmpty = errorx.NewWithCode(errorx.KindFailedPrecondition, "document.folder_not_empty",
+		"a folder is removed once it holds no document and no folder", nil)
 	// ErrFolderLoop is a folder moved under itself.
-	ErrFolderLoop = errorx.New(errorx.KindInvalidArgument, "a folder cannot be inside itself")
+	ErrFolderLoop = errorx.NewWithCode(errorx.KindInvalidArgument, "document.folder_loop", "a folder cannot be inside itself", nil)
 	// ErrLevel is a level the hub does not know.
-	ErrLevel = errorx.New(errorx.KindInvalidArgument, "a level is edit or suggest")
+	ErrLevel = errorx.NewWithCode(errorx.KindInvalidArgument, "document.level", "a level is edit or suggest", nil)
 	// ErrUnknownVersion is a version the document does not have.
-	ErrUnknownVersion = errorx.New(errorx.KindNotFound, "the document has no such version")
+	ErrUnknownVersion = errorx.NewWithCode(errorx.KindNotFound, "document.unknown_version", "the document has no such version", nil)
 	// ErrFirstVersion is an undo of the version that created a document.
-	ErrFirstVersion = errorx.New(errorx.KindInvalidArgument,
-		"the first version created the document; remove it instead")
+	ErrFirstVersion = errorx.NewWithCode(errorx.KindInvalidArgument, "document.first_version",
+		"the first version created the document; remove it instead", nil)
 	// ErrUnknownSuggestion is a suggestion the hub does not hold.
-	ErrUnknownSuggestion = errorx.New(errorx.KindNotFound, "no such suggestion")
+	ErrUnknownSuggestion = errorx.NewWithCode(errorx.KindNotFound, "document.unknown_suggestion", "no such suggestion", nil)
 	// ErrUnknownCopy is a draft copy the hub does not hold.
-	ErrUnknownCopy = errorx.New(errorx.KindNotFound, "no such draft copy")
+	ErrUnknownCopy = errorx.NewWithCode(errorx.KindNotFound, "document.unknown_copy", "no such draft copy", nil)
 	// ErrDecided is a suggestion or a copy no longer open.
-	ErrDecided = errorx.New(errorx.KindFailedPrecondition, "it is no longer open")
+	ErrDecided = errorx.NewWithCode(errorx.KindFailedPrecondition, "document.decided", "it is no longer open", nil)
 	// ErrNotAuthor is a change to a draft copy by another than its
 	// author.
-	ErrNotAuthor = errorx.New(errorx.KindPermissionDenied, "only its author changes it")
+	ErrNotAuthor = errorx.NewWithCode(errorx.KindPermissionDenied, "document.not_author", "only its author changes it", nil)
 	// ErrOld is a suggestion whose old text does not stand once in its
 	// version, or whose span lies outside it.
-	ErrOld = errorx.New(errorx.KindInvalidArgument,
-		"name text that stands exactly once in that version, or a span inside it")
+	ErrOld = errorx.NewWithCode(errorx.KindInvalidArgument, "document.old",
+		"name text that stands exactly once in that version, or a span inside it", nil)
 	// ErrNote is a note too long, or not text.
-	ErrNote = errorx.New(errorx.KindInvalidArgument,
-		fmt.Sprintf("a note is text of at most %d characters", MaxNoteRunes))
+	ErrNote = errorx.NewWithCode(errorx.KindInvalidArgument, "document.note",
+		fmt.Sprintf("a note is text of at most %d characters", MaxNoteRunes), map[string]string{"max": strconv.Itoa(MaxNoteRunes)})
 	// ErrUnknownSession is a session that is not joined, or has left.
-	ErrUnknownSession = errorx.New(errorx.KindNotFound, "no such editing session: join the document again")
+	ErrUnknownSession = errorx.NewWithCode(errorx.KindNotFound, "document.unknown_session", "no such editing session: join the document again", nil)
 	// ErrResync is a live update the hub refused: the editor's copy
 	// of the document now differs from the hub's and joins again.
-	ErrResync = errorx.New(errorx.KindFailedPrecondition,
-		"the hub refused this edit, so the editor joins the document again")
+	ErrResync = errorx.NewWithCode(errorx.KindFailedPrecondition, "document.resync",
+		"the hub refused this edit, so the editor joins the document again", nil)
 )
 
 // valid answers d with its title trimmed, or why it cannot be kept.

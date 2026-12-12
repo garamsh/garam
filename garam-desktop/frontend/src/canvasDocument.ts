@@ -1,5 +1,7 @@
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 
+import type { Word } from "./messages.en";
+
 // A canvas is kept as a document's text, so the hub stores, versions and
 // merges it like any other. The first line says it is one; a page is a
 // "# " line holding its id and name as JSON, and the lines under it are
@@ -101,13 +103,13 @@ export function decodeCanvas(content: string): CanvasPage[] {
   });
   if (canvas.length === 0) throw new Error("a canvas has a page");
   // The hub counts every line, a deleted element too.
-  const problem = canvasProblem(
+  const refused = canvasProblem(
     canvas.map((p) => ({
       ...p,
       elements: p.elements.map((e) => ({ ...e, isDeleted: false })),
     })),
   );
-  if (problem) throw new Error(problem);
+  if (refused) throw new Error(refused.word);
   return canvas;
 }
 
@@ -140,32 +142,46 @@ const COLOR =
 
 const bytes = (s: string) => new TextEncoder().encode(s).length;
 
+// Why the hub would refuse a canvas: the word that says it, which the
+// caller words in the person's language with t, and what fills it.
+export interface CanvasProblem {
+  word: Word;
+  values?: Record<string, string>;
+}
+
+const problem = (word: Word, values?: Record<string, string>) => ({
+  word,
+  values,
+});
+
 // elementProblem says why the hub would refuse one element, or answers
 // nothing where it keeps it.
-function elementProblem(e: ExcalidrawElement): string | undefined {
+function elementProblem(e: ExcalidrawElement): CanvasProblem | undefined {
   const f = e as unknown as Record<string, unknown>;
   const far = (v: unknown) =>
     typeof v === "number" && (Number.isNaN(v) || Math.abs(v) > MAX_COORDINATE);
   if ([f.x, f.y, f.width, f.height].some(far))
-    return "A position and a size stay within ±1e7.";
+    return problem("canvas.problem.position");
   const range = (v: unknown, max: number) =>
     typeof v === "number" && (v < 0 || v > max);
   if (range(f.strokeWidth, MAX_STROKE_WIDTH))
-    return `A stroke is at most ${MAX_STROKE_WIDTH} wide.`;
-  if (range(f.opacity, 100)) return "Opacity is 0 to 100.";
+    return problem("canvas.problem.stroke", {
+      max: `${MAX_STROKE_WIDTH}`,
+    });
+  if (range(f.opacity, 100)) return problem("canvas.problem.opacity");
   if (range(f.fontSize, MAX_FONT_SIZE))
-    return `A font size is at most ${MAX_FONT_SIZE}.`;
+    return problem("canvas.problem.fontSize", { max: `${MAX_FONT_SIZE}` });
   if (Array.isArray(f.points)) {
     if (f.points.length > MAX_POINTS)
-      return `A drawing has at most ${MAX_POINTS} points: draw it in smaller strokes.`;
+      return problem("canvas.problem.points", { max: `${MAX_POINTS}` });
     if (f.points.some((p) => Array.isArray(p) && (far(p[0]) || far(p[1]))))
-      return "A point stays within ±1e7.";
+      return problem("canvas.problem.point");
   }
   if (typeof f.text === "string" && bytes(f.text) > MAX_TEXT_BYTES)
-    return `A text is at most ${MAX_TEXT_BYTES >> 10} KiB.`;
+    return problem("canvas.problem.text", { kib: `${MAX_TEXT_BYTES >> 10}` });
   for (const c of [f.strokeColor, f.backgroundColor])
     if (typeof c === "string" && c !== "" && !COLOR.test(c))
-      return `"${c}" is not a colour.`;
+      return problem("canvas.problem.color", { color: c });
   return undefined;
 }
 
@@ -173,23 +189,29 @@ function elementProblem(e: ExcalidrawElement): string | undefined {
 // would refuse the canvas, or answers nothing where it keeps it.
 export function canvasProblem(
   canvas: readonly CanvasPage[],
-): string | undefined {
+): CanvasProblem | undefined {
   if (canvas.length > MAX_CANVAS_PAGES)
-    return `A canvas has at most ${MAX_CANVAS_PAGES} pages.`;
+    return problem("canvas.problem.pages", { max: `${MAX_CANVAS_PAGES}` });
   for (const page of canvas) {
     if ([...page.name].length > MAX_PAGE_NAME_CHARS)
-      return `A page name is at most ${MAX_PAGE_NAME_CHARS} characters.`;
+      return problem("canvas.problem.pageName", {
+        max: `${MAX_PAGE_NAME_CHARS}`,
+      });
     const kept = page.elements.filter((e) => !e.isDeleted);
     if (kept.length > MAX_PAGE_ELEMENTS)
-      return `A page has at most ${MAX_PAGE_ELEMENTS} elements.`;
+      return problem("canvas.problem.elements", {
+        max: `${MAX_PAGE_ELEMENTS}`,
+      });
     for (const e of kept) {
-      const problem = elementProblem(e);
-      if (problem) return problem;
+      const refused = elementProblem(e);
+      if (refused) return refused;
     }
     if (kept.some((e) => bytes(JSON.stringify(e)) > MAX_ELEMENT_BYTES))
-      return `One drawing is over ${MAX_ELEMENT_BYTES >> 10} KiB: draw it in smaller strokes.`;
+      return problem("canvas.problem.drawing", {
+        kib: `${MAX_ELEMENT_BYTES >> 10}`,
+      });
   }
   if (bytes(encodeCanvas(canvas)) > MAX_CANVAS_BYTES)
-    return `The canvas is over ${MAX_CANVAS_BYTES >> 10} KiB. Remove something to draw more.`;
+    return problem("canvas.problem.size", { kib: `${MAX_CANVAS_BYTES >> 10}` });
   return undefined;
 }

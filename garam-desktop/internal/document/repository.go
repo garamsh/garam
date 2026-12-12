@@ -91,7 +91,7 @@ type Repository interface {
 
 // ErrStale is a write over a revision of a document another write has
 // moved on from.
-var ErrStale = errorx.New(errorx.KindAborted, "the document changed in another process")
+var ErrStale = errorx.NewWithCode(errorx.KindAborted, "document.stale", "the document changed in another process", nil)
 
 // Head is where a document's editing stands: the revision its state is
 // at, its latest version, and whose live edits no version records yet.

@@ -70,9 +70,9 @@ func (c *Connector) Connect(ctx context.Context, org, name string) (Connection, 
 	}
 	held, err := c.place.Register(ctx, controller, created.Token)
 	if err != nil {
-		return Connection{}, errorx.Wrap(err,
+		return Connection{}, errorx.WrapWithCode(err, "registration.token_not_delivered",
 			"the place "+created.Place.Name+" was created, but its token did not reach the daemon",
-			errorx.KindUnavailable)
+			map[string]string{"name": created.Place.Name}, errorx.KindUnavailable)
 	}
 	return Connection{Place: created.Place, Registration: held}, nil
 }

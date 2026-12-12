@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -30,8 +31,8 @@ var imageID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 // ErrImage is an image the hub does not keep; the error that wraps it
 // says why.
-var ErrImage = errorx.New(errorx.KindInvalidArgument,
-	fmt.Sprintf("an image of a canvas is a png, jpeg, gif or webp of at most %d MiB", MaxImageBytes>>20))
+var ErrImage = errorx.NewWithCode(errorx.KindInvalidArgument, "document.image",
+	fmt.Sprintf("an image of a canvas is a png, jpeg, gif or webp of at most %d MiB", MaxImageBytes>>20), map[string]string{"mib": strconv.Itoa(MaxImageBytes >> 20)})
 
 // Image is the bytes of one image of a canvas, named by the fileId of the
 // elements that show it.

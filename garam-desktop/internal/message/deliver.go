@@ -78,7 +78,7 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !result.Started.IsZero() {
+	if !task.Started && !result.Started.IsZero() {
 		if err := s.repository.Started(ctx, id, result.Started); err != nil {
 			return nil, err
 		}

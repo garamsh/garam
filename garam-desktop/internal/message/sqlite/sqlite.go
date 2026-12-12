@@ -133,7 +133,7 @@ func (r *Repository) Untaken(ctx context.Context) ([]message.Task, error) {
 // tasks answers the tasks where holds, oldest first.
 func (r *Repository) tasks(ctx context.Context, where string, args ...any) (all []message.Task, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+columns+", t.bot, t.state FROM tasks t JOIN messages m ON m.id = t.message "+
+		"SELECT "+columns+", t.bot, t.state, t.started_at IS NOT NULL FROM tasks t JOIN messages m ON m.id = t.message "+
 			"WHERE "+where+" ORDER BY m.seq", args...)
 	if err != nil {
 		return nil, fmt.Errorf("list the tasks: %w", err)
@@ -141,7 +141,7 @@ func (r *Repository) tasks(ctx context.Context, where string, args ...any) (all 
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var t message.Task
-		if err := scan(rows, &t.Message, &t.Bot, &t.State); err != nil {
+		if err := scan(rows, &t.Message, &t.Bot, &t.State, &t.Started); err != nil {
 			return nil, fmt.Errorf("list the tasks: %w", err)
 		}
 		all = append(all, t)

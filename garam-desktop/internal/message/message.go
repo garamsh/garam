@@ -233,6 +233,8 @@ type Task struct {
 	Message Message
 	Bot     string
 	State   TaskState
+	// Started is whether the hub keeps the task's start.
+	Started bool
 }
 
 // Entry is one message of a conversation.

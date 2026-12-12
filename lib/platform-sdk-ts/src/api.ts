@@ -1282,6 +1282,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/bot-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the organization's use of the default bot cluster this month. Requires the `member` role.
+         * @description The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
+         */
+        get: operations["getBotUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/bots/{bot}/availability": {
         parameters: {
             query?: never;
@@ -2990,6 +3010,30 @@ export interface components {
         };
         DeclarationList: {
             declarations: components["schemas"]["Declaration"][];
+        };
+        /** @description An organization's month of the default bot cluster (ADR-0237). */
+        BotUsage: {
+            /**
+             * Format: date
+             * @description The first day of the month, UTC.
+             */
+            period: string;
+            /** @description Bot-hours counted this month. */
+            hours: number;
+            /** @description The bot-hours the month allows: the organization's own limit, else the deployment's configured default. */
+            limit: number;
+            /**
+             * @description `warning` from the configured share of the limit, `limit` once the month's hours are all used and the next exchange is refused.
+             * @enum {string}
+             */
+            state: "ok" | "warning" | "limit";
+            /** @description What the organization was told this month, once each. */
+            notices: {
+                /** @enum {string} */
+                kind: "warning" | "limit" | "stopped";
+                /** Format: date-time */
+                at: string;
+            }[];
         };
         /** @description Whether a bot can take a message, as garam judges it from what its place reported and by garam's own clock (ADR-0197). */
         BotAvailability: {
@@ -5712,6 +5756,33 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getBotUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The month's usage. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotUsage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getBotAvailability: {

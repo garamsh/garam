@@ -116,6 +116,11 @@ func (c *Contained) Apply(ctx context.Context, instance Instance,
 	if err != nil {
 		return outcome(declaration.Invalid, "%s", err.Error())
 	}
+	if kind == kindBot {
+		if marked, err = withMachineSize(marked, plan); err != nil {
+			return outcome(declaration.Invalid, "%s", err.Error())
+		}
+	}
 	switch err := c.cluster.Put(ctx, namespace, kind, name, marked); {
 	case errors.Is(err, ErrQuota):
 		return outcome(declaration.Refused, "the organization's plan admits "+
@@ -126,6 +131,41 @@ func (c *Contained) Apply(ctx context.Context, instance Instance,
 		return declaration.Outcome{}, err
 	}
 	return outcome(declaration.Applied, "")
+}
+
+// The annotations a Bot carries for the size of the machine the organization's plan gives it, which
+// the manager's Workspace controller reads when it makes the Bot's machine.
+const (
+	annotationMachineCPU    = "bot.garam.sh/machine-cpu"
+	annotationMachineMemory = "bot.garam.sh/machine-memory"
+	annotationMachineDisk   = "bot.garam.sh/machine-disk"
+)
+
+// withMachineSize answers the marked Bot with the plan's machine size in its annotations, set after
+// the declaration's own so that a declaration cannot ask for a larger machine than its plan.
+func withMachineSize(object []byte, plan connector.Plan) ([]byte, error) {
+	var parsed map[string]any
+	if err := json.Unmarshal(object, &parsed); err != nil {
+		return nil, fmt.Errorf("read the Bot: %w", err)
+	}
+	metadata, _ := parsed["metadata"].(map[string]any)
+	if metadata == nil {
+		metadata = map[string]any{}
+		parsed["metadata"] = metadata
+	}
+	annotations, _ := metadata["annotations"].(map[string]any)
+	if annotations == nil {
+		annotations = map[string]any{}
+		metadata["annotations"] = annotations
+	}
+	annotations[annotationMachineCPU] = plan.CPU.String()
+	annotations[annotationMachineMemory] = plan.Memory.String()
+	annotations[annotationMachineDisk] = plan.Disk.String()
+	out, err := json.Marshal(parsed)
+	if err != nil {
+		return nil, fmt.Errorf("write the Bot: %w", err)
+	}
+	return out, nil
 }
 
 // refusal says why the connector will not carry the declaration out on

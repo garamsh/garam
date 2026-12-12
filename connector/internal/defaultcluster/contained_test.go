@@ -134,6 +134,30 @@ func TestContained_TheQuotaHoldsThePlansCapAndItsStorage(t *testing.T) {
 	assert.EqualValues(t, 3*20<<30, value("org-b", "requests.storage"))
 }
 
+func TestContained_EachBotCarriesTheMachineSizeOfItsOrganizationsPlanWhateverItsDeclarationAsks(t *testing.T) {
+	kube := clustertest.New()
+	applier := defaultcluster.NewContained(kube, limits(t))
+	asked := object(t, "Bot", "org-b", "bot", nil)
+	var parsed map[string]any
+	require.NoError(t, json.Unmarshal(asked, &parsed))
+	parsed["metadata"].(map[string]any)["annotations"] = map[string]any{
+		"bot.garam.sh/machine-memory": "64Gi", "keep": "this"}
+	asked, err := json.Marshal(parsed)
+	require.NoError(t, err)
+
+	apply(t, applier, a, "id-a", object(t, "Bot", "org-a", "bot", nil))
+	apply(t, applier, b, "id-b", asked)
+
+	assert.Equal(t, "1", kube.Annotations("org-a", "Bot", "bot")["bot.garam.sh/machine-cpu"])
+	assert.Equal(t, "2Gi", kube.Annotations("org-a", "Bot", "bot")["bot.garam.sh/machine-memory"])
+	assert.Equal(t, "10Gi", kube.Annotations("org-a", "Bot", "bot")["bot.garam.sh/machine-disk"])
+	team := kube.Annotations("org-b", "Bot", "bot")
+	assert.Equal(t, "2", team["bot.garam.sh/machine-cpu"])
+	assert.Equal(t, "4Gi", team["bot.garam.sh/machine-memory"], "the plan's size replaces what the declaration asked")
+	assert.Equal(t, "20Gi", team["bot.garam.sh/machine-disk"])
+	assert.Equal(t, "this", team["keep"], "another annotation is kept")
+}
+
 func TestContained_ABotPastTheCapIsRefusedAndTheOthersKeepRunning(t *testing.T) {
 	kube := clustertest.New()
 	applier := defaultcluster.NewContained(kube, limits(t))

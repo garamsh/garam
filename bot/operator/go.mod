@@ -39,7 +39,8 @@ require (
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/fsnotify/fsnotify v1.9.0 // indirect
 	github.com/fxamacker/cbor/v2 v2.9.1 // indirect
-	github.com/garamsh/mvmd/lib/machineapi v0.0.0-20261211053433-440481049cb7 // indirect
+	github.com/garamsh/mvmd/lib/machineapi v0.0.0-20261212221151-baaf557c7183 // indirect
+	github.com/garamsh/mvmd/lib/sealed v0.0.0-20261212221151-baaf557c7183 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-logr/zapr v1.3.0 // indirect
 	github.com/go-openapi/jsonpointer v1.0.2 // indirect

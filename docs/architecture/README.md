@@ -2272,3 +2272,8 @@ ADRs:
   — a registered bot reports its own presence with its credential and
   its page shows its dot and what it was given; an agent is shown no
   dot; completes 0278; accepted (#2853)
+- [0283](./adr/0283-the-default-cluster-manager-hosts-each-bot-in-one-mvmd-machine-of-its-own-under-a-cap-of-six-with-a-queue-and-a-refusal-that-creates-nothing.md)
+  — the default cluster's manager hosts each Bot in one mvmd machine of
+  its own under a cap of six, with a queue shown on the Bot's status and
+  a refusal that creates nothing; builds 0246 decision 4 and 0247
+  decisions 1 and 3; accepted (#2759)

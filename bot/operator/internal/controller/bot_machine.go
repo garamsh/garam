@@ -1,0 +1,208 @@
+package controller
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"time"
+
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"k8s.io/apimachinery/pkg/api/meta"
+	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	logf "sigs.k8s.io/controller-runtime/pkg/log"
+
+	"github.com/garamsh/garam/bot/operator/internal/machinehost"
+)
+
+// The annotations the default cluster's connector sets on each Bot it applies, which give the size of
+// the Machine the organization's plan gives it. A Bot carrying none gets the manager's own size.
+const (
+	annotationMachineCPU    = "bot.garam.sh/machine-cpu"
+	annotationMachineMemory = "bot.garam.sh/machine-memory"
+	annotationMachineDisk   = "bot.garam.sh/machine-disk"
+)
+
+// Reasons of a Bot's conditions where its Machine, and not a Pod, runs it.
+const (
+	// reasonQueued is a Bot that waits for the cluster's cap of Machines or its memory: the Running
+	// condition's reason, and the Available condition says WaitingForWorkspace (STA-2).
+	reasonQueued = "Queued"
+	// reasonRefused is a Bot the workspace provider cannot host, whose Available condition is Failed.
+	reasonRefused = "Refused"
+	// reasonWaitingForWorkspace is the STA-2 reason of the Available condition of a queued Bot; its
+	// refused Bot's is reasonFailed.
+	reasonWaitingForWorkspace = "WaitingForWorkspace"
+)
+
+// machinePoll is how soon a Bot hosted in a Machine is looked at again: a Machine that frees a place
+// wakes no Bot of the queue, and a process that ended wakes none either.
+const machinePoll = 15 * time.Second
+
+// +kubebuilder:rbac:groups=bot.garam.sh,resources=bots,verbs=get;list;watch
+// +kubebuilder:rbac:groups=bot.garam.sh,resources=bots/status,verbs=update
+
+// reconcileMachine hosts one Bot in a Machine in place of a StatefulSet, and writes where it is in its
+// conditions: queued behind the cluster's cap, refused by the provider, starting or running. It deletes
+// the Machine of each Bot that is gone, and builds no Pod for any.
+func (r *BotReconciler) reconcileMachine(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
+	bots := &botv1.BotList{}
+	if err := r.List(ctx, bots); err != nil {
+		return ctrl.Result{}, fmt.Errorf("list the Bots: %w", err)
+	}
+	live := make(map[types.UID]bool, len(bots.Items))
+	var self *botv1.Bot
+	for i := range bots.Items {
+		bot := &bots.Items[i]
+		if !bot.DeletionTimestamp.IsZero() {
+			continue
+		}
+		live[bot.UID] = true
+		if client.ObjectKeyFromObject(bot) == req.NamespacedName {
+			self = bot
+		}
+	}
+	if err := r.Machines.Sweep(ctx, live); err != nil {
+		return ctrl.Result{}, err
+	}
+	if self == nil {
+		return ctrl.Result{}, nil
+	}
+	claimed, holder, err := r.claimed(ctx, self.Namespace)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	if !claimed {
+		if _, logged := r.unclaimed.LoadOrStore(self.UID, true); !logged {
+			logf.FromContext(ctx).Info("Hosting nothing for the Bot: its namespace is not claimed for this release",
+				"release", r.Release, "claim", holder)
+		}
+		return ctrl.Result{}, nil
+	}
+	r.unclaimed.Delete(self.UID)
+
+	request, err := r.machineRequest(self)
+	if err != nil {
+		setBotCondition(self, metav1.ConditionFalse, reasonRefused, err.Error())
+		setAvailable(self, reasonFailed, "Refused: "+err.Error())
+		return ctrl.Result{}, r.writeBotStatus(ctx, self)
+	}
+	waiting, err := r.machineQueue(ctx, bots.Items)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	placement, err := r.Machines.Place(ctx, request, waiting)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	setPlacement(self, placement, r.MachineCap)
+	return ctrl.Result{RequeueAfter: machinePoll}, r.writeBotStatus(ctx, self)
+}
+
+// machineRequest is the Bot as the host is asked to place it.
+func (r *BotReconciler) machineRequest(bot *botv1.Bot) (machinehost.Request, error) {
+	size, err := r.machineSize(bot)
+	if err != nil {
+		return machinehost.Request{}, err
+	}
+	file, err := botFile(bot)
+	if err != nil {
+		return machinehost.Request{}, fmt.Errorf("render the Bot file: %w", err)
+	}
+	return machinehost.Request{UID: bot.UID, Created: bot.CreationTimestamp.Time, Size: size, BotFile: file}, nil
+}
+
+// machineQueue is every Bot of a claimed namespace that is to be hosted, as the host orders them.
+func (r *BotReconciler) machineQueue(ctx context.Context, bots []botv1.Bot) ([]machinehost.Request, error) {
+	claims := map[string]bool{}
+	var out []machinehost.Request
+	for i := range bots {
+		bot := &bots[i]
+		if !bot.DeletionTimestamp.IsZero() {
+			continue
+		}
+		claimed, known := claims[bot.Namespace]
+		if !known {
+			var err error
+			if claimed, _, err = r.claimed(ctx, bot.Namespace); err != nil {
+				return nil, err
+			}
+			claims[bot.Namespace] = claimed
+		}
+		if !claimed {
+			continue
+		}
+		request, err := r.machineRequest(bot)
+		if err != nil {
+			// A Bot whose size is unreadable is refused on its own reconcile and holds no place.
+			continue
+		}
+		request.BotFile = nil
+		out = append(out, request)
+	}
+	return out, nil
+}
+
+// machineSize is the size of the Machine the Bot's annotations give, each field the manager's own where
+// the Bot names none.
+func (r *BotReconciler) machineSize(bot *botv1.Bot) (machinehost.Size, error) {
+	size := r.Machines.SizeOf(nil)
+	if value, ok := bot.Annotations[annotationMachineCPU]; ok {
+		cpu, err := strconv.ParseUint(value, 10, 32)
+		if err != nil || cpu == 0 {
+			return size, fmt.Errorf("the annotation %s is %q, not a whole number of CPUs above zero", annotationMachineCPU, value)
+		}
+		size.CPU = uint32(cpu)
+	}
+	for annotation, target := range map[string]*uint64{
+		annotationMachineMemory: &size.MemoryBytes, annotationMachineDisk: &size.DiskBytes,
+	} {
+		value, ok := bot.Annotations[annotation]
+		if !ok {
+			continue
+		}
+		quantity, err := resource.ParseQuantity(value)
+		if err != nil || quantity.Sign() <= 0 {
+			return size, fmt.Errorf("the annotation %s is %q, not a quantity above zero", annotation, value)
+		}
+		*target = uint64(quantity.Value())
+	}
+	return size, nil
+}
+
+// setPlacement writes where the Bot is in being hosted into its Running and Available conditions. A Bot
+// whose process runs has its Available condition left to what reports it: nothing here knows whether
+// the bot can take a message.
+func setPlacement(bot *botv1.Bot, placement machinehost.Placement, capacity int) {
+	switch placement.State {
+	case machinehost.Queued:
+		message := fmt.Sprintf("Waiting for a machine: position %d of %d in the queue. The cluster runs at most %d machines at once.",
+			placement.Position, placement.Waiting, capacity)
+		setBotCondition(bot, metav1.ConditionFalse, reasonQueued, message)
+		setAvailable(bot, reasonWaitingForWorkspace, message)
+	case machinehost.Refused:
+		setBotCondition(bot, metav1.ConditionFalse, reasonRefused, placement.Reason)
+		setAvailable(bot, reasonFailed, "Refused: "+placement.Reason)
+	case machinehost.Starting:
+		message := "The bot's machine is starting."
+		if placement.Reason != "" {
+			message = placement.Reason
+		}
+		setBotCondition(bot, metav1.ConditionFalse, reasonStarting, message)
+		setAvailable(bot, reasonStarting, message)
+	default:
+		setBotCondition(bot, metav1.ConditionTrue, reasonBotRunning, "The runtime runs in the bot's machine.")
+		meta.RemoveStatusCondition(&bot.Status.Conditions, botv1.ConditionAvailable)
+	}
+}
+
+// setAvailable writes bot's Available condition (STA-2), for the generation it was built from.
+func setAvailable(bot *botv1.Bot, reason, message string) {
+	meta.SetStatusCondition(&bot.Status.Conditions, metav1.Condition{
+		Type: botv1.ConditionAvailable, Status: metav1.ConditionFalse, Reason: reason, Message: message,
+		ObservedGeneration: bot.Generation,
+	})
+}

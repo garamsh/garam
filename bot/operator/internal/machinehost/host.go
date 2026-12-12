@@ -1,0 +1,320 @@
+package machinehost
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"k8s.io/apimachinery/pkg/types"
+
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/naruworkspace"
+)
+
+// namePrefix starts the name of every Machine this host makes, so that the machines of the provider's
+// caller that are not Bots' are left alone.
+const namePrefix = "bot-"
+
+// botFilePath is where the Bot file is written in the Machine, on its data volume.
+const botFilePath = v1alpha1.DataPath + "/bot.yaml"
+
+// inboxDir is the Bot's inbox in the Machine, on its data volume.
+const inboxDir = v1alpha1.DataPath + "/inbox"
+
+// processBound is the longest one process session runs; the host starts the next when it ends.
+const processBound = naruworkspace.MaxProcessRun
+
+// maxSessions bounds how many ended sessions of one Machine a single pass reads past to find the
+// session to start, so a pass never loops on a Machine that ends every process at once.
+const maxSessions = 64
+
+// Provider is what the host asks of the workspace provider: interface 3's lifecycle and file write,
+// and the streamed exec session a long-running process needs.
+type Provider interface {
+	Capabilities(ctx context.Context) (v1alpha1.Capabilities, error)
+	Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1.Spec) (v1alpha1.Workspace, bool, error)
+	List(ctx context.Context) ([]v1alpha1.Workspace, error)
+	Delete(ctx context.Context, name v1alpha1.Name) error
+	WriteFile(ctx context.Context, name v1alpha1.Name, path string, content []byte) error
+	StartProcess(
+		ctx context.Context, name v1alpha1.Name, id string, command []string, timeout time.Duration,
+	) (naruworkspace.Process, error)
+}
+
+// Size is what one Bot's Machine gets.
+type Size struct {
+	CPU         uint32
+	MemoryBytes uint64
+	DiskBytes   uint64
+}
+
+// Config is what the cluster's operator decides about the Machines. Nothing here has a default in
+// code: the cap, the memory and the size are settings (garam ADR-0247 decision 1).
+type Config struct {
+	// Image is the garam-bot runtime image, by digest, which each Machine runs.
+	Image string
+	// Command is the runtime's command, the Bot file and inbox flags being added to it.
+	Command []string
+	// Cap is the most Machines the cluster holds at once.
+	Cap int
+	// MemoryBytes is the memory the hosts give the Machines together. The memory of the Machines held
+	// never passes it: memory is not overcommitted.
+	MemoryBytes uint64
+	// Size is the Machine of a Bot that names none.
+	Size Size
+	// Egress are the only destinations a Machine may send to.
+	Egress []v1alpha1.EgressRule
+}
+
+// Request is one Bot asking to be hosted.
+type Request struct {
+	UID     types.UID
+	Created time.Time
+	Size    Size
+	// BotFile is the Bot in interface 1's file form, which the runtime in the Machine reads.
+	BotFile []byte
+}
+
+// State is where a Bot is in being hosted.
+type State string
+
+// The states of a Bot's hosting.
+const (
+	// Queued means no Machine is made: the cluster's cap or memory is held by others.
+	Queued State = "Queued"
+	// Refused means the provider cannot host the Bot, and Placement.Reason says why.
+	Refused State = "Refused"
+	// Starting means the Machine is made and its process is not running yet.
+	Starting State = "Starting"
+	// Running means the Machine's process runs.
+	Running State = "Running"
+)
+
+// Placement is what the host did for one Bot.
+type Placement struct {
+	State State
+	// Position and Waiting are the Bot's place in the queue and how many wait, while it is Queued.
+	Position int
+	Waiting  int
+	// Reason is why the Bot is Refused, or what the Machine's process last said when it ended.
+	Reason string
+}
+
+// Host places Bots in Machines.
+type Host struct {
+	cfg      Config
+	provider Provider
+
+	// mu serializes admission, so two Bots never take the last of the cap between them.
+	mu sync.Mutex
+	// next is, for each Machine, the session number to try first.
+	next map[v1alpha1.Name]int
+}
+
+// New returns a Host over provider, or says what cfg lacks.
+func New(provider Provider, cfg Config) (*Host, error) {
+	switch {
+	case provider == nil:
+		return nil, errors.New("machinehost: a workspace provider is required")
+	case cfg.Image == "" || len(cfg.Command) == 0:
+		return nil, errors.New("machinehost: the runtime image and command are required")
+	case cfg.Cap <= 0 || cfg.MemoryBytes == 0:
+		return nil, errors.New("machinehost: the cluster's cap of Machines and its memory are required")
+	case cfg.Size.CPU == 0 || cfg.Size.MemoryBytes == 0 || cfg.Size.DiskBytes == 0:
+		return nil, errors.New("machinehost: the Machine size is required")
+	}
+
+	return &Host{cfg: cfg, provider: provider, next: map[v1alpha1.Name]int{}}, nil
+}
+
+// SizeOf is the size a Bot asks for, and the host's own where it names none.
+func (h *Host) SizeOf(asked *Size) Size {
+	if asked == nil {
+		return h.cfg.Size
+	}
+
+	return *asked
+}
+
+// NameOf is the Machine of the Bot uid.
+func NameOf(uid types.UID) v1alpha1.Name {
+	return v1alpha1.Name(namePrefix + string(uid))
+}
+
+// Place brings the Bot of req to its Machine, and says where it is. waiting is every Bot that asks to
+// be hosted, req included, in the order they came: the host makes a Machine for the first of them
+// that fit and queues the rest. A Bot the provider cannot host at all is Refused, and holds no place
+// in the queue.
+func (h *Host) Place(ctx context.Context, req Request, waiting []Request) (Placement, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if reason, err := h.cannotHost(ctx, req.Size); err != nil || reason != "" {
+		return Placement{State: Refused, Reason: reason}, err
+	}
+	machines, err := h.provider.List(ctx)
+	if err != nil {
+		return Placement{}, fmt.Errorf("list the Machines: %w", err)
+	}
+	name := NameOf(req.UID)
+	held := heldBy(machines)
+	if _, has := held[name]; !has {
+		position, queue, admitted := h.admission(req, waiting, held)
+		if !admitted {
+			return Placement{State: Queued, Position: position, Waiting: queue}, nil
+		}
+	}
+	workspace, _, err := h.provider.Create(ctx, name, h.specOf(req.Size))
+	switch {
+	case errors.Is(err, v1alpha1.ErrInvalid), errors.Is(err, v1alpha1.ErrUnsupported):
+		return Placement{State: Refused, Reason: "the workspace provider refused the Machine: " + err.Error()}, nil
+	case err != nil:
+		return Placement{}, fmt.Errorf("create the Machine %s: %w", name, err)
+	}
+	if workspace.Status.Phase != v1alpha1.PhaseRunning {
+		return Placement{State: Starting}, nil
+	}
+
+	return h.supervise(ctx, name, req)
+}
+
+// cannotHost says why the provider cannot host a Machine of size at all, and answers empty where it
+// can. It is read at run time: what the provider reports now, and the cluster's own memory.
+func (h *Host) cannotHost(ctx context.Context, size Size) (string, error) {
+	capabilities, err := h.provider.Capabilities(ctx)
+	if err != nil {
+		return "", fmt.Errorf("read the workspace provider's capabilities: %w", err)
+	}
+	switch {
+	case capabilities.HostTools:
+		return "the workspace provider runs the host's own tools and takes no runtime image", nil
+	case !capabilities.Egress:
+		return "the workspace provider does not enforce a Machine's egress rules, and a bot's Machine may send " +
+			"only where its rules say", nil
+	case size.MemoryBytes > h.cfg.MemoryBytes:
+		return fmt.Sprintf("a Machine of %d MiB of memory is more than the cluster's hosts give the Machines (%d MiB)",
+			size.MemoryBytes>>20, h.cfg.MemoryBytes>>20), nil
+	}
+
+	return "", nil
+}
+
+// heldBy is the Bots' Machines of machines, by name, with the size each holds.
+func heldBy(machines []v1alpha1.Workspace) map[v1alpha1.Name]Size {
+	held := map[v1alpha1.Name]Size{}
+	for _, machine := range machines {
+		if !strings.HasPrefix(string(machine.Name), namePrefix) {
+			continue
+		}
+		resources := machine.Spec.Resources
+		held[machine.Name] = Size{CPU: resources.CPU, MemoryBytes: resources.MemoryBytes, DiskBytes: resources.DiskBytes}
+	}
+
+	return held
+}
+
+// admission walks the Bots that hold no Machine in the order they came, and admits each while the cap
+// and the memory leave room, and no Bot jumps one before it that waits: it stops at the first that does
+// not fit. It answers req's place among those that wait, how many wait, and whether req is admitted.
+func (h *Host) admission(req Request, waiting []Request, held map[v1alpha1.Name]Size) (int, int, bool) {
+	slots := h.cfg.Cap - len(held)
+	memory := h.cfg.MemoryBytes
+	for _, size := range held {
+		memory -= min(memory, size.MemoryBytes)
+	}
+	pending := slices.DeleteFunc(slices.Clone(waiting), func(other Request) bool {
+		_, has := held[NameOf(other.UID)]
+		return has || other.Size.MemoryBytes > h.cfg.MemoryBytes
+	})
+	slices.SortStableFunc(pending, func(a, b Request) int {
+		if c := a.Created.Compare(b.Created); c != 0 {
+			return c
+		}
+		return strings.Compare(string(a.UID), string(b.UID))
+	})
+	admitted := 0
+	for admitted < len(pending) && slots > 0 && pending[admitted].Size.MemoryBytes <= memory {
+		slots--
+		memory -= pending[admitted].Size.MemoryBytes
+		admitted++
+	}
+	for i, other := range pending {
+		if other.UID == req.UID {
+			return i - admitted + 1, len(pending) - admitted, i < admitted
+		}
+	}
+
+	return len(pending) + 1, len(pending) + 1 - admitted, false
+}
+
+// specOf is the Machine a Bot of size gets.
+func (h *Host) specOf(size Size) v1alpha1.Spec {
+	return v1alpha1.Spec{
+		Image:     h.cfg.Image,
+		Resources: v1alpha1.Resources{CPU: size.CPU, MemoryBytes: size.MemoryBytes, DiskBytes: size.DiskBytes},
+		Egress:    slices.Clone(h.cfg.Egress),
+	}
+}
+
+// supervise writes the Bot file into the running Machine and keeps the runtime's process running in it.
+// A process session ends at its bound or when the runtime exits, and the next pass starts the next
+// one, so the runtime is restarted once a pass at most.
+func (h *Host) supervise(ctx context.Context, name v1alpha1.Name, req Request) (Placement, error) {
+	if err := h.provider.WriteFile(ctx, name, botFilePath, req.BotFile); err != nil {
+		return Placement{}, fmt.Errorf("write the Bot file into the Machine %s: %w", name, err)
+	}
+	command := append(slices.Clone(h.cfg.Command), "--bot-file", botFilePath, "--inbox-dir", inboxDir)
+	reason, first := "", h.next[name]
+	for n := first; n < first+maxSessions; n++ {
+		process, err := h.provider.StartProcess(ctx, name, "run-"+strconv.Itoa(n), command, processBound)
+		if err != nil {
+			return Placement{}, fmt.Errorf("start the runtime in the Machine %s: %w", name, err)
+		}
+		if process.Running {
+			h.next[name] = n
+			return Placement{State: Running}, nil
+		}
+		// A session the Machine API answers as ended is one an earlier pass started: the next number
+		// names the session that runs the runtime again.
+		reason = describeEnd(process)
+	}
+	h.next[name] = first + maxSessions
+
+	return Placement{State: Starting, Reason: reason}, nil
+}
+
+// describeEnd words how a process session ended.
+func describeEnd(process naruworkspace.Process) string {
+	if process.Reason != "" {
+		return "the runtime's process ended: " + process.Reason
+	}
+
+	return fmt.Sprintf("the runtime's process exited with code %d", process.ExitCode)
+}
+
+// Sweep deletes the Machine of each Bot that no longer exists: live holds the UID of every Bot the
+// cluster knows, in any namespace, so one whose namespace is not claimed keeps its Machine and its disk.
+func (h *Host) Sweep(ctx context.Context, live map[types.UID]bool) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	machines, err := h.provider.List(ctx)
+	if err != nil {
+		return fmt.Errorf("list the Machines: %w", err)
+	}
+	for name := range heldBy(machines) {
+		if live[types.UID(strings.TrimPrefix(string(name), namePrefix))] {
+			continue
+		}
+		if err := h.provider.Delete(ctx, name); err != nil {
+			return fmt.Errorf("delete the Machine %s: %w", name, err)
+		}
+		delete(h.next, name)
+	}
+
+	return nil
+}

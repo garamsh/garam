@@ -115,6 +115,40 @@ connector:
       memory: 256Mi
 
 manager:
+  # machines runs each Bot as one Machine of mvmd's Machine API, made by the manager with its own caller
+  # credential, in place of a Pod: the default cluster's way (garam ADR-0246 decision 4). Off by default,
+  # and then each Bot is a Pod. Every number is yours; none has a default.
+  machines:
+    enabled: false
+    # url is orch's Machine API base URL, https, without /machines/v1alpha1.
+    url: ""
+    # root is the ConfigMap holding the PEM root orch's certificate chains to, under key.
+    root:
+      configMap: ""
+      key: ca.crt
+    # registrationToken is the Secret you create holding the manager's own one-time mvmd caller
+    # registration token, under key. It is read only while the manager holds no caller certificate.
+    registrationToken:
+      secret: garam-manager-mvmd-registration
+      key: token
+    # proxyAddress is mvm-proxy's host:port.
+    proxyAddress: ""
+    # rootDiskBytes is the root disk of every Machine, in bytes.
+    rootDiskBytes: 0
+    # cap is the most Machines the cluster holds at once, and memoryBytes the memory the hosts give them
+    # together: a Bot past either waits in a queue (garam ADR-0247 decision 1), and memory is not
+    # overcommitted.
+    cap: 0
+    memoryBytes: 0
+    # size is the Machine of a Bot whose plan names none.
+    size:
+      cpu: 0
+      memoryBytes: 0
+      diskBytes: 0
+    # egress are the address prefixes a Machine may send to over TCP. Empty, a Machine sends nothing out.
+    egress: []
+    # orchEgress are the address ranges and ports the manager reaches orch at: a list of {cidr, port}.
+    orchEgress: []
   resources:
     requests:
       cpu: 50m

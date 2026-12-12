@@ -1,5 +1,5 @@
 -- A personal bot a desktop registered with an organization, and the
--- mail between the organization's members and it (ADR-0250).
+-- mail between the organization's members and it (ADR-0251).
 --
 -- The owner's membership is the registration's foreign key, so a person
 -- who leaves or is removed from the organization takes their

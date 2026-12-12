@@ -1,6 +1,6 @@
 // Package registration owns the personal bots a desktop registers with
 // an organization and the mail between the organization's members and
-// them (ADR-0250).
+// them (ADR-0251).
 //
 // A registered bot is a member the organization can address, not an
 // agent garam wakes: its owner's desktop opens the connection and takes

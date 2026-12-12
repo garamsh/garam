@@ -78,7 +78,7 @@ func TestRegistrationStore_RegistersMailsAndEnds(t *testing.T) {
 	_, err = store.Send(ctx, registration.NewBotGRN(org1, "reg-missing"), sender, "x")
 	assert.True(t, errorx.IsKind(err, errorx.KindNotFound))
 
-	require.NoError(t, orgs.RemoveMember(ctx, org1, owner, org.RoleOwner))
+	require.NoError(t, orgs.RemoveMember(ctx, org1, owner, org.RoleMember))
 	listed, err := store.ListByOrg(ctx, org1)
 	require.NoError(t, err)
 	assert.Empty(t, listed, "leaving the organization takes the registrations")

@@ -4080,7 +4080,7 @@ type ClientInterface interface {
 
 	// RegisterDesktopBotsWithBody Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
 	//
-	// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0250): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
+	// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0251): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4089,7 +4089,7 @@ type ClientInterface interface {
 
 	// RegisterDesktopBots Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
 	//
-	// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0250): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
+	// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0251): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5984,7 +5984,7 @@ func (c *Client) EndDesktopRegistration(ctx context.Context, desktop Desktop, or
 
 // RegisterDesktopBotsWithBody Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
 //
-// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0250): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
+// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0251): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
 //
 // Takes any type of body and a specified content type.
 //
@@ -6003,7 +6003,7 @@ func (c *Client) RegisterDesktopBotsWithBody(ctx context.Context, desktop Deskto
 
 // RegisterDesktopBots Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
 //
-// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0250): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
+// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0251): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15831,7 +15831,7 @@ type ClientWithResponsesInterface interface {
 
 	// RegisterDesktopBotsWithBodyWithResponse Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
 	//
-	// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0250): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
+	// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0251): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -15840,7 +15840,7 @@ type ClientWithResponsesInterface interface {
 
 	// RegisterDesktopBotsWithResponse Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
 	//
-	// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0250): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
+	// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0251): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27067,7 +27067,7 @@ func (c *ClientWithResponses) EndDesktopRegistrationWithResponse(ctx context.Con
 
 // RegisterDesktopBotsWithBodyWithResponse Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
 //
-// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0250): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
+// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0251): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -27082,7 +27082,7 @@ func (c *ClientWithResponses) RegisterDesktopBotsWithBodyWithResponse(ctx contex
 
 // RegisterDesktopBotsWithResponse Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
 //
-// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0250): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
+// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0251): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

@@ -2111,7 +2111,7 @@ ADRs:
   the bot and its memory; the app shows the owner beside each
   registered bot; garam's own registered-bot model stays #2501's;
   amends 0225 in wording; accepted, built in part (#2765)
-- [0250](./adr/0250-a-registered-personal-bot-is-a-record-the-organization-addresses-by-mail-its-owners-desktop-takes.md)
+- [0251](./adr/0251-a-registered-personal-bot-is-a-record-the-organization-addresses-by-mail-its-owners-desktop-takes.md)
   — a registered personal bot is a record of its own, held by its
   owner's membership, that a desktop registers by replacing its set and
   that members mail through a table the owner's desktop reads, not the

@@ -1,10 +1,10 @@
-# ADR 0250: A registered personal bot is a record the organization addresses by mail its owner's desktop takes
+# ADR 0251: A registered personal bot is a record the organization addresses by mail its owner's desktop takes
 
 > Status: accepted
 > Date: 2026-12-13
 
 Drafted for #2501, part 1 of 3 (the platform model and routes). Reserves
-no number in the issue: 0250 is the next free one on `dev` and in the
+no number in the issue: 0251 is the next free one on `dev` and in the
 open pull requests.
 
 ## Context

@@ -48,7 +48,7 @@ acceptance, not open signup.
 
 **A personal bot a desktop registers is a record of its own, held by
 its owner's membership**
-([ADR-0250](./adr/0250-a-registered-personal-bot-is-a-record-the-organization-addresses-by-mail-its-owners-desktop-takes.md)).
+([ADR-0251](./adr/0251-a-registered-personal-bot-is-a-record-the-organization-addresses-by-mail-its-owners-desktop-takes.md)).
 `platform/internal/registration` keeps it: not an agent, which an
 operator provisions and ADR-0014 keeps out of the members, and not a
 declaration. A desktop registers by `registerDesktopBots`, which

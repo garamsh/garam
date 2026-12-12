@@ -97,7 +97,7 @@ deployment with no service address fails at start rather than
 deciding some other way.
 
 **Mail to a registered personal bot is not in this queue**
-([ADR-0250](./adr/0250-a-registered-personal-bot-is-a-record-the-organization-addresses-by-mail-its-owners-desktop-takes.md)).
+([ADR-0251](./adr/0251-a-registered-personal-bot-is-a-record-the-organization-addresses-by-mail-its-owners-desktop-takes.md)).
 No agent process claims it, so the execution fence and the per-claim
 signature have no one to bind: its owner's desktop reads it under the
 owner's session, and [organizations.md](./organizations.md) states the

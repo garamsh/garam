@@ -10,7 +10,7 @@ import (
 )
 
 // WithRegistrations gives the server the store of the personal bots
-// desktops register with organizations, and their mail (ADR-0250). A
+// desktops register with organizations, and their mail (ADR-0251). A
 // server without it answers those routes unavailable.
 func (s *Server) WithRegistrations(store registration.Store) *Server {
 	s.registrations = store

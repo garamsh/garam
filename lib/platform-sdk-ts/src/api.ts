@@ -1384,7 +1384,7 @@ export interface paths {
         get?: never;
         /**
          * Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
-         * @description Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0250): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
+         * @description Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0251): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
          */
         put: operations["registerDesktopBots"];
         post?: never;

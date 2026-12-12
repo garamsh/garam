@@ -3,6 +3,8 @@ package integration_test
 import (
 	"context"
 	"errors"
+	"io"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/cowork/internal/cli"
 	"github.com/garamsh/garam/cowork/internal/policy"
 	"github.com/garamsh/garam/cowork/internal/policy/policytest"
 	"github.com/garamsh/garam/cowork/internal/policyfeed"
@@ -327,4 +330,32 @@ func TestPolicyFeed_ARefusedEntityIsDeletedAtAHigherSequence(t *testing.T) {
 	assert.NotNil(t, second[0].GetDelete())
 	assert.Greater(t, second[0].GetSequence(), first[0].GetSequence())
 	assert.Zero(t, r.marks(t), "both entities' marks are dropped")
+}
+
+// feedCommand runs `cowork policy-feed <verb>` as a deployment does and
+// returns what it printed.
+func feedCommand(t *testing.T, verb string) string {
+	t.Helper()
+	t.Setenv("COWORK_DATABASE_URL", os.Getenv("COWORK_TEST_DATABASE_URL"))
+	root := cli.NewRootCommand()
+	var out strings.Builder
+	root.SetArgs([]string{"policy-feed", verb})
+	root.SetOut(&out)
+	root.SetErr(io.Discard)
+	require.NoError(t, root.Execute())
+	return out.String()
+}
+
+func TestPolicyFeedCommands_EnsureStartsAFeedThatIsOffAndStatusReadsIt(t *testing.T) {
+	r := newFeedRig(t)
+	for _, src := range sources {
+		r.exec(t, src.insert, "acme", "abcdefghijkl")
+	}
+
+	assert.Equal(t, "policy feed: off\noutbox: 0 marks\n", feedCommand(t, "status"))
+	assert.Contains(t, feedCommand(t, "ensure"), "entities marked")
+	assert.Equal(t, "policy feed: on\noutbox: 4 marks\n", feedCommand(t, "status"))
+	assert.Contains(t, feedCommand(t, "ensure"), "already on")
+	assert.Contains(t, feedCommand(t, "start"), "entities marked", "start twice is safe")
+	assert.Equal(t, "policy feed: on\noutbox: 4 marks\n", feedCommand(t, "status"))
 }

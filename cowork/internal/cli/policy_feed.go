@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -92,6 +93,34 @@ func newPolicyFeedCommand() *cobra.Command {
 			},
 		},
 		&cobra.Command{
+			Use:   "ensure",
+			Short: "Start the feed when it is off, and touch nothing when it is on",
+			RunE: func(cmd *cobra.Command, _ []string) error {
+				return withSwitch(cmd, func(ctx context.Context, sw policyfeed.Switch) error {
+					line, err := ensureFeed(ctx, sw)
+					if err != nil {
+						return err
+					}
+					cmd.Println(line)
+					return nil
+				})
+			},
+		},
+		&cobra.Command{
+			Use:   "status",
+			Short: "Print whether the feed is on and how many marks its outbox holds",
+			RunE: func(cmd *cobra.Command, _ []string) error {
+				return withSwitch(cmd, func(ctx context.Context, sw policyfeed.Switch) error {
+					line, err := feedStatus(ctx, sw)
+					if err != nil {
+						return err
+					}
+					cmd.Println(line)
+					return nil
+				})
+			},
+		},
+		&cobra.Command{
 			Use:   "stop",
 			Short: "Stop marking changes and drop the marks not yet delivered",
 			RunE: func(cmd *cobra.Command, _ []string) error {
@@ -107,6 +136,36 @@ func newPolicyFeedCommand() *cobra.Command {
 		},
 	)
 	return cmd
+}
+
+// ensureFeed starts the feed unless it is on.
+func ensureFeed(ctx context.Context, sw policyfeed.Switch) (string, error) {
+	enabled, err := sw.Enabled(ctx)
+	if err != nil {
+		return "", err
+	}
+	if enabled {
+		return "policy feed already on", nil
+	}
+	marked, err := sw.Start(ctx)
+	return fmt.Sprintf("policy feed on: %d entities marked", marked), err
+}
+
+// feedStatus is the text `policy-feed status` prints.
+func feedStatus(ctx context.Context, sw policyfeed.Switch) (string, error) {
+	enabled, err := sw.Enabled(ctx)
+	if err != nil {
+		return "", err
+	}
+	marks, err := sw.Outbox(ctx)
+	if err != nil {
+		return "", err
+	}
+	state := "off"
+	if enabled {
+		state = "on"
+	}
+	return fmt.Sprintf("policy feed: %s\noutbox: %d marks", state, marks), nil
 }
 
 func withSwitch(cmd *cobra.Command, run func(context.Context, policyfeed.Switch) error) error {

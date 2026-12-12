@@ -18,6 +18,8 @@ type Switch interface {
 	Stop(ctx context.Context) (removed int64, err error)
 	// Enabled reports whether the feed is on.
 	Enabled(ctx context.Context) (bool, error)
+	// Outbox counts the marks the outbox holds.
+	Outbox(ctx context.Context) (int64, error)
 }
 
 // Entity names an entity cowork owns: Type is the GRN type cowork's

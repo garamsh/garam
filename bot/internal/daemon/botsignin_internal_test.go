@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon/workspacelogin"
 )
@@ -180,6 +181,22 @@ func TestStartBotLogin_NeedsNoClaudeLoginOfThePlaceAndKeepsNone(t *testing.T) {
 	for _, l := range s.Logins() {
 		assert.NotEqual(t, "claude-code", l.Harness, "the sign-in made no login row")
 	}
+}
+
+func TestStartBotLogin_LeavesTheBotsAuthKindAsThePlacesLoginDecidesIt(t *testing.T) {
+	s, _, _, _ := signInPlace(t, "x")
+	_, _, err := s.PutObject(v1alpha1.KindBot, "kai", []byte(claudeBotDeclaration), Precondition{})
+	require.NoError(t, err)
+	s.SetHost(v1alpha1.HostRunning, "instance-1", "")
+	s.SetWorkspaceSigner(&botSignerStub{})
+	_, err = s.StartBotLogin(t.Context(), "claude-code", "kai")
+	require.NoError(t, err)
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	bot := s.objects[v1alpha1.KindBot+"/kai"].value.(*declaration.Bot)
+	assert.Equal(t, v1alpha1.AuthKindAPIKey, s.authKindLocked(bot),
+		"a Bot signed in inside its workspace, with no account declared and no login at the place, is not made a subscription Bot")
 }
 
 // shExec runs a workspace's commands on the host, which stands in for the workspace.

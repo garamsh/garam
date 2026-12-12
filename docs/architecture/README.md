@@ -2182,9 +2182,24 @@ ADRs:
   registered bot, and every open of another bot is written locally and
   told to the organization, coalesced in five minutes; accepted (#2776,
   #2781)
+- [0259](./adr/0259-the-policy-service-decides-for-the-bot-registered-with-an-organization-and-no-other.md)
+  — `permission-checks` answers for a bot the organization declares or
+  for one registered with it and active, by the registration's slug; a
+  waiting or ended registration and a personal bot are 404; amends 0248
+  (#2777)
 - [0260](./adr/0260-the-console-shell-is-a-rail-of-organizations-and-a-list-column-that-drills-from-the-organizations-menu.md)
   — the console shell is a 64 pixel rail of organization badges and the
   account, and a list column that opens on the organization's menu
   (Bots, People, Admin for administrators) and drills into the entry
   chosen; the resizable sidebar, the reorderable menu and the stars go;
   supersedes 0224 in part; accepted (#2809)
+- [0261](./adr/0261-the-desktop-shell-is-a-rail-of-spaces-a-drill-down-list-column-a-tab-bar-and-a-floating-chat-dock.md)
+  — the desktop shell is a rail of spaces (the core's current
+  organization), a column that drills from a space's menu to a list, a
+  tab bar and a floating chat dock; the sidebar and its stars are
+  removed; accepted (#2805)
+- [0262](./adr/0262-the-desktop-records-the-organization-of-each-mail-chat-message-and-document-a-bot-handles.md)
+  — the desktop records the organization of each mail, chat message and
+  document a bot handles in `bot_material`, so the mixed-organization
+  notice counts them beside delivered orders; amends 0253; accepted
+  (#2786)

@@ -77,7 +77,7 @@ type Chain struct {
 	Wakes int `json:"wakes"`
 }
 
-// Checker decides. Where a bot is shown to an organization, the
+// Checker decides. Where a bot is registered with an organization, the
 // organization's decision stands over the PC's rules for the bot's
 // tools, sites and secrets, deny winning (bot ADR 0080).
 type Checker interface {
@@ -85,7 +85,7 @@ type Checker interface {
 	// recipient, for ActionToolCall a connector, for ActionSecretUse
 	// a secret and for ActionSiteReach a host. A group, as principal or recipient, is its lead.
 	Check(ctx context.Context, principal string, action Action, resource string, about About) (Answer, error)
-	// Denial answers why an organization the principal is shown to
+	// Denial answers why the organization the principal is registered with
 	// denies action on resource, in words a person reads, and empty
 	// where none does. It is what a denied Check is reported with.
 	Denial(ctx context.Context, principal string, action Action, resource string) (string, error)

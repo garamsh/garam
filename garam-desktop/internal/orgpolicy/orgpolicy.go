@@ -1,9 +1,10 @@
-// Package orgpolicy owns what the organizations this PC joined decide
-// about a bot they are shown: whether it may call a tool, reach a site
+// Package orgpolicy owns what an organization decides about the bot
+// this PC runs for it, a registered bot: whether it may call a tool, reach a site
 // or use a secret. The platform's policy service is the only evaluator
 // of an organization's policy, so the package asks it and keeps the
 // answer with its time, and never evaluates a rule of its own (bot ADR
-// 0080, platform ADR-0248).
+// 0080, platform ADR-0248, amended by bot ADR 0082). A personal bot is
+// bound by none.
 package orgpolicy
 
 import (
@@ -40,16 +41,24 @@ type Answer struct {
 }
 
 // Platform asks the policy service through garam.sh. A bot the
-// organization holds no declaration of is errorx.KindNotFound.
+// organization holds no declaration of is errorx.KindNotFound; bot is
+// the name the organization holds it by.
 type Platform interface {
 	CheckBot(ctx context.Context, org, bot string, checks []Check) ([]Answer, error)
 	// Account answers who is signed in, as a stable identifier.
 	Account(ctx context.Context) (string, error)
 }
 
-// Shown answers the organizations a bot is shown to.
-type Shown interface {
-	Showing(ctx context.Context, bot string) ([]string, error)
+// Registered answers the organization a bot is registered with. Only
+// a registered bot is bound by an organization's rules; a personal bot
+// is governed by its owner alone (garamsh/garam#2481, comment
+// 7654545498).
+type Registered interface {
+	// Registration answers the organization where bot is the active
+	// registered bot, and the name that organization holds the bot by.
+	// ok is false for a personal bot and for a registration that is
+	// not active.
+	Registration(ctx context.Context, bot string) (org, name string, ok bool, err error)
 }
 
 // Entry is one decision kept with the time it was fetched.
@@ -77,8 +86,8 @@ type Store interface {
 
 // Decision is the combined organization decision on one action.
 type Decision struct {
-	// Covered says an organization the bot is shown to holds it, so its
-	// decision applies. A bot no organization holds is uncovered, and
+	// Covered says the organization the bot is registered with holds
+	// it, so its decision applies. A personal bot is uncovered, and
 	// only the PC's rules decide.
 	Covered bool
 	// Allow is the organization's decision; false where Covered is.
@@ -90,13 +99,13 @@ type Decision struct {
 
 // Service is the organization decision on a bot.
 type Service interface {
-	// Decide answers whether the organizations a bot is shown to allow
-	// action on target, and denies where one of them denies. It asks
+	// Decide answers whether the organization a bot is registered with
+	// allows action on target, and denies where it denies. It asks
 	// the platform unless an answer fetched in the last minute is kept;
 	// where the platform cannot be reached it uses the last decision
 	// fetched, and denies where none was.
 	Decide(ctx context.Context, bot string, action Action, target string) (Decision, error)
-	// View answers, for each organization the bot is shown to, the
+	// View answers, for the organization the bot is registered with, the
 	// decision on every one of checks and when it was fetched, for the
 	// bot's Permissions tab.
 	View(ctx context.Context, bot string, checks []Check) (View, error)
@@ -150,7 +159,7 @@ const DefaultMaxAge = 24 * time.Hour
 
 type service struct {
 	platform Platform
-	shown    Shown
+	bots     Registered
 	store    Store
 	now      func() time.Time
 	maxAge   time.Duration
@@ -169,10 +178,10 @@ func WithMaxAge(d time.Duration) Option {
 	}
 }
 
-// NewService returns the Service asking platform for the organizations
-// shown lists, and keeping decisions in store.
-func NewService(platform Platform, shown Shown, store Store, now func() time.Time, options ...Option) Service {
-	s := &service{platform: platform, shown: shown, store: store, now: now, maxAge: DefaultMaxAge}
+// NewService returns the Service asking platform for the organization
+// bots names for a registered bot, and keeping decisions in store.
+func NewService(platform Platform, bots Registered, store Store, now func() time.Time, options ...Option) Service {
+	s := &service{platform: platform, bots: bots, store: store, now: now, maxAge: DefaultMaxAge}
 	for _, option := range options {
 		option(s)
 	}
@@ -180,27 +189,11 @@ func NewService(platform Platform, shown Shown, store Store, now func() time.Tim
 }
 
 func (s *service) Decide(ctx context.Context, bot string, action Action, target string) (Decision, error) {
-	orgs, err := s.shown.Showing(ctx, bot)
-	if err != nil {
+	org, name, ok, err := s.bots.Registration(ctx, bot)
+	if err != nil || !ok {
 		return Decision{}, err
 	}
-	out := Decision{}
-	for _, org := range orgs {
-		d, err := s.decideAt(ctx, org, bot, Check{Action: action, Target: target})
-		if err != nil {
-			return Decision{}, err
-		}
-		if !d.Covered {
-			continue
-		}
-		if !out.Covered || !d.Allow {
-			out = d
-		}
-		if !out.Allow {
-			break
-		}
-	}
-	return out, nil
+	return s.decideAt(ctx, org, name, bot, Check{Action: action, Target: target})
 }
 
 // fetched is what asking the platform for checks came to.
@@ -218,8 +211,8 @@ type fetched struct {
 // error, so a decision is never applied to a question it was not made
 // for. Where the account changed since the answers kept were fetched,
 // those are dropped first.
-func (s *service) fetch(ctx context.Context, org, bot string, checks []Check) (fetched, error) {
-	got, err := s.platform.CheckBot(ctx, org, bot, checks)
+func (s *service) fetch(ctx context.Context, org, name, bot string, checks []Check) (fetched, error) {
+	got, err := s.platform.CheckBot(ctx, org, name, checks)
 	if errorx.IsKind(err, errorx.KindNotFound) {
 		return fetched{unknown: true}, nil
 	}
@@ -277,7 +270,7 @@ func noneHeld(org string) string {
 	return "no current decision of the organization " + org + " is held and garam.sh cannot be reached"
 }
 
-func (s *service) decideAt(ctx context.Context, org, bot string, c Check) (Decision, error) {
+func (s *service) decideAt(ctx context.Context, org, name, bot string, c Check) (Decision, error) {
 	account, err := s.store.Account(ctx)
 	if err != nil {
 		return Decision{}, err
@@ -290,7 +283,7 @@ func (s *service) decideAt(ctx context.Context, org, bot string, c Check) (Decis
 	if known && s.now().Sub(kept[0].At) < freshFor {
 		return s.decision(org, kept[0].Allow), nil
 	}
-	f, err := s.fetch(ctx, org, bot, []Check{c})
+	f, err := s.fetch(ctx, org, name, bot, []Check{c})
 	switch {
 	case err != nil:
 		return Decision{}, err
@@ -312,25 +305,23 @@ func (s *service) decision(org string, allow bool) Decision {
 }
 
 func (s *service) View(ctx context.Context, bot string, checks []Check) (View, error) {
-	orgs, err := s.shown.Showing(ctx, bot)
+	org, name, ok, err := s.bots.Registration(ctx, bot)
 	if err != nil {
 		return View{}, err
 	}
 	view := View{Organizations: []Organization{}}
-	if len(checks) == 0 {
+	if !ok || len(checks) == 0 {
 		return view, nil
 	}
-	for _, org := range orgs {
-		o, err := s.viewAt(ctx, org, bot, checks)
-		if err != nil {
-			return View{}, err
-		}
-		view.Organizations = append(view.Organizations, o)
+	o, err := s.viewAt(ctx, org, name, bot, checks)
+	if err != nil {
+		return View{}, err
 	}
+	view.Organizations = append(view.Organizations, o)
 	return view, nil
 }
 
-func (s *service) viewAt(ctx context.Context, org, bot string, checks []Check) (Organization, error) {
+func (s *service) viewAt(ctx context.Context, org, name, bot string, checks []Check) (Organization, error) {
 	o := Organization{ID: org}
 	account, err := s.store.Account(ctx)
 	if err != nil {
@@ -349,7 +340,7 @@ func (s *service) viewAt(ctx context.Context, org, bot string, checks []Check) (
 		}
 	}
 	for chunk := range slices.Chunk(stale, maxChecks) {
-		f, err := s.fetch(ctx, org, bot, chunk)
+		f, err := s.fetch(ctx, org, name, bot, chunk)
 		if err != nil {
 			return o, err
 		}

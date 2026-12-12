@@ -21,6 +21,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	documentgoja "github.com/garamsh/garam/garam-desktop/internal/document/goja"
 	documentsqlite "github.com/garamsh/garam/garam-desktop/internal/document/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/material"
+	materialsqlite "github.com/garamsh/garam/garam-desktop/internal/material/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
@@ -65,6 +67,9 @@ type Hub struct {
 	// Registered are the bots this PC runs for organizations
 	// (ADR-0258).
 	Registered registeredbot.Service
+	// Material is the organization of what each bot handled
+	// (ADR-0262).
+	Material material.Service
 	// Access is the PC's rule table for who opens whose bot, and the
 	// record of each open (ADR-0258).
 	Access botaccess.Service
@@ -96,6 +101,9 @@ type HubParts struct {
 	// Notify shows a notice on the screen: a personal bot opened a bot
 	// of an organization that is none of its own. Nil shows none.
 	Notify func(Notice)
+	// Egress is the place a registered bot's declared egress is narrowed
+	// in; nil has the PC narrow none.
+	Egress EgressPlace
 	// NotifyEnded shows that a registration ended. Nil shows none.
 	NotifyEnded func(EndedNotice)
 	// Isolation says how a bot working in a kind is isolated on this PC.
@@ -132,22 +140,25 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if err := participants.EnsureOwner(ctx, name); err != nil {
 		return Hub{}, err
 	}
-	kept := messagesqlite.New(db)
+	recorder := &lateMaterial{}
+	kept := recordedMessages{Repository: messagesqlite.New(db), material: recorder}
 	account := parts.Account
 	if account == nil {
 		account = AccountOrganizations{}
 	}
 	organizations := organization.NewService(organizationsqlite.New(db), participants, account, parts.Now)
-	// The organizations a bot is shown to decide its tools, sites and
-	// secrets over the PC's own rules (bot ADR 0080).
+	// The organization a bot is registered with decides its tools, sites
+	// and secrets over the PC's own rules (bot ADR 0080, 0082). The
+	// registrations are made after the messages, which this needs.
+	registrations := &lateRegistrations{}
 	platform, ok := account.(orgpolicy.Platform)
 	if !ok {
 		platform = AccountOrganizations{}
 	}
-	decisions := orgpolicy.NewService(platform, organizations, orgpolicysqlite.New(db), parts.Now,
+	decisions := orgpolicy.NewService(platform, registrations, orgpolicysqlite.New(db), parts.Now,
 		orgpolicy.WithMaxAge(parts.DecisionMaxAge))
 	permissions := permission.NewService(permissionsqlite.New(db), participants, kept, parts.Now,
-		permission.WithOrganizations(decisions))
+		permission.WithOrganizations(decisions), permission.WithRegistrations(registrations))
 	// The secrets ask the messages for a grant, so a message reads its
 	// bot's environment from them once both are made.
 	var secrets secret.Service
@@ -170,8 +181,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	registered := registeredbot.NewService(registeredbotsqlite.New(db), platform2, keyringCredentials{values: parts.Values},
 		registeredHub{
 			participants: participants, organizations: organizations, messages: messages,
-			isolation: parts.Isolation, ended: parts.NotifyEnded,
+			isolation: parts.Isolation, ended: parts.NotifyEnded, egress: parts.Egress,
 		}, organizations, parts.Now)
+	registrations.registered = registered
 	access := botaccess.NewService(botaccesssqlite.New(db),
 		accessPrincipals{registered: registered, organizations: organizations}, registered, parts.Now)
 	opens := Opens{Access: access, Participants: participants, Notify: parts.Notify}
@@ -183,6 +195,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		return Hub{}, err
 	}
 	documents := document.NewService(documentsqlite.New(db), participants, engine, parts.Now)
+	handled := material.NewService(materialsqlite.New(db),
+		materialPrincipals{participants: participants, registered: registered}, documentAuthors{documents: documents}, parts.Now)
+	recorder.material = handled
 	connected := connectors.NewService(connectorsqlite.New(db), parts.Keyring, permissions, messages,
 		connectormcp.New(), oauth.New(), connectors.GitHub)
 	secrets = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
@@ -199,13 +214,14 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Messages:      gated,
 		Registered:    registered,
 		Access:        access,
+		Material:      handled,
 		Automations:   automation.NewService(automationsqlite.New(db), participants, messages, parts.Now),
 		Documents:     documents,
 		Products:      products,
 		Connectors:    connected,
 		Secrets:       secrets,
-		Tools: bottooldaemon.New(bottool.NewService(gated, participants, documents, products, orders, connected, secrets,
-			registeredBots{registered}.Registered),
+		Tools: bottooldaemon.New(recordedTools{material: recorder, Service: bottool.NewService(gated, participants, documents, products, orders, connected, secrets,
+			registeredBots{registered}.Registered)},
 			participants, parts.Daemon, parts.Sleep),
 	}, nil
 }

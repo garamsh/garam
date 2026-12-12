@@ -201,6 +201,7 @@ func beginRegisteredEnded(t *testing.T) (*story, *orgServer, *keyring, *[]app.No
 	notices := &[]app.Notice{}
 	s := beginWith(t, func(p *app.HubParts) {
 		p.Registered, p.Values = org, ring
+		p.Egress = place.New(nil)
 		p.Notify = func(n app.Notice) { *notices = append(*notices, n) }
 		p.NotifyEnded = func(n app.EndedNotice) { *ended = append(*ended, n) }
 	})
@@ -563,4 +564,40 @@ func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsConnectorsProducts
 		assert.Nil(t, result.Result, name)
 	}
 	s.end(t, bot, task.id, "")
+}
+
+// breakable is an EgressPlace that fails while broken is set.
+type breakable struct {
+	app.EgressPlace
+	broken bool
+}
+
+func (b *breakable) NarrowEgress(ctx context.Context, name string, denied []string) error {
+	if b.broken {
+		return errors.New("the daemon is busy")
+	}
+	return b.EgressPlace.NarrowEgress(ctx, name, denied)
+}
+
+// TestRegisteredBot_IsContainedBeforeItsCredentialIsIssued holds bot ADR
+// 0083: where a bot made on acceptance cannot be contained, no credential
+// is issued, so the carrier takes it no mail, until it can.
+func TestRegisteredBot_IsContainedBeforeItsCredentialIsIssued(t *testing.T) {
+	egress := &breakable{EgressPlace: place.New(nil), broken: true}
+	org := &orgServer{replies: map[string]string{}}
+	ring := &keyring{values: map[string]secret.Value{}}
+	s := beginWith(t, func(p *app.HubParts) { p.Registered, p.Values, p.Egress = org, ring, egress })
+	ctx := t.Context()
+	s.serve(t)
+	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout", SOUL: "You help.", Isolation: "on_this_pc"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
+
+	require.Error(t, s.hub.Registered.Sync(ctx), "the bot cannot be contained")
+	assert.Zero(t, org.issued, "so no credential is issued")
+	assert.Empty(t, ring.values)
+
+	egress.broken = false
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	assert.Equal(t, 1, org.issued, "and it is issued once it can")
 }

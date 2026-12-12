@@ -8,7 +8,9 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
+	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
@@ -29,6 +31,9 @@ type registeredHub struct {
 	isolation func(ctx context.Context, kind participant.WorkspaceKind) string
 	// ended shows the owner that a registration ended; nil shows none.
 	ended func(EndedNotice)
+	// egress is the place the bot's declared egress is narrowed in; nil
+	// narrows none.
+	egress EgressPlace
 }
 
 var _ registeredbot.Hub = registeredHub{}
@@ -95,6 +100,14 @@ func (h registeredHub) Tag(ctx context.Context, org, bot string) error {
 	return err
 }
 
+// Contain implements registeredbot.Hub.
+func (h registeredHub) Contain(ctx context.Context, bot string) error {
+	if h.egress == nil {
+		return nil
+	}
+	return containEgress(ctx, h.egress, bot)
+}
+
 // Untag implements registeredbot.Hub.
 func (h registeredHub) Untag(ctx context.Context, org, bot string) error {
 	if _, err := h.joined(ctx, org); err != nil {
@@ -121,9 +134,14 @@ func (h registeredHub) joined(ctx context.Context, org string) (organization.Joi
 	return organization.Joined{}, organization.ErrUnknown
 }
 
+// correspondentID is the participant standing for an organization's
+// members, which a registered bot's mail is from and its replies are
+// to.
+func correspondentID(org string) string { return "org:" + org }
+
 // Correspondent implements registeredbot.Hub.
 func (h registeredHub) Correspondent(ctx context.Context, org string) (string, error) {
-	id := "org:" + org
+	id := correspondentID(org)
 	return id, h.participants.EnsureCorrespondent(ctx, id, org)
 }
 
@@ -263,6 +281,49 @@ func (p accessPrincipals) Standing(ctx context.Context, bot string) (string, bot
 // Showing implements botaccess.Principals.
 func (p accessPrincipals) Showing(ctx context.Context, bot string) ([]string, error) {
 	return p.organizations.Showing(ctx, bot)
+}
+
+// lateRegistrations is orgpolicy.Registered over registrations that are
+// made after the service asking for them.
+type lateRegistrations struct{ registered registeredbot.Service }
+
+var _ orgpolicy.Registered = (*lateRegistrations)(nil)
+
+// Registration implements orgpolicy.Registered: the organization an
+// active registered bot belongs to and the name it holds it by. A
+// personal bot is none.
+func (l *lateRegistrations) Registration(ctx context.Context, bot string) (string, string, bool, error) {
+	if l.registered == nil {
+		return "", "", false, errors.New("the registered bots are not ready")
+	}
+	r, ok, err := l.registered.Active(ctx, bot)
+	if err != nil || !ok {
+		return "", "", false, err
+	}
+	return r.Organization, r.Slug, true, nil
+}
+
+var _ permission.Registrations = (*lateRegistrations)(nil)
+
+// Standing implements permission.Registrations: whether bot is
+// registered, and the participant for its organization's members.
+func (l *lateRegistrations) Standing(ctx context.Context, bot string) (permission.Standing, string, error) {
+	if l.registered == nil {
+		return "", "", errors.New("the registered bots are not ready")
+	}
+	org, state, found, err := l.registered.Standing(ctx, bot)
+	switch {
+	case err != nil:
+		return "", "", err
+	case !found:
+		return permission.StandingNone, "", nil
+	case state == registeredbot.StateActive:
+		return permission.StandingActive, correspondentID(org), nil
+	case state == registeredbot.StateEnded:
+		return permission.StandingEnded, "", nil
+	}
+	// A registration still waiting has no bot to send or be sent to.
+	return permission.StandingNone, "", nil
 }
 
 // RegisteredBotService is what the page does with the bots this PC runs

@@ -1,4 +1,5 @@
 import { Button } from "@garam/design/ui/button";
+import { PlusIcon } from "lucide-react";
 import { Skeleton } from "@garam/design/ui/skeleton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -15,20 +16,24 @@ import { Inbox } from "./Inbox";
 import { message } from "./message";
 import { type Participant, Kind } from "./hub";
 import { LooksContext } from "./HubAvatar";
-import type { Overview } from "./organization";
+import { administers, type Overview } from "./organization";
 import { NewBotCard } from "./NewBotCard";
 import type { AccessTrouble, Bot, Core, Listing, OpenedChat } from "./place";
 import { NotAdmitted, ServiceDown, Unsupported } from "./PlaceState";
 import { Products, useWaitingCount } from "./Products";
 import { Settings, type SettingsSection } from "./Settings";
 import { Shell } from "./Shell";
-import { Sidebar } from "./Sidebar";
-import { type MenuId, parsePrefs, type SidebarPrefs } from "./sidebarPrefs";
+import { ChatDock } from "./ChatDock";
+import { ColumnHeader } from "./ListColumn";
+import { Rail } from "./Rail";
+import { MENU_WORDS, type MenuKey, menuOf, YOU } from "./shellMenu";
+import { SpaceMenu } from "./SpaceMenu";
+import { type Tab, TabBar } from "./TabBar";
 import { SignIn } from "./SignIn";
-import { type Star, StarsContext, useStoredStars } from "./stars";
+import { StarsContext, useStoredStars } from "./stars";
 
 import { useLanguage, useT } from "./i18n";
-import { moveStored, useStored } from "./stored";
+import { moveStored } from "./stored";
 import { Toast, type Undoable } from "./Toast";
 import { UpdateNotice } from "./UpdateNotice";
 import { UpdatesProvider } from "./updates";
@@ -51,11 +56,21 @@ interface State {
   busy: boolean;
 }
 
-// A screen of the window: one the sidebar names, or the card a bot is
-// made with, "first" where it is the PC's first.
-type View = MenuId | "settings" | "new" | "first";
+// A screen of the window: one a menu names, Settings, or the card a
+// bot is made with, "first" where it is the PC's first.
+type Screen = "chat" | "documents" | "bots" | "inbox" | "store";
+type View = Screen | "settings" | "new" | "first";
 
-// The window: the shell holding the sidebar and the screen it names,
+// A screen kept open in the tab bar: a menu of a space, or Settings.
+interface OpenTab {
+  space: string;
+  menu: MenuKey | "settings" | "store";
+}
+// The Store is no organization's: one tab whatever space is shown.
+const tabKey = ({ space, menu }: OpenTab) =>
+  menu === "store" ? menu : `${space}|${menu}`;
+
+// The window: the shell holding the rail, the column and the screen it names,
 // or the sign-in.
 export function App({ core }: { core: Core }) {
   const { refresh: refreshLanguage, forget: forgetLanguage } = useLanguage();
@@ -74,6 +89,13 @@ export function App({ core }: { core: Core }) {
   const [openedChat, setOpenedChat] = useState<OpenedChat>();
   // The document a star opened, a new object each click.
   const [openedDocument, setOpenedDocument] = useState<{ id: string }>();
+  // Whether the column beside the rail shows a menu's list, and not the
+  // space's menu.
+  // The Store, as the rail opens it, is the screen of the products.
+  const [inStore, setInStore] = useState(false);
+  const [column, setColumn] = useState<"menu" | "list">("list");
+  // The screens kept open in the tab bar, besides the one shown.
+  const [tabs, setTabs] = useState<OpenTab[]>([]);
   const [undo, setUndo] = useState<Undoable>();
   const [undoFailure, setUndoFailure] = useState<string>();
   // The organization a personal bot just opened a registered bot of.
@@ -101,7 +123,7 @@ export function App({ core }: { core: Core }) {
   // Whether the page has already asked the system to admit this
   // account, which it does at most once for the run.
   const admitAsked = useRef(false);
-  // The sidebar and the stars are kept for each user apart, so nothing
+  // The stars are kept for each user apart, so nothing
   // is read or kept until it is known whose they are.
   const user =
     signedIn === false
@@ -109,15 +131,6 @@ export function App({ core }: { core: Core }) {
       : signedIn && person
         ? `user:${person.name}`
         : undefined;
-  const [prefs, setPrefs] = useStored(user && `${user}:sidebar`, parsePrefs);
-  const changePrefs = useCallback(
-    (to: Partial<SidebarPrefs>) => setPrefs((old) => ({ ...old, ...to })),
-    [setPrefs],
-  );
-  const setClosed = useCallback(
-    (closed: boolean) => changePrefs({ closed }),
-    [changePrefs],
-  );
   const stars = useStoredStars(user && `${user}:stars`);
   const waiting = useWaitingCount(core);
   // The organizations this PC joined and the one it works in, as the
@@ -136,10 +149,24 @@ export function App({ core }: { core: Core }) {
   }, [readOrganizations, signedIn]);
   const orgs = overview?.joined ?? [];
   const org = orgs.find((one) => one.id === overview?.current);
-  const chooseOrg = (id: string) => {
-    if (id === "" && view === "store") go("bots");
-    core.chooseOrganization(id).then(readOrganizations, readOrganizations);
-  };
+  // The space shown: the person's own, or the organization's id.
+  const space = org?.id ?? YOU;
+  const orgId = org?.id;
+  // The signed-in person's role in the organization, once the core has
+  // said.
+  const [role, setRole] = useState<{ org: string; role: string }>();
+  useEffect(() => {
+    if (!orgId) return;
+    let current = true;
+    core.organizationRole(orgId).then(
+      (answer) => current && setRole({ org: orgId, role: answer }),
+      () => current && setRole({ org: orgId, role: "" }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [core, orgId]);
+  const admin = role?.org === orgId && administers(role?.role);
   // With no organization there is no Store to be on.
   const shown = view === "store" && !org ? "bots" : view;
 
@@ -367,6 +394,7 @@ export function App({ core }: { core: Core }) {
     setOpenedItem(undefined);
     setOpenedChat(undefined);
     setOpenedDocument(undefined);
+    setInStore(false);
     setView(to);
   };
   const newBot = () => go("new");
@@ -381,17 +409,98 @@ export function App({ core }: { core: Core }) {
     go("settings");
     setSection(to);
   };
-  const openStar = ({ kind, id }: Star) => {
-    if (kind === "chat") {
-      go("chat");
-      setOpenedChat({ participant: id, message: "" });
-    } else if (kind === "document") {
-      go("documents");
-      setOpenedDocument({ id });
-    } else {
-      go("bots");
-      setOpen(id);
+  // The menu a Settings section is the screen of, in the space shown.
+  const settingsMenu = (): OpenTab["menu"] =>
+    org && (section === "members" || section === "membership")
+      ? "people"
+      : org &&
+          admin &&
+          ["here", "groups", "permissions", "computers"].includes(section)
+        ? "admin"
+        : "settings";
+  // The menu the screen shown is of; absent until the first reads say
+  // which screen to open on.
+  const active: OpenTab["menu"] | undefined =
+    shown === undefined
+      ? undefined
+      : shown === "settings"
+        ? settingsMenu()
+        : shown === "store"
+          ? inStore
+            ? "store"
+            : "products"
+          : shown === "new" || shown === "first"
+            ? "bots"
+            : shown;
+  const shownTab = active && { space, menu: active };
+  const openTabs =
+    shownTab && !tabs.some((tab) => tabKey(tab) === tabKey(shownTab))
+      ? [...tabs, shownTab]
+      : tabs;
+  const spaceName = (id: string) =>
+    id === YOU
+      ? t("shell.you")
+      : (orgs.find((one) => one.id === id)?.name ?? "");
+  const youInitial = [...(person?.name ?? t("shell.you"))][0] ?? "";
+  const wordOf = (menu: OpenTab["menu"]) =>
+    t(
+      menu === "settings"
+        ? "shell.settings"
+        : menu === "store"
+          ? "menu.store"
+          : MENU_WORDS[menu],
+    );
+
+  // Opens a screen in the space it is of, switching to the space first,
+  // and keeps it in the tab bar. The column then shows its list, or the
+  // space's menu where it is not to drill down.
+  const enter = (
+    to: OpenTab,
+    how: { drill: boolean; section?: SettingsSection } = { drill: true },
+    kept = openTabs,
+  ) => {
+    setTabs(
+      kept.some((tab) => tabKey(tab) === tabKey(to)) ? kept : [...kept, to],
+    );
+    const open = () => {
+      setColumn(how.drill ? "list" : "menu");
+      if (to.menu === "settings") showSection(how.section ?? "profile");
+      else if (to.menu === "people") showSection("members");
+      else if (to.menu === "admin") showSection("here");
+      else if (to.menu === "store") {
+        go("store");
+        setInStore(true);
+      } else go(to.menu === "products" ? "store" : to.menu);
+    };
+    // Until the Store has a screen of its own, it shows the products of
+    // the organization chosen, or of the first joined.
+    const at =
+      to.menu === "store" ? (org ? space : (orgs[0]?.id ?? space)) : to.space;
+    if (at === space) open();
+    else
+      core
+        .chooseOrganization(at)
+        .then(readOrganizations, readOrganizations)
+        .then(open);
+  };
+  const closeTab = (key: string) => {
+    const left = openTabs.filter((tab) => tabKey(tab) !== key);
+    setTabs(left);
+    if (shownTab && tabKey(shownTab) === key) {
+      const next =
+        left[
+          Math.min(
+            openTabs.findIndex((tab) => tabKey(tab) === key),
+            left.length - 1,
+          )
+        ];
+      if (next) enter(next, { drill: true }, left);
     }
+  };
+  // A chat of the dock opened on the Chat screen.
+  const openChat = (bot: Participant) => {
+    enter({ space, menu: "chat" });
+    setOpenedChat({ participant: bot.id, message: "" });
   };
 
   // The bot's row and screen say what follows a pause.
@@ -413,8 +522,6 @@ export function App({ core }: { core: Core }) {
       <LooksContext.Provider value={looks}>
         <UpdatesProvider core={core}>
           <Shell
-            closed={prefs.closed}
-            setClosed={setClosed}
             wide={
               (shown === "settings" ||
                 shown === "store" ||
@@ -422,36 +529,125 @@ export function App({ core }: { core: Core }) {
                 shown === "chat") &&
               !signingIn
             }
-            sidebar={
-              <Sidebar
-                prefs={prefs}
-                change={changePrefs}
+            rail={
+              <Rail
+                youInitial={youInitial}
                 orgs={orgs}
-                org={org}
-                current={
-                  shown === undefined || shown === "new" || shown === "first"
-                    ? "bots"
-                    : shown
+                space={space}
+                choose={(id) =>
+                  enter({ space: id, menu: "chat" }, { drill: false })
                 }
-                go={go}
-                openStar={openStar}
-                chooseOrg={chooseOrg}
-                orgSettings={() => showSection("here")}
-                joinOrg={() => showSection("join")}
-                settings={() => go("settings")}
-                waiting={waiting}
+                join={() =>
+                  enter(
+                    { space, menu: "settings" },
+                    { drill: true, section: "join" },
+                  )
+                }
+                openStore={
+                  orgs.length > 0
+                    ? () => enter({ space, menu: "store" })
+                    : undefined
+                }
+                storeCurrent={active === "store"}
+                settings={() => enter({ space, menu: "settings" })}
+                settingsCurrent={active === "settings"}
                 account={
                   signedIn !== undefined &&
                   (signedIn || !signingIn) && (
                     <AccountMenu
                       signedIn={signedIn}
                       person={person}
-                      compact={prefs.collapsed}
                       signIn={() => setSigningIn(true)}
                       signOut={signOut}
                     />
                   )
                 }
+              />
+            }
+            menu={
+              column === "menu" || !active ? (
+                <SpaceMenu
+                  title={spaceName(space)}
+                  items={menuOf(space, admin)}
+                  current={
+                    active === "settings" || active === "store"
+                      ? undefined
+                      : active
+                  }
+                  waiting={space === YOU ? 0 : waiting}
+                  pick={(menu) => enter({ space, menu })}
+                />
+              ) : undefined
+            }
+            header={
+              active && (
+                <ColumnHeader
+                  title={wordOf(active)}
+                  back={() => setColumn("menu")}
+                  backLabel={t("shell.backToMenu", {
+                    name: spaceName(space),
+                  })}
+                  action={
+                    active === "bots" && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t("chat.newBot")}
+                        title={t("chat.newBot")}
+                        onClick={newBot}
+                      >
+                        <PlusIcon aria-hidden />
+                      </Button>
+                    )
+                  }
+                />
+              )
+            }
+            tabs={
+              <TabBar
+                tabs={openTabs.map((tab): Tab => ({
+                  key: tabKey(tab),
+                  label:
+                    tab.menu === "settings" ||
+                    tab.menu === "store" ||
+                    tab.space === YOU
+                      ? wordOf(tab.menu)
+                      : `${spaceName(tab.space)} · ${wordOf(tab.menu)}`,
+                  store: tab.menu === "store",
+                  initial:
+                    tab.menu === "store"
+                      ? ""
+                      : tab.space === YOU
+                        ? youInitial
+                        : ([...spaceName(tab.space)][0] ?? ""),
+                  current:
+                    shownTab !== undefined && tabKey(tab) === tabKey(shownTab),
+                  closable: openTabs.length > 1,
+                }))}
+                select={(key) => {
+                  const tab = openTabs.find((one) => tabKey(one) === key);
+                  if (tab) enter(tab);
+                }}
+                close={closeTab}
+                more={menuOf(space, admin)
+                  .filter(
+                    (menu) =>
+                      !openTabs.some(
+                        (tab) => tabKey(tab) === tabKey({ space, menu }),
+                      ),
+                  )
+                  .map((menu) => ({ key: menu, label: wordOf(menu) }))}
+                open={(key) => {
+                  const menu = menuOf(space, admin).find((one) => one === key);
+                  if (menu) enter({ space, menu });
+                }}
+              />
+            }
+            dock={
+              <ChatDock
+                core={core}
+                openFull={openChat}
+                shown={!(space !== YOU && shown === "chat")}
               />
             }
           >

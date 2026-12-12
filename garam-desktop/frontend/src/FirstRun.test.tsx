@@ -22,6 +22,7 @@ import {
   ListingState,
   LoginState,
 } from "./place";
+import { toMenu } from "./shellTesting";
 import { stubCore } from "./stubCore";
 import { catalog } from "./stubSettings";
 
@@ -371,13 +372,10 @@ test("waits for a Claude sign-in where this PC has none", async () => {
 test("makes a later bot with the same card, from Bots", async () => {
   render(<App core={stubCore({ participants: async () => [loa, owner] })} />);
   await heading("Loa");
+  toMenu("Bots");
   fireEvent.click(
-    within(screen.getByRole("navigation", { name: "Main" })).getByRole(
-      "button",
-      { name: "Bots" },
-    ),
+    (await screen.findAllByRole("button", { name: "New bot" }))[0],
   );
-  fireEvent.click(await screen.findByRole("button", { name: "New bot" }));
 
   await heading("New bot");
   expect(screen.getByLabelText("What is it for?")).toBeDefined();
@@ -427,7 +425,7 @@ test("draws a bot's saved look in the chats and saves a new one", async () => {
   const row = await screen.findByRole("button", { name: "Loa" });
   expect(layers(row)).toEqual(["body-teal", "head-cap"]);
 
-  click("Bots");
+  toMenu("Bots");
   fireEvent.click(await screen.findByRole("button", { name: /^loa/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Change look" }));
   fireEvent.click(screen.getByRole("radio", { name: "Rose" }));

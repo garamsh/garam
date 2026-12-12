@@ -549,9 +549,13 @@ PC cannot close, the host's shared kernel and the host sandbox's
 developer mode, `place.IsolationOf` derives as the bot's isolation
 value. The bot's screen shows it as "isolated", "on this PC as is" or
 "unknown" with each gap beside it (a microVM kind the PC does not say it can run reads unknown, not isolated), and tells a bot that has handled
-delivered orders of more than one organization so; neither refuses
-anything, and the PC holds no record of an organization's material
-beyond its orders. The organization's list of registered bots shows it
+material of more than one organization so; neither refuses anything.
+The organization of each mail, chat message and document a bot handles
+is kept in `bot_material` (`internal/material/`: where the messages'
+repository keeps a message and where the hub's tools read or write a
+document), and the notice counts those beside the delivered orders
+([ADR-0262](./adr/0262-the-desktop-records-the-organization-of-each-mail-chat-message-and-document-a-bot-handles.md)).
+The organization's list of registered bots shows it
 once the registered bot's record carries the value (#2779;
 [ADR-0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)).
 
@@ -690,8 +694,10 @@ Where the ADR is silent the hub decides (#2438):
   members; an organization that does not list the person answers an
   empty role, which the app takes for a member's, and nothing is
   defaulted.
-- `internal/orgpolicy/` asks each joined organization a bot is shown to
-  (the representative or a registered bot) what its policy decides of
+- `internal/orgpolicy/` asks the organization a bot is registered with
+  (an active registered bot alone; a personal bot is governed by its
+  owner and asked of none, bot ADR 0082) by the name that organization
+  holds it by, what its policy decides of
   the bot's tool calls, hosts and secrets, one batch through the
   platform's `permission-checks` route for a bot (platform ADR-0248),
   and keeps each answer with its time. `permission.Check` puts the
@@ -704,8 +710,16 @@ Where the ADR is silent the hub decides (#2438):
   the account that fetched them and are dropped at sign-out, sign-in
   and leaving. The bot's Permissions tab lists what is
   denied, with the same reason a denied call is reported with, and when
-  it was fetched; a refresh inside the minute asks nothing (bot ADR 0080; a declared egress host
-  is not narrowed at the daemon yet, #2762).
+  it was fetched; a refresh inside the minute asks nothing (bot ADR 0080; each round of the carrier, before the mail is delivered,
+  has the place declare a registered bot's owner-declared hosts less
+  those the organization denies, kept beside the owner's list in the
+  Bot's `garam.sh/declared-egress` annotation; a bot is made declaring
+  none and a decision that cannot be read declares none, bot ADR 0083).
+- `permission.Check` keeps a registered bot's chat, mail and wake to its
+  organization's channel (the participant `org:<org>`): the bot sends
+  to nothing else, is sent to by the owner and that channel alone, and an
+  ended bot sends and is sent nothing; no organization is asked and the
+  deny is not one a grant lifts (bot ADR 0084).
 - garam holds no representative of a joined PC and the organization
   mails none. A bot is offered to an organization one at a time,
   handing over its SOUL alone, and the organization addresses the
@@ -759,6 +773,9 @@ Where the ADR is silent the hub decides (#2438):
 - [ADR 0258](./adr/0258-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md)
   — a registered bot is a second local bot seeded with the SOUL, the
   local rule table and the trace of cross-bot opens
+- [ADR 0262](./adr/0262-the-desktop-records-the-organization-of-each-mail-chat-message-and-document-a-bot-handles.md)
+  — the organization of each mail, chat message and document a bot
+  handles, counted by the mixed-organization notice
 
 - [ADR 0219](./adr/0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)
   — the hub

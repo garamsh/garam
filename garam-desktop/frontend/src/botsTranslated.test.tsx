@@ -42,7 +42,6 @@ test("the bots' list says each state in Korean", () => {
     </BotList>,
   );
 
-  expect(screen.getByRole("button", { name: "새 봇" })).toBeTruthy();
   expect(screen.getByText("알 수 없음")).toBeTruthy();
 });
 

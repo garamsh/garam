@@ -121,6 +121,9 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0079` — A login session of Claude Code may name a Bot and sign in that Bot's workspace through the daemon
 - `0080` — An organization's decision on a bot it is shown is fetched from the platform by the desktop and stands over the PC's rules, deny winning
 - `0081` — A Bot declares whether it reaches its model with a subscription login or an API key
+- `0082` — An organization's rules bind only the bot registered with it, and the desktop asks for that bot by its registration
+- `0083` — The desktop narrows a registered bot's declared egress by its organization's site-reach deny, and the daemon is unchanged
+- `0084` — A registered bot's chat, mail and wake stay on its organization's channel, and the PC asks no organization for them
 
 ### Modules
 

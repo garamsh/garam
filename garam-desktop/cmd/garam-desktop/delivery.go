@@ -26,6 +26,9 @@ type delivery struct {
 	// those bots (ADR-0258).
 	registered registeredbot.Service
 	access     botaccess.Service
+	// egress narrows each registered bot's declared hosts by its
+	// organization's decision (bot ADR 0083).
+	egress *app.EgressNarrower
 }
 
 // carrierEvery is how often the carrier asks the organizations.
@@ -56,7 +59,7 @@ func (d *delivery) carry(ctx context.Context) {
 			// trace is told with the bot's own credential, so a refusal of that
 			// is logged.
 			signedOut bool
-		}{{d.registered.Sync, true}, {d.registered.Deliver, true}, {d.access.Flush, false}} {
+		}{{d.registered.Sync, true}, {d.egress.Narrow, true}, {d.registered.Deliver, true}, {d.access.Flush, false}} {
 			err := step.run(ctx)
 			if err != nil && ctx.Err() == nil && !(step.signedOut && errorx.IsKind(err, errorx.KindUnauthenticated)) {
 				log.Print(err)

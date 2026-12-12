@@ -62,6 +62,8 @@ type Definition struct {
 	Harness      string `json:"harness"`
 	// Model is the model the harness runs, empty for its own default.
 	Model string `json:"model"`
+	// WorkerModel is the model each task runs on, empty for Model.
+	WorkerModel string `json:"workerModel"`
 }
 
 // Environment is the part of a bot that says where it works. Image and
@@ -136,6 +138,7 @@ func settingsOf(spec declared.BotSpec) Settings {
 			Instructions: spec.Persona.Instructions,
 			Harness:      spec.Agent.Harness,
 			Model:        spec.Agent.Model,
+			WorkerModel:  spec.Agent.WorkerModel,
 		},
 		Environment: Environment{
 			Internet: []string{},
@@ -169,6 +172,7 @@ func apply(spec *declared.BotSpec, s Settings) {
 	spec.Persona.Instructions = s.Definition.Instructions
 	spec.Agent.Harness = s.Definition.Harness
 	spec.Agent.Model = s.Definition.Model
+	spec.Agent.WorkerModel = s.Definition.WorkerModel
 	spec.Permissions.Egress = nil
 	for _, host := range s.Environment.Internet {
 		spec.Permissions.Egress = append(spec.Permissions.Egress, declared.EgressPermission{Host: host})
@@ -325,12 +329,13 @@ func (c *Client) DeclareHub(ctx context.Context, name string) error {
 // SetHarness has the Bot name run on harness, adding to its egress the
 // hosts it lacks, by an update after its current task as UpdateBot's.
 // Its instructions, its workspaces and the rest of its spec stay, so
-// its home, and the memory in it, does too. Its model does not: a
+// its home, and the memory in it, does too. Its models do not: a
 // model is one harness's name, so the new harness runs its own.
 func (c *Client) SetHarness(ctx context.Context, name, harness string, hosts []string) error {
 	return c.edit(ctx, name, nil, func(spec *declared.BotSpec) {
 		spec.Agent.Harness = harness
 		spec.Agent.Model = ""
+		spec.Agent.WorkerModel = ""
 		for _, host := range hosts {
 			if !slices.ContainsFunc(spec.Permissions.Egress,
 				func(e declared.EgressPermission) bool { return e.Host == host }) {

@@ -70,4 +70,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botConversations.only": "{name}와(과) {other}만 여기에 쓸 수 있습니다.",
   "botConversations.readFailed": "대화를 읽지 못했습니다: {reason}",
   "botConversations.readOneFailed": "대화를 읽지 못했습니다: {reason}",
+
+  "newBot.workerModel": "작업에 쓸 모델",
+  "newBot.workerModelSame": "봇의 모델과 같게 합니다",
 };

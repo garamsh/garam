@@ -67,6 +67,10 @@ func (s *service) create(ctx context.Context, bot NewBot) (Participant, error) {
 		return Participant{}, errorx.Wrap(engine.ErrUnknownModel,
 			fmt.Sprintf("engine %q, model %q", bot.Harness, bot.Model))
 	}
+	if !runsOn.HasModel(bot.WorkerModel) {
+		return Participant{}, errorx.Wrap(engine.ErrUnknownModel,
+			fmt.Sprintf("engine %q, worker model %q", bot.Harness, bot.WorkerModel))
+	}
 	// A bot of this PC reaches its model with the user's own login, so
 	// the model's hosts are what it may reach.
 	if len(bot.Internet) == 0 {
@@ -110,6 +114,7 @@ func (s *service) declare(ctx context.Context, p Participant, bot NewBot) error 
 		Instructions: instructions(p.SOUL),
 		Harness:      bot.Harness,
 		Model:        bot.Model,
+		WorkerModel:  bot.WorkerModel,
 		Internet:     bot.Internet,
 		Size:         bot.Size,
 		SessionFiles: bot.SessionFiles,

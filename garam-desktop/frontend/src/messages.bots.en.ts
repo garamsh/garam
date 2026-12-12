@@ -68,4 +68,7 @@ export const botsEn = {
   "botConversations.only": "Only {name} and {other} write here.",
   "botConversations.readFailed": "Couldn’t read the conversations: {reason}",
   "botConversations.readOneFailed": "Couldn’t read the conversation: {reason}",
+
+  "newBot.workerModel": "Model for its tasks",
+  "newBot.workerModelSame": "Same as its model",
 } as const;

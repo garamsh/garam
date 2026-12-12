@@ -13,7 +13,9 @@ type Declaration struct {
 	Instructions string `json:"instructions"`
 	Harness      string `json:"harness"`
 	// Model is the model the engine runs, empty for its own.
-	Model        string   `json:"model,omitempty"`
+	Model string `json:"model,omitempty"`
+	// WorkerModel is the model each task runs on, empty for Model.
+	WorkerModel  string   `json:"workerModel,omitempty"`
 	Internet     []string `json:"internet"`
 	Size         string   `json:"size"`
 	SessionFiles bool     `json:"sessionFiles"`

@@ -88,6 +88,12 @@ export interface NewBot {
     "model": string;
 
     /**
+     * WorkerModel is the engine's model for the tasks the bot's
+     * messages start, by its catalog ID. Empty is Model.
+     */
+    "workerModel": string;
+
+    /**
      * Internet is the hosts the bot may reach. Empty is its engine's.
      */
     "internet": string[] | null;

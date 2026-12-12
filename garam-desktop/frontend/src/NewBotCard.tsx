@@ -7,6 +7,7 @@ import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { type FormEvent, useEffect, useId, useState } from "react";
 
 import { ClaudeLogin } from "./ClaudeLogin";
+import { useT } from "./i18n";
 import type { Participant } from "./hub";
 import { message } from "./message";
 import { type Core, type Engine, SignInKind } from "./place";
@@ -43,6 +44,9 @@ export function NewBotCard({
   const [picked, setPicked] = useState<string>();
   // The model chosen; empty is the engine's own.
   const [model, setModel] = useState("");
+  // The model its tasks run on; empty is the bot’s own.
+  const [workerModel, setWorkerModel] = useState("");
+  const t = useT();
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -80,6 +84,7 @@ export function NewBotCard({
         sessionFiles: !keepsFiles,
         look: JSON.stringify(look),
         model,
+        workerModel,
         workspaceKind: WorkspaceKind.$zero,
       })
       .then(created, (error) => {
@@ -150,6 +155,7 @@ export function NewBotCard({
                   setPicked(event.target.value);
                   // A model is one engine's name.
                   setModel("");
+                  setWorkerModel("");
                 }}
                 className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
               >
@@ -170,6 +176,23 @@ export function NewBotCard({
                 className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
               >
                 <option value="">{engine.name}’s own</option>
+                {engine.models?.map((each) => (
+                  <option key={each.id} value={each.id}>
+                    {each.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {engine?.models?.length && (
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              {t("newBot.workerModel")}
+              <select
+                value={workerModel}
+                onChange={(event) => setWorkerModel(event.target.value)}
+                className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
+              >
+                <option value="">{t("newBot.workerModelSame")}</option>
                 {engine.models?.map((each) => (
                   <option key={each.id} value={each.id}>
                     {each.name}

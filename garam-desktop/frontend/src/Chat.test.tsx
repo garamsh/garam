@@ -145,7 +145,13 @@ test("says where the open bot runs and whether it works", async () => {
         readBot: async () => ({
           ...(await stubCore().readBot("ada")),
           settings: {
-            definition: { role: "", instructions: "", harness: "", model: "" },
+            definition: {
+              role: "",
+              instructions: "",
+              harness: "",
+              model: "",
+              workerModel: "",
+            },
             environment: {
               internet: null,
               files: "" as never,

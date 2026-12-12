@@ -3,9 +3,8 @@
 > Status: accepted
 > Date: 2026-12-12
 
-Drafted for #2502, #2595 and #2715. The coordinator did not reserve a
-number; 0247 was the next free one on `dev` and in no open pull
-request.
+Drafted for #2502, #2595 and #2715. The owner approved the number
+0247.
 
 Append-only: once merged, the body below is not rewritten. It
 supersedes [ADR-0246](./0246-every-organization-has-a-default-cluster-instance-of-a-platform-app-of-its-own-that-one-connector-run-by-garam-serves.md)
@@ -50,14 +49,18 @@ in part, as its decisions say.
    overcommitted. All of these rise with the hosts. A bot that would
    pass the cluster's cap waits in a queue and the page shows that it
    waits. A bot that reaches its organization's limit is stopped and
-   shown as "한도 도달", since the first release has no billing.
+   shown as "limit reached" (the UI's Korean label is its own string),
+   since the first release has no billing.
    Until billing exists the operator gives an organization Pro or Team,
    and `garam bot-usage limit` widens to a plan. The price column of
-   the comparison is shown as "준비 중". Time counts as ADR-0237 says,
-   and a machine idle for 10 minutes is put to sleep and not counted
-   while it sleeps. This replaces the cap's unstated source in ADR-0246
-   decision 5: its `ResourceQuota` holds the organization's plan cap,
-   and its storage cap is still that cap times the machine disk.
+   the comparison is shown as "coming soon" (likewise). Time counts
+   as ADR-0237 says, and a machine idle for 10 minutes is put to
+   sleep and not counted while it sleeps. Plan limits are run time,
+   concurrent bots and disk only; model use is never counted in them,
+   since the AI key is the organization's own. This replaces the cap's
+   unstated source in ADR-0246 decision 5: its `ResourceQuota` holds
+   the organization's plan cap, and its storage cap is still that cap
+   times the machine disk.
 2. **Each machine's egress is limited to keep the home IP clean.** A
    bot's traffic leaves through the home public IP, so mvmd's
    `mvm-hostd` holds, for each machine (`garamsh/mvmd#1027`): TCP ports
@@ -80,20 +83,23 @@ in part, as its decisions say.
    Proxmox VMs, not Kubernetes nodes, and carry no OpenBao, database or
    other garam service, since a user's bot and the gateway run on them.
    The first release separates them by firewall.
-4. **An organization's AI key is sealed by garam for its cluster's
-   gateway, and garam can never open it.** This replaces ADR-0246
-   decision 8's "garam holds none". The organization enters the key in
-   garam's secrets screen, with the cluster it is for and the
-   addresses it may be sent to (`api.anthropic.com`, for one). garam
-   seals it at once with the public key of that cluster's gateway and
-   stores the sealed value, the allowed addresses and the organization,
-   never the key. After sealing, garam holds nothing that opens it. A
-   screen shows it never again; it is replaced or deleted. The first
-   release takes API keys only; whether a subscription login may run on
-   our servers waits for the provider's terms.
+4. **An organization's secrets are sealed by garam for its cluster's
+   gateway, and garam can never open them; a bot uses them by one of
+   three paths.** This replaces ADR-0246 decision 8's "garam holds
+   none". The organization enters a secret in garam's secrets screen,
+   with the cluster it is for. garam seals it at once with the public
+   key of that cluster's gateway and stores the sealed value and the
+   organization, never the secret. After sealing, garam holds nothing
+   that opens it. The screen shows it never again; it is replaced or
+   deleted. It separates model keys from HTTP secrets and from other
+   secrets. The first release takes API keys only for a model;
+   whether a subscription login may run on our servers waits for the
+   provider's terms.
    - **The gateway's key.** The default cluster's gateway private key
-     is in OpenBao; a user cluster's is inside that cluster only. garam
-     reads the public keys from the Machine API,
+     is kept in OpenBao; a user cluster's is inside that cluster only.
+     OpenBao runs off the hosts (decision 3), so the gateway gets the
+     key from there as mvmd specifies and holds it in memory on its
+     host. garam reads the public keys from the Machine API,
      `GET /machines/v1alpha1/gateway-keys`, as `[{id, publicKey,
      algorithm}]` over the mTLS caller connection and the orchestrator's
      CA already in use. `id` is the SHA-256 of the public key. garam
@@ -111,20 +117,49 @@ in part, as its decisions say.
      secrets API (`garamsh/mvmd#933`, its ADR 0081) as `sealed`, `keyId`
      and `allowedHosts`, and a machine binds it by name. A plaintext
      value is refused 422. A new sealed value put in place reaches a
-     running machine on the next cycle with no restart.
-   - **The use.** Only the gateway opens it, when a machine's request
-     goes to an allowed address, and it puts the key into that request.
-     The machine holds a dummy value. `mvm-egress` records each use
-     (machine, secret name, host, time, never the value) and the
-     orchestrator shows it as a machine event. Without a gateway the
-     machine stays pending with its reason; garam may then put the key
-     in an environment variable, marked "unprotected".
-   - **Where the risk stays.** A compromised garam server can read a key
-     while it is entered and before it is sealed, and a compromised
-     gateway host exposes that cluster's keys, which is why decision 3
-     keeps our services off the hosts. The owner accepts both for the
-     first release. The browser does not encrypt the key itself, since
-     the code that would do it is code the server sends.
+     running machine on the next cycle with no restart. Without a
+     gateway the machine stays pending with its reason.
+   - **Path 1: a model API key goes through the LLM gateway.** The
+     LLM gateway runs inside `mvm-egress` on the host that opens the
+     seal (`garamsh/mvmd#1029`); on garam's server it would need garam
+     to open the key, which the seal exists to prevent. The engine's
+     base URL is set to `http://<machine gateway>:8090/llm/<binding>/`
+     (`ANTHROPIC_BASE_URL` for Claude Code), where `<binding>` is the
+     sealed secret's binding name, and its API key is the per-Machine
+     placeholder token from #1026. The real key never enters the
+     machine. The sealed secret carries an `llm` field, `{provider,
+     allowedModels, limits}`, which garam sends with the key. The
+     gateway adds the real key, counts use for each bot, and keeps the
+     limits and the allowed models it was given. Use arrives as the
+     machine events `machine.llm-usage` and `machine.llm-limit`, which
+     garam records for each bot and shows to the organization. When
+     garam creates a bot on the default cluster it gives the engine
+     that address and token. `allowedModels` and `limits` are optional
+     values the organization sets on its own bot. Model use is never
+     counted in plan limits, since the key is the organization's own.
+   - **Path 2: an HTTP secret is put in by egress substitution.**
+     `mvm-egress` opens it only for a request to an address in
+     `allowedHosts` and puts it into that request; the machine holds a
+     dummy value. It records each use (machine, secret name, host,
+     time, never the value) and the orchestrator shows it as a machine
+     event.
+   - **Path 3: a secret that is not HTTP stays in the bot.** A database
+     password or an SSH key cannot be put in by a request, so it is
+     inside the bot and the screen marks it "not protected". This is
+     the only path that is not protected. How such a secret reaches
+     the machine without garam opening it is not in mvmd's interface
+     yet ([#1026](https://github.com/garamsh/mvmd/issues/1026) and
+     [#1029](https://github.com/garamsh/mvmd/issues/1029) do not
+     cover it); it is an open interface that mvmd's lead specifies, and
+     this ADR does not guess it. There is no fallback that puts a model
+     key or an HTTP secret in the machine, since garam cannot open one.
+   - **Where the risk stays.** A compromised garam server can read a
+     secret while it is entered and before it is sealed, and a
+     compromised gateway host exposes the keys of that cluster, held in
+     its memory there, which is why decision 3 keeps our services off
+     the hosts. The owner accepts both for the first release. The
+     browser does not encrypt the secret itself, since the code that
+     would do it is code the server sends.
    - **The organization's part.** Changing a key applies to running bots
      at once. The use record says which bot used it and when. The screen
      tells the organization to make a key for garam alone and to set the
@@ -148,7 +183,16 @@ part as decisions 1 and 2 say. ADR-0246's other decisions stand.
   knows, and garam learns it from the event; a late reader costs
   a late notice only.
 - A bot on the default cluster has no engine key until #2715 builds
-  decision 4 and `garamsh/mvmd#1026` has merged.
+  decision 4 and `garamsh/mvmd#1026` and `garamsh/mvmd#1029` have
+  merged.
+- Three mvmd interfaces are open, and decision 4 states them as they
+  are proposed: the gateway keys, the sealed format and the secrets
+  fields in [#1026](https://github.com/garamsh/mvmd/issues/1026); the
+  `llm` field, the base URL and the usage events in
+  [#1029](https://github.com/garamsh/mvmd/issues/1029); and how a
+  non-HTTP secret reaches a machine, which no mvmd issue covers. A
+  different interface in mvmd's ADR amends this ADR by a new one.
+- A non-HTTP secret is inside the bot and is shown as not protected.
 
 ## Signs the decision was wrong
 
@@ -156,7 +200,9 @@ part as decisions 1 and 2 say. ADR-0246's other decisions stand.
   of decision 1 were too large for the hosts.
 - The home IP is listed by a mail or abuse service though the mail
   ports are dropped, so decision 2's limits were too loose.
-- An organization's key reaches a machine of another organization or
-  an address it was not allowed, so the binding of decision 4 failed.
+- An organization's key reaches a machine of another organization, a
+  model outside `allowedModels` or an address it was not allowed, so
+  the binding of decision 4 failed.
+- A model key is found in a machine, so path 1 was bypassed.
 - Organizations ask to enter a key that garam can read to test it, so
   the sealed form cost more than it protects.

@@ -177,10 +177,21 @@ instance, first met here.
     that garam reads and tells the administrators (#2727).
     `garamsh/aurora#1104` is the backstop on the hosts' NICs.
   - The mvmd hosts are Proxmox VMs that run none of our services.
-  - An organization's AI key is sealed by garam with the cluster
-    gateway's public key (HPKE, from `GET /machines/v1alpha1/gateway-keys`)
-    and sent through mvmd's secrets API; garam can never open it, and
-    only the gateway puts it into a request. Built by #2715.
+  - An organization's secrets are sealed by garam with the cluster
+    gateway's public key (HPKE, from the gateway-keys route of the
+    Machine API) and sent through mvmd's secrets API; garam can never
+    open them. A bot uses them by three paths: a model API key through
+    the LLM
+    gateway inside `mvm-egress` (the engine's base URL is
+    `http://<machine gateway>:8090/llm/<binding>/`, its key a
+    per-Machine placeholder, with an `llm` field of `{provider,
+    allowedModels, limits}` on the sealed secret and the events
+    `machine.llm-usage` and `machine.llm-limit`, `garamsh/mvmd#1029`);
+    an HTTP secret by egress substitution to its allowed addresses; and
+    a secret that is not HTTP inside the bot, shown as not protected,
+    whose way to the machine is an interface mvmd has not specified.
+    Model use is only shown to the organization and is never counted
+    in plan limits. Built by #2715.
 - **garam's host connector holds a record of the same kind for a PC or
   mvmd-host place**, built in part
   ([ADR-0210](./adr/0210-the-host-connector-starts-the-module-connector-before-the-import-on-garam-bots-cluster-connection-release.md)).

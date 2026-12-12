@@ -25,6 +25,7 @@ import {
   type Thread,
 } from "./hub";
 import { HubAvatar } from "./HubAvatar";
+import { useT } from "./i18n";
 import { message } from "./message";
 import { StarButton } from "./StarButton";
 import { Transcript } from "./Transcript";
@@ -74,6 +75,7 @@ export function Conversation({
 }) {
   const threadId = thread?.id ?? DEFAULT_THREAD;
   // A bot's name where the hub has it, and its id where not.
+  const t = useT();
   const names = (id: string) => (id === other.id ? other.name : id);
   const read = useCallback(
     () => core.conversation(other.id, threadId),
@@ -238,9 +240,9 @@ export function Conversation({
       {events && events.length > 0 && (
         <section className="flex flex-col gap-1">
           <h2 className="text-xs font-semibold text-muted-foreground">
-            Activity
+            {t("conversation.activity")}
           </h2>
-          <ul aria-label="Activity" className="flex flex-col gap-1">
+          <ul aria-label={t("conversation.activity")} className="flex flex-col gap-1">
             {events.map((event) => (
               <li key={event.id} className="text-xs text-muted-foreground">
                 <time dateTime={event.at}>
@@ -250,10 +252,18 @@ export function Conversation({
                   })}
                 </time>{" "}
                 {event.kind === EventKind.EventToolUse
-                  ? `${names(event.sender)} used ${event.tool}`
+                  ? t("conversation.usedTool", {
+                      name: names(event.sender),
+                      tool: event.tool ?? "",
+                    })
                   : event.kind === EventKind.EventWorkerStart
-                    ? `${names(event.sender)} started working`
-                    : `${names(event.sender)}: ${event.body}`}
+                    ? t("conversation.startedWorking", {
+                        name: names(event.sender),
+                      })
+                    : t("conversation.answered", {
+                        name: names(event.sender),
+                        body: event.body ?? "",
+                      })}
               </li>
             ))}
           </ul>

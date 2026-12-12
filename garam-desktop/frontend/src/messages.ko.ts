@@ -87,4 +87,8 @@ export const ko: Record<Word, string> = {
   "notifications.kept": "계정에 저장되어 어느 컴퓨터에서나 따라옵니다.",
   "notifications.readFailed": "알림 설정을 읽지 못했습니다: {reason}",
   "notifications.changeFailed": "알림 설정을 바꾸지 못했습니다: {reason}",
+  "conversation.activity": "활동",
+  "conversation.usedTool": "{name}이(가) {tool} 사용",
+  "conversation.startedWorking": "{name}이(가) 작업을 시작함",
+  "conversation.answered": "{name}: {body}",
 };

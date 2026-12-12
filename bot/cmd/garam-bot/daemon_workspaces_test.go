@@ -116,20 +116,27 @@ func TestWorkspacesOf_LinksAProviderWithNoNetworkBesideOneWhoseNetworkIsOn(t *te
 	assert.NoError(t, closeOn())
 }
 
-func TestLoginImageOf_TakesClaudeAccountsWhereTheHostSignsTheLoginInAlone(t *testing.T) {
+func TestLoginImageOf_TakesClaudeAccountsWhereTheHostOrAContainerSignsTheLoginIn(t *testing.T) {
 	cfg := daemonConfig{userLoginDir: "/var/lib/login", claudeAccountsDir: "/var/lib/claude-accounts"}
 	cfg.options.Kind = "pc"
-	_, err := loginImageOf(cfg, 0)
-	assert.NoError(t, err, "the host sandbox signs the login in at a pc")
+	image, err := loginImageOf(cfg, 0)
+	require.NoError(t, err, "the host sandbox signs the login in at a pc")
+	assert.Empty(t, image)
 
 	cfg.sandbox.off = true
-	_, err = loginImageOf(cfg, 3)
-	assert.ErrorContains(t, err, "--claude-accounts-dir needs --user-login-dir at a pc", "a container workspace is given the whole login folder")
+	cfg.workspaceImages = map[string]string{loginHarness: "registry.example/claude@sha256:abc"}
+	image, err = loginImageOf(cfg, 3)
+	require.NoError(t, err, "a container workspace is given a token folder of its own (bot ADR 0076)")
+	assert.Equal(t, "registry.example/claude@sha256:abc", image)
 
 	cfg = daemonConfig{claudeAccountsDir: "/var/lib/claude-accounts"}
 	cfg.options.Kind = "pc"
 	_, err = loginImageOf(cfg, 0)
 	assert.ErrorContains(t, err, "--claude-accounts-dir needs --user-login-dir", "no login folder")
+}
+
+func TestClaudeTokenDir_IsAFolderOfTheAccountsFolderTheStoreSkips(t *testing.T) {
+	assert.Equal(t, "/var/lib/claude-accounts/.workspaces", claudeTokenDir(daemonConfig{claudeAccountsDir: "/var/lib/claude-accounts"}))
 }
 
 func TestCheckClaudeAccountsDir_MakesItPrivateAndRefusesOneOthersCanReachOrALink(t *testing.T) {

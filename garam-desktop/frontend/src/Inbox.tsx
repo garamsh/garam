@@ -7,6 +7,7 @@ import { HubAvatar } from "./HubAvatar";
 import { type HubCore, Kind, type Mail, OWNER, type Sent } from "./hub";
 import { MailForm } from "./MailForm";
 import { Reply } from "./MailList";
+import { Markdown } from "./Markdown";
 import { message } from "./message";
 import { nameOf } from "./names";
 import { usePolled } from "./usePolled";
@@ -186,9 +187,9 @@ export function Inbox({ core }: { core: HubCore }) {
                     {new Date(chosen.mail.sentAt).toLocaleString()}
                   </time>
                 </p>
-                <p className="text-sm break-words whitespace-pre-wrap">
-                  {chosen.mail.body}
-                </p>
+                <div className="text-sm">
+                  <Markdown text={chosen.mail.body} />
+                </div>
                 <Reply key={chosen.mail.id}>
                   <MailForm
                     label={`Reply to ${names(chosen.mail.sender)}`}

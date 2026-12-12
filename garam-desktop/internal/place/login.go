@@ -24,6 +24,10 @@ const accountLoginsSince = "0.11.0"
 // workspace (LOGIN-11).
 const botLoginsSince = "0.15.0"
 
+// botSessionsSince is the release whose cancel takes the Bot whose
+// session it ends (LOGIN-12).
+const botSessionsSince = "0.16.0"
+
 // ClaudeCode is the harness whose login the owner signs in to Claude.
 const ClaudeCode = "claude-code"
 
@@ -110,6 +114,14 @@ func (c *Client) AnswerLogin(ctx context.Context, harness, id, code string) (Log
 // the login; a session that has ended is left as it is (LOGIN-8).
 func (c *Client) CancelLogin(ctx context.Context, harness string) (Login, error) {
 	return c.login(ctx, loginsSince, http.MethodDelete, loginPath(harness)+"/session", http.StatusOK, nil)
+}
+
+// CancelBotLogin ends the running session of bot's workspace sign-in as
+// cancelled, and no other Bot's nor the place's own (LOGIN-8, LOGIN-12).
+// A daemon older than botSessionsSince would end the place's session
+// instead, which makes it ErrUnsupported.
+func (c *Client) CancelBotLogin(ctx context.Context, harness, bot string) (Login, error) {
+	return c.login(ctx, botSessionsSince, http.MethodDelete, loginPath(harness)+"/session?bot="+url.QueryEscape(bot), http.StatusOK, nil)
 }
 
 func loginPath(harness string) string {

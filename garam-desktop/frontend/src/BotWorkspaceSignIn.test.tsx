@@ -93,6 +93,63 @@ test("shows the address, takes the code, forgets it, and shows the result", asyn
   expect(done).toHaveBeenCalledTimes(1);
 });
 
+test("follows its own bot's session by the login's list while another bot signs in beside it", async () => {
+  const mine = sessionOf({ id: "mine" });
+  const other = sessionOf({
+    id: "other",
+    bot: "ivy",
+    url: "https://claude.example/other",
+  });
+  const both = (shown: LoginSession): LoginAnswer => ({
+    state: LoginState.LoginRead,
+    detail: "",
+    // `session` shows the other bot's: it is the one login's one session of several (LOGIN-12).
+    login: {
+      harness: "claude-code",
+      state: "missing",
+      session: shown,
+      botSessions: [other, mine],
+    },
+  });
+  const openLink = vi.fn();
+  const answerLogin = vi.fn(async () => both(other));
+  const core = stubCore({
+    startBotLogin: async () => both(other),
+    answerLogin,
+    openLink,
+  });
+  render(<BotWorkspaceSignIn core={core} bot={bot} done={() => {}} />);
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Sign in to Claude" }),
+  );
+  const field = await screen.findByLabelText("Code from Claude");
+  fireEvent.change(field, { target: { value: "abc#123" } });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+  await waitFor(() =>
+    expect(answerLogin).toHaveBeenCalledWith("mine", "abc#123"),
+  );
+});
+
+test("cancels only its own bot's sign-in", async () => {
+  const cancelBotLogin = vi.fn(async () =>
+    read(sessionOf({ state: "cancelled" })),
+  );
+  const core = stubCore({
+    startBotLogin: async () => read(sessionOf({})),
+    cancelBotLogin,
+  });
+  render(<BotWorkspaceSignIn core={core} bot={bot} done={() => {}} />);
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Sign in to Claude" }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+
+  await waitFor(() => expect(cancelBotLogin).toHaveBeenCalledWith("scout"));
+});
+
 test("asks again while the bot's workspace is not running yet", async () => {
   vi.useFakeTimers();
   const startBotLogin = vi

@@ -6,7 +6,12 @@ import { useT } from "./i18n";
 import type { Participant } from "./hub";
 import { message } from "./message";
 import type { Word } from "./messages.en";
-import { type Core, type LoginAnswer, LoginState } from "./place";
+import {
+  type Core,
+  type LoginAnswer,
+  type LoginSession,
+  LoginState,
+} from "./place";
 
 // How often a sign-in the daemon is still working on, and a workspace
 // that does not run yet, are read again.
@@ -47,8 +52,7 @@ export function BotWorkspaceSignIn({
 
   const login =
     answer?.state === LoginState.LoginRead ? answer.login : undefined;
-  // Only the session this step started: another bot's is not shown here.
-  const session = login?.session?.bot === bot.id ? login.session : undefined;
+  const session = ownSession(login, bot.id);
   const notReady = answer?.state === LoginState.LoginNotReady;
 
   const start = useCallback(() => {
@@ -59,7 +63,8 @@ export function BotWorkspaceSignIn({
       .then((next) => {
         setAnswer(next);
         const url =
-          next.state === LoginState.LoginRead && next.login?.session?.url;
+          next.state === LoginState.LoginRead &&
+          ownSession(next.login, bot.id)?.url;
         if (url) core.openLink(url);
       })
       .catch((error: unknown) => setFailure(message(error)))
@@ -104,7 +109,7 @@ export function BotWorkspaceSignIn({
   const cancel = () => {
     setBusy(true);
     void core
-      .cancelLogin()
+      .cancelBotLogin(bot.id)
       .then(setAnswer)
       .catch((error: unknown) => setFailure(message(error)))
       .finally(() => setBusy(false));
@@ -209,6 +214,18 @@ export function BotWorkspaceSignIn({
         </Button>
       </div>
     </section>
+  );
+}
+
+// The session of bot alone, which the login lists by bot while another bot signs in beside it
+// (LOGIN-12, since 0.16.0); a daemon of an earlier release shows the one `session` alone.
+function ownSession(
+  login: LoginAnswer["login"],
+  bot: string,
+): LoginSession | undefined {
+  return (
+    login?.botSessions?.find((listed) => listed.bot === bot) ??
+    (login?.session?.bot === bot ? login.session : undefined)
   );
 }
 

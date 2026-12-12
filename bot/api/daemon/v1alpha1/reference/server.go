@@ -83,6 +83,8 @@ type Server struct {
 	bindings      map[string]v1alpha1.Binding
 	registrations map[string]*registration
 	logins        map[string]*login
+	// botSlots hold the session of each Bot's workspace sign-in, by Bot (LOGIN-11).
+	botSlots map[string]*login
 	// accounts are the accounts of AccountHarness, in the place's order (ACCT-1).
 	accounts []v1alpha1.Account
 	// messages holds each Bot's messages by identifier, nil where taken, which a restart keeps (MSG-6).
@@ -165,7 +167,7 @@ func (s *Server) start() {
 	s.registrations = map[string]*registration{}
 	s.activity = map[string]*v1alpha1.Activity{}
 	s.restartToolsLocked()
-	for _, l := range s.logins {
+	for _, l := range s.slotsLocked() {
 		l.Session, l.code = nil, ""
 	}
 	for name := range s.stopping {
@@ -319,9 +321,15 @@ func (s *Server) entry(o *object) v1alpha1.Entry {
 	return e
 }
 
-// authKindLocked is how a Bot reaches its model (OBJ-9): the place's login where the place keeps a
-// login for the Bot's harness, and the model gateway otherwise. s.mu is held.
+// authKindLocked is how a Bot reaches its model (OBJ-9): the subscription its declaration names
+// (AUTH-1), and else the place's login where the place keeps a login for the Bot's harness, and the
+// model gateway otherwise. A declared `apiKey` lowers nothing: where the place keeps the harness's login
+// the Bot may use it, and where it cannot be told the answer is `subscription` (ADR 0058 decision 6). s.mu
+// is held.
 func (s *Server) authKindLocked(bot *declaration.Bot) string {
+	if bot.Spec.Agent.Auth == declaration.AuthSubscription {
+		return v1alpha1.AuthKindSubscription
+	}
 	if _, ok := s.logins[bot.Spec.Agent.Harness]; ok {
 		return v1alpha1.AuthKindSubscription
 	}
@@ -978,7 +986,7 @@ func (s *Server) valueLocked(k changeKey) (any, bool) {
 		if !ok {
 			return nil, false
 		}
-		return l.Login, true
+		return s.viewLocked(l), true
 	default:
 		reg, ok := s.registrations[k.key]
 		if !ok {

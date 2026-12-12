@@ -388,6 +388,12 @@ without keeping it, and shows the result. While the bot's workspace is
 not running (`notReady`) the step asks again every three seconds. "Skip
 for now" leaves the step; the sign-in can be made later.
 
+Several bots may sign in at once, and the login's one `session` shows
+only one of them. The step therefore follows its own bot's session by the
+entry of the login's `botSessions` that names the bot (LOGIN-12, interface
+12 release 0.16.0), reads the address it opens from that entry, and falls
+back to `session` against a daemon that lists none.
+
 ## Signing the bots in to Claude
 
 `internal/place/` reads the place's `claude-code` login and starts,

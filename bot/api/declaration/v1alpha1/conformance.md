@@ -33,6 +33,7 @@ The tests of `README.md`'s requirements: what each one is, and how a new impleme
 | SVC-1 | `Run`: `SVC-1/*` |
 | SVC-2 | None. The reader suite has no group for services yet: the reader is the bot's process, whose exchange and file are tested where garam-bot's side is built (ADR 0054) |
 | WMODEL-1 | `Run`: `WMODEL-1/*`, the schema's bounds. The reader's pass to the harness is tested at `internal/bot` (`TestDriver_GivesEachTaskTheBotsWorkerModel`) |
+| AUTH-1 | `Run`: `AUTH-1/*`, the enum. The reader's report is tested where the daemon reports it (`TestAuthKind_AUTH1_*` in `internal/daemon`) and by interface 12's `server/objects/report-a-declared-subscription` |
 | MODEL-1 | `Run`: `MODEL-1/*`, the schema's bounds. The reader's pass to the harness is tested at `internal/bot` (`TestDriver_NamesTheBotsModelInItsSessionAndNoneWhereItNamesNone`) and each adapter's refusal at its own package |
 | MODEL-2 | None. It is the harness's own refusal, which a declaration cannot test |
 | VER-1 | `TestCRDs_VER1_EachNamesTheSpecRelease` |

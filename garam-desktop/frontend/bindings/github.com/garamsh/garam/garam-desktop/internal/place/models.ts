@@ -219,6 +219,68 @@ export enum Fault {
 };
 
 /**
+ * Gap is a way a bot's workspace can still reach what belongs to
+ * another principal, which the hub and the daemon cannot close
+ * (ADR-0253).
+ */
+export enum Gap {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The gaps a workspace kind leaves.
+     *
+     * GapSharedKernel is a workspace that shares the host's kernel with
+     * every other workspace of the PC, so a kernel flaw reaches across.
+     */
+    GapSharedKernel = "shared-kernel",
+
+    /**
+     * GapDeveloperMode is the host sandbox run with no sandbox: the
+     * workspace sees the host's files, other bots' folders included.
+     */
+    GapDeveloperMode = "developer-mode",
+
+    /**
+     * GapUnknown is a daemon whose release does not say whether the host
+     * sandbox is in developer mode, so the sandbox cannot be vouched for.
+     */
+    GapUnknown = "developer-mode-unknown",
+};
+
+/**
+ * Isolation is how far a bot's workspace is held apart from the others
+ * of the PC, as the status of the bot shows it. It is shown and never
+ * refuses anything (garam#2481, comment 7654545498, point 6).
+ */
+export interface Isolation {
+    /**
+     * Kind is the kind of workspace the bot works in.
+     */
+    "kind": WorkspaceKind;
+
+    /**
+     * Isolated is whether the workspace is a microVM of its own.
+     */
+    "isolated": boolean;
+
+    /**
+     * OwnWorkspaceOnly is whether the workspace is given its own folder
+     * alone, so no path of another bot's is there to open. It is false
+     * where a Gap says the host's files are open to it, and where the
+     * daemon does not say, since it is then not vouched for.
+     */
+    "ownWorkspaceOnly": boolean;
+
+    /**
+     * Gaps are what the PC cannot close, empty where there are none.
+     */
+    "gaps": Gap[] | null;
+}
+
+/**
  * Login is the harness's login at the place, read through
  * v1alpha1.Login, which holds no credential (LOGIN-7).
  */

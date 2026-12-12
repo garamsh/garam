@@ -267,6 +267,10 @@ func Cases() []Case {
 		{Requirement: "WMODEL-1", Name: "a worker model with a space is refused", Manifest: agent("workerModel: \"claude haiku\"")},
 		{Requirement: "WMODEL-1", Name: "a worker model of more than 128 characters is refused", Manifest: agent("workerModel: " + strings.Repeat("m", 129))},
 
+		{Requirement: "AUTH-1", Name: "a Bot declaring a subscription is admitted", Admit: true, Manifest: agent("auth: subscription")},
+		{Requirement: "AUTH-1", Name: "a Bot declaring an API key is admitted", Admit: true, Manifest: agent("auth: apiKey")},
+		{Requirement: "AUTH-1", Name: "an auth that is neither is refused", Manifest: agent("auth: password")},
+
 		{Requirement: "ACCT-1", Name: "a Bot naming its accounts is admitted", Admit: true, Manifest: agent("accounts: [default, a1b2c3]")},
 		{Requirement: "ACCT-1", Name: "an account id with a space is refused", Manifest: agent("accounts: [\"a b\"]")},
 		{Requirement: "ACCT-1", Name: "more than 16 accounts are refused", Manifest: agent("accounts: [" + strings.TrimSuffix(strings.Repeat("a, ", 17), ", ") + "]")},

@@ -36,6 +36,13 @@ type Service interface {
 	// End ends the registration id with the organization and unlinks
 	// its bot, which stays on this PC as it is with its memory.
 	End(ctx context.Context, id string) error
+	// Leave ends, on this PC alone, every registration with the
+	// organization this PC left, through the same unlink as an end the
+	// organization made (ADR-0251): the bot has no standing at once, its
+	// tag and credential go, and the owner is told. The organization is
+	// not asked, for this PC has left it. A registration already ended
+	// stays so.
+	Leave(ctx context.Context, organization string) error
 	// Deliver is the carrier: the organization's mail to each active
 	// registered bot's inbox, and the bot's replies back, with the bot's
 	// own credential. A registration that fails does not stop the others.

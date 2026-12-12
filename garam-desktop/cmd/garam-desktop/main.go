@@ -69,6 +69,7 @@ func main() {
 		window.Focus()
 		wails.Event.Emit(event, data)
 	}}
+	opens := app.Opens{Access: hub.Access, Participants: hub.Participants, Notify: func(n app.Notice) { wails.Event.Emit(app.NoticeEvent, n) }}
 	wails = application.New(application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -89,7 +90,7 @@ func main() {
 			application.NewService(app.NewClusterService(local, signedIn)),
 			application.NewService(app.NewParticipantService(hub.Participants)),
 			application.NewService(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
-			application.NewService(app.NewAccessedMessageService(hub.Messages, app.Opens{Access: hub.Access, Participants: hub.Participants, Notify: func(n app.Notice) { wails.Event.Emit(app.NoticeEvent, n) }})),
+			application.NewService(app.NewAccessedMessageService(hub.Messages, opens)),
 			application.NewService(app.NewSettingsService(hub.Permissions)),
 			application.NewService(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			application.NewService(app.NewConnectorService(hub.Connectors)),
@@ -99,13 +100,13 @@ func main() {
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local)}),
 			application.NewService(&repair{participants: hub.Participants}),
 			application.NewService(app.NewAutomationService(hub.Automations)),
-			application.NewService(app.NewDocumentService(hub.Documents, func(event string, data any) {
+			application.NewService(app.NewAccessedDocumentService(hub.Documents, func(event string, data any) {
 				wails.Event.Emit(event, data)
-			})),
+			}, app.DocumentOpens{Opens: opens, Documents: hub.Documents})),
 			application.NewService(app.NewProductService(hub.Products, hub.Orders)),
 			application.NewService(app.NewStoreService(hub.Orders, hub.Organizations)),
 			application.NewService(app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))),
-			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions)),
+			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered)),
 			application.NewService(app.NewBotRequestService(signedIn)),
 			application.NewService(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
 			application.NewService(&resume{products: hub.Products}),

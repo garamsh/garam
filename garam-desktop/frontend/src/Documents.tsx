@@ -95,7 +95,7 @@ export function Documents({
 }) {
   const t = useT();
   const participants = usePolled(core.participants);
-  const names = nameOf(participants.data);
+  const names = useMemo(() => nameOf(participants.data), [participants.data]);
   const documents = usePolled(core.documents);
   const folders = usePolled(core.documentFolders);
   const editing = usePolled(core.documentsEditing);
@@ -148,9 +148,7 @@ export function Documents({
       );
     }
     return words;
-    // names is rebuilt each render from the polled participants.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list, folders.data?.top, participants.data, t]);
+  }, [list, folders.data?.top, names, t]);
 
   return (
     <>

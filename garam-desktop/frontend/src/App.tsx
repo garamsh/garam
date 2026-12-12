@@ -167,8 +167,11 @@ export function App({ core }: { core: Core }) {
   useEffect(() => {
     void readOrganizations();
   }, [readOrganizations, signedIn]);
-  const orgs = overview?.joined ?? [];
-  const org = orgs.find((one) => one.id === overview?.current);
+  const orgs = useMemo(() => overview?.joined ?? [], [overview]);
+  const org = useMemo(
+    () => orgs.find((one) => one.id === overview?.current),
+    [orgs, overview?.current],
+  );
   // The space shown: the person's own, or the organization's id.
   const space = org?.id ?? YOU;
   const orgId = org?.id;
@@ -176,9 +179,7 @@ export function App({ core }: { core: Core }) {
   // of the organizations joined, and the bots it chats with.
   const orgNames = useMemo(
     () => new Map(orgs.map((one) => [one.id, one.name] as const)),
-    // overview is what orgs is read from.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [overview],
+    [orgs],
   );
   const orgChat = useMemo(
     () =>
@@ -190,9 +191,7 @@ export function App({ core }: { core: Core }) {
           ),
         ),
       },
-    // overview is what org is read from.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [overview],
+    [org],
   );
   // The signed-in person's role in the organization, once the core has
   // said.

@@ -881,6 +881,60 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listBotChats", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}/chat",
+		Words: []string{"registered-bots", "chat"}, Verb: "list", Short: "List the registered bot's conversations. Presents the bot's credential.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "before", In: "query", Kind: "string", Required: false, Help: "The `next` of the page before, to read the page after it."},
+		},
+		Columns: []string{"with", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "unread"},
+		Rows:    "conversations",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListBotChatsRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "listBotChatMessages", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}/chat/messages",
+		Words: []string{"registered-bots", "chat", "messages"}, Verb: "list", Short: "Read one conversation of the registered bot. Presents the bot's credential.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "with", In: "query", Kind: "string", Required: true, Help: "The GRN of the other member or bot, or of the group."},
+			{Name: "before", In: "query", Kind: "string", Required: false, Help: "The `next` of the page before, to read the page after it."},
+		},
+		Columns: []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "sentAt"},
+		Rows:    "messages",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListBotChatMessagesRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "postBotChatMessage", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/chat/messages",
+		Words: []string{"registered-bots", "chat", "messages"}, Verb: "post", Short: "Say something as the registered bot. Presents the bot's credential.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "to", In: "body", Kind: "string", Required: true, Help: "The GRN of a member or bot of the organization, or of a group."},
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "repliedTo", In: "body", Kind: "string", Required: false, Help: "The identifier of the message this one answers, in the same conversation."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "sentAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPostBotChatMessageRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "readBotChat", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/chat/read",
+		Words: []string{"registered-bots", "chat"}, Verb: "read", Short: "Mark a conversation of the registered bot read. Presents the bot's credential.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "with", In: "query", Kind: "string", Required: true, Help: "The GRN of the other member or bot, or of the group."},
+			{Name: "upTo", In: "query", Kind: "string", Required: true, Help: "The identifier of the last message of the conversation the caller was shown."},
+		},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewReadBotChatRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
 		ID: "issueRegisteredBotCredential", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/credential",
 		Words: []string{"registered-bots", "credential"}, Verb: "issue", Short: "Issue the credential a registered bot acts with. Requires the registration's owner.",
 		Args: []string{"bot"}, FromOrg: true,

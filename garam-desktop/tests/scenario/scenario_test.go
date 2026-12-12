@@ -1013,6 +1013,8 @@ type signedIn struct{}
 
 func (signedIn) SignedIn(context.Context) bool { return true }
 
+func (signedIn) Owner(context.Context) string { return "Sam" }
+
 func (signedIn) Organizations(context.Context) ([]organization.Organization, error) {
 	return []organization.Organization{{ID: "acme", Name: "Acme"}}, nil
 }

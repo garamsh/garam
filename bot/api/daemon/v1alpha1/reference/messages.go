@@ -1,7 +1,6 @@
 package reference
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -44,9 +43,9 @@ func (s *Server) putMessage(w http.ResponseWriter, r *http.Request) {
 		failWith(w, err)
 		return
 	}
-	var given v1alpha1.NewMessage
-	if err := json.Unmarshal(data, &given); err != nil {
-		failWith(w, err)
+	given, err := v1alpha1.DecodeNewMessage(data)
+	if err != nil {
+		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, err.Error())
 		return
 	}
 	switch {

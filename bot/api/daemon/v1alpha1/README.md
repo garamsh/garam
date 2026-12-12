@@ -60,7 +60,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
   - Every path in this document begins `/daemon/v1alpha1/`, except discovery's (VER-2).
   - Bodies are JSON (`application/json`).
   - Both sides MUST ignore a member they do not know.
-- **T-7.** A request body larger than 1 MiB MAY be answered 413 `request_too_large`, but for the `PUT` that gives a message, whose body a server reads up to `MaxMessageBody`, 36 MiB (MSG-10).
+- **T-7.** A request body larger than 1 MiB MAY be answered 413 `request_too_large`, but for the `PUT` that gives a message, whose body a server reads up to `MaxMessageBody`, 36 MiB (MSG-10). The 413 message names the limit the request has. A server MAY read few such bodies at once, since each is held whole in memory: it answers another 503 `temporarily_unavailable` with a `Retry-After` (T-9), which the client repeats.
 - **T-8. Errors.**
   - An error answer carries `{"error": <code>, "message": <text>}`.
   - A client MUST act on the HTTP status when it does not know the code.
@@ -231,7 +231,7 @@ A client gives a Bot a message, reads how the task it became ended and what it a
   - **When it changes.** The variables are the message's: a client that changes what a Bot is given, or takes it back, gives the next message the new set, and a message given before keeps its own.
   - **A client** sends `environment` only to a daemon of 0.8.0 or later (VER-3): an earlier one would take the message and drop the member.
 
-- **MSG-10.** Since 0.12.0, `files` is an array of `{"name": <name>, "type": <media type>, "data": <base64>}`, the files the Bot's task is given in its workspace, each whole (ADR 0075). The body is read up to 36 MiB (`MaxMessageBody`), which holds 25 MiB of files in base64 and the content; `content` stays at most 1 MiB. `CheckFiles` is the rule, and the daemon answers a message that breaks it 400 `invalid` and holds none of it, naming a file by its position and never its name or content:
+- **MSG-10.** Since 0.12.0, `files` is an array of `{"name": <name>, "type": <media type>, "data": <base64>}`, the files the Bot's task is given in its workspace, each whole (ADR 0075). The body is read up to 36 MiB (`MaxMessageBody`), which holds 25 MiB of files in base64 and the content; `content` stays at most 1 MiB. `CheckFiles` is the rule, and the daemon counts the files before it decodes any of them and answers a message that breaks it 400 `invalid` and holds none of it, naming a file by its position and never its name or content:
   - **At most 10 files**, each at most 10 MiB and all at most 25 MiB.
   - **A name is one path component:** 1 to 255 bytes of valid UTF-8 with no `/`, no `\`, no control or format character, and is not `.` or `..`. Two files of a message do not share a name, and a leading dot is allowed.
   - **A type** is a media type of at most 127 bytes with no control or format character, or absent.

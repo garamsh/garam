@@ -1,6 +1,7 @@
 package v1alpha1
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -86,4 +87,30 @@ func BodyLimit(method, path string) int64 {
 		}
 	}
 	return MaxBody
+}
+
+// DecodeNewMessage reads the body of a message's PUT, ignoring members it does not know (T-6). It
+// counts the files before it decodes any of them, so a body naming more than MaxMessageFiles is
+// refused without a byte of theirs decoded; the rest of MSG-10 is CheckFiles'.
+func DecodeNewMessage(data []byte) (NewMessage, error) {
+	var head struct {
+		Content     string            `json:"content"`
+		Environment map[string]string `json:"environment"`
+		Files       []json.RawMessage `json:"files"`
+	}
+	if err := json.Unmarshal(data, &head); err != nil {
+		return NewMessage{}, fmt.Errorf("the body is not JSON: %v", err)
+	}
+	if len(head.Files) > MaxMessageFiles {
+		return NewMessage{}, fmt.Errorf("a message carries at most %d files", MaxMessageFiles)
+	}
+	given := NewMessage{Content: head.Content, Environment: head.Environment}
+	for i, raw := range head.Files {
+		var f MessageFile
+		if err := json.Unmarshal(raw, &f); err != nil {
+			return NewMessage{}, fmt.Errorf("file %d is not a file: %v", i+1, err)
+		}
+		given.Files = append(given.Files, f)
+	}
+	return given, nil
 }

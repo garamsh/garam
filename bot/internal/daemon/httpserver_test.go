@@ -133,3 +133,54 @@ func TestARequestIsLoggedWithoutItsBody(t *testing.T) {
 
 // ownUID admits the test's own account.
 func ownUID() []int { return []int{os.Geteuid()} }
+
+// slowGive is a place whose GiveMessage waits for release.
+type slowGive struct {
+	daemon.Service
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (s slowGive) GiveMessage(string, string, string, map[string]string, []v1alpha1.MessageFile) (v1alpha1.Message, error) {
+	s.entered <- struct{}{}
+	<-s.release
+	return v1alpha1.Message{}, nil
+}
+
+func TestHandler_ReadsFewLargeMessageBodiesAtOnceAndAsksTheRestToRepeat(t *testing.T) {
+	f := newFixture(t)
+	svc := slowGive{Service: f.start(t), entered: make(chan struct{}, 4), release: make(chan struct{})}
+	h := daemon.NewHandler(svc, ownUID, nil, f.opts.Logger)
+	put := func(id string) answered {
+		return serve(t, h, http.MethodPut, v1alpha1.Prefix+"/objects/Bot/mira/messages/"+id, []byte(`{"content":"look"}`))
+	}
+	done := make(chan answered, 2)
+	for _, id := range []string{"m1", "m2"} {
+		go func() { done <- put(id) }()
+	}
+	<-svc.entered
+	<-svc.entered
+
+	third := put("m3")
+
+	assert.Equal(t, http.StatusServiceUnavailable, third.status)
+	assert.Equal(t, v1alpha1.ErrTemporarilyUnavailable, third.body.Error)
+	assert.Equal(t, "1", third.header.Get("Retry-After"))
+	close(svc.release)
+	assert.Equal(t, http.StatusCreated, (<-done).status)
+	assert.Equal(t, http.StatusCreated, (<-done).status)
+	assert.Equal(t, http.StatusCreated, put("m4").status, "control: a slot freed is taken again")
+}
+
+func TestHandler_AnswersTooLargeNamingTheLimitTheRequestHas(t *testing.T) {
+	f := newFixture(t)
+	h := daemon.NewHandler(f.start(t), ownUID, nil, f.opts.Logger)
+
+	other := serve(t, h, http.MethodPut, v1alpha1.Prefix+"/objects/Bot/mira", bytes.Repeat([]byte("x"), v1alpha1.MaxBody+1))
+	message := serve(t, h, http.MethodPut, v1alpha1.Prefix+"/objects/Bot/mira/messages/m1", bytes.Repeat([]byte("x"), v1alpha1.MaxMessageBody+1))
+
+	assert.Equal(t, http.StatusRequestEntityTooLarge, other.status)
+	assert.Contains(t, other.raw, fmt.Sprint(v1alpha1.MaxBody, " bytes"))
+	assert.Equal(t, http.StatusRequestEntityTooLarge, message.status)
+	assert.Contains(t, message.raw, fmt.Sprint(v1alpha1.MaxMessageBody, " bytes"))
+}

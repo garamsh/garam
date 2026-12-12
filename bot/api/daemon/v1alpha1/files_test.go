@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
@@ -67,4 +68,27 @@ func TestBodyLimit_IsLargerForAMessagesPutAlone(t *testing.T) {
 	} {
 		assert.EqualValues(t, v1alpha1.MaxBody, v1alpha1.BodyLimit(c[0], c[1]), c[0]+" "+c[1])
 	}
+}
+
+func TestDecodeNewMessage_CountsTheFilesBeforeItDecodesAny(t *testing.T) {
+	eleven := `{"content":"x","files":[` + strings.Repeat(`"not base64 or a file",`, 10) + `"last"]}`
+
+	_, err := v1alpha1.DecodeNewMessage([]byte(eleven))
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "at most 10 files", "the count is refused before a file is read")
+	assert.NotContains(t, err.Error(), "is not a file")
+}
+
+func TestDecodeNewMessage_ReadsContentEnvironmentAndFilesAndIgnoresWhatItDoesNotKnow(t *testing.T) {
+	got, err := v1alpha1.DecodeNewMessage([]byte(
+		`{"content":"x","environment":{"A":"1"},"extra":true,"files":[{"name":"a","type":"t","data":"aGk="}]}`))
+
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.NewMessage{
+		Content: "x", Environment: map[string]string{"A": "1"},
+		Files: []v1alpha1.MessageFile{{Name: "a", Type: "t", Data: []byte("hi")}},
+	}, got)
+	_, err = v1alpha1.DecodeNewMessage([]byte(`{"files":[{"data":"!!"}]}`))
+	assert.Error(t, err, "control: a file whose bytes are not base64 is refused")
 }

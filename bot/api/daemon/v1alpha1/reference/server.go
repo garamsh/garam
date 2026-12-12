@@ -388,7 +388,7 @@ func failWith(w http.ResponseWriter, err error) {
 	case errors.As(err, &refusal):
 		fail(w, refusal.status, refusal.code, refusal.message)
 	case errors.As(err, &tooLarge):
-		fail(w, http.StatusRequestEntityTooLarge, v1alpha1.ErrRequestTooLarge, "the body is larger than T-7 and MSG-10 allow")
+		fail(w, http.StatusRequestEntityTooLarge, v1alpha1.ErrRequestTooLarge, fmt.Sprintf("the body is larger than %d bytes, which this request allows", tooLarge.Limit))
 	default:
 		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, err.Error())
 	}

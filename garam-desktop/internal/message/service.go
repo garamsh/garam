@@ -53,29 +53,16 @@ type Service interface {
 	// Conversation answers the default chat between the two
 	// participants, a task's result to a bot, which is mail, included.
 	Conversation(ctx context.Context, a, b string) ([]Entry, error)
-	// ConversationIn answers the chat of the thread between the owner
-	// and a bot as Conversation does, a closed thread's included.
-	ConversationIn(ctx context.Context, a, b, thread string) ([]Entry, error)
 	// File answers the file at index of the message id, in the order it
 	// was attached, or ErrNoFile.
 	File(ctx context.Context, id string, index int) (Upload, error)
 	// RecordToolUse keeps that bot called tool in the task of the
 	// message task.
 	RecordToolUse(ctx context.Context, bot, task, tool string) error
-	// Events answers what happened in the chat of the thread between a
+	// Events answers what happened in the chat between a
 	// and b besides messages: tools used and other bots' answers, in
 	// order.
-	Events(ctx context.Context, a, b, thread string) ([]Event, error)
-	// CreateThread opens a topic conversation of the owner with bot.
-	CreateThread(ctx context.Context, bot, title string) (Thread, error)
-	// Threads answers bot's open conversations with the owner: its
-	// default one, then its topics, oldest first.
-	Threads(ctx context.Context, bot string) ([]Thread, error)
-	// RenameThread retitles a topic conversation.
-	RenameThread(ctx context.Context, id, title string) error
-	// CloseThread closes a topic conversation: it takes no new message,
-	// and what it holds stays readable.
-	CloseThread(ctx context.Context, id string) error
+	Events(ctx context.Context, a, b string) ([]Event, error)
 	// Conversations answers every chat the participant takes part in,
 	// the latest first.
 	Conversations(ctx context.Context, participant string) ([]Conversation, error)
@@ -187,15 +174,8 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	if recipient.ID != d.Recipient {
 		m.Group = d.Recipient
 	}
-	running, err := s.place(ctx, &m, sender, d.Task)
-	if err != nil {
+	if err := s.place(ctx, &m, sender, d.Task); err != nil {
 		return Message{}, err
-	}
-	if err := s.settleThread(ctx, &m, sender, recipient, d.Thread, running); err != nil {
-		return Message{}, err
-	}
-	if m.Thread != DefaultThread && !s.bots.Fits(headerRoom()+input(longestSender, m.Body, math.MaxInt32)) {
-		return Message{}, ErrBody
 	}
 	about, err := s.about(ctx, m)
 	if err != nil {
@@ -233,25 +213,25 @@ var longestSender = strings.Repeat("a", participant.IDMax)
 // could start again at depth 0.
 func (s *service) place(
 	ctx context.Context, m *Message, sender participant.Participant, task string,
-) (*Task, error) {
+) error {
 	if m.RepliedTo != "" {
 		from, _, err := s.repository.Received(ctx, sender.ID, m.RepliedTo)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if from == "" {
-			return nil, errorx.Wrap(ErrUnknown, fmt.Sprintf("reply to %q", m.RepliedTo))
+			return errorx.Wrap(ErrUnknown, fmt.Sprintf("reply to %q", m.RepliedTo))
 		}
 	}
 	if sender.ID == participant.OwnerID {
-		return nil, nil
+		return nil
 	}
 	running, err := s.inHand(ctx, sender.ID, task, "send")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	m.Chain, m.Depth = running.Message.Chain, running.Message.Depth+1
-	return &running, nil
+	return nil
 }
 
 // InHand implements Service.
@@ -290,38 +270,19 @@ func (s *service) about(ctx context.Context, m Message) (permission.About, error
 }
 
 func (s *service) Conversation(ctx context.Context, a, b string) ([]Entry, error) {
-	return s.repository.Conversation(ctx, a, b, DefaultThread)
+	return s.repository.Conversation(ctx, a, b)
 }
 
 func (s *service) File(ctx context.Context, id string, index int) (Upload, error) {
 	return s.repository.File(ctx, id, index)
 }
 
-func (s *service) ConversationIn(ctx context.Context, a, b, thread string) ([]Entry, error) {
-	if thread == "" {
-		thread = DefaultThread
-	}
-	if thread != DefaultThread {
-		t, err := s.repository.Thread(ctx, thread)
-		if err != nil {
-			return nil, err
-		}
-		if t.Bot != a && t.Bot != b {
-			return nil, errorx.Wrap(ErrThread, fmt.Sprintf("%q is not of %q and %q", thread, a, b))
-		}
-	}
-	return s.repository.Conversation(ctx, a, b, thread)
-}
-
 func (s *service) RecordToolUse(ctx context.Context, bot, task, tool string) error {
 	return s.repository.AddToolUse(ctx, ToolUse{ID: rand.Text(), Bot: bot, Task: task, Tool: tool, At: s.now().UTC()})
 }
 
-func (s *service) Events(ctx context.Context, a, b, thread string) ([]Event, error) {
-	if thread == "" {
-		thread = DefaultThread
-	}
-	return s.repository.Events(ctx, a, b, thread)
+func (s *service) Events(ctx context.Context, a, b string) ([]Event, error) {
+	return s.repository.Events(ctx, a, b)
 }
 
 func (s *service) Conversations(ctx context.Context, participant string) ([]Conversation, error) {

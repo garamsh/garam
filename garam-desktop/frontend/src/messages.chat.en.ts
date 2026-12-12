@@ -2,22 +2,15 @@
 // English. Merged into `en` in messages.en.ts.
 export const chatEn = {
   "chat.list": "Chat list",
-  "chat.new": "New",
-  "chat.find": "Find a bot",
-  "chat.noMatch": "No bot matches",
   "chat.bots": "Bots",
   "chat.chats": "Chats",
   "chat.working": "Working",
-  "chat.newTopic": "New topic",
   "chat.newBot": "New bot",
   "chat.tryAgain": "Try again",
   "chat.missing": "{name} is no longer here. Choose another bot from the list.",
-  "chat.topicFailed": "Couldn’t start a topic with {bot}: {reason}",
   "chat.whereFailed": "Couldn’t read where the bots run: {reason}",
   "chat.enginesFailed": "Couldn’t read which engines there are: {reason}",
   "chat.workingFailed": "Couldn’t read which bots are working: {reason}",
-  "chat.topicsFailed": "Couldn’t read the topics: {reason}",
-  "chat.topicUnread": "Couldn’t read this topic: {reason}",
   "chat.hereFailed": "Couldn’t read who is here: {reason}",
 
   "transcript.title": "Conversation",

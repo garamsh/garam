@@ -3,6 +3,7 @@ import {
   AdmitOutcome,
   DeveloperOutcome,
   ListingState,
+  MemoryState,
   StartOutcome,
 } from "./place";
 import { stubAccount } from "./stubAccount";
@@ -58,6 +59,12 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
   stop: async () => ({ afterCurrentUnsupported: false }),
   start: async () => {},
   restart: async () => {},
+  deleteBot: async () => ({ deleted: true, afterCurrentUnsupported: false }),
+  memory: async () => ({
+    state: MemoryState.MemoryRead,
+    lines: [],
+    files: [],
+  }),
   openLink: () => {},
   ...over,
 });

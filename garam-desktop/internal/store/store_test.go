@@ -262,14 +262,15 @@ func TestOpen_KeepsWhatReferToADocumentWhenItsFormatCheckGainsCanvas(t *testing.
 	require.Error(t, err, "a format the check does not name is still refused")
 }
 
-func TestOpen_KeepsTheMessagesKeptBeforeVersion21InTheDefaultConversation(t *testing.T) {
+func TestOpen_FoldsTheTopicThreadsKeptBeforeMigration0039IntoTheOneChat(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "hub.db")
 	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
 	require.NoError(t, err)
 	files, err := filepath.Glob("migrations/*.sql")
 	require.NoError(t, err)
-	// The hub as version 20 kept it, before the threads of version 21.
-	const before = 20
+	// The hub as it was kept before 0039, with topic threads.
+	before := len(files) - 1
+	require.Contains(t, files[before], "0039_")
 	for _, file := range files[:before] {
 		statements, err := os.ReadFile(file)
 		require.NoError(t, err)
@@ -278,11 +279,14 @@ func TestOpen_KeepsTheMessagesKeptBeforeVersion21InTheDefaultConversation(t *tes
 	}
 	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
 	require.NoError(t, err)
-	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role, soul) VALUES
-		('owner', 'person', 'Ada', '', ''), ('mira', 'bot', 'mira', 'Writer', '')`)
+	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role) VALUES
+		('owner', 'person', 'Ada', ''), ('mira', 'bot', 'mira', 'Writer')`)
 	require.NoError(t, err)
-	_, err = db.Exec(`INSERT INTO messages (id, sender, recipient, body, sent_at) VALUES
-		('old', 'owner', 'mira', 'before topics', 1)`)
+	_, err = db.Exec(`INSERT INTO threads (id, bot, title, created_at) VALUES ('t1', 'mira', 'Topic', 1)`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO messages (id, sender, recipient, body, sent_at, thread) VALUES
+		('old', 'owner', 'mira', 'before topics', 1, 'default'),
+		('topic', 'owner', 'mira', 'in a topic', 2, 't1')`)
 	require.NoError(t, err)
 	require.NoError(t, db.Close())
 
@@ -290,9 +294,18 @@ func TestOpen_KeepsTheMessagesKeptBeforeVersion21InTheDefaultConversation(t *tes
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 
-	var thread string
-	require.NoError(t, db.QueryRow("SELECT thread FROM messages WHERE id = 'old'").Scan(&thread))
-	assert.Equal(t, "default", thread)
+	var bodies []string
+	rows, err := db.Query("SELECT body FROM messages ORDER BY seq")
+	require.NoError(t, err)
+	for rows.Next() {
+		var body string
+		require.NoError(t, rows.Scan(&body))
+		bodies = append(bodies, body)
+	}
+	require.NoError(t, rows.Close())
+	assert.Equal(t, []string{"before topics", "in a topic"}, bodies)
+	_, err = db.Exec("SELECT 1 FROM threads")
+	assert.Error(t, err, "the threads are gone")
 }
 
 func TestOpen_GivesTheProductsKeptBeforeOrganizationsTheCurrentOneOrTheFirstJoined(t *testing.T) {

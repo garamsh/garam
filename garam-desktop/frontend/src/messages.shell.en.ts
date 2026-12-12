@@ -102,14 +102,11 @@ export const shellEn = {
   "error.connector.sign_in_again":
     "This connector needs signing in again: its server refused the token, or this PC holds none.",
 
-  "conversation.topicTitle": "Topic title",
   "conversation.idle": "Idle",
   "conversation.botSettings": "Bot settings",
   "conversation.more": "More",
   "conversation.withBots": "With bots",
   "conversation.inbox": "Inbox",
-  "conversation.renameTopic": "Rename topic",
-  "conversation.closeTopic": "Close topic",
   "conversation.you": "You",
   "conversation.mailSent": "Mail sent",
   "conversation.mailTo": "Mail to {name}",

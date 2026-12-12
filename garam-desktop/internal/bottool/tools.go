@@ -63,9 +63,7 @@ var sendSchema = json.RawMessage(`{"type":"object","properties":{` +
 var chatSchema = json.RawMessage(`{"type":"object","properties":{` +
 	`"to":{"type":"string","description":"The id of a participant or a group, from list_participants"},` +
 	`"text":{"type":"string","description":"What to say"},` +
-	`"replyTo":{"type":"string","description":"The id of the message this answers, if it answers one"},` +
-	`"conversation":{"type":"string","description":"The owner's conversation with you this goes in: the id your ` +
-	`task names, or default. Leave it out to answer the conversation of your task."}},` +
+	`"replyTo":{"type":"string","description":"The id of the message this answers, if it answers one"}},` +
 	`"required":["to","text"],"additionalProperties":false}`)
 
 var tools = append([]Tool{
@@ -263,8 +261,6 @@ type sendArguments struct {
 	To      string `json:"to"`
 	Text    string `json:"text"`
 	ReplyTo string `json:"replyTo"`
-	// Conversation is the thread of a chat to the owner.
-	Conversation string `json:"conversation"`
 }
 
 // send sends as the bot that called, from its task in hand.
@@ -274,7 +270,7 @@ func (s *service) send(ctx context.Context, c Call, kind message.Kind) (any, err
 		return nil, err
 	}
 	m, err := s.messages.Send(ctx, message.Draft{
-		Kind: kind, Sender: c.Bot, Recipient: a.To, Body: a.Text, RepliedTo: a.ReplyTo, Thread: a.Conversation, Task: c.Task,
+		Kind: kind, Sender: c.Bot, Recipient: a.To, Body: a.Text, RepliedTo: a.ReplyTo, Task: c.Task,
 	})
 	if err != nil {
 		return nil, err

@@ -207,8 +207,6 @@ test("the conversation's header and composer are in Korean", () => {
     <Conversation
       core={stubHub}
       other={{ id: "ada", name: "Ada", kind: Kind.KindBot } as Participant}
-      rename={async () => {}}
-      close={async () => {}}
       working={false}
       draft=""
       setDraft={() => {}}

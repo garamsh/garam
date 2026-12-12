@@ -33,16 +33,12 @@ test("the chat list is in Korean", () => {
   korean(
     <ChatList
       bots={[{ id: "b", name: "Ada" } as never]}
-      topics={new Map()}
       working={new Set(["b"])}
-      where={new Map()}
       choose={vi.fn()}
-      create={vi.fn()}
     />,
   );
 
   expect(screen.getByRole("navigation", { name: "채팅 목록" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "새로 만들기" })).toBeTruthy();
   expect(screen.getByRole("img", { name: "작업 중" })).toBeTruthy();
 });
 

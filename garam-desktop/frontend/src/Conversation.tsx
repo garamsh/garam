@@ -7,7 +7,6 @@ import {
   DropdownMenuTrigger,
 } from "@garam/design/ui/dropdown-menu";
 import { EllipsisIcon, SettingsIcon } from "lucide-react";
-import { Input } from "@garam/design/ui/input";
 import {
   type Dispatch,
   type SetStateAction,
@@ -17,13 +16,7 @@ import {
   useState,
 } from "react";
 
-import {
-  DEFAULT_THREAD,
-  EventKind,
-  type HubCore,
-  type Participant,
-  type Thread,
-} from "./hub";
+import { EventKind, type HubCore, type Participant } from "./hub";
 import { HubAvatar } from "./HubAvatar";
 import { useFormat, useT } from "./i18n";
 import { message } from "./message";
@@ -36,9 +29,6 @@ import { usePolled } from "./usePolled";
 export function Conversation({
   core,
   other,
-  thread,
-  rename,
-  close,
   shown,
   working,
   draft,
@@ -51,11 +41,6 @@ export function Conversation({
 }: {
   core: HubCore;
   other: Participant;
-  // The topic this is, absent for the bot's default conversation.
-  thread?: Thread;
-  // Retitles and closes the topic; the screen refreshes its list.
-  rename: (title: string) => Promise<void>;
-  close: () => Promise<void>;
   shown?: { message: string };
   // The other has a task in hand; absent where that is not known.
   working?: boolean;
@@ -73,27 +58,16 @@ export function Conversation({
   // Opens the other's chats with other bots.
   bots: () => void;
 }) {
-  const threadId = thread?.id ?? DEFAULT_THREAD;
   // A bot's name where the hub has it, and its id where not.
   const t = useT();
   const format = useFormat();
   const names = (id: string) => (id === other.id ? other.name : id);
-  const read = useCallback(
-    () => core.conversation(other.id, threadId),
-    [core, other.id, threadId],
-  );
+  const read = useCallback(() => core.conversation(other.id), [core, other.id]);
   const readEvents = useCallback(
-    () => core.conversationEvents(other.id, threadId),
-    [core, other.id, threadId],
+    () => core.conversationEvents(other.id),
+    [core, other.id],
   );
   const { data: events } = usePolled(readEvents);
-  // The new title while the topic is being renamed.
-  const [title, setTitle] = useState<string>();
-  const [topicFailure, setTopicFailure] = useState<string>();
-  const change = (action: Promise<void>, done?: () => void) => {
-    setTopicFailure(undefined);
-    action.then(done, (error) => setTopicFailure(message(error)));
-  };
   const { data: entries, failure: readFailure, refresh } = usePolled(read);
   // Whether the draft goes as a mail, which the other reads in its
   // inbox, and not as a chat message.
@@ -129,7 +103,7 @@ export function Conversation({
     setMailed(false);
     (asMail
       ? core.sendMail(other.id, draft, "")
-      : core.send(other.id, draft, threadId)
+      : core.send(other.id, draft)
     ).then(
       () => {
         // What was typed meanwhile stays.
@@ -150,36 +124,9 @@ export function Conversation({
       <div className="flex items-center gap-3">
         <HubAvatar id={other.id} size={36} />
         <div className="min-w-0 flex-1">
-          {title === undefined ? (
-            <h1 className="truncate text-lg font-bold tracking-tight">
-              {other.name}
-              {thread && " · "}
-              {thread && (
-                <span className="font-normal text-muted-foreground">
-                  {thread.title}
-                </span>
-              )}
-            </h1>
-          ) : (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!title.trim()) return;
-                change(rename(title), () => setTitle(undefined));
-              }}
-            >
-              <Input
-                autoFocus
-                aria-label={t("conversation.topicTitle")}
-                value={title}
-                maxLength={80}
-                onChange={(event) => setTitle(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") setTitle(undefined);
-                }}
-              />
-            </form>
-          )}
+          <h1 className="truncate text-lg font-bold tracking-tight">
+            {other.name}
+          </h1>
           <p className="truncate text-xs text-muted-foreground">
             {[
               working === undefined
@@ -212,24 +159,9 @@ export function Conversation({
             <DropdownMenuItem onSelect={mail}>
               {t("conversation.inbox")}
             </DropdownMenuItem>
-            {thread && (
-              <>
-                <DropdownMenuItem onSelect={() => setTitle(thread.title)}>
-                  {t("conversation.renameTopic")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => change(close())}>
-                  {t("conversation.closeTopic")}
-                </DropdownMenuItem>
-              </>
-            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      {topicFailure && (
-        <p role="alert" className="text-xs text-danger">
-          Couldn’t change the topic: {topicFailure}
-        </p>
-      )}
       {readFailure && (
         <p role="alert" className="text-xs text-danger">
           Couldn’t read the conversation: {readFailure}

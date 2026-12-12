@@ -26,6 +26,7 @@ import {
   type Core,
   Fault,
   ListingState,
+  MemoryState,
   StartOutcome,
   StopMode,
 } from "./place";
@@ -136,6 +137,15 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
       bot = busy;
     }),
     restart: vi.fn(async () => {}),
+    deleteBot: vi.fn(async () => ({
+      deleted: true,
+      afterCurrentUnsupported: false,
+    })),
+    memory: async () => ({
+      state: MemoryState.MemoryRead,
+      lines: [],
+      files: [],
+    }),
     changePending: vi.fn(async () => waiting),
     cancelChange: vi.fn(async () => {
       waiting = false;
@@ -152,11 +162,20 @@ async function openBot(core: Core) {
   fireEvent.click(await screen.findByRole("button", { name: /^reviewer/ }));
 }
 
-function choose(item: string) {
-  fireEvent.keyDown(screen.getByRole("button", { name: "Actions" }), {
-    key: "Enter",
-  });
-  fireEvent.click(screen.getByRole("menuitem", { name: item }));
+// Opens one section of the Settings tab.
+async function settings(section: string) {
+  fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
+  fireEvent.click(screen.getByRole("button", { name: section }));
+}
+
+// Pauses from the header, or restarts from the Settings tab.
+async function choose(item: string) {
+  if (item === "Pause…") {
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    return;
+  }
+  await settings("Pause or remove");
+  fireEvent.click(screen.getByRole("button", { name: item }));
 }
 
 const press = (name: string) =>
@@ -170,17 +189,13 @@ test("shows the task in hand and the finished ones with outcomes", async () => {
   const core = fake(busy);
   await openBot(core);
 
-  expect(screen.getByRole("region", { name: "Now" }).textContent).toContain(
-    "Working",
-  );
-  const today = within(screen.getByRole("list", { name: "Today" }))
+  expect(row()).toContain("Working");
+  const progress = screen.getByRole("region", { name: "In progress" });
+  expect(progress.textContent).toContain("Reviewing PR #412");
+  const done = within(screen.getByRole("region", { name: "Done" }))
     .getAllByRole("listitem")
     .map((item) => item.textContent);
-  expect(today).toEqual([
-    "14:02Reviewing PR #412now",
-    "13:40Approved PR #409Done",
-    "11:12Ran the testsFailed",
-  ]);
+  expect(done).toEqual(["Approved PR #40913:40", "Ran the testsFailed11:12"]);
   fireEvent.click(screen.getByRole("link", { name: "PR #409" }));
   expect(core.openLink).toHaveBeenCalledWith("https://example.test/409");
 });
@@ -212,22 +227,25 @@ test("links the words a title already says, and appends only others", async () =
     }),
   );
 
-  const links = within(screen.getByRole("list", { name: "Today" }))
-    .getAllByRole("link")
-    .map((a) => a.textContent);
-  expect(links).toEqual(["pr #409", "#41", "PR #40", "Wrote notes"]);
-  const today = within(screen.getByRole("list", { name: "Today" }))
-    .getAllByRole("listitem")
-    .map((item) => item.textContent);
-  expect(today).toEqual([
-    "14:02Merged pr #409 and closed #41Done",
-    "14:02Closed PR #409PR #40Done",
-    "14:02Wrote notesDone",
+  const done = within(screen.getByRole("region", { name: "Done" }));
+  expect(done.getAllByRole("link").map((a) => a.textContent)).toEqual([
+    "pr #409",
+    "#41",
+    "PR #40",
+    "Wrote notes",
   ]);
+  expect(done.getAllByRole("listitem").map((item) => item.textContent)).toEqual(
+    [
+      "Merged pr #409 and closed #4114:02",
+      "Closed PR #409PR #4014:02",
+      "Wrote notes14:02",
+    ],
+  );
 });
 
 test("shows the bot's engine", async () => {
   await openBot(fake(busy));
+  await settings("Model");
 
   expect(
     (await screen.findByRole<HTMLSelectElement>("combobox", { name: "Engine" }))
@@ -235,20 +253,19 @@ test("shows the bot's engine", async () => {
   ).toBe("claude-code");
 });
 
-test("offers pause before restart, with no note", async () => {
+test("offers restart and delete in Settings, and pause in the header", async () => {
   await openBot(fake(busy));
 
-  fireEvent.keyDown(screen.getByRole("button", { name: "Actions" }), {
-    key: "Enter",
-  });
+  await settings("Pause or remove");
 
-  expect(screen.getByRole("menu").textContent).toBe("Pause…Restart…");
+  expect(screen.getByRole("button", { name: "Restart…" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Delete…" })).toBeDefined();
 });
 
 test("pauses after the task by default, and undoes it", async () => {
   const core = fake(busy);
   await openBot(core);
-  choose("Pause…");
+  await choose("Pause…");
 
   expect(document.activeElement?.textContent).toBe("Cancel");
   expect(core.stop).not.toHaveBeenCalled();
@@ -321,7 +338,7 @@ test("offers to stop a task that a pause or a change waits for", async () => {
 test("pauses now when chosen", async () => {
   const core = fake(busy);
   await openBot(core);
-  choose("Pause…");
+  await choose("Pause…");
   fireEvent.click(screen.getByRole("radio", { name: /^Now/ }));
   await press("Pause now");
 
@@ -333,7 +350,7 @@ test("pauses now when chosen", async () => {
 test("says an old daemon cannot wait, and offers only now", async () => {
   const core = fake(busy, { tooOld: true });
   await openBot(core);
-  choose("Pause…");
+  await choose("Pause…");
   await press("Pause after this task");
 
   expect(screen.getByRole("alert").textContent).toContain(
@@ -354,7 +371,7 @@ test("keeps the dialog and says why where a pause fails", async () => {
   const core = fake(busy);
   core.stop.mockRejectedValueOnce(new Error("the daemon cannot be reached"));
   await openBot(core);
-  choose("Pause…");
+  await choose("Pause…");
   await press("Pause after this task");
 
   expect(screen.getByRole("alert").textContent).toBe(
@@ -366,26 +383,21 @@ test("keeps the dialog and says why where a pause fails", async () => {
 test("resumes a stopped bot", async () => {
   const core = fake(stopped);
   await openBot(core);
-  expect(screen.getByRole("region", { name: "Now" }).textContent).toContain(
-    "Pausedsince 14:02",
-  );
-  expect(screen.getByText("No tasks in the last 24 hours.")).toBeDefined();
+  expect(row()).toContain("Paused");
+  expect(screen.getByText("Nothing right now")).toBeDefined();
 
-  expect(screen.queryByRole("button", { name: "Actions" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
   await press("Resume");
 
   expect(core.start).toHaveBeenCalledWith("reviewer");
-  expect(screen.getByRole("region", { name: "Now" }).textContent).toContain(
-    "Working",
-  );
+  expect(row()).toContain("Working");
 });
 
 test("cancels a pending stop from the bot's screen", async () => {
   const core = fake({ ...busy, stopping: true });
   await openBot(core);
 
-  choose("Don’t pause");
-  await act(async () => {});
+  await press("Don’t pause");
 
   expect(core.start).toHaveBeenCalledWith("reviewer");
 });
@@ -393,7 +405,7 @@ test("cancels a pending stop from the bot's screen", async () => {
 test("restarts only after asking, saying the task starts over", async () => {
   const core = fake(busy);
   await openBot(core);
-  choose("Restart…");
+  await choose("Restart…");
 
   expect(screen.getByRole("alertdialog").textContent).toContain(
     "It starts over",
@@ -425,36 +437,26 @@ function inKorean(bot: Bot | undefined, core: Core) {
   );
 }
 
-test("says the state, the day and the outcomes in Korean on 24 hours", async () => {
+test("says the state, the sections and the outcomes in Korean", async () => {
   inKorean(busy, fake(busy));
 
-  const now = await screen.findByRole("region", { name: "지금" });
-  expect(now.textContent).toContain("작업 중");
-  expect(now.textContent).toContain("8분");
-  expect(screen.getByText("Reviews pull requests · 이 PC")).toBeDefined();
+  expect(await screen.findByText("작업 중")).toBeDefined();
+  expect(screen.getByRole("region", { name: "진행 중" })).toBeDefined();
   expect(
-    within(screen.getByRole("list", { name: "오늘" }))
+    within(screen.getByRole("region", { name: "완료" }))
       .getAllByRole("listitem")
       .map((item) => item.textContent),
-  ).toEqual([
-    "14:02Reviewing PR #412진행 중",
-    "13:40Approved PR #409완료",
-    "11:12Ran the tests실패",
-  ]);
-  expect(screen.getByRole("button", { name: "동작" })).toBeDefined();
-  for (const tab of ["개요", "지침", "커넥터", "자동화"]) {
+  ).toEqual(["Approved PR #40913:40", "Ran the tests실패11:12"]);
+  for (const tab of ["작업", "설정"]) {
     expect(screen.getByRole("tab", { name: tab })).toBeDefined();
   }
 });
 
-test("says a paused bot's time and Resume in Korean", async () => {
+test("says a paused bot and Resume in Korean", async () => {
   inKorean(stopped, fake(stopped));
 
-  const now = await screen.findByRole("region", { name: "지금" });
-  expect(now.textContent).toContain("일시 중지됨");
-  expect(now.textContent).toContain("14:02부터");
+  expect(await screen.findByText("일시 중지됨")).toBeDefined();
   expect(screen.getByRole("button", { name: "다시 시작" })).toBeDefined();
-  expect(screen.getByText("지난 24시간 동안 작업이 없습니다.")).toBeDefined();
 });
 
 test("says a bot that left the PC in Korean", async () => {

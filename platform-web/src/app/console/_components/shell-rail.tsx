@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, UserRound } from "lucide-react";
+import { Plus, Store, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -84,6 +84,20 @@ export function ShellRail({
             className="flex size-9 items-center justify-center rounded-xl border border-dashed text-muted-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <Plus className="size-4" />
+          </Link>
+        </li>
+        <li>
+          <Link
+            href="/console/store"
+            aria-label={t("store.rail")}
+            aria-current={location.kind === "store" ? "page" : undefined}
+            title={t("store.rail")}
+            className={cn(
+              "flex size-9 items-center justify-center rounded-xl text-muted-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring/50",
+              location.kind === "store" && "bg-primary text-primary-foreground",
+            )}
+          >
+            <Store className="size-4" />
           </Link>
         </li>
       </ul>

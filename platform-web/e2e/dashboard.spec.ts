@@ -62,7 +62,7 @@ test.describe("signed in", () => {
     await menu.getByRole("link", { name: "Bots", exact: true }).click();
     await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}/agents`);
 
-    await page.getByRole("link", { name: "Back to the menu" }).click();
+    await page.getByRole("link", { name: /back to the menu/ }).click();
     await menu.getByRole("link", { name: "Admin", exact: true }).click();
     await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}/settings`);
     const admin = page.getByRole("list", { name: "Admin", exact: true });
@@ -78,7 +78,7 @@ test.describe("signed in", () => {
       page.getByText(signedIn.projectName, { exact: true }),
     ).toBeVisible();
 
-    await page.getByRole("link", { name: "Back to the menu" }).click();
+    await page.getByRole("link", { name: /back to the menu/ }).click();
     await menu.getByRole("link", { name: "People", exact: true }).click();
     await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}/people`);
     // Substring on purpose: a row's accessible name is all of its

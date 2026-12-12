@@ -6,8 +6,8 @@ export const shellEn = {
   "shell.addOrg": "Join or create an organization",
   "shell.account": "Your account",
   "shell.menu": "Menu",
-  "shell.back": "Back to the menu",
-  "shell.search": "Search",
+  "shell.back": "{name}, back to the menu",
+  "shell.settings": "App settings",
   "shell.theme": "Theme",
   "shell.theme.system": "System",
   "shell.theme.light": "Light",
@@ -28,6 +28,5 @@ export const shellEn = {
   "shell.admin.settings": "Settings",
   "shell.bots.bots": "Bots",
   "shell.bots.registered": "Registered bots",
-  "shell.bots.requests": "Requests",
   "shell.bots.new": "New bot",
 } as const;

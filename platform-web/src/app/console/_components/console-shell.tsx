@@ -2,7 +2,7 @@ import { getSession } from "@/features/auth";
 import { redirectToSignIn } from "@/lib/sign-in-redirect";
 
 import { listConsoleOrgs } from "./console-orgs";
-import { ShellList, ShellListSheet } from "./shell-list";
+import { ShellList } from "./shell-list";
 import { ShellRail } from "./shell-rail";
 
 /**
@@ -32,10 +32,4 @@ export async function ConsoleShell() {
       <ShellList orgs={list} />
     </>
   );
-}
-
-/** The top bar's button that opens the list column where it has no room. */
-export async function ConsoleShellMenu() {
-  const orgs = await listConsoleOrgs();
-  return <ShellListSheet orgs={orgs.status === "ok" ? orgs.orgs : null} />;
 }

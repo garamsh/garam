@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { useTransition } from "react";
-import { KeyRound, LogOut, Monitor, Moon, Sun, UserRound } from "lucide-react";
+import {
+  KeyRound,
+  LogOut,
+  Monitor,
+  Moon,
+  Settings,
+  Sun,
+  UserRound,
+} from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@garam/design/ui/avatar";
 import {
@@ -29,11 +37,11 @@ const THEMES = [
 ] as const;
 
 /**
- * The signed-in identity, the console's theme, and the way out.
- * `nickname` is null when the API did not say who is signed in; the
- * theme and signing out stay offered, since neither needs the answer.
+ * The app's own settings, the gear at the rail's foot (mockup 8,
+ * decision 2): the console's theme and language, which belong to this
+ * browser and to no organization.
  */
-export function UserMenu({ nickname }: { nickname: string | null }) {
+export function AppSettingsMenu() {
   const locale = useLocale();
   const t = useTranslator();
   const [, choose] = useTransition();
@@ -44,19 +52,11 @@ export function UserMenu({ nickname }: { nickname: string | null }) {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label={t("shell.account")}
-          title={nickname ?? t("shell.account")}
-          className="rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          aria-label={t("shell.settings")}
+          title={t("shell.settings")}
+          className="flex size-9 items-center justify-center rounded-xl text-muted-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <Avatar className="size-8">
-            <AvatarFallback className="text-xs">
-              {nickname ? (
-                nickname.slice(0, 2).toUpperCase()
-              ) : (
-                <UserRound className="size-4" />
-              )}
-            </AvatarFallback>
-          </Avatar>
+          <Settings className="size-5" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -95,7 +95,45 @@ export function UserMenu({ nickname }: { nickname: string | null }) {
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * The signed-in identity and the way out. `nickname` is null when the
+ * API did not say who is signed in; the sessions page and signing out
+ * stay offered, since neither needs the answer.
+ */
+export function UserMenu({ nickname }: { nickname: string | null }) {
+  const t = useTranslator();
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={t("shell.account")}
+          title={nickname ?? t("shell.account")}
+          className="rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <Avatar className="size-8">
+            <AvatarFallback className="text-xs">
+              {nickname ? (
+                nickname.slice(0, 2).toUpperCase()
+              ) : (
+                <UserRound className="size-4" />
+              )}
+            </AvatarFallback>
+          </Avatar>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        className="min-w-56"
+        align="end"
+        side="right"
+        sideOffset={8}
+      >
         <DropdownMenuItem asChild>
           <Link href="/console/sessions">
             <KeyRound />

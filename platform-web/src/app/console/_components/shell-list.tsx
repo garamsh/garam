@@ -28,8 +28,10 @@ import {
   SHELL_MENU,
   entryOf,
   itemHref,
+  flatItems,
   mayAdminister,
   type ShellEntry,
+  type ShellItem,
 } from "./shell-menu";
 
 type Props = {
@@ -42,17 +44,69 @@ const ROW =
   "flex h-9 items-center gap-3 rounded-lg px-3 text-sm outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-primary";
 
 /**
- * Whether the caller sees an entry: Admin to administrators, and any
- * entry unless the server denies every list it holds. A role that was
- * not read leaves Admin to the denials alone.
+ * Whether the caller sees an entry: Admin to administrators alone, and
+ * any entry unless the server denies every list it holds. A role that
+ * was not read, or not yet, is not an administrator's, so Admin stays
+ * out until the role reads `owner` or `admin`.
  */
 function visible(
   entry: ShellEntry,
   role: OrgRole | null,
   hidden: ReadonlySet<string>,
 ): boolean {
-  if (entry.adminOnly && role !== null && !mayAdminister(role)) return false;
-  return entry.items.some((item) => !hidden.has(item.segment));
+  if (entry.adminOnly && !mayAdminister(role)) return false;
+  return flatItems(entry.items).some((item) => !hidden.has(item.segment));
+}
+
+/** One list item, then the lists one level down under it, indented. */
+function ItemRow({
+  item,
+  org,
+  current,
+  hidden,
+  onNavigate,
+  nested = false,
+}: {
+  item: ShellItem;
+  org: string;
+  current: string;
+  hidden: ReadonlySet<string>;
+  onNavigate?: () => void;
+  nested?: boolean;
+}) {
+  const t = useTranslator();
+  const children = (item.children ?? []).filter(
+    (child) => !hidden.has(child.segment),
+  );
+  return (
+    <li>
+      {!hidden.has(item.segment) && (
+        <IntentLink
+          href={itemHref(org, item)}
+          onClick={onNavigate}
+          aria-current={current === item.segment ? "page" : undefined}
+          className={cn(ROW, "text-foreground", nested && "pl-8")}
+        >
+          {t(item.label)}
+        </IntentLink>
+      )}
+      {children.length > 0 && (
+        <ul className="mt-1 flex flex-col gap-1">
+          {children.map((child) => (
+            <ItemRow
+              key={child.segment}
+              item={child}
+              org={org}
+              current={current}
+              hidden={hidden}
+              onNavigate={onNavigate}
+              nested
+            />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
 }
 
 /**
@@ -79,11 +133,17 @@ function ColumnContent({ orgs, onNavigate }: Props) {
         <div className="flex h-topbar shrink-0 items-center border-b px-4">
           <span className="truncate font-semibold">{name}</span>
         </div>
-        <ul aria-label={t("shell.menu")} className="flex flex-col gap-1 p-3">
+        <ul
+          aria-label={t("shell.menu")}
+          className="flex flex-1 flex-col gap-1 p-3"
+        >
           {SHELL_MENU.filter((candidate) =>
             visible(candidate, role, hidden),
           ).map((candidate) => (
-            <li key={candidate.id}>
+            <li
+              key={candidate.id}
+              className={cn(candidate.adminOnly && "mt-auto")}
+            >
               <IntentLink
                 href={orgHref(location.org, candidate.home)}
                 onClick={onNavigate}
@@ -109,7 +169,7 @@ function ColumnContent({ orgs, onNavigate }: Props) {
         <IntentLink
           href={orgHref(location.org, "")}
           onClick={onNavigate}
-          aria-label={t("shell.back")}
+          aria-label={t("shell.back", { name: t(entry.label) })}
           className="flex min-w-0 flex-1 items-center gap-1 rounded-lg px-1 py-1.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <ChevronLeft aria-hidden className="size-4 text-muted-foreground" />
@@ -129,22 +189,16 @@ function ColumnContent({ orgs, onNavigate }: Props) {
         )}
       </div>
       <ul aria-label={t(entry.label)} className="flex flex-col gap-1 p-3">
-        {entry.items
-          .filter((item) => !hidden.has(item.segment))
-          .map((item) => (
-            <li key={item.segment}>
-              <IntentLink
-                href={itemHref(location.org, item)}
-                onClick={onNavigate}
-                aria-current={
-                  location.section.segment === item.segment ? "page" : undefined
-                }
-                className={cn(ROW, "text-foreground")}
-              >
-                {t(item.label)}
-              </IntentLink>
-            </li>
-          ))}
+        {entry.items.map((item) => (
+          <ItemRow
+            key={item.segment}
+            item={item}
+            org={location.org}
+            current={location.section.segment}
+            hidden={hidden}
+            onNavigate={onNavigate}
+          />
+        ))}
       </ul>
     </>
   );
@@ -152,18 +206,26 @@ function ColumnContent({ orgs, onNavigate }: Props) {
 
 /** The list column beside the rail; an organization's pages only. */
 export function ShellList(props: Props) {
+  const t = useTranslator();
   const location = parseConsolePath(usePathname());
   if (location.kind !== "org" || isUnknownOrg(location, props.orgs)) {
     return null;
   }
   return (
-    <aside className="sticky top-0 hidden h-svh w-64 shrink-0 flex-col overflow-y-auto border-r bg-sidebar md:flex">
+    <aside
+      aria-label={t("shell.menu")}
+      className="sticky top-0 hidden h-svh w-64 shrink-0 flex-col overflow-y-auto border-r bg-sidebar md:flex"
+    >
       <ColumnContent {...props} />
     </aside>
   );
 }
 
-/** The same column in a sheet, for the widths that have no room beside the page. */
+/**
+ * The same column in a sheet, for the widths that have no room beside
+ * the page. Its button sits in the rail, which is on screen at every
+ * width.
+ */
 export function ShellListSheet(props: Props) {
   const [open, setOpen] = useState(false);
   const t = useTranslator();
@@ -178,7 +240,7 @@ export function ShellListSheet(props: Props) {
           type="button"
           variant="ghost"
           size="icon"
-          className="md:hidden"
+          className="size-9 md:hidden"
           aria-label={t("shell.menu")}
         >
           <Menu />

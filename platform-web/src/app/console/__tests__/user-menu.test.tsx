@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LocaleProvider } from "@/lib/messages/locale-context";
-import { UserMenu } from "@/app/console/_components/user-menu";
+import { AppSettingsMenu, UserMenu } from "@/app/console/_components/user-menu";
 import { TooltipProvider } from "@garam/design/ui/tooltip";
 import { THEME_STORAGE_KEY } from "@garam/design/lib/theme";
 import { stubLocalStorage } from "@garam/design/testing/storage";
@@ -26,6 +26,7 @@ function renderMenu(nickname: string, locale: "en" | "ko" = "en") {
   return render(
     <TooltipProvider>
       <LocaleProvider locale={locale}>
+        <AppSettingsMenu />
         <UserMenu nickname={nickname} />
       </LocaleProvider>
     </TooltipProvider>,
@@ -55,7 +56,7 @@ describe("user menu", () => {
     const user = userEvent.setup();
     renderMenu("Alice");
 
-    await user.click(screen.getByRole("button", { name: "Your account" }));
+    await user.click(screen.getByRole("button", { name: "App settings" }));
     expect(
       await screen.findByRole("menuitemradio", { name: "System" }),
     ).toHaveAttribute("aria-checked", "true");
@@ -69,7 +70,7 @@ describe("user menu", () => {
     const user = userEvent.setup();
     renderMenu("Alice");
 
-    await user.click(screen.getByRole("button", { name: "Your account" }));
+    await user.click(screen.getByRole("button", { name: "App settings" }));
     expect(
       await screen.findByRole("menuitemradio", { name: "English" }),
     ).toHaveAttribute("aria-checked", "true");
@@ -82,7 +83,7 @@ describe("user menu", () => {
     const user = userEvent.setup();
     renderMenu("Alice", "ko");
 
-    await user.click(screen.getByRole("button", { name: "내 계정" }));
+    await user.click(screen.getByRole("button", { name: "앱 설정" }));
 
     expect(await screen.findByText("언어")).toBeInTheDocument();
   });

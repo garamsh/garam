@@ -23,7 +23,8 @@ test.describe("accessibility", () => {
 
   test("the command palette passes axe", async ({ page, signedIn }) => {
     await page.goto(`/console/orgs/${signedIn.orgSlug}`);
-    await page.getByRole("button", { name: /Search or jump to/ }).click();
+    await expectHydrated(page);
+    await page.keyboard.press("Control+k");
     await expect(
       page.getByRole("dialog", { name: "Search or jump to" }),
     ).toBeVisible();

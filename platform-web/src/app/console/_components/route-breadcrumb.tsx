@@ -13,6 +13,8 @@ import {
 } from "@garam/design/ui/breadcrumb";
 import { cn } from "@garam/design/lib/utils";
 
+import { useTranslator } from "@/lib/messages/locale-context";
+
 import { IntentLink } from "./intent-link";
 import { useItemCrumb } from "./item-crumb";
 import { useMissing } from "./missing-page";
@@ -36,13 +38,14 @@ export function RouteBreadcrumb({
 }: {
   orgs: readonly ConsoleOrg[] | null;
 }) {
+  const t = useTranslator();
   const pathname = usePathname();
   const location = parseConsolePath(pathname);
   const itemName = useItemCrumb(pathname);
   const missing = useMissing(pathname) || isUnknownOrg(location, orgs);
   const crumbs = missing
-    ? notFoundCrumbs(location, orgs)
-    : consoleCrumbs(location, orgs ?? [], itemName);
+    ? notFoundCrumbs(location, orgs, t)
+    : consoleCrumbs(location, orgs ?? [], t, itemName);
   // The organization's crumb follows "Organizations" inside one.
   const orgIndex =
     location.kind === "org" && !isUnknownOrg(location, orgs) ? 1 : -1;

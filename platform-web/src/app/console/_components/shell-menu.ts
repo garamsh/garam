@@ -10,6 +10,8 @@ export type ShellItem = {
   label: MessageKey;
   /** The section below the organization; "" is its landing page. */
   segment: string;
+  /** The lists one level down under this item, shown beneath it. */
+  children?: readonly ShellItem[];
 };
 
 /** One entry of an organization's menu (mockup 8, decision 3). */
@@ -54,21 +56,34 @@ export const SHELL_MENU: readonly ShellEntry[] = [
     home: "settings",
     adminOnly: true,
     items: [
-      { label: "shell.admin.groups", segment: "teams" },
-      { label: "shell.admin.projects", segment: "projects" },
-      { label: "shell.admin.places", segment: "places" },
-      { label: "shell.admin.apps", segment: "apps" },
-      { label: "shell.admin.permissions", segment: "permissions" },
-      { label: "shell.admin.consents", segment: "consents" },
-      { label: "shell.admin.audit", segment: "audit" },
-      { label: "shell.admin.settings", segment: "settings" },
+      {
+        label: "shell.admin.settings",
+        segment: "settings",
+        children: [
+          { label: "shell.admin.groups", segment: "teams" },
+          { label: "shell.admin.projects", segment: "projects" },
+          { label: "shell.admin.places", segment: "places" },
+          { label: "shell.admin.apps", segment: "apps" },
+          { label: "shell.admin.permissions", segment: "permissions" },
+          { label: "shell.admin.consents", segment: "consents" },
+          { label: "shell.admin.audit", segment: "audit" },
+        ],
+      },
     ],
   },
 ];
 
-/** The roles that may open Admin. */
+/**
+ * The roles that may open Admin. A role that was not read opens
+ * nothing: Admin is shown once the caller is known to administer.
+ */
 export function mayAdminister(role: OrgRole | null | undefined): boolean {
   return role === "owner" || role === "admin";
+}
+
+/** Every item of a list, each parent followed by the lists under it. */
+export function flatItems(items: readonly ShellItem[]): readonly ShellItem[] {
+  return items.flatMap((item) => [item, ...flatItems(item.children ?? [])]);
 }
 
 /**
@@ -78,7 +93,7 @@ export function mayAdminister(role: OrgRole | null | undefined): boolean {
 export function entryOf(segment: string): ShellEntry | undefined {
   if (segment === "") return undefined;
   return SHELL_MENU.find((entry) =>
-    entry.items.some((item) => item.segment === segment),
+    flatItems(entry.items).some((item) => item.segment === segment),
   );
 }
 

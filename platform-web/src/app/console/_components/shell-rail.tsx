@@ -10,12 +10,13 @@ import { useTranslator } from "@/lib/messages/locale-context";
 
 import { parseConsolePath, type ConsoleOrg } from "./navigation";
 import { OrgTile } from "./org-tile";
-import { UserMenu } from "./user-menu";
+import { ShellListSheet } from "./shell-list";
+import { AppSettingsMenu, UserMenu } from "./user-menu";
 
 /**
  * The 64px rail at the left edge (mockup 8, decision 2): the logo, one
  * badge per organization with the current one marked, the way to join
- * or create another, and at the foot the account. `orgs` is null when
+ * or create another, and at the foot the app's settings and the account. `orgs` is null when
  * the API did not answer; the organization on screen then has no badge
  * to mark, and the account and the theme stay reachable.
  */
@@ -33,13 +34,14 @@ export function ShellRail({
   return (
     <nav
       aria-label={t("shell.main")}
-      className="sticky top-0 flex h-svh w-16 shrink-0 flex-col items-center gap-3 border-r bg-sidebar py-3"
+      className="sticky top-0 flex h-svh w-16 shrink-0 flex-col items-center gap-1 border-r bg-sidebar py-3"
     >
       <BrandMark
         linkComponent={Link}
         wordmark="garam"
         className="gap-0 text-2xl [&>span]:sr-only"
       />
+      <ShellListSheet orgs={orgs} />
       <ul
         aria-label={t("shell.spaces")}
         className="flex min-h-0 flex-col items-center gap-1 overflow-y-auto"
@@ -49,7 +51,7 @@ export function ShellRail({
           return (
             <li
               key={org.slug}
-              className="relative flex h-10 w-16 justify-center"
+              className="relative flex h-[42px] w-16 justify-center"
             >
               <span
                 aria-hidden
@@ -85,7 +87,8 @@ export function ShellRail({
           </Link>
         </li>
       </ul>
-      <div className="mt-auto">
+      <div className="mt-auto flex flex-col items-center gap-3">
+        <AppSettingsMenu />
         <UserMenu nickname={nickname} />
       </div>
     </nav>

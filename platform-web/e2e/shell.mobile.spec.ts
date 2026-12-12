@@ -2,9 +2,9 @@ import { axeViolations, expectHydrated } from "./axe";
 import { expect, test } from "./fixtures";
 
 // The console at 390px: the list column is a sheet behind the trigger, and
-// the top bar alone has to say which organization a page acts on.
+// the breadcrumb alone has to say which organization a page acts on.
 test.describe("console shell on a phone", () => {
-  test("keeps the organization's name in the top bar", async ({
+  test("keeps the organization's name in the breadcrumb", async ({
     page,
     signedIn,
   }) => {
@@ -31,11 +31,8 @@ test.describe("console shell on a phone", () => {
     const nav = page.getByRole("list", { name: "Menu" });
     await expect(nav).toBeHidden();
 
-    // The palette's control is disabled until React has hydrated the
-    // shell, so its being enabled is what says a tap will be handled.
-    await expect(
-      page.getByRole("button", { name: /Search or jump to/ }),
-    ).toBeEnabled();
+    // A tap before React has hydrated the shell would be lost.
+    await expectHydrated(page);
     await page.getByRole("button", { name: "Menu", exact: true }).tap();
     await expect(nav).toBeVisible();
     await nav.getByRole("link", { name: "Bots" }).tap();

@@ -27,7 +27,7 @@ test.describe("console shell", () => {
         .getByRole("link", { name: signedIn.orgName }),
     ).toHaveAttribute("aria-current", "page");
     await expect(
-      page.getByRole("link", { name: "Back to the menu" }),
+      page.getByRole("link", { name: /back to the menu/ }),
     ).toContainText("Admin");
   });
 

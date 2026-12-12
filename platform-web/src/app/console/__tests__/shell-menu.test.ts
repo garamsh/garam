@@ -4,6 +4,7 @@ import { CONSOLE_SECTIONS } from "@/app/console/_components/navigation";
 import {
   SHELL_MENU,
   entryOf,
+  flatItems,
   mayAdminister,
 } from "@/app/console/_components/shell-menu";
 
@@ -18,7 +19,7 @@ describe("the organization's menu", () => {
 
   it("reaches every section but Home exactly once", () => {
     const listed = SHELL_MENU.flatMap((entry) =>
-      entry.items.map((item) => item.segment),
+      flatItems(entry.items).map((item) => item.segment),
     );
 
     expect([...listed, ""].sort()).toEqual(
@@ -28,7 +29,9 @@ describe("the organization's menu", () => {
 
   it("opens each entry on a section it lists", () => {
     for (const entry of SHELL_MENU) {
-      expect(entry.items.map((item) => item.segment)).toContain(entry.home);
+      expect(flatItems(entry.items).map((item) => item.segment)).toContain(
+        entry.home,
+      );
     }
   });
 

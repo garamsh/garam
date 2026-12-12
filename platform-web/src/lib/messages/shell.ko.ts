@@ -8,8 +8,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.addOrg": "조직 참여 또는 만들기",
   "shell.account": "내 계정",
   "shell.menu": "메뉴",
-  "shell.back": "메뉴로 돌아가기",
-  "shell.search": "검색",
+  "shell.back": "{name}, 메뉴로 돌아가기",
+  "shell.settings": "앱 설정",
   "shell.theme": "테마",
   "shell.theme.system": "시스템",
   "shell.theme.light": "라이트",
@@ -30,6 +30,5 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.admin.settings": "설정",
   "shell.bots.bots": "봇",
   "shell.bots.registered": "등록된 봇",
-  "shell.bots.requests": "요청",
   "shell.bots.new": "새 봇",
 };

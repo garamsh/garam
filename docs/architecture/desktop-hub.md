@@ -554,6 +554,10 @@ is kept in `bot_material` (`internal/material/`: where the messages'
 repository keeps a message and where the hub's tools read or write a
 document), and the notice counts those beside the delivered orders
 ([ADR-0262](./adr/0262-the-desktop-records-the-organization-of-each-mail-chat-message-and-document-a-bot-handles.md)).
+`material.Service.Tagged(kind)` lists each item of a kind with its
+organizations, bound by `MaterialService`, and `document.Service.Editing`
+lists each document being edited, bound as `DocumentsEditing`
+([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md)).
 The organization's list of registered bots shows it
 once the registered bot's record carries the value (#2779;
 [ADR-0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)).
@@ -773,6 +777,9 @@ Where the ADR is silent the hub decides (#2438):
 - [ADR 0262](./adr/0262-the-desktop-records-the-organization-of-each-mail-chat-message-and-document-a-bot-handles.md)
   — the organization of each mail, chat message and document a bot
   handles, counted by the mixed-organization notice
+- [ADR 0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md)
+  — the organization of each mail or document, and who is editing, each
+  read in one call for the lists
 
 - [ADR 0219](./adr/0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)
   — the hub

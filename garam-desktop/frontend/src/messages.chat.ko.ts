@@ -10,6 +10,8 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "chat.bots": "봇",
   "chat.chats": "채팅",
   "chat.working": "작업 중",
+  "chat.orgNone":
+    "이 PC에는 {organization}에 등록된 봇이 없어서 여기에는 채팅이 없습니다.",
   "chat.newBot": "새 봇",
   "chat.tryAgain": "다시 시도",
   "chat.missing":

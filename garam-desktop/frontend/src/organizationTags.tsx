@@ -10,7 +10,7 @@ export type OrganizationNames = ReadonlyMap<string, string>;
 export const NO_ORGANIZATIONS: OrganizationNames = new Map();
 
 // What the organization of each item is, as the bots that handled it
-// recorded it (ADR-0268): the organizations of an item by its id. An item
+// recorded it (ADR-0270): the organizations of an item by its id. An item
 // none handled is absent.
 export type Tags = ReadonlyMap<string, readonly string[]>;
 

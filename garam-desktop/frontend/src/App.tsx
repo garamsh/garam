@@ -17,6 +17,7 @@ import { ConnectDialog } from "./ConnectDialog";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { ClusterLeftBehind } from "./ClusterLeftBehind";
 import { BotList } from "./BotList";
+import { OrgDocuments } from "./OrgDocuments";
 import { Documents, type DocumentsAsk } from "./Documents";
 import { Inbox } from "./Inbox";
 import { OrgAdmin, type AdminSection } from "./OrgAdmin";
@@ -171,6 +172,28 @@ export function App({ core }: { core: Core }) {
   // The space shown: the person's own, or the organization's id.
   const space = org?.id ?? YOU;
   const orgId = org?.id;
+  // What the screens of the organization's space show of it: the names
+  // of the organizations joined, and the bots it chats with.
+  const orgNames = useMemo(
+    () => new Map(orgs.map((one) => [one.id, one.name] as const)),
+    // overview is what orgs is read from.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [overview],
+  );
+  const orgChat = useMemo(
+    () =>
+      org && {
+        name: org.name,
+        bots: new Set(
+          [org.representative, ...(org.registered ?? [])].filter(
+            (one) => one !== "",
+          ),
+        ),
+      },
+    // overview is what org is read from.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [overview],
+  );
   // The signed-in person's role in the organization, once the core has
   // said.
   const [role, setRole] = useState<{ org: string; role: string }>();
@@ -664,7 +687,7 @@ export function App({ core }: { core: Core }) {
                       >
                         <PlusIcon aria-hidden />
                       </Button>
-                    ) : active === "documents" ? (
+                    ) : active === "documents" && !org ? (
                       <DropdownMenu>
                         <DropdownMenuTrigger
                           aria-label={t("docs.new")}
@@ -828,18 +851,27 @@ export function App({ core }: { core: Core }) {
                 setFinding={setFinding}
                 opened={openedChat}
                 newBot={newBot}
+                scope={orgChat}
                 botSettings={(bot) => {
                   go("bots");
                   setOpen(bot);
                 }}
               />
             ) : shown === "inbox" ? (
-              <Inbox core={core} />
+              <Inbox core={core} organizations={orgNames} />
+            ) : shown === "documents" && org ? (
+              <OrgDocuments
+                core={core}
+                organization={org.id}
+                name={org.name}
+                opened={openedDocument}
+              />
             ) : shown === "documents" ? (
               <Documents
                 core={core}
                 opened={openedDocument}
                 ask={documentsAsk}
+                organizations={orgNames}
               />
             ) : shown === "bots" && org ? (
               <OrgBots

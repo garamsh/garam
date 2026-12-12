@@ -18,6 +18,8 @@ export type ChatCore = HubCore & Pick<Core, "listBots" | "readBot" | "engines">;
 // opened. opened is a chat to open at its message, as a clicked
 // notification asks, a new object each click. botSettings opens a bot's
 // screen. finding shows the list of everyone to start a chat with.
+// scope narrows the chats to an organization's bots, one chat with each
+// (ADR-0270).
 export function Chat({
   core,
   opened,
@@ -25,8 +27,11 @@ export function Chat({
   newBot,
   finding,
   setFinding,
+  scope,
 }: {
   core: ChatCore;
+  // The bots an organization's chat shows, by id, and its name.
+  scope?: { name: string; bots: ReadonlySet<string> };
   opened?: OpenedChat;
   botSettings: (bot: string) => void;
   // Asks for the card a bot is made with.
@@ -67,8 +72,20 @@ export function Chat({
   }, [core]);
   useEffect(read, [read]);
   // Everyone the owner can chat with: the bots, and the people.
-  const others = useMemo(() => all?.filter((one) => one.id !== OWNER), [all]);
-  const bots = useMemo(() => all?.filter((one) => one.kind === "bot"), [all]);
+  const others = useMemo(
+    () =>
+      all?.filter(
+        (one) => one.id !== OWNER && (!scope || scope.bots.has(one.id)),
+      ),
+    [all, scope],
+  );
+  const bots = useMemo(
+    () =>
+      all?.filter(
+        (one) => one.kind === "bot" && (!scope || scope.bots.has(one.id)),
+      ),
+    [all, scope],
+  );
   // What the core could not say about where the bots run or which
   // engines there are.
   const [whereFailure, setWhereFailure] = useState<string>();
@@ -192,6 +209,13 @@ export function Chat({
           doing={open.kind === "bot" ? () => botSettings(open.id) : undefined}
           sent={chatsRead.refresh}
         />
+      );
+    }
+    if (bots?.length === 0 && scope) {
+      return (
+        <p className="p-7 text-sm text-muted-foreground">
+          {t("chat.orgNone", { organization: scope.name })}
+        </p>
       );
     }
     if (bots?.length === 0) {

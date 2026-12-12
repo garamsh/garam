@@ -777,3 +777,48 @@ test("sends no mail with files or without words, and says so", async () => {
   expect(sendMail).not.toHaveBeenCalled();
   expect(sendWithFiles).not.toHaveBeenCalled();
 });
+
+test("an organization's chat lists its bots alone, one chat with each", async () => {
+  const bo = who("bo", Kind.KindBot, "Bo");
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      botSettings={() => {}}
+      newBot={() => {}}
+      scope={{ name: "Acme", bots: new Set(["bo"]) }}
+      core={hubOf({
+        participants: async () => [ada, bo, owner],
+        conversations: said("ada", "bo"),
+      })}
+    />,
+  );
+
+  const list = await screen.findByRole("list", { name: "Chats" });
+
+  await waitFor(() => expect(list.children).toHaveLength(1));
+  expect(list.children[0].textContent).toMatch(/^Bo.*Hi from bo$/);
+});
+
+test("an organization with no bot registered here says so in place of a chat", async () => {
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      botSettings={() => {}}
+      newBot={() => {}}
+      scope={{ name: "Acme", bots: new Set() }}
+      core={hubOf({
+        participants: async () => [ada, owner],
+        conversations: said("ada"),
+      })}
+    />,
+  );
+
+  expect(
+    await screen.findByText(
+      "No bot is registered in Acme on this PC, so it has no chat here.",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "New bot" })).toBeNull();
+});

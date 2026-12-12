@@ -2,7 +2,7 @@ import type { DocumentFolder, FolderRule } from "./hub";
 import { OWNER } from "./hub";
 
 // Who a folder is shared with besides the owner, by id: the ones a rule
-// names at the folder or at any folder above it (ADR-0268). A rule holds
+// names at the folder or at any folder above it (ADR-0270). A rule holds
 // for what is in the folder, so a folder shows its parents' too.
 export function folderScopes(
   folders: readonly DocumentFolder[],

@@ -1593,6 +1593,98 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listDocumentFolders", Method: "GET", Path: "/orgs/{org}/document-folders",
+		Words: []string{"document-folders"}, Verb: "list", Short: "List the organization's document folders. Requires `iam:document.read`.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"id", "name", "documents"},
+		Rows:    "folders",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListDocumentFoldersRequest(server, path[0])
+		},
+	},
+	{
+		ID: "createDocumentFolder", Method: "POST", Path: "/orgs/{org}/document-folders",
+		Words: []string{"document-folders"}, Verb: "create", Short: "Make a document folder. Requires `iam:document.write`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "name", "documents"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCreateDocumentFolderRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "listDocuments", Method: "GET", Path: "/orgs/{org}/documents",
+		Words: []string{"documents"}, Verb: "list", Short: "List the organization's documents. Requires `iam:document.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "folder", In: "query", Kind: "string", Required: false, Help: "A folder's identifier, or `top`."},
+			{Name: "before", In: "query", Kind: "string", Required: false, Help: "The `next` of the page before, to read the page after it."},
+		},
+		Columns: []string{"id", "title", "description", "format", "folder", "access", "author", "editor", "version", "createdAt", "changedAt"},
+		Rows:    "documents",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListDocumentsRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "createDocument", Method: "POST", Path: "/orgs/{org}/documents",
+		Words: []string{"documents"}, Verb: "create", Short: "Write a new document. Requires `iam:document.write`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "title", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "description", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "format", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "content", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "folder", In: "body", Kind: "string", Required: false, Help: "The identifier of a folder of the organization, absent for the top."},
+			{Name: "access", In: "body", Kind: "string", Required: false, Help: "What the organization's members may do to a document beyond reading it."},
+		},
+		BodyType: "application/json",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCreateDocumentRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "moveOwnDocuments", Method: "POST", Path: "/orgs/{org}/documents/mine",
+		Words: []string{"documents", "mine"}, Verb: "move", Short: "Move the documents the caller made into a folder. Requires `iam:document.write`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "folder", In: "body", Kind: "string", Required: false, Help: "The folder to move into; none is the top."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"moved"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewMoveOwnDocumentsRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "getDocument", Method: "GET", Path: "/orgs/{org}/documents/{document}",
+		Words: []string{"documents"}, Verb: "get", Short: "Read a document. Requires `iam:document.read`.",
+		Args: []string{"document"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetDocumentRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "changeDocument", Method: "PATCH", Path: "/orgs/{org}/documents/{document}",
+		Words: []string{"documents"}, Verb: "change", Short: "Change a document. Requires `iam:document.write`.",
+		Args: []string{"document"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "title", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "description", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "content", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "version", In: "body", Kind: "integer", Required: false, Help: "The version the content was written over."},
+			{Name: "folder", In: "body", Kind: "string", Required: false, Help: "The identifier of the folder to move it to, empty for the top."},
+			{Name: "access", In: "body", Kind: "string", Required: false, Help: "What the organization's members may do to a document beyond reading it."},
+		},
+		BodyType: "application/json",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewChangeDocumentRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
 		ID: "listPresence", Method: "GET", Path: "/orgs/{org}/presence",
 		Words: []string{"presence"}, Verb: "list", Short: "Who of the organization is online. Requires `iam:presence.read`.",
 		Args: []string(nil), FromOrg: true,

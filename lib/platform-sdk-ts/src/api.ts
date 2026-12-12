@@ -2718,6 +2718,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/document-folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the organization's document folders. Requires `iam:document.read`.
+         * @description Every folder of the organization by name, with how many documents each holds, and how many documents are at the top, in no folder (ADR-0277).
+         */
+        get: operations["listDocumentFolders"];
+        put?: never;
+        /**
+         * Make a document folder. Requires `iam:document.write`.
+         * @description A folder's name is 1 to 200 characters and no other folder of the organization has it (ADR-0277).
+         */
+        post: operations["createDocumentFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the organization's documents. Requires `iam:document.read`.
+         * @description The documents of the organization without their content, the latest change first, 50 to a page. `folder` is a folder's identifier, or `top` for the documents in no folder; without it every document is listed. `next` of a page is the `before` of the one after it, and is absent on the last. A member reads every document of the organization and no one reads another organization's (ADR-0277).
+         */
+        get: operations["listDocuments"];
+        put?: never;
+        /**
+         * Write a new document. Requires `iam:document.write`.
+         * @description The caller is its author. Content is up to 128 KiB of text without control characters but tab and line break; a canvas is the line `garam-canvas 1` and its pages, one JSON element a line, and is refused with the line that is wrong. `access` says what the other members may do and is `edit` where absent (ADR-0277).
+         */
+        post: operations["createDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/documents/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move the documents the caller made into a folder. Requires `iam:document.write`.
+         * @description Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+         */
+        post: operations["moveOwnDocuments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/documents/{document}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a document. Requires `iam:document.read`.
+         * @description The document with its content and what the caller may do to it. A document of another organization is answered as one that does not exist (ADR-0277).
+         */
+        get: operations["getDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a document. Requires `iam:document.write`.
+         * @description Each field that is present is changed. Content written over `version` is merged into what others wrote since: where they changed the same place the answer is 409 and the caller reads the latest and writes again over it; without `version` it is written over the latest as it is. A member changes a document whose access is `edit`; its author and the holders of `iam:document.manage` change any, and alone change its `access`. A change that changes nothing is 400 (ADR-0277).
+         */
+        patch: operations["changeDocument"];
+        trace?: never;
+    };
     "/orgs/{org}/presence": {
         parameters: {
             query?: never;
@@ -4990,6 +5082,83 @@ export interface components {
             /** @description How many messages across all the caller's conversations the caller has not read. */
             unread: number;
         };
+        /**
+         * @description What the organization's members may do to a document beyond reading it.
+         * @enum {string}
+         */
+        DocumentAccess: "edit" | "view";
+        /** @enum {string} */
+        DocumentFormat: "md" | "html" | "txt" | "canvas";
+        DocumentFolder: {
+            id: string;
+            name: string;
+            documents: number;
+        };
+        DocumentFolderList: {
+            folders: components["schemas"]["DocumentFolder"][];
+            /** @description How many documents are in no folder. */
+            top: number;
+        };
+        DocumentFolderDraft: {
+            name: string;
+        };
+        DocumentMove: {
+            /** @description The folder to move into; none is the top. */
+            folder?: string;
+        };
+        DocumentMoved: {
+            moved: number;
+        };
+        DocumentSummary: {
+            id: string;
+            title: string;
+            description: string;
+            format: components["schemas"]["DocumentFormat"];
+            /** @description The identifier of the folder it is in, absent at the top. */
+            folder?: string;
+            access: components["schemas"]["DocumentAccess"];
+            /** @description The GRN of the member who wrote it. */
+            author: string;
+            /** @description The GRN of the member who last changed it, its author until another does. */
+            editor: string;
+            /** @description The number of its latest version of content, 1 when written. */
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        DocumentList: {
+            documents: components["schemas"]["DocumentSummary"][];
+            /** @description The `before` of the next page, absent on the last. */
+            next?: string;
+        };
+        Document: components["schemas"]["DocumentSummary"] & {
+            content: string;
+            /** @description Whether the caller may change the content, the title, the description and the folder: its access is `edit`, or the caller is its author or holds `iam:document.manage`. The caller's `iam:document.write` is separate. */
+            canEdit: boolean;
+            /** @description Whether the caller may change its access, being its author or a holder of `iam:document.manage`. */
+            canShare: boolean;
+        };
+        DocumentDraft: {
+            title: string;
+            description?: string;
+            format: components["schemas"]["DocumentFormat"];
+            content: string;
+            /** @description The identifier of a folder of the organization, absent for the top. */
+            folder?: string;
+            access?: components["schemas"]["DocumentAccess"];
+        };
+        DocumentChange: {
+            title?: string;
+            description?: string;
+            content?: string;
+            /** @description The version the content was written over. */
+            version?: number;
+            /** @description The identifier of the folder to move it to, empty for the top. */
+            folder?: string;
+            access?: components["schemas"]["DocumentAccess"];
+        };
         ProductDraft: {
             name: string;
             /** @description The GRN of a member, a group or a bot of the organization. */
@@ -5178,6 +5347,8 @@ export interface components {
         chatBefore: string;
         /** @description The identifier of the last message of the conversation the caller was shown. */
         chatUpTo: string;
+        /** @description A document's identifier. */
+        document: string;
         /** @description A product's identifier. */
         product: string;
         /** @description An order's identifier. */
@@ -10749,6 +10920,227 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listDocumentFolders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The folders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentFolderList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createDocumentFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentFolderDraft"];
+            };
+        };
+        responses: {
+            /** @description The folder. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentFolder"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listDocuments: {
+        parameters: {
+            query?: {
+                /** @description A folder's identifier, or `top`. */
+                folder?: string;
+                /** @description The `next` of the page before, to read the page after it. Opaque. */
+                before?: components["parameters"]["chatBefore"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The documents. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentDraft"];
+            };
+        };
+        responses: {
+            /** @description The document. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    moveOwnDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentMove"];
+            };
+        };
+        responses: {
+            /** @description How many documents moved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMoved"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A document's identifier. */
+                document: components["parameters"]["document"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A document's identifier. */
+                document: components["parameters"]["document"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentChange"];
+            };
+        };
+        responses: {
+            /** @description The document as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

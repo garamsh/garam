@@ -343,13 +343,16 @@ order with their state, and a resting account's resume time. A daemon
 older than release 0.10.0, or a place that keeps no accounts of an
 engine, shows nothing for it. A Bot whose Available condition has the
 reason `AuthExhausted` shows the daemon's message as its sentence.
-An account of an engine is signed in from there too: "Add an account"
-starts the daemon's session of that engine with the account `new`, and
-an `expired` account's "Sign in again" starts it with the account's id
-(ACCT-5, release 0.11.0). The panel opens the address the session
+An account of Claude Code is signed in from there too: "Add an account"
+starts the daemon's session with the account `new`, and an `expired`
+account's "Sign in again" starts it with the account's id (ACCT-5,
+release 0.11.0). Codex and opencode are signed in with the engine's own
+command, so their list shows that command and no sign-in button. The panel opens the address the session
 answers in the system's browser, shows the one-time code of a device
 sign-in, or takes the code the sign-in page shows, which passes through
-the core in one call and is kept nowhere. A session still starting,
+the core in one call and is kept nowhere. The daemon's own message of a
+session is shown under the label "The daemon says", not as the app's
+words. A session still starting,
 verifying or waiting on a device code is read again every 2 seconds, and
 the list is read again once it succeeded. A daemon older than 0.11.0
 and a place that keeps no accounts of the engine answer why in the

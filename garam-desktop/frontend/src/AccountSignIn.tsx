@@ -28,6 +28,7 @@ const WHY: Partial<Record<LoginAnswer["state"], Word>> = {
   forbidden: "accountSignIn.forbidden",
   busy: "accountSignIn.busy",
   notWaiting: "accountSignIn.notWaiting",
+  invalid: "accountSignIn.invalid",
 };
 
 // The words of a session that has ended, or is being checked.
@@ -152,7 +153,11 @@ export function AccountSignIn({
       {words && (
         <p role="status" className="text-sm">
           {t(words)}
-          {session.message ? ` ${session.message}` : ""}
+        </p>
+      )}
+      {session?.message && (
+        <p className="text-sm text-muted-foreground">
+          {t("accountSignIn.detail", { message: session.message })}
         </p>
       )}
       {session?.state === "waitingForCode" && (

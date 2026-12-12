@@ -92,6 +92,12 @@ export const ko: Record<Word, string> = {
     "다른 로그인이 진행 중입니다. 먼저 끝내거나 취소하세요.",
   "accountSignIn.notWaiting":
     "그 로그인은 더 이상 코드를 받지 않습니다. 다시 시작하세요.",
+  "accountSignIn.invalid":
+    "코드가 한 줄이 아닙니다. 확인한 뒤 다시 시도하세요.",
+  "claude.invalid": "코드가 한 줄이 아닙니다. 확인한 뒤 다시 시도하세요.",
+  "accountSignIn.detail": "데몬 메시지: {message}",
+  "aiAccounts.command":
+    "앱에서 로그인하지 않습니다. 이 PC에서 “{command}”로 로그인한 뒤 “garam-bot engine-login import {engine}”를 실행하세요.",
   "newBot.engineLogin":
     "이 PC에서 “{command}”로 로그인한 뒤 “garam-bot engine-login import {engine}”로 데몬에 그 로그인을 넘기세요. 이 엔진을 쓰는 모든 봇이 같은 로그인을 사용합니다.",
   "settings.notifications": "알림",

@@ -93,6 +93,12 @@ export const en = {
     "Another sign-in is running. Finish or cancel it first.",
   "accountSignIn.notWaiting":
     "That sign-in no longer takes a code. Start again.",
+  "accountSignIn.invalid":
+    "The code is not one line of text. Check it and try again.",
+  "claude.invalid": "The code is not one line of text. Check it and try again.",
+  "accountSignIn.detail": "The daemon says: {message}",
+  "aiAccounts.command":
+    "Not signed in with the app: sign in on this PC with “{command}”, then run “garam-bot engine-login import {engine}”.",
   "newBot.engineLogin":
     "Sign in on this PC with “{command}”, then give the daemon that login with “garam-bot engine-login import {engine}”. Every bot on this engine uses it.",
   "settings.notifications": "Notifications",

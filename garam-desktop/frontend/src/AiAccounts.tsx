@@ -12,18 +12,24 @@ import type { AccountsAnswer, Core, EngineAccount } from "./place";
 // daemon keeps further tokens of it (ADR 0073).
 const HARNESSES = ["claude-code", "codex", "opencode"];
 
+// The engine whose accounts the app signs in itself, over the daemon's
+// session; the others are signed in with the engine's own command.
+const SIGNED_IN_HERE = "claude-code";
+
 // The accounts of every engine the place keeps accounts for, in the
 // place's order, which the person changes here: the order a Bot moves
 // along when an account reaches its limit or is refused. No account
 // carries a credential, so the page holds none.
 export function AiAccounts({ core }: { core: Core }) {
   const [names, setNames] = useState<Record<string, string>>({});
+  const [commands, setCommands] = useState<Record<string, string>>({});
   useEffect(() => {
-    void core
-      .engines()
-      .then((engines) =>
-        setNames(Object.fromEntries(engines.map((e) => [e.id, e.name]))),
+    void core.engines().then((engines) => {
+      setNames(Object.fromEntries(engines.map((e) => [e.id, e.name])));
+      setCommands(
+        Object.fromEntries(engines.map((e) => [e.id, e.signIn.command])),
       );
+    });
   }, [core]);
   return (
     <div className="flex flex-col gap-6">
@@ -33,6 +39,7 @@ export function AiAccounts({ core }: { core: Core }) {
           core={core}
           harness={harness}
           name={names[harness] ?? harness}
+          command={commands[harness] ?? ""}
         />
       ))}
     </div>
@@ -43,10 +50,13 @@ function Engine({
   core,
   harness,
   name,
+  command,
 }: {
   core: Core;
   harness: string;
   name: string;
+  // What the owner runs to sign the engine in, where the app does not.
+  command: string;
 }) {
   const t = useT();
   const [answer, setAnswer] = useState<AccountsAnswer>();
@@ -120,11 +130,19 @@ function Engine({
               run(() => core.renameAccount(harness, account.id, label))
             }
             remove={() => run(() => core.removeAccount(harness, account.id))}
-            signIn={() => setSigning(account.id)}
+            signIn={
+              harness === SIGNED_IN_HERE
+                ? () => setSigning(account.id)
+                : undefined
+            }
           />
         ))}
       </ul>
-      {signing === undefined ? (
+      {harness !== SIGNED_IN_HERE ? (
+        <p className="text-sm text-muted-foreground">
+          {t("aiAccounts.command", { command, engine: harness })}
+        </p>
+      ) : signing === undefined ? (
         <Button
           variant="outline"
           size="sm"
@@ -165,7 +183,8 @@ function Row({
   up: () => void;
   down: () => void;
   rename: (label: string) => Promise<string | undefined>;
-  signIn: () => void;
+  // Set where the app signs the engine's accounts in.
+  signIn?: () => void;
   remove: () => Promise<string | undefined>;
 }) {
   const t = useT();
@@ -247,7 +266,7 @@ function Row({
         >
           {t("aiAccounts.rename")}
         </Button>
-        {account.state === "expired" && (
+        {signIn && account.state === "expired" && (
           <Button variant="outline" size="sm" onClick={signIn}>
             {t("aiAccounts.signInAgain")}
           </Button>

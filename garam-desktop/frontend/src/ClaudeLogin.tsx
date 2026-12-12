@@ -39,6 +39,7 @@ const UNAVAILABLE: Partial<Record<LoginAnswer["state"], Word>> = {
 const REFUSALS: Partial<Record<LoginAnswer["state"], Word>> = {
   busy: "claude.busy",
   notWaiting: "claude.notWaiting",
+  invalid: "claude.invalid",
 };
 
 // The step that signs the PC's bots in to Claude. It shows where the

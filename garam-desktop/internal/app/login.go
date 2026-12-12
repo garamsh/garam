@@ -45,6 +45,9 @@ const (
 	LoginBusy LoginState = "busy"
 	// LoginNotWaiting is a code for a sign-in that waits for none.
 	LoginNotWaiting LoginState = "notWaiting"
+	// LoginInvalid is a request the daemon will never admit, such as a
+	// code on two lines.
+	LoginInvalid LoginState = "invalid"
 )
 
 // LoginAnswer is the place's Claude login, or why the step cannot run.
@@ -138,6 +141,8 @@ func (s *LoginService) answer(ctx context.Context,
 		answer.State = LoginBusy
 	case errors.Is(err, place.ErrLoginNotWaiting):
 		answer.State = LoginNotWaiting
+	case errors.Is(err, place.ErrInvalid):
+		answer.State = LoginInvalid
 	default:
 		return LoginAnswer{}, err
 	}

@@ -1,7 +1,9 @@
 package api_test
 
 import (
+	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -49,6 +51,7 @@ func defaultClusterOrg(t *testing.T, f *fixture) (owner *http.Cookie, slug, inst
 		permission{userGRNOf("owner-sub"), org.ActionInstanceReissue},
 		permission{userGRNOf("owner-sub"), org.ActionInstanceDelete},
 		permission{userGRNOf("owner-sub"), org.ActionBotPlace},
+		permission{userGRNOf("owner-sub"), org.ActionPolicyCreate},
 		permission{installation, bot.ActionHost},
 	)
 	return owner, slug, "/orgs/" + slug + "/installations/" + app.DefaultClusterSlug +
@@ -83,8 +86,17 @@ func TestDefaultClusterInstance_IsSeenAndHoldsDeclarationsAndNothingElseChanges(
 	assert.Equal(t, http.StatusForbidden, rec.Code, "update: "+rec.Body.String())
 	rec = f.do(t, "POST", path+"/registration-token", "", owner)
 	assert.Equal(t, http.StatusForbidden, rec.Code, "re-register: "+rec.Body.String())
-	rec = f.do(t, "DELETE", path+"/keys/any-key", "", owner)
+	instanceGRN := "grn:" + slug + "/iam/instance/" + path[strings.LastIndex(path, "/")+1:]
+	f.instanceKeys.place(instanceGRN, app.Key{KID: "held", State: app.KeyStateActive})
+	rec = f.do(t, "DELETE", path+"/keys/held", "", owner)
 	assert.Equal(t, http.StatusForbidden, rec.Code, "key revoke: "+rec.Body.String())
+	rec = f.do(t, "GET", path+"/keys", "", owner)
+	require.Equal(t, http.StatusOK, rec.Code)
+	keys := decodeBody[apigen.InstanceKeyList](t, rec).Keys
+	require.Len(t, keys, 1)
+	assert.Equal(t, apigen.InstanceKeyState(app.KeyStateActive), keys[0].State, "the key stands")
+	rec = f.do(t, "POST", "/orgs/"+slug+"/installations/"+app.DefaultClusterSlug+"/instances", `{}`, owner)
+	assert.Equal(t, http.StatusForbidden, rec.Code, "register another: "+rec.Body.String())
 	rec = f.do(t, "DELETE", path, "", owner)
 	assert.Equal(t, http.StatusForbidden, rec.Code, "delete: "+rec.Body.String())
 	rec = f.do(t, "DELETE", "/orgs/"+slug+"/installations/"+app.DefaultClusterSlug+"/bot-hosting", "", owner)
@@ -117,4 +129,24 @@ func TestDefaultClusterInstance_AnOwnConnectorInstanceChangesAsBefore(t *testing
 	assert.Equal(t, http.StatusCreated, rec.Code)
 	rec = f.do(t, "DELETE", path, "", owner)
 	assert.Equal(t, http.StatusNoContent, rec.Code)
+}
+
+// TestDefaultClusterInstance_AForbidOfBotHostStaysWritable holds that the
+// organization's one way to stop its default cluster is a policy write,
+// which the instance routes' refusals do not reach (ADR-0246 decision 2).
+func TestDefaultClusterInstance_AForbidOfBotHostStaysWritable(t *testing.T) {
+	f := newFixture(t)
+	owner, slug, path := defaultClusterOrg(t, f)
+	rec := f.do(t, "GET", path, "", owner)
+	require.Equal(t, http.StatusOK, rec.Code, "the instance is read as before the policy is written")
+	forbid := `forbid (principal, action == Iam::Action::"` + bot.ActionHost + `", resource == Iam::Installation::"` +
+		grn.New(slug, app.InstallationType, app.DefaultClusterSlug).String() + `");`
+	body, err := json.Marshal(map[string]any{"name": "stop-default-cluster",
+		"body": map[string]string{"kind": "guardrail", "text": forbid}})
+	require.NoError(t, err)
+
+	rec = f.do(t, "POST", "/orgs/"+slug+"/iam-policies", string(body), owner)
+
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	assert.Contains(t, f.policies.held(), decodeBody[apigen.IamPolicy](t, rec).Id)
 }

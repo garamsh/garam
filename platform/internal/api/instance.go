@@ -57,7 +57,8 @@ func (s *Server) changeInstanceCall(r *http.Request, orgSlug apigen.Org, install
 }
 
 // CreateInstance records an instance of the installation under an
-// identifier garam mints, where its app's instance setting admits one
+// identifier garam mints (an installation of the default cluster is
+// answered 403: the platform's own registration makes that one), where its app's instance setting admits one
 // more, and answers its registration token. The two are two writes: a
 // record whose token was not answered is re-registered with
 // reissueInstanceRegistrationToken.
@@ -65,6 +66,10 @@ func (s *Server) CreateInstance(w http.ResponseWriter, r *http.Request, orgSlug 
 	u, stores, installation, err := s.installationCall(r, orgSlug, installationSlug, org.ActionInstanceRegister)
 	if err != nil {
 		writeError(w, err)
+		return
+	}
+	if installation.IsDefaultCluster() {
+		writeError(w, app.ErrDefaultCluster)
 		return
 	}
 	var body apigen.InstanceCreation

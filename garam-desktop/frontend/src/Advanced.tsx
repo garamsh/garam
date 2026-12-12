@@ -22,7 +22,9 @@ export function Advanced({
   const found = checked?.state === "found" ? checked.update : undefined;
   return (
     <section className="flex flex-col gap-4 pt-2">
-      <h1 className="text-2xl font-bold tracking-tight">{t("advanced.title")}</h1>
+      <h1 className="text-2xl font-bold tracking-tight">
+        {t("advanced.title")}
+      </h1>
       <label className="flex items-center gap-2 text-sm font-medium">
         <input
           type="checkbox"

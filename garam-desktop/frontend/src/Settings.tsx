@@ -53,7 +53,12 @@ export type SettingsSection = keyof typeof SECTIONS;
 
 // The sections of the organization, by what the person is to it. An
 // organization that does not list the person is the member's.
-const OF_THE_PERSON: SettingsSection[] = ["profile", "ai", "notifications", "look"];
+const OF_THE_PERSON: SettingsSection[] = [
+  "profile",
+  "ai",
+  "notifications",
+  "look",
+];
 const OF_AN_ADMIN: SettingsSection[] = [
   "here",
   "members",
@@ -139,7 +144,11 @@ export function Settings({
     : ofTheOrg.includes(asked)
       ? asked
       : ofTheOrg[0];
-  const thisPc = { label: t("settings.thisPc"), mark: <PcMark />, sections: OF_THIS_PC };
+  const thisPc = {
+    label: t("settings.thisPc"),
+    mark: <PcMark />,
+    sections: OF_THIS_PC,
+  };
   const me = {
     label: t("settings.me"),
     mark: <PersonMark name={account.person?.name} />,
@@ -166,7 +175,10 @@ export function Settings({
     <>
       <p className="self-end text-xs text-muted-foreground">{location}</p>
       <div className="flex items-start gap-6">
-        <nav aria-label={t("settings.nav")} className="flex w-48 shrink-0 flex-col">
+        <nav
+          aria-label={t("settings.nav")}
+          className="flex w-48 shrink-0 flex-col"
+        >
           {groups.map((group, at) => (
             <Fragment key={group.label}>
               {at > 0 && <Separator className="my-2" />}

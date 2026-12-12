@@ -17,9 +17,11 @@ const HARNESSES = ["codex", "opencode"];
 export function AiAccounts({ core }: { core: Core }) {
   const [names, setNames] = useState<Record<string, string>>({});
   useEffect(() => {
-    void core.engines().then((engines) =>
-      setNames(Object.fromEntries(engines.map((e) => [e.id, e.name]))),
-    );
+    void core
+      .engines()
+      .then((engines) =>
+        setNames(Object.fromEntries(engines.map((e) => [e.id, e.name]))),
+      );
   }, [core]);
   return (
     <div className="flex flex-col gap-6">
@@ -198,7 +200,12 @@ function Row({
         <Button variant="ghost" size="sm" disabled={busy || first} onClick={up}>
           {t("aiAccounts.up")}
         </Button>
-        <Button variant="ghost" size="sm" disabled={busy || last} onClick={down}>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={busy || last}
+          onClick={down}
+        >
           {t("aiAccounts.down")}
         </Button>
         <Button

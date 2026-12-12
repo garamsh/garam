@@ -84,9 +84,7 @@ export function OrgSwitcher({
             {t("org.settings")}
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem onSelect={join}>
-          {t("org.join")}
-        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={join}>{t("org.join")}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

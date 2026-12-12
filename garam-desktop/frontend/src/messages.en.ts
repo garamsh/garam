@@ -53,7 +53,8 @@ export const en = {
   "settings.profile": "Profile",
   "settings.ai": "AI accounts",
   "aiAccounts.resting": "Resting, resumes {time}",
-  "aiAccounts.expired": "Expired: sign in with the engine's own program, then run garam-bot engine-login import",
+  "aiAccounts.expired":
+    "Expired: sign in with the engine's own program, then run garam-bot engine-login import",
   "aiAccounts.ready": "Ready",
   "aiAccounts.subscription": "Subscription",
   "aiAccounts.apiKey": "API key",
@@ -63,7 +64,8 @@ export const en = {
   "aiAccounts.down": "Move down",
   "aiAccounts.rename": "Rename",
   "aiAccounts.remove": "Remove",
-  "aiAccounts.removeWarning": "A Bot using this account moves on to the next one.",
+  "aiAccounts.removeWarning":
+    "A Bot using this account moves on to the next one.",
   "aiAccounts.cancel": "Cancel",
   "aiAccounts.confirmRemove": "Remove for good",
   "settings.notifications": "Notifications",

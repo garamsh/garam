@@ -19,7 +19,11 @@ const answer = (over: Partial<DaemonStatus> = {}): DaemonStatus => ({
     kind: "pc",
     providers: [
       { name: "host-sandbox", ready: true },
-      { name: "container", ready: false, message: "no container engine answers" },
+      {
+        name: "container",
+        ready: false,
+        message: "no container engine answers",
+      },
     ],
   },
   detail: "",
@@ -30,13 +34,18 @@ const answer = (over: Partial<DaemonStatus> = {}): DaemonStatus => ({
 
 const core = (status: () => Promise<DaemonStatus>) => ({
   daemonStatus: vi.fn(status),
-  startService: vi.fn(async () => ({ outcome: StartOutcome.Started, detail: "" })),
+  startService: vi.fn(async () => ({
+    outcome: StartOutcome.Started,
+    detail: "",
+  })),
 });
 
 it("shows the daemon's release and how each provider stands", async () => {
   render(<DaemonSection core={core(async () => answer())} />);
 
-  expect(await screen.findByText("Daemon release 0.1.0, pc place")).toBeDefined();
+  expect(
+    await screen.findByText("Daemon release 0.1.0, pc place"),
+  ).toBeDefined();
   expect(screen.getByText("host-sandbox: ready")).toBeDefined();
   expect(
     screen.getByText("container: not ready (no container engine answers)"),
@@ -45,7 +54,11 @@ it("shows the daemon's release and how each provider stands", async () => {
 
 it("does not print an empty reason for a provider that gave none", async () => {
   const status = answer({
-    status: { version: "0.1.0", kind: "pc", providers: [{ name: "mvmd", ready: false }] },
+    status: {
+      version: "0.1.0",
+      kind: "pc",
+      providers: [{ name: "mvmd", ready: false }],
+    },
   });
   render(<DaemonSection core={core(async () => status)} />);
 
@@ -56,36 +69,48 @@ it("shows starting, not down, while a started daemon opens its socket", async ()
   const down = answer({ state: ListingState.ListingDown, detail: "x" });
   const c = core(async () => down);
   render(<DaemonSection core={c} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Start the daemon" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Start the daemon" }),
+  );
   c.daemonStatus.mockImplementation(async () => answer());
 
   expect(await screen.findByText("Starting…")).toBeDefined();
   expect(screen.queryByRole("button", { name: "Start the daemon" })).toBeNull();
-  expect(await screen.findByText(/Daemon release 0.1.0/, {}, { timeout: 3000 })).toBeDefined();
+  expect(
+    await screen.findByText(/Daemon release 0.1.0/, {}, { timeout: 3000 }),
+  ).toBeDefined();
 });
 
 it("offers starting a daemon that is down, and reads it again once it started", async () => {
   const down = answer({ state: ListingState.ListingDown, detail: "no socket" });
   const c = core(async () => down);
   render(<DaemonSection core={c} />);
-  expect(await screen.findByText("The daemon isn’t answering: no socket")).toBeDefined();
+  expect(
+    await screen.findByText("The daemon isn’t answering: no socket"),
+  ).toBeDefined();
 
   c.daemonStatus.mockImplementation(async () => answer());
   fireEvent.click(screen.getByRole("button", { name: "Start the daemon" }));
 
-  expect(await screen.findByText("Daemon release 0.1.0, pc place")).toBeDefined();
+  expect(
+    await screen.findByText("Daemon release 0.1.0, pc place"),
+  ).toBeDefined();
   expect(c.startService).toHaveBeenCalledOnce();
 });
 
 it("says why a start did not happen", async () => {
-  const c = core(async () => answer({ state: ListingState.ListingDown, detail: "x" }));
+  const c = core(async () =>
+    answer({ state: ListingState.ListingDown, detail: "x" }),
+  );
   c.startService.mockImplementation(async () => ({
     outcome: StartOutcome.Refused,
     detail: "",
   }));
   render(<DaemonSection core={c} />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Start the daemon" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Start the daemon" }),
+  );
 
   expect(
     await screen.findByText(
@@ -99,7 +124,9 @@ it("names the account the daemon does not admit and which side is older", async 
     answer({ state: ListingState.ListingNotAdmitted, user: "sam" }),
   );
   render(<DaemonSection core={c} />);
-  expect(await screen.findByText(/sam isn’t admitted to the daemon/)).toBeDefined();
+  expect(
+    await screen.findByText(/sam isn’t admitted to the daemon/),
+  ).toBeDefined();
 
   c.daemonStatus.mockImplementation(async () =>
     answer({ state: ListingState.ListingUnsupported, daemonOlder: true }),
@@ -119,5 +146,7 @@ it("says so when the core could not read the daemon", async () => {
     />,
   );
 
-  expect(await screen.findByText(/The daemon isn’t answering: .*boom/)).toBeDefined();
+  expect(
+    await screen.findByText(/The daemon isn’t answering: .*boom/),
+  ).toBeDefined();
 });

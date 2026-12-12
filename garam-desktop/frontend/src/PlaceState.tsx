@@ -2,7 +2,9 @@ import { Button } from "@garam/design/ui/button";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { Disclosure } from "./Disclosure";
+import { useT } from "./i18n";
 import { message } from "./message";
+import type { Word } from "./messages.en";
 import {
   AdmitOutcome,
   type Core,
@@ -10,6 +12,7 @@ import {
   type DaemonStart,
   StartOutcome,
 } from "./place";
+import type { Say } from "./state";
 
 const START = "sudo systemctl start garam-bot-daemon.service";
 
@@ -22,6 +25,7 @@ interface Again {
 
 // The daemon's socket does not answer.
 export function ServiceDown({ core, detail, retry }: Again & { core: Core }) {
+  const t = useT();
   const [starting, setStarting] = useState(false);
   const [start, setStart] = useState<DaemonStart>();
   const [failure, setFailure] = useState<string>();
@@ -40,25 +44,20 @@ export function ServiceDown({ core, detail, retry }: Again & { core: Core }) {
       )
       .finally(() => setStarting(false));
   };
-  const reason = failure ?? (start && whyNot(start));
+  const reason = failure ?? (start && whyNot(start, t));
   return (
-    <Screen
-      title="Bots on this PC aren’t running"
-      body="The garam bot service on this PC stopped. Your bots elsewhere are not affected, and no work is lost: messages wait until the service is back."
-    >
+    <Screen title={t("place.downTitle")} body={t("place.downBody")}>
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={ask} disabled={starting}>
-          {starting ? "Starting…" : "Start the service"}
+          {starting ? t("place.starting") : t("place.start")}
         </Button>
-        <Disclosure label="What happened?">{detail}</Disclosure>
+        <Disclosure label={t("place.whatHappened")}>{detail}</Disclosure>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Asks for your password once.
-      </p>
+      <p className="text-xs text-muted-foreground">{t("place.asksPassword")}</p>
       {reason && (
         <div className="flex flex-col gap-2">
           <p role="alert" className="text-sm text-danger">
-            {reason} You can start it from a terminal:
+            {t("place.startFromTerminal", { reason })}
           </p>
           <Command core={core} text={START} />
         </div>
@@ -68,16 +67,19 @@ export function ServiceDown({ core, detail, retry }: Again & { core: Core }) {
 }
 
 // Why nothing started, absent for a start that worked.
-export function whyNot({ outcome, detail }: DaemonStart): string | undefined {
+export function whyNot(
+  { outcome, detail }: DaemonStart,
+  t: Say,
+): string | undefined {
   switch (outcome) {
     case StartOutcome.Started:
       return undefined;
     case StartOutcome.NoPkexec:
-      return "This PC can’t ask for your password here.";
+      return t("place.noPkexec");
     case StartOutcome.Refused:
-      return "The password was not accepted.";
+      return t("place.refused");
     case StartOutcome.StartFailed:
-      return `The service did not start: ${detail.replace(/\.$/, "")}.`;
+      return t("place.startFailed", { detail: detail.replace(/\.$/, "") });
     default:
       // Go's zero value, which the core never answers.
       return outcome satisfies StartOutcome.$zero;
@@ -94,6 +96,7 @@ export function NotAdmitted({
   retry,
   asked,
 }: Again & { core: Core; user: string; asked: { current: boolean } }) {
+  const t = useT();
   const [allowing, setAllowing] = useState(false);
   const [admit, setAdmit] = useState<DaemonAdmit>();
   const [failure, setFailure] = useState<string>();
@@ -119,17 +122,21 @@ export function NotAdmitted({
     // The ask is the page's, once for the run: a later render, or a
     // screen the person returns to, does not ask again.
   }, [asked, allow]);
-  const reason = failure ?? (admit && whyNotAllowed(admit));
+  const reason = failure ?? (admit && whyNotAllowed(admit, t));
   return (
     <Screen
-      title="Your account can’t see this PC’s bots"
-      body={`This PC’s bots are shared with the accounts its service allows. Allow ${user}, with your password.`}
+      title={t("place.notAdmittedTitle")}
+      body={t("place.notAdmittedBody", { user })}
     >
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={allow} disabled={allowing}>
-          {allowing ? "Allowing…" : reason ? "Try again" : "Allow this account"}
+          {allowing
+            ? t("place.allowing")
+            : reason
+              ? t("place.tryAgain")
+              : t("place.allow")}
         </Button>
-        <Disclosure label="What happened?">{detail}</Disclosure>
+        <Disclosure label={t("place.whatHappened")}>{detail}</Disclosure>
       </div>
       <p className="text-xs text-muted-foreground">
         Asks for your password once.
@@ -144,16 +151,19 @@ export function NotAdmitted({
 }
 
 // Why the account was not allowed, absent for an admit that worked.
-function whyNotAllowed({ outcome, detail }: DaemonAdmit): string | undefined {
+function whyNotAllowed(
+  { outcome, detail }: DaemonAdmit,
+  t: Say,
+): string | undefined {
   switch (outcome) {
     case AdmitOutcome.Admitted:
       return undefined;
     case AdmitOutcome.AdmitNoPkexec:
-      return "This PC can’t ask for your password here.";
+      return t("place.noPkexec");
     case AdmitOutcome.AdmitRefused:
-      return "The password was not accepted.";
+      return t("place.refused");
     case AdmitOutcome.AdmitFailed:
-      return `The account was not allowed: ${detail.replace(/\.$/, "")}.`;
+      return t("place.allowFailed", { detail: detail.replace(/\.$/, "") });
     default:
       // Go's zero value, which the core never answers.
       return outcome satisfies AdmitOutcome.$zero;
@@ -167,26 +177,25 @@ export function Unsupported({
   retry,
   busy,
 }: Again & { daemonOlder: boolean }) {
+  const t = useT();
+  const pack = daemonOlder ? "garam-bot-daemon" : "garam-desktop";
+  // The package name is set in code, so the sentence is cut where it
+  // stands in the language's word order.
+  const [before, after] = t(
+    daemonOlder ? "place.installDaemon" : "place.installApp",
+    { package: "{package}" },
+  ).split("{package}");
   return (
     <Screen
-      title={
-        daemonOlder
-          ? "Update the garam bot service to see this PC"
-          : "Update garam to see this PC"
-      }
-      body={
-        daemonOlder
-          ? "The garam bot service on this PC is too old for this app to read. Your bots keep working meanwhile."
-          : "The garam bot service on this PC was updated, and this app is too old to read it. Your bots keep working meanwhile."
-      }
+      title={t(
+        daemonOlder ? "place.updateDaemonTitle" : "place.updateAppTitle",
+      )}
+      body={t(daemonOlder ? "place.daemonOlder" : "place.appOlder")}
     >
       <p className="text-sm">
-        Install the newer{" "}
-        <code className="font-mono">
-          {daemonOlder ? "garam-bot-daemon" : "garam-desktop"}
-        </code>{" "}
-        package, the way you installed this one
-        {daemonOlder ? ", and restart the service." : ", and open garam again."}
+        {before}
+        <code className="font-mono">{pack}</code>
+        {after}
       </p>
       <CheckAgain retry={retry} busy={busy} detail={detail} />
     </Screen>
@@ -214,18 +223,20 @@ function Screen({
 }
 
 function CheckAgain({ retry, busy, detail }: Again) {
+  const t = useT();
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button onClick={retry} disabled={busy}>
-        {busy ? "Checking…" : "Check again"}
+        {busy ? t("place.checking") : t("place.checkAgain")}
       </Button>
-      <Disclosure label="Details">{detail}</Disclosure>
+      <Disclosure label={t("place.details")}>{detail}</Disclosure>
     </div>
   );
 }
 
 function Command({ core, text }: { core: Core; text: string }) {
-  const [label, setLabel] = useState("Copy");
+  const t = useT();
+  const [label, setLabel] = useState<Word>("place.copy");
   return (
     <div className="flex w-full items-start gap-2 rounded-xl border bg-muted p-3">
       <pre className="min-w-0 flex-1 font-mono text-xs break-all whitespace-pre-wrap">
@@ -236,12 +247,12 @@ function Command({ core, text }: { core: Core; text: string }) {
         size="sm"
         onClick={() =>
           void core.copy(text).then(
-            () => setLabel("Copied"),
-            () => setLabel("Couldn’t copy"),
+            () => setLabel("place.copied"),
+            () => setLabel("place.copyFailed"),
           )
         }
       >
-        {label}
+        {t(label)}
       </Button>
     </div>
   );

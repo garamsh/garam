@@ -24,7 +24,10 @@ export function Look() {
   const [theme, setTheme] = useState(storedTheme);
   const [failure, setFailure] = useState<string>();
   return (
-    <section aria-label={t("settings.look")} className="flex flex-col gap-4 pt-2">
+    <section
+      aria-label={t("settings.look")}
+      className="flex flex-col gap-4 pt-2"
+    >
       <h1 className="text-2xl font-bold tracking-tight">
         {t("settings.look")}
       </h1>
@@ -61,7 +64,9 @@ export function Look() {
               onChange={() => {
                 setFailure(undefined);
                 choose(value).catch((error) =>
-                  setFailure(t("look.languageFailed", { reason: message(error) })),
+                  setFailure(
+                    t("look.languageFailed", { reason: message(error) }),
+                  ),
                 );
               }}
               className="accent-primary"
@@ -69,7 +74,9 @@ export function Look() {
             {value === "system" ? t("look.languageSystem") : OWN_NAME[value]}
           </label>
         ))}
-        <p className="text-xs text-muted-foreground">{t("look.languageKept")}</p>
+        <p className="text-xs text-muted-foreground">
+          {t("look.languageKept")}
+        </p>
       </fieldset>
       {failure && (
         <p role="alert" className="text-xs text-danger">

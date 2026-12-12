@@ -8,7 +8,11 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import { AiAccounts } from "./AiAccounts";
-import { type AccountsAnswer, AccountsState, type EngineAccount } from "./place";
+import {
+  type AccountsAnswer,
+  AccountsState,
+  type EngineAccount,
+} from "./place";
 import { stubCore } from "./stubCore";
 
 afterEach(cleanup);
@@ -153,7 +157,9 @@ test("a refused rename keeps the form open and shows why", async () => {
   });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-  expect((await screen.findAllByText(/a label is one line/)).length).toBeGreaterThan(0);
+  expect(
+    (await screen.findAllByText(/a label is one line/)).length,
+  ).toBeGreaterThan(0);
   expect(screen.getByLabelText("Account name")).toBeDefined();
 });
 
@@ -183,8 +189,11 @@ test("a second reorder waits for the first one's answer", async () => {
   answer(read([account({ id: "b", label: "Work" }), account({})]));
   await waitFor(() =>
     expect(
-      (screen.getAllByRole("button", { name: "Move down" })[0] as HTMLButtonElement)
-        .disabled,
+      (
+        screen.getAllByRole("button", {
+          name: "Move down",
+        })[0] as HTMLButtonElement
+      ).disabled,
     ).toBe(false),
   );
   expect(orderAccounts).toHaveBeenCalledTimes(1);

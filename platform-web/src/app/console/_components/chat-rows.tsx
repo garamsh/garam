@@ -9,7 +9,7 @@ import { orgHref } from "./navigation";
 import type { ShellChat } from "./org-shell";
 
 const ROW =
-  "flex h-9 items-center gap-3 rounded-lg px-3 text-sm outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground";
+  "flex min-h-9 items-center py-1 gap-3 rounded-lg px-3 text-sm outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground";
 
 /** Where a chat opens: the Chat page with that conversation. */
 export function chatHref(org: string, withGrn: string): string {
@@ -21,6 +21,7 @@ export function ChatRow({
   org,
   chat,
   current,
+  preview,
   onNavigate,
   className,
 }: {
@@ -28,6 +29,8 @@ export function ChatRow({
   chat: ShellChat;
   /** Whether the chat is the one on screen. */
   current?: boolean;
+  /** Whether to draw the last message under the name. */
+  preview?: boolean;
   onNavigate?: () => void;
   className?: string;
 }) {
@@ -50,7 +53,14 @@ export function ChatRow({
         ) : (
           <MemberMark kind="person" name={chat.name} />
         )}
-        <span className="flex-1 truncate">{chat.name}</span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate">{chat.name}</span>
+          {preview && chat.last && (
+            <span className="truncate text-xs font-normal text-muted-foreground">
+              {chat.last}
+            </span>
+          )}
+        </span>
         {chat.unread > 0 && (
           <span
             aria-label={t("chat.unread", { count: chat.unread })}
@@ -69,11 +79,14 @@ export function ChatSections({
   org,
   rows,
   currentWith,
+  preview,
   onNavigate,
 }: {
   org: string;
   rows: readonly ShellChat[];
   currentWith?: string | null;
+  /** Whether each row carries its last message. */
+  preview?: boolean;
   onNavigate?: () => void;
 }) {
   const t = useTranslator();
@@ -103,6 +116,7 @@ export function ChatSections({
                 org={org}
                 chat={chat}
                 current={chat.with === currentWith}
+                preview={preview}
                 onNavigate={onNavigate}
               />
             ))}

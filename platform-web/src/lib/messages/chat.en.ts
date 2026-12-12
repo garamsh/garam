@@ -28,6 +28,7 @@ export const chatEn = {
   "chat.moreChats": "More chats",
   "chat.dock": "Chats",
   "chat.search": "Search chats",
+  "chat.searching": "Reading the rest of your chats…",
   "chat.noMatch": "No chats match.",
   "chat.allChats": "All chats",
   "chat.listUnavailable": "The chats could not be read.",

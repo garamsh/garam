@@ -50,11 +50,15 @@ record and nothing else.
 5. **The console shows the chats in a dock.** Anywhere in an
    organization's pages but the Chat page, a button at the bottom right
    carries the total unread and opens a folded panel of the caller's
-   groups and direct chats, each with its unread count. The panel
-   searches by name, closes on Escape and on any navigation, and ends in
-   a link to the Chat page. Choosing a chat goes to the Chat page with
-   that conversation open; the dock holds no thread of its own. It is
-   absent where the organization's chat is hidden from the caller.
+   groups and direct chats, each with its unread count and the last
+   message under its name. A New chat button opens the chooser on the
+   Chat page. The panel searches by name over every chat: opening it
+   reads the pages after the first by their cursor, up to twenty of
+   fifty, and the search runs over what was read. It closes on Escape
+   and on any navigation, and ends in a link to the Chat page. Choosing
+   a chat goes to the Chat page with that conversation open; the dock
+   holds no thread of its own. It is absent where the organization's
+   chat is hidden from the caller.
 6. **The list column under Chat carries the conversations.** Groups and
    direct chats, each with its unread count and the open one marked, a
    "+" that opens the new-chat chooser, and "More chats" for older ones,
@@ -79,6 +83,19 @@ record and nothing else.
   not live. A push channel is not decided here.
 - A person sees and answers a bot's reply in the same conversation; the
   bot side needs no screen.
+
+## Deviations from mockup 8
+
+The mockup is the owner's and is not kept in this repository, so these
+are named against what #2847 asked of it.
+
+- The list column draws no last-message line: its rows are one line
+  high so that a long list stays scannable, and the line is drawn in
+  the dock, where there are few rows.
+- The dock's search stops at twenty pages, a thousand chats; a caller
+  with more finds the rest on the Chat page.
+- The dock and the column show what the layout read, not a live count
+  (Consequences).
 
 ## Signs the decision was wrong
 

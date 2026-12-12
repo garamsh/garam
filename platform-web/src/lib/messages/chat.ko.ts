@@ -30,6 +30,7 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "chat.moreChats": "채팅 더 보기",
   "chat.dock": "채팅",
   "chat.search": "채팅 검색",
+  "chat.searching": "나머지 채팅을 불러오는 중…",
   "chat.noMatch": "일치하는 채팅이 없습니다.",
   "chat.allChats": "모든 채팅",
   "chat.listUnavailable": "채팅을 불러오지 못했습니다.",

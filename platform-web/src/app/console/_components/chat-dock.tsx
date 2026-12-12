@@ -2,7 +2,7 @@
 
 import { MessagesSquare, X } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
@@ -10,8 +10,12 @@ import { useTranslator } from "@/lib/messages/locale-context";
 
 import { ChatSections } from "./chat-rows";
 import { IntentLink } from "./intent-link";
+import { moreChats } from "./load-more-chats";
 import { orgHref, parseConsolePath } from "./navigation";
-import { useOrgShell } from "./org-shell";
+import { useOrgShell, type ShellChat, type ShellChats } from "./org-shell";
+
+/** The most pages the dock reads to search every chat, so a runaway cursor ends. */
+const PAGES = 20;
 
 /**
  * The floating Chats (ADR-0276, mockup 8 decision 8): a button at the
@@ -20,7 +24,9 @@ import { useOrgShell } from "./org-shell";
  * the layout read. A chat is entered on the Chat page, where the dock is
  * not drawn since that page lists them itself. It is drawn on every
  * other page of an organization whose chat the caller may read, and
- * folds again when a link of it is followed.
+ * folds again when a link of it is followed. Each row carries its last
+ * message, a button starts a new chat, and the search covers every chat:
+ * the pages after the layout's first are read when the dock is opened.
  */
 export function ChatDock() {
   const t = useTranslator();
@@ -39,6 +45,13 @@ export function ChatDock() {
   const setQuery = (next: string) =>
     setState({ at: pathname, open: true, query: next });
   const panel = useId();
+  const [rest, setRest] = useState<{
+    after: ShellChats;
+    rows: readonly ShellChat[];
+    next: string | null;
+  } | null>(null);
+  const [reading, read] = useTransition();
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -58,7 +71,35 @@ export function ChatDock() {
   ) {
     return null;
   }
-  const { rows, unread } = shell.chats;
+  const first = shell.chats;
+  const { unread } = first;
+  // What was read after the first page belongs to the read it followed.
+  const own = rest?.after === first ? rest : null;
+  const rows = [...first.rows, ...(own?.rows ?? [])];
+  const next = own ? own.next : first.next;
+
+  const readRest = () => {
+    if (!next || reading) return;
+    setFailed(false);
+    read(async () => {
+      const rows: ShellChat[] = [];
+      let cursor: string | null = next;
+      for (let i = 0; cursor && i < PAGES; i++) {
+        const page = await moreChats(location.org, cursor);
+        if (!page) {
+          setFailed(true);
+          break;
+        }
+        rows.push(...page.rows);
+        cursor = page.next;
+      }
+      setRest({
+        after: first,
+        rows: [...(own?.rows ?? []), ...rows],
+        next: cursor,
+      });
+    });
+  };
   const needle = query.trim().toLowerCase();
   const shown = needle
     ? rows.filter((row) => row.name.toLowerCase().includes(needle))
@@ -72,6 +113,13 @@ export function ChatDock() {
           aria-label={t("chat.dock")}
           className="flex max-h-[min(32rem,70svh)] w-80 flex-col gap-3 overflow-y-auto rounded-xl border bg-popover p-3 text-popover-foreground shadow-lg"
         >
+          <IntentLink
+            href={`${orgHref(location.org, "chat")}?new=1`}
+            onClick={() => setOpen(false)}
+            className="inline-flex h-9 items-center justify-center rounded-lg border px-3 text-sm font-medium hover:bg-accent"
+          >
+            {t("chat.new")}
+          </IntentLink>
           <Input
             type="search"
             value={query}
@@ -82,11 +130,22 @@ export function ChatDock() {
           <ChatSections
             org={location.org}
             rows={shown}
+            preview
             onNavigate={() => setOpen(false)}
           />
           {shown.length === 0 && (
             <p className="px-3 text-sm text-muted-foreground">
               {rows.length === 0 ? t("chat.empty") : t("chat.noMatch")}
+            </p>
+          )}
+          {reading && (
+            <p role="status" className="px-3 text-sm text-muted-foreground">
+              {t("chat.searching")}
+            </p>
+          )}
+          {failed && (
+            <p role="alert" className="px-3 text-sm text-muted-foreground">
+              {t("chat.moreFailed")}
             </p>
           )}
           {rows.length > 0 && (
@@ -104,7 +163,10 @@ export function ChatDock() {
         type="button"
         aria-expanded={open}
         aria-controls={open ? panel : undefined}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          setOpen(!open);
+          if (!open) readRest();
+        }}
         className="h-10 gap-2 rounded-full px-4 shadow-lg"
       >
         {open ? <X aria-hidden /> : <MessagesSquare aria-hidden />}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -587,4 +588,75 @@ func TestChat_AMemberCannotWriteToABotWhoseRegistrationEnded(t *testing.T) {
 	assert.Len(t, got.Messages, 2)
 	assert.False(t, got.CanPost)
 	assert.Equal(t, http.StatusNotFound, f.do(t, "POST", f.path("/chat/messages"), `{"to":"`+bot.Grn+`","body":"again"}`, f.member).Code)
+}
+
+// TestChat_ACredentialOfAnotherOrganizationOpensNothingHere holds that a
+// bot's credential is bound to its organization as well as to the bot: one
+// of another organization, even of a bot of the same name, is found
+// nothing, and ours reaches nothing there. The controls are each bot at its
+// own organization, which answer.
+func TestChat_ACredentialOfAnotherOrganizationOpensNothingHere(t *testing.T) {
+	f := newChatFixture(t)
+	bot, token := f.chatBot(t)
+	member := userGRNOf("member-sub").String()
+	f.say(t, f.member, bot.Grn, "for the bot")
+
+	elsewhere := createOrg(t, f.fixture, f.admin, "elsewhere")
+	rec := f.do(t, "POST", "/orgs/"+elsewhere+"/registered-bots", offerBody, f.admin)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	foreign := decodeBody[apigen.RegisteredBot](t, rec)
+	require.NotEqual(t, bot.Grn, foreign.Grn, "the setup produced a bot of another organization")
+	slug := foreign.Grn[strings.LastIndex(foreign.Grn, "/")+1:]
+	foreignPath := "/orgs/" + elsewhere + "/registered-bots/" + slug
+	require.Equal(t, http.StatusOK, f.do(t, "POST", foreignPath+"/approval", `{"soulVersion":1}`, f.admin).Code)
+	rec = f.do(t, "POST", foreignPath+"/credential", "", f.admin)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	foreignToken := decodeBody[apigen.RegisteredBotCredential](t, rec).Token
+	require.NotEqual(t, token, foreignToken)
+
+	f.store.participants[orgGRNOf(elsewhere)] = map[string]bool{foreign.Grn: true}
+	ours := f.botPath(bot, "/chat")
+	routes := []struct{ method, tail, body string }{
+		{"GET", "/chat", ""},
+		{"GET", "/chat/messages?with=" + member, ""},
+		{"POST", "/chat/messages", `{"to":"` + member + `","body":"x"}`},
+		{"POST", "/chat/read?with=" + member + "&upTo=x", ""},
+	}
+	assert.Equal(t, http.StatusOK, f.bearerDo(t, "GET", ours, "", token).Code, "control: the bot at its own organization")
+	assert.Equal(t, http.StatusOK, f.bearerDo(t, "GET", foreignPath+"/chat", "", foreignToken).Code, "control: the other bot at its own")
+	before := len(f.store.messages)
+	for _, r := range routes {
+		assert.Equal(t, http.StatusNotFound, f.bearerDo(t, r.method, f.botPath(bot, r.tail), r.body, foreignToken).Code,
+			"the credential of another organization at %s %s", r.method, r.tail)
+		assert.Equal(t, http.StatusNotFound, f.bearerDo(t, r.method, foreignPath+r.tail, r.body, token).Code,
+			"ours in the other organization at %s %s", r.method, r.tail)
+	}
+	assert.Len(t, f.store.messages, before, "nothing was written by a refused call")
+}
+
+// TestChat_ARegistrationNotYetAcceptedHasNoChat holds that a bot whose
+// registration is requested and not accepted has no credential to chat
+// with, and that the chat does not take a message for it.
+func TestChat_ARegistrationNotYetAcceptedHasNoChat(t *testing.T) {
+	f := newChatFixture(t)
+	bot := f.request(t, offerBody)
+	member := userGRNOf("member-sub").String()
+	require.Equal(t, apigen.RegisteredBotStateRequested, bot.State)
+	assert.Equal(t, http.StatusConflict, f.do(t, "POST", f.botPath(bot, "/credential"), "", f.member).Code, "none is given before the acceptance")
+
+	assert.Equal(t, http.StatusUnauthorized, f.bearerDo(t, "GET", f.botPath(bot, "/chat"), "", "garam_rbt_unissued").Code)
+	assert.Equal(t, http.StatusNotFound,
+		f.do(t, "POST", f.path("/chat/messages"), `{"to":"`+bot.Grn+`","body":"hello"}`, f.member).Code,
+		"a member's message to a bot that is not a participant yet is not taken")
+	assert.Empty(t, f.store.messages)
+
+	// Control: the same bot accepted and joined is written to and writes.
+	require.Equal(t, http.StatusOK, f.do(t, "POST", f.botPath(bot, "/approval"), `{"soulVersion":1}`, f.admin).Code)
+	rec := f.do(t, "POST", f.botPath(bot, "/credential"), "", f.member)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	token := decodeBody[apigen.RegisteredBotCredential](t, rec).Token
+	f.store.participants[orgGRNOf(f.slug)][bot.Grn] = true
+	f.say(t, f.member, bot.Grn, "hello")
+	assert.Equal(t, http.StatusCreated,
+		f.bearerDo(t, "POST", f.botPath(bot, "/chat/messages"), `{"to":"`+member+`","body":"hi"}`, token).Code)
 }

@@ -10,6 +10,9 @@ import {
 import { LocaleProvider } from "@/lib/messages/locale-context";
 
 const path = vi.hoisted(() => ({ current: "/console/orgs/acme/agents" }));
+const more = vi.hoisted(() => ({ moreChats: vi.fn() }));
+
+vi.mock("@/app/console/_components/load-more-chats", () => more);
 
 vi.mock("next/navigation", () => ({
   usePathname: () => path.current,
@@ -49,6 +52,7 @@ function renderDock(shellChats: ShellChats | null | undefined = chats) {
 
 beforeEach(() => {
   path.current = "/console/orgs/acme/agents";
+  more.moreChats.mockReset();
 });
 
 describe("the floating Chats", () => {
@@ -101,6 +105,93 @@ describe("the floating Chats", () => {
 
     await userEvent.type(screen.getByRole("searchbox"), "zzz");
     expect(screen.getByText("No chats match.")).toBeInTheDocument();
+  });
+
+  it("draws each chat's last message under its name, and the new chat button", async () => {
+    renderDock();
+
+    await userEvent.click(screen.getByRole("button", { name: /Chats/ }));
+
+    const panel = screen.getByRole("region", { name: "Chats" });
+    expect(within(panel).getByText("ship it")).toBeInTheDocument();
+    expect(within(panel).getByText("ok")).toBeInTheDocument();
+    expect(
+      within(panel).getByRole("link", { name: "New chat" }),
+    ).toHaveAttribute("href", "/console/orgs/acme/chat?new=1");
+  });
+
+  it("searches every chat, reading the pages after the first when it opens", async () => {
+    more.moreChats
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            with: "grn:acme/iam/user/zed",
+            group: false,
+            name: "Zed",
+            unread: 0,
+            last: "late",
+          },
+        ],
+        next: "cursor-3",
+        unread: 9,
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            with: "grn:acme/iam/user/yan",
+            group: false,
+            name: "Yan",
+            unread: 0,
+            last: null,
+          },
+        ],
+        next: null,
+        unread: 9,
+      });
+    renderDock();
+
+    await userEvent.click(screen.getByRole("button", { name: /Chats/ }));
+    await userEvent.type(
+      screen.getByRole("searchbox", { name: "Search chats" }),
+      "yan",
+    );
+
+    expect(
+      await screen.findByRole("link", { name: /Yan/ }),
+      "a chat of the third page is found",
+    ).toBeInTheDocument();
+    expect(more.moreChats.mock.calls).toEqual([
+      ["acme", "cursor-2"],
+      ["acme", "cursor-3"],
+    ]);
+    expect(screen.queryByRole("link", { name: /Zed/ })).not.toBeInTheDocument();
+  });
+
+  it("reads the rest once, and not at all where the first page was the last", async () => {
+    more.moreChats.mockResolvedValue({ rows: [], next: null, unread: 9 });
+    renderDock();
+    const button = screen.getByRole("button", { name: /Chats/ });
+
+    await userEvent.click(button);
+    await screen.findByRole("link", { name: "All chats" });
+    await userEvent.click(button);
+    await userEvent.click(button);
+    expect(
+      more.moreChats,
+      "reopened, nothing is left to read",
+    ).toHaveBeenCalledTimes(1);
+  });
+
+  it("says so, and keeps searching what it has, when a later page cannot be read", async () => {
+    more.moreChats.mockResolvedValue(null);
+    renderDock();
+
+    await userEvent.click(screen.getByRole("button", { name: /Chats/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "More chats could not be read.",
+    );
+    expect(screen.getByRole("link", { name: /Mina/ })).toBeInTheDocument();
   });
 
   it("folds again on Escape and when a chat is chosen", async () => {
@@ -158,6 +249,14 @@ describe("the floating Chats", () => {
       screen.queryByRole("button", { name: /Chats/ }),
       "a denied or unanswered read draws no dock",
     ).not.toBeInTheDocument();
+  });
+
+  it("does not read further where the first page was all there is", async () => {
+    renderDock({ ...chats, next: null });
+
+    await userEvent.click(screen.getByRole("button", { name: /Chats/ }));
+
+    expect(more.moreChats).not.toHaveBeenCalled();
   });
 
   it("says there is no chat yet when the list is empty", async () => {

@@ -616,7 +616,7 @@ func TestAdapter_ChoosesATasksModelOnTheRunningAgentAndTheSessionsForTheNext(t *
 	assert.Equal(t, small.PID, back.PID, "the agent runs on")
 }
 
-func TestAdapter_StartsTheAgentAgainToReturnToItsDefaultModel(t *testing.T) {
+func TestAdapter_ChoosesTheAgentsDefaultModelAgainWithoutStartingItAgain(t *testing.T) {
 	r := newRig(t, fakeProfile())
 	r.start("s", r.spec)
 	seenWith := func(id, model string) agentSeen {
@@ -629,8 +629,25 @@ func TestAdapter_StartsTheAgentAgainToReturnToItsDefaultModel(t *testing.T) {
 	small := seenWith("one", "fake-small")
 	assert.Equal(t, "fake-small", small.Model)
 	back := seenWith("two", "")
+	assert.Equal(t, "fake-default", back.Model, "the next task, given none, runs on the agent's default")
+	assert.Equal(t, small.PID, back.PID, "the agent runs on, and its conversation with it")
+}
+
+func TestAdapter_StartsTheAgentAgainToReturnToADefaultItDoesNotName(t *testing.T) {
+	r := newRig(t, fakeProfile(fakeNoDefault+"=1"))
+	r.start("s", r.spec)
+	seenWith := func(id, model string) agentSeen {
+		var s agentSeen
+		task := v1alpha1.TaskRequest{ID: id, Input: []v1alpha1.Input{{Text: askEnv}}, Model: model}
+		require.NoError(t, json.Unmarshal([]byte(said(t, r.runWith("s", task))), &s))
+		return s
+	}
+
+	small := seenWith("one", "fake-small")
+	assert.Equal(t, "fake-small", small.Model)
+	back := seenWith("two", "")
 	assert.Empty(t, back.Model, "the next task, given none, runs on the agent's default")
-	assert.NotEqual(t, small.PID, back.PID, "an agent cannot return to its default, so it is started again")
+	assert.NotEqual(t, small.PID, back.PID, "an agent that names no default is started again to return to it")
 }
 
 func TestAdapter_FailsATaskThatNamesAModelAnAgentOffersNoOptionFor(t *testing.T) {

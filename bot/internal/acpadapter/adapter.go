@@ -163,6 +163,8 @@ type agent struct {
 	// model is the model the agent runs on, empty for its own default, and modelOption the
 	// identifier of the agent's model option, empty where it offers none (WMODEL-1).
 	model, modelOption string
+	// defaultModel is the model option's value when the agent started, empty where it named none.
+	defaultModel string
 }
 
 // prepare makes the session's folder, its proxies and the agent's environment.
@@ -346,17 +348,24 @@ func (s *session) open(ctx context.Context, a *agent, model string) error {
 	a.id = created.SessionID
 	for _, option := range created.ConfigOptions {
 		if option.Category == "model" {
-			a.modelOption = option.ID
+			a.modelOption, a.defaultModel = option.ID, option.CurrentValue
 		}
 	}
 
 	return s.choose(ctx, a, model)
 }
 
-// choose has a run on model, the agent's own default where it is empty and it was started on that.
+// choose has a run on model, or on the agent's own default where model is empty: the value its model
+// option held at the start, which the agent names in session/new.
 func (s *session) choose(ctx context.Context, a *agent, model string) error {
 	if model == "" {
-		return nil
+		if a.model == "" {
+			return nil
+		}
+		model = a.defaultModel
+		if model == "" {
+			return errors.New("the agent named no default model to return to")
+		}
 	}
 	if a.modelOption == "" {
 		return fmt.Errorf("the agent offers no model to choose, and the session names %s", model)
@@ -366,6 +375,9 @@ func (s *session) choose(ctx context.Context, a *agent, model string) error {
 		return fmt.Errorf("choose the model %s: %w", model, err)
 	}
 	a.model = model
+	if model == a.defaultModel {
+		a.model = ""
+	}
 
 	return nil
 }
@@ -387,13 +399,13 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 	a := s.agent
 	s.mu.Unlock()
 	model := cmp.Or(task.Model, s.spec.Model.Name)
-	if a != nil && !a.hasExited() && (!maps.Equal(a.env, task.Environment) || (model == "" && a.model != "")) {
+	if a != nil && !a.hasExited() && (!maps.Equal(a.env, task.Environment) || (model == "" && a.model != "" && a.defaultModel == "")) {
 		a.stop()
 		a = nil
 	}
 	if a != nil && !a.hasExited() && model != a.model {
-		// A model is chosen on the agent already running; one taken back restarts it, for an agent
-		// has no way to return to its default (WMODEL-1).
+		// A model is chosen on the agent already running, and its default is chosen again to take one
+		// back. An agent that names no default is started again above (WMODEL-1).
 		change, cancel := context.WithTimeout(ctx, s.cfg.StartTimeout)
 		err := s.choose(change, a, model)
 		cancel()

@@ -164,23 +164,85 @@ func TestUpdateBot_ReplacesTheFormAndKeepsWhatItDoesNotEdit(t *testing.T) {
 	assert.False(t, after.Stopping)
 }
 
-func TestUpdateBot_WaitsForTheTaskInHandAndReplacesAtTheRevisionAPendingStopGave(t *testing.T) {
+func TestUpdateBot_ReplacesTheBotOnlyOnceTheTaskHasEnded(t *testing.T) {
 	daemon := serve(t)
-	client := place.New(nil)
+	var waits int
+	var roleWhileWaiting []string
+	client := place.New(func(_ context.Context, _ time.Duration) error {
+		waits++
+		roleWhileWaiting = append(roleWhileWaiting, rawBot(t, "mira").Spec.Persona.Role)
+		if waits == 2 {
+			return daemon.EndTask("mira", v1alpha1.OutcomeDone, nil, 0)
+		}
+		return nil
+	})
 	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
 	require.NoError(t, err)
 	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
 
 	require.NoError(t, client.UpdateBot(t.Context(), "mira", settings("Engineer")))
 
-	after, err := client.Describe(t.Context(), "mira")
+	assert.Equal(t, 2, waits, "it replaced when the task ended, not at the first look")
+	assert.Equal(t, []string{"Game Lead", "Game Lead"}, roleWhileWaiting, "the Bot was not replaced while its task ran")
+	assert.Equal(t, "Engineer", rawBot(t, "mira").Spec.Persona.Role)
+}
+
+func TestUpdateBot_ChangesNothingWhereTheAppQuitsWhileTheTaskRuns(t *testing.T) {
+	daemon := serve(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	client := place.New(func(_ context.Context, _ time.Duration) error {
+		cancel()
+		return ctx.Err()
+	})
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
 	require.NoError(t, err)
-	assert.Equal(t, "Engineer", after.Settings.Definition.Role)
-	assert.False(t, after.Stopped)
-	assert.False(t, after.Stopping)
-	bots, err := client.Bots(t.Context())
+	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
+
+	err = client.UpdateBot(ctx, "mira", settings("Engineer"))
+
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Equal(t, "Game Lead", rawBot(t, "mira").Spec.Persona.Role)
+}
+
+func TestUpdateBot_ChangesNothingOfABotStartedWhileItWaited(t *testing.T) {
+	daemon := serve(t)
+	var client *place.Client
+	client = place.New(func(ctx context.Context, _ time.Duration) error {
+		_, err := client.Start(ctx, "mira")
+		return err
+	})
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
 	require.NoError(t, err)
-	require.NotNil(t, bots[0].Activity.Current, "the task in hand was not cut off")
+	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
+
+	err = client.UpdateBot(t.Context(), "mira", settings("Engineer"))
+
+	require.ErrorIs(t, err, place.ErrStartedMeanwhile)
+	assert.Equal(t, "Game Lead", rawBot(t, "mira").Spec.Persona.Role)
+}
+
+func TestDeclareHub_ReplacesTheBotOnlyOnceTheTaskHasEnded(t *testing.T) {
+	daemon := serve(t)
+	var waits int
+	var hubWhileWaiting []int
+	client := place.New(func(_ context.Context, _ time.Duration) error {
+		waits++
+		hubWhileWaiting = append(hubWhileWaiting, len(rawBot(t, "mira").Spec.Permissions.Tools))
+		if waits == 2 {
+			return daemon.EndTask("mira", v1alpha1.OutcomeDone, nil, 0)
+		}
+		return nil
+	})
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	withoutHub(t, client, "mira")
+	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
+
+	require.NoError(t, client.DeclareHub(t.Context(), "mira"))
+
+	assert.Equal(t, []int{0, 0}, hubWhileWaiting)
+	assert.Equal(t, []declared.ToolPermission{{Name: place.HubEntry}}, rawBot(t, "mira").Spec.Permissions.Tools)
 }
 
 func TestUpdateBot_KeepsABotThatWasStoppedStopped(t *testing.T) {
@@ -233,28 +295,6 @@ func withoutHub(t *testing.T, client *place.Client, name string) {
 	require.NoError(t, err)
 	_, err = client.Replace(t.Context(), place.OfBot(bot), described.Revision)
 	require.NoError(t, err)
-}
-
-func TestDeclareHub_AddsTheEntryToABotWithoutItAndKeepsItsTaskInHand(t *testing.T) {
-	daemon := serve(t)
-	client := place.New(nil)
-	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
-	require.NoError(t, err)
-	withoutHub(t, client, "mira")
-	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
-
-	require.NoError(t, client.DeclareHub(t.Context(), "mira"))
-
-	got := rawBot(t, "mira")
-	assert.Equal(t, []declared.ToolPermission{{Name: place.HubEntry}}, got.Spec.Permissions.Tools)
-	assert.Equal(t, "Game Lead", got.Spec.Persona.Role, "nothing else changed")
-	after, err := client.Describe(t.Context(), "mira")
-	require.NoError(t, err)
-	assert.False(t, after.Stopped)
-	assert.False(t, after.Stopping)
-	bots, err := client.Bots(t.Context())
-	require.NoError(t, err)
-	require.NotNil(t, bots[0].Activity.Current, "the task in hand was not cut off")
 }
 
 func TestDeclareHub_LeavesABotThatDeclaresIt(t *testing.T) {

@@ -49,6 +49,11 @@ const deletePoll = 2 * time.Second
 var ErrNoClass = errorx.New(errorx.KindInvalidArgument,
 	"the place holds no WorkspaceClass of that name")
 
+// ErrStartedMeanwhile is a Bot that was started again while it waited
+// to stop for a change, which cancelled the stop and left it unchanged.
+var ErrStartedMeanwhile = errorx.New(errorx.KindAborted,
+	"the bot was started again while it waited for its task to end, so it was not changed")
+
 // Definition is the part of a bot that says who it is and how it
 // thinks (garam-bot#1450).
 type Definition struct {
@@ -281,8 +286,8 @@ func (d Described) own() error {
 }
 
 // UpdateBot replaces the Bot name's settings after its current task:
-// it stops the Bot after the task, replaces the object at the revision
-// it then has, and starts it again. A Bot that was stopped stays so. A
+// it stops the Bot after the task, waits until the task has ended,
+// replaces the object at the revision it then has, and starts it again. A Bot that was stopped stays so. A
 // daemon too old to wait for the task is ErrUnsupported and the Bot is
 // left alone. Whatever fails after the stop starts the Bot again.
 func (c *Client) UpdateBot(ctx context.Context, name string, s Settings) error {
@@ -333,8 +338,11 @@ func (c *Client) SetModel(ctx context.Context, name, model string) error {
 
 // edit changes the Bot name's object by change after its current task:
 // it refuses a Bot the app may not write, runs ready where it is given,
-// stops the Bot after the task, changes the object at the revision it
-// then has, and starts it again. A Bot that was stopped stays so.
+// stops the Bot after the task, waits until the Bot has stopped, which
+// is when the task has ended, changes the object at the revision it
+// then has, and starts it again. A Bot that was stopped stays so. Where
+// ctx ends while the task runs, or a start cancels the stop, nothing is
+// changed.
 func (c *Client) edit(ctx context.Context, name string, ready func() error, change func(*declared.BotSpec)) error {
 	before, err := c.Describe(ctx, name)
 	if err != nil {
@@ -349,7 +357,12 @@ func (c *Client) edit(ctx context.Context, name string, ready func() error, chan
 		}
 	}
 	if !before.Stopped {
-		if _, err := c.Stop(ctx, name, StopAfterCurrent); err != nil {
+		if !before.Stopping {
+			if _, err := c.Stop(ctx, name, StopAfterCurrent); err != nil {
+				return err
+			}
+		}
+		if err := c.awaitStopped(ctx, name); err != nil {
 			return err
 		}
 	}
@@ -361,6 +374,28 @@ func (c *Client) edit(ctx context.Context, name string, ready func() error, chan
 		err = errors.Join(err, fmt.Errorf("%s is stopped and was not started again: %w", name, startErr))
 	}
 	return err
+}
+
+// awaitStopped waits until the Bot name has stopped, which a stop after
+// the current task does once the task has ended. A Bot started again
+// meanwhile is ErrStartedMeanwhile, one deleted is ErrNotFound, and ctx
+// ending leaves the stop pending.
+func (c *Client) awaitStopped(ctx context.Context, name string) error {
+	for {
+		bot, err := c.Describe(ctx, name)
+		if err != nil {
+			return err
+		}
+		switch {
+		case bot.Stopped:
+			return nil
+		case !bot.Stopping:
+			return errorx.Wrap(ErrStartedMeanwhile, name)
+		}
+		if err := c.sleep(ctx, deletePoll); err != nil {
+			return fmt.Errorf("%s is stopping and was not changed: %w", name, err)
+		}
+	}
 }
 
 // replaceBot reads the Bot again, since a pending stop changed its

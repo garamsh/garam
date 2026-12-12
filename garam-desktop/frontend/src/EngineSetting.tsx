@@ -123,7 +123,7 @@ export function EngineSetting({
                   Engine
                 </label>
                 <span id={hint} className="text-xs text-muted-foreground">
-                  Changing it restarts the bot and stops its current task.
+                  Changing it waits for the bot’s current task, then restarts the bot.
                 </span>
               </div>
               <select
@@ -178,7 +178,7 @@ export function EngineSetting({
         >
           <p className="text-sm">
             {bot.activity.current
-              ? "Changing the engine restarts the bot and stops this task."
+              ? "Changing the engine waits for this task to end, then restarts the bot."
               : "Changing the engine restarts the bot."}
           </p>
           {signIn?.kind === SignInKind.SignInPlace &&

@@ -106,7 +106,7 @@ test("names the choice Engine and describes what a change does", async () => {
 
   const hint = select().getAttribute("aria-describedby")!;
   expect(document.getElementById(hint)?.textContent).toBe(
-    "Changing it restarts the bot and stops its current task.",
+    "Changing it waits for the bot’s current task, then restarts the bot.",
   );
 });
 
@@ -185,7 +185,7 @@ test.each([
   [
     "busy",
     busy,
-    "Changing the engine restarts the bot and stops this task.",
+    "Changing the engine waits for this task to end, then restarts the bot.",
     "Reviewing PR #412",
   ],
   ["idle", idle, "Changing the engine restarts the bot.", "no task"],

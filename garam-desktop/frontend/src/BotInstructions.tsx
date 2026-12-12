@@ -86,7 +86,7 @@ export function BotInstructions({
         <div className="flex items-center justify-end gap-3">
           {!bot.stopped && (
             <span className="text-xs text-muted-foreground">
-              Saving restarts the bot and stops its current task.
+              Saving waits for the bot’s current task, then restarts the bot.
             </span>
           )}
           <Button onClick={save} disabled={saving || text === kept}>

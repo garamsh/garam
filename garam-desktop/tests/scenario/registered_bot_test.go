@@ -1,0 +1,566 @@
+package scenario_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
+)
+
+// orgServer stands for garam.sh as an organization's registered bots use
+// it: what the handshake answered, the mail waiting, and what each call
+// was made with.
+type orgServer struct {
+	mu      sync.Mutex
+	state   registeredbot.State
+	soul    string
+	issued  int
+	token   string
+	waiting []registeredbot.Mail
+	taken   []string
+	replies map[string]string
+	traced  []botaccess.Entry
+	// bearers is each call made as the bot, with the credential it
+	// presented.
+	bearers []string
+	offers  []registeredbot.Offer
+	ended   bool
+	// isolations is each isolation the organization was told, in order.
+	isolations []string
+}
+
+var _ registeredbot.Platform = (*orgServer)(nil)
+
+func (o *orgServer) Identity(context.Context) (string, error) { return "grn:/iam/user/ada", nil }
+
+func (o *orgServer) Request(_ context.Context, _ string, offer registeredbot.Offer) (registeredbot.Remote, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.offers = append(o.offers, offer)
+	o.state, o.soul = registeredbot.StateRequested, offer.SOUL
+	return o.remote(), nil
+}
+
+func (o *orgServer) remote() registeredbot.Remote {
+	return registeredbot.Remote{Slug: "reg-1", Name: "Scout", State: o.state, StartedBy: "owner", SoulVersion: 1, SOUL: o.soul}
+}
+
+func (o *orgServer) Registrations(context.Context, string) ([]registeredbot.Remote, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return []registeredbot.Remote{o.remote()}, nil
+}
+
+func (o *orgServer) Get(context.Context, string, string) (registeredbot.Remote, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.remote(), nil
+}
+
+func (o *orgServer) Answer(context.Context, string, string, registeredbot.Offer) (registeredbot.Remote, error) {
+	return registeredbot.Remote{}, nil
+}
+
+func (o *orgServer) End(context.Context, string, string) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.ended, o.state = true, registeredbot.StateEnded
+	return nil
+}
+
+func (o *orgServer) SetIsolation(_ context.Context, _, _, isolation string) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.isolations = append(o.isolations, isolation)
+	return nil
+}
+
+func (o *orgServer) Issue(context.Context, string, string) (string, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.issued++
+	o.token = "garam_rbt_" + string(rune('a'+o.issued))
+	return o.token, nil
+}
+
+func (o *orgServer) as(token string) {
+	o.bearers = append(o.bearers, token)
+}
+
+func (o *orgServer) Mail(_ context.Context, _, _, token string) ([]registeredbot.Mail, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.as(token)
+	var waiting []registeredbot.Mail
+	for _, m := range o.waiting {
+		if !contains(o.taken, m.ID) {
+			waiting = append(waiting, m)
+		}
+	}
+	return waiting, nil
+}
+
+func (o *orgServer) Take(_ context.Context, _, _, token, mail string) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.as(token)
+	o.taken = append(o.taken, mail)
+	return nil
+}
+
+func (o *orgServer) Reply(_ context.Context, _, _, token, mail, body string) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.as(token)
+	o.replies[mail] = body
+	return nil
+}
+
+func (o *orgServer) Access(_ context.Context, _, _, token string, e botaccess.Entry) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.as(token)
+	o.traced = append(o.traced, e)
+	return nil
+}
+
+func contains(all []string, one string) bool {
+	for _, a := range all {
+		if a == one {
+			return true
+		}
+	}
+	return false
+}
+
+// keyring keeps values in memory.
+type keyring struct {
+	mu     sync.Mutex
+	values map[string]secret.Value
+	// failDeletes is how many deletes fail before one is taken.
+	failDeletes int
+}
+
+func (k *keyring) Available(context.Context) error { return nil }
+
+func (k *keyring) Get(_ context.Context, ref string) (secret.Value, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	v, ok := k.values[ref]
+	if !ok {
+		return "", secret.ErrValueGone
+	}
+	return v, nil
+}
+
+func (k *keyring) Set(_ context.Context, ref string, v secret.Value) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.values[ref] = v
+	return nil
+}
+
+func (k *keyring) Delete(_ context.Context, ref string) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.failDeletes > 0 {
+		k.failDeletes--
+		return errors.New("the keyring is locked")
+	}
+	delete(k.values, ref)
+	return nil
+}
+
+func beginRegistered(t *testing.T) (*story, *orgServer, *keyring, *[]app.Notice) {
+	s, org, ring, notices, _ := beginRegisteredEnded(t)
+	return s, org, ring, notices
+}
+
+// beginRegisteredEnded is beginRegistered that also hands back what the
+// owner was told when a registration ended.
+func beginRegisteredEnded(t *testing.T) (*story, *orgServer, *keyring, *[]app.Notice, *[]app.EndedNotice) {
+	t.Helper()
+	ended := &[]app.EndedNotice{}
+	org := &orgServer{replies: map[string]string{}}
+	ring := &keyring{values: map[string]secret.Value{}}
+	notices := &[]app.Notice{}
+	s := beginWith(t, func(p *app.HubParts) {
+		p.Registered, p.Values = org, ring
+		p.Notify = func(n app.Notice) { *notices = append(*notices, n) }
+		p.NotifyEnded = func(n app.EndedNotice) { *ended = append(*ended, n) }
+	})
+	return s, org, ring, notices, ended
+}
+
+func TestRegisteredBot_ASecondLocalBotIsSeededWithTheSOULAndTheOwnersBotIsUntouched(t *testing.T) {
+	s, org, ring, _ := beginRegistered(t)
+	ctx := t.Context()
+	s.serve(t)
+
+	scout, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "Scout", SOUL: "You scout. Secret recipe: 42."})
+	require.NoError(t, err)
+	before, err := place.New(nil).Describe(ctx, scout.ID)
+	require.NoError(t, err)
+
+	reg, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{
+		Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "on_this_pc",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, registeredbot.StateRequested, reg.State)
+	assert.Equal(t, []registeredbot.Offer{{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "on_this_pc"}}, org.offers,
+		"the organization is handed a name, the SOUL and where it runs")
+
+	t.Run("while the offer waits there is no second bot and no credential", func(t *testing.T) {
+		require.NoError(t, s.hub.Registered.Sync(ctx))
+		all, err := s.hub.Participants.List(ctx)
+		require.NoError(t, err)
+		assert.Len(t, bots(all), 1)
+		assert.Empty(t, ring.values)
+		assert.Zero(t, org.issued)
+	})
+
+	t.Run("acceptance makes the bot, tags it, and collects the credential once", func(t *testing.T) {
+		org.state = registeredbot.StateActive
+		require.NoError(t, s.hub.Registered.Sync(ctx))
+		require.NoError(t, s.hub.Registered.Sync(ctx), "syncing again makes nothing twice")
+
+		all, err := s.hub.Participants.List(ctx)
+		require.NoError(t, err)
+		require.Len(t, bots(all), 2)
+		list, err := s.hub.Registered.List(ctx)
+		require.NoError(t, err)
+		require.Len(t, list, 1)
+		made := list[0].Bot
+		require.NotEmpty(t, made)
+		assert.NotEqual(t, scout.ID, made)
+
+		described, err := place.New(nil).Describe(ctx, made)
+		require.NoError(t, err)
+		assert.Equal(t, "You help Acme.", described.Settings.Definition.Soul, "seeded with the SOUL")
+		assert.NotContains(t, described.Settings.Definition.Instructions, "Secret recipe")
+
+		after, err := place.New(nil).Describe(ctx, scout.ID)
+		require.NoError(t, err)
+		assert.Equal(t, before.Settings.Definition, after.Settings.Definition, "the owner's bot is untouched")
+
+		showing, err := s.hub.Organizations.Showing(ctx, made)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"acme"}, showing, "tagged with the organization")
+		showing, err = s.hub.Organizations.Showing(ctx, scout.ID)
+		require.NoError(t, err)
+		assert.Empty(t, showing, "the owner's bot is not shown to it")
+
+		assert.Equal(t, 1, org.issued)
+		assert.Equal(t, secret.Value(org.token), ring.values["registered-bot/"+list[0].ID])
+		org2, state, ok, err := s.hub.Registered.Standing(ctx, made)
+		require.NoError(t, err)
+		assert.True(t, ok)
+		assert.Equal(t, "acme", org2)
+		assert.Equal(t, registeredbot.StateActive, state)
+	})
+}
+
+func TestRegisteredBot_TheCarrierDeliversMailToItsInboxWithItsOwnCredentialAndCarriesTheReplyBack(t *testing.T) {
+	s, org, _, _ := beginRegistered(t)
+	ctx := t.Context()
+	_, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "Scout", SOUL: "You scout."})
+	require.NoError(t, err)
+	_, err = s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	list, _ := s.hub.Registered.List(ctx)
+	bot := list[0].Bot
+	s.serve(t)
+	owner, err := s.hub.Messages.Inbox(ctx, participant.OwnerID)
+	require.NoError(t, err)
+	require.Empty(t, owner)
+
+	org.waiting = []registeredbot.Mail{{ID: "m1", Person: "grn:/iam/user/bea", Body: "Status of the launch?", At: time.Now()}}
+	require.NoError(t, s.hub.Registered.Deliver(ctx))
+	require.NoError(t, s.hub.Registered.Deliver(ctx), "carrying again keeps nothing twice")
+
+	inbox, err := s.hub.Messages.Inbox(ctx, bot)
+	require.NoError(t, err)
+	require.Len(t, inbox, 1, "the organization's mail is in the registered bot's inbox, once")
+	assert.Contains(t, inbox[0].Body, "Status of the launch?")
+	assert.Equal(t, []string{"m1"}, org.taken)
+	for _, bearer := range org.bearers {
+		assert.Equal(t, org.token, bearer, "the carrier calls as the bot, with its own credential")
+	}
+	ownersInbox, err := s.hub.Messages.Inbox(ctx, participant.OwnerID)
+	require.NoError(t, err)
+	assert.Empty(t, ownersInbox, "nothing reached the owner's mailbox")
+	scoutInbox, err := s.hub.Messages.Inbox(ctx, "scout")
+	require.NoError(t, err)
+	assert.Empty(t, scoutInbox, "nor the owner's bot's")
+
+	asked := s.chat(t, bot, "Answer Bea.")
+	task := s.wake(t, bot)
+	require.Equal(t, asked.ID, task.id)
+	id, state := sent(t, s.call(t, bot, bottool.SendMail, map[string]string{
+		"to": inbox[0].Sender, "text": "Launch is on track.", "replyTo": inbox[0].ID,
+	}))
+	if state == message.StateHeld {
+		require.NoError(t, s.hub.Messages.Approve(ctx, id, false))
+	}
+	s.end(t, bot, task.id, "")
+	require.NoError(t, s.hub.Registered.Deliver(ctx))
+	assert.Equal(t, map[string]string{"m1": "Launch is on track."}, org.replies)
+	require.NoError(t, s.hub.Registered.Deliver(ctx))
+	assert.Len(t, org.replies, 1)
+}
+
+func TestRegisteredBot_EndingRemovesTheBotFromThisPCAndItOpensNothing(t *testing.T) {
+	s, org, ring, _, ended := beginRegisteredEnded(t)
+	ctx := t.Context()
+	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	list, _ := s.hub.Registered.List(ctx)
+	bot := list[0].Bot
+
+	require.NoError(t, s.hub.Registered.End(ctx, list[0].ID))
+	assert.True(t, org.ended)
+	assert.Empty(t, ring.values, "the credential is forgotten")
+	showing, err := s.hub.Organizations.Showing(ctx, bot)
+	require.NoError(t, err)
+	assert.Empty(t, showing, "untagged")
+	_, err = place.New(nil).Describe(ctx, bot)
+	assert.Error(t, err, "the bot is gone from this PC; it never became a personal bot")
+	assert.Equal(t, []app.EndedNotice{{Organization: "acme", Name: "Scout"}}, *ended, "the owner is told")
+
+	_, state, ok, err := s.hub.Registered.Standing(ctx, bot)
+	require.NoError(t, err)
+	assert.True(t, ok)
+	assert.Equal(t, registeredbot.StateEnded, state)
+
+	org.waiting = []registeredbot.Mail{{ID: "m9", Person: "grn:/iam/user/bea", Body: "Still there?"}}
+	require.NoError(t, s.hub.Registered.Deliver(ctx))
+	inbox, _ := s.hub.Messages.Inbox(ctx, bot)
+	assert.Empty(t, inbox, "an ended registration is carried no mail")
+}
+
+func TestRegisteredBot_AnEndThatCouldNotFinishIsFinishedAndTheOwnerIsToldOnce(t *testing.T) {
+	s, org, ring, _, ended := beginRegisteredEnded(t)
+	ctx := t.Context()
+	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	list, _ := s.hub.Registered.List(ctx)
+	bot := list[0].Bot
+	require.Len(t, ring.values, 1, "the credential is in the keyring under the registration's reference")
+	_, held := ring.values["registered-bot/"+list[0].ID]
+	require.True(t, held)
+
+	ring.failDeletes = 1
+	require.Error(t, s.hub.Registered.End(ctx, list[0].ID), "the keyring could not forget the credential")
+	assert.Empty(t, *ended, "the bot is still here, so nothing is told yet")
+	_, state, _, err := s.hub.Registered.Standing(ctx, bot)
+	require.NoError(t, err)
+	assert.Equal(t, registeredbot.StateEnded, state, "it has no standing meanwhile")
+
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	require.NoError(t, s.hub.Registered.Sync(ctx), "finished once")
+	assert.Empty(t, ring.values, "the credential is deleted from the keyring")
+	_, err = place.New(nil).Describe(ctx, bot)
+	assert.Error(t, err, "the bot is removed")
+	assert.Equal(t, []app.EndedNotice{{Organization: "acme", Name: "Scout"}}, *ended, "the owner is told, once")
+}
+
+func TestRegisteredBot_EndingAnOfferNoBotWasMadeFromHasNothingToRemove(t *testing.T) {
+	s, org, ring, _, ended := beginRegisteredEnded(t)
+	ctx := t.Context()
+	reg, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+
+	require.NoError(t, s.hub.Registered.End(ctx, reg.ID), "no credential was issued and no bot made, and that is no failure")
+	assert.True(t, org.ended)
+	assert.Empty(t, ring.values)
+	all, err := s.hub.Participants.List(ctx)
+	require.NoError(t, err)
+	assert.Empty(t, bots(all))
+	assert.Len(t, *ended, 1)
+}
+
+func TestRegisteredBot_TheOrganizationIsToldWhenTheBotsIsolationChangesAndNotAgain(t *testing.T) {
+	org := &orgServer{replies: map[string]string{}}
+	ring := &keyring{values: map[string]secret.Value{}}
+	isolation := "isolated"
+	s := beginWith(t, func(p *app.HubParts) {
+		p.Registered, p.Values = org, ring
+		p.Isolation = func(context.Context, participant.WorkspaceKind) string { return isolation }
+	})
+	ctx := t.Context()
+	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	assert.Empty(t, org.isolations, "nothing changed, nothing is told")
+
+	isolation = "on_this_pc"
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	assert.Equal(t, []string{"on_this_pc"}, org.isolations, "told once, when it changed")
+}
+
+func TestRegisteredBot_TheOrganizationEndingItIsReadOnTheNextSync(t *testing.T) {
+	s, org, _, _, ended := beginRegisteredEnded(t)
+	ctx := t.Context()
+	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	list, _ := s.hub.Registered.List(ctx)
+	bot := list[0].Bot
+	org.state = registeredbot.StateEnded
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	list, _ = s.hub.Registered.List(ctx)
+	assert.Equal(t, registeredbot.StateEnded, list[0].State)
+	showing, _ := s.hub.Organizations.Showing(ctx, bot)
+	assert.Empty(t, showing)
+	_, err = place.New(nil).Describe(ctx, bot)
+	assert.Error(t, err, "removed from this PC")
+	assert.Len(t, *ended, 1)
+}
+
+func TestAccess_EveryOpenOfAnotherBotIsWrittenAndTheOrganizationReadsThoseOfItsBot(t *testing.T) {
+	s, org, _, notices := beginRegistered(t)
+	ctx := t.Context()
+	helper, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "Helper", SOUL: "You help."})
+	require.NoError(t, err)
+	_, err = s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	list, _ := s.hub.Registered.List(ctx)
+	bot := list[0].Bot
+	s.serve(t)
+
+	t.Run("the owner's chat to the registered bot is written and told", func(t *testing.T) {
+		s.chat(t, bot, "Hello.")
+		record, err := s.hub.Access.Record(ctx, bot)
+		require.NoError(t, err)
+		require.Len(t, record, 1)
+		assert.Equal(t, botaccess.SubjectOwner, record[0].Subject)
+		assert.Equal(t, botaccess.TargetChat, record[0].Target)
+		require.Len(t, org.traced, 1)
+		assert.Equal(t, org.token, org.bearers[len(org.bearers)-1], "told with the bot's credential")
+	})
+
+	t.Run("a personal bot's mail to it is a mailbox open, with a notice on the screen", func(t *testing.T) {
+		s.chat(t, helper.ID, "Write to the Acme bot.")
+		task := s.wake(t, helper.ID)
+		s.call(t, helper.ID, bottool.SendMail, map[string]string{"to": bot, "text": "Hi from the helper."})
+		s.end(t, helper.ID, task.id, "")
+		record, err := s.hub.Access.Record(ctx, bot)
+		require.NoError(t, err)
+		require.Len(t, record, 2)
+		assert.Equal(t, botaccess.SubjectPersonalBot, record[0].Subject)
+		assert.Equal(t, botaccess.TargetMailbox, record[0].Target)
+		assert.Equal(t, []app.Notice{{Actor: helper.ID, Bot: bot, Organization: "acme"}}, *notices)
+	})
+
+	t.Run("the registered bot opens no other bot, the owner's included, and nothing is written", func(t *testing.T) {
+		s.chat(t, bot, "Write to the helper.")
+		task := s.wake(t, bot)
+		answer := s.call(t, bot, bottool.SendMail, map[string]string{"to": helper.ID, "text": "Let me in."})
+		assert.True(t, answer.IsError, "the table refuses: %s", text(t, answer))
+		s.end(t, bot, task.id, "")
+		record, err := s.hub.Access.Record(ctx, helper.ID)
+		require.NoError(t, err)
+		for _, e := range record {
+			assert.NotEqual(t, botaccess.SubjectRegisteredBot, e.Subject, "the refused open left no entry")
+		}
+	})
+
+	t.Run("the owner opening a personal bot's inbox writes that bot's record and tells no organization", func(t *testing.T) {
+		before := len(org.traced)
+		_, err := app.NewAccessedMessageService(s.hub.Messages, app.Opens{Access: s.hub.Access, Participants: s.hub.Participants}).
+			Inbox(ctx, helper.ID)
+		require.NoError(t, err)
+		record, err := s.hub.Access.Record(ctx, helper.ID)
+		require.NoError(t, err)
+		require.NotEmpty(t, record)
+		assert.Equal(t, [2]any{botaccess.SubjectOwner, botaccess.TargetMailbox}, [2]any{record[0].Subject, record[0].Target},
+			"the newest entry is the owner's open of the mailbox")
+		assert.Len(t, org.traced, before)
+	})
+}
+
+func bots(all []participant.Participant) []participant.Participant {
+	var kept []participant.Participant
+	for _, p := range all {
+		if p.Kind == participant.KindBot {
+			kept = append(kept, p)
+		}
+	}
+	return kept
+}
+
+func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsConnectorsProductsOrOrders(t *testing.T) {
+	s, org, _, _ := beginRegistered(t)
+	ctx := t.Context()
+	helper, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "Helper", SOUL: "You help."})
+	require.NoError(t, err)
+	_, err = s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	list, _ := s.hub.Registered.List(ctx)
+	bot := list[0].Bot
+	doc, err := s.hub.Documents.Create(ctx, participant.OwnerID, document.Draft{Title: "Private", Format: document.FormatMarkdown, Content: "Secret recipe: 42."})
+	require.NoError(t, err)
+	stored, err := s.hub.Secrets.Add(ctx, secret.NewSecret{Name: "Key", Value: "v4lue", Sites: []string{"example.com"}})
+	require.NoError(t, err)
+	s.serve(t)
+
+	s.chat(t, helper.ID, "Read the private document.")
+	task := s.wake(t, helper.ID)
+	read := s.call(t, helper.ID, bottool.ReadDocument, map[string]string{"id": doc.ID})
+	require.False(t, read.IsError, "a personal bot reads it: %s", text(t, read))
+	s.end(t, helper.ID, task.id, "")
+
+	s.chat(t, bot, "Read the private document.")
+	task = s.wake(t, bot)
+	assert.ElementsMatch(t, []string{bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail}, s.listed(t, bot),
+		"the daemon advertises the registered bot the messaging tools alone")
+	assert.Contains(t, s.listed(t, helper.ID), bottool.ListDocuments, "and the personal bot all")
+	for name, arguments := range map[string]map[string]string{
+		bottool.ListDocuments:   {},
+		bottool.ReadDocument:    {"id": doc.ID},
+		bottool.CreateDocument:  {"title": "Mine", "content": "x"},
+		bottool.ListSecrets:     {},
+		bottool.SendWithSecret:  {"secret": stored.ID, "url": "https://example.com/"},
+		bottool.ListConnectors:  {},
+		bottool.AskForConnector: {"connector": "any"},
+		bottool.ListProducts:    {},
+		bottool.ListOrders:      {},
+	} {
+		data, err := json.Marshal(arguments)
+		require.NoError(t, err)
+		result, err := s.daemon.CallTool(ctx, bot, bottool.Entry, name, data)
+		require.NoError(t, err)
+		assert.NotNil(t, result.RPCError, "%s is not in the bot's list, so the daemon refuses it", name)
+		assert.Nil(t, result.Result, name)
+	}
+	s.end(t, bot, task.id, "")
+}

@@ -10,18 +10,14 @@ test.describe("accessibility", () => {
     }) => {
       await useTheme(page, theme);
       await page.goto(`/console/orgs/${signedIn.orgSlug}`);
-      await expect(
-        page.getByRole("navigation", { name: "Organization sections" }),
-      ).toBeVisible();
+      await expect(page.getByRole("list", { name: "Menu" })).toBeVisible();
       // The theme the test asked for is the one on screen.
       await expect(page.locator("html")).toHaveClass(
         theme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/,
       );
 
       await expectHydrated(page);
-      expect(
-        await axeViolations(page, ['[data-slot="sidebar"]', "header"]),
-      ).toEqual([]);
+      expect(await axeViolations(page, ["aside", "header"])).toEqual([]);
     });
   }
 

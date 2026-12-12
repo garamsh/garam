@@ -1,0 +1,174 @@
+// Package sqlite keeps the registered bots in the hub's database.
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// Repository is the registeredbot.Repository over the hub's database.
+type Repository struct {
+	db *sql.DB
+}
+
+var _ registeredbot.Repository = (*Repository)(nil)
+
+// New returns the repository over db, which store opened.
+func New(db *sql.DB) *Repository {
+	return &Repository{db: db}
+}
+
+const columns = "id, organization, slug, name, soul, soul_version, state, started_by, COALESCE(bot, ''), has_credential, isolation, removed, created_at, ended_at"
+
+// Add implements registeredbot.Repository.
+func (r *Repository) Add(ctx context.Context, g registeredbot.Registration) error {
+	_, err := r.db.ExecContext(ctx, "INSERT INTO registered_bots "+
+		"(id, organization, slug, name, soul, soul_version, state, started_by, isolation, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		g.ID, g.Organization, g.Slug, g.Name, g.SOUL, g.SoulVersion, string(g.State), g.StartedBy, g.Isolation, g.CreatedAt.UnixNano())
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			return errorx.Wrap(registeredbot.ErrState, "this PC keeps that registration already")
+		}
+		return errorx.Wrap(err, "keep the registration")
+	}
+	return nil
+}
+
+// Get implements registeredbot.Repository.
+func (r *Repository) Get(ctx context.Context, id string) (registeredbot.Registration, error) {
+	g, err := scan(r.db.QueryRowContext(ctx, "SELECT "+columns+" FROM registered_bots WHERE id = ?", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return registeredbot.Registration{}, registeredbot.ErrUnknown
+	}
+	if err != nil {
+		return registeredbot.Registration{}, errorx.Wrap(err, "read the registration")
+	}
+	return g, nil
+}
+
+// List implements registeredbot.Repository.
+func (r *Repository) List(ctx context.Context) (all []registeredbot.Registration, err error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT "+columns+" FROM registered_bots ORDER BY seq")
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the registrations")
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		g, err := scan(rows)
+		if err != nil {
+			return nil, errorx.Wrap(err, "list the registrations")
+		}
+		all = append(all, g)
+	}
+	return all, rows.Err()
+}
+
+// ByBot implements registeredbot.Repository.
+func (r *Repository) ByBot(ctx context.Context, bot string) (registeredbot.Registration, bool, error) {
+	g, err := scan(r.db.QueryRowContext(ctx, "SELECT "+columns+" FROM registered_bots WHERE bot = ?", bot))
+	if errors.Is(err, sql.ErrNoRows) {
+		return registeredbot.Registration{}, false, nil
+	}
+	if err != nil {
+		return registeredbot.Registration{}, false, errorx.Wrap(err, "read the registration")
+	}
+	return g, true, nil
+}
+
+// Save implements registeredbot.Repository.
+func (r *Repository) Save(ctx context.Context, g registeredbot.Registration) error {
+	var bot, ended any
+	if g.Bot != "" {
+		bot = g.Bot
+	}
+	if !g.EndedAt.IsZero() {
+		ended = g.EndedAt.UnixNano()
+	}
+	res, err := r.db.ExecContext(ctx, "UPDATE registered_bots SET name = ?, soul = ?, soul_version = ?, state = ?, "+
+		"bot = ?, has_credential = ?, isolation = ?, removed = ?, ended_at = ? WHERE id = ?",
+		g.Name, g.SOUL, g.SoulVersion, string(g.State), bot, g.Credentialed, g.Isolation, g.Removed, ended, g.ID)
+	if err != nil {
+		return errorx.Wrap(err, "keep the registration")
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return registeredbot.ErrUnknown
+	}
+	return nil
+}
+
+// Delivered implements registeredbot.Repository.
+func (r *Repository) Delivered(ctx context.Context, registration, remote string) (bool, error) {
+	return r.exists(ctx, registration, remote, "in")
+}
+
+// ReplyTold implements registeredbot.Repository.
+func (r *Repository) ReplyTold(ctx context.Context, registration, remote string) (bool, error) {
+	return r.exists(ctx, registration, remote, "out")
+}
+
+func (r *Repository) exists(ctx context.Context, registration, remote, direction string) (bool, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM registered_bot_mail WHERE registration = ? AND remote = ? AND direction = ?",
+		registration, remote, direction).Scan(&n)
+	if err != nil {
+		return false, errorx.Wrap(err, "read the organization's mail")
+	}
+	return n > 0, nil
+}
+
+// AddMail implements registeredbot.Repository.
+func (r *Repository) AddMail(ctx context.Context, registration, message, remote string, in bool) error {
+	direction := "out"
+	if in {
+		direction = "in"
+	}
+	_, err := r.db.ExecContext(ctx, "INSERT INTO registered_bot_mail (message, registration, remote, direction) VALUES (?, ?, ?, ?)",
+		message, registration, remote, direction)
+	if err != nil {
+		return errorx.Wrap(err, "keep the organization's mail")
+	}
+	return nil
+}
+
+// Remote implements registeredbot.Repository.
+func (r *Repository) Remote(ctx context.Context, registration, message string) (string, bool, error) {
+	var remote string
+	err := r.db.QueryRowContext(ctx, "SELECT remote FROM registered_bot_mail WHERE registration = ? AND message = ? AND direction = 'in'",
+		registration, message).Scan(&remote)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, errorx.Wrap(err, "read the organization's mail")
+	}
+	return remote, true, nil
+}
+
+type scanner interface{ Scan(dest ...any) error }
+
+func scan(s scanner) (registeredbot.Registration, error) {
+	var (
+		g       registeredbot.Registration
+		state   string
+		created int64
+		ended   sql.NullInt64
+		hasCred int
+		removed int
+	)
+	if err := s.Scan(&g.ID, &g.Organization, &g.Slug, &g.Name, &g.SOUL, &g.SoulVersion, &state, &g.StartedBy,
+		&g.Bot, &hasCred, &g.Isolation, &removed, &created, &ended); err != nil {
+		return registeredbot.Registration{}, err
+	}
+	g.State, g.Credentialed, g.Removed = registeredbot.State(state), hasCred != 0, removed != 0
+	g.CreatedAt = time.Unix(0, created).UTC()
+	if ended.Valid {
+		g.EndedAt = time.Unix(0, ended.Int64).UTC()
+	}
+	return g, nil
+}

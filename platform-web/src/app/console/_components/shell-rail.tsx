@@ -6,8 +6,7 @@ import { usePathname } from "next/navigation";
 
 import { BrandMark } from "@garam/design/components/brand-mark";
 import { cn } from "@garam/design/lib/utils";
-import type { Locale } from "@/lib/locale";
-import { translator } from "@/lib/messages";
+import { useTranslator } from "@/lib/messages/locale-context";
 
 import { parseConsolePath, type ConsoleOrg } from "./navigation";
 import { OrgTile } from "./org-tile";
@@ -23,13 +22,11 @@ import { UserMenu } from "./user-menu";
 export function ShellRail({
   orgs,
   nickname,
-  locale,
 }: {
   orgs: readonly ConsoleOrg[] | null;
   nickname: string | null;
-  locale: Locale;
 }) {
-  const t = translator(locale);
+  const t = useTranslator();
   const location = parseConsolePath(usePathname());
   const active = location.kind === "org" ? location.org : null;
 
@@ -89,7 +86,7 @@ export function ShellRail({
         </li>
       </ul>
       <div className="mt-auto">
-        <UserMenu nickname={nickname} locale={locale} />
+        <UserMenu nickname={nickname} />
       </div>
     </nav>
   );

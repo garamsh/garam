@@ -1,5 +1,4 @@
 import { getSession } from "@/features/auth";
-import { readLocale } from "@/lib/locale-server";
 import { redirectToSignIn } from "@/lib/sign-in-redirect";
 
 import { listConsoleOrgs } from "./console-orgs";
@@ -19,11 +18,7 @@ import { ShellRail } from "./shell-rail";
  * that renders is what leaves the page free to report the outage.
  */
 export async function ConsoleShell() {
-  const [orgs, session, locale] = await Promise.all([
-    listConsoleOrgs(),
-    getSession(),
-    readLocale(),
-  ]);
+  const [orgs, session] = await Promise.all([listConsoleOrgs(), getSession()]);
   if (session.status === "signed-out") {
     await redirectToSignIn();
   }
@@ -32,21 +27,15 @@ export async function ConsoleShell() {
     <>
       <ShellRail
         orgs={list}
-        locale={locale}
         nickname={session.status === "signed-in" ? session.user.nickname : null}
       />
-      <ShellList orgs={list} locale={locale} />
+      <ShellList orgs={list} />
     </>
   );
 }
 
 /** The top bar's button that opens the list column where it has no room. */
 export async function ConsoleShellMenu() {
-  const [orgs, locale] = await Promise.all([listConsoleOrgs(), readLocale()]);
-  return (
-    <ShellListSheet
-      orgs={orgs.status === "ok" ? orgs.orgs : null}
-      locale={locale}
-    />
-  );
+  const orgs = await listConsoleOrgs();
+  return <ShellListSheet orgs={orgs.status === "ok" ? orgs.orgs : null} />;
 }

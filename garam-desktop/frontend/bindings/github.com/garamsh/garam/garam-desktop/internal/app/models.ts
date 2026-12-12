@@ -632,6 +632,15 @@ export interface MixedOrganizations {
 }
 
 /**
+ * Offer is what the owner gives to register a bot: its name and the
+ * SOUL text, and nothing else of it.
+ */
+export interface Offer {
+    "name": string;
+    "soul": string;
+}
+
+/**
  * OrganizationDecisions is what the organizations a bot is shown to
  * decide of what it does on this PC, over the PC's own rules (bot ADR
  * 0080).

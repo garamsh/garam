@@ -38,7 +38,7 @@ func (o *orders) Order(_ context.Context, orderer, id string) (order.Order, erro
 }
 
 func tools(o *orders) bottool.Service {
-	return bottool.NewService(&messages{}, participants{}, newDocuments(), newProducts(), o, &servers{}, nil)
+	return bottool.NewService(&messages{}, participants{}, newDocuments(), newProducts(), o, &servers{}, nil, never)
 }
 
 func TestCall_PlacesAnOrderAsTheCallingBot(t *testing.T) {

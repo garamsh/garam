@@ -672,10 +672,11 @@ Where the ADR is silent the hub decides (#2438):
 - Joining reads the account's organizations at that moment and refuses
   one it does not list; it makes the joined one current. Joining one
   already joined takes its new name and keeps its settings.
-- The representative is the bot the owner chose, or else the first bot
-  whose role is the default assistant role, or else the first bot, by
-  identifier; a PC with no bot has none until one is made. A registered
-  bot is one of this PC's bots and never the representative.
+- The representative is the bot the owner chose and none otherwise: a
+  joined organization is shown no bot by default
+  ([ADR 0258](./adr/0258-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md),
+  narrowing ADR 0225). A registered bot is one of this PC's bots and
+  never the representative.
 - Leaving forgets the row, its registered bots and, where it was
   current, the choice; this PC's bots, chats and documents stay.
 - `internal/app/`'s `OrganizationService` binds the overview (current,
@@ -709,9 +710,44 @@ Where the ADR is silent the hub decides (#2438):
   mails none. A bot is offered to an organization one at a time,
   handing over its SOUL alone, and the organization addresses the
   registered bot by its own GRN, never the owner's inbox (platform
-  [ADR 0251](./adr/0251-a-registered-personal-bot-is-a-soul-its-owner-hands-an-organization-by-a-handshake-and-nothing-else-of-it-crosses.md);
-  the desktop's side is #2776); the folders a PC shares with an
+  [ADR 0251](./adr/0251-a-registered-personal-bot-is-a-soul-its-owner-hands-an-organization-by-a-handshake-and-nothing-else-of-it-crosses.md));
+  the folders a PC shares with an
   organization wait for document folders (#2503).
+
+- `internal/registeredbot/` keeps each registration (requested, invited,
+  active, ended) and carries it: accepting makes a second local bot
+  seeded with the SOUL alone, issues the bot's credential last and
+  keeps it in the keyring under `registered-bot/<id>`; a carrier
+  (every 30 seconds, in the app's delivery loop) lists, takes and
+  delivers the organization's mail to the bot's inbox as the
+  correspondent participant `org:<org>` and carries its reply back.
+  `internal/app/`'s `RegisteredBotService` binds request, invitations,
+  answering, listing, refreshing and ending; `internal/account/`'s
+  `RegisteredBots` speaks to garam, with the owner's session for the
+  handshake (and for telling the organization how the bot is isolated
+  when that changes) and the bot's credential for mail and the trace.
+  Ending a registration, by either side, removes the bot from this PC
+  and tells the owner on screen (`registeredbot:ended`); it never
+  becomes a personal bot, and what it built belongs to the organization.
+  A registered bot is served the messaging tools alone
+  (`bottool.Restricted`, a required argument of `bottool.NewService`; its list holds those tools alone).
+- `internal/botaccess/` is the one rule table for who opens whose chat
+  or mailbox: the owner and a personal bot open another bot's, a
+  registered bot opens its own and no other. Every read and send in
+  `internal/app/` passes it (`Gated`, `WithAccess`); a refusal is
+  `botaccess.denied`; a standing that cannot be read refuses, and an
+  ended bot opens nothing. Every open of another bot is written to
+  `bot_access`, and told to the organization with the bot's credential
+  from a queue of that organization alone: opens by the same actor of
+  the same target within five minutes are merged when told, a failing
+  send is retried with a backoff of 30 seconds doubling to an hour and
+  is never dropped by age, one organization failing holds back no
+  other, and the failure shows on the bot's access status
+  (`AccessStatus`), which the page shows as a banner. A
+  personal bot's open of a registered bot's mailbox is shown on screen
+  as `botaccess:notice` unless the owner already shows that
+  organization that bot
+  ([ADR 0258](./adr/0258-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md)).
 
 ## Open questions
 
@@ -719,6 +755,10 @@ Where the ADR is silent the hub decides (#2438):
   decide.
 
 ## Decisions this rests on
+
+- [ADR 0258](./adr/0258-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md)
+  — a registered bot is a second local bot seeded with the SOUL, the
+  local rule table and the trace of cross-bot opens
 
 - [ADR 0219](./adr/0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)
   — the hub

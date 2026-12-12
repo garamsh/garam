@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { LocaleProvider } from "@/lib/messages/locale-context";
 import { UserMenu } from "@/app/console/_components/user-menu";
 import { TooltipProvider } from "@garam/design/ui/tooltip";
 import { THEME_STORAGE_KEY } from "@garam/design/lib/theme";
@@ -24,7 +25,9 @@ beforeEach(() => {
 function renderMenu(nickname: string, locale: "en" | "ko" = "en") {
   return render(
     <TooltipProvider>
-      <UserMenu nickname={nickname} locale={locale} />
+      <LocaleProvider locale={locale}>
+        <UserMenu nickname={nickname} />
+      </LocaleProvider>
     </TooltipProvider>,
   );
 }
@@ -33,10 +36,9 @@ describe("user menu", () => {
   it("names the signed-in user", () => {
     renderMenu("Alice");
 
-    expect(screen.getByRole("button", { name: "Your account" })).toHaveAttribute(
-      "title",
-      "Alice",
-    );
+    expect(
+      screen.getByRole("button", { name: "Your account" }),
+    ).toHaveAttribute("title", "Alice");
   });
 
   it("signs the user out", async () => {

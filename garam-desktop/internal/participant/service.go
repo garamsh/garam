@@ -6,6 +6,10 @@ import "context"
 type Service interface {
 	// EnsureOwner keeps the owner, under name, unless it is kept.
 	EnsureOwner(ctx context.Context, name string) error
+	// EnsureCorrespondent keeps the participant id, a person named name
+	// that stands for people outside this PC in a bot's inbox, unless it
+	// is kept. It is no owner and takes no part in a chat.
+	EnsureCorrespondent(ctx context.Context, id, name string) error
 	// CreateBot keeps a new bot and declares its Bot.
 	CreateBot(ctx context.Context, bot NewBot) (Participant, error)
 	// SetEngine has the bot id run on the engine harness, by its
@@ -37,6 +41,10 @@ type Service interface {
 	// SetLook changes how the bot id is drawn. No participant is
 	// ErrUnknown, and a person is ErrNotBot.
 	SetLook(ctx context.Context, id, look string) error
+	// Retire stops the bot id at once and deletes its Bot, so it can no
+	// longer run or act. The participant stays, with its chats and mail,
+	// as the record of what it did. A person is ErrNotBot.
+	Retire(ctx context.Context, id string) error
 	// Repair declares the Bots that interrupted creations left out.
 	Repair(ctx context.Context) error
 	// List answers every participant, ordered by ID.

@@ -1,6 +1,5 @@
 import type { Page } from "@playwright/test";
 
-import { expectHydrated } from "./axe";
 import { SITE_URL, expect, holdSession, test } from "./fixtures";
 
 /**
@@ -52,39 +51,35 @@ test.describe("signed in", () => {
     ).toBeVisible();
   });
 
-  test("moves between the organization's sections from the sidebar", async ({
+  test("moves between the organization's sections from the list column", async ({
     page,
     signedIn,
   }) => {
-    const nav = page.getByRole("navigation", { name: "Organization sections" });
+    const menu = page.getByRole("list", { name: "Menu" });
     const breadcrumb = page.getByRole("navigation", { name: "breadcrumb" });
-    const footer = page.locator('[data-slot="sidebar-footer"]');
-    const settings = page.getByRole("navigation", {
-      name: "Settings",
-      exact: true,
-    });
     await page.goto(`/console/orgs/${signedIn.orgSlug}`);
 
-    await nav.getByRole("link", { name: "Bots", exact: true }).click();
+    await menu.getByRole("link", { name: "Bots", exact: true }).click();
     await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}/agents`);
 
-    await footer.getByRole("link", { name: "Settings", exact: true }).click();
+    await page.getByRole("link", { name: "Back to the menu" }).click();
+    await menu.getByRole("link", { name: "Admin", exact: true }).click();
     await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}/settings`);
-    await settings
-      .getByRole("link", { name: "Groups and leads", exact: true })
-      .click();
+    const admin = page.getByRole("list", { name: "Admin", exact: true });
+    await admin.getByRole("link", { name: "Groups", exact: true }).click();
     await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}/teams`);
     await expect(
       page.getByText(signedIn.groupName, { exact: true }),
     ).toBeVisible();
 
-    await settings.getByRole("link", { name: "Projects", exact: true }).click();
+    await admin.getByRole("link", { name: "Projects", exact: true }).click();
     await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}/projects`);
     await expect(
       page.getByText(signedIn.projectName, { exact: true }),
     ).toBeVisible();
 
-    await settings.getByRole("link", { name: "Members", exact: true }).click();
+    await page.getByRole("link", { name: "Back to the menu" }).click();
+    await menu.getByRole("link", { name: "People", exact: true }).click();
     await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}/people`);
     // Substring on purpose: a row's accessible name is all of its
     // cells, and the assertion asks which role one of them shows.
@@ -93,71 +88,20 @@ test.describe("signed in", () => {
     ).toContainText("Owner");
 
     await expect(breadcrumb).toContainText("Members");
-    await expect(
-      footer.getByRole("link", { name: "Settings", exact: true }),
-    ).toHaveAttribute("aria-current", "location");
   });
 
-  test("switches organizations from the sidebar header", async ({
-    page,
-    signedIn,
-  }) => {
+  test("switches organizations from the rail", async ({ page, signedIn }) => {
     await page.goto(`/console/orgs/${signedIn.orgSlug}/teams`);
 
-    await page.getByRole("button", { name: "Switch organization" }).click();
+    const rail = page.getByRole("navigation", { name: "Main" });
     await expect(
-      page.getByRole("menuitem", { name: signedIn.orgName }),
-    ).toHaveAttribute("aria-current", "true");
-    await page
-      .getByRole("menuitem", { name: "Join or create an organization" })
+      rail.getByRole("link", { name: signedIn.orgName }),
+    ).toHaveAttribute("aria-current", "page");
+    await rail
+      .getByRole("link", { name: "Join or create an organization" })
       .click();
 
     await expect(page).toHaveURL("/console/orgs");
-  });
-
-  test("collapses the sidebar to icons", async ({ page, signedIn }) => {
-    const nav = page.getByRole("navigation", { name: "Organization sections" });
-    await page.goto(`/console/orgs/${signedIn.orgSlug}`);
-    await expect(nav.getByRole("link", { name: "Bots" })).toBeVisible();
-    await expectHydrated(page);
-
-    await page.keyboard.press("Control+b");
-
-    await expect(
-      page.locator('[data-slot="sidebar"][data-state="collapsed"]'),
-    ).toHaveCount(1);
-    // Collapsing to icons hides the labels, not the links.
-    await expect(nav.getByRole("link", { name: "Bots" })).toBeVisible();
-  });
-
-  test("keeps the collapsed sidebar collapsed across a reload", async ({
-    page,
-    signedIn,
-  }) => {
-    const collapsed = page.locator(
-      '[data-slot="sidebar"][data-state="collapsed"]',
-    );
-    await page.goto(`/console/orgs/${signedIn.orgSlug}`);
-    // A click the toggle takes before React has hydrated it is dropped,
-    // not queued, so repeat it until the sidebar reports collapsed: the
-    // state the reload has to carry is set by a click that landed.
-    await expect(async () => {
-      if ((await collapsed.count()) === 0) {
-        await page.getByRole("button", { name: "Hide sidebar" }).click();
-      }
-      await expect(collapsed).toHaveCount(1, { timeout: 1_000 });
-    }).toPass({ timeout: 15_000 });
-
-    await page.reload();
-
-    await expect(collapsed).toHaveCount(1);
-    // The markup the reload was served, before anything on the client
-    // could correct it: a sidebar collapsed only after hydration would
-    // still be expanded here, and would jump on every load.
-    const served = await page.request.get(`/console/orgs/${signedIn.orgSlug}`);
-    const html = await served.text();
-    expect(html).toContain('data-state="collapsed"');
-    expect(html).not.toContain('data-state="expanded"');
   });
 
   test("lands on the dashboard from the post-login redirect target", async ({
@@ -197,7 +141,7 @@ test.describe("signed in", () => {
     await page.goto("/console/orgs");
     await expect(page).toHaveURL("/console/orgs");
 
-    await page.getByRole("button", { name: "Open account menu" }).click();
+    await page.getByRole("button", { name: "Your account" }).click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
 
     // Sign-in is the site's (ADR-0131), on its own origin.
@@ -239,7 +183,7 @@ test.describe("signed in", () => {
     expect(handed?.value).toBeTruthy();
     expect(handed?.value).not.toBe(signedIn.sessionToken);
 
-    await page.getByRole("button", { name: "Open account menu" }).click();
+    await page.getByRole("button", { name: "Your account" }).click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
     await expect(page).toHaveURL(`${SITE_URL}/login`);
 

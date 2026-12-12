@@ -129,12 +129,12 @@ func TestOverview_SignedOutListsNothingToJoin(t *testing.T) {
 	assert.NotNil(t, o.Joinable)
 }
 
-func TestJoin_MakesTheOrganizationCurrentWithTheAssistantRepresenting(t *testing.T) {
+func TestJoin_MakesTheOrganizationCurrentAndShowsItNoBot(t *testing.T) {
 	h := newHub(t, mira, noa, ori)
 	j, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
 	assert.Equal(t, organization.Joined{
-		ID: "acme", Name: "Acme", JoinedAt: joinedAt, Representative: "noa", Registered: []string{},
+		ID: "acme", Name: "Acme", JoinedAt: joinedAt, Registered: []string{},
 	}, j)
 
 	o, err := h.Overview(t.Context())
@@ -144,15 +144,18 @@ func TestJoin_MakesTheOrganizationCurrentWithTheAssistantRepresenting(t *testing
 	assert.Equal(t, []organization.Organization{globex}, o.Joinable)
 }
 
-func TestJoin_TheDefaultRepresentativeIsTheFirstBotWithoutAnAssistant(t *testing.T) {
+func TestJoin_NoBotIsTheRepresentativeByDefault(t *testing.T) {
 	h := newHub(t, ori, mira)
 	j, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
-	assert.Equal(t, "mira", j.Representative)
+	assert.Empty(t, j.Representative)
 	assert.False(t, j.Chosen)
+	shown, err := h.Showing(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Empty(t, shown, "joining shows an organization none of the owner's bots")
 }
 
-func TestJoin_APCWithNoBotHasNoRepresentativeUntilOneIsMade(t *testing.T) {
+func TestJoin_ABotMadeAfterwardsIsNoRepresentative(t *testing.T) {
 	h := newHub(t)
 	j, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
@@ -162,7 +165,7 @@ func TestJoin_APCWithNoBotHasNoRepresentativeUntilOneIsMade(t *testing.T) {
 		participant.Participant{ID: "noa", Kind: participant.KindBot, Name: "Noa", Role: participant.DefaultRole}))
 	o, err := h.Overview(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, "noa", o.Joined[0].Representative)
+	assert.Empty(t, o.Joined[0].Representative)
 }
 
 func TestJoin_RefusesSignedOutAndOrganizationsTheAccountIsNotIn(t *testing.T) {
@@ -222,7 +225,7 @@ func TestChoose_SwitchesBetweenThisPCAndJoinedOrganizations(t *testing.T) {
 	assert.Equal(t, "", current())
 }
 
-func TestSetRepresentative_IsChosenAndReturnsToTheDefault(t *testing.T) {
+func TestSetRepresentative_IsChosenAndReturnsToNone(t *testing.T) {
 	h := newHub(t, mira, noa)
 	_, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
@@ -234,7 +237,7 @@ func TestSetRepresentative_IsChosenAndReturnsToTheDefault(t *testing.T) {
 
 	j, err = h.SetRepresentative(t.Context(), "acme", "")
 	require.NoError(t, err)
-	assert.Equal(t, "noa", j.Representative)
+	assert.Empty(t, j.Representative)
 	assert.False(t, j.Chosen)
 
 	_, err = h.SetRepresentative(t.Context(), "acme", participant.OwnerID)
@@ -250,7 +253,7 @@ func TestSetRegistered_KeepsThisPCsBotsSortedOnceAndNeverTheRepresentative(t *te
 
 	j, err := h.SetRegistered(t.Context(), "acme", []string{"ori", "noa", "mira", "ori"})
 	require.NoError(t, err)
-	assert.Equal(t, []string{"mira", "ori"}, j.Registered)
+	assert.Equal(t, []string{"mira", "noa", "ori"}, j.Registered)
 
 	j, err = h.SetRepresentative(t.Context(), "acme", "ori")
 	require.NoError(t, err)
@@ -280,7 +283,7 @@ func TestEndRegistration_TheOrganizationNoLongerListsTheBotAndTheOwnerKeepsIt(t 
 	j, err := h.EndRegistration(t.Context(), "acme", "mira")
 	require.NoError(t, err)
 	assert.Equal(t, []string{"ori"}, j.Registered)
-	assert.Equal(t, "noa", j.Representative)
+	assert.Empty(t, j.Representative)
 
 	o, err := h.Overview(t.Context())
 	require.NoError(t, err)

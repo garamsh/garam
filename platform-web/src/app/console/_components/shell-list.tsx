@@ -13,11 +13,15 @@ import {
   SheetTrigger,
 } from "@garam/design/ui/sheet";
 import { cn } from "@garam/design/lib/utils";
-import type { Locale } from "@/lib/locale";
-import { translator } from "@/lib/messages";
+import { useTranslator } from "@/lib/messages/locale-context";
 
 import { IntentLink } from "./intent-link";
-import { orgHref, parseConsolePath, type ConsoleOrg } from "./navigation";
+import {
+  isUnknownOrg,
+  orgHref,
+  parseConsolePath,
+  type ConsoleOrg,
+} from "./navigation";
 import type { OrgRole } from "./org-role";
 import { useOrgShell } from "./org-shell";
 import {
@@ -30,7 +34,6 @@ import {
 
 type Props = {
   orgs: readonly ConsoleOrg[] | null;
-  locale: Locale;
   /** Called when a link of the column is followed. */
   onNavigate?: () => void;
 };
@@ -58,11 +61,11 @@ function visible(
  * list under a "‹ name" row that returns to the menu. The row is as
  * tall as the page's top bar so the underline runs through both.
  */
-function ColumnContent({ orgs, locale, onNavigate }: Props) {
-  const t = translator(locale);
+function ColumnContent({ orgs, onNavigate }: Props) {
+  const t = useTranslator();
   const location = parseConsolePath(usePathname());
   const shell = useOrgShell();
-  if (location.kind !== "org") return null;
+  if (location.kind !== "org" || isUnknownOrg(location, orgs)) return null;
 
   const hidden = new Set(shell?.hidden);
   const role = shell?.role ?? null;
@@ -150,7 +153,9 @@ function ColumnContent({ orgs, locale, onNavigate }: Props) {
 /** The list column beside the rail; an organization's pages only. */
 export function ShellList(props: Props) {
   const location = parseConsolePath(usePathname());
-  if (location.kind !== "org") return null;
+  if (location.kind !== "org" || isUnknownOrg(location, props.orgs)) {
+    return null;
+  }
   return (
     <aside className="sticky top-0 hidden h-svh w-64 shrink-0 flex-col overflow-y-auto border-r bg-sidebar md:flex">
       <ColumnContent {...props} />
@@ -161,9 +166,11 @@ export function ShellList(props: Props) {
 /** The same column in a sheet, for the widths that have no room beside the page. */
 export function ShellListSheet(props: Props) {
   const [open, setOpen] = useState(false);
-  const t = translator(props.locale);
+  const t = useTranslator();
   const location = parseConsolePath(usePathname());
-  if (location.kind !== "org") return null;
+  if (location.kind !== "org" || isUnknownOrg(location, props.orgs)) {
+    return null;
+  }
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>

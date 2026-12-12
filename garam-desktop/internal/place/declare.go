@@ -541,6 +541,26 @@ const (
 // does, the Bot stays stopped and is not deleted. A daemon too old to
 // wait for the task is ErrUnsupported and the Bot is left alone.
 func (c *Client) DeleteAfterTask(ctx context.Context, name string) (Deletion, error) {
+	return c.deleteWhenStopped(ctx, name, StopAfterCurrent)
+}
+
+// DeleteNow stops the Bot name at once, ending its task, and deletes it.
+// A Bot the place no longer holds is deleted already. The owner's Bot
+// is never asked to this: it is for a Bot nobody may keep running, such
+// as one whose registration with an organization ended.
+func (c *Client) DeleteNow(ctx context.Context, name string) error {
+	switch outcome, err := c.deleteWhenStopped(ctx, name, StopNow); {
+	case errors.Is(err, ErrNotFound):
+		return nil
+	case err != nil:
+		return err
+	case outcome != Deleted:
+		return fmt.Errorf("%s was started again while it was deleted", name)
+	}
+	return nil
+}
+
+func (c *Client) deleteWhenStopped(ctx context.Context, name string, mode StopMode) (Deletion, error) {
 	// A change of the Bot that runs now ends first; one asked after
 	// this is refused rather than starting the Bot again.
 	defer c.guard.deletes(name)()
@@ -557,7 +577,7 @@ func (c *Client) DeleteAfterTask(ctx context.Context, name string) (Deletion, er
 		return "", err
 	}
 	if !bot.Stopped && !bot.Stopping {
-		if _, err := c.Stop(ctx, name, StopAfterCurrent); err != nil {
+		if _, err := c.Stop(ctx, name, mode); err != nil {
 			return "", err
 		}
 	}

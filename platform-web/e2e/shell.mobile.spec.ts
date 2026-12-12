@@ -1,7 +1,7 @@
 import { axeViolations, expectHydrated } from "./axe";
 import { expect, test } from "./fixtures";
 
-// The console at 390px: the sidebar is a sheet behind the trigger, and
+// The console at 390px: the list column is a sheet behind the trigger, and
 // the top bar alone has to say which organization a page acts on.
 test.describe("console shell on a phone", () => {
   test("keeps the organization's name in the top bar", async ({
@@ -23,12 +23,12 @@ test.describe("console shell on a phone", () => {
     ).toBeHidden();
   });
 
-  test("opens the sidebar as a sheet and moves between sections", async ({
+  test("opens the list column as a sheet and moves between sections", async ({
     page,
     signedIn,
   }) => {
     await page.goto(`/console/orgs/${signedIn.orgSlug}`);
-    const nav = page.getByRole("navigation", { name: "Organization sections" });
+    const nav = page.getByRole("list", { name: "Menu" });
     await expect(nav).toBeHidden();
 
     // The palette's control is disabled until React has hydrated the
@@ -36,7 +36,7 @@ test.describe("console shell on a phone", () => {
     await expect(
       page.getByRole("button", { name: /Search or jump to/ }),
     ).toBeEnabled();
-    await page.getByRole("button", { name: "Toggle Sidebar" }).first().tap();
+    await page.getByRole("button", { name: "Menu", exact: true }).tap();
     await expect(nav).toBeVisible();
     await nav.getByRole("link", { name: "Bots" }).tap();
 

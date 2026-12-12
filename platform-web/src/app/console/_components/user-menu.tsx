@@ -17,17 +17,15 @@ import {
 } from "@garam/design/ui/dropdown-menu";
 import { logOut } from "@/features/auth/actions";
 import { useTheme } from "@/hooks/use-theme";
-import { LOCALES, isLocale, type Locale } from "@/lib/locale";
-import { translator } from "@/lib/messages";
+import { LOCALES, isLocale } from "@/lib/locale";
+import { useLocale, useTranslator } from "@/lib/messages/locale-context";
 import { setLocale } from "@/lib/set-locale";
 import { parseThemePreference } from "@garam/design/lib/theme";
 
-import { SESSIONS_LABEL } from "./navigation";
-
 const THEMES = [
-  { value: "system", label: "System", icon: Monitor },
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
+  { value: "system", label: "shell.theme.system", icon: Monitor },
+  { value: "light", label: "shell.theme.light", icon: Sun },
+  { value: "dark", label: "shell.theme.dark", icon: Moon },
 ] as const;
 
 /**
@@ -35,14 +33,9 @@ const THEMES = [
  * `nickname` is null when the API did not say who is signed in; the
  * theme and signing out stay offered, since neither needs the answer.
  */
-export function UserMenu({
-  nickname,
-  locale = "en",
-}: {
-  nickname: string | null;
-  locale?: Locale;
-}) {
-  const t = translator(locale);
+export function UserMenu({ nickname }: { nickname: string | null }) {
+  const locale = useLocale();
+  const t = useTranslator();
   const [, choose] = useTransition();
   const { theme, setTheme } = useTheme();
 
@@ -73,7 +66,7 @@ export function UserMenu({
         sideOffset={8}
       >
         <DropdownMenuLabel className="text-xs text-muted-foreground">
-          Theme
+          {t("shell.theme")}
         </DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={theme}
@@ -82,7 +75,7 @@ export function UserMenu({
           {THEMES.map(({ value, label, icon: Icon }) => (
             <DropdownMenuRadioItem key={value} value={value}>
               <Icon />
-              {label}
+              {t(label)}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
@@ -106,14 +99,14 @@ export function UserMenu({
         <DropdownMenuItem asChild>
           <Link href="/console/sessions">
             <KeyRound />
-            {SESSIONS_LABEL}
+            {t("shell.sessions")}
           </Link>
         </DropdownMenuItem>
         <form action={logOut}>
           <DropdownMenuItem asChild>
             <button type="submit" className="w-full">
               <LogOut />
-              Sign out
+              {t("shell.signOut")}
             </button>
           </DropdownMenuItem>
         </form>

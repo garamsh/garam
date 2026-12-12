@@ -19,6 +19,7 @@ import * as OrganizationService from "./organizationservice.js";
 import * as ParticipantService from "./participantservice.js";
 import * as PlaceService from "./placeservice.js";
 import * as ProductService from "./productservice.js";
+import * as RegisteredBotService from "./registeredbotservice.js";
 import * as RegistrationService from "./registrationservice.js";
 import * as SecretService from "./secretservice.js";
 import * as SettingsService from "./settingsservice.js";
@@ -43,6 +44,7 @@ export {
     ParticipantService,
     PlaceService,
     ProductService,
+    RegisteredBotService,
     RegistrationService,
     SecretService,
     SettingsService,
@@ -82,6 +84,7 @@ export type {
     MemoryResult,
     MemoryView,
     MixedOrganizations,
+    Offer,
     OrganizationDecisions,
     OrgsAnswer,
     Placed,

@@ -1,10 +1,10 @@
-import { act, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ReportOrgShell } from "@/app/console/_components/org-shell";
 import { ShellList } from "@/app/console/_components/shell-list";
 import { ShellRail } from "@/app/console/_components/shell-rail";
+import { LocaleProvider } from "@/lib/messages/locale-context";
 import type { OrgRole } from "@/app/console/_components/org-role";
 
 const path = vi.hoisted(() => ({ current: "/console/orgs/acme" }));
@@ -27,10 +27,16 @@ function renderList(
   locale: "en" | "ko" = "en",
 ) {
   return render(
-    <>
-      <ReportOrgShell org="acme" name="Acme" user={null} role={role} hidden={hidden} />
-      <ShellList orgs={orgs} locale={locale} />
-    </>,
+    <LocaleProvider locale={locale}>
+      <ReportOrgShell
+        org="acme"
+        name="Acme"
+        user={null}
+        role={role}
+        hidden={hidden}
+      />
+      <ShellList orgs={orgs} />
+    </LocaleProvider>,
   );
 }
 
@@ -41,7 +47,11 @@ beforeEach(() => {
 describe("the rail", () => {
   it("links each organization and marks the one on screen", () => {
     path.current = "/console/orgs/beta/people";
-    render(<ShellRail orgs={orgs} nickname="sauce" locale="en" />);
+    render(
+      <LocaleProvider locale="en">
+        <ShellRail orgs={orgs} nickname="sauce" />
+      </LocaleProvider>,
+    );
 
     expect(screen.getByRole("link", { name: "Beta" })).toHaveAttribute(
       "aria-current",
@@ -56,10 +66,16 @@ describe("the rail", () => {
   });
 
   it("keeps the account reachable when the organizations were not read", () => {
-    render(<ShellRail orgs={null} nickname={null} locale="ko" />);
+    render(
+      <LocaleProvider locale="ko">
+        <ShellRail orgs={null} nickname={null} />
+      </LocaleProvider>,
+    );
 
     expect(screen.getByRole("button", { name: "내 계정" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "조직 참여 또는 만들기" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "조직 참여 또는 만들기" }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -69,7 +85,9 @@ describe("the list column", () => {
 
     const menu = screen.getByRole("list", { name: "Menu" });
     expect(
-      within(menu).getAllByRole("link").map((link) => link.textContent),
+      within(menu)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
     ).toEqual(["Bots", "People", "Admin"]);
     expect(within(menu).getByRole("link", { name: "Bots" })).toHaveAttribute(
       "href",
@@ -80,7 +98,9 @@ describe("the list column", () => {
   it("leaves Admin out for a member", () => {
     renderList("member");
 
-    expect(screen.queryByRole("link", { name: "Admin" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Admin" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "People" })).toBeInTheDocument();
   });
 
@@ -91,10 +111,9 @@ describe("the list column", () => {
     const back = screen.getByRole("link", { name: "Back to the menu" });
     expect(back).toHaveTextContent("Bots");
     expect(back).toHaveAttribute("href", "/console/orgs/acme");
-    expect(screen.getByRole("link", { name: "Registered bots" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    expect(
+      screen.getByRole("link", { name: "Registered bots" }),
+    ).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "New bot" })).toHaveAttribute(
       "href",
       "/console/orgs/acme/agents/new",
@@ -106,7 +125,9 @@ describe("the list column", () => {
     renderList("owner", ["audit", "places"]);
 
     const list = screen.getByRole("list", { name: "Admin" });
-    const labels = within(list).getAllByRole("link").map((l) => l.textContent);
+    const labels = within(list)
+      .getAllByRole("link")
+      .map((l) => l.textContent);
     expect(labels).not.toContain("Access log");
     expect(labels).not.toContain("Places");
     expect(labels).toContain("Groups");
@@ -124,5 +145,16 @@ describe("the list column", () => {
     renderList("owner");
 
     expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+  });
+});
+
+describe("the list column of an organization the caller does not hold", () => {
+  it("offers no menu", () => {
+    path.current = "/console/orgs/gone";
+    renderList("owner");
+
+    expect(
+      screen.queryByRole("link", { name: "Bots" }),
+    ).not.toBeInTheDocument();
   });
 });

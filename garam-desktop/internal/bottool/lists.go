@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
 
 // Separator joins a connector's identifier and the name of one of its
@@ -34,7 +35,9 @@ type Lists struct {
 	// connectors holds the tools of each connector listed, named as a
 	// bot calls them.
 	connectors map[string][]Tool
-	unlisted   error
+	// limited is the bots served the messaging tools alone.
+	limited  map[string]bool
+	unlisted error
 }
 
 // Given answers the connectors each bot was given when l was made.
@@ -46,6 +49,9 @@ func (l Lists) Given() Given {
 // connector it is given, in identifier order. A connector whose tools
 // could not be listed adds none.
 func (l Lists) For(bot string) []Tool {
+	if l.limited[bot] {
+		return messagingTools()
+	}
 	list := append([]Tool(nil), tools...)
 	for _, id := range l.given[bot] {
 		list = append(list, l.connectors[id]...)
@@ -57,6 +63,30 @@ func (l Lists) For(bot string) []Tool {
 // not be listed, for each such connector, or nil.
 func (l Lists) Unlisted() error {
 	return l.unlisted
+}
+
+// limited answers the bots served the messaging tools alone. A bot
+// whose standing cannot be read is one, and the failure is answered.
+func (s *service) limited(ctx context.Context) (map[string]bool, error) {
+	all, err := s.participants.List(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list the bots to tell which are restricted: %w", err)
+	}
+	limited := map[string]bool{}
+	var failures []error
+	for _, p := range all {
+		if p.Kind != participant.KindBot {
+			continue
+		}
+		is, err := s.isRestricted(ctx, p.ID)
+		if err != nil {
+			failures = append(failures, err)
+		}
+		if is {
+			limited[p.ID] = true
+		}
+	}
+	return limited, errors.Join(failures...)
 }
 
 func (s *service) Given(ctx context.Context) (Given, error) {
@@ -74,14 +104,19 @@ func (s *service) Lists(ctx context.Context) (Lists, error) {
 	if err != nil {
 		return Lists{}, err
 	}
-	l := Lists{given: givenOf(all), connectors: map[string][]Tool{}}
+	limited, err := s.limited(ctx)
+	l := Lists{given: givenOf(all), connectors: map[string][]Tool{}, limited: limited}
+	if err != nil {
+		l.unlisted = err
+	}
 	var (
 		mu       sync.Mutex
 		listing  sync.WaitGroup
 		failures []error
 	)
 	for _, c := range all {
-		if len(c.Bots) == 0 {
+		if !slices.ContainsFunc(c.Bots, func(bot string) bool { return !limited[bot] }) {
+			// Given to no bot that may call it.
 			continue
 		}
 		listing.Go(func() {
@@ -96,7 +131,7 @@ func (s *service) Lists(ctx context.Context) (Lists, error) {
 		})
 	}
 	listing.Wait()
-	l.unlisted = errors.Join(failures...)
+	l.unlisted = errors.Join(append(failures, l.unlisted)...)
 	return l, nil
 }
 

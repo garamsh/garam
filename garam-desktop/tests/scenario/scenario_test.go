@@ -171,6 +171,13 @@ type story struct {
 
 func begin(t *testing.T) *story {
 	t.Helper()
+	return beginWith(t, func(*app.HubParts) {})
+}
+
+// beginWith is begin with the hub's parts changed by set before the hub
+// is made.
+func beginWith(t *testing.T, set func(*app.HubParts)) *story {
+	t.Helper()
 	dir, err := os.MkdirTemp("", "scenario-")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
@@ -187,10 +194,12 @@ func begin(t *testing.T) *story {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	c := &clock{now: time.Date(2026, time.December, 14, 9, 0, 0, 0, time.Local)}
-	hub, err := app.NewHub(t.Context(), db, "Ada", app.HubParts{
+	parts := app.HubParts{
 		Daemon: place.New(nil), Keyring: &keys{tokens: map[string]string{}}, Now: c.Now, Sleep: place.ClockSleep,
 		Account: signedIn{},
-	})
+	}
+	set(&parts)
+	hub, err := app.NewHub(t.Context(), db, "Ada", parts)
 	require.NoError(t, err)
 	// The products of the story belong to the organization acme.
 	_, err = hub.Organizations.Join(t.Context(), "acme")

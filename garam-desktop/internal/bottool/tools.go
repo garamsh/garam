@@ -128,11 +128,43 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 	return answer
 }
 
+// messaging is the tools a restricted bot is served: those that reach
+// its own chat and mail.
+var messaging = []string{SendChat, SendMail, ListInbox, ReadMail}
+
+// messagingTools answers the tools a restricted bot is served. It is not
+// served ListParticipants: the names and roles are the owner's.
+func messagingTools() []Tool {
+	return slices.DeleteFunc(slices.Clone(tools), func(t Tool) bool { return !slices.Contains(messaging, t.Name) })
+}
+
+// isRestricted says whether bot is served the messaging tools alone. A
+// bot whose standing cannot be read is, and the error says why.
+func (s *service) isRestricted(ctx context.Context, bot string) (bool, error) {
+	if s.restricted == nil {
+		return true, nil
+	}
+	limited, err := s.restricted(ctx, bot)
+	if err != nil {
+		return true, fmt.Errorf("tell whether %q is restricted: %w", bot, err)
+	}
+	return limited, nil
+}
+
 func (s *service) call(ctx context.Context, c Call) Answer {
 	var (
 		value any
 		err   error
 	)
+	if !slices.Contains(messaging, c.Name) {
+		limited, err := s.isRestricted(ctx, c.Bot)
+		if err != nil {
+			return failed(fmt.Sprintf("the hub could not tell what %q is served: %v", c.Bot, err))
+		}
+		if limited {
+			return failed(fmt.Sprintf("the hub does not serve %q to a bot registered with an organization", c.Name))
+		}
+	}
 	switch c.Name {
 	case SendChat:
 		value, err = s.send(ctx, c, message.KindChat)

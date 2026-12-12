@@ -301,14 +301,13 @@ func (s *service) one(ctx context.Context, id string) (Joined, error) {
 	return joined[i], nil
 }
 
-// joined answers every joined organization, each with its
-// representative settled and without it among the registered bots.
+// joined answers every joined organization, each with the representative
+// the owner chose, if any, and without it among the registered bots. No
+// bot is the representative by default: a bot is shown to an
+// organization only when its owner puts it there or it is registered
+// (ADR-0258).
 func (s *service) joined(ctx context.Context) ([]Joined, error) {
 	records, err := s.repository.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	bots, err := s.bots(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -317,9 +316,6 @@ func (s *service) joined(ctx context.Context) ([]Joined, error) {
 		j := Joined{
 			ID: r.ID, Name: r.Name, JoinedAt: r.JoinedAt,
 			Representative: r.Representative, Chosen: r.Representative != "",
-		}
-		if !j.Chosen {
-			j.Representative = representative(bots)
 		}
 		j.Registered = slices.DeleteFunc(slices.Clone(r.Registered), func(bot string) bool {
 			return bot == j.Representative
@@ -339,16 +335,4 @@ func (s *service) bots(ctx context.Context) ([]participant.Participant, error) {
 		return nil, err
 	}
 	return slices.DeleteFunc(all, func(p participant.Participant) bool { return p.Kind != participant.KindBot }), nil
-}
-
-// representative is the default representative among bots: the first
-// assistant, or else the first bot, or none.
-func representative(bots []participant.Participant) string {
-	if i := slices.IndexFunc(bots, func(p participant.Participant) bool { return p.Role == participant.DefaultRole }); i >= 0 {
-		return bots[i].ID
-	}
-	if len(bots) > 0 {
-		return bots[0].ID
-	}
-	return ""
 }

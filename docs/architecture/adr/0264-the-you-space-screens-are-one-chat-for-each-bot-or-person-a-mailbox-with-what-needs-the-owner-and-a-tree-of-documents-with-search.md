@@ -1,10 +1,10 @@
-# ADR 0263: The You space's screens are one chat for each bot or person, a mailbox with what needs the owner, and a tree of documents with search
+# ADR 0264: The You space's screens are one chat for each bot or person, a mailbox with what needs the owner, and a tree of documents with search
 
 > Status: accepted
 > Date: 2026-12-13
 
 Drafted for #2806 and #2821. The number is the next free on `dev` when
-the pull request was pushed (0262 is the latest there).
+the pull request was pushed (0263 is used by open pull requests).
 
 ## Context
 

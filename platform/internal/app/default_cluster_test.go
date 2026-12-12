@@ -97,6 +97,8 @@ func TestDefaultCluster_PagesForTheRegisteredOperatorAndNoOther(t *testing.T) {
 	assert.ErrorIs(t, err, app.ErrNotDefaultClusterOperator)
 	_, _, _, err = svc.Registration(ctx, stranger, f.defaults[0].GRN)
 	assert.ErrorIs(t, err, app.ErrNotDefaultClusterOperator)
+	_, _, _, err = svc.Registration(ctx, stranger, f.other)
+	assert.ErrorIs(t, err, app.ErrNotDefaultInstance, "the instance is resolved before the caller is refused")
 	assert.Len(t, f.issued, 1, "only the registered operator's request issued a token")
 	_, _, err = app.NewDefaultCluster(&clusterFake{}, f).Instances(ctx, op, "", 10)
 	assert.ErrorIs(t, err, app.ErrNotDefaultClusterOperator, "none registered")

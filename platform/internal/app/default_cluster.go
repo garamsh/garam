@@ -99,18 +99,20 @@ func (d *DefaultCluster) Instances(ctx context.Context, caller grn.GRN, cursor s
 }
 
 // Registration answers a registration token for the default instance
-// g, and the instance it is for. The caller is checked before the
-// instance is read, so a refused caller learns nothing of it.
+// g, and the instance it is for. The instance is resolved first, so a
+// GRN that names no default instance is ErrNotDefaultInstance for every
+// caller and a refusal is only ever of a caller who named a default
+// instance, the one the audit records it against.
 func (d *DefaultCluster) Registration(ctx context.Context, caller, g grn.GRN) (*Instance, string, time.Time, error) {
-	if err := d.authorize(ctx, caller); err != nil {
-		return nil, "", time.Time{}, err
-	}
 	is, err := d.store.IsDefaultInstance(ctx, g)
 	if err != nil {
 		return nil, "", time.Time{}, err
 	}
 	if !is {
 		return nil, "", time.Time{}, ErrNotDefaultInstance
+	}
+	if err := d.authorize(ctx, caller); err != nil {
+		return nil, "", time.Time{}, err
 	}
 	i, err := d.store.GetInstance(ctx, g)
 	if err != nil {

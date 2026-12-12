@@ -165,5 +165,12 @@ func TestServer_ServesTheDefaultClusterToTheDeploymentsOperatorOnly(t *testing.T
 		require.Len(t, events.events, 1, name+": the refused token request is audited, the list is not")
 		assert.Equal(t, audit.OutcomeRefused, events.events[0].Outcome())
 		assert.Equal(t, b, events.events[0].Subject())
+
+		status, _ = send(t, client, http.MethodPost, url+tokenPath(defaultInstance("globex", "ffffffffffffffff")), "")
+		assert.Equal(t, http.StatusNotFound, status, name+": a refused caller naming an instance that does not exist")
+		status, _ = send(t, client, http.MethodPost, url+tokenPath(own1), "")
+		assert.Equal(t, http.StatusNotFound, status, name+": a refused caller naming an organization's own instance")
+		assert.Len(t, events.events, 1, name+": neither 404 wrote an event into any organization's audit")
+		assert.Empty(t, tokens.issued, name+": still no token")
 	}
 }

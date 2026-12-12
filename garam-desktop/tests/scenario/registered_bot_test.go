@@ -2,6 +2,8 @@ package scenario_test
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -150,6 +152,8 @@ func contains(all []string, one string) bool {
 type keyring struct {
 	mu     sync.Mutex
 	values map[string]secret.Value
+	// failDeletes is how many deletes fail before one is taken.
+	failDeletes int
 }
 
 func (k *keyring) Available(context.Context) error { return nil }
@@ -174,6 +178,10 @@ func (k *keyring) Set(_ context.Context, ref string, v secret.Value) error {
 func (k *keyring) Delete(_ context.Context, ref string) error {
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	if k.failDeletes > 0 {
+		k.failDeletes--
+		return errors.New("the keyring is locked")
+	}
 	delete(k.values, ref)
 	return nil
 }
@@ -349,6 +357,34 @@ func TestRegisteredBot_EndingRemovesTheBotFromThisPCAndItOpensNothing(t *testing
 	assert.Empty(t, inbox, "an ended registration is carried no mail")
 }
 
+func TestRegisteredBot_AnEndThatCouldNotFinishIsFinishedAndTheOwnerIsToldOnce(t *testing.T) {
+	s, org, ring, _, ended := beginRegisteredEnded(t)
+	ctx := t.Context()
+	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	list, _ := s.hub.Registered.List(ctx)
+	bot := list[0].Bot
+	require.Len(t, ring.values, 1, "the credential is in the keyring under the registration's reference")
+	_, held := ring.values["registered-bot/"+list[0].ID]
+	require.True(t, held)
+
+	ring.failDeletes = 1
+	require.Error(t, s.hub.Registered.End(ctx, list[0].ID), "the keyring could not forget the credential")
+	assert.Empty(t, *ended, "the bot is still here, so nothing is told yet")
+	_, state, _, err := s.hub.Registered.Standing(ctx, bot)
+	require.NoError(t, err)
+	assert.Equal(t, registeredbot.StateEnded, state, "it has no standing meanwhile")
+
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	require.NoError(t, s.hub.Registered.Sync(ctx), "finished once")
+	assert.Empty(t, ring.values, "the credential is deleted from the keyring")
+	_, err = place.New(nil).Describe(ctx, bot)
+	assert.Error(t, err, "the bot is removed")
+	assert.Equal(t, []app.EndedNotice{{Organization: "acme", Name: "Scout"}}, *ended, "the owner is told, once")
+}
+
 func TestRegisteredBot_EndingAnOfferNoBotWasMadeFromHasNothingToRemove(t *testing.T) {
 	s, org, ring, _, ended := beginRegisteredEnded(t)
 	ctx := t.Context()
@@ -505,6 +541,9 @@ func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsConnectorsProducts
 
 	s.chat(t, bot, "Read the private document.")
 	task = s.wake(t, bot)
+	assert.ElementsMatch(t, []string{bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail}, s.listed(t, bot),
+		"the daemon advertises the registered bot the messaging tools alone")
+	assert.Contains(t, s.listed(t, helper.ID), bottool.ListDocuments, "and the personal bot all")
 	for name, arguments := range map[string]map[string]string{
 		bottool.ListDocuments:   {},
 		bottool.ReadDocument:    {"id": doc.ID},
@@ -516,10 +555,12 @@ func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsConnectorsProducts
 		bottool.ListProducts:    {},
 		bottool.ListOrders:      {},
 	} {
-		answer := s.call(t, bot, name, arguments)
-		assert.True(t, answer.IsError, "%s is refused", name)
-		assert.Contains(t, text(t, answer), "does not serve", name)
-		assert.NotContains(t, text(t, answer), "Secret recipe", name)
+		data, err := json.Marshal(arguments)
+		require.NoError(t, err)
+		result, err := s.daemon.CallTool(ctx, bot, bottool.Entry, name, data)
+		require.NoError(t, err)
+		assert.NotNil(t, result.RPCError, "%s is not in the bot's list, so the daemon refuses it", name)
+		assert.Nil(t, result.Result, name)
 	}
 	s.end(t, bot, task.id, "")
 }

@@ -18,6 +18,13 @@ import (
 // open; only what is told is merged.
 const Window = 5 * time.Minute
 
+// MaxWaiting is how many entries a bot's queue holds before a repeated
+// open is folded into the waiting entry it repeats.
+const MaxWaiting = 1000
+
+// sendTimeout is how long one send to an organization may take.
+const sendTimeout = 20 * time.Second
+
 // sendBatch is the most entries one bot's queue takes in one pass.
 const sendBatch = 50
 
@@ -54,8 +61,10 @@ type service struct {
 	principals Principals
 	tracer     Tracer
 	now        func() time.Time
-	// sending keeps two passes from telling the same entry twice.
-	sending sync.Mutex
+	// sending keeps two passes over one bot's queue from telling the same
+	// entry twice. Each bot has its own, so a send that hangs holds back
+	// that bot alone.
+	sending sync.Map
 }
 
 // NewService returns the Service over its parts, which tells the time
@@ -132,6 +141,22 @@ func (s *service) write(ctx context.Context, r Request, subject Subject, registe
 		// A bot of no organization has none to tell.
 		e.Delivery, e.Sent = Local, now
 	}
+	if registered {
+		q, err := s.repository.Queue(ctx, r.Bot)
+		if err != nil {
+			return err
+		}
+		if q.Waiting >= MaxWaiting {
+			folded, err := s.repository.Fold(ctx, r.Bot, r.Actor, r.Target, now.Add(-Window))
+			if err != nil {
+				return err
+			}
+			if folded {
+				return nil
+			}
+		}
+	}
+	e.Opens = 1
 	if err := s.repository.Add(ctx, e); err != nil {
 		return err
 	}
@@ -148,7 +173,9 @@ func (s *service) Record(ctx context.Context, bot string) ([]Entry, error) {
 }
 
 func (s *service) Queue(ctx context.Context, bot string) (Queue, error) {
-	return s.repository.Queue(ctx, bot)
+	q, err := s.repository.Queue(ctx, bot)
+	q.Full = q.Waiting >= MaxWaiting
+	return q, err
 }
 
 func (s *service) Flush(ctx context.Context) error {
@@ -167,8 +194,14 @@ func (s *service) Flush(ctx context.Context) error {
 // failed and its next try is not due. A failure is kept with its
 // backoff; an ended registration leaves what waits.
 func (s *service) flushBot(ctx context.Context, bot string) error {
-	s.sending.Lock()
-	defer s.sending.Unlock()
+	held, _ := s.sending.LoadOrStore(bot, &sync.Mutex{})
+	lock := held.(*sync.Mutex)
+	if !lock.TryLock() {
+		// A pass over this queue is going on, and it reads what waits again
+		// before it ends; the carrier's next pass reads what it missed.
+		return nil
+	}
+	defer lock.Unlock()
 	now := s.now().UTC()
 	q, err := s.repository.Queue(ctx, bot)
 	if err != nil {
@@ -214,7 +247,9 @@ func (s *service) tell(ctx context.Context, e Entry) (Delivery, error) {
 	if found && e.OpenedAt.Sub(last) < Window {
 		return Merged, nil
 	}
-	if err := s.tracer.Trace(ctx, e); err != nil {
+	sending, cancel := context.WithTimeout(ctx, sendTimeout)
+	defer cancel()
+	if err := s.tracer.Trace(sending, e); err != nil {
 		return "", err
 	}
 	return Told, nil

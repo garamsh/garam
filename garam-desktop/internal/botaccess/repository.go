@@ -10,6 +10,10 @@ import (
 type Repository interface {
 	// Add keeps e.
 	Add(ctx context.Context, e Entry) error
+	// Fold counts one more open into the latest entry of bot by actor on
+	// target that waits and was opened at or after since, and answers
+	// whether there was one.
+	Fold(ctx context.Context, bot, actor string, target Target, since time.Time) (bool, error)
 	// Waiting answers the entries of bot the organization was not told
 	// of, the oldest first, at most limit.
 	Waiting(ctx context.Context, bot string, limit int) ([]Entry, error)

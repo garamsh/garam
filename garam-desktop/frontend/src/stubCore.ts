@@ -51,6 +51,7 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
   onOpenBot: () => () => {},
   onAccessNotice: () => () => {},
   onRegistrationEnded: () => () => {},
+  accessTrouble: async () => [],
   onOpenChat: () => () => {},
   onOpenItem: () => () => {},
   copy: async () => {},

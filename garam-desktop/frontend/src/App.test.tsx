@@ -112,6 +112,7 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   onOpenBot: () => () => {},
   onAccessNotice: () => () => {},
   onRegistrationEnded: () => () => {},
+  accessTrouble: async () => [],
   onOpenChat: () => () => {},
   onOpenItem: () => () => {},
   copy: async () => {},
@@ -611,4 +612,30 @@ test("a registration that ended tells the owner the bot was removed and what it 
   expect(notice.textContent).toContain("belongs to Acme");
   fireEvent.click(within(notice).getByRole("button", { name: "Dismiss" }));
   expect(screen.queryByText(/ended the registration/)).toBeNull();
+});
+
+test("a registered bot whose organization is not told who opened it shows on the screen", async () => {
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        connected: async () => true,
+        accessTrouble: async () => [
+          {
+            organization: "Acme",
+            name: "Scout",
+            failures: 3,
+            full: false,
+            error: "garam.sh does not answer",
+          },
+        ],
+      }}
+    />,
+  );
+
+  const alert = await screen.findByText(
+    /Acme has not been told who opened Scout/,
+  );
+  expect(alert.textContent).toContain("failed 3 times");
+  expect(alert.textContent).toContain("garam.sh does not answer");
 });

@@ -172,7 +172,7 @@ func (h *hub) run(t *testing.T, republish time.Duration) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	tools := daemon.New(
-		bottool.NewService(h.messages, h.participants, h.documents, h.products, h.orders, h.connectors, h.secrets),
+		bottool.NewService(h.messages, h.participants, h.documents, h.products, h.orders, h.connectors, h.secrets, never),
 		h.participants,
 		place.New(nil), place.ClockSleep)
 	if republish > 0 {
@@ -610,7 +610,7 @@ func TestServer_WaitsQuietlyForADaemonWithoutTools(t *testing.T) {
 	waited := make(chan time.Duration, 1)
 	ctx, cancel := context.WithCancel(t.Context())
 	server := daemon.New(
-		bottool.NewService(h.messages, h.participants, h.documents, h.products, h.orders, h.connectors, h.secrets),
+		bottool.NewService(h.messages, h.participants, h.documents, h.products, h.orders, h.connectors, h.secrets, never),
 		h.participants,
 		client,
 		func(_ context.Context, d time.Duration) error {
@@ -632,3 +632,7 @@ type joined struct{}
 func (joined) Current(context.Context) (string, error) { return "acme", nil }
 
 func (joined) Joined(context.Context) ([]string, error) { return []string{"acme"}, nil }
+
+// never restricts no bot: these tests are of the daemon's carrying, and
+// the restriction has its own.
+func never(context.Context, string) (bool, error) { return false, nil }

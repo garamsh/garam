@@ -13,7 +13,10 @@ CREATE TABLE bot_access (
     target TEXT NOT NULL CHECK (target IN ('mailbox', 'chat')),
     opened_at INTEGER NOT NULL,
     delivery TEXT NOT NULL CHECK (delivery IN ('waiting', 'told', 'merged', 'local', 'ended')),
-    sent_at INTEGER
+    sent_at INTEGER,
+    -- opens is how many opens the entry stands for: one, but more where a
+    -- long outage filled the queue and a repeated open was folded in.
+    opens INTEGER NOT NULL DEFAULT 1
 ) STRICT;
 CREATE INDEX bot_access_bot ON bot_access (bot, seq);
 CREATE INDEX bot_access_told ON bot_access (bot, actor, target, seq) WHERE delivery = 'told';

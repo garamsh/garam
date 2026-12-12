@@ -10,6 +10,10 @@ export const shellEn = {
   "shell.accessNoticeDismiss": "Dismiss",
   "shell.registrationEnded":
     "{organization} ended the registration of {name}. The bot was removed from this PC, and what it built belongs to {organization}.",
+  "shell.accessTrouble":
+    "{organization} has not been told who opened {name}: sending has failed {failures} times in a row ({error}). Nothing is lost; it is sent again.",
+  "shell.accessTroubleFull":
+    "{organization} has not been told who opened {name}, and the waiting list is full ({error}). Repeated opens are counted into one; nothing is lost.",
   "shell.undoFailed": "Couldn’t undo: {reason}",
   "shell.checkFailedTitle": "Couldn’t check the bots on this PC",
   "shell.checkFailedNow": "Couldn’t check just now: {reason}",

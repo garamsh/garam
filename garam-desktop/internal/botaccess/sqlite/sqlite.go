@@ -23,12 +23,12 @@ func New(db *sql.DB) *Repository {
 	return &Repository{db: db}
 }
 
-const columns = "id, bot, subject, actor, target, opened_at, delivery, sent_at"
+const columns = "id, bot, subject, actor, target, opened_at, delivery, sent_at, opens"
 
 // Add implements botaccess.Repository.
 func (r *Repository) Add(ctx context.Context, e botaccess.Entry) error {
-	_, err := r.db.ExecContext(ctx, "INSERT INTO bot_access ("+columns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-		e.ID, e.Bot, string(e.Subject), e.Actor, string(e.Target), e.OpenedAt.UnixNano(), string(e.Delivery), nano(e.Sent))
+	_, err := r.db.ExecContext(ctx, "INSERT INTO bot_access ("+columns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		e.ID, e.Bot, string(e.Subject), e.Actor, string(e.Target), e.OpenedAt.UnixNano(), string(e.Delivery), nano(e.Sent), max(e.Opens, 1))
 	if err != nil {
 		return errorx.Wrap(err, "write the bot's record")
 	}
@@ -40,6 +40,18 @@ func nano(t time.Time) any {
 		return nil
 	}
 	return t.UnixNano()
+}
+
+// Fold implements botaccess.Repository.
+func (r *Repository) Fold(ctx context.Context, bot, actor string, target botaccess.Target, since time.Time) (bool, error) {
+	done, err := r.db.ExecContext(ctx, "UPDATE bot_access SET opens = opens + 1 WHERE seq = (SELECT MAX(seq) FROM bot_access "+
+		"WHERE bot = ? AND actor = ? AND target = ? AND delivery = 'waiting' AND opened_at >= ?)",
+		bot, actor, string(target), since.UnixNano())
+	if err != nil {
+		return false, errorx.Wrap(err, "fold the open into the waiting entry")
+	}
+	n, err := done.RowsAffected()
+	return n > 0, errorx.Wrap(err, "fold the open into the waiting entry")
 }
 
 // Waiting implements botaccess.Repository.
@@ -172,7 +184,7 @@ func scan(rows *sql.Rows) (botaccess.Entry, error) {
 		opened   int64
 		sentNano sql.NullInt64
 	)
-	if err := rows.Scan(&e.ID, &e.Bot, &subject, &e.Actor, &target, &opened, &delivery, &sentNano); err != nil {
+	if err := rows.Scan(&e.ID, &e.Bot, &subject, &e.Actor, &target, &opened, &delivery, &sentNano, &e.Opens); err != nil {
 		return botaccess.Entry{}, err
 	}
 	e.Subject, e.Target, e.Delivery = botaccess.Subject(subject), botaccess.Target(target), botaccess.Delivery(delivery)

@@ -324,8 +324,8 @@ func (s *RegisteredBotService) End(ctx context.Context, id string) error {
 	return s.registered.End(ctx, id)
 }
 
-// AccessRecord answers who opened the bot's mailbox, chat or workspace,
-// the newest first.
+// AccessRecord answers who opened the bot's mailbox or chat, the newest
+// first.
 func (s *RegisteredBotService) AccessRecord(ctx context.Context, bot string) ([]botaccess.Entry, error) {
 	return s.access.Record(ctx, bot)
 }

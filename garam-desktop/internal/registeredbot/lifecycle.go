@@ -101,6 +101,10 @@ func (s *service) Sync(ctx context.Context) error {
 			if !r.Removed {
 				if err := s.finish(ctx, r); err != nil {
 					failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("remove the ended bot %q", r.Name)))
+				} else {
+					// The owner is told once the bot is gone, which the end that
+					// began the removal could not say.
+					s.hub.Ended(ctx, r.Organization, r.Name)
 				}
 			}
 			continue
@@ -192,7 +196,8 @@ func (s *service) activate(ctx context.Context, r Registration, remote Remote) e
 // bot has no standing at once: it is none of the owner's personal bots
 // and the table lets it open nothing. Then the tag, the credential and
 // the bot go, and the owner is told that what the bot built belongs to
-// the organization. A step that fails is repeated by the next Sync.
+// the organization once they are gone, now or on the Sync that finishes
+// them. A step that fails is repeated by the next Sync.
 func (s *service) unlink(ctx context.Context, r Registration) error {
 	r.State, r.Credentialed, r.EndedAt = StateEnded, false, s.now().UTC()
 	r.Removed = r.Bot == ""

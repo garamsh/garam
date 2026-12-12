@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -51,10 +53,24 @@ func (p principals) Showing(_ context.Context, bot string) ([]string, error) {
 type tracer struct {
 	down  map[string]bool
 	ended map[string]bool
-	told  []botaccess.Entry
+	// hangs is the bots whose organization takes the call and never
+	// answers; entered says one reached it.
+	hangs   map[string]bool
+	entered chan string
+	mu      sync.Mutex
+	told    []botaccess.Entry
 }
 
-func (t *tracer) Trace(_ context.Context, e botaccess.Entry) error {
+func (t *tracer) Trace(ctx context.Context, e botaccess.Entry) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.hangs[e.Bot] {
+		t.entered <- e.Bot
+		t.mu.Unlock()
+		<-ctx.Done()
+		t.mu.Lock()
+		return ctx.Err()
+	}
 	if t.ended[e.Bot] {
 		return botaccess.ErrEnded
 	}
@@ -80,7 +96,7 @@ func newRig(t *testing.T) rig {
 	_, err = db.Exec("PRAGMA foreign_keys = OFF")
 	require.NoError(t, err)
 	now := start
-	tr := &tracer{down: map[string]bool{}, ended: map[string]bool{}}
+	tr := &tracer{down: map[string]bool{}, ended: map[string]bool{}, hangs: map[string]bool{}, entered: make(chan string, 8)}
 	p := principals{
 		registered: map[string]string{"orgbot": "acme", "otherbot": "globex", "goneBot": "acme"},
 		ended:      map[string]bool{"goneBot": true},
@@ -295,4 +311,62 @@ func TestFlush_AnEndedRegistrationLeavesItsEntriesAndBlocksNoOther(t *testing.T)
 	assert.Equal(t, botaccess.Left, record[0].Delivery, "kept in the record and marked as not told")
 	q, _ := r.svc.Queue(t.Context(), "orgbot")
 	assert.Equal(t, botaccess.Queue{}, q, "no failure is left to show for a bot that is gone")
+}
+
+func TestFlush_AnOrganizationThatNeverAnswersHoldsBackNoOtherAndNoOpen(t *testing.T) {
+	r := newRig(t)
+	r.tracer.hangs["orgbot"] = true
+	hung, release := context.WithCancel(t.Context())
+	defer release()
+	wrote := make(chan error, 1)
+	go func() {
+		_, err := r.svc.Open(hung, botaccess.Request{Actor: "owner", Bot: "orgbot", Target: botaccess.TargetChat})
+		wrote <- err
+	}()
+	require.Equal(t, "orgbot", <-r.tracer.entered, "the send to acme is under way and does not answer")
+
+	_, err := open(t, r, "owner", "otherbot", botaccess.TargetChat)
+	require.NoError(t, err)
+	_, err = open(t, r, "owner", "orgbot", botaccess.TargetMailbox)
+	require.NoError(t, err, "an open of the bot whose send hangs is not held either")
+	r.tracer.mu.Lock()
+	told := slices.Clone(r.tracer.told)
+	r.tracer.mu.Unlock()
+	require.Len(t, told, 1)
+	assert.Equal(t, "otherbot", told[0].Bot, "globex was told while acme's send hangs")
+
+	release()
+	require.NoError(t, <-wrote, "the open stands, and the hung send ends with its context")
+}
+
+func TestOpen_AFullQueueFoldsARepeatedOpenAndDropsNothing(t *testing.T) {
+	r := newRig(t)
+	r.tracer.down["orgbot"] = true
+	for range botaccess.MaxWaiting {
+		_, err := open(t, r, "owner", "orgbot", botaccess.TargetChat)
+		require.NoError(t, err)
+	}
+	q, err := r.svc.Queue(t.Context(), "orgbot")
+	require.NoError(t, err)
+	assert.Equal(t, botaccess.MaxWaiting, q.Waiting)
+	assert.True(t, q.Full, "the status says the queue is full")
+
+	_, err = open(t, r, "owner", "orgbot", botaccess.TargetChat)
+	require.NoError(t, err)
+	q, _ = r.svc.Queue(t.Context(), "orgbot")
+	assert.Equal(t, botaccess.MaxWaiting, q.Waiting, "the repeated open is folded into the waiting entry")
+	record, err := r.svc.Record(t.Context(), "orgbot")
+	require.NoError(t, err)
+	assert.Equal(t, 2, record[0].Opens, "and counted")
+
+	_, err = open(t, r, "personal", "orgbot", botaccess.TargetMailbox)
+	require.NoError(t, err)
+	q, _ = r.svc.Queue(t.Context(), "orgbot")
+	assert.Equal(t, botaccess.MaxWaiting+1, q.Waiting, "an open that is no repeat is still written, never dropped")
+
+	*r.now = start.Add(botaccess.Window + time.Minute)
+	_, err = open(t, r, "owner", "orgbot", botaccess.TargetChat)
+	require.NoError(t, err)
+	q, _ = r.svc.Queue(t.Context(), "orgbot")
+	assert.Equal(t, botaccess.MaxWaiting+2, q.Waiting, "an open past the window is a new entry")
 }

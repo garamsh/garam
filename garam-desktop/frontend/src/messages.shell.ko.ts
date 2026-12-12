@@ -10,6 +10,10 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.accessNoticeDismiss": "닫기",
   "shell.registrationEnded":
     "{organization}에서 {name}의 등록을 끝냈습니다. 이 봇은 이 PC에서 제거되었고, 봇이 만든 것은 {organization}의 것입니다.",
+  "shell.accessTrouble":
+    "{organization}에 {name}을(를) 연 기록을 보내지 못했습니다. 연속 {failures}번 실패했습니다({error}). 기록은 남아 있고 다시 보냅니다.",
+  "shell.accessTroubleFull":
+    "{organization}에 {name}을(를) 연 기록을 보내지 못했고 대기 목록이 가득 찼습니다({error}). 반복된 열람은 하나로 세며 잃는 기록은 없습니다.",
   "shell.undoFailed": "되돌리지 못했습니다: {reason}",
   "shell.checkFailedTitle": "이 PC의 봇을 확인하지 못했습니다",
   "shell.checkFailedNow": "지금은 확인하지 못했습니다: {reason}",

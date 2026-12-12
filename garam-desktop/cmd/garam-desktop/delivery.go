@@ -49,8 +49,16 @@ func (d *delivery) carry(ctx context.Context) {
 	tick := time.NewTicker(carrierEvery)
 	defer tick.Stop()
 	for {
-		for _, step := range []func(context.Context) error{d.registered.Sync, d.registered.Deliver, d.access.Flush} {
-			if err := step(ctx); err != nil && ctx.Err() == nil && !errorx.IsKind(err, errorx.KindUnauthenticated) {
+		for _, step := range []struct {
+			run func(context.Context) error
+			// signedOut is whether a refusal for want of a sign-in is no news:
+			// a PC signed out of garam.sh is refused by these every round. The
+			// trace is told with the bot's own credential, so a refusal of that
+			// is logged.
+			signedOut bool
+		}{{d.registered.Sync, true}, {d.registered.Deliver, true}, {d.access.Flush, false}} {
+			err := step.run(ctx)
+			if err != nil && ctx.Err() == nil && !(step.signedOut && errorx.IsKind(err, errorx.KindUnauthenticated)) {
 				log.Print(err)
 			}
 		}

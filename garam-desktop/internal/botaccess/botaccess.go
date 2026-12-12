@@ -74,6 +74,9 @@ type Entry struct {
 	Delivery Delivery `json:"delivery"`
 	// Sent is when the entry left waiting, zero while it waits.
 	Sent time.Time `json:"sent"`
+	// Opens is how many opens the entry stands for: one, or more where a
+	// full queue folded a repeated open into it.
+	Opens int `json:"opens"`
 }
 
 // Delivery is where an entry stands with the organization of a
@@ -109,6 +112,11 @@ type Queue struct {
 	Next  time.Time `json:"next"`
 	// Error is why the last send failed.
 	Error string `json:"error"`
+	// Full is whether Waiting reached MaxWaiting: a repeated open is then
+	// folded into the waiting entry of the same actor and target within
+	// Window, and one that cannot be folded is still written. Nothing is
+	// dropped.
+	Full bool `json:"full"`
 }
 
 // Request is one open: actor opens target of bot.

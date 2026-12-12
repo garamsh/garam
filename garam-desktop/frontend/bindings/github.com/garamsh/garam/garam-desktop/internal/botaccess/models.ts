@@ -75,6 +75,12 @@ export interface Entry {
      * Sent is when the entry left waiting, zero while it waits.
      */
     "sent": string;
+
+    /**
+     * Opens is how many opens the entry stands for: one, or more where a
+     * full queue folded a repeated open into it.
+     */
+    "opens": number;
 }
 
 /**
@@ -103,6 +109,14 @@ export interface Queue {
      * Error is why the last send failed.
      */
     "error": string;
+
+    /**
+     * Full is whether Waiting reached MaxWaiting: a repeated open is then
+     * folded into the waiting entry of the same actor and target within
+     * Window, and one that cannot be folded is still written. Nothing is
+     * dropped.
+     */
+    "full": boolean;
 }
 
 /**

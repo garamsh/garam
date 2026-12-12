@@ -24,8 +24,8 @@ import * as registeredbot$0 from "../registeredbot/models.js";
 import * as $models from "./models.js";
 
 /**
- * AccessRecord answers who opened the bot's mailbox, chat or workspace,
- * the newest first.
+ * AccessRecord answers who opened the bot's mailbox or chat, the newest
+ * first.
  */
 export function AccessRecord(bot: string): $CancellablePromise<botaccess$0.Entry[] | null> {
     return $Call.ByID(3883021407, bot);

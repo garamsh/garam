@@ -8,6 +8,7 @@ import {
   LoginService,
   ParticipantService,
   PlaceService,
+  RegisteredBotService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as app from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as engine from "../bindings/github.com/garamsh/garam/garam-desktop/internal/engine";
@@ -59,6 +60,16 @@ export type EngineAccount = place.EngineAccount;
 // The event the core sends when a notification is clicked, which
 // cmd/garam-desktop spells too.
 const OPEN_BOT = "open-bot";
+// AccessTrouble is a registered bot whose organization is not told who
+// opened it.
+export interface AccessTrouble {
+  organization: string;
+  name: string;
+  failures: number;
+  full: boolean;
+  error: string;
+}
+
 const ACCESS_NOTICE = "botaccess:notice";
 const REGISTRATION_ENDED = "registeredbot:ended";
 // The event the core sends when a chat's notification is clicked, with
@@ -119,6 +130,26 @@ export const core = {
       const notice = event.data as { organization?: string } | undefined;
       if (notice?.organization) told(notice.organization);
     }),
+  // The registered bots whose organization has not been told who opened
+  // them: the sends keep failing, or the queue of waiting entries is
+  // full. Empty while every organization is told.
+  accessTrouble: async (): Promise<AccessTrouble[]> => {
+    const trouble: AccessTrouble[] = [];
+    for (const registration of (await RegisteredBotService.List()) ?? []) {
+      if (registration.state !== "active" || !registration.bot) continue;
+      const queue = await RegisteredBotService.AccessStatus(registration.bot);
+      if (queue.failures > 0 || queue.full) {
+        trouble.push({
+          organization: registration.organization,
+          name: registration.name,
+          failures: queue.failures,
+          full: queue.full,
+          error: queue.error,
+        });
+      }
+    }
+    return trouble;
+  },
   // Calls ended with the organization and name of a registered bot whose
   // registration ended and was removed from this PC, and answers what
   // ends that.

@@ -68,10 +68,18 @@ decision on the default representative.
    that is each organization, has its own queue. An entry garam.sh did
    not take stays waiting and is retried with a persisted backoff, 30
    seconds doubling to one hour; it is never dropped by age. One
-   organization failing holds back no other. A queue that keeps
-   failing is shown on that bot's access status (how many wait, since
-   when, the next try, why), not only in the log. An entry whose
-   registration ended is left in the record and no longer sent.
+   organization failing holds back no other, a send that never answers
+   included: each bot's queue has its own lock and a send ends after 20
+   seconds, and an open never waits for a pass already under way. A
+   queue holds 1000 waiting entries; past that a repeated open (the same
+   actor and target within five minutes of a waiting entry) is counted
+   into that entry (`opens`) and one that is no repeat is still written,
+   so nothing is dropped and the table grows only with distinct opens.
+   A queue that keeps failing, or is full, is shown on the page as a
+   banner naming the organization and the bot (how many sends failed,
+   why), from the bot's access status, and not only in the log. An
+   entry whose registration ended is left in the record and no longer
+   sent.
 7. **A personal bot's open of a registered bot's mailbox is shown to the
    owner on screen** as a notice, unless the owner
    already shows that organization that bot. The owner's own opens are
@@ -83,9 +91,13 @@ decision on the default representative.
    goes to ended first, then the bot is untagged, its credential
    deleted (a registration with no credential issued is no error), the
    Bot stopped and removed from the daemon, and the owner told on
-   screen that what it built belongs to the organization. The
-   participant row stays as history, because messages and the record
-   refer to it.
+   screen that what it built belongs to the organization. A step that
+   failed is repeated by the next sync, and the owner is told when the
+   removal finishes, once. The participant row stays as history, and so
+   do its chats and mail and the SOUL the registration kept: they are
+   the owner's local record of what the bot did, and nothing of them is
+   shown to the organization again; the owner can delete them as any
+   chat.
 9. **A change in how a registered bot is isolated is told to the
    organization.** The registration keeps the isolation the
    organization was last told, and a sync that finds the bot's
@@ -97,8 +109,12 @@ decision on the default representative.
     workspace read (ADR-0253) and the desktop has no path for one. The
     document, connector and secret entries, and those of products and
     orders, are not in the table either: they act by the calling bot,
-    and a registered bot is served the messaging tools alone, so each
-    is refused for it (`bottool.Restricting`), with a test for each
+    and a registered bot is served the messaging tools alone (send chat,
+    send mail, list and read its inbox), so each is refused for it and
+    none is listed to it. The restriction is a required argument of
+    `bottool.NewService`, so no hub is built without it, and a bot whose
+    standing cannot be read is restricted. `list_participants` is not
+    served: the names and roles are the owner's. A test covers each
     entry. A rule for a case the hub does not serve would be a table
     that tests nothing.
 

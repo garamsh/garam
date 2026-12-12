@@ -730,7 +730,7 @@ Where the ADR is silent the hub decides (#2438):
   and tells the owner on screen (`registeredbot:ended`); it never
   becomes a personal bot, and what it built belongs to the organization.
   A registered bot is served the messaging tools alone
-  (`bottool.Restricting`).
+  (`bottool.Restricted`, a required argument of `bottool.NewService`; its list holds those tools alone).
 - `internal/botaccess/` is the one rule table for who opens whose chat
   or mailbox: the owner and a personal bot open another bot's, a
   registered bot opens its own and no other. Every read and send in
@@ -743,7 +743,7 @@ Where the ADR is silent the hub decides (#2438):
   send is retried with a backoff of 30 seconds doubling to an hour and
   is never dropped by age, one organization failing holds back no
   other, and the failure shows on the bot's access status
-  (`AccessStatus`). A
+  (`AccessStatus`), which the page shows as a banner. A
   personal bot's open of a registered bot's mailbox is shown on screen
   as `botaccess:notice` unless the owner already shows that
   organization that bot

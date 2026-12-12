@@ -37,6 +37,8 @@ type hub struct {
 	lost int
 	// inputs is what each task was given, by its identifier.
 	inputs sync.Map
+	// carried is the files each task was given, by its identifier.
+	carried sync.Map
 	message.Service
 	participants participant.Service
 	permissions  permission.Service
@@ -45,9 +47,10 @@ type hub struct {
 
 // Give gives through the daemon, and answers as one whose answer was
 // lost on the way back while lost lasts.
-func (h *hub) Give(ctx context.Context, bot, id, content string) error {
-	err := daemon.New(place.New(nil), nil).Give(ctx, bot, id, content)
+func (h *hub) Give(ctx context.Context, bot, id, content string, files []message.Upload) error {
+	err := daemon.New(place.New(nil), nil).Give(ctx, bot, id, content, files)
 	h.inputs.Store(id, content)
+	h.carried.Store(id, files)
 	if h.lost > 0 {
 		h.lost--
 		return message.ErrUnreachable

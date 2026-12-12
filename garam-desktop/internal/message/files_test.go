@@ -99,3 +99,17 @@ func TestSend_AFileOfTheLargestSizeIsKeptWhole(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, data, got.Data)
 }
+
+func TestDeliver_GivesATaskTheFilesItsMessageCarriesInTheOrderTheyWereAttached(t *testing.T) {
+	h := newHub(t)
+	first := message.Upload{Name: "report.csv", Type: "text/csv", Data: []byte("a,b\n1,2\n")}
+	second := message.Upload{Name: "blob", Type: message.DefaultFileType, Data: []byte{0, 1, 2}}
+	sent, err := h.chatWith(t, first, second)
+	require.NoError(t, err)
+
+	h.deliver(t)
+
+	got, ok := h.carried.Load(sent.ID)
+	require.True(t, ok)
+	assert.Equal(t, []message.Upload{first, second}, got)
+}

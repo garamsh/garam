@@ -1030,3 +1030,27 @@ func (signedIn) RemoveMember(context.Context, string, string) error { return nil
 
 func (signedIn) TransferOwnership(context.Context, string, string) error { return nil }
 func (signedIn) LeaveOrg(context.Context, string) error                  { return nil }
+
+func TestChat_AMessagesFilesReachTheBotsDaemonWithItsTask(t *testing.T) {
+	s := begin(t)
+	ctx := t.Context()
+	_, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{
+		Name: "mira", Role: "Writer", SOUL: "You write.", Harness: "claude-code",
+	})
+	require.NoError(t, err)
+	_, err = s.hub.Messages.Send(ctx, message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "read these",
+		Files: []message.Upload{
+			{Name: "report.csv", Type: "text/csv", Data: []byte("a,b\n1,2\n")},
+			{Name: "blob", Data: []byte{0, 1, 2}},
+		},
+	})
+	require.NoError(t, err)
+
+	task := s.wake(t, "mira")
+
+	assert.Equal(t, []v1alpha1.MessageFile{
+		{Name: "report.csv", Type: "text/csv", Data: []byte("a,b\n1,2\n")},
+		{Name: "blob", Type: message.DefaultFileType, Data: []byte{0, 1, 2}},
+	}, s.daemon.MessageFiles("mira", task.id), "the daemon kept the files the task was given with")
+}

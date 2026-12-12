@@ -39,7 +39,7 @@ func (b *Bots) Fits(content string) bool {
 // Give implements message.Bots. The environment is read for each
 // message, so a secret taken back is in none given after, and is held
 // only for the call.
-func (b *Bots) Give(ctx context.Context, bot, id, content string) error {
+func (b *Bots) Give(ctx context.Context, bot, id, content string, files []message.Upload) error {
 	var env map[string]string
 	if b.environment != nil {
 		var err error
@@ -47,7 +47,11 @@ func (b *Bots) Give(ctx context.Context, bot, id, content string) error {
 			return fmt.Errorf("read the bot's environment: %w", err)
 		}
 	}
-	return translate(b.client.GiveMessage(ctx, bot, id, content, env))
+	var carried []v1alpha1.MessageFile
+	for _, f := range files {
+		carried = append(carried, v1alpha1.MessageFile{Name: f.Name, Type: f.Type, Data: f.Data})
+	}
+	return translate(b.client.GiveMessage(ctx, bot, id, content, env, carried))
 }
 
 // Read implements message.Bots.

@@ -2570,6 +2570,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's conversations. Requires `iam:chat.read`.
+         * @description Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `next` of a page is the `before` of the one after it, and is absent on the last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+         */
+        get: operations["listChats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/chat/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one conversation. Requires `iam:chat.read`.
+         * @description A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page, or with `before` the page just older than that cursor. `next` is the `before` of the page older than this one, and is absent when there is none. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
+         */
+        get: operations["listChatMessages"];
+        put?: never;
+        /**
+         * Say something to a member, a bot or a group. Requires `iam:chat.post`.
+         * @description `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
+         */
+        post: operations["postChatMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/chat/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a conversation read. Requires `iam:chat.read`.
+         * @description Marks the conversation read by the caller up to the message `upTo`, the last one the caller was shown, which is the state `listChats` counts unread messages against. A message after it stays unread. It never moves a mark back, and a message that is not of the conversation is refused.
+         */
+        post: operations["readChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/products": {
         parameters: {
             query?: never;
@@ -4682,6 +4746,48 @@ export interface components {
             /** @description The cover is read at the product's image path. */
             hasImage: boolean;
         };
+        ChatDraft: {
+            /** @description The GRN of a member or bot of the organization, or of a group. */
+            to: string;
+            body: string;
+            /** @description The identifier of the message this one answers, in the same conversation. */
+            repliedTo?: string;
+        };
+        ChatMessage: {
+            id: string;
+            /** @enum {string} */
+            kind: "chat";
+            /** @description The GRN of the member or bot who wrote it. */
+            sender: string;
+            /** @description The GRN of the member, bot or group it went to. */
+            recipient: string;
+            toGroup: boolean;
+            body: string;
+            repliedTo?: string;
+            /** Format: date-time */
+            sentAt: string;
+        };
+        ChatMessageList: {
+            messages: components["schemas"]["ChatMessage"][];
+            /** @description The `before` of the page of older messages, absent when there is none. */
+            next?: string;
+            /** @description Whether the other participant is still one, or the group still the caller's, so that a message to them is accepted. The caller's own `iam:chat.post` is separate. */
+            canPost: boolean;
+        };
+        Conversation: {
+            /** @description The GRN of the other member or bot, or of the group. */
+            with: string;
+            group: boolean;
+            last?: components["schemas"]["ChatMessage"];
+            unread: number;
+        };
+        ChatList: {
+            conversations: components["schemas"]["Conversation"][];
+            /** @description The `before` of the next page of conversations, absent on the last. */
+            next?: string;
+            /** @description How many messages across all the caller's conversations the caller has not read. */
+            unread: number;
+        };
         ProductDraft: {
             name: string;
             /** @description The GRN of a member, a group or a bot of the organization. */
@@ -4864,6 +4970,12 @@ export interface components {
         provider: string;
         /** @description A registered bot's mail identifier. */
         registeredBotMailId: string;
+        /** @description The GRN of the other member or bot, or of the group. */
+        chatWith: string;
+        /** @description The `next` of the page before, to read the page after it. Opaque. */
+        chatBefore: string;
+        /** @description The identifier of the last message of the conversation the caller was shown. */
+        chatUpTo: string;
         /** @description A product's identifier. */
         product: string;
         /** @description An order's identifier. */
@@ -10148,6 +10260,132 @@ export interface operations {
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    listChats: {
+        parameters: {
+            query?: {
+                /** @description The `next` of the page before, to read the page after it. Opaque. */
+                before?: components["parameters"]["chatBefore"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listChatMessages: {
+        parameters: {
+            query: {
+                /** @description The GRN of the other member or bot, or of the group. */
+                with: components["parameters"]["chatWith"];
+                /** @description The `next` of the page before, to read the page after it. Opaque. */
+                before?: components["parameters"]["chatBefore"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The messages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    postChatMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatDraft"];
+            };
+        };
+        responses: {
+            /** @description The message. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    readChat: {
+        parameters: {
+            query: {
+                /** @description The GRN of the other member or bot, or of the group. */
+                with: components["parameters"]["chatWith"];
+                /** @description The identifier of the last message of the conversation the caller was shown. */
+                upTo: components["parameters"]["chatUpTo"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked read. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listProducts: {

@@ -26,7 +26,25 @@ type MessageRecord struct {
 	GivenAt time.Time     `json:"givenAt"`
 	DoneAt  *time.Time    `json:"doneAt,omitempty"`
 	Taken   bool          `json:"taken,omitempty"`
+
+	// Retry, Said and Tried are the host's and the daemon's exchange over a task that failed where it may
+	// run again on another engine account (ADR 0072), and no client's. Retry is RetryAsked while the host
+	// waits for the daemon's answer, then RetryRun or RetryNot, and empty once the message is done. Said is
+	// the text of the run that failed, for the daemon to read. Tried holds the accounts the message ran on.
+	Retry string   `json:"retry,omitempty"`
+	Said  string   `json:"said,omitempty"`
+	Tried []string `json:"tried,omitempty"`
 }
+
+// The values of a record's Retry.
+const (
+	// RetryAsked: the host asks whether the task is to run again, its message still waiting.
+	RetryAsked = "asked"
+	// RetryRun: the daemon moved the Bot to an account the message did not run on, so it runs again.
+	RetryRun = "run"
+	// RetryNot: the task is not run again, so its failure is its end.
+	RetryNot = "not"
+)
 
 // The refusals of MessageRecords.
 var (
@@ -90,18 +108,59 @@ func (r *MessageRecords) Finish(id string, outcome agent.Outcome, result string,
 	if err != nil || record.Outcome != "" {
 		return err
 	}
-	if len(result) > MaxResult {
-		cut := MaxResult
-		for cut > 0 && !utf8.RuneStart(result[cut]) {
-			cut--
-		}
-		result = result[:cut]
-	}
-	record.Outcome, record.Result, record.DoneAt = outcome, result, &doneAt
+	record.Outcome, record.Result, record.DoneAt = outcome, cut(result), &doneAt
+	record.Retry, record.Said = "", ""
 	if err := r.replace(record); err != nil {
 		return fmt.Errorf("keep the result of the message %s: %w", id, err)
 	}
 	return nil
+}
+
+// Ask records that the task of id failed with the text said and that the host waits to hear whether it
+// runs again. The record stays waiting, so a client reads one result alone (MSG-3). An id with no
+// record answers ErrNoMessage, and one already done is left as it is.
+func (r *MessageRecords) Ask(id, said string) error {
+	record, err := r.Get(id)
+	if err != nil {
+		return err
+	}
+	if record.Outcome != "" {
+		return nil
+	}
+	record.Retry, record.Said = RetryAsked, cut(said)
+	if err := r.replace(record); err != nil {
+		return fmt.Errorf("keep the retry of the message %s: %w", id, err)
+	}
+	return nil
+}
+
+// Answer records the daemon's answer to Ask, RetryRun or RetryNot, with the accounts the message ran on
+// so far. It changes nothing where the host is not asking.
+func (r *MessageRecords) Answer(id, retry string, tried []string) error {
+	record, err := r.Get(id)
+	if err != nil {
+		return err
+	}
+	if record.Retry != RetryAsked {
+		return nil
+	}
+	record.Retry, record.Tried = retry, tried
+	if err := r.replace(record); err != nil {
+		return fmt.Errorf("answer the retry of the message %s: %w", id, err)
+	}
+	return nil
+}
+
+// cut is text cut to MaxResult bytes at a rune boundary.
+func cut(text string) string {
+	if len(text) <= MaxResult {
+		return text
+	}
+	end := MaxResult
+	for end > 0 && !utf8.RuneStart(text[end]) {
+		end--
+	}
+	return text[:end]
 }
 
 // Take marks the record of id taken and drops its result. The record stays, so that Create refuses the

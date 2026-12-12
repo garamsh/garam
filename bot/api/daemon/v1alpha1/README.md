@@ -221,7 +221,7 @@ A client gives a Bot a message, reads how the task it became ended and what it a
   | `doneAt` | time | A done message's: when its task ended |
 
 - **MSG-4.** A task that a stop or the host child's end cut short either ends `cancelled` or leaves its message waiting, to be handled again. A client reads a waiting message again on a change of the Bot's object (ACT-7), and at intervals.
-- **MSG-5.** `result` is the text the Bot's agent said in the task, in order, as its host reports it. It is absent where the agent said none, and the daemon MUST cut it to at most 1 MiB.
+- **MSG-5.** `result` is the text the Bot's agent said in the task, in order, as its host reports it. Where a task ran again on another engine account (ADR 0072), it is the last run's. It is absent where the agent said none, and the daemon MUST cut it to at most 1 MiB.
 - **MSG-6.** The daemon MUST keep a message and its result across its restarts until a client takes it, in DMN-4's directory.
 - **MSG-7.** `DELETE` takes a done message: 204, and the daemon holds the message no longer, so `GET` answers 404. A message identifier once given is never free again for that Bot: the daemon MUST answer a second `PUT` under it 409 `message_held`, across its restarts. `DELETE` answers 409 `message_not_done` to a waiting message, and 404 `not_found` as `GET` does.
 - **MSG-8.** Deleting a Bot drops its messages and their identifiers.

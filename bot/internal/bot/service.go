@@ -112,6 +112,10 @@ type service struct {
 }
 
 // NewService returns a Service running on options.
+// retryWait is how long a host child waits for its daemon to say whether a task that failed at an
+// engine account runs again (ADR 0072): the daemon answers as it takes the task's failure report.
+const retryWait = 15 * time.Second
+
 func NewService(options Options) Service {
 	return &service{options: options}
 }
@@ -188,6 +192,7 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 		config.Now = o.Now
 		if o.MessagesDir != "" {
 			config.Records = NewMessageRecords(o.MessagesDir)
+			config.RetryWait = retryWait
 		}
 		if o.TaskHooks != nil {
 			config.Tasks, config.Drain = o.TaskHooks(ref)

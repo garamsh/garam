@@ -2,8 +2,12 @@ package bot_test
 
 import (
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -47,4 +51,119 @@ func TestDriver_KeepsEachRecordedTasksResultAndRunsNoEndedOneAgain(t *testing.T)
 	require.NoError(t, err)
 	assert.Equal(t, agent.OutcomeCompleted, ran.Outcome)
 	assert.Contains(t, ran.Result, "write the release notes", "the fake adapter's message events echo the input")
+}
+
+// answerer plays the daemon: once the record of id asks, it answers retry.
+func answerer(t *testing.T, records *bot.MessageRecords, id, retry string) {
+	t.Helper()
+	go func() {
+		for i := 0; i < 5000; i++ {
+			if r, err := records.Get(id); err == nil && r.Retry == bot.RetryAsked {
+				_ = records.Answer(id, retry, []string{"a"})
+				return
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}()
+}
+
+func TestDriver_RunsAFailedTaskAgainWhenTheDaemonSaysSoAndKeepsOneResult(t *testing.T) {
+	p := startAdapter(t)
+	inbox := t.TempDir()
+	records := bot.NewMessageRecords(t.TempDir())
+	writeFile(t, filepath.Join(inbox, "001-limit"), "write the release notes")
+	require.NoError(t, records.Create("001-limit", time.Now()))
+	answerer(t, records, "001-limit", bot.RetryRun)
+
+	waits := &sleeps{}
+	logger := slog.New(slog.NewTextHandler(&logs{}, nil))
+	starts := &taskLog{}
+	driver, err := bot.NewDriver(bot.DriverConfig{
+		Bot: driverBot(agentfake.Harness), Place: p, Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
+		Records: records, Tasks: starts, RetryWait: time.Minute, Sleep: waits.sleep, Logger: logger,
+	})
+	require.NoError(t, err)
+	p.failNext()
+	runUntilCleanup(t, driver)
+
+	require.Eventually(t, func() bool {
+		r, err := records.Get("001-limit")
+		return err == nil && r.Outcome != ""
+	}, 5*time.Second, time.Millisecond)
+	record, err := records.Get("001-limit")
+	require.NoError(t, err)
+	assert.Equal(t, agent.OutcomeCompleted, record.Outcome, "the second run's end is the message's one result")
+	assert.Empty(t, record.Retry)
+	assert.Equal(t, []string{"started", "failed", "started", "done"}, starts.seen())
+}
+
+func TestDriver_EndsAFailedTaskTheDaemonWillNotRunAgain(t *testing.T) {
+	p := startAdapter(t)
+	inbox := t.TempDir()
+	records := bot.NewMessageRecords(t.TempDir())
+	writeFile(t, filepath.Join(inbox, "001-nope"), "write the release notes")
+	require.NoError(t, records.Create("001-nope", time.Now()))
+	answerer(t, records, "001-nope", bot.RetryNot)
+
+	waits := &sleeps{}
+	logger := slog.New(slog.NewTextHandler(&logs{}, nil))
+	starts := &taskLog{}
+	driver, err := bot.NewDriver(bot.DriverConfig{
+		Bot: driverBot(agentfake.Harness), Place: p, Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
+		Records: records, Tasks: starts, RetryWait: time.Minute, Sleep: waits.sleep, Logger: logger,
+	})
+	require.NoError(t, err)
+	p.failNext()
+	runUntilCleanup(t, driver)
+
+	require.Eventually(t, func() bool {
+		r, err := records.Get("001-nope")
+		return err == nil && r.Outcome != ""
+	}, 5*time.Second, time.Millisecond)
+	record, err := records.Get("001-nope")
+	require.NoError(t, err)
+	assert.Equal(t, agent.OutcomeFailed, record.Outcome)
+	assert.Equal(t, []string{"started", "failed"}, starts.seen(), "the failure is reported once")
+}
+
+// taskLog is a TaskReporter that notes what it was told.
+type taskLog struct {
+	mu   sync.Mutex
+	list []string
+}
+
+func (l *taskLog) TaskStarted(string, string) { l.note("started") }
+func (l *taskLog) TaskEnded(o bot.TaskOutcome, _ []bot.TaskLink) {
+	l.note(string(o))
+}
+func (l *taskLog) note(s string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.list = append(l.list, s)
+}
+func (l *taskLog) seen() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return append([]string(nil), l.list...)
+}
+
+// failNext has the adapter's model answer 500 to its first call and 200 to each after, so the first
+// task given fails and the next completes.
+func (p *adapterPlace) failNext() {
+	var calls atomic.Int32
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) == 1 {
+			w.WriteHeader(http.StatusInternalServerError)
+		}
+	}))
+	p.t.Cleanup(model.Close)
+	p.space.Model.BaseURL = model.URL
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	token := p.token
+	p.adapter = agentfake.New(func() ([]byte, error) {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		return []byte(p.token), nil
+	}).WithModel(func(string) ([]byte, error) { return []byte(token), nil }, nil)
 }

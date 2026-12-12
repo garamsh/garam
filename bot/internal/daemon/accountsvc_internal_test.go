@@ -291,3 +291,58 @@ func TestAccountsAPI_ListsOrdersRenamesAndRemovesAndRefusesTheDefaultAndAnUnknow
 	_, err = s.Accounts("antigravity")
 	assert.ErrorIs(t, err, ErrNotFound)
 }
+
+// askTask has the host ask whether the failed task runs again, as it does before it ends one: the
+// record keeps the engine's words and stays waiting, and the host reports the failure.
+func askTask(t *testing.T, s *service, name, id, said string) *bot.MessageRecords {
+	t.Helper()
+	records := bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), name))
+	if _, err := records.Get(id); err != nil {
+		require.NoError(t, records.Create(id, s.opts.Now()))
+	}
+	require.NoError(t, records.Ask(id, said))
+	require.NoError(t, s.ReportTask("instance-1", name, "t-"+id, hosting.Task{
+		Summary: "review", Outcome: v1alpha1.OutcomeFailed, Message: id,
+	}))
+	return records
+}
+
+func TestAccountFailed_AHostAskingAboutAUsageLimitIsToldToRunTheMessageAgainOnTheNextAccountOnce(t *testing.T) {
+	s, _, _, _, second := accountPlace(t)
+	_, err := s.EngineAccount("mira")
+	require.NoError(t, err)
+	limit := "You've hit your usage limit. Try again in 2 hours."
+
+	startTask(t, s, "mira", "m1")
+	records := askTask(t, s, "mira", "m1", limit)
+	record, err := records.Get("m1")
+	require.NoError(t, err)
+	assert.Equal(t, bot.RetryRun, record.Retry)
+	assert.Equal(t, []string{accounts.DefaultID}, record.Tried)
+	assert.Empty(t, record.Outcome, "the message still waits: its record shows one result")
+	got, err := s.EngineAccount("mira")
+	require.NoError(t, err)
+	assert.Equal(t, second, got.ID)
+
+	// The run again fails at the second account too, with no account left: it is not run a third time.
+	require.NoError(t, s.ReportTask("instance-1", "mira", "t-m1b", hosting.Task{Summary: "review", Message: "m1"}))
+	require.NoError(t, records.Ask("m1", limit))
+	require.NoError(t, s.ReportTask("instance-1", "mira", "t-m1b", hosting.Task{Summary: "review", Outcome: v1alpha1.OutcomeFailed, Message: "m1"}))
+	record, err = records.Get("m1")
+	require.NoError(t, err)
+	assert.Equal(t, bot.RetryNot, record.Retry)
+	assert.Equal(t, []string{accounts.DefaultID, second}, record.Tried)
+}
+
+func TestAccountFailed_AHostAskingAboutAFailureThatIsNoAccountsIsToldNotToRun(t *testing.T) {
+	s, _, recorder, _, _ := accountPlace(t)
+	_, err := s.EngineAccount("mira")
+	require.NoError(t, err)
+
+	startTask(t, s, "mira", "m1")
+	records := askTask(t, s, "mira", "m1", "the tests failed: 3 of 40")
+	record, err := records.Get("m1")
+	require.NoError(t, err)
+	assert.Equal(t, bot.RetryNot, record.Retry)
+	assert.Empty(t, recorder.seen())
+}

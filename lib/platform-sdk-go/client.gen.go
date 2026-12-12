@@ -350,6 +350,45 @@ func (e BotAvailabilityStatus) Valid() bool {
 	}
 }
 
+// Defines values for BotPermissionAction.
+const (
+	SecretUse BotPermissionAction = "secret-use"
+	SiteReach BotPermissionAction = "site-reach"
+	ToolCall  BotPermissionAction = "tool-call"
+)
+
+// Valid indicates whether the value is a known member of the BotPermissionAction enum.
+func (e BotPermissionAction) Valid() bool {
+	switch e {
+	case SecretUse:
+		return true
+	case SiteReach:
+		return true
+	case ToolCall:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotPermissionCheckResultDecision.
+const (
+	Allow BotPermissionCheckResultDecision = "allow"
+	Deny  BotPermissionCheckResultDecision = "deny"
+)
+
+// Valid indicates whether the value is a known member of the BotPermissionCheckResultDecision enum.
+func (e BotPermissionCheckResultDecision) Valid() bool {
+	switch e {
+	case Allow:
+		return true
+	case Deny:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BotUsageNoticesKind.
 const (
 	BotUsageNoticesKindLimit   BotUsageNoticesKind = "limit"
@@ -1701,6 +1740,39 @@ type BotAvailability struct {
 
 // BotAvailabilityStatus `True` where the bot can take a message, `False` where its place says it cannot, `Unknown` where garam cannot tell.
 type BotAvailabilityStatus string
+
+// BotPermissionAction defines model for BotPermissionAction.
+type BotPermissionAction string
+
+// BotPermissionCheck defines model for BotPermissionCheck.
+type BotPermissionCheck struct {
+	Action BotPermissionAction `json:"action"`
+
+	// Target The tool, the host or the secret the action is taken on.
+	//
+	// Example: example.com
+	Target string `json:"target"`
+}
+
+// BotPermissionCheckAnswer defines model for BotPermissionCheckAnswer.
+type BotPermissionCheckAnswer struct {
+	Results []BotPermissionCheckResult `json:"results"`
+}
+
+// BotPermissionCheckRequest defines model for BotPermissionCheckRequest.
+type BotPermissionCheckRequest struct {
+	Checks []BotPermissionCheck `json:"checks"`
+}
+
+// BotPermissionCheckResult defines model for BotPermissionCheckResult.
+type BotPermissionCheckResult struct {
+	Action   BotPermissionAction              `json:"action"`
+	Decision BotPermissionCheckResultDecision `json:"decision"`
+	Target   string                           `json:"target"`
+}
+
+// BotPermissionCheckResultDecision defines model for BotPermissionCheckResult.Decision.
+type BotPermissionCheckResultDecision string
 
 // BotUsage An organization's month of the default bot cluster (ADR-0237).
 type BotUsage struct {
@@ -3467,6 +3539,9 @@ type UpdateAppJSONRequestBody = AppChange
 // AddAppKeyJSONRequestBody defines body for AddAppKey for application/json ContentType.
 type AddAppKeyJSONRequestBody = AppKeyCreation
 
+// CheckBotPermissionsJSONRequestBody defines body for CheckBotPermissions for application/json ContentType.
+type CheckBotPermissionsJSONRequestBody = BotPermissionCheckRequest
+
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = GroupCreate
 
@@ -4189,6 +4264,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/bots/{bot}/availability (the `GetBotAvailability` operationId).
 	GetBotAvailability(ctx context.Context, org Org, botDeclaration BotDeclaration, params *GetBotAvailabilityParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckBotPermissionsWithBody Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.
+	//
+	// Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/bots/{bot}/permission-checks (the `CheckBotPermissions` operationId).
+	CheckBotPermissionsWithBody(ctx context.Context, org Org, botDeclaration BotDeclaration, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckBotPermissions Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.
+	//
+	// Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/bots/{bot}/permission-checks (the `CheckBotPermissions` operationId).
+	CheckBotPermissions(ctx context.Context, org Org, botDeclaration BotDeclaration, body CheckBotPermissionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListChangeEvents List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.
 	//
@@ -6327,6 +6420,44 @@ func (c *Client) GetBotUsage(ctx context.Context, org Org, reqEditors ...Request
 // Corresponds with GET /orgs/{org}/bots/{bot}/availability (the `GetBotAvailability` operationId).
 func (c *Client) GetBotAvailability(ctx context.Context, org Org, botDeclaration BotDeclaration, params *GetBotAvailabilityParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetBotAvailabilityRequest(c.Server, org, botDeclaration, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckBotPermissionsWithBody Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.
+//
+// Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/bots/{bot}/permission-checks (the `CheckBotPermissions` operationId).
+func (c *Client) CheckBotPermissionsWithBody(ctx context.Context, org Org, botDeclaration BotDeclaration, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckBotPermissionsRequestWithBody(c.Server, org, botDeclaration, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckBotPermissions Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.
+//
+// Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/bots/{bot}/permission-checks (the `CheckBotPermissions` operationId).
+func (c *Client) CheckBotPermissions(ctx context.Context, org Org, botDeclaration BotDeclaration, body CheckBotPermissionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckBotPermissionsRequest(c.Server, org, botDeclaration, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10495,6 +10626,60 @@ func NewGetBotAvailabilityRequest(server string, org Org, botDeclaration BotDecl
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewCheckBotPermissionsRequest calls the generic CheckBotPermissions builder with application/json body
+func NewCheckBotPermissionsRequest(server string, org Org, botDeclaration BotDeclaration, body CheckBotPermissionsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCheckBotPermissionsRequestWithBody(server, org, botDeclaration, "application/json", bodyReader)
+}
+
+// NewCheckBotPermissionsRequestWithBody constructs an http.Request for the CheckBotPermissions method, with any body, and a specified content type
+func NewCheckBotPermissionsRequestWithBody(server string, org Org, botDeclaration BotDeclaration, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", botDeclaration, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/permission-checks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -15242,6 +15427,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/bots/{bot}/availability (the `GetBotAvailability` operationId).
 	GetBotAvailabilityWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, params *GetBotAvailabilityParams, reqEditors ...RequestEditorFn) (*GetBotAvailabilityResponse, error)
 
+	// CheckBotPermissionsWithBodyWithResponse Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.
+	//
+	// Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/bots/{bot}/permission-checks (the `CheckBotPermissions` operationId).
+	CheckBotPermissionsWithBodyWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckBotPermissionsResponse, error)
+
+	// CheckBotPermissionsWithResponse Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.
+	//
+	// Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/bots/{bot}/permission-checks (the `CheckBotPermissions` operationId).
+	CheckBotPermissionsWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, body CheckBotPermissionsJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckBotPermissionsResponse, error)
+
 	// ListChangeEventsWithResponse List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.
 	//
 	// Answers the organization's creation and each member added, removed or given another role, newest first, paged by `limit` and `offset` (ADR-0201). Each is recorded in the transaction of the change itself. A membership that goes because its organization is deleted is not an event: the events go with the organization.
@@ -19226,6 +19429,82 @@ func (r GetBotAvailabilityResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetBotAvailabilityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CheckBotPermissionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotPermissionCheckAnswer
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CheckBotPermissionsResponse) GetJSON200() *BotPermissionCheckAnswer {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CheckBotPermissionsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CheckBotPermissionsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CheckBotPermissionsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CheckBotPermissionsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CheckBotPermissionsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CheckBotPermissionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CheckBotPermissionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CheckBotPermissionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CheckBotPermissionsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -25978,6 +26257,36 @@ func (c *ClientWithResponses) GetBotAvailabilityWithResponse(ctx context.Context
 	return ParseGetBotAvailabilityResponse(rsp)
 }
 
+// CheckBotPermissionsWithBodyWithResponse Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.
+//
+// Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/bots/{bot}/permission-checks (the `CheckBotPermissions` operationId).
+func (c *ClientWithResponses) CheckBotPermissionsWithBodyWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckBotPermissionsResponse, error) {
+	rsp, err := c.CheckBotPermissionsWithBody(ctx, org, botDeclaration, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckBotPermissionsResponse(rsp)
+}
+
+// CheckBotPermissionsWithResponse Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.
+//
+// Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/bots/{bot}/permission-checks (the `CheckBotPermissions` operationId).
+func (c *ClientWithResponses) CheckBotPermissionsWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, body CheckBotPermissionsJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckBotPermissionsResponse, error) {
+	rsp, err := c.CheckBotPermissions(ctx, org, botDeclaration, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckBotPermissionsResponse(rsp)
+}
+
 // ListChangeEventsWithResponse List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.
 //
 // Answers the organization's creation and each member added, removed or given another role, newest first, paged by `limit` and `offset` (ADR-0201). Each is recorded in the transaction of the change itself. A membership that goes because its organization is deleted is not an event: the events go with the organization.
@@ -29943,6 +30252,67 @@ func ParseGetBotAvailabilityResponse(rsp *http.Response) (*GetBotAvailabilityRes
 			return nil, err
 		}
 		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCheckBotPermissionsResponse parses an HTTP response from a CheckBotPermissionsWithResponse call
+func ParseCheckBotPermissionsResponse(rsp *http.Response) (*CheckBotPermissionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CheckBotPermissionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotPermissionCheckAnswer
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

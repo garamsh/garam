@@ -671,6 +671,20 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "checkBotPermissions", Method: "POST", Path: "/orgs/{org}/bots/{bot}/permission-checks",
+		Words: []string{"bots", "permission-checks"}, Verb: "check", Short: "Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "checks", In: "body", Kind: "json", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"action", "target", "decision"},
+		Rows:     "results",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCheckBotPermissionsRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
 		ID: "getInstanceReport", Method: "GET", Path: "/orgs/{org}/installations/{installation}/instances/{instance}/report",
 		Words: []string{"installations", "instances", "report"}, Verb: "get", Short: "Read what an instance last reported, and when it last reached garam. Requires the `member` role.",
 		Args: []string{"installation", "instance"}, FromOrg: true,

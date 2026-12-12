@@ -161,3 +161,25 @@ export function useT() {
     [words],
   );
 }
+
+// useFormat writes dates and times the way the person's language does.
+export function useFormat() {
+  const { spoken: words } = useContext(Context);
+  return useMemo(
+    () => ({
+      date: (
+        at: string | number | Date,
+        options?: Intl.DateTimeFormatOptions,
+      ) => new Date(at).toLocaleDateString(words, options),
+      dateTime: (
+        at: string | number | Date,
+        options?: Intl.DateTimeFormatOptions,
+      ) => new Date(at).toLocaleString(words, options),
+      time: (
+        at: string | number | Date,
+        options?: Intl.DateTimeFormatOptions,
+      ) => new Date(at).toLocaleTimeString(words, options),
+    }),
+    [words],
+  );
+}

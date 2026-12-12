@@ -9,6 +9,7 @@ import { Input } from "@garam/design/ui/input";
 import { useState } from "react";
 
 import type { Group, HubCore, Participant } from "./hub";
+import { useT } from "./i18n";
 import { message } from "./message";
 import { nameOf } from "./names";
 import { usePolled } from "./usePolled";
@@ -19,15 +20,18 @@ export const SELECT =
 // The groups: each one's name, lead and members, and the form that
 // creates one. Groups are changed and removed nowhere.
 export function Groups({ core }: { core: HubCore }) {
+  const t = useT();
   const participants = usePolled(core.participants).data;
   const names = nameOf(participants);
   const { data: groups, failure, refresh } = usePolled(core.groups);
   const [creating, setCreating] = useState(false);
 
   return (
-    <section aria-label="Groups" className="flex flex-col gap-3">
+    <section aria-label={t("groups.groups")} className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">Groups and leads</h1>
+        <h1 className="text-2xl font-bold tracking-tight">
+          {t("groups.title")}
+        </h1>
         {!creating && (
           <Button
             variant="outline"
@@ -35,17 +39,14 @@ export function Groups({ core }: { core: HubCore }) {
             className="ml-auto"
             onClick={() => setCreating(true)}
           >
-            New group
+            {t("groups.new")}
           </Button>
         )}
       </div>
-      <p className="text-sm text-muted-foreground">
-        A group acts through its lead: what it manages or owns is its lead’s to
-        act on.
-      </p>
+      <p className="text-sm text-muted-foreground">{t("groups.lead")}</p>
       {failure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read the groups: {failure}
+          {t("groups.unreadable", { reason: failure })}
         </p>
       )}
       {creating && participants && (
@@ -62,18 +63,23 @@ export function Groups({ core }: { core: HubCore }) {
         </div>
       )}
       {groups?.length === 0 && (
-        <p className="text-sm text-muted-foreground">No groups yet.</p>
+        <p className="text-sm text-muted-foreground">{t("groups.none")}</p>
       )}
       {groups && groups.length > 0 && (
-        <ul aria-label="Groups" className="divide-y rounded-xl border bg-card">
+        <ul
+          aria-label={t("groups.groups")}
+          className="divide-y rounded-xl border bg-card"
+        >
           {groups.map((group) => (
             <li key={group.id} className="flex flex-col gap-0.5 px-4 py-3">
               <span className="text-sm font-semibold">{group.name}</span>
               <span className="text-xs text-muted-foreground">
-                Lead: {names(group.lead)}
+                {t("groups.leadOf", { name: names(group.lead) })}
               </span>
               <span className="text-xs text-muted-foreground">
-                Members: {(group.members ?? []).map(names).join(", ")}
+                {t("groups.membersOf", {
+                  names: (group.members ?? []).map(names).join(", "),
+                })}
               </span>
             </li>
           ))}
@@ -96,6 +102,7 @@ export function GroupForm({
   created: (group: Group) => void;
   cancel: () => void;
 }) {
+  const t = useT();
   const [name, setName] = useState("");
   const [lead, setLead] = useState("");
   const [members, setMembers] = useState<string[]>([]);
@@ -112,7 +119,7 @@ export function GroupForm({
     setBusy(true);
     setFailure(undefined);
     core.createGroup({ name, lead, members }).then(created, (error) => {
-      setFailure(`Couldn’t create the group: ${message(error)}`);
+      setFailure(t("groups.createFailed", { reason: message(error) }));
       setBusy(false);
     });
   };
@@ -120,12 +127,12 @@ export function GroupForm({
   return (
     <form
       onSubmit={submit}
-      aria-label="New group"
+      aria-label={t("groups.new")}
       className="flex flex-col gap-4"
     >
       <fieldset disabled={busy} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Name
+          {t("groups.name")}
           <Input
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -133,13 +140,13 @@ export function GroupForm({
           />
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Lead
+          {t("groups.leadLabel")}
           <select
             value={lead}
             onChange={(event) => setLead(event.target.value)}
             className={SELECT}
           >
-            <option value="">Choose the lead</option>
+            <option value="">{t("groups.chooseLead")}</option>
             {participants.map(({ id, name }) => (
               <option key={id} value={id}>
                 {name}
@@ -148,7 +155,7 @@ export function GroupForm({
           </select>
         </label>
         <fieldset className="flex flex-col gap-1.5">
-          <legend className="text-sm font-medium">Members</legend>
+          <legend className="text-sm font-medium">{t("groups.members")}</legend>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {participants.map(({ id, name }) => (
               <label key={id} className="flex items-center gap-2 text-sm">
@@ -177,10 +184,10 @@ export function GroupForm({
         )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={cancel}>
-            Cancel
+            {t("groups.cancel")}
           </Button>
           <Button type="submit" disabled={!complete}>
-            {busy ? "Creating…" : "Create group"}
+            {busy ? t("groups.creating") : t("groups.create")}
           </Button>
         </div>
       </fieldset>
@@ -201,6 +208,7 @@ export function WhoPicker({
   value: string;
   change: (id: string) => void;
 }) {
+  const t = useT();
   const participants = usePolled(core.participants).data;
   const groups = usePolled(core.groups);
   const [creating, setCreating] = useState(false);
@@ -220,9 +228,9 @@ export function WhoPicker({
           onChange={(event) => change(event.target.value)}
           className={SELECT}
         >
-          <option value="">Choose who</option>
+          <option value="">{t("groups.chooseWho")}</option>
           {participants && participants.length > 0 && (
-            <optgroup label="Participants">
+            <optgroup label={t("groups.participants")}>
               {participants.map(({ id, name }) => (
                 <option key={id} value={id}>
                   {name}
@@ -231,7 +239,7 @@ export function WhoPicker({
             </optgroup>
           )}
           {listed.length > 0 && (
-            <optgroup label="Groups">
+            <optgroup label={t("groups.groups")}>
               {listed.map(({ id, name }) => (
                 <option key={id} value={id}>
                   {name}
@@ -243,7 +251,7 @@ export function WhoPicker({
       </label>
       {groups.failure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read the groups: {groups.failure}
+          {t("groups.unreadable", { reason: groups.failure })}
         </p>
       )}
       <Button
@@ -254,15 +262,15 @@ export function WhoPicker({
         disabled={!participants}
         onClick={() => setCreating(true)}
       >
-        New group
+        {t("groups.new")}
       </Button>
       {creating && participants && (
         <Dialog open onOpenChange={(open) => !open && setCreating(false)}>
           <DialogContent className="gap-3 p-6">
-            <DialogTitle className="text-xl font-bold">New group</DialogTitle>
-            <DialogDescription>
-              A group acts through its lead.
-            </DialogDescription>
+            <DialogTitle className="text-xl font-bold">
+              {t("groups.new")}
+            </DialogTitle>
+            <DialogDescription>{t("groups.leadShort")}</DialogDescription>
             <GroupForm
               core={core}
               participants={participants}

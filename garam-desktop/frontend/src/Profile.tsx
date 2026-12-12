@@ -3,6 +3,7 @@ import { Input } from "@garam/design/ui/input";
 import { useState } from "react";
 
 import type { Person } from "./account";
+import { useT } from "./i18n";
 import { message } from "./message";
 
 // Who is signed in, and the way out of it or in.
@@ -22,6 +23,7 @@ export function Profile({
   // Changes the person's name.
   rename?: (name: string) => Promise<void>;
 }) {
+  const t = useT();
   // The name while it is being changed.
   const [name, setName] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -36,7 +38,7 @@ export function Profile({
         setSaving(false);
       },
       (error) => {
-        setFailure(`Couldn’t change the name: ${message(error)}`);
+        setFailure(t("profile.renameFailed", { reason: message(error) }));
         setSaving(false);
       },
     );
@@ -45,27 +47,33 @@ export function Profile({
   if (!signedIn) {
     return (
       <section
-        aria-label="Profile"
+        aria-label={t("profile.title")}
         className="flex flex-col items-start gap-3 pt-2"
       >
-        <h1 className="text-2xl font-bold tracking-tight">Profile</h1>
-        <p className="text-sm text-muted-foreground">Not signed in.</p>
-        <Button onClick={signIn}>Sign in</Button>
+        <h1 className="text-2xl font-bold tracking-tight">
+          {t("profile.title")}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          {t("profile.notSignedIn")}
+        </p>
+        <Button onClick={signIn}>{t("profile.signIn")}</Button>
       </section>
     );
   }
   return (
     <section
-      aria-label="Profile"
+      aria-label={t("profile.title")}
       className="flex flex-col items-start gap-4 pt-2"
     >
-      <h1 className="text-2xl font-bold tracking-tight">Profile</h1>
+      <h1 className="text-2xl font-bold tracking-tight">
+        {t("profile.title")}
+      </h1>
       <dl className="flex flex-col gap-3 text-sm">
         <div className="flex flex-col gap-0.5">
-          <dt className="text-xs text-muted-foreground">Name</dt>
+          <dt className="text-xs text-muted-foreground">{t("profile.name")}</dt>
           {name === undefined ? (
             <dd className="flex items-center gap-2 font-medium break-words">
-              {person ? person.name : "Couldn’t read the name."}
+              {person ? person.name : t("profile.nameUnreadable")}
               {person && rename && (
                 <Button
                   variant="outline"
@@ -75,7 +83,7 @@ export function Profile({
                     setName(person.name);
                   }}
                 >
-                  Change
+                  {t("profile.change")}
                 </Button>
               )}
             </dd>
@@ -90,7 +98,7 @@ export function Profile({
               >
                 <Input
                   autoFocus
-                  aria-label="Name"
+                  aria-label={t("profile.name")}
                   value={name}
                   maxLength={100}
                   onChange={(event) => setName(event.target.value)}
@@ -103,7 +111,7 @@ export function Profile({
                   size="sm"
                   disabled={saving || !name.trim()}
                 >
-                  Save
+                  {t("profile.save")}
                 </Button>
                 <Button
                   type="button"
@@ -111,7 +119,7 @@ export function Profile({
                   size="sm"
                   onClick={() => setName(undefined)}
                 >
-                  Cancel
+                  {t("profile.cancel")}
                 </Button>
               </form>
             </dd>
@@ -123,12 +131,17 @@ export function Profile({
           )}
         </div>
         <div className="flex flex-col gap-0.5">
-          <dt className="text-xs text-muted-foreground">Organizations</dt>
-          <dd>{person?.orgs?.map((org) => org.name).join(", ") || "None"}</dd>
+          <dt className="text-xs text-muted-foreground">
+            {t("profile.organizations")}
+          </dt>
+          <dd>
+            {person?.orgs?.map((org) => org.name).join(", ") ||
+              t("profile.none")}
+          </dd>
         </div>
       </dl>
       <Button variant="outline" onClick={signOut}>
-        Sign out
+        {t("profile.signOut")}
       </Button>
     </section>
   );

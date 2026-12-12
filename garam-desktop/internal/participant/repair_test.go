@@ -29,7 +29,7 @@ func interrupted(t *testing.T) *sql.DB {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	require.NoError(t, sqlite.New(db).AddBot(t.Context(), participant.Participant{
-		ID: "mira", Kind: participant.KindBot, Name: "Mira", Role: "lead", SOUL: "You lead.",
+		ID: "mira", Kind: participant.KindBot, Name: "Mira", Role: "lead",
 	}, given))
 	return db
 }

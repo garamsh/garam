@@ -39,7 +39,6 @@ const member = (workspaceKind = WorkspaceKind.$zero) => ({
   kind: Kind.KindBot,
   name: "Reviewer",
   role: "",
-  soul: "",
   look: "",
   workspaceKind,
 });

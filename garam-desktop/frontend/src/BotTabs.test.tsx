@@ -137,7 +137,6 @@ test("lists only the bot's own automations", async () => {
         kind: Kind.KindBot,
         name: "Ada",
         role: "",
-        soul: "",
         look: "",
       },
       {
@@ -145,7 +144,6 @@ test("lists only the bot's own automations", async () => {
         kind: Kind.KindBot,
         name: "Bo",
         role: "",
-        soul: "",
         look: "",
       },
     ],

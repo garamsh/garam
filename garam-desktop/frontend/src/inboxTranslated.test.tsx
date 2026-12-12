@@ -154,7 +154,6 @@ test("an item's page is in Korean", async () => {
       kind: Kind.KindPerson,
       name: "Sam",
       role: "",
-      soul: "",
       look: "",
     },
   ]);

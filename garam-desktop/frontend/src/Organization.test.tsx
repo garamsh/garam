@@ -22,7 +22,6 @@ const bot = (id: string, name: string) => ({
   kind: Kind.KindBot,
   name,
   role: "",
-  soul: "",
   look: "",
 });
 

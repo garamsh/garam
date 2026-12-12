@@ -36,7 +36,7 @@ func TestOpen_ClosesTheDatabaseToOthersAndMigratesOnce(t *testing.T) {
 
 	db, err := store.Open(t.Context(), path)
 	require.NoError(t, err)
-	_, err = db.Exec("INSERT INTO participants (id, kind, name, role, soul) VALUES ('owner', 'person', 'Ada', '', '')")
+	_, err = db.Exec("INSERT INTO participants (id, kind, name, role) VALUES ('owner', 'person', 'Ada', '')")
 	require.NoError(t, err)
 	for p, mode := range map[string]os.FileMode{filepath.Dir(path): 0o700, path: 0o600, path + "-wal": 0o600} {
 		info, err := os.Stat(p)
@@ -224,13 +224,15 @@ func TestOpen_KeepsWhatReferToADocumentWhenItsFormatCheckGainsCanvas(t *testing.
 	require.NoError(t, err)
 	files, err := filepath.Glob("migrations/*.sql")
 	require.NoError(t, err)
-	for _, file := range files[:len(files)-1] {
+	before := slices.Index(files, filepath.Join("migrations", "0020_canvas_documents.sql"))
+	require.Positive(t, before)
+	for _, file := range files[:before] {
 		statements, err := os.ReadFile(file)
 		require.NoError(t, err)
 		_, err = db.Exec(string(statements))
 		require.NoError(t, err, file)
 	}
-	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", len(files)-1))
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
 	require.NoError(t, err)
 	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role, soul) VALUES ('owner', 'person', 'Ada', '', '')`)
 	require.NoError(t, err)
@@ -349,7 +351,7 @@ func TestOpen_KeepsOrdersAcrossARestartAndRefusesAnOrdererThatIsNobody(t *testin
 	path := filepath.Join(t.TempDir(), "hub.db")
 	db, err := store.Open(t.Context(), path)
 	require.NoError(t, err)
-	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role, soul) VALUES ('owner', 'person', 'Ada', '', '')`)
+	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role) VALUES ('owner', 'person', 'Ada', '')`)
 	require.NoError(t, err)
 	_, err = db.Exec(`INSERT INTO orders (id, product, organization, orderer, title, request, item, placed_at)
 		VALUES ('o1', 'launch', 'acme', 'owner', 'Kit', 'Three pages.', 'i1', 1)`)
@@ -411,4 +413,42 @@ func TestOpen_DiscardsTheGiveTimeOfATaskAndKeepsItWithNoStart(t *testing.T) {
 	assert.False(t, startedAt.Valid, "the give time is discarded, not taken for a start")
 	_, err = db.Exec("SELECT given_at FROM tasks")
 	assert.Error(t, err, "the column is dropped")
+}
+
+func TestOpen_KeepsTheParticipantsKeptBeforeTheSoulColumnWasDropped(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	before := slices.Index(files, filepath.Join("migrations", "0032_participants_drop_soul.sql"))
+	require.Positive(t, before)
+	for _, file := range files[:before] {
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		_, err = db.Exec(string(statements))
+		require.NoError(t, err, file)
+	}
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role, soul, harness, look) VALUES
+		('owner', 'person', 'Ada', '', '', '', ''), ('mira', 'bot', 'mira', 'Writer', 'You lead.', 'codex', '{"hue":1}')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO messages (id, sender, recipient, body, sent_at) VALUES ('m1', 'owner', 'mira', 'hi', 1)`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	db, err = store.Open(t.Context(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	var name, role, harness, look string
+	require.NoError(t, db.QueryRow("SELECT name, role, harness, look FROM participants WHERE id = 'mira'").
+		Scan(&name, &role, &harness, &look))
+	assert.Equal(t, []string{"mira", "Writer", "codex", `{"hue":1}`}, []string{name, role, harness, look})
+	_, err = db.Exec("SELECT soul FROM participants")
+	require.Error(t, err, "the hub keeps no SOUL")
+	var messages int
+	require.NoError(t, db.QueryRow("SELECT count(*) FROM messages").Scan(&messages))
+	assert.Equal(t, 1, messages, "what refers to a participant stays")
 }

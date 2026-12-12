@@ -30,7 +30,6 @@ const owner: Participant = {
   kind: Kind.KindPerson,
   name: "Sam",
   role: "",
-  soul: "",
   look: "",
 };
 const loa: Participant = {
@@ -38,7 +37,6 @@ const loa: Participant = {
   kind: Kind.KindBot,
   name: "Loa",
   role: "Plans my week",
-  soul: "",
   look: JSON.stringify({
     color: "teal",
     head: "cap",

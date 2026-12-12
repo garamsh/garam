@@ -129,7 +129,6 @@ const hubOf = (
       kind: Kind.KindPerson,
       name: "Sam",
       role: "",
-      soul: "",
       look: "",
     },
   ],

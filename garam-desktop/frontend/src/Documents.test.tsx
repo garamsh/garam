@@ -28,7 +28,6 @@ const who = (id: string, kind: Participant["kind"], name: string) => ({
   kind,
   name,
   role: "",
-  soul: "",
   look: "",
 });
 

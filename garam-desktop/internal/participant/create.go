@@ -85,7 +85,7 @@ func (s *service) create(ctx context.Context, bot NewBot) (Participant, error) {
 	base := Slug(name, "bot")
 	for n := 1; n <= suffixes; n++ {
 		p := Participant{
-			ID: Suffixed(base, n), Kind: KindBot, Name: name, Role: bot.Role, SOUL: bot.SOUL, Harness: bot.Harness,
+			ID: Suffixed(base, n), Kind: KindBot, Name: name, Role: bot.Role, Harness: bot.Harness,
 			Look: bot.Look, WorkspaceKind: bot.WorkspaceKind,
 		}
 		if p.ID == OwnerID {

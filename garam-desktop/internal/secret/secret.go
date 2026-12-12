@@ -122,9 +122,10 @@ var (
 	ErrSite = errorx.New(errorx.KindInvalidArgument,
 		"a site is a host name or address, or *. and a domain, with :port where it is not 443; at most 64")
 	// ErrEnv is an environment variable's name that is not a letter or
-	// _ and then letters, digits or _, at most 128.
+	// _ and then letters, digits or _, at most 128, or that the bot's
+	// harness reserves (ENV-1 of interface 2).
 	ErrEnv = errorx.New(errorx.KindInvalidArgument,
-		"an environment variable is named by a letter or _, then letters, digits or _, at most 128")
+		"an environment variable is named by a letter or _, then letters, digits or _, at most 128, and is not one the harness reserves")
 	// ErrNotFound is a secret the hub does not hold.
 	ErrNotFound = errorx.New(errorx.KindNotFound, "no such secret")
 	// ErrTaken is an identifier another secret holds.

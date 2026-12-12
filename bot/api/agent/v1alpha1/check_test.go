@@ -116,3 +116,20 @@ func TestTaskRequestCheck_TASK1(t *testing.T) {
 	assert.Error(t, v1alpha1.TaskRequest{ID: "a/b", Input: ok.Input}.Check(), "an identifier with a slash")
 	assert.Error(t, v1alpha1.TaskRequest{ID: "a"}.Check(), "no input")
 }
+
+func TestReservedEnvironmentName_ENV1(t *testing.T) {
+	for _, name := range []string{
+		"ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR", "GARAM_TOKEN", "CH_SERVER",
+		"HTTP_PROXY", "https_proxy", "NO_PROXY", "ALL_PROXY", "LD_PRELOAD", "LD_LIBRARY_PATH", "NODE_OPTIONS", "BASH_ENV", "ENV",
+		"PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR",
+	} {
+		assert.True(t, v1alpha1.ReservedEnvironmentName(name), name)
+		err := v1alpha1.CheckEnvironment(map[string]string{name: "secret-value"})
+		require.Error(t, err, name)
+		assert.NotContains(t, err.Error(), "secret-value")
+	}
+	for _, name := range []string{"API_KEY", "OPENAI_API_KEY", "ENVIRONMENT", "PATHS", "MY_HOME", "PROXY_URL", "anthropic_key", "CHROME"} {
+		assert.False(t, v1alpha1.ReservedEnvironmentName(name), name)
+		assert.NoError(t, v1alpha1.CheckEnvironment(map[string]string{name: "v"}), name)
+	}
+}

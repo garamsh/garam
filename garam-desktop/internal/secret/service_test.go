@@ -246,6 +246,9 @@ func TestGive_MarksAUseByEnvironmentVariableNotProtected(t *testing.T) {
 	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann", ""))
 	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "bob", "API_KEY"))
 	require.ErrorIs(t, h.secrets.Give(t.Context(), added.ID, "bob", "API-KEY"), secret.ErrEnv)
+	for _, reserved := range []string{"PATH", "LD_PRELOAD", "ANTHROPIC_API_KEY", "CLAUDE_CONFIG_DIR", "CH_TOKEN_FILE", "HTTPS_PROXY", "http_proxy"} {
+		require.ErrorIs(t, h.secrets.Give(t.Context(), added.ID, "bob", reserved), secret.ErrEnv, reserved)
+	}
 	require.ErrorIs(t, h.secrets.Give(t.Context(), "nothing", "bob", ""), secret.ErrNotFound)
 
 	listed, err := open(t, path, h.keyring, nil).secrets.List(t.Context())

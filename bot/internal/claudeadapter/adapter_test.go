@@ -718,11 +718,15 @@ func TestAdapter_GivesTheHarnessTheTasksEnvironmentAlone(t *testing.T) {
 	}
 
 	env := envOf(v1alpha1.TaskRequest{ID: "one", Input: []v1alpha1.Input{{Text: askEnv}}, Environment: map[string]string{
-		"API_KEY":              value,
-		"ANTHROPIC_AUTH_TOKEN": value,
+		"API_KEY": value,
 	}})
 	assert.Equal(t, value, env["API_KEY"], "the harness, and what it starts, has the task's variable (ENV-1)")
-	assert.Equal(t, "garam-bot-proxy", env["ANTHROPIC_AUTH_TOKEN"], "a variable of the adapter's own wins over the task's")
+	assert.Equal(t, "garam-bot-proxy", env["ANTHROPIC_AUTH_TOKEN"], "the adapter's own variable is the harness's")
+
+	status, body := r.do(http.MethodPost, "sessions/s/tasks", v1alpha1.TaskRequest{ID: "reserved", Input: []v1alpha1.Input{{Text: askEnv}},
+		Environment: map[string]string{"ANTHROPIC_AUTH_TOKEN": value}})
+	assert.Equal(t, http.StatusBadRequest, status, "a task cannot name a variable of the adapter's own (ENV-1)")
+	assert.NotContains(t, string(body), value)
 
 	env = envOf(v1alpha1.TaskRequest{ID: "two", Input: []v1alpha1.Input{{Text: askEnv}}})
 	assert.NotContains(t, env, "API_KEY", "the next task, given none, has none")

@@ -70,6 +70,8 @@ func environmentRefused(t *testing.T, s *Subject) {
 	cases := map[string]map[string]string{
 		"a name starting with a digit": {"1KEY": envValue},
 		"a name with a dash":           {"API-KEY": envValue},
+		"a reserved name":              {"ANTHROPIC_API_KEY": envValue},
+		"a proxy name":                 {"https_proxy": envValue},
 		"a value holding a NUL":        {"KEY": envValue + "\x00"},
 		"more bytes than the bound":    {"KEY": envValue + strings.Repeat("x", v1alpha1.MaxEnvironmentBytes)},
 	}

@@ -9,7 +9,7 @@ A bot runs code it did not write (commands a model chooses, programs it fetches)
 
 ## Decision
 
-Secret values never materialize in the code-execution domain. Exposure is prevented by absence, not by filtering.
+Secret values never materialize in the code-execution domain. Exposure is prevented by absence, not by filtering, with one exception: a value its owner gives the Bot's own code as an environment variable, marked not protected (ADR 0066).
 
 - **The execution domain is the workspace and the Exec children it runs.** Those start from a minimal scrubbed environment and inherit nothing of the process that serves them (ADR 0008). The workspace process itself holds no credential either: it reads none, and the image that runs it ships none.
 - **A secret reaches a party that needs it through an explicit channel outside the domain**: a file or environment the party's own deployment mounts for it (the bot's garam token reaches the runtime this way, `runtime.md`), never through code the workspace executes.

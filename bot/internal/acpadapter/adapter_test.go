@@ -576,14 +576,12 @@ func TestAdapter_StartsTheAgentAgainForAnotherEnvironment(t *testing.T) {
 		require.NoError(t, json.Unmarshal([]byte(said(t, r.runWith("s", task))), &s))
 		return s
 	}
-	granted := map[string]string{"API_KEY": value, "HOME": value}
+	granted := map[string]string{"API_KEY": value}
 
 	first := seenWith("one", granted)
 	key, ok := envOf(first.Env, "API_KEY")
 	assert.True(t, ok, "the agent, and what it starts, has the task's variable (ENV-1)")
 	assert.Equal(t, value, key)
-	home, _ := envOf(first.Env, "HOME")
-	assert.NotEqual(t, value, home, "a variable of the adapter's own wins over the task's")
 
 	same := seenWith("two", granted)
 	assert.Equal(t, first.PID, same.PID, "control: an agent of the same environment runs on")

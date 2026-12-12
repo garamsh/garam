@@ -154,22 +154,19 @@ func plainDir(root, rel string) (bool, error) {
 	return true, nil
 }
 
-// freshDir makes the folder rel below root as a real folder with nothing in it. A link or a file a
-// workspace left on the way is removed as itself, never followed, and what was in the folder is
-// removed with it.
-func freshDir(root, rel string) (string, error) {
+// ensureDir makes the folder rel below root as a real folder, keeping what is in it. A link or a
+// file a workspace left in the place of a folder on the way is removed as itself, never followed.
+func ensureDir(root, rel string) (string, error) {
 	cur := root
-	parts := strings.Split(rel, string(filepath.Separator))
-	for i, part := range parts {
+	for _, part := range strings.Split(rel, string(filepath.Separator)) {
 		cur = filepath.Join(cur, part)
 		info, err := os.Lstat(cur)
 		switch {
-		case errors.Is(err, fs.ErrNotExist):
-		case err != nil:
-			return "", err
-		case info.IsDir() && i < len(parts)-1:
+		case err == nil && info.IsDir():
 			continue
-		default:
+		case err != nil && !errors.Is(err, fs.ErrNotExist):
+			return "", err
+		case err == nil:
 			if err := os.RemoveAll(cur); err != nil {
 				return "", err
 			}
@@ -180,6 +177,26 @@ func freshDir(root, rel string) (string, error) {
 	}
 
 	return cur, nil
+}
+
+// putLoginFile writes one login file, 0600, in place of what was there: a link or a file a
+// workspace put at its name is removed as itself, and the new file is made with no link followed.
+func putLoginFile(dir, name string, raw []byte) error {
+	path := filepath.Join(dir, name)
+	if err := os.RemoveAll(path); err != nil {
+		return err
+	}
+	fd, err := syscall.Open(path, syscall.O_WRONLY|syscall.O_CREAT|syscall.O_EXCL|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0o600)
+	if err != nil {
+		return err
+	}
+	f := os.NewFile(uintptr(fd), path)
+	_, err = f.Write(raw)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+
+	return err
 }
 
 // swapStore replaces the store with the staged folder, keeping the old one until the new is in
@@ -207,8 +224,10 @@ func recoverStore(store string) {
 	}
 }
 
-// seedLogin makes the workspace's copy of the engine's login in place of what was there: the
-// login files alone, in a folder made anew below dataDir, the workspace's own folder. It answers the
+// seedLogin makes the workspace's copy of the engine's login: the login files, written over the
+// workspace's own at the engine's folder below dataDir, which is made where it is not there. What
+// else the engine keeps in that folder, its configuration and history, is the workspace's own and
+// stays. It answers the
 // digest of what it copied, which a write-back is compared with. The caller holds the logins' lock.
 func seedLogin(l *EngineLogin, dataDir, rel string) (string, error) {
 	recoverStore(l.Store)
@@ -216,12 +235,12 @@ func seedLogin(l *EngineLogin, dataDir, rel string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("seed the %s login: %w", l.Path, err)
 	}
-	dir, err := freshDir(dataDir, rel)
+	dir, err := ensureDir(dataDir, rel)
 	if err != nil {
 		return "", fmt.Errorf("seed the %s login: %w", l.Path, err)
 	}
 	for name, raw := range files {
-		if err := os.WriteFile(filepath.Join(dir, name), raw, 0o600); err != nil {
+		if err := putLoginFile(dir, name, raw); err != nil {
 			return "", fmt.Errorf("seed the %s login: %w", l.Path, err)
 		}
 	}
@@ -264,10 +283,13 @@ func writeBack(l *EngineLogin, dataDir, rel, seeded string) error {
 	case digestOf(files, l.Files) == seeded:
 		return nil
 	}
-	want, err := l.Account(l.Store)
-	if err != nil {
-		return fmt.Errorf("read the store's account: %w", err)
+	// Whose login the store holds is what the import recorded from the owner's own, not what the
+	// store's files say now: the files the copy would replace.
+	recorded, err := os.ReadFile(filepath.Join(l.Store, accountFile))
+	if err != nil || len(recorded) == 0 {
+		return fmt.Errorf("the store records no account: %w", ErrAccountChanged)
 	}
+	want := string(recorded)
 	staged := l.Store + ".writeback"
 	if err := os.RemoveAll(staged); err != nil {
 		return err
@@ -280,6 +302,10 @@ func writeBack(l *EngineLogin, dataDir, rel, seeded string) error {
 	if err != nil || got != want {
 		_ = os.RemoveAll(staged)
 		return ErrAccountChanged
+	}
+	if err := os.WriteFile(filepath.Join(staged, accountFile), recorded, 0o600); err != nil {
+		_ = os.RemoveAll(staged)
+		return err
 	}
 
 	return swapStore(l.Store, staged)
@@ -314,9 +340,14 @@ func ImportLogin(harness, from, storeDir string) error {
 		_ = os.RemoveAll(staged)
 		return err
 	}
-	if _, err := where.Account(staged); err != nil {
+	account, err := where.Account(staged)
+	if err != nil {
 		_ = os.RemoveAll(staged)
 		return fmt.Errorf("%s holds no login of the engine's: %w", from, err)
+	}
+	if err := os.WriteFile(filepath.Join(staged, accountFile), []byte(account), 0o600); err != nil {
+		_ = os.RemoveAll(staged)
+		return err
 	}
 
 	return swapStore(store, staged)

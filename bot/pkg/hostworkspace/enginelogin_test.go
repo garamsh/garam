@@ -1,6 +1,7 @@
 package hostworkspace
 
 import (
+	"encoding/base64"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,7 +12,19 @@ import (
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
-const codexAuth = `{"tokens":{"account_id":"acct-1","refresh_token":"r1"}}`
+// jwt is an unsigned token naming sub, as the tests' stand-in for an engine's.
+func jwt(sub string) string {
+	enc := base64.RawURLEncoding.EncodeToString
+	return enc([]byte(`{"alg":"none"}`)) + "." + enc([]byte(`{"iss":"https://auth.example","sub":"`+sub+`"}`)) + "." + enc([]byte("sig"))
+}
+
+// authOf is Codex's auth.json for the account sub with the refresh token, whose account_id field
+// names the owner whatever the tokens say, as a process that writes the file can make it.
+func authOf(sub, refresh string) string {
+	return `{"tokens":{"account_id":"owner","id_token":"` + jwt(sub) + `","refresh_token":"` + refresh + `"}}`
+}
+
+var codexAuth = authOf("owner", "r1")
 
 // aStore makes a Codex login store with the auth content, and a data folder of a workspace, and
 // answers the login.
@@ -22,7 +35,11 @@ func aStore(t *testing.T, auth string) *EngineLogin {
 	require.NoError(t, os.WriteFile(filepath.Join(store, "auth.json"), []byte(auth), 0o600))
 	// Extra files in the store are never copied out of it.
 	require.NoError(t, os.WriteFile(filepath.Join(store, "config.toml"), []byte("model='x'"), 0o600))
-	return &EngineLogin{Store: store, Path: ".codex", Files: []string{"auth.json"}, Account: CodexAccount}
+	l := &EngineLogin{Store: store, Path: ".codex", Files: []string{"auth.json"}, Account: CodexAccount}
+	account, err := CodexAccount(store)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(store, accountFile), []byte(account), 0o600))
+	return l
 }
 
 const rel = ".home/.codex"
@@ -49,14 +66,29 @@ func TestSeedLogin_CopiesTheLoginFileAloneWithPrivateModes(t *testing.T) {
 	assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
 }
 
-func TestSeedLogin_ReplacesWhatTheCopyHeld(t *testing.T) {
+func TestSeedLogin_ReplacesTheLoginFileAndKeepsTheWorkspacesOwnFiles(t *testing.T) {
 	l := aStore(t, codexAuth)
 	data := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(data, rel), 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(data, rel, "stale"), []byte("x"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(data, rel, "history.jsonl"), []byte("its own"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(data, rel, "auth.json"), []byte("old"), 0o600))
 	_, err := seedLogin(l, data, rel)
 	require.NoError(t, err)
-	assert.NoFileExists(t, filepath.Join(data, rel, "stale"))
+	assert.Equal(t, "its own", readFile(t, filepath.Join(data, rel, "history.jsonl")), "the engine's own files stay")
+	assert.Equal(t, codexAuth, readFile(t, filepath.Join(data, rel, "auth.json")))
+}
+
+func TestSeedLogin_DoesNotWriteThroughALinkAtTheLoginFile(t *testing.T) {
+	l := aStore(t, codexAuth)
+	target := filepath.Join(t.TempDir(), "victim")
+	require.NoError(t, os.WriteFile(target, []byte("owner file"), 0o600))
+	data := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(data, rel), 0o700))
+	require.NoError(t, os.Symlink(target, filepath.Join(data, rel, "auth.json")))
+	_, err := seedLogin(l, data, rel)
+	require.NoError(t, err)
+	assert.Equal(t, "owner file", readFile(t, target))
+	assert.Equal(t, codexAuth, readFile(t, filepath.Join(data, rel, "auth.json")))
 }
 
 func TestSeedLogin_FollowsNoLinkAWorkspacePlanted(t *testing.T) {
@@ -108,7 +140,7 @@ func seeded(t *testing.T, l *EngineLogin) (string, string) {
 func TestWriteBack_StoresARefreshedLoginOfTheSameAccountAndNothingElse(t *testing.T) {
 	l := aStore(t, codexAuth)
 	data, digest := seeded(t, l)
-	refreshed := `{"tokens":{"account_id":"acct-1","refresh_token":"r2"}}`
+	refreshed := authOf("owner", "r2")
 	require.NoError(t, os.WriteFile(filepath.Join(data, rel, "auth.json"), []byte(refreshed), 0o600))
 	// A session transcript and a configuration the engine wrote are not the login.
 	require.NoError(t, os.WriteFile(filepath.Join(data, rel, "history.jsonl"), []byte("private chat"), 0o600))
@@ -124,9 +156,9 @@ func TestWriteBack_IsRefusedWhereTheStoreMovedSinceTheSeed(t *testing.T) {
 	l := aStore(t, codexAuth)
 	data, digest := seeded(t, l)
 	// Another workspace refreshed and wrote back first.
-	newer := `{"tokens":{"account_id":"acct-1","refresh_token":"r-newer"}}`
+	newer := authOf("owner", "r-newer")
 	require.NoError(t, os.WriteFile(filepath.Join(l.Store, "auth.json"), []byte(newer), 0o600))
-	stale := `{"tokens":{"account_id":"acct-1","refresh_token":"r-stale"}}`
+	stale := authOf("owner", "r-stale")
 	require.NoError(t, os.WriteFile(filepath.Join(data, rel, "auth.json"), []byte(stale), 0o600))
 
 	assert.ErrorIs(t, writeBack(l, data, rel, digest), ErrStoreMoved)
@@ -144,8 +176,10 @@ func TestWriteBack_WritesNothingForACopyNoChangeWasMadeTo(t *testing.T) {
 
 func TestWriteBack_RefusesAnotherAccountOrNoLogin(t *testing.T) {
 	for name, content := range map[string]string{
-		"another account": `{"tokens":{"account_id":"acct-2","refresh_token":"evil"}}`,
-		"no login":        `{}`,
+		"another account": authOf("attacker", "evil"),
+		"another account's tokens under the owner's account_id field": `{"tokens":{"account_id":"owner","id_token":"` + jwt("attacker") + `","refresh_token":"evil"}}`,
+		"an id token that names nobody":                               `{"tokens":{"account_id":"owner","id_token":"not-a-jwt"}}`,
+		"no login":                                                    `{}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			l := aStore(t, codexAuth)
@@ -160,9 +194,9 @@ func TestWriteBack_RefusesAnotherAccountOrNoLogin(t *testing.T) {
 
 func TestWriteBack_FollowsNoLinkAndReadsNothingOutsideTheCopy(t *testing.T) {
 	secret := filepath.Join(t.TempDir(), "auth.json")
-	require.NoError(t, os.WriteFile(secret, []byte(`{"tokens":{"account_id":"acct-1","refresh_token":"stolen"}}`), 0o600))
+	require.NoError(t, os.WriteFile(secret, []byte(authOf("owner", "stolen")), 0o600))
 	outside := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(outside, "auth.json"), []byte(`{"tokens":{"account_id":"acct-1","refresh_token":"from-a-linked-folder"}}`), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(outside, "auth.json"), []byte(authOf("owner", "from-a-linked-folder")), 0o600))
 
 	t.Run("the login file is a link", func(t *testing.T) {
 		l := aStore(t, codexAuth)
@@ -185,7 +219,7 @@ func TestWriteBack_FollowsNoLinkAndReadsNothingOutsideTheCopy(t *testing.T) {
 		data, digest := seeded(t, l)
 		require.NoError(t, os.RemoveAll(filepath.Join(data, ".home")))
 		require.NoError(t, os.MkdirAll(filepath.Join(outside, ".codex"), 0o700))
-		require.NoError(t, os.WriteFile(filepath.Join(outside, ".codex", "auth.json"), []byte(`{"tokens":{"account_id":"acct-1","refresh_token":"x"}}`), 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(outside, ".codex", "auth.json"), []byte(authOf("owner", "x")), 0o600))
 		require.NoError(t, os.Symlink(outside, filepath.Join(data, ".home")))
 		assert.Error(t, writeBack(l, data, rel, digest))
 		assert.Equal(t, codexAuth, readFile(t, filepath.Join(l.Store, "auth.json")))
@@ -217,25 +251,28 @@ func TestRecoverStore_PutsTheOldStoreBackAfterACrashedSwap(t *testing.T) {
 	assert.Equal(t, codexAuth, readFile(t, filepath.Join(l.Store, "auth.json")))
 }
 
-func TestOpencodeAccount_ChangesWithAProviderOrAnAccount(t *testing.T) {
+func TestOpencodeAccount_ReadsTheAccessTokensClaimsNotTheAccountIDField(t *testing.T) {
 	write := func(content string) string {
 		d := t.TempDir()
 		require.NoError(t, os.WriteFile(filepath.Join(d, "auth.json"), []byte(content), 0o600))
 		return d
 	}
-	a, err := OpencodeAccount(write(`{"openai":{"type":"oauth","accountId":"a1","refresh":"x"}}`))
+	oauth := func(sub, accountID string) string {
+		return `{"openai":{"type":"oauth","accountId":"` + accountID + `","access":"` + jwt(sub) + `","refresh":"x"}}`
+	}
+	a, err := OpencodeAccount(write(oauth("owner", "a1")))
 	require.NoError(t, err)
-	same, _ := OpencodeAccount(write(`{"openai":{"type":"oauth","accountId":"a1","refresh":"y"}}`))
-	assert.Equal(t, a, same, "a rotated token is the same account")
-	other, _ := OpencodeAccount(write(`{"openai":{"type":"oauth","accountId":"a2","refresh":"y"}}`))
-	assert.NotEqual(t, a, other)
-	added, _ := OpencodeAccount(write(`{"openai":{"type":"oauth","accountId":"a1"},"anthropic":{"type":"api","key":"k"}}`))
+	same, _ := OpencodeAccount(write(oauth("owner", "a1")))
+	assert.Equal(t, a, same)
+	forged, _ := OpencodeAccount(write(oauth("attacker", "a1")))
+	assert.NotEqual(t, a, forged, "another account's tokens under the same accountId field are another account")
+	added, _ := OpencodeAccount(write(`{"openai":{"type":"oauth","access":"` + jwt("owner") + `"},"anthropic":{"type":"api","key":"k"}}`))
 	assert.NotEqual(t, a, added)
 	assert.NotContains(t, added, "k\n", "an API key is digested")
 	_, err = OpencodeAccount(write(`{}`))
 	assert.Error(t, err)
-	// An OAuth entry with no account id proves nothing, so it is refused, and says which entry.
-	_, err = OpencodeAccount(write(`{"anthropic":{"type":"oauth","refresh":"secret-token"}}`))
+	// An OAuth entry whose token proves no account is refused, naming the entry and no value.
+	_, err = OpencodeAccount(write(`{"anthropic":{"type":"oauth","access":"secret-token","accountId":"a1"}}`))
 	require.ErrorContains(t, err, "anthropic")
 	assert.NotContains(t, err.Error(), "secret-token")
 }
@@ -311,4 +348,31 @@ func TestImportLogin_CopiesTheLoginFileAloneAndRefusesWhatIsNotOne(t *testing.T)
 	require.NoError(t, os.Symlink("/etc/passwd", filepath.Join(from, "auth.json")))
 	assert.Error(t, ImportLogin("codex", from, dir))
 	assert.Equal(t, codexAuth, readFile(t, filepath.Join(dir, "codex", "auth.json")), "a refused import leaves the store")
+}
+
+func TestImportLogin_RecordsTheAccountOutsideEveryWorkspacesCopy(t *testing.T) {
+	from := filepath.Join(t.TempDir(), ".codex")
+	require.NoError(t, os.Mkdir(from, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(from, "auth.json"), []byte(codexAuth), 0o600))
+	dir := filepath.Join(t.TempDir(), "engines")
+	require.NoError(t, ImportLogin("codex", from, dir))
+
+	want, err := CodexAccount(from)
+	require.NoError(t, err)
+	assert.Equal(t, want, readFile(t, filepath.Join(dir, "codex", accountFile)))
+
+	l := &EngineLogin{Store: filepath.Join(dir, "codex"), Path: ".codex", Files: []string{"auth.json"}, Account: CodexAccount}
+	data := t.TempDir()
+	_, err = seedLogin(l, data, rel)
+	require.NoError(t, err)
+	assert.NoFileExists(t, filepath.Join(data, rel, accountFile), "the record is never copied into a workspace")
+}
+
+func TestWriteBack_RefusesAStoreThatRecordsNoAccount(t *testing.T) {
+	l := aStore(t, codexAuth)
+	require.NoError(t, os.Remove(filepath.Join(l.Store, accountFile)))
+	data, digest := seeded(t, l)
+	require.NoError(t, os.WriteFile(filepath.Join(data, rel, "auth.json"), []byte(authOf("owner", "r2")), 0o600))
+	assert.ErrorIs(t, writeBack(l, data, rel, digest), ErrAccountChanged)
+	assert.Equal(t, codexAuth, readFile(t, filepath.Join(l.Store, "auth.json")))
 }

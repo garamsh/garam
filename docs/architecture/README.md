@@ -2236,8 +2236,9 @@ ADRs:
 - [0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md)
   — an organization's space has a chat with its registered bots and a
   table of the documents they made; the lists show the organization of a
-  mail or document, the scope of a folder and who is editing; amends 0264;
-  accepted (#2808, #2831)
+  mail or document, the scope of a folder and who is editing; an open of a registered bot's
+  document is traced and leaving an organization ends its registrations;
+  amends 0264; accepted (#2808, #2831, #2481)
 - [0271](./adr/0271-admin-holds-an-overview-members-bots-and-requests-and-people-is-a-directory-of-the-organizations-people-and-bots.md)
   — Admin lists Overview, Members, Bots and Requests, each a section of
   its own, and People is a directory of the organization's people and

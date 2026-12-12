@@ -55,6 +55,40 @@ open pull requests).
    reads:** the participants a rule at the folder or any folder above it
    names, the owner not counted. None reads "Only you", one reads its
    name, and more read "{count} shared".
+6. **An open of a registered bot's work is traced, whoever opens it**
+   (#2481, ADR-0258). A document a bot made is an access target
+   (`botaccess.TargetDocument`): the owner opening one in the document
+   view, and a personal bot reading one through its tools, write an
+   entry to the maker's record as an open of its mailbox or chat
+   already does. The owner's open of a document is refused when the
+   table refuses it; a personal bot's read is not undone by a failed
+   write of the trace, which is logged. The inbox stays the You
+   space's: an organization's bot's mail stays its own, and the owner
+   has no organization inbox.
+7. **Leaving an organization ends this PC's registrations with it
+   through the ended path** (ADR-0251, #2811).
+   `registeredbot.Service.Leave` unlinks each registration that is not
+   ended as an end the organization made would: the state is set to
+   ended, the tag, the credential and the bot are removed, and the owner
+   is told. The organization is not asked, for the PC no longer speaks
+   for it. After a leave the organization's `registered` list is empty.
+8. **The tags are read by kind from an index** (`bot_material` on kind,
+   item, organization, migration 0042), for the read of decision 3 has
+   no bot to key on.
+
+## Departures and deferrals
+
+- **"Made by" stands where mockup 8 has an Owner chip.** The column
+  names the bot that made the document, for every document of the table
+  is a bot's and the owner owns none.
+- **The folder column is flat** and lists the folders that hold an
+  organization document, not the tree of the You space. Reusing the
+  tree (`DocumentTree`) is left for when the organization's own
+  documents arrive (#2503); a folder with no document of the
+  organization is absent until then.
+- **The tags cross the binding whole on each poll.** They are bounded by
+  the mail and documents the bots ever handled; a read by a page of
+  items waits for that to be a cost.
 
 ## Consequences
 

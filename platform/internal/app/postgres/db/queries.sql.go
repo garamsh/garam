@@ -376,13 +376,19 @@ WITH installed AS (
     WHERE u.grn = $2 AND a.grn = 'grn:root/iam/app/garam-default-cluster'
     ON CONFLICT (user_grn, app_grn) DO NOTHING
     RETURNING grn, user_grn, created_by
+), held AS (
+    SELECT grn, user_grn, created_by FROM installed
+    UNION ALL
+    SELECT n.grn, n.user_grn, n.created_by FROM installations AS n
+    WHERE n.user_grn = $2 AND n.app_grn = 'grn:root/iam/app/garam-default-cluster'
 )
 INSERT INTO instances (grn, user_grn, installation_grn, created_by, created_at, name, description, kind, metered)
-SELECT 'grn:user-' || grn_id(installed.user_grn) || '/iam/instance/'
+SELECT 'grn:user-' || grn_id(held.user_grn) || '/iam/instance/'
            || substr(replace(gen_random_uuid()::text, '-', ''), 1, 16),
-       installed.user_grn, installed.grn, installed.created_by, $1,
+       held.user_grn, held.grn, held.created_by, $1,
        'default cluster', 'The bot cluster garam runs for every person.', '', false
-FROM installed
+FROM held
+ON CONFLICT (installation_grn) WHERE user_grn IS NOT NULL DO NOTHING
 `
 
 type EnsurePersonalDefaultClusterParams struct {
@@ -395,6 +401,10 @@ type EnsurePersonalDefaultClusterParams struct {
 // other and two first placements make one pair: the second finds the
 // installation held, writes nothing, and reads the first's instance
 // (ADR-0250); it is not metered, as bot-hours are an organization's.
+// An installation left without its instance gets one again, and the
+// unique index on a person's installation keeps it to one. The scope
+// 'organization' is the column's whole-owner value, which the check
+// admits for a person too.
 // An installation's GRN is built from the person's:
 // grn:user-<id>/iam/installation/<slug>.
 func (q *Queries) EnsurePersonalDefaultCluster(ctx context.Context, arg EnsurePersonalDefaultClusterParams) error {
@@ -557,6 +567,8 @@ const getPersonalDefaultInstance = `-- name: GetPersonalDefaultInstance :one
 SELECT i.grn, i.org_grn, i.created_by, i.created_at, i.name, i.description, i.installation_grn, i.kind, i.metered, i.user_grn FROM instances AS i
 JOIN installations AS n ON n.grn = i.installation_grn
 WHERE i.user_grn = $1 AND n.app_grn = 'grn:root/iam/app/garam-default-cluster'
+ORDER BY i.grn
+LIMIT 1
 `
 
 func (q *Queries) GetPersonalDefaultInstance(ctx context.Context, userGrn pgtype.Text) (Instance, error) {

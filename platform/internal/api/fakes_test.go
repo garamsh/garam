@@ -1330,6 +1330,10 @@ type fakeAppStore struct {
 	keys  map[string][]app.AppKey
 	// contacts are the instances' last contacts, by GRN.
 	contacts map[string]time.Time
+	// ensureNothing makes EnsurePersonalDefaultInstance write and answer
+	// nothing, as the store's does where the app or the user row is
+	// missing.
+	ensureNothing bool
 }
 
 func newFakeAppStore() *fakeAppStore {
@@ -2148,6 +2152,9 @@ func (s *fakeBotTokens) RevokeInstallationBotTokens(_ context.Context, installat
 // EnsurePersonalDefaultInstance writes the person's default-cluster
 // installation and instance once, as the store's one statement does.
 func (s *fakeAppStore) EnsurePersonalDefaultInstance(ctx context.Context, user grn.GRN) (*app.Instance, error) {
+	if s.ensureNothing {
+		return nil, app.ErrInstanceNotFound
+	}
 	if i, err := s.PersonalDefaultInstance(ctx, user); err == nil {
 		return i, nil
 	}

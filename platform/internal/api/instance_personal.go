@@ -40,8 +40,16 @@ func (s *Server) personalCall(r *http.Request, place bool) (grn.GRN, bot.Declara
 	} else {
 		i, err = personal.PersonalDefaultInstance(r.Context(), u.GRN)
 	}
-	if errorx.IsKind(err, errorx.KindNotFound) {
+	missing := errorx.IsKind(err, errorx.KindNotFound)
+	if missing && !place {
 		return grn.GRN{}, s.apps.declarations, namespace, nil
+	}
+	// A write is never placed on no instance: where the ensure answers
+	// none (no default-cluster app, no user row), it is the platform's
+	// fault and not a missing resource of the caller's.
+	if missing || err == nil && (i == nil || i.GRN == (grn.GRN{})) {
+		return grn.GRN{}, nil, "", errorx.New(errorx.KindInternal,
+			"the person's default-cluster instance could not be written")
 	}
 	if err != nil {
 		return grn.GRN{}, nil, "", err

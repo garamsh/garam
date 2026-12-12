@@ -43,7 +43,12 @@ leaves their containment and their limits as they are.
    migration gives every user one. The statement that writes it makes
    the installation of `garam-default-cluster` and its one instance
    together and ignores a conflict on the person's installation, so two
-   first placements make one pair. The instance is not metered: bot
+   first placements make one pair; an installation left without its
+   instance gets one again, and a unique index keeps a person's
+   installation to one. The installation's `scope` stays `organization`,
+   the column's whole-owner value ("the whole of what owns it"), which
+   its check admits and which a person's installation also is; a person
+   has no projects to narrow it by. The instance is not metered: bot
    hours (ADR-0237) are an organization's.
 3. **One function names the namespace from the owner.**
    `grn.NamespaceOf` answers `org-<id>` for an organization and

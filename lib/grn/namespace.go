@@ -46,9 +46,11 @@ func CanonicalOrganization(owner string) (string, error) {
 
 // userNamespacePrefix opens the namespace of every person's bots on
 // the default cluster, and the owner segment of a person's own
-// installation and instances. An organization's identifier is sixteen
-// hex digits, which never hold a dash, so no organization's segment
-// can equal a person's.
+// installation and instances. The platform mints an organization's
+// identifier as sixteen hex digits (api.CreateOrg), which never hold a
+// dash, so no organization the platform made has a segment equal to a
+// person's. The short forms `grn:<id>` that [OrganizationID] still
+// reads are earlier clients' spelling of such an identifier.
 const userNamespacePrefix = "user-"
 
 // UserID answers the identifier of the person an owner GRN names, the

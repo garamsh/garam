@@ -26,6 +26,8 @@ ALTER TABLE instances
            AND grn_org(installation_grn) = grn_org(grn));
 
 CREATE INDEX instances_user_idx ON instances (user_grn) WHERE user_grn IS NOT NULL;
+-- A person's installation holds one instance, as the default cluster's app does.
+CREATE UNIQUE INDEX instances_user_installation_unique ON instances (installation_grn) WHERE user_grn IS NOT NULL;
 
 -- The policy service holds an organization's entities. A person's own
 -- installation and instance are decided by garam and are no

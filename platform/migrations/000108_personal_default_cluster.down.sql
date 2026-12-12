@@ -17,6 +17,7 @@ CREATE TRIGGER policy_outbox_instances
     AFTER INSERT OR DELETE ON instances
     FOR EACH ROW EXECUTE FUNCTION policy_outbox_track();
 
+DROP INDEX instances_user_installation_unique;
 DROP INDEX instances_user_idx;
 ALTER TABLE instances
     DROP CONSTRAINT instances_grn_ownership,

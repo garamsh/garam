@@ -64,3 +64,24 @@ func TestPersonalDeclarations_ASessionIsRequired(t *testing.T) {
 
 	assert.Equal(t, http.StatusUnauthorized, rec.Code)
 }
+
+// TestPersonalDeclarations_APlacementNeverReachesDeclareWithoutAnInstance
+// holds that a store which writes no instance makes the placement the
+// platform's failure, and leaves no declaration behind.
+func TestPersonalDeclarations_APlacementNeverReachesDeclareWithoutAnInstance(t *testing.T) {
+	f := newFixture(t)
+	ada := f.sessionCookieFor(t, "ada", "Ada")
+	f.apps.ensureNothing = true
+
+	for _, call := range []struct{ method, path string }{
+		{"POST", "/me/default-cluster/declarations"},
+		{"PUT", "/me/default-cluster/declarations/abc"},
+	} {
+		rec := f.do(t, call.method, call.path, `{"object":`+declaredBotIn("user-ada", "reviewer")+`}`, ada)
+		assert.Equal(t, http.StatusInternalServerError, rec.Code, call.method+": "+rec.Body.String())
+	}
+	f.apps.ensureNothing = false
+	rec := f.do(t, "GET", "/me/default-cluster/declarations", "", ada)
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Empty(t, decodeBody[apigen.DeclarationList](t, rec).Declarations)
+}

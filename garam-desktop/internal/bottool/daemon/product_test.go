@@ -115,7 +115,7 @@ func TestServer_BotsReadProducts(t *testing.T) {
 
 	answer := h.call(t, "mira", bottool.ListProducts, nil)
 	require.False(t, answer.IsError, text(t, answer))
-	assert.JSONEq(t, `{"products":[{"id":"`+l.product.ID+`","name":"Launch","manager":"owner"}]}`,
+	assert.JSONEq(t, `{"products":[{"id":"`+l.product.ID+`","name":"Launch","manager":"owner","organization":"acme","published":false}]}`,
 		string(answer.StructuredContent))
 
 	answer = h.call(t, "mira", bottool.ReadProduct, map[string]string{"id": l.product.ID})

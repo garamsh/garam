@@ -452,6 +452,21 @@ export interface ProductDetail {
     "id": string;
     "name": string;
     "manager": string;
+
+    /**
+     * Organization is the joined organization's identifier, as
+     * organization.Joined names it. A product kept before products had
+     * one and not yet adopted has none and is shown to nobody.
+     */
+    "organization": string;
+    "promotion": product$0.Promotion;
+
+    /**
+     * Published says whether the Store shows the product to those who
+     * order. Only a product with a promotion and a process is
+     * published.
+     */
+    "published": boolean;
     "processes": product$0.Process[] | null;
 }
 

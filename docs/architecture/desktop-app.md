@@ -471,3 +471,5 @@ account's places and bots are is the platform's.
 - [ADR-0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md)
   — joining an organization as a record of the hub, and the current
   organization the core keeps
+- [ADR-0234](./adr/0234-a-product-belongs-to-the-organization-it-was-made-in-and-carries-the-promotion-its-manager-publishes-in-the-store.md)
+  — products belong to an organization and are published in the Store

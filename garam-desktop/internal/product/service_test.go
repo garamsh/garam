@@ -74,6 +74,22 @@ func (w *waker) Withdraw(_ context.Context, items []string) error {
 	return nil
 }
 
+// orgs is the organizations the PC joined and the one the app works in.
+type orgs struct {
+	current string
+	joined  []string
+}
+
+func (o *orgs) Current(context.Context) (string, error) { return o.current, nil }
+
+func (o *orgs) Joined(context.Context) ([]string, error) { return o.joined, nil }
+
+// join joins id and makes it current.
+func (o *orgs) join(id string) {
+	o.joined = append(o.joined, id)
+	o.current = id
+}
+
 // hub is products over a hub.db that outlives a run of the app, with
 // the owner, the bots mira, noor and kai, and the group crew, which
 // mira leads and noor is in.
@@ -83,12 +99,13 @@ type hub struct {
 	db    *sql.DB
 	now   time.Time
 	waker *waker
+	orgs  *orgs
 	product.Service
 }
 
 func newHub(t *testing.T) *hub {
 	t.Helper()
-	h := &hub{t: t, path: filepath.Join(t.TempDir(), "hub.db"), now: start, waker: &waker{}}
+	h := &hub{t: t, path: filepath.Join(t.TempDir(), "hub.db"), now: start, waker: &waker{}, orgs: &orgs{current: "acme", joined: []string{"acme"}}}
 	h.open()
 	ctx := context.Background()
 	participants := participant.NewService(participantsqlite.New(h.db), noDaemon{})
@@ -114,7 +131,8 @@ func (h *hub) open() {
 	h.t.Cleanup(func() { _ = db.Close() })
 	h.db = db
 	h.Service = product.NewService(sqlite.New(db),
-		participant.NewService(participantsqlite.New(db), noDaemon{}), h.waker, func() time.Time { return h.now })
+		participant.NewService(participantsqlite.New(db), noDaemon{}), h.orgs, h.waker,
+		func() time.Time { return h.now })
 }
 
 // product creates a product managed by manager, as the owner.
@@ -159,7 +177,7 @@ func TestProduct_IsKeptChangedAndRemovedAcrossARestart(t *testing.T) {
 
 	p, err := h.CreateProduct(ctx, participant.OwnerID, product.ProductDraft{Name: "  Launch ", Manager: "crew"})
 	require.NoError(t, err)
-	assert.Equal(t, product.Product{ID: p.ID, Name: "Launch", Manager: "crew"}, p)
+	assert.Equal(t, product.Product{ID: p.ID, Name: "Launch", Manager: "crew", Organization: "acme"}, p)
 	other := h.product("kai")
 	review := h.process(p, "Review", "noor")
 	draft := h.process(p, "Draft", "crew", review.ID)
@@ -178,7 +196,7 @@ func TestProduct_IsKeptChangedAndRemovedAcrossARestart(t *testing.T) {
 
 	changed, err := h.ChangeProduct(ctx, "mira", p.ID, product.ProductDraft{Name: "Ship", Manager: "kai"})
 	require.NoError(t, err)
-	assert.Equal(t, product.Product{ID: p.ID, Name: "Ship", Manager: "kai"}, changed)
+	assert.Equal(t, product.Product{ID: p.ID, Name: "Ship", Manager: "kai", Organization: "acme"}, changed)
 	changedProcess, err := h.ChangeProcess(ctx, "kai", review.ID,
 		product.ProcessDraft{Name: "Check", Owner: "mira", Next: []string{draft.ID, draft.ID}})
 	require.NoError(t, err)

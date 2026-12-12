@@ -19,6 +19,17 @@ import (
 // so a bot reads the largest item in one tool answer.
 const MaxNameRunes = 200
 
+// Limits of a promotion. The title follows a name's limit; the
+// introduction is the size of a document, so a bot reads it whole.
+const (
+	// MaxSummaryRunes is the longest short intro, in characters.
+	MaxSummaryRunes = 300
+	// MaxIntroductionBytes is the longest introduction.
+	MaxIntroductionBytes = document.MaxContentBytes
+	// MaxImageBytes is the largest cover image, as decoded.
+	MaxImageBytes = 512 << 10
+)
+
 // State is where an item stands.
 type State string
 
@@ -32,11 +43,35 @@ const (
 	StateDone State = "done"
 )
 
-// Product is a product and its manager: a participant or a group.
+// Product is a product and its manager: a participant or a group. It
+// belongs to the organization it was made in, which it never leaves
+// (ADR-0234), and carries the promotion the Store shows once it is
+// published.
 type Product struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Manager string `json:"manager"`
+	// Organization is the joined organization's identifier, as
+	// organization.Joined names it. A product kept before products had
+	// one and not yet adopted has none and is shown to nobody.
+	Organization string    `json:"organization"`
+	Promotion    Promotion `json:"promotion"`
+	// Published says whether the Store shows the product to those who
+	// order. Only a product with a promotion and a process is
+	// published.
+	Published bool `json:"published"`
+}
+
+// Promotion is what the Store shows of a product, written by its
+// manager: the card's title and short intro, a longer introduction in
+// plain text, and the cover image. Each is empty until it is written.
+type Promotion struct {
+	Title        string `json:"title"`
+	Summary      string `json:"summary"`
+	Introduction string `json:"introduction"`
+	// Image is a data: URL of a PNG, JPEG, WebP or GIF, never SVG, of
+	// at most MaxImageBytes once decoded.
+	Image string `json:"image"`
 }
 
 // ProductDraft is what an actor gives of a product.
@@ -108,6 +143,10 @@ type Filter struct {
 	Process string `json:"process"`
 	Owner   string `json:"owner"`
 	State   State  `json:"state"`
+	// Organizations, when set, picks only the items of the products of
+	// these organizations. The service sets it to the joined ones, so
+	// the page and bots cannot name it.
+	Organizations []string `json:"-"`
 }
 
 var (
@@ -162,6 +201,26 @@ var (
 		"a process is removed only while it holds no item and no process names it next")
 	// ErrState is a filter's state that is not open, waiting or done.
 	ErrState = errorx.New(errorx.KindInvalidArgument, "an item's state is open, waiting or done")
+	// ErrPromotion is a promotion with a title, a short intro or an
+	// introduction that is too long or not text.
+	ErrPromotion = errorx.New(errorx.KindInvalidArgument,
+		fmt.Sprintf("a promotion has a title of at most %d characters, a short intro of at most %d characters "+
+			"and an introduction of at most %d KiB", MaxNameRunes, MaxSummaryRunes, MaxIntroductionBytes>>10))
+	// ErrImage is a cover image that is no data: URL of a PNG, JPEG,
+	// WebP or GIF of at most MaxImageBytes.
+	ErrImage = errorx.New(errorx.KindInvalidArgument,
+		fmt.Sprintf("a cover image is a PNG, JPEG, WebP or GIF as a data: URL of at most %d KiB", MaxImageBytes>>10))
+	// ErrNotPublishable is publishing a product with no promotion title
+	// or short intro, or with no process.
+	ErrNotPublishable = errorx.New(errorx.KindFailedPrecondition,
+		"a product is published with a promotion title, a short intro and at least one process")
+	// ErrPublished is removing the last process of a published product.
+	ErrPublished = errorx.New(errorx.KindFailedPrecondition,
+		"unpublish the product before removing its last process")
+	// ErrNoOrganization is making a product with no organization
+	// chosen: products belong to one.
+	ErrNoOrganization = errorx.New(errorx.KindFailedPrecondition,
+		"choose an organization to make a product in")
 	// ErrUnknownProduct is a product the hub does not hold.
 	ErrUnknownProduct = errorx.New(errorx.KindNotFound, "no such product")
 	// ErrUnknownProcess is a process the hub does not hold, or one of

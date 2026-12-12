@@ -149,7 +149,7 @@ func placeHub(t *testing.T, bots ...string) *hub {
 	require.NoError(t, err)
 	h.documents = document.NewService(documentsqlite.New(db), h.participants, engine, time.Now)
 	h.wakes = &wakes{}
-	h.products = product.NewService(productsqlite.New(db), h.participants, h.wakes, time.Now)
+	h.products = product.NewService(productsqlite.New(db), h.participants, joined{}, h.wakes, time.Now)
 	h.connectors = connectors.NewService(connectorsqlite.New(db), h.keys, h.permissions, h.messages, connectormcp.New(),
 		oauth.New())
 	h.secrets = secret.NewService(secretsqlite.New(db), h.values, h.permissions, h.messages, h, func(string) bool { return false })
@@ -621,3 +621,10 @@ func TestServer_WaitsQuietlyForADaemonWithoutTools(t *testing.T) {
 	asked := h.ask(t, "mira", "still chats")
 	assert.Equal(t, message.StateSent, asked.State)
 }
+
+// joined is a PC that joined the organization acme and works in it.
+type joined struct{}
+
+func (joined) Current(context.Context) (string, error) { return "acme", nil }
+
+func (joined) Joined(context.Context) ([]string, error) { return []string{"acme"}, nil }

@@ -85,6 +85,7 @@ export { ItemState };
 export { Woken } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/product";
 export type Product = product.Product;
 export type ProductDraft = product.ProductDraft;
+export type Promotion = product.Promotion;
 export type Process = product.Process;
 export type ProcessDraft = product.ProcessDraft;
 export type Item = product.Item;
@@ -270,6 +271,11 @@ export const hubCore = {
     await ProductService.CreateProduct(draft),
   changeProduct: async (id: string, draft: ProductDraft) =>
     await ProductService.ChangeProduct(id, draft),
+  // What the Store shows of a product, and whether it shows it.
+  setPromotion: async (id: string, promotion: Promotion) =>
+    await ProductService.SetPromotion(id, promotion),
+  publish: async (id: string) => await ProductService.Publish(id),
+  unpublish: async (id: string) => await ProductService.Unpublish(id),
   // Removes the product with its processes and items.
   removeProduct: async (id: string) => {
     await ProductService.RemoveProduct(id);

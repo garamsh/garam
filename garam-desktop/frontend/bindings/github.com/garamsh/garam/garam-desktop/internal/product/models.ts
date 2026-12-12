@@ -79,12 +79,30 @@ export interface ProcessDraft {
 }
 
 /**
- * Product is a product and its manager: a participant or a group.
+ * Product is a product and its manager: a participant or a group. It
+ * belongs to the organization it was made in, which it never leaves
+ * (ADR-0234), and carries the promotion the Store shows once it is
+ * published.
  */
 export interface Product {
     "id": string;
     "name": string;
     "manager": string;
+
+    /**
+     * Organization is the joined organization's identifier, as
+     * organization.Joined names it. A product kept before products had
+     * one and not yet adopted has none and is shown to nobody.
+     */
+    "organization": string;
+    "promotion": Promotion;
+
+    /**
+     * Published says whether the Store shows the product to those who
+     * order. Only a product with a promotion and a process is
+     * published.
+     */
+    "published": boolean;
 }
 
 /**
@@ -93,6 +111,23 @@ export interface Product {
 export interface ProductDraft {
     "name": string;
     "manager": string;
+}
+
+/**
+ * Promotion is what the Store shows of a product, written by its
+ * manager: the card's title and short intro, a longer introduction in
+ * plain text, and the cover image. Each is empty until it is written.
+ */
+export interface Promotion {
+    "title": string;
+    "summary": string;
+    "introduction": string;
+
+    /**
+     * Image is a data: URL of a PNG, JPEG, WebP or GIF, never SVG, of
+     * at most MaxImageBytes once decoded.
+     */
+    "image": string;
 }
 
 /**

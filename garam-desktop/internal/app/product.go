@@ -31,7 +31,8 @@ type ItemDetail struct {
 	Moves []product.Move `json:"moves"`
 }
 
-// Products lists the products, ordered by name.
+// Products lists the current organization's products, ordered by name:
+// none while the app works for this PC only.
 func (s *ProductService) Products(ctx context.Context) ([]product.Product, error) {
 	return s.products.Products(ctx)
 }
@@ -55,6 +56,24 @@ func (s *ProductService) ChangeProduct(
 	ctx context.Context, id string, draft product.ProductDraft,
 ) (product.Product, error) {
 	return s.products.ChangeProduct(ctx, participant.OwnerID, id, draft)
+}
+
+// SetPromotion keeps what the Store shows of the product: its title,
+// short intro, introduction and cover image.
+func (s *ProductService) SetPromotion(
+	ctx context.Context, id string, promotion product.Promotion,
+) (product.Product, error) {
+	return s.products.SetPromotion(ctx, participant.OwnerID, id, promotion)
+}
+
+// Publish has the Store show the product.
+func (s *ProductService) Publish(ctx context.Context, id string) (product.Product, error) {
+	return s.products.Publish(ctx, participant.OwnerID, id)
+}
+
+// Unpublish has the Store stop showing the product.
+func (s *ProductService) Unpublish(ctx context.Context, id string) (product.Product, error) {
+	return s.products.Unpublish(ctx, participant.OwnerID, id)
 }
 
 // RemoveProduct forgets the product with its processes and items.

@@ -291,3 +291,56 @@ func TestOpen_KeepsTheMessagesKeptBeforeVersion21InTheDefaultConversation(t *tes
 	require.NoError(t, db.QueryRow("SELECT thread FROM messages WHERE id = 'old'").Scan(&thread))
 	assert.Equal(t, "default", thread)
 }
+
+func TestOpen_GivesTheProductsKeptBeforeOrganizationsTheCurrentOneOrTheFirstJoined(t *testing.T) {
+	for name, c := range map[string]struct {
+		current string
+		want    string
+	}{
+		"the current organization": {current: "beta", want: "beta"},
+		"the first joined":         {current: "", want: "acme"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "hub.db")
+			db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+			require.NoError(t, err)
+			files, err := filepath.Glob("migrations/*.sql")
+			require.NoError(t, err)
+			before := slices.Index(files, filepath.Join("migrations", "0025_product_organizations.sql"))
+			require.Positive(t, before)
+			for _, file := range files[:before] {
+				statements, err := os.ReadFile(file)
+				require.NoError(t, err)
+				_, err = db.Exec(string(statements))
+				require.NoError(t, err, file)
+			}
+			_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
+			require.NoError(t, err)
+			_, err = db.Exec(`INSERT INTO participants (id, kind, name, role, soul) VALUES
+				('owner', 'person', 'Ada', '', '')`)
+			require.NoError(t, err)
+			_, err = db.Exec(`INSERT INTO organizations (id, name, joined_at) VALUES ('acme', 'Acme', 1), ('beta', 'Beta', 2)`)
+			require.NoError(t, err)
+			if c.current != "" {
+				_, err = db.Exec("UPDATE current_organization SET organization = ?", c.current)
+				require.NoError(t, err)
+			}
+			_, err = db.Exec("INSERT INTO products (id, name, manager) VALUES ('launch', 'Launch', 'owner')")
+			require.NoError(t, err)
+			require.NoError(t, db.Close())
+
+			db, err = store.Open(t.Context(), path)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = db.Close() })
+
+			var organization, title string
+			var published bool
+			require.NoError(t, db.QueryRow(
+				"SELECT organization, promotion_title, published FROM products WHERE id = 'launch'",
+			).Scan(&organization, &title, &published))
+			assert.Equal(t, c.want, organization)
+			assert.Empty(t, title)
+			assert.False(t, published)
+		})
+	}
+}

@@ -38,7 +38,7 @@ type products struct {
 
 var at = time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
 
-var launch = product.Product{ID: "launch", Name: "Launch", Manager: "owner"}
+var launch = product.Product{ID: "launch", Name: "Launch", Manager: "owner", Organization: "acme"}
 
 var processes = []product.Process{
 	{ID: "draft", Product: "launch", Name: "Draft", Owner: "mira", Next: []string{"review"}},
@@ -157,14 +157,14 @@ func TestCall_ListsProductsWithTheirManagers(t *testing.T) {
 	answer := newProductTools(newProducts()).Call(t.Context(), call(bottool.ListProducts, `{}`))
 
 	require.False(t, answer.Failed, answer.Text)
-	assert.JSONEq(t, `{"products":[{"id":"launch","name":"Launch","manager":"owner"}]}`, string(answer.Structured))
+	assert.JSONEq(t, `{"products":[{"id":"launch","name":"Launch","manager":"owner","organization":"acme","published":false}]}`, string(answer.Structured))
 }
 
 func TestCall_ReadsAProductWithItsProcesses(t *testing.T) {
 	answer := newProductTools(newProducts()).Call(t.Context(), call(bottool.ReadProduct, `{"id":"launch"}`))
 
 	require.False(t, answer.Failed, answer.Text)
-	assert.JSONEq(t, `{"id":"launch","name":"Launch","manager":"owner","processes":[`+
+	assert.JSONEq(t, `{"id":"launch","name":"Launch","manager":"owner","organization":"acme","published":false,"processes":[`+
 		`{"id":"draft","name":"Draft","owner":"mira","next":["review"]},`+
 		`{"id":"review","name":"Review","owner":"noor","next":["ship","docs"]},`+
 		`{"id":"ship","name":"Ship","owner":"noor","next":[],"final":true},`+

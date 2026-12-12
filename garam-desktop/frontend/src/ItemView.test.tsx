@@ -36,7 +36,14 @@ const hubOf = (shown: Item, moves: Move[], over: Partial<HubCore> = {}) => ({
   ...stubHub,
   ...stubOrganization,
   product: async () => ({
-    product: { id: "p1", name: "Website", manager: "owner" },
+    product: {
+      id: "p1",
+      name: "Website",
+      manager: "owner",
+      organization: "acme",
+      promotion: { title: "", summary: "", introduction: "", image: "" },
+      published: false,
+    },
     processes: [
       { id: "a", product: "p1", name: "Draft", owner: "owner", next: ["b"] },
       { id: "b", product: "p1", name: "Review", owner: "ada", next: null },

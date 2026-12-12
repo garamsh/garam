@@ -41,6 +41,13 @@ func (r *Repository) Items(ctx context.Context, f product.Filter) ([]product.Ite
 			args = append(args, value)
 		}
 	}
+	if f.Organizations != nil {
+		marks := strings.TrimSuffix(strings.Repeat("?, ", len(f.Organizations)), ", ")
+		where = append(where, "product IN (SELECT id FROM products WHERE organization IN ("+marks+"))")
+		for _, o := range f.Organizations {
+			args = append(args, o)
+		}
+	}
 	clause := ""
 	if len(where) > 0 {
 		clause = "WHERE " + strings.Join(where, " AND ")

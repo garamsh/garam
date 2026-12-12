@@ -11,14 +11,26 @@ import (
 // reads everything; who changes what is acts.go's rule. A creation, a
 // hand-on or a finish from a task the waker refuses keeps nothing.
 type Service interface {
-	// Products answers every product, ordered by name.
+	// Products answers the current organization's products, ordered by
+	// name, and none for this PC only.
 	Products(ctx context.Context) ([]Product, error)
-	// Product answers the product id with its processes.
+	// Product answers the product id with its processes. A product of
+	// an organization this PC has not joined is none.
 	Product(ctx context.Context, id string) (Product, []Process, error)
-	// CreateProduct keeps a new product.
+	// CreateProduct keeps a new product in the current organization,
+	// which this PC only has not: ErrNoOrganization.
 	CreateProduct(ctx context.Context, actor string, d ProductDraft) (Product, error)
 	// ChangeProduct makes the product id what d says.
 	ChangeProduct(ctx context.Context, actor, id string, d ProductDraft) (Product, error)
+	// SetPromotion keeps what the Store shows of the product id. The
+	// owner and the product's manager may.
+	SetPromotion(ctx context.Context, actor, id string, p Promotion) (Product, error)
+	// Publish has the Store show the product id: it needs a promotion
+	// title and short intro and a process. The owner and the product's
+	// manager may.
+	Publish(ctx context.Context, actor, id string) (Product, error)
+	// Unpublish has the Store stop showing the product id.
+	Unpublish(ctx context.Context, actor, id string) (Product, error)
 	// RemoveProduct forgets the product id with its processes and items,
 	// refusing the wakes about its items still held for the owner.
 	RemoveProduct(ctx context.Context, actor, id string) error
@@ -51,14 +63,20 @@ type Service interface {
 }
 
 type service struct {
-	repository   Repository
-	participants Participants
-	waker        Waker
-	now          func() time.Time
+	repository    Repository
+	participants  Participants
+	organizations Organizations
+	waker         Waker
+	now           func() time.Time
 }
 
 // NewService returns the Service over its parts, which wakes the next
-// owners through waker and tells the time by now.
-func NewService(repository Repository, participants Participants, waker Waker, now func() time.Time) Service {
-	return &service{repository: repository, participants: participants, waker: waker, now: now}
+// owners through waker, keeps products in the organizations and tells
+// the time by now.
+func NewService(
+	repository Repository, participants Participants, organizations Organizations, waker Waker, now func() time.Time,
+) Service {
+	return &service{
+		repository: repository, participants: participants, organizations: organizations, waker: waker, now: now,
+	}
 }

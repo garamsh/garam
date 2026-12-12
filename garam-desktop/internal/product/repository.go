@@ -5,16 +5,25 @@ import "context"
 // Repository keeps products, their processes, their items and the
 // items' moves. Every list it answers is non-nil.
 type Repository interface {
-	// AddProduct keeps p.
+	// AddProduct keeps p, with its organization, promotion and
+	// publication.
 	AddProduct(ctx context.Context, p Product) error
 	// ChangeProduct keeps p's name and manager. None is
 	// ErrUnknownProduct.
 	ChangeProduct(ctx context.Context, p Product) error
+	// SetPromotion keeps promotion as the one of the product id. None is
+	// ErrUnknownProduct.
+	SetPromotion(ctx context.Context, id string, promotion Promotion) error
+	// SetPublished keeps whether the product id is published. None is
+	// ErrUnknownProduct.
+	SetPublished(ctx context.Context, id string, published bool) error
+	// Adopt gives the products of no organization to organization.
+	Adopt(ctx context.Context, organization string) error
 	// RemoveProduct forgets the product id with its processes, items
 	// and moves. None is ErrUnknownProduct.
 	RemoveProduct(ctx context.Context, id string) error
-	// Products answers every product, ordered by name.
-	Products(ctx context.Context) ([]Product, error)
+	// Products answers the products of organization, ordered by name.
+	Products(ctx context.Context, organization string) ([]Product, error)
 	// Product answers the product id with its processes, in the order
 	// they were added. None is ErrUnknownProduct.
 	Product(ctx context.Context, id string) (Product, []Process, error)
@@ -34,7 +43,8 @@ type Repository interface {
 	// AddItem keeps i, created by r. No process i names is
 	// ErrUnknownProcess.
 	AddItem(ctx context.Context, i Item, r Record) error
-	// Items answers the items f picks by product, process and state,
+	// Items answers the items f picks by product, process, state and
+	// organizations,
 	// in the order they were made. It reads no Owner.
 	Items(ctx context.Context, f Filter) ([]Item, error)
 	// Item answers the item id with its moves, the first first. None is

@@ -1254,7 +1254,7 @@ export interface paths {
         post?: never;
         /**
          * Withdraw an installation's bot hosting. Requires the `owner` role.
-         * @description Deletes the `permit` the grant wrote, so its instances are refused as a declaration's target and as a bot token exchange's actor. Withdrawing what was never granted is answered as a withdrawal. Authorized as `iam:installation.update` on the installation.
+         * @description The default-cluster installation's hosting is garam's, and withdrawing it is answered 403; an organization stops the cluster by forbidding `iam:bot.host` (ADR-0246 decision 2). Deletes the `permit` the grant wrote, so its instances are refused as a declaration's target and as a bot token exchange's actor. Withdrawing what was never granted is answered as a withdrawal. Authorized as `iam:installation.update` on the installation.
          */
         delete: operations["withdrawInstallationBotHosting"];
         options?: never;
@@ -1302,14 +1302,14 @@ export interface paths {
         post?: never;
         /**
          * Delete an instance's record. Requires the `admin` role.
-         * @description Removes the organization's record of the instance, and with it what the instance authenticates as (ADR-0184 decision 7). Nothing in the instance is touched: garam never dials it. Authorized as `iam:instance.delete` on the installation.
+         * @description An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Removes the organization's record of the instance, and with it what the instance authenticates as (ADR-0184 decision 7). Nothing in the instance is touched: garam never dials it. Authorized as `iam:instance.delete` on the installation.
          */
         delete: operations["deleteInstance"];
         options?: never;
         head?: never;
         /**
          * Rename or describe an instance. Requires the `admin` role.
-         * @description Changes what the organization calls the instance and what it says the instance is for, and nothing else. A field left out keeps its value. Authorized as `iam:instance.update` on the installation.
+         * @description An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Changes what the organization calls the instance and what it says the instance is for, and nothing else. A field left out keeps its value. Authorized as `iam:instance.update` on the installation.
          */
         patch: operations["updateInstance"];
         trace?: never;
@@ -1325,7 +1325,7 @@ export interface paths {
         put?: never;
         /**
          * Answer a new registration token for an instance. Requires the `admin` role.
-         * @description Answers a new one-time registration token, once, and spends any the instance held before (ADR-0184 decision 3). The connector that registers with it binds the key it generated, and every key the instance held before is withdrawn then: this is how a lost key is recovered (decision 7). Until then the keys stand. Authorized as `iam:instance.reissue` on the installation.
+         * @description An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Answers a new one-time registration token, once, and spends any the instance held before (ADR-0184 decision 3). The connector that registers with it binds the key it generated, and every key the instance held before is withdrawn then: this is how a lost key is recovered (decision 7). Until then the keys stand. Authorized as `iam:instance.reissue` on the installation.
          */
         post: operations["reissueInstanceRegistrationToken"];
         delete?: never;
@@ -1366,7 +1366,7 @@ export interface paths {
         post?: never;
         /**
          * Withdraw an instance's key and every token exchanged under it. Requires the `admin` role.
-         * @description Withdraws the key (ADR-0184 decision 7): the next request presenting a token exchanged under it is refused, on a connection already open too. The key's record stays, listed as `revoked`, and a rotation to it is refused. Withdrawing a key already withdrawn answers 204 again. Authorized as `iam:instance.reissue` on the installation, as withdrawing an operator's key is `iam:operator.reissue`.
+         * @description An instance of the default cluster (`defaultCluster`) is answered 403, as garam runs it (ADR-0246 decision 2). Withdraws the key (ADR-0184 decision 7): the next request presenting a token exchanged under it is refused, on a connection already open too. The key's record stays, listed as `revoked`, and a rotation to it is refused. Withdrawing a key already withdrawn answers 204 again. Authorized as `iam:instance.reissue` on the installation, as withdrawing an operator's key is `iam:operator.reissue`.
          */
         delete: operations["revokeInstanceKey"];
         options?: never;
@@ -3060,6 +3060,8 @@ export interface components {
             createdBy: string;
             /** Format: date-time */
             createdAt: string;
+            /** @description Whether it is the organization's default cluster, the instance of the `garam-default-cluster` installation. The organization places bots on it and cannot update, delete, re-register or issue or revoke keys of it (ADR-0246 decision 2). */
+            defaultCluster: boolean;
         };
         CreatedInstance: {
             instance: components["schemas"]["Instance"];
@@ -3242,7 +3244,7 @@ export interface components {
             /** Format: int64 */
             generation: number;
             /** @enum {string} */
-            outcome: "applied" | "conflict" | "invalid" | "namespaceNotWatched";
+            outcome: "applied" | "conflict" | "invalid" | "namespaceNotWatched" | "refused";
             /** @description Display data, rendered as text. */
             message?: string;
         };

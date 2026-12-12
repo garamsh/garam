@@ -87,7 +87,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 - **DECL-9.** A declaration's object MUST NOT name a container image. Images are the cluster's configuration.
 - **DECL-10.** Applying is idempotent by `(id, generation)`. The client MUST NOT apply a generation lower than the one it has applied for that identifier, and MAY skip one it has already applied.
 - **DECL-11.** The client applies an `apply` change as an object owned by `garam`, whose marker carries its own record's GRN and the declaration's identifier and generation. It MUST NOT apply one whose namespace and name are held by any object other than its own garam-owned object for that identifier. That covers a cluster-owned object and a garam-owned object of another record. It reports the change as `conflict` instead.
-- **DECL-12.** The client MUST NOT apply a change that breaks DECL-7, DECL-8 or DECL-9, and reports it as `invalid`. It also reports a change for a namespace it does not watch as `namespaceNotWatched`.
+- **DECL-12.** The client MUST NOT apply a change that breaks DECL-7, DECL-8 or DECL-9, and reports it as `invalid`. It also reports a change for a namespace it does not watch as `namespaceNotWatched`, and a change it declines for a reason of the place it serves, such as a plan's cap of bots or a workspace provider that cannot host the bot, as `refused` with the reason in the message. A server MUST accept `refused` as an outcome (release 0.6.0).
 - **DECL-13.** The client deletes a garam-owned object only on a `delete` change for its identifier. It MUST NOT delete an object because a full set does not name it. It reports such an object as `orphaned` instead.
 - **DECL-14.** The client MUST NOT change or delete a cluster-owned object, or a garam-owned object of another record, on any change.
 - **DECL-15.** A client configured to report only applies nothing and deletes nothing, and still reports.
@@ -110,7 +110,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 - **REP-1.** A report is the client's whole view, never a delta. It carries:
   - `observedAt`, when the client observed the view;
   - `connector`, with its `version`, its `mode` (`apply` or `reportOnly`), the `namespaces` whose claim names its release, and the watched namespaces it found `claimedElsewhere`;
-  - `declarations`, the outcome of each identifier the client last received: `applied`, `conflict`, `invalid` or `namespaceNotWatched`, with the generation and a message;
+  - `declarations`, the outcome of each identifier the client last received: `applied`, `conflict`, `invalid`, `namespaceNotWatched` or `refused`, with the generation and a message;
   - `objects`, every own object (see Terms) of a declared kind in the namespaces whose claim names its release.
 - **REP-2.** Each object carries `apiVersion`, `kind`, `namespace`, `name`, `uid`, `owner`, `generation` and `status`. A garam-owned object also carries its `declarationId` and `orphaned`. A cluster-owned object also carries its `spec`.
 - **REP-3.** A report MUST NOT carry a Secret, a ConfigMap, or any object of a kind that is not declared. A secret is named only as DECL-8 names it.
@@ -122,6 +122,10 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 - **REP-9.** The server MUST treat a cluster-owned object's `spec` and every `status` and `message` as display data. It never acts on them as a declaration, and it renders them only as text. REP-10 is the one exception.
 
 REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046).
+
+Release 0.6.0 (garamsh/garam#2723):
+
+- **DECL-12, an added outcome.** `refused` joins `applied`, `conflict`, `invalid` and `namespaceNotWatched`: a client reports it for a change it declines for a reason of its place. A server of 0.5.0 or earlier answers a report carrying it 400 `invalid_request`, so a client sends it only to a server of 0.6.0 or later.
 
 Release 0.5.0 (garam-bot#1217):
 

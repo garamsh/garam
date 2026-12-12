@@ -1,0 +1,149 @@
+package kubeapi_test
+
+import (
+	"encoding/json"
+	"encoding/pem"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"k8s.io/apimachinery/pkg/api/resource"
+
+	"github.com/garamsh/garam/connector/internal/defaultcluster"
+	"github.com/garamsh/garam/connector/internal/defaultcluster/kubeapi"
+)
+
+// api answers the paths of one namespace the way the API server does.
+type api struct {
+	mu       sync.Mutex
+	requests []string
+	bodies   map[string]string
+	status   map[string]int
+	answers  map[string]string
+}
+
+func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	key := r.Method + " " + r.URL.Path
+	body, _ := io.ReadAll(r.Body)
+	a.requests = append(a.requests, key+" auth="+r.Header.Get("Authorization")+
+		" type="+r.Header.Get("Content-Type")+" query="+r.URL.RawQuery)
+	a.bodies[key] = string(body)
+	code := http.StatusOK
+	if c, ok := a.status[key]; ok {
+		code = c
+	}
+	w.WriteHeader(code)
+	_, _ = io.WriteString(w, a.answers[key])
+}
+
+func client(t *testing.T, fake *api) *kubeapi.Client {
+	t.Helper()
+	server := httptest.NewTLSServer(fake)
+	t.Cleanup(server.Close)
+	root := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
+	c, err := kubeapi.New(server.URL, root, func() (string, error) { return "sa-token", nil })
+	require.NoError(t, err)
+	return c
+}
+
+func newAPI() *api {
+	return &api{bodies: map[string]string{}, status: map[string]int{}, answers: map[string]string{}}
+}
+
+func TestClient_MakesTheNamespaceOnceForItsOrganization(t *testing.T) {
+	fake := newAPI()
+	fake.status["GET /api/v1/namespaces/org-a"] = http.StatusNotFound
+	fake.status["POST /api/v1/namespaces"] = http.StatusCreated
+	c := client(t, fake)
+
+	require.NoError(t, c.EnsureNamespace(t.Context(), "org-a", "grn:a"))
+
+	assert.Contains(t, fake.bodies["POST /api/v1/namespaces"], `"garam.sh/organization":"grn:a"`)
+	assert.Contains(t, fake.requests[0], "auth=Bearer sa-token")
+}
+
+func TestClient_RefusesANamespaceAnotherOrganizationHolds(t *testing.T) {
+	fake := newAPI()
+	fake.answers["GET /api/v1/namespaces/org-a"] = `{"metadata":{"annotations":{"garam.sh/organization":"grn:other"}}}`
+	c := client(t, fake)
+
+	err := c.EnsureNamespace(t.Context(), "org-a", "grn:a")
+
+	assert.ErrorIs(t, err, defaultcluster.ErrNamespaceHeld)
+	assert.Len(t, fake.requests, 1, "nothing is written")
+}
+
+func TestClient_AppliesTheQuotaAndTheObjectByServerSideApply(t *testing.T) {
+	fake := newAPI()
+	c := client(t, fake)
+
+	require.NoError(t, c.EnsureQuota(t.Context(), "org-a",
+		map[string]resource.Quantity{"count/bots.bot.garam.sh": resource.MustParse("3")}))
+	require.NoError(t, c.Put(t.Context(), "org-a", "Bot", "x", []byte(`{"kind":"Bot"}`)))
+
+	assert.Contains(t, fake.bodies["PATCH /api/v1/namespaces/org-a/resourcequotas/garam-bots"],
+		`"count/bots.bot.garam.sh":"3"`)
+	assert.Equal(t, `{"kind":"Bot"}`,
+		fake.bodies["PATCH /apis/bot.garam.sh/v1alpha1/namespaces/org-a/bots/x"])
+	assert.Contains(t, fake.requests[1], "type=application/apply-patch+yaml")
+	assert.Contains(t, fake.requests[1], "fieldManager=garam-default-connector&force=true")
+}
+
+func TestClient_ReadsTheQuotasRefusalAsTheCaps(t *testing.T) {
+	fake := newAPI()
+	path := "PATCH /apis/bot.garam.sh/v1alpha1/namespaces/org-a/bots/x"
+	fake.status[path] = http.StatusForbidden
+	fake.answers[path] = `{"reason":"Forbidden","message":"bots.bot.garam.sh \"x\" is forbidden: exceeded quota: garam-bots"}`
+	c := client(t, fake)
+
+	err := c.Put(t.Context(), "org-a", "Bot", "x", []byte(`{}`))
+
+	assert.ErrorIs(t, err, defaultcluster.ErrQuota)
+}
+
+func TestClient_DeletesWhatIsGoneAsDeleted(t *testing.T) {
+	fake := newAPI()
+	fake.status["DELETE /apis/bot.garam.sh/v1alpha1/namespaces/org-a/bots/x"] = http.StatusNotFound
+	c := client(t, fake)
+
+	assert.NoError(t, c.Delete(t.Context(), "org-a", "Bot", "x"))
+	assert.Error(t, c.Delete(t.Context(), "org-a", "Pod", "x"))
+}
+
+func TestClient_ListsTheDeclaredKindsWithTheirMarkers(t *testing.T) {
+	fake := newAPI()
+	fake.answers["GET /apis/bot.garam.sh/v1alpha1/namespaces/org-a/bots"] = mustJSON(t, map[string]any{
+		"items": []map[string]any{{"metadata": map[string]any{
+			"name": "x", "uid": "u", "generation": 4,
+			"labels": map[string]string{"bot.garam.sh/managed-by": "garam"},
+			"annotations": map[string]string{"bot.garam.sh/cluster": "grn:a/iam/instance/1",
+				"bot.garam.sh/declaration": "id-1"}},
+			"status": map[string]any{"phase": "Ready"}}}})
+	fake.answers["GET /apis/bot.garam.sh/v1alpha1/namespaces/org-a/workspaces"] = `{"items":[]}`
+	fake.answers["GET /apis/bot.garam.sh/v1alpha1/namespaces/org-a/workspaceclasses"] = `{"items":[]}`
+	fake.answers["GET /apis/bot.garam.sh/v1alpha1/namespaces/org-a/botpools"] = `{"items":[]}`
+	c := client(t, fake)
+
+	stored, err := c.List(t.Context(), "org-a")
+
+	require.NoError(t, err)
+	require.Len(t, stored, 1)
+	assert.Equal(t, "Bot", stored[0].Kind)
+	assert.Equal(t, "id-1", stored[0].DeclarationID)
+	assert.Equal(t, "grn:a/iam/instance/1", stored[0].Cluster)
+	assert.EqualValues(t, 4, stored[0].Generation)
+	assert.JSONEq(t, `{"phase":"Ready"}`, string(stored[0].Status))
+}
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	require.NoError(t, err)
+	return string(b)
+}

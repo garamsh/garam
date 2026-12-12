@@ -1,8 +1,8 @@
 // Command default is the default cluster's connector: one connector run
 // by garam that holds an identity for every organization's default
 // instance, reads each one's declarations and reports on each
-// (ADR-0246 decision 3). The applier it carries is NotApplied until
-// #2723 fills the seam.
+// (ADR-0246 decision 3). It applies each organization's declarations in
+// a namespace of its own under a quota at the organization's plan.
 package main
 
 import (
@@ -16,6 +16,7 @@ import (
 	"github.com/garamsh/garam/connector"
 	"github.com/garamsh/garam/connector/internal/defaultcluster"
 	defaultfile "github.com/garamsh/garam/connector/internal/defaultcluster/file"
+	"github.com/garamsh/garam/connector/internal/defaultcluster/kubeapi"
 	"github.com/garamsh/garam/connector/internal/identity/clusterconnection"
 	identityfile "github.com/garamsh/garam/connector/internal/identity/file"
 	"github.com/garamsh/garam/lib/errorx"
@@ -29,7 +30,10 @@ func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	ctx, stop := signal.NotifyContext(context.Background(),
 		os.Interrupt, syscall.SIGTERM)
-	err := run(ctx, log)
+	kube, err := kubeapi.InCluster(os.Getenv)
+	if err == nil {
+		err = run(ctx, log, kube)
+	}
 	stop()
 	if err != nil {
 		log.Error("default cluster connector stopped", "error", err)
@@ -37,8 +41,9 @@ func main() {
 	}
 }
 
-// run composes the connector and runs it until ctx ends.
-func run(ctx context.Context, log *slog.Logger) (err error) {
+// run composes the connector over kube and runs it until ctx ends.
+func run(ctx context.Context, log *slog.Logger,
+	kube defaultcluster.Cluster) (err error) {
 	cfg, err := connector.LoadDefault(os.Getenv)
 	if err != nil {
 		return err
@@ -49,6 +54,10 @@ func run(ctx context.Context, log *slog.Logger) (err error) {
 			return errorx.Wrap(err, "read the root file",
 				errorx.KindInvalidArgument)
 		}
+	}
+	limits, err := connector.LoadLimits(cfg.LimitsFile, os.ReadFile)
+	if err != nil {
+		return err
 	}
 	garam, err := clusterconnection.New(clusterconnection.Config{
 		BaseURL: cfg.ServerURL, RootPEM: root, Version: version})
@@ -70,8 +79,7 @@ func run(ctx context.Context, log *slog.Logger) (err error) {
 	service, err := defaultcluster.NewService(ctx, defaultcluster.Config{
 		Store: defaultfile.New(files), Operator: garam, Token: operator,
 		Garam: garam, Version: version, Log: log,
-		Applier: defaultcluster.NotApplied{Reason: "the default " +
-			"cluster's applier is not built yet (#2723)"}})
+		Applier: defaultcluster.NewContained(kube, limits)})
 	if err != nil {
 		return err
 	}

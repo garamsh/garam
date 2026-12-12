@@ -62,7 +62,7 @@ type ReportedObject struct {
 
 var (
 	modes    = []string{"apply", "reportOnly"}
-	outcomes = []string{"applied", "conflict", "invalid", "namespaceNotWatched"}
+	outcomes = []string{"applied", "conflict", "invalid", "namespaceNotWatched", "refused"}
 	owners   = []string{"garam", "cluster"}
 )
 

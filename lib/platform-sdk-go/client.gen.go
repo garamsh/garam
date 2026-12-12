@@ -482,6 +482,7 @@ const (
 	Conflict            DeclarationOutcomeOutcome = "conflict"
 	Invalid             DeclarationOutcomeOutcome = "invalid"
 	NamespaceNotWatched DeclarationOutcomeOutcome = "namespaceNotWatched"
+	Refused             DeclarationOutcomeOutcome = "refused"
 )
 
 // Valid indicates whether the value is a known member of the DeclarationOutcomeOutcome enum.
@@ -494,6 +495,8 @@ func (e DeclarationOutcomeOutcome) Valid() bool {
 	case Invalid:
 		return true
 	case NamespaceNotWatched:
+		return true
+	case Refused:
 		return true
 	default:
 		return false

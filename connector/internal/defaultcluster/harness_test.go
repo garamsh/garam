@@ -237,7 +237,7 @@ func (operatorToken) Invalidate(string)                     {}
 
 // applied records what the applier was asked.
 type applied struct {
-	defaultcluster.NotApplied
+	NotApplied
 	mu      sync.Mutex
 	applied []string
 	deleted []string
@@ -294,7 +294,7 @@ func newWorld(t *testing.T) *world {
 	dir := t.TempDir()
 	require.NoError(t, os.Chmod(dir, 0o700))
 	return &world{t: t, garam: newGaram(), op: &operator{},
-		applier: &applied{NotApplied: defaultcluster.NotApplied{
+		applier: &applied{NotApplied: NotApplied{
 			Reason: "the applier is not built"}}, dir: dir}
 }
 

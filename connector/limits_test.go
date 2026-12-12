@@ -1,0 +1,51 @@
+package connector_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/connector"
+)
+
+const limitsFile = `{
+  "workspaceProvider": "mvmd",
+  "defaultPlan": "free",
+  "plans": {
+    "free": {"concurrentBots": 1, "cpu": "1", "memory": "2Gi", "disk": "10Gi"},
+    "team": {"concurrentBots": 10, "cpu": "2", "memory": "4Gi", "disk": "20Gi"}
+  },
+  "organizations": {"grn:acme": "team"}
+}`
+
+func TestParseLimits_AnswersEachOrganizationsPlan(t *testing.T) {
+	limits, err := connector.ParseLimits(strings.NewReader(limitsFile))
+
+	require.NoError(t, err)
+	assert.Equal(t, "mvmd", limits.WorkspaceProvider)
+	assert.EqualValues(t, 10, limits.PlanOf("grn:acme").ConcurrentBots)
+	assert.EqualValues(t, 1, limits.PlanOf("grn:other").ConcurrentBots)
+	memory := limits.PlanOf("grn:acme").Memory
+	assert.Equal(t, "4Gi", memory.String())
+}
+
+func TestParseLimits_Refuses(t *testing.T) {
+	for name, content := range map[string]string{
+		"not json":          `[`,
+		"unknown member":    strings.Replace(limitsFile, `"defaultPlan"`, `"extra": 1, "defaultPlan"`, 1),
+		"no provider":       strings.Replace(limitsFile, `"workspaceProvider": "mvmd",`, "", 1),
+		"undefined plan":    strings.Replace(limitsFile, `"defaultPlan": "free"`, `"defaultPlan": "gold"`, 1),
+		"organization plan": strings.Replace(limitsFile, `"grn:acme": "team"`, `"grn:acme": "gold"`, 1),
+		"no bot":            strings.Replace(limitsFile, `"concurrentBots": 1`, `"concurrentBots": 0`, 1),
+		"no memory":         strings.Replace(limitsFile, `"memory": "2Gi"`, `"memory": "0"`, 1),
+		"two documents":     limitsFile + limitsFile,
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := connector.ParseLimits(strings.NewReader(content))
+
+			assert.Error(t, err)
+		})
+	}
+}

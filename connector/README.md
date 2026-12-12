@@ -104,10 +104,12 @@ record. To forget this computer's identity as well:
 organization's default-cluster instance (ADR-0246 decision 3). It is
 built with `go build ./cmd/default` from `connector/` and has no
 package. It holds an identity for each instance, reads each one's
-declarations and reports on them. Its applier is `NotApplied` until
-#2723 fills it: no declaration is applied, and each is reported
-`namespaceNotWatched` with a message that opens `NotApplied:` and
-names why.
+declarations and reports on them. It applies each organization's
+declarations in a namespace of its own, `org-<organization id>`
+(`grn:acme` is `org-acme`), under a plan's quota, through the cluster's
+API with the service account of the pod it runs in. It must run in the
+cluster it applies to; its account may write the declared kinds, list
+them, and make namespaces and `ResourceQuota` objects.
 
 Settings, read from the environment:
 
@@ -122,6 +124,29 @@ Settings, read from the environment:
   operator's own key and the connector never rotates it.
 - `GARAM_CONNECTOR_OPERATOR_TOKEN_URL`: where the operator exchanges
   its client assertion; `<server URL>/oauth/token` where absent.
+
+- `GARAM_CONNECTOR_LIMITS_FILE`: the absolute path of the plans file,
+  JSON. No plan number is in code (ADR-0247 decision 1):
+
+  ```json
+  {
+    "workspaceProvider": "mvmd",
+    "defaultPlan": "free",
+    "plans": {
+      "free": {"concurrentBots": 1, "cpu": "1", "memory": "2Gi", "disk": "10Gi"},
+      "pro":  {"concurrentBots": 3, "cpu": "1", "memory": "2Gi", "disk": "20Gi"},
+      "team": {"concurrentBots": 10, "cpu": "2", "memory": "4Gi", "disk": "20Gi"}
+    },
+    "organizations": {"grn:acme": "team"}
+  }
+  ```
+
+  `workspaceProvider` is the provider whose machine hosts each bot's
+  process. A plan gives the concurrent bots an organization may hold and
+  the size of one bot's machine. `defaultPlan` is the plan of an
+  organization `organizations` does not name. The values above are the
+  first defaults of ADR-0247, shown as an example. The file is read at
+  start; a change takes a restart.
 
 Behaviour:
 
@@ -144,3 +169,28 @@ Behaviour:
   cursor, and the withdrawn instances. It writes the file only when a
   cursor, an outcome or a key changed. It is 0600 in a 0700 directory, and the connector refuses
   to start over a file another account may read.
+
+Applying, for each declaration of an instance:
+
+- The namespace is made on the first declaration, and holds one
+  `ResourceQuota`, `garam-bots`, with `count/bots.bot.garam.sh` at the
+  plan's `concurrentBots` and `requests.storage` at that number times the
+  plan's `disk`. The namespace carries the organization's GRN in the
+  annotation `garam.sh/organization`; a namespace of that name another
+  organization holds is reported `conflict`.
+- A declaration naming another namespace than the instance's is
+  `conflict`, and nothing is read or written for it. One that breaks
+  interface 1 is `invalid`.
+- `refused`, with the reason in the message, is a declaration the place
+  will not carry: a `BotPool` or a Bot naming a pool (a pod does not run a
+  user's code), a `WorkspaceClass` of another provider than
+  `workspaceProvider`, and a Bot past the plan's cap. The connector counts
+  the namespace's Bots first, and the quota refuses the object alone where
+  that count is wrong.
+- The connector does not make a machine: the manager's Workspace
+  controller makes one mvmd machine for each Bot it finds.
+- The report is `apply`, names the namespace and carries the objects the
+  instance applied. A delete takes back the objects of that declaration id
+  in the instance's namespace and no other.
+- The cluster's cap of 6 concurrent machines and its queue are not
+  built here (clusters.md lists their issues).

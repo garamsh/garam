@@ -245,7 +245,11 @@ func (r *reader) report(ctx context.Context, instance Instance,
 	if !registered {
 		return nil
 	}
-	unstamped, err := compose(s.cfg.Version, time.Time{}, outcomes)
+	observed, err := s.cfg.Applier.Observe(ctx, instance)
+	if err != nil {
+		return errorx.Wrap(err, "observe the instance "+instance.GRN)
+	}
+	unstamped, err := compose(s.cfg.Version, time.Time{}, outcomes, observed)
 	if err != nil {
 		return err
 	}
@@ -253,7 +257,7 @@ func (r *reader) report(ctx context.Context, instance Instance,
 	if bytes.Equal(unstamped, r.sent) && now.Sub(r.sentAt) < resend {
 		return nil
 	}
-	encoded, err := compose(s.cfg.Version, now.UTC(), outcomes)
+	encoded, err := compose(s.cfg.Version, now.UTC(), outcomes, observed)
 	if err != nil {
 		return err
 	}

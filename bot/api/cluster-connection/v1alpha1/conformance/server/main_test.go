@@ -73,6 +73,7 @@ var tests = []suite.Test{
 	{Name: "server/reports/records-last-contact", Run: recordsLastContact},
 	{Name: "server/reports/refuses-secret-kind", Run: refusesSecretKind},
 	{Name: "server/reports/refuses-undeclared-kind", Run: refusesUndeclaredReportKind},
+	{Name: "server/reports/accepts-refused-outcome", Run: acceptsRefusedOutcome},
 	{Name: "server/reports/ignores-foreign-declaration-id", Run: ignoresForeignDeclarationID},
 	{Name: "server/reports/spec-is-never-a-declaration", Run: specIsNeverADeclaration},
 	{Name: "server/reports/resends-tombstone-for-orphan", Run: resendsTombstoneForOrphan},

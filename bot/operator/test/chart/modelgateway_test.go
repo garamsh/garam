@@ -437,13 +437,13 @@ func TestChart_GivesThePodWorkspacesEgressToTheGatewayAlone(t *testing.T) {
 
 func TestChart_SendsTheConnectorToNoIssuerOutsideTheChart(t *testing.T) {
 	for name, args := range map[string][]string{
-		"naru, gateway off": naruWorkspaceValues, "naru, gateway on": valueSets["naru model gateway"],
+		"mvmd, gateway off": mvmdWorkspaceValues, "mvmd, gateway on": valueSets["mvmd model gateway"],
 	} {
 		t.Run(name, func(t *testing.T) {
 			objects := render(t, args...)
 			for _, arg := range workspaceArgs(t, objects) {
-				if strings.HasPrefix(arg, "--naru-") && strings.Contains(arg, "credential") {
-					t.Errorf("the naru place is given %s", arg)
+				if strings.HasPrefix(arg, "--mvmd-") && strings.Contains(arg, "credential") {
+					t.Errorf("the mvmd place is given %s", arg)
 				}
 			}
 			for _, rule := range egress(policy(t, objects, "connector").Spec.Egress) {

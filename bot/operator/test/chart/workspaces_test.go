@@ -36,17 +36,17 @@ var workspaceValues = []string{
 		`{"cidr":"10.30.0.0/24","protocol":"tcp","port":8443,"endPort":8444}]`,
 }
 
-// naruWorkspaceValues add the naru Machine provider's workspaces to workspaceValues and naruValues.
-var naruWorkspaceValues = append(append(slices.Clone(workspaceValues), naruValues...),
-	"--set=workspaces.naru.modelGatewayURL=https://gateway.naru.example",
-	"--set=workspaces.naru.toolProxyURL=https://tools.naru.example",
-	`--set-json=workspaces.naru.egress=[{"cidr":"10.40.0.53/32","protocol":"udp","port":53},`+
+// mvmdWorkspaceValues add the mvmd Machine provider's workspaces to workspaceValues and mvmdValues.
+var mvmdWorkspaceValues = append(append(slices.Clone(workspaceValues), mvmdValues...),
+	"--set=workspaces.mvmd.modelGatewayURL=https://gateway.mvmd.example",
+	"--set=workspaces.mvmd.toolProxyURL=https://tools.mvmd.example",
+	`--set-json=workspaces.mvmd.egress=[{"cidr":"10.40.0.53/32","protocol":"udp","port":53},`+
 		`{"cidr":"10.40.1.0/24","protocol":"tcp","port":443}]`,
 )
 
 // workspaceFlags are the connector's flags of interface 7 (cmd/connector/workspaces.go).
 var workspaceFlags = []string{
-	"--workspace-", "--agent-image", "--max-dials", "--pod-", "--naru-model-", "--naru-tool-", "--naru-workspace-",
+	"--workspace-", "--agent-image", "--max-dials", "--pod-", "--mvmd-model-", "--mvmd-tool-", "--mvmd-workspace-",
 	"--tool-proxy-", "--api-audience",
 }
 
@@ -200,12 +200,12 @@ func TestChart_GrantsTheConnectorThePodProvidersRightsInTheWorkspaceNamespaceAlo
 	}
 }
 
-func TestChart_GivesTheNaruMachinesTheirWorkspaceValuesWhereNaruIsOn(t *testing.T) {
-	got := workspaceArgs(t, render(t, naruWorkspaceValues...))
+func TestChart_GivesTheMvmdMachinesTheirWorkspaceValuesWhereMvmdIsOn(t *testing.T) {
+	got := workspaceArgs(t, render(t, mvmdWorkspaceValues...))
 	for _, arg := range []string{
-		"--naru-model-gateway-url=https://gateway.naru.example",
-		"--naru-tool-proxy-url=https://tools.naru.example",
-		"--naru-workspace-egress=10.40.0.53/32/udp/53,10.40.1.0/24/tcp/443",
+		"--mvmd-model-gateway-url=https://gateway.mvmd.example",
+		"--mvmd-tool-proxy-url=https://tools.mvmd.example",
+		"--mvmd-workspace-egress=10.40.0.53/32/udp/53,10.40.1.0/24/tcp/443",
 	} {
 		if !slices.Contains(got, arg) {
 			t.Errorf("the connector's workspace arguments %v lack %s", got, arg)
@@ -215,7 +215,7 @@ func TestChart_GivesTheNaruMachinesTheirWorkspaceValuesWhereNaruIsOn(t *testing.
 
 func TestChart_RefusesAWorkspaceConfigurationTheConnectorWouldRefuse(t *testing.T) {
 	for name, args := range map[string][]string{
-		"pod workspaces": workspaceValues, "naru workspaces": naruWorkspaceValues,
+		"pod workspaces": workspaceValues, "mvmd workspaces": mvmdWorkspaceValues,
 	} {
 		if _, err := template(t, args...); err != nil {
 			t.Fatalf("control: the whole %s configuration renders: %v", name, err)
@@ -249,12 +249,12 @@ func TestChart_RefusesAWorkspaceConfigurationTheConnectorWouldRefuse(t *testing.
 		"a rule with no cidr": {workspaceValues, []string{
 			`--set-json=workspaces.pod.egress=[{"protocol":"udp","port":53}]`,
 		}, "workspaces.pod.egress: each rule names a cidr"},
-		"naru workspaces with naru off": {workspaceValues, []string{"--set=workspaces.naru.toolProxyURL=https://t.example"},
-			"workspaces.naru is set where connector.naru is off"},
-		"naru on with no naru model gateway": {naruWorkspaceValues, []string{"--set=workspaces.naru.modelGatewayURL="},
-			"workspaces.naru.modelGatewayURL is required"},
-		"naru on with no naru egress": {naruWorkspaceValues, []string{"--set-json=workspaces.naru.egress=[]"},
-			"workspaces.naru.egress must include a rule to port 53"},
+		"mvmd workspaces with mvmd off": {workspaceValues, []string{"--set=workspaces.mvmd.toolProxyURL=https://t.example"},
+			"workspaces.mvmd is set where connector.mvmd is off"},
+		"mvmd on with no mvmd model gateway": {mvmdWorkspaceValues, []string{"--set=workspaces.mvmd.modelGatewayURL="},
+			"workspaces.mvmd.modelGatewayURL is required"},
+		"mvmd on with no mvmd egress": {mvmdWorkspaceValues, []string{"--set-json=workspaces.mvmd.egress=[]"},
+			"workspaces.mvmd.egress must include a rule to port 53"},
 		"workspace values without a namespace": {workspaceValues, []string{"--set=workspaces.namespace="},
 			"is set without workspaces.namespace"},
 	} {

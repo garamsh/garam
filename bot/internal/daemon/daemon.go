@@ -11,7 +11,7 @@ import (
 type Options struct {
 	// Namespace is the one namespace the place holds, a DNS label; "default" where empty.
 	Namespace string
-	// Kind is the place's kind, v1alpha1.PlacePC or v1alpha1.PlaceNaruHost; PlacePC where empty.
+	// Kind is the place's kind, v1alpha1.PlacePC or v1alpha1.PlaceMvmdHost; PlacePC where empty.
 	Kind string
 	// StateDir is the directory the place is kept in across restarts (DMN-4). Only the daemon's
 	// account may read it.

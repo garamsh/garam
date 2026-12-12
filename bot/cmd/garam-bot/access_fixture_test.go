@@ -373,8 +373,8 @@ func (p *accessFixturePlaces) addBot(args []string) (any, error) {
 		return cannotModel("the daemon holds no view of a Bot's tools with a server"), nil
 	}
 	// A harness reaches its model by the owner's own login at a PC alone, and needs a model token
-	// the daemon has no issuer of at a naru host.
-	kind := v1alpha1.PlaceNaruHost
+	// the daemon has no issuer of at a mvmd host.
+	kind := v1alpha1.PlaceMvmdHost
 	if *userLogin {
 		kind = v1alpha1.PlacePC
 	}
@@ -384,7 +384,7 @@ func (p *accessFixturePlaces) addBot(args []string) (any, error) {
 		return nil, err
 	}
 	if svc.Place().Kind != kind {
-		return cannotModel("a namespace's place is of one kind, a PC or a naru host"), nil
+		return cannotModel("a namespace's place is of one kind, a PC or a mvmd host"), nil
 	}
 	var spaces []any
 	for _, a := range attachments {
@@ -418,7 +418,7 @@ func (p *accessFixturePlaces) remove(name string, args []string) (any, error) {
 	if len(args) != 2 {
 		return nil, fmt.Errorf("%s takes NAMESPACE NAME", name)
 	}
-	svc, err := p.place(args[0], v1alpha1.PlaceNaruHost)
+	svc, err := p.place(args[0], v1alpha1.PlaceMvmdHost)
 	if err != nil {
 		return nil, err
 	}
@@ -460,7 +460,7 @@ func (p *accessFixturePlaces) addInstance(args []string) (any, error) {
 		return nil, errors.New("instance takes NAMESPACE NAME, --no-bot, or --host NAMESPACE")
 	}
 	if inst.namespace != "" {
-		svc, err := p.place(inst.namespace, v1alpha1.PlaceNaruHost)
+		svc, err := p.place(inst.namespace, v1alpha1.PlaceMvmdHost)
 		if err != nil {
 			return nil, err
 		}

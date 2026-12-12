@@ -52,7 +52,7 @@ Each workspace's interface 2 port echoes what it is sent, so a dial's bytes are 
 
 `cmd/garam-bot`'s test binary, run as `access-fixture`, serves `internal/daemon`'s server over its own service and `workspacefake`, and is its fixture. `make conformance-workspace-access-production`, part of `make conformance-workspace-access`, runs the suite against it.
 
-- **What it models.** A daemon's one workload is its host child, so the fixture models the workloads the suite makes over places of one daemon's service each. Each place is a naru host, whose harness needs a model token the daemon has no issuer of, except a bot's placed with `--user-login`, whose place is a PC. `--socket-tool` declares a `garam`-mode entry, which the daemon serves at a socket of a directory of the fixture's own. It answers `cannotModel` to the other tool flags and to `issuer --on`: the daemon has no tool proxy and no model gateway.
+- **What it models.** A daemon's one workload is its host child, so the fixture models the workloads the suite makes over places of one daemon's service each. Each place is a mvmd host, whose harness needs a model token the daemon has no issuer of, except a bot's placed with `--user-login`, whose place is a PC. `--socket-tool` declares a `garam`-mode entry, which the daemon serves at a socket of a directory of the fixture's own. It answers `cannotModel` to the other tool flags and to `issuer --on`: the daemon has no tool proxy and no model gateway.
 - **What it skips.** The last check of `BOT-1/a bot made again under its name`, that the old bot's workspace is gone, and `WS-1/a workspace whose bot is gone` need the deletion sweep, which the daemon does not have (garam-bot#1439).
 
 ### A cluster's fixture

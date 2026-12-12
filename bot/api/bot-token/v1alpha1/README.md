@@ -104,4 +104,4 @@ The package's constants are the schema's names: the path, the headers, `Garam-Bo
 
 ## Open questions
 
-- **A credential at a naru host.** At a PC and a naru host the credential is the daemon's place credential of its host child (interface 12's CRED-2, ADR 0042), which names no bot, so a request names it in `Garam-Bot` (BOT-3). No server at a naru host verifies one yet.
+- **A credential at a mvmd host.** At a PC and a mvmd host the credential is the daemon's place credential of its host child (interface 12's CRED-2, ADR 0042), which names no bot, so a request names it in `Garam-Bot` (BOT-3). No server at a mvmd host verifies one yet.

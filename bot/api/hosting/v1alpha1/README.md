@@ -20,7 +20,7 @@ The normative specification of garam-bot's interface 9, hosting, at version `v1a
 
 - **The client is the host process, and the server is its place's connector** (ADR 0047 decision 5).
   - **At a cluster,** the server is the cluster connector, and the host is the garam-bot run of a BotPool's Pod or a Dedicated Bot's own.
-  - **At a PC or a naru host,** the server is the daemon, and the host is the child it runs (ADR 0047 decision 8).
+  - **At a PC or a mvmd host,** the server is the daemon, and the host is the child it runs (ADR 0047 decision 8).
   - **The host's parts.** A host runs one part for each Bot assigned to it. A part speaks interfaces 6 and 7 for its bot, under the host's credential, naming its bot in the `Garam-Bot` header (ADR 0047 decision 6).
 - **What the protocol carries:**
   - the Bots the place assigned to the calling host instance, each in interface 1's file form, with what the place gives for each;
@@ -35,7 +35,7 @@ The normative specification of garam-bot's interface 9, hosting, at version `v1a
 | Implementation | Place | State |
 |---|---|---|
 | `reference` | none: it issues its own place credentials, models host instances and their restarts, holds each one's assigned Bots, their reports, activity and pending stops in memory, and writes each bot's availability as REP-3 states | the reference implementation, built, passing the server suite |
-| the daemon | a PC or a naru host (ADR 0047 decision 8) | first production implementation: its server, in `internal/daemon/`, passes the server suite; `garam-bot daemon` serves it to its one host child |
+| the daemon | a PC or a mvmd host (ADR 0047 decision 8) | first production implementation: its server, in `internal/daemon/`, passes the server suite; `garam-bot daemon` serves it to its one host child |
 | `operator/cmd/connector` | a user's cluster (garam-bot-operator ADR 0099) | second production implementation; to build |
 
 ## Transport
@@ -107,7 +107,7 @@ The normative specification of garam-bot's interface 9, hosting, at version `v1a
 - **ASSIGN-3.** The client MUST run a part for each Bot of the latest assignment and no other: it starts a part for a Bot that came, stops the part of a Bot that left, and restarts the part of a Bot whose `bot` or `binding` changed. A change of `drain` alone MUST NOT restart a part. A Bot that `manifest.Parse` refuses, or that names another namespace than `namespace`, is not run, and is reported with the reason `BotInvalid`.
 
 - **PLACE-1.** `pc` tells the host it runs at a PC, the daemon's place on its user's own computer.
-  - **The server** MUST set it true there, and MUST NOT set it at a cluster or a naru host. It MUST NOT change within a host instance's life.
+  - **The server** MUST set it true there, and MUST NOT set it at a cluster or a mvmd host. It MUST NOT change within a host instance's life.
   - **The client** MUST set interface 2's `model.userLogin` true in its sessions where `pc` is true, and MUST NOT set it otherwise (interface 2's MODEL-1).
 
 ## Reports
@@ -183,5 +183,5 @@ A place that keeps no activity takes the reports and answers 204.
 
 ## Open questions
 
-- **A credential at a PC and a naru host** is decided with the daemon, as interfaces 6 and 7's are (ADR 0039).
+- **A credential at a PC and a mvmd host** is decided with the daemon, as interfaces 6 and 7's are (ADR 0039).
 - **The termination reason** REP-3 writes for a stopped host is the place's own. Whether interface 1 names the reasons a place may write for one is not decided.

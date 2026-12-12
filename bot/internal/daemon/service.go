@@ -254,8 +254,8 @@ func NewService(opts Options) (Service, error) {
 	if opts.Kind == "" {
 		opts.Kind = v1alpha1.PlacePC
 	}
-	if !slices.Contains([]string{v1alpha1.PlacePC, v1alpha1.PlaceNaruHost}, opts.Kind) {
-		return nil, fmt.Errorf("place kind %q: want %s or %s", opts.Kind, v1alpha1.PlacePC, v1alpha1.PlaceNaruHost)
+	if !slices.Contains([]string{v1alpha1.PlacePC, v1alpha1.PlaceMvmdHost}, opts.Kind) {
+		return nil, fmt.Errorf("place kind %q: want %s or %s", opts.Kind, v1alpha1.PlacePC, v1alpha1.PlaceMvmdHost)
 	}
 	if opts.StateDir == "" {
 		return nil, errors.New("a state directory is required")

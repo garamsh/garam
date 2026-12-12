@@ -200,7 +200,7 @@ func TestAccessServer_EndsACallAtASocketThatNoClientTakesWithAToolError(t *testi
 
 // Away from a PC the daemon has no model gateway, so the session's tokens wait, garam tools or none.
 func TestAccessServer_WaitsForTheTokensOfASessionAwayFromAPC(t *testing.T) {
-	s, place, _, _ := socketAccess(t, v1alpha1.PlaceNaruHost, hubBot)
+	s, place, _, _ := socketAccess(t, v1alpha1.PlaceMvmdHost, hubBot)
 	key := newKey(t)
 	acquired(t, s, place, key)
 

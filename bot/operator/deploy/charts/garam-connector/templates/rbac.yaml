@@ -55,7 +55,7 @@ subjects:
 ---
 # The connector, in the release namespace: its identity Secret where garam is on, its trust
 # ConfigMap, each by name.
-# It creates neither, because RBAC cannot narrow create by name. Where the naru Machine provider is on,
+# It creates neither, because RBAC cannot narrow create by name. Where the mvmd Machine provider is on,
 # also its caller Secret by name, and the Warning Events it raises on the connector's Deployment.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -75,10 +75,10 @@ rules:
     resources: [configmaps]
     resourceNames: [{{ include "garam-connector.trustConfigMap" . }}]
     verbs: [get, update]
-  {{- if .Values.connector.naru.enabled }}
+  {{- if .Values.connector.mvmd.enabled }}
   - apiGroups: [""]
     resources: [secrets]
-    resourceNames: [{{ include "garam-connector.naruCallerSecret" . }}]
+    resourceNames: [{{ include "garam-connector.mvmdCallerSecret" . }}]
     verbs: [get, update]
   - apiGroups: [""]
     resources: [events]

@@ -96,7 +96,9 @@ the current organization of the core, so choosing a space chooses it.
 
 The You space's screens
 ([ADR-0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md), #2806)
-fill the content column to its edges. Chat lists, in the column, those
+fill the content column to its edges. In an organization's space Chat lists its registered bots alone and
+Documents is a table of the documents they made
+([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md), #2808). Chat lists, in the column, those
 the owner has a conversation with, as a row of the name, when the last
 message went and what it said, with a green dot on a bot at work; the +
 of the column's header finds anyone, bot or person, to start a chat
@@ -141,7 +143,9 @@ calls ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-
 an admin is not offered an owner's row or the owner role, and the
 platform refuses what the role does not allow. Leaving offers two
 leaves: `OrganizationService.Leave` only forgets the organization on this PC
-and keeps the person's membership; `OrganizationService.LeaveMembership`
+and keeps the person's membership; it also ends this PC's registered bots
+with the organization through the ended path
+([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md)); `OrganizationService.LeaveMembership`
 leaves it on the platform (`POST /orgs/{org}/leave`) and nothing else. The
 screen calls it, then `Leave`; a refusal (the last owner must hand
 ownership over first) stops before `Leave`, and a `Leave` that fails
@@ -724,6 +728,9 @@ account's places and bots are is the platform's.
   — the You space's Chat, Inbox and Documents, and the tab keys
 - [ADR-0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
   — a bot's one chat beside its work and settings
+- [ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md)
+  — an organization space's Chat and Documents, and the organization,
+  scope and live dot the lists show
 - [ADR-0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md)
   — joining an organization as a record of the hub, and the current
   organization the core keeps

@@ -41,8 +41,9 @@ export function Join(id: string): $CancellablePromise<organization$0.Joined> {
 }
 
 /**
- * Leave forgets the organization on this PC. Its bots and documents
- * stay.
+ * Leave forgets the organization on this PC and ends the registrations
+ * of its registered bots, which are unlinked as if the organization had
+ * ended them (ADR-0251). Its other bots and documents stay.
  */
 export function Leave(id: string): $CancellablePromise<void> {
     return $Call.ByID(1202161613, id);

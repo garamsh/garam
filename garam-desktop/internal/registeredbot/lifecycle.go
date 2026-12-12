@@ -249,3 +249,20 @@ func (s *service) End(ctx context.Context, id string) error {
 	}
 	return s.unlink(ctx, r)
 }
+
+func (s *service) Leave(ctx context.Context, organization string) error {
+	all, err := s.repository.List(ctx)
+	if err != nil {
+		return err
+	}
+	var failed error
+	for _, r := range all {
+		if r.Organization != organization || r.State == StateEnded {
+			continue
+		}
+		if err := s.unlink(ctx, r); err != nil {
+			failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("end the registered bot %q", r.Name)))
+		}
+	}
+	return failed
+}

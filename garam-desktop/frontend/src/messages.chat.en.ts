@@ -8,6 +8,8 @@ export const chatEn = {
   "chat.bots": "Bots",
   "chat.chats": "Chats",
   "chat.working": "Working",
+  "chat.orgNone":
+    "No bot is registered in {organization} on this PC, so it has no chat here.",
   "chat.newBot": "New bot",
   "chat.tryAgain": "Try again",
   "chat.missing": "{name} is no longer here. Choose another bot from the list.",

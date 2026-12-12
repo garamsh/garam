@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"maps"
 	"slices"
 	"time"
 
@@ -302,13 +303,54 @@ func (s *service) Editors(ctx context.Context, id string) ([]Editor, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	since := map[string]time.Time{}
-	for _, se := range s.sessions {
-		if at, ok := since[se.participant]; se.document == id && (!ok || se.joined.Before(at)) {
-			since[se.participant] = se.joined
+	return s.editorsOf(id, s.now(), s.joinedByDocument()[id]), nil
+}
+
+func (s *service) Editing(context.Context) ([]Editing, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	joined := s.joinedByDocument()
+	ids := map[string]bool{}
+	for id := range joined {
+		ids[id] = true
+	}
+	for id := range s.wrote {
+		ids[id] = true
+	}
+	editing := []Editing{}
+	for id := range ids {
+		if editors := s.editorsOf(id, now, joined[id]); len(editors) > 0 {
+			editing = append(editing, Editing{Document: id, Editors: editors})
 		}
 	}
-	now := s.now()
+	slices.SortFunc(editing, func(a, b Editing) int { return cmp.Compare(a.Document, b.Document) })
+	return editing, nil
+}
+
+// joinedByDocument indexes the open sessions once: for each document, the
+// time each participant joined it first. The caller holds mu.
+func (s *service) joinedByDocument() map[string]map[string]time.Time {
+	joined := map[string]map[string]time.Time{}
+	for _, se := range s.sessions {
+		if joined[se.document] == nil {
+			joined[se.document] = map[string]time.Time{}
+		}
+		if at, ok := joined[se.document][se.participant]; !ok || se.joined.Before(at) {
+			joined[se.document][se.participant] = se.joined
+		}
+	}
+	return joined
+}
+
+// editorsOf answers who is editing the document id at now, the earliest
+// first, given when each participant with a session on it joined. The
+// caller holds mu.
+func (s *service) editorsOf(id string, now time.Time, joined map[string]time.Time) []Editor {
+	since := maps.Clone(joined)
+	if since == nil {
+		since = map[string]time.Time{}
+	}
 	for participant, at := range s.wrote[id] {
 		if now.Sub(at) > EditingWindow {
 			continue
@@ -324,7 +366,7 @@ func (s *service) Editors(ctx context.Context, id string) ([]Editor, error) {
 	slices.SortFunc(editors, func(a, b Editor) int {
 		return cmp.Or(a.Since.Compare(b.Since), cmp.Compare(a.Participant, b.Participant))
 	})
-	return editors, nil
+	return editors
 }
 
 func (s *service) Watch(see func(Event)) (stop func()) {

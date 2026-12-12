@@ -34,9 +34,25 @@ func (leaving) Leave(context.Context, string) error { return nil }
 func TestLeavingAnOrganizationDropsItsDecisions(t *testing.T) {
 	decisions := &forgetting{}
 
-	require.NoError(t, app.NewOrganizationService(leaving{}, decisions).Leave(t.Context(), "acme"))
+	require.NoError(t, app.NewOrganizationService(leaving{}, decisions, nil).Leave(t.Context(), "acme"))
 
 	assert.Equal(t, []string{"acme"}, decisions.forgot)
+}
+
+// ending notes the organizations whose registrations it was told to end.
+type ending struct{ left []string }
+
+func (e *ending) Leave(_ context.Context, org string) error {
+	e.left = append(e.left, org)
+	return nil
+}
+
+func TestLeavingAnOrganizationEndsItsRegistrations(t *testing.T) {
+	registrations := &ending{}
+
+	require.NoError(t, app.NewOrganizationService(leaving{}, &forgetting{}, registrations).Leave(t.Context(), "acme"))
+
+	assert.Equal(t, []string{"acme"}, registrations.left)
 }
 
 func TestSigningOutDropsEveryDecision(t *testing.T) {

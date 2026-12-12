@@ -161,6 +161,14 @@ export function Documents(): $CancellablePromise<document$0.Summary[] | null> {
 }
 
 /**
+ * DocumentsEditing answers the documents being edited now, each with its
+ * editors: one read for a list of documents.
+ */
+export function DocumentsEditing(): $CancellablePromise<document$0.Editing[] | null> {
+    return $Call.ByID(1113609378);
+}
+
+/**
  * JoinDocument opens the document for the owner's live editing.
  */
 export function JoinDocument(id: string): $CancellablePromise<document$0.Session> {

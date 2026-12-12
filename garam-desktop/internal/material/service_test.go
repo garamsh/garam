@@ -29,6 +29,17 @@ func (m *memory) Organizations(_ context.Context, bot string) ([]string, error) 
 	return all, nil
 }
 
+func (m *memory) Tagged(_ context.Context, kind material.Kind) ([]material.Tag, error) {
+	var all []material.Tag
+	for _, r := range m.got {
+		tag := material.Tag{Item: r.Item, Organization: r.Organization}
+		if r.Kind == kind && !slices.Contains(all, tag) {
+			all = append(all, tag)
+		}
+	}
+	return all, nil
+}
+
 // standing maps a participant to its organization; the bots of no
 // organization map to the empty one, and a person is not in it.
 type standing map[string]string
@@ -101,4 +112,15 @@ func TestDocument_OfAPersonOrAnUnknownAuthorIsOfNoOrganizationAndEndsNoRecord(t 
 	got, err := s.Organizations(t.Context(), "reg-a")
 	require.NoError(t, err)
 	assert.Empty(t, got)
+}
+
+func TestTagged_AnswersTheOrganizationOfEachItemOfAKind(t *testing.T) {
+	m := &memory{}
+	s := newService(m)
+	require.NoError(t, s.Message(t.Context(), material.KindMail, "m1", "reg-a", "ada"))
+	require.NoError(t, s.Message(t.Context(), material.KindChat, "c1", "reg-b", "ada"))
+
+	got, err := s.Tagged(t.Context(), material.KindMail)
+	require.NoError(t, err)
+	assert.Equal(t, []material.Tag{{Item: "m1", Organization: "a"}}, got, "a chat is not a mail")
 }

@@ -89,6 +89,9 @@ export const stubHub: HubCore = {
   setDocumentRule: async () => {},
   documentAccess: async () => DocumentLevel.LevelEdit,
   documentEditors: async () => [],
+  documentsEditing: async () => [],
+  documentOrganizations: async () => [],
+  mailOrganizations: async () => [],
   documentHistory: async () => [],
   undoDocumentVersion: async () => {
     throw new Error("no hub");

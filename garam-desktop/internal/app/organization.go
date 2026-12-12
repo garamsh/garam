@@ -14,13 +14,23 @@ import (
 type OrganizationService struct {
 	organizations organization.Service
 	decisions     orgpolicy.Service
+	registered    Registrations
+}
+
+// Registrations ends the registrations of the bots registered with an
+// organization this PC leaves.
+type Registrations interface {
+	Leave(ctx context.Context, organization string) error
 }
 
 // NewOrganizationService returns the service over organizations, which
-// drops what an organization decided about this PC's bots when this PC
-// leaves it.
-func NewOrganizationService(organizations organization.Service, decisions orgpolicy.Service) *OrganizationService {
-	return &OrganizationService{organizations: organizations, decisions: decisions}
+// drops what an organization decided about this PC's bots, and ends the
+// registrations of its registered bots, when this PC leaves it. A nil
+// registered has none to end.
+func NewOrganizationService(
+	organizations organization.Service, decisions orgpolicy.Service, registered Registrations,
+) *OrganizationService {
+	return &OrganizationService{organizations: organizations, decisions: decisions, registered: registered}
 }
 
 // Overview answers the current organization, empty for this PC only,
@@ -42,13 +52,20 @@ func (s *OrganizationService) Choose(ctx context.Context, id string) error {
 	return s.organizations.Choose(ctx, id)
 }
 
-// Leave forgets the organization on this PC. Its bots and documents
-// stay.
+// Leave forgets the organization on this PC and ends the registrations
+// of its registered bots, which are unlinked as if the organization had
+// ended them (ADR-0251). Its other bots and documents stay.
 func (s *OrganizationService) Leave(ctx context.Context, id string) error {
 	if err := s.organizations.Leave(ctx, id); err != nil {
 		return err
 	}
-	return s.decisions.Forget(ctx, id)
+	if err := s.decisions.Forget(ctx, id); err != nil {
+		return err
+	}
+	if s.registered == nil {
+		return nil
+	}
+	return s.registered.Leave(ctx, id)
 }
 
 // Role answers the role the signed-in account holds in the

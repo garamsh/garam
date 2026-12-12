@@ -8,6 +8,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
@@ -64,7 +65,8 @@ func hostEngines(sb sandboxConfig) map[string]hostworkspace.Engine {
 	for _, h := range engineHarnesses {
 		e := hostworkspace.Engine{Entrypoint: []string{sb.acpEntrypoint, h}}
 		if where, ok := hostworkspace.EnginePath[h]; ok && sb.engineLoginDir != "" {
-			e.Login = &hostworkspace.EngineLogin{Harness: h, Store: filepath.Join(sb.engineLoginDir, h), Path: where.Path, Files: where.Files, Account: where.Account}
+			e.Login = &hostworkspace.EngineLogin{Harness: h, Store: filepath.Join(sb.engineLoginDir, h), Path: where.Path, Files: where.Files, Account: where.Account,
+				Accounts: accounts.Open(sb.engineLoginDir, nil).Dir(h)}
 		}
 		engines[h] = e
 	}

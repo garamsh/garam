@@ -16,6 +16,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/pkg/containerworkspace"
 )
 
@@ -293,6 +294,7 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 	// The host sandbox's engines are signed in with the engine's own device login, into the folder
 	// --engine-login-dir names (ADR 0068).
 	if sandbox && cfg.sandbox.engineLoginDir != "" {
+		opts.Accounts = accounts.Open(cfg.sandbox.engineLoginDir, nil)
 		for _, h := range engineLoginHarnesses {
 			runner, err := engineLoginRunner(cfg, h)
 			if err != nil {
@@ -338,6 +340,7 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		return errors.Join(err, listener.Close())
 	}
 	defer func() { _ = closeProvider() }()
+	svc.SetAccountSwitchers(switchersOf(workspaces))
 	if unlinked != "" {
 		// The place names the host sandbox as its default, so it says why it does not answer.
 		svc.SetProvider(v1alpha1.Provider{Name: hostProvider, Message: unlinked})
@@ -379,4 +382,19 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	go admission.Run(ctx)
 	return daemon.Serve(ctx, listener, daemon.NewHandler(svc, admission.UIDs, cfg.loginUIDs, cfg.options.Logger,
 		daemon.WithMemory(daemon.NewMemory(svc, workspaces))))
+}
+
+// switchersOf is each linked provider that seeds a running workspace from another engine account, the
+// one with no network beside it included.
+func switchersOf(linked []daemon.WorkspaceProvider) []daemon.AccountSwitcher {
+	var switchers []daemon.AccountSwitcher
+	for _, l := range linked {
+		for _, p := range []any{l.Provider, l.Isolated} {
+			if s, ok := p.(daemon.AccountSwitcher); ok {
+				switchers = append(switchers, s)
+			}
+		}
+	}
+
+	return switchers
 }

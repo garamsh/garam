@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
@@ -18,7 +20,8 @@ import (
 // and nothing of it is printed.
 func newEngineLoginCommand() *cobra.Command {
 	root := &cobra.Command{Use: "engine-login", Short: "Give the daemon the owner's own login for an engine"}
-	var dir, from string
+	var dir, from, label string
+	var asAccount bool
 	imp := &cobra.Command{
 		Use:   "import HARNESS",
 		Short: "Copy the engine's login folder into the daemon's engine login folder",
@@ -46,6 +49,24 @@ func newEngineLoginCommand() *cobra.Command {
 				}
 				from = filepath.Join(home, where.Path)
 			}
+			if asAccount {
+				store := accounts.Open(dir, nil)
+				account, err := store.Add(harness, from, label)
+				if errors.Is(err, accounts.ErrDuplicate) {
+					// The place holds this account: a login it stopped accepting is signed in again.
+					account, err = store.Replace(harness, from)
+					if err != nil {
+						return err
+					}
+					_, err = fmt.Fprintf(cmd.OutOrStdout(), "the %s account %s (%s) holds the new login and is ready\n", harness, account.ID, account.Label)
+					return err
+				}
+				if err != nil {
+					return err
+				}
+				_, err = fmt.Fprintf(cmd.OutOrStdout(), "the %s login was added as the account %s (%s)\n", harness, account.ID, account.Label)
+				return err
+			}
 			if err := hostworkspace.ImportLogin(harness, from, dir); err != nil {
 				return err
 			}
@@ -55,6 +76,8 @@ func newEngineLoginCommand() *cobra.Command {
 	}
 	imp.Flags().StringVar(&dir, "dir", "", "the daemon's --engine-login-dir")
 	imp.Flags().StringVar(&from, "from", "", "the engine's login folder, in the owner's home where the engine keeps it by default; for opencode a folder holding the auth.json that `opencode auth export` printed, made by this command where it is not given")
+	imp.Flags().BoolVar(&asAccount, "as-account", false, "add the login as a further account of the engine, tried in the place's order, instead of replacing its first login (ADR 0070)")
+	imp.Flags().StringVar(&label, "label", "", "the name the account shows under, with --as-account; its email where the login names one")
 	_ = imp.MarkFlagRequired("dir")
 	root.AddCommand(imp)
 

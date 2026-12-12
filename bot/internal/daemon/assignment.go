@@ -119,13 +119,21 @@ func (s *service) ReportTask(instance, name, id string, body hosting.Task) error
 	if !a.take(id, body, s.clock()) {
 		return nil
 	}
+	if body.Outcome == "" {
+		s.taskStartedLocked(name, id)
+	}
 	if body.Outcome == v1alpha1.OutcomeFailed {
-		// The token a subscription Bot uses may have stopped working (LOGIN-2).
+		// The token a subscription Bot uses may have stopped working (LOGIN-2), or its account may have
+		// reached its usage limit (bot ADR 0070).
 		if o, ok := s.objects[v1alpha1.KindBot+"/"+name]; ok {
 			if bot, ok := o.value.(*declaration.Bot); ok {
 				s.verifyAfterFailedTaskLocked(bot)
+				s.accountFailedLocked(bot, name, id, body.Message)
 			}
 		}
+	}
+	if body.Outcome != "" {
+		delete(s.ranOn, name)
 	}
 	if s.stops[name] == stopPending && !a.busy() {
 		s.completeStopLocked(name)
@@ -257,6 +265,7 @@ func (s *service) availableLocked(bot *declaration.Bot) metav1.Condition {
 		}
 	case s.loginBlocksLocked(bot):
 		condition.Reason, condition.Message = reasonWaitingForGateway, "the place's login for this harness is not signed in"
+	case s.accountsExhausted(bot, &condition):
 	case !reported:
 	default:
 		if latest.body.ObservedGeneration > 0 {
@@ -311,4 +320,14 @@ func (s *service) refreshLocked(o *object) {
 		return
 	}
 	s.writeStatus(o)
+}
+
+// accountsExhausted sets the condition of a Bot whose engine has no account usable now, and reports
+// whether it did (bot ADR 0070). s.mu is held.
+func (s *service) accountsExhausted(bot *declaration.Bot, condition *metav1.Condition) bool {
+	message, ok := s.authExhaustedLocked(bot)
+	if ok {
+		condition.Reason, condition.Message = reasonAuthExhausted, message
+	}
+	return ok
 }

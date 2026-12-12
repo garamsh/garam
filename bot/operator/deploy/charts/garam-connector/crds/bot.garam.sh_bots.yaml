@@ -3,7 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    bot.garam.sh/spec-release.v1alpha1: 0.7.0
+    bot.garam.sh/spec-release.v1alpha1: 0.8.0
     controller-gen.kubebuilder.io/version: v0.21.0
   name: bots.bot.garam.sh
 spec:
@@ -60,6 +60,18 @@ spec:
               agent:
                 description: Agent is the harness the bot works with.
                 properties:
+                  accounts:
+                    description: |-
+                      Accounts lists, in order, the ids of the AI accounts of the place the harness may use. Empty
+                      means every account of the place, in the place's order. The daemon uses the first that is
+                      usable and moves to the next where one reaches its usage limit (ACCT-1). Added in release 0.8.0.
+                    items:
+                      maxLength: 63
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    maxItems: 16
+                    type: array
+                    x-kubernetes-list-type: atomic
                   harness:
                     description: Harness names an implementation of garam-bot's agent
                       interface, such as claude-code or codex.
@@ -74,6 +86,12 @@ spec:
                     maxLength: 128
                     pattern: ^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]*$
                     type: string
+                  paidKeys:
+                    description: |-
+                      PaidKeys allows the harness to use an account that is a paid API key, where its list names
+                      one or the place's order reaches one. Absent or false, a key is never used (ACCT-2). Added in
+                      release 0.8.0.
+                    type: boolean
                 required:
                 - harness
                 type: object

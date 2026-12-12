@@ -32,7 +32,7 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (proc *process
 		}
 	}
 	if e := p.engine(spec); e != nil && e.Login != nil {
-		if err := p.seedWorkspace(context.Background(), name, e.Login, l.data); err != nil {
+		if err := p.seedWorkspace(context.Background(), name, spec.Labels, e.Login, l.data); err != nil {
 			return nil, err
 		}
 		// A start that fails after the copy was made leaves no copy to renew; one that starts is

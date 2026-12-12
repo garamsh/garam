@@ -45,6 +45,11 @@ func model(name string) string {
 	return strings.Replace(bot(""), "{harness: claude-code}", "{harness: claude-code, model: \""+name+"\"}", 1)
 }
 
+// agent returns a Bot whose agent is the flow-mapping body.
+func agent(body string) string {
+	return strings.Replace(bot(""), "{harness: claude-code}", "{harness: codex, "+body+"}", 1)
+}
+
 // service returns a Bot whose permissions name the one service entry, a YAML flow-mapping body.
 func service(entry string) string {
 	return bot("  permissions: {services: [{" + entry + "}]}\n")
@@ -257,6 +262,12 @@ func Cases() []Case {
 		{Requirement: "MODEL-1", Name: "a model with a gateway's provider prefix is admitted", Admit: true, Manifest: model("anthropic/claude-sonnet-5-5")},
 		{Requirement: "MODEL-1", Name: "a model with a space is refused", Manifest: model("claude opus")},
 		{Requirement: "MODEL-1", Name: "a model of more than 128 characters is refused", Manifest: model(strings.Repeat("m", 129))},
+
+		{Requirement: "ACCT-1", Name: "a Bot naming its accounts is admitted", Admit: true, Manifest: agent("accounts: [default, a1b2c3]")},
+		{Requirement: "ACCT-1", Name: "an account id with a space is refused", Manifest: agent("accounts: [\"a b\"]")},
+		{Requirement: "ACCT-1", Name: "more than 16 accounts are refused", Manifest: agent("accounts: [" + strings.TrimSuffix(strings.Repeat("a, ", 17), ", ") + "]")},
+		{Requirement: "ACCT-2", Name: "a Bot allowing paid keys is admitted", Admit: true, Manifest: agent("paidKeys: true")},
+		{Requirement: "ACCT-2", Name: "paidKeys that is no boolean is refused", Manifest: agent("paidKeys: \"yes\"")},
 
 		{Requirement: "OWN-4", Name: "a malformed ownership marker does not refuse the object", Admit: true,
 			Manifest: strings.Replace(bot(""), "{name: mira}", "{name: mira, labels: {bot.garam.sh/managed-by: garam}}", 1)},

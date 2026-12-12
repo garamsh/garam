@@ -101,6 +101,7 @@ func TestHostEngines_RunTheACPAdapterWithTheHarnessAndKeepEachLoginApart(t *test
 		require.NotNil(t, e.Login)
 		assert.Equal(t, "/var/lib/garam-bot/engines/"+h, e.Login.Store)
 		assert.Equal(t, []string{"auth.json"}, e.Login.Files)
+		assert.Equal(t, "/var/lib/garam-bot/engines/accounts/"+h, e.Login.Accounts, "the accounts are the daemon's own, beside the store")
 		stores[e.Login.Store] = true
 	}
 	assert.Len(t, stores, 2, "no two harnesses share a store")

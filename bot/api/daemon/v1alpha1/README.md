@@ -6,7 +6,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 
 ## Status and tier
 
-- **Version:** `v1alpha1`, pre-stable. `SpecRelease` is 0.9.0 (VER-1). 0.2.0 adds a Bot's activity (ACT-1 to ACT-8) and stopping after the current task (STOP-5 to STOP-10). 0.3.0 lets the admitted uids change while the daemon runs (T-4) and lets an admitted uid reach the socket by a POSIX ACL entry (T-3). 0.4.0 adds the place owner's login to a harness's own account, the sessions that sign it in, and each Bot's auth kind (LOGIN-1 to LOGIN-9, OBJ-9, ADR 0058). 0.5.0 adds messages: a client gives a Bot a message, reads how its task ended and takes it (MSG-1 to MSG-8, ADR 0060). 0.6.0 adds tools: the place owner's client serves a Bot the tools it declares in `garam` mode, takes its calls and answers them (TOOLS-1 to TOOLS-5, CALL-1 to CALL-10, ADR 0061). 0.7.0 adds a Bot's memory: the place owner reads `MEMORY.md` and the files of `memory/`, and changes or forgets one line of one (MEM-1 to MEM-8, ADR 0065). 0.8.0 adds a message's environment: the client gives, with a message, the variables its task's harness is given, which the daemon holds in memory alone (MSG-9, ADR 0066). 0.9.0 adds the device sign-in: a login session of an engine whose own login shows a code carries it as `userCode` and ends by itself (LOGIN-10, ADR 0068).
+- **Version:** `v1alpha1`, pre-stable. `SpecRelease` is 0.10.0 (VER-1). 0.2.0 adds a Bot's activity (ACT-1 to ACT-8) and stopping after the current task (STOP-5 to STOP-10). 0.3.0 lets the admitted uids change while the daemon runs (T-4) and lets an admitted uid reach the socket by a POSIX ACL entry (T-3). 0.4.0 adds the place owner's login to a harness's own account, the sessions that sign it in, and each Bot's auth kind (LOGIN-1 to LOGIN-9, OBJ-9, ADR 0058). 0.5.0 adds messages: a client gives a Bot a message, reads how its task ended and takes it (MSG-1 to MSG-8, ADR 0060). 0.6.0 adds tools: the place owner's client serves a Bot the tools it declares in `garam` mode, takes its calls and answers them (TOOLS-1 to TOOLS-5, CALL-1 to CALL-10, ADR 0061). 0.7.0 adds a Bot's memory: the place owner reads `MEMORY.md` and the files of `memory/`, and changes or forgets one line of one (MEM-1 to MEM-8, ADR 0065). 0.8.0 adds a message's environment: the client gives, with a message, the variables its task's harness is given, which the daemon holds in memory alone (MSG-9, ADR 0066). 0.9.0 adds the device sign-in: a login session of an engine whose own login shows a code carries it as `userCode` and ends by itself (LOGIN-10, ADR 0068). 0.10.0 adds engine accounts: a place keeps more than one login of an engine, and the daemon moves a Bot to the next when one reaches its usage limit or is refused (ACCT-1 to ACCT-4, ADR 0070).
   - **0.4.0 correction, after `api/v0.19.0`.** LOGIN-2, LOGIN-4 and LOGIN-8 were corrected without a release, because the tagged text rested `loggedIn` on the harness's own check of its login, and that check (`claude auth status`) answers signed in for any token, a made-up one included. A login is `loggedIn` only on a verification the provider answered (LOGIN-2), and a token is written only after one (LOGIN-4). What a client sees differently: a `DELETE` of a session whose write has begun answers 200 with the session still `verifying`, and the session ends as the write does (LOGIN-8). No member changed, and no production server had served 0.4.0's logins.
   - **0.6.0 correction.** LOGIN-4 names the store's owner as the uid the owner's Bots run as, which is the daemon's own account where it signs in on the host (bot ADR 0062), where it named the harness image's uid alone. No member changed, and a client sees nothing of the owner.
 - **Implementations it must admit from the start:**
@@ -108,7 +108,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 
   | Member | Type | What |
   |---|---|---|
-  | `versions` | list | Each version served: `{"version": "v1alpha1", "specRelease": "0.9.0"}` |
+  | `versions` | list | Each version served: `{"version": "v1alpha1", "specRelease": "0.10.0"}` |
   | `daemon.version` | string | The daemon's own build version, display text |
   | `declaration.versions` | list | Interface 1's versions the daemon reads, each with the `specRelease` it reads |
 
@@ -407,6 +407,27 @@ A login is the place owner's sign-in to a harness's own account, such as a Claud
 - **LOGIN-8.** A session still `waitingForCode` 10 minutes after its address was answered becomes `expired`, and the daemon ends the harness's login. `DELETE …/session` ends a running session as `cancelled` and answers 200 with the login. It answers 200 and changes nothing for a session that has ended, and 404 `not_found` where the harness has had no session since the daemon's start. Once the daemon has begun writing a verified token to the store, a `DELETE` no longer stops the session: it answers 200 with the session still `verifying`, and the session ends as the write does. A session that ends other than `succeeded` leaves the store as it was.
 - **LOGIN-9.** The daemon keeps sessions in memory alone: a restart drops them, and a running one with them. The login outlives the restart, since it is in the store, and the daemon checks it again at its start (LOGIN-2).
 - **LOGIN-10.** Since 0.9.0. A harness whose own login shows a one-time code and ends by itself, such as Codex's `login --device-auth`, is a device sign-in. Its session is `waitingForCode` with `url` and `userCode`, both taken from what the harness printed and from nothing a client sends, and no code goes back: `POST …/session/code` answers 409 `login_not_waiting` for it. The session becomes `verifying` once the harness holds a login, then `succeeded` once the daemon has verified the login with the harness's authenticated call and written it to the place's store, or `failed` where the call is refused (the message carrying no part of the harness's output, LOGIN-7). LOGIN-8's expiry and cancel apply, and a cancel ends the harness's run. A client shows `userCode` beside `url` and does not ask for a code; a client of an earlier release that ignores `userCode` shows an address whose code it cannot show.
+
+## Accounts
+
+`GET /daemon/v1alpha1/accounts/{harness}`, `PUT /daemon/v1alpha1/accounts/{harness}/order`, and `PUT` and `DELETE` on `/daemon/v1alpha1/accounts/{harness}/{id}`. Since 0.10.0.
+
+An account is one login an engine runs on: a subscription the owner signed in, or a paid API key. A place keeps the engine's own login as the account `default` and any number beside it, each a folder the daemon owns, readable by the daemon's account alone, and never sent to the garam server or to a client (ADR 0070). A Bot declares an ordered list of the accounts it may use (`spec.agent.accounts`, interface 1), empty for the place's order, and the daemon starts its workspace on the first one that is ready. Where that account reaches its usage limit it rests until the reset the engine names, and where its provider refuses the login it is expired; the Bot's running workspaces and its next tasks move to the next account. Accounts are the owner's alone, as a login is (T-5).
+
+- **ACCT-1.** `GET` answers `{"items": [...]}`, the harness's accounts in the place's order, each with these members. A harness the place keeps no accounts for is answered 404 `not_found` on every route above. No member carries a credential (LOGIN-7).
+
+  | Member | Type | What |
+  |---|---|---|
+  | `id` | string | The account's identifier, `default` for the engine's own login |
+  | `label` | string | Display text the owner can change, such as the account's email |
+  | `kind` | string, open | `subscription` or `apiKey` |
+  | `state` | string, open | `ready`, `resting` or `expired` |
+  | `restUntil` | RFC 3339 time | When a `resting` account is usable again, absent otherwise |
+
+  An account whose `restUntil` has passed is `ready`. A change of an account or of the order is a change of type `login` for the harness in the watch (WATCH-2).
+- **ACCT-2.** `PUT …/order` carries `{"order": [<id>, ...]}`, which names each account of the harness once and no other, and answers 200 with the list in that order. Any other body is answered 400 `invalid_request`.
+- **ACCT-3.** `PUT …/{id}` carries `{"label": <text>}`, one line of 1 to 128 characters, and answers 200 with the list. An account the place does not hold is answered 404 `not_found`, and a label that is empty, longer or holds a line break 400 `invalid_request`.
+- **ACCT-4.** `DELETE …/{id}` removes the account and its login from the place and answers 204. `default` is the engine's own login and is refused with 400 `invalid_request`; an account the place does not hold is answered 404 `not_found`. A Bot that ran on the removed account moves to the next.
 
 ## Place credentials
 

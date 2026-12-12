@@ -1,0 +1,334 @@
+package daemon
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/bot"
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
+)
+
+// reasonAuthExhausted is the reason of a Bot whose engine has no account it can use now: each one
+// rests at its usage limit or was refused by its provider (bot ADR 0070).
+const reasonAuthExhausted = "AuthExhausted"
+
+// AccountSwitcher is a workspace provider that can seed the running workspaces of a Bot from another
+// engine account (hostworkspace.Provider is one).
+type AccountSwitcher interface {
+	SwitchAccount(ctx context.Context, bot, id string) (int, error)
+}
+
+// SetAccountSwitchers records the providers whose running workspaces the daemon seeds from the next
+// account where the one a Bot ran on reached its limit or was refused. The providers are linked after
+// the service is made.
+func (s *service) SetAccountSwitchers(switchers []AccountSwitcher) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.switchers = slices.Clone(switchers)
+}
+
+// accountEngine reports whether the harness's login is kept as accounts: the place holds the
+// accounts, and the harness is an engine the daemon copies a login of.
+func (s *service) accountEngine(harness string) bool {
+	if s.opts.Accounts == nil {
+		return false
+	}
+	_, ok := hostworkspace.EnginePath[harness]
+
+	return ok
+}
+
+// accountChoiceLocked is the account the Bot runs on now, from its declared list and the place's
+// order, and when the first resting one resumes where none is usable. s.mu is held.
+func (s *service) accountChoiceLocked(bot *declaration.Bot) (accounts.Choice, error) {
+	return s.opts.Accounts.Choose(bot.Spec.Agent.Harness, bot.Spec.Agent.Accounts, bot.Spec.Agent.PaidKeys)
+}
+
+// EngineAccount chooses the account the Bot's workspace is seeded from, and remembers it as the
+// account the Bot uses. ID is empty where the Bot's engine is not kept as accounts. Where the engine
+// is and none is usable it answers ErrAuthExhausted with when one resumes.
+func (s *service) EngineAccount(name string) (EngineAccount, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	bot, ok := s.botLocked(name)
+	if !ok {
+		return EngineAccount{}, fmt.Errorf("%w: no Bot %s", ErrNotFound, name)
+	}
+	if !s.accountEngine(bot.Spec.Agent.Harness) {
+		return EngineAccount{}, nil
+	}
+	choice, err := s.accountChoiceLocked(bot)
+	if err != nil {
+		return EngineAccount{}, err
+	}
+	if choice.ID == "" {
+		message, ok := s.authExhaustedLocked(bot)
+		if !ok {
+			message = "the place holds no usable account of this engine"
+		}
+		return EngineAccount{Message: message}, ErrAuthExhausted
+	}
+	s.using[name] = choice.ID
+
+	return EngineAccount{ID: choice.ID}, nil
+}
+
+// EngineAccount is the account a Bot's workspace runs its engine on.
+type EngineAccount struct {
+	// ID is the account, empty where the Bot's engine is not kept as accounts.
+	ID string
+	// Message says why none is usable ("auth exhausted, resumes 15:04"), with ErrAuthExhausted.
+	Message string
+}
+
+// ErrAuthExhausted is the answer for a Bot whose engine has no account usable now.
+var ErrAuthExhausted = errors.New("auth exhausted")
+
+func (s *service) botLocked(name string) (*declaration.Bot, bool) {
+	o, ok := s.objects[v1alpha1.KindBot+"/"+name]
+	if !ok {
+		return nil, false
+	}
+	bot, ok := o.value.(*declaration.Bot)
+
+	return bot, ok
+}
+
+// authExhaustedLocked says why the Bot has no account to run on, and false where it has one or its
+// engine is not kept as accounts. s.mu is held.
+func (s *service) authExhaustedLocked(bot *declaration.Bot) (string, bool) {
+	if !s.accountEngine(bot.Spec.Agent.Harness) {
+		return "", false
+	}
+	choice, err := s.accountChoiceLocked(bot)
+	if err != nil || choice.ID != "" {
+		return "", false
+	}
+	if choice.ResumesAt != nil {
+		return "auth exhausted, resumes " + choice.ResumesAt.In(s.opts.Now().Location()).Format("15:04"), true
+	}
+	list, err := s.opts.Accounts.List(bot.Spec.Agent.Harness)
+	if err != nil || !slices.ContainsFunc(list, func(a accounts.Account) bool { return a.State == accounts.StateExpired }) {
+		return "", false
+	}
+
+	return "auth expired, the account needs a new sign-in", true
+}
+
+// taskAccount is the account a Bot's task started on.
+type taskAccount struct{ task, account string }
+
+// taskStartedLocked notes the account the Bot's task starts on: a limit or a refusal the task meets
+// is that account's, though the Bot may have moved to another before the task ends. A Bot that runs
+// on no account notes none. s.mu is held.
+func (s *service) taskStartedLocked(name, task string) {
+	if id, ok := s.using[name]; ok {
+		s.ranOn[name] = taskAccount{task: task, account: id}
+		return
+	}
+	delete(s.ranOn, name)
+}
+
+// accountFailedLocked reads a failed task of a Bot that ran on an engine account, the account the task
+// started on and not the one the Bot uses now: where the engine said the account reached its usage limit, the account rests until the reset it names (an hour where
+// it names none), and where its provider refused the login the account is marked expired and the
+// owner is told, in the Bot's condition, the accounts list and the daemon's log. The Bot then runs
+// on the next account of its list, in its running workspaces too. s.mu is held.
+func (s *service) accountFailedLocked(decl *declaration.Bot, name, task, messageID string) {
+	harness := decl.Spec.Agent.Harness
+	if !s.accountEngine(harness) {
+		return
+	}
+	ran, ok := s.ranOn[name]
+	delete(s.ranOn, name)
+	if !ok || ran.task != task {
+		return
+	}
+	id := ran.account
+	if !bot.ValidTaskID(messageID) {
+		return
+	}
+	records, err := s.recordsLocked(name)
+	if err != nil {
+		return
+	}
+	record, err := records.Get(messageID)
+	if err != nil {
+		return
+	}
+	now := s.opts.Now()
+	verdict := accounts.Classify(harness, record.Result, now)
+	switch verdict.Cause {
+	case accounts.CauseUsageLimit:
+		until := verdict.ResumesAt
+		if until.IsZero() {
+			until = now.Add(accounts.DefaultRest)
+		}
+		if err := s.opts.Accounts.Rest(harness, id, until); err != nil {
+			s.log.Warn("an account that reached its limit was not rested", "harness", harness, "account", id, "error", err)
+			return
+		}
+		s.log.Info("an engine account reached its usage limit", "bot", name, "harness", harness, "account", id, "resumes", until.UTC().Format(time.RFC3339))
+	case accounts.CauseUnauthorized:
+		if err := s.opts.Accounts.Expire(harness, id); err != nil {
+			s.log.Warn("an account its provider refused was not marked", "harness", harness, "account", id, "error", err)
+			return
+		}
+		s.log.Error("an engine account was refused by its provider and needs a new sign-in", "bot", name, "harness", harness, "account", id)
+	default:
+		return
+	}
+	s.changed(v1alpha1.ChangeLogin, harness)
+	s.moveBotsLocked(harness)
+}
+
+// moveBotsLocked has each Bot of the harness that runs on an account that no longer can move to the
+// next account of its list, seeding its running workspaces from it, and writes its condition. s.mu is
+// held.
+func (s *service) moveBotsLocked(harness string) {
+	for _, o := range s.objects {
+		bot, ok := o.value.(*declaration.Bot)
+		if !ok || bot.Spec.Agent.Harness != harness {
+			continue
+		}
+		name := bot.Name
+		if using, ok := s.using[name]; ok {
+			choice, err := s.accountChoiceLocked(bot)
+			if err == nil && choice.ID != "" && choice.ID != using {
+				s.using[name] = choice.ID
+				s.switchWorkspacesLocked(name, choice.ID)
+			}
+		}
+		s.refreshLocked(o)
+	}
+}
+
+// switchWorkspacesLocked seeds the running workspaces of the Bot from the account id, in each
+// provider that can. s.mu is held.
+func (s *service) switchWorkspacesLocked(name, id string) {
+	for _, p := range s.switchers {
+		n, err := p.SwitchAccount(context.Background(), name, id)
+		if err != nil {
+			s.log.Warn("a workspace was not seeded from the next account", "bot", name, "account", id, "error", err)
+			continue
+		}
+		if n > 0 {
+			s.log.Info("a Bot's workspaces moved to the next engine account", "bot", name, "account", id, "workspaces", n)
+		}
+	}
+}
+
+// refreshAccountBotsLocked writes the condition of each Bot whose engine is kept as accounts, so a
+// rest that ended is no longer shown. s.mu is held.
+func (s *service) refreshAccountBotsLocked() {
+	if s.opts.Accounts == nil {
+		return
+	}
+	for _, o := range s.objects {
+		if bot, ok := o.value.(*declaration.Bot); ok && s.accountEngine(bot.Spec.Agent.Harness) {
+			s.refreshLocked(o)
+		}
+	}
+}
+
+// accountView is an account as interface 12 answers it.
+func accountView(a accounts.Account) v1alpha1.Account {
+	return v1alpha1.Account{ID: a.ID, Label: a.Label, Kind: string(a.Kind), State: string(a.State), RestUntil: a.RestUntil}
+}
+
+// accountError is the daemon's refusal for the store's.
+func accountError(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, accounts.ErrNotFound):
+		return fmt.Errorf("%w: %v", ErrNotFound, err)
+	default:
+		return fmt.Errorf("%w: %v", ErrInvalidRequest, err)
+	}
+}
+
+// accountsOf is the store, or ErrNotFound where the place keeps no engine accounts or the harness has none.
+func (s *service) accountsOf(harness string) (*accounts.Store, error) {
+	if !s.accountEngine(harness) {
+		return nil, fmt.Errorf("%w: the place keeps no accounts for harness %s", ErrNotFound, harness)
+	}
+
+	return s.opts.Accounts, nil
+}
+
+// Accounts lists the harness's accounts in the place's order (ACCT-1).
+func (s *service) Accounts(harness string) ([]v1alpha1.Account, error) {
+	store, err := s.accountsOf(harness)
+	if err != nil {
+		return nil, err
+	}
+	list, err := store.List(harness)
+	if err != nil {
+		return nil, accountError(err)
+	}
+	out := make([]v1alpha1.Account, 0, len(list))
+	for _, a := range list {
+		out = append(out, accountView(a))
+	}
+
+	return out, nil
+}
+
+// SetAccountOrder sets the place's order of the harness's accounts (ACCT-2).
+func (s *service) SetAccountOrder(harness string, ids []string) error {
+	store, err := s.accountsOf(harness)
+	if err != nil {
+		return err
+	}
+	if err := store.SetOrder(harness, ids); err != nil {
+		return accountError(err)
+	}
+	s.afterAccountChange(harness)
+
+	return nil
+}
+
+// SetAccountLabel renames an account (ACCT-3).
+func (s *service) SetAccountLabel(harness, id, label string) error {
+	store, err := s.accountsOf(harness)
+	if err != nil {
+		return err
+	}
+	if err := store.Rename(harness, id, label); err != nil {
+		return accountError(err)
+	}
+	s.afterAccountChange(harness)
+
+	return nil
+}
+
+// RemoveAccount removes an account of the harness (ACCT-4). The default account is the engine's own
+// login and stays.
+func (s *service) RemoveAccount(harness, id string) error {
+	store, err := s.accountsOf(harness)
+	if err != nil {
+		return err
+	}
+	if err := store.Remove(harness, id); err != nil {
+		return accountError(err)
+	}
+	s.afterAccountChange(harness)
+
+	return nil
+}
+
+// afterAccountChange tells a watcher the harness's accounts changed, and has each Bot of the harness
+// choose again.
+func (s *service) afterAccountChange(harness string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.changed(v1alpha1.ChangeLogin, harness)
+	s.moveBotsLocked(harness)
+}

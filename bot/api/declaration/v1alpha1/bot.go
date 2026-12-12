@@ -14,7 +14,7 @@ import (
 // +kubebuilder:printcolumn:name="Placement",type=string,JSONPath=`.spec.placement`
 // +kubebuilder:printcolumn:name="Running",type=string,JSONPath=`.status.conditions[?(@.type=="Running")].status`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
-// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.7.0"
+// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.8.0"
 type Bot struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
@@ -81,6 +81,22 @@ type Agent struct {
 	// +kubebuilder:validation:MaxLength=128
 	// +kubebuilder:validation:Pattern=`^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]*$`
 	Model string `json:"model,omitempty"`
+
+	// Accounts lists, in order, the ids of the AI accounts of the place the harness may use. Empty
+	// means every account of the place, in the place's order. The daemon uses the first that is
+	// usable and moves to the next where one reaches its usage limit (ACCT-1). Added in release 0.8.0.
+	// +optional
+	// +listType=atomic
+	// +kubebuilder:validation:MaxItems=16
+	// +kubebuilder:validation:items:MaxLength=63
+	// +kubebuilder:validation:items:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
+	Accounts []string `json:"accounts,omitempty"`
+
+	// PaidKeys allows the harness to use an account that is a paid API key, where its list names
+	// one or the place's order reaches one. Absent or false, a key is never used (ACCT-2). Added in
+	// release 0.8.0.
+	// +optional
+	PaidKeys bool `json:"paidKeys,omitempty"`
 }
 
 // WorkspaceAttachment attaches one workspace to the bot, either an existing Workspace by reference

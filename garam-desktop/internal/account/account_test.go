@@ -37,6 +37,9 @@ type fake struct {
 	refuse  int
 	// nickname is what the person is called once renamed.
 	nickname string
+	// notifications is what the person chose, nil while they chose
+	// nothing.
+	notifications map[string]bool
 	// unlisted leaves the person out of an organization's members.
 	unlisted bool
 }
@@ -103,6 +106,19 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		f.nickname = strings.TrimSpace(body.Nickname)
 		send(w, map[string]any{"grn": "grn:user:u-1", "nickname": f.nickname})
+	case path == "/me/preferences" && r.Method == http.MethodPatch:
+		var body struct {
+			Notifications map[string]bool `json:"notifications"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		f.notifications = body.Notifications
+		send(w, map[string]any{"notifications": f.notifications})
+	case path == "/me/preferences":
+		on := map[string]bool{"chats": true, "handOffs": true, "faults": true}
+		if f.notifications != nil {
+			on = f.notifications
+		}
+		send(w, map[string]any{"notifications": on})
 	case path == "/me":
 		name := "sam"
 		if f.nickname != "" {
@@ -477,4 +493,31 @@ func TestRename_AnswersARefusalAndChangesNothing(t *testing.T) {
 		assert.Empty(t, got)
 		assert.Empty(t, f.nickname)
 	}
+}
+
+func TestNotifications_AreKeptWithTheAccountAndReadBack(t *testing.T) {
+	c, _ := signedIn(t, newFake())
+
+	before, err := c.Notifications(t.Context())
+	require.NoError(t, err)
+	kept, err := c.SetNotifications(t.Context(), account.Notifications{Chats: false, HandOffs: true, Faults: false})
+	require.NoError(t, err)
+	after, err := c.Notifications(t.Context())
+	require.NoError(t, err)
+
+	assert.Equal(t, account.Notifications{Chats: true, HandOffs: true, Faults: true}, before, "every kind is on until chosen")
+	assert.Equal(t, account.Notifications{Chats: false, HandOffs: true, Faults: false}, kept)
+	assert.Equal(t, kept, after)
+}
+
+func TestNotifications_AnswerARefusalAndKeepNothing(t *testing.T) {
+	f := newFake()
+	c, _ := signedIn(t, f)
+	f.refuse = http.StatusForbidden
+
+	_, err := c.SetNotifications(t.Context(), account.Notifications{})
+
+	require.Error(t, err)
+	assert.Equal(t, errorx.KindPermissionDenied, errorx.KindOf(err))
+	assert.Nil(t, f.notifications)
 }

@@ -54,6 +54,12 @@ export interface LoginSession {
     "id": string;
     "state": string;
     "url"?: string;
+
+    /**
+     * UserCode is the code the person types at URL, present only while waitingForCode of a harness
+     * whose login is a device sign-in (LOGIN-10). Since 0.9.0.
+     */
+    "userCode"?: string;
     "message"?: string;
     "createdAt": string;
     "updatedAt": string;

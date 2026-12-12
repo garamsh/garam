@@ -12,6 +12,7 @@ import { Groups } from "./Groups";
 import { JoinOrg } from "./JoinOrg";
 import { Look } from "./Look";
 import { Membership } from "./Membership";
+import { Notifications } from "./Notifications";
 import { OrgHere } from "./OrgHere";
 import { administers, type Joined, type Overview } from "./organization";
 import { HubSettings } from "./HubSettings";
@@ -25,6 +26,7 @@ import { WorkspaceDefault } from "./WorkspaceDefault";
 const SECTIONS = {
   profile: "Profile",
   ai: "AI accounts",
+  notifications: "Notifications",
   look: "Look",
   here: "This PC here",
   membership: "Your membership",
@@ -42,7 +44,7 @@ export type SettingsSection = keyof typeof SECTIONS;
 
 // The sections of the organization, by what the person is to it. An
 // organization that does not list the person is the member's.
-const OF_THE_PERSON: SettingsSection[] = ["profile", "ai", "look"];
+const OF_THE_PERSON: SettingsSection[] = ["profile", "ai", "notifications", "look"];
 const OF_AN_ADMIN: SettingsSection[] = ["here", "groups"];
 const OF_A_MEMBER: SettingsSection[] = ["here", "membership"];
 const OF_NO_ORG: SettingsSection[] = ["join"];
@@ -223,6 +225,8 @@ function Page({
           <ClaudeLogin core={core} waiting={false} always />
         </section>
       );
+    case "notifications":
+      return <Notifications core={core} />;
     case "look":
       return <Look />;
     case "here":

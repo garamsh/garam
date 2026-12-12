@@ -10,11 +10,25 @@ import (
 // garam's public API as the person.
 type AccountService struct {
 	client *account.Client
+	gate   *NotifyGate
 }
 
-// NewAccountService returns the service over client.
-func NewAccountService(client *account.Client) *AccountService {
-	return &AccountService{client: client}
+// NewAccountService returns the service over client, which keeps the
+// person's notification settings through gate.
+func NewAccountService(client *account.Client, gate *NotifyGate) *AccountService {
+	return &AccountService{client: client, gate: gate}
+}
+
+// Notifications reads which desktop notifications the person wants
+// raised, as their account keeps it.
+func (s *AccountService) Notifications(ctx context.Context) (account.Notifications, error) {
+	return s.gate.Get(ctx)
+}
+
+// SetNotifications keeps which desktop notifications the person wants
+// raised with their account and answers what it kept.
+func (s *AccountService) SetNotifications(ctx context.Context, n account.Notifications) (account.Notifications, error) {
+	return s.gate.Set(ctx, n)
 }
 
 // SignedIn reports whether the app holds a live session.

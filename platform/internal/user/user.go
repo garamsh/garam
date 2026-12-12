@@ -35,18 +35,44 @@ var ErrUserReferenced = errorx.New(errorx.KindFailedPrecondition, "user is refer
 // so they are exported and whatever restores a row does it from
 // outside this package (ADR-0069).
 type User struct {
-	GRN       grn.GRN
-	Nickname  string
-	Policies  []string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	GRN      grn.GRN
+	Nickname string
+	Policies []string
+	// Preferences are the person's own settings, which follow them to
+	// any computer.
+	Preferences Preferences
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+// Preferences are what a person chose for themselves, kept with the
+// account.
+type Preferences struct {
+	Notifications Notifications `json:"notifications"`
+}
+
+// Notifications says which desktop notifications the person wants
+// raised.
+type Notifications struct {
+	// Chats is a bot writing to them or replying.
+	Chats bool `json:"chats"`
+	// HandOffs is an item handed to them.
+	HandOffs bool `json:"handOffs"`
+	// Faults is a bot that stopped responding or failed to start.
+	Faults bool `json:"faults"`
+}
+
+// DefaultPreferences are the preferences of a person who chose nothing:
+// every notification is raised.
+func DefaultPreferences() Preferences {
+	return Preferences{Notifications: Notifications{Chats: true, HandOffs: true, Faults: true}}
 }
 
 // New constructs a User, stamping CreatedAt and UpdatedAt from one
 // instant.
 func New(g grn.GRN, nickname string) *User {
 	now := time.Now().UTC()
-	return &User{GRN: g, Nickname: nickname, CreatedAt: now, UpdatedAt: now}
+	return &User{GRN: g, Nickname: nickname, Preferences: DefaultPreferences(), CreatedAt: now, UpdatedAt: now}
 }
 
 // NicknameMaxLength is the most characters a nickname holds.

@@ -119,6 +119,57 @@ func (c *Client) Rename(ctx context.Context, name string) (string, error) {
 	return resp.JSON200.Nickname, nil
 }
 
+// Notifications says which desktop notifications the person wants
+// raised. It is kept with the account, so it follows them to any
+// computer.
+type Notifications struct {
+	// Chats is a bot writing to them or replying.
+	Chats bool `json:"chats"`
+	// HandOffs is an item handed to them.
+	HandOffs bool `json:"handOffs"`
+	// Faults is a bot that stopped responding or failed to start.
+	Faults bool `json:"faults"`
+}
+
+// Notifications reads which notifications the signed-in person wants.
+func (c *Client) Notifications(ctx context.Context) (Notifications, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return Notifications{}, err
+	}
+	resp, err := api.GetMyPreferencesWithResponse(ctx)
+	if err != nil {
+		return Notifications{}, errorx.Wrap(err, "read the notification settings", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return Notifications{}, refusal(resp.HTTPResponse, resp.Body)
+	}
+	return notificationsOf(resp.JSON200.Notifications), nil
+}
+
+// SetNotifications keeps which notifications the signed-in person wants
+// with their account and answers what the platform kept.
+func (c *Client) SetNotifications(ctx context.Context, n Notifications) (Notifications, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return Notifications{}, err
+	}
+	resp, err := api.UpdateMyPreferencesWithResponse(ctx, platformsdk.PreferencesPatch{
+		Notifications: &platformsdk.NotificationsPatch{Chats: &n.Chats, HandOffs: &n.HandOffs, Faults: &n.Faults},
+	})
+	if err != nil {
+		return Notifications{}, errorx.Wrap(err, "change the notification settings", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return Notifications{}, refusal(resp.HTTPResponse, resp.Body)
+	}
+	return notificationsOf(resp.JSON200.Notifications), nil
+}
+
+func notificationsOf(n platformsdk.Notifications) Notifications {
+	return Notifications{Chats: n.Chats, HandOffs: n.HandOffs, Faults: n.Faults}
+}
+
 // Orgs lists the organizations the signed-in person belongs to.
 func (c *Client) Orgs(ctx context.Context) ([]Org, error) {
 	api, err := c.session.SignedIn(ctx)

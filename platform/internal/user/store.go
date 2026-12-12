@@ -11,6 +11,8 @@ import (
 type Patch struct {
 	Nickname *string
 	Policies []string
+	// Preferences replaces the whole of them.
+	Preferences *Preferences
 }
 
 // Store persists User aggregates. Org membership is owned by the org

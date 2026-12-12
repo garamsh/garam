@@ -356,6 +356,30 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the signed-in user's preferences.
+         * @description The preferences of the user the session names, which follow the person to any computer. A person who chose nothing reads every notification as on.
+         */
+        get: operations["getMyPreferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the signed-in user's preferences.
+         * @description Changes the preferences of the user the session names, and no one else's. A field the request leaves out stays as it was.
+         */
+        patch: operations["updateMyPreferences"];
+        trace?: never;
+    };
     "/registry": {
         parameters: {
             query?: never;
@@ -2079,6 +2103,26 @@ export interface components {
         UserPatch: {
             /** @description The new nickname, 1 to 100 characters once trimmed. */
             nickname: string;
+        };
+        Preferences: {
+            notifications: components["schemas"]["Notifications"];
+        };
+        /** @description Which desktop notifications are raised. */
+        Notifications: {
+            /** @description A bot writes to the person or replies. */
+            chats: boolean;
+            /** @description An item is handed to the person. */
+            handOffs: boolean;
+            /** @description A bot stops responding or fails to start. */
+            faults: boolean;
+        };
+        PreferencesPatch: {
+            notifications?: components["schemas"]["NotificationsPatch"];
+        };
+        NotificationsPatch: {
+            chats?: boolean;
+            handOffs?: boolean;
+            faults?: boolean;
         };
         Registry: {
             services: components["schemas"]["RegistryService"][];
@@ -3913,6 +3957,51 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+        };
+    };
+    getMyPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preferences. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preferences"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    updateMyPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferencesPatch"];
+            };
+        };
+        responses: {
+            /** @description The preferences, as changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preferences"];
+                };
+            };
         };
     };
     getRegistry: {

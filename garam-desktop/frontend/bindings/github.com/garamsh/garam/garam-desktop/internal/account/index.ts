@@ -8,6 +8,7 @@ export {
 export type {
     Availability,
     Bot,
+    Notifications,
     Org,
     Person,
     Place,

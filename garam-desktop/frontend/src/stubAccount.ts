@@ -10,6 +10,8 @@ export const stubAccount: Pick<
   | "signOut"
   | "me"
   | "rename"
+  | "notifications"
+  | "setNotifications"
   | "web"
   | "orgs"
   | "defaultName"
@@ -23,6 +25,8 @@ export const stubAccount: Pick<
   signOut: async () => {},
   me: async () => ({ name: "sam", orgs: [] }),
   rename: async (name) => name.trim(),
+  notifications: async () => ({ chats: true, handOffs: true, faults: true }),
+  setNotifications: async (kinds) => kinds,
   web: async () => "https://garam.example",
   orgs: async () => ({ state: OrgsState.OrgsAllowed, orgs: [] }),
   defaultName: async () => "",

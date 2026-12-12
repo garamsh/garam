@@ -1,6 +1,6 @@
 -- name: CreateUser :exec
-INSERT INTO users (grn, nickname, policies, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5);
+INSERT INTO users (grn, nickname, policies, preferences, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6);
 
 -- name: GetUser :one
 SELECT * FROM users WHERE grn = $1;
@@ -24,6 +24,7 @@ ORDER BY grn;
 UPDATE users SET
     nickname   = coalesce(sqlc.narg('nickname'), nickname),
     policies   = coalesce(sqlc.narg('policies')::text[], policies),
+    preferences = coalesce(sqlc.narg('preferences')::jsonb, preferences),
     updated_at = sqlc.arg('updated_at')
 WHERE grn = sqlc.arg('grn')
 RETURNING *;

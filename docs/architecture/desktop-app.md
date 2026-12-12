@@ -171,6 +171,16 @@ service, over D-Bus on Linux; where that service does not start, the
 app runs without notifications and logs why. A notification server
 without actions can report a dismissal as a click.
 
+Which kinds are raised (chats, hand-offs, bot faults) is the person's
+setting, kept with the account (`preferences` of the user,
+[users.md](./users.md)) so it follows them to any computer. The core
+reads it before it tells anything, again every minute so a change made
+elsewhere is honoured here, and at once when the person saves one in
+Settings › Notifications (`app.NotifyGate`). The notifiers still read
+and claim what they find, so a kind turned off is dropped, not held
+back until it is turned on. Until the account has answered, as when the
+app starts offline or signed out, every kind is raised.
+
 ## The two paths
 
 - **The PC's own place:** `garam-desktop/internal/place/`, built: the

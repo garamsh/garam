@@ -3,11 +3,14 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import type { Notifications as Kinds } from "./account";
 import { Look } from "./Look";
+import { Notifications } from "./Notifications";
 import { Profile } from "./Profile";
 import { chooseTheme, followSystemTheme, storedTheme } from "./theme";
 
@@ -160,4 +163,85 @@ test("an empty name cannot be saved", () => {
     (screen.getByRole("button", { name: "Save" }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
+});
+
+test("the notifications show what the account keeps and keep each change", async () => {
+  const setNotifications = vi.fn(async (kinds: Kinds) => kinds);
+  render(
+    <Notifications
+      core={{
+        notifications: async () => ({
+          chats: true,
+          handOffs: false,
+          faults: true,
+        }),
+        setNotifications,
+      }}
+    />,
+  );
+
+  const handOffs = (await screen.findByRole("checkbox", {
+    name: /Hand-offs/,
+  })) as HTMLInputElement;
+  await waitFor(() => expect(handOffs.matches(":disabled")).toBe(false));
+  expect(handOffs.checked).toBe(false);
+  expect(
+    (screen.getByRole("checkbox", { name: /Chats/ }) as HTMLInputElement)
+      .checked,
+  ).toBe(true);
+
+  fireEvent.click(handOffs);
+
+  await waitFor(() => expect(handOffs.checked).toBe(true));
+  expect(setNotifications).toHaveBeenCalledWith({
+    chats: true,
+    handOffs: true,
+    faults: true,
+  });
+});
+
+test("the notifications say so, and stay as they were, when the change is refused", async () => {
+  render(
+    <Notifications
+      core={{
+        notifications: async () => ({
+          chats: true,
+          handOffs: true,
+          faults: true,
+        }),
+        setNotifications: async () => {
+          throw new Error("offline");
+        },
+      }}
+    />,
+  );
+  const chats = (await screen.findByRole("checkbox", {
+    name: /Chats/,
+  })) as HTMLInputElement;
+  await waitFor(() => expect(chats.matches(":disabled")).toBe(false));
+
+  fireEvent.click(chats);
+
+  expect((await screen.findByRole("alert")).textContent).toContain("offline");
+  expect(chats.checked).toBe(true);
+});
+
+test("the notifications say so when the account cannot be read", async () => {
+  render(
+    <Notifications
+      core={{
+        notifications: async () => {
+          throw new Error("not signed in");
+        },
+        setNotifications: async (kinds) => kinds,
+      }}
+    />,
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "not signed in",
+  );
+  expect(screen.getByRole("checkbox", { name: /Chats/ }).matches(":disabled")).toBe(
+    true,
+  );
 });

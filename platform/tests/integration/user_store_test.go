@@ -124,3 +124,27 @@ func TestUserStore_SurrendersItsTimestamps(t *testing.T) {
 		stamps{created: stored.CreatedAt, updated: stored.UpdatedAt},
 		stamps{created: updated.CreatedAt, updated: updated.UpdatedAt})
 }
+
+// TestUserStore_PreferencesDefaultAndFollowTheUser holds that a user
+// nobody chose for reads every notification as on, that a change is
+// kept whole, and that an update leaving preferences out leaves them.
+func TestUserStore_PreferencesDefaultAndFollowTheUser(t *testing.T) {
+	ctx := context.Background()
+	s := userpg.New(pool(t))
+	g := grnOf("user", "prefs")
+	require.NoError(t, s.Create(ctx, user.New(g, "prefs")))
+
+	got, err := s.Get(ctx, g)
+	require.NoError(t, err)
+	assert.Equal(t, user.DefaultPreferences(), got.Preferences)
+
+	chosen := user.DefaultPreferences()
+	chosen.Notifications.Chats = false
+	updated, err := s.Update(ctx, g, user.Patch{Preferences: &chosen})
+	require.NoError(t, err)
+	assert.Equal(t, chosen, updated.Preferences)
+
+	renamed, err := s.Update(ctx, g, user.Patch{Nickname: ptr("prefs2")})
+	require.NoError(t, err)
+	assert.Equal(t, chosen, renamed.Preferences, "a rename leaves them")
+}

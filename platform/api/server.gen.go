@@ -443,6 +443,7 @@ func (e BotCreationRequestOwnedBy) Valid() bool {
 const (
 	BotCreationRequestStateAccepted  BotCreationRequestState = "accepted"
 	BotCreationRequestStateAsked     BotCreationRequestState = "asked"
+	BotCreationRequestStateLapsed    BotCreationRequestState = "lapsed"
 	BotCreationRequestStateRefused   BotCreationRequestState = "refused"
 	BotCreationRequestStateWithdrawn BotCreationRequestState = "withdrawn"
 )
@@ -453,6 +454,8 @@ func (e BotCreationRequestState) Valid() bool {
 	case BotCreationRequestStateAccepted:
 		return true
 	case BotCreationRequestStateAsked:
+		return true
+	case BotCreationRequestStateLapsed:
 		return true
 	case BotCreationRequestStateRefused:
 		return true
@@ -2013,8 +2016,11 @@ type BotCreationRequest struct {
 	Bot       *string    `json:"bot,omitempty"`
 	CreatedAt time.Time  `json:"createdAt"`
 	DecidedAt *time.Time `json:"decidedAt,omitempty"`
-	Id        string     `json:"id"`
-	Name      string     `json:"name"`
+
+	// ExpiresAt When an unanswered request lapses, 30 days after it was made.
+	ExpiresAt time.Time `json:"expiresAt"`
+	Id        string    `json:"id"`
+	Name      string    `json:"name"`
 
 	// Org The organization's slug.
 	Org string `json:"org"`
@@ -2025,14 +2031,16 @@ type BotCreationRequest struct {
 	RequestedBy BotCreationPerson         `json:"requestedBy"`
 
 	// Soul What the organization wants the bot to start from. It never changes.
-	Soul  string                  `json:"soul"`
+	Soul string `json:"soul"`
+
+	// State lapsed is a request nobody answered before expiresAt; it no longer counts toward the person's cap and cannot be answered.
 	State BotCreationRequestState `json:"state"`
 }
 
 // BotCreationRequestOwnedBy A bot made by request belongs to the organization, never to the person.
 type BotCreationRequestOwnedBy string
 
-// BotCreationRequestState defines model for BotCreationRequest.State.
+// BotCreationRequestState lapsed is a request nobody answered before expiresAt; it no longer counts toward the person's cap and cannot be answered.
 type BotCreationRequestState string
 
 // BotCreationRequestList defines model for BotCreationRequestList.

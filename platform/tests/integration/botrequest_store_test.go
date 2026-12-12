@@ -120,9 +120,31 @@ func TestBotRequestStore_RefusalWithdrawalAndTheBoundsCreateNothing(t *testing.T
 	_, err = store.Ask(ctx, w.org, admin, w.sender, "Helper", "Soul.")
 	assert.ErrorIs(t, err, botrequest.ErrTooManyAsked)
 
-	require.NoError(t, w.orgs.RemoveMember(ctx, w.org, w.sender, org.RoleMember))
 	pending := mustList(t, store, w.sender)
-	require.NotEmpty(t, pending)
+	require.Len(t, pending, botrequest.MaxAsked)
+
+	// Requests that lapse stop counting toward the cap and cannot be
+	// answered; the organization reads them as lapsed.
+	_, err = w.pool.Exec(ctx, `UPDATE bot_creation_requests SET expires_at = now() - interval '1 second' WHERE id = $1`, pending[0].ID)
+	require.NoError(t, err)
 	_, err = store.Accept(ctx, w.sender, pending[0].ID)
-	assert.ErrorIs(t, err, botrequest.ErrRequestNotFound, "a person who left the organization accepts nothing of it")
+	assert.ErrorIs(t, err, botrequest.ErrNotAsked, "a lapsed request is not answered")
+	_, err = store.Withdraw(ctx, w.org, pending[0].ID)
+	assert.ErrorIs(t, err, botrequest.ErrNotAsked)
+	lapsed := mustList(t, store, w.sender)
+	require.Len(t, lapsed, botrequest.MaxAsked)
+	assert.Equal(t, botrequest.StateLapsed, lapsed[0].State)
+	assert.Equal(t, pending[0].ID, lapsed[0].ID)
+	_, err = store.Ask(ctx, w.org, admin, w.sender, "Helper", "Soul.")
+	assert.NoError(t, err, "a lapsed request frees its place under the cap")
+
+	require.NoError(t, w.orgs.RemoveMember(ctx, w.org, w.sender, org.RoleMember))
+	assert.Empty(t, mustList(t, store, w.sender), "a person who left is offered nothing of the organization")
+	_, err = store.Accept(ctx, w.sender, pending[1].ID)
+	assert.ErrorIs(t, err, botrequest.ErrRequestNotFound, "and accepts nothing of it")
+	_, err = store.Refuse(ctx, w.sender, pending[1].ID)
+	assert.ErrorIs(t, err, botrequest.ErrRequestNotFound, "and refuses nothing of it")
+	orgList, err := store.ListByOrg(ctx, w.org)
+	require.NoError(t, err)
+	assert.NotEmpty(t, orgList, "the organization still lists what it asked")
 }

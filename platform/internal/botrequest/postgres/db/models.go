@@ -19,4 +19,5 @@ type BotCreationRequest struct {
 	BotGrn      pgtype.Text
 	CreatedAt   pgtype.Timestamptz
 	DecidedAt   pgtype.Timestamptz
+	ExpiresAt   pgtype.Timestamptz
 }

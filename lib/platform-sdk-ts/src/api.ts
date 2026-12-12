@@ -1444,7 +1444,7 @@ export interface paths {
         };
         /**
          * List the requests organizations made of the signed-in person.
-         * @description Every organization's requests of the caller in every state, newest first, at most 1000, each with the SOUL the person is to read before answering.
+         * @description The requests of the organizations the caller is a member of, in every state, newest first, at most 1000, each with the SOUL the person is to read before answering.
          */
         get: operations["listMyBotCreationRequests"];
         put?: never;
@@ -3706,8 +3706,11 @@ export interface components {
             name: string;
             /** @description What the organization wants the bot to start from. It never changes. */
             soul: string;
-            /** @enum {string} */
-            state: "asked" | "accepted" | "refused" | "withdrawn";
+            /**
+             * @description lapsed is a request nobody answered before expiresAt; it no longer counts toward the person's cap and cannot be answered.
+             * @enum {string}
+             */
+            state: "asked" | "accepted" | "refused" | "withdrawn" | "lapsed";
             /**
              * @description A bot made by request belongs to the organization, never to the person.
              * @enum {string}
@@ -3719,6 +3722,11 @@ export interface components {
             requestedBy: components["schemas"]["BotCreationPerson"];
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date-time
+             * @description When an unanswered request lapses, 30 days after it was made.
+             */
+            expiresAt: string;
             /** Format: date-time */
             decidedAt?: string;
         };

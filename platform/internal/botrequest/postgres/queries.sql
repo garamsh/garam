@@ -1,12 +1,9 @@
 -- name: HoldMembership :one
 SELECT 1 FROM org_members WHERE org_grn = @org_grn AND user_grn = @user_grn FOR UPDATE;
 
--- name: IsMember :one
-SELECT EXISTS (SELECT 1 FROM org_members WHERE org_grn = @org_grn AND user_grn = @user_grn);
-
 -- name: CountAsked :one
 SELECT count(*)::int FROM bot_creation_requests
-WHERE org_grn = @org_grn AND person_grn = @person_grn AND state = 'asked';
+WHERE org_grn = @org_grn AND person_grn = @person_grn AND state = 'asked' AND expires_at > now();
 
 -- name: InsertBotCreationRequest :one
 INSERT INTO bot_creation_requests (org_grn, person_grn, requested_by, name, soul, state)
@@ -21,7 +18,7 @@ LEFT JOIN users a ON a.grn = r.requested_by
 WHERE r.id = @id;
 
 -- name: LockBotCreationRequest :one
-SELECT org_grn, person_grn, name, state FROM bot_creation_requests WHERE id = @id FOR UPDATE;
+SELECT org_grn, person_grn, name, state, expires_at FROM bot_creation_requests WHERE id = @id FOR UPDATE;
 
 -- name: ListBotCreationRequestsByOrg :many
 SELECT sqlc.embed(r), COALESCE(p.nickname, '') AS person_name, COALESCE(a.nickname, '') AS requested_by_name
@@ -38,6 +35,7 @@ FROM bot_creation_requests r
 LEFT JOIN users p ON p.grn = r.person_grn
 LEFT JOIN users a ON a.grn = r.requested_by
 WHERE r.person_grn = @person_grn
+  AND EXISTS (SELECT 1 FROM org_members m WHERE m.org_grn = r.org_grn AND m.user_grn = r.person_grn)
 ORDER BY r.created_at DESC, r.id
 LIMIT @max;
 

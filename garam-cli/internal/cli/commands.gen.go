@@ -664,7 +664,7 @@ var apiOperations = []apiOperation{
 		ID: "listBotCreationRequests", Method: "GET", Path: "/orgs/{org}/bot-creation-requests",
 		Words: []string{"bot-creation-requests"}, Verb: "list", Short: "List the bots an organization asked its members to create. Requires `iam:bot.request`.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"id", "org", "name", "soul", "state", "ownedBy", "bot", "person.grn", "person.name", "requestedBy.grn", "requestedBy.name", "createdAt", "decidedAt"},
+		Columns: []string{"id", "org", "name", "soul", "state", "ownedBy", "bot", "person.grn", "person.name", "requestedBy.grn", "requestedBy.name", "createdAt", "expiresAt", "decidedAt"},
 		Rows:    "requests",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListBotCreationRequestsRequest(server, path[0])
@@ -680,7 +680,7 @@ var apiOperations = []apiOperation{
 			{Name: "soul", In: "body", Kind: "string", Required: true, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "org", "name", "soul", "state", "ownedBy", "bot", "person.grn", "person.name", "requestedBy.grn", "requestedBy.name", "createdAt", "decidedAt"},
+		Columns:  []string{"id", "org", "name", "soul", "state", "ownedBy", "bot", "person.grn", "person.name", "requestedBy.grn", "requestedBy.name", "createdAt", "expiresAt", "decidedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewRequestBotCreationRequestWithBody(server, path[0], contentType, body)
 		},
@@ -689,7 +689,7 @@ var apiOperations = []apiOperation{
 		ID: "withdrawBotCreationRequest", Method: "POST", Path: "/orgs/{org}/bot-creation-requests/{request}/withdraw",
 		Words: []string{"bot-creation-requests"}, Verb: "withdraw", Short: "Take back a request the member has not answered. Requires `iam:bot.request`.",
 		Args: []string{"request"}, FromOrg: true,
-		Columns: []string{"id", "org", "name", "soul", "state", "ownedBy", "bot", "person.grn", "person.name", "requestedBy.grn", "requestedBy.name", "createdAt", "decidedAt"},
+		Columns: []string{"id", "org", "name", "soul", "state", "ownedBy", "bot", "person.grn", "person.name", "requestedBy.grn", "requestedBy.name", "createdAt", "expiresAt", "decidedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewWithdrawBotCreationRequestRequest(server, path[0], path[1])
 		},
@@ -698,7 +698,7 @@ var apiOperations = []apiOperation{
 		ID: "listMyBotCreationRequests", Method: "GET", Path: "/me/bot-creation-requests",
 		Words: []string{"me", "bot-creation-requests"}, Verb: "list", Short: "List the requests organizations made of the signed-in person.",
 		Args: []string(nil), FromOrg: false,
-		Columns: []string{"id", "org", "name", "soul", "state", "ownedBy", "bot", "person.grn", "person.name", "requestedBy.grn", "requestedBy.name", "createdAt", "decidedAt"},
+		Columns: []string{"id", "org", "name", "soul", "state", "ownedBy", "bot", "person.grn", "person.name", "requestedBy.grn", "requestedBy.name", "createdAt", "expiresAt", "decidedAt"},
 		Rows:    "requests",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListMyBotCreationRequestsRequest(server)
@@ -708,7 +708,7 @@ var apiOperations = []apiOperation{
 		ID: "acceptBotCreationRequest", Method: "POST", Path: "/me/bot-creation-requests/{request}/accept",
 		Words: []string{"me", "bot-creation-requests"}, Verb: "accept", Short: "Accept a request, which creates the bot as an agent of the organization.",
 		Args: []string{"request"}, FromOrg: false,
-		Columns: []string{"id", "org", "name", "soul", "state", "ownedBy", "bot", "person.grn", "person.name", "requestedBy.grn", "requestedBy.name", "createdAt", "decidedAt"},
+		Columns: []string{"id", "org", "name", "soul", "state", "ownedBy", "bot", "person.grn", "person.name", "requestedBy.grn", "requestedBy.name", "createdAt", "expiresAt", "decidedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewAcceptBotCreationRequestRequest(server, path[0])
 		},
@@ -717,7 +717,7 @@ var apiOperations = []apiOperation{
 		ID: "refuseBotCreationRequest", Method: "POST", Path: "/me/bot-creation-requests/{request}/refuse",
 		Words: []string{"me", "bot-creation-requests"}, Verb: "refuse", Short: "Refuse a request. Nothing is created.",
 		Args: []string{"request"}, FromOrg: false,
-		Columns: []string{"id", "org", "name", "soul", "state", "ownedBy", "bot", "person.grn", "person.name", "requestedBy.grn", "requestedBy.name", "createdAt", "decidedAt"},
+		Columns: []string{"id", "org", "name", "soul", "state", "ownedBy", "bot", "person.grn", "person.name", "requestedBy.grn", "requestedBy.name", "createdAt", "expiresAt", "decidedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewRefuseBotCreationRequestRequest(server, path[0])
 		},

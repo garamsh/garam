@@ -11,9 +11,11 @@
 --
 -- The person and the requester are not foreign keys. A bot made by
 -- request belongs to the organization and stays when its creator
--- leaves, and so does the record of how it came to be. A pending
--- request lapses with the person's membership instead, which the store
--- decides when the person answers.
+-- leaves, and so does the record of how it came to be. A request is
+-- offered to the person only while they are a member, which the store
+-- decides when they list or answer it, and it lapses when `expires_at`
+-- passes, after which it neither counts toward the person's cap nor
+-- can be answered.
 CREATE TABLE bot_creation_requests (
     id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     org_grn      text NOT NULL REFERENCES orgs (grn) ON DELETE CASCADE,
@@ -26,6 +28,7 @@ CREATE TABLE bot_creation_requests (
     bot_grn      text UNIQUE REFERENCES agents (grn) ON DELETE SET NULL,
     created_at   timestamptz NOT NULL DEFAULT now(),
     decided_at   timestamptz,
+    expires_at   timestamptz NOT NULL DEFAULT now() + interval '30 days',
     CHECK ((state = 'asked') = (decided_at IS NULL))
 );
 

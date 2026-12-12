@@ -41,6 +41,7 @@ const ASKED = {
   person,
   requestedBy: admin,
   createdAt: "2026-12-13T00:00:00Z",
+  expiresAt: "2027-01-12T00:00:00Z",
 };
 
 const ACCEPTED = {

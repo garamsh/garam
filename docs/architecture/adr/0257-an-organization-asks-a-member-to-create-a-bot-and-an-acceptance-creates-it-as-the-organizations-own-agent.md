@@ -64,8 +64,23 @@ free one on `dev`, and 0254 belongs to the open pull request #2789.
 6. **It is the organization's and is kept.** The request's person and
    requester carry no foreign key, so a person who leaves or is removed
    takes neither the agent nor the record of how it came about. A
-   request still waiting when the person leaves lapses: they can no
-   longer find it, and the organization withdraws it.
+   request is offered only to a current member: once the person has
+   left, listing and refusing find nothing (not found) and accepting
+   finds nothing either, and the SOUL, which is the organization's text,
+   is no longer read by them. The organization still lists it and may
+   withdraw it. Membership is held `FOR UPDATE` until an answer commits,
+   so a removal cannot fall between the check and the acceptance.
+   **Expiry.** A request lapses 30 days after it was made. `lapsed` is
+   read from the clock and never stored; a lapsed request is not
+   counted toward the cap and neither accepted, refused nor withdrawn
+   (409), and the organization asks again. A person who rejoins within
+   the 30 days finds the request waiting again.
+   **The requester is not rechecked at the answer.** The organization
+   asked, not the administrator: the request is the organization's, an
+   acceptance creates the organization's own agent, and any current
+   owner or administrator may withdraw it, which is the control a
+   demoted requester's request is left to. Rechecking `iam:bot.request`
+   at the answer would make the request depend on one person's role.
 7. **Listed as the organization's.** Every request carries
    `ownedBy: organization`, and an accepted one names the bot, so the
    organization's list shows each such bot beside its SOUL and who made
@@ -75,10 +90,10 @@ free one on `dev`, and 0254 belongs to the open pull request #2789.
    it; asking, refusing and withdrawing raise none.
 9. **Bounds.** A name is a valid agent name, at most 100 characters; a
    SOUL is 1 to 65536 characters of text with no NUL; a member holds at
-   most twenty unanswered requests from one organization, refused with
-   429; an organization lists the newest thousand.
+   most twenty unanswered, unexpired requests from one organization,
+   refused with 429; an organization lists the newest thousand.
 10. **Screens.** platform-web lists the organization's requests and sends
-    one (`/console/orgs/{org}/bot-requests`), worded in English and
+    one (`/console/orgs/{org}/registered-bots/requests`), worded in English and
     Korean from the ADR-0256 catalogue. The member's side is on the
     desktop and is #2794.
 

@@ -15,6 +15,7 @@ const TONE: Record<BotCreationRequest["state"], StatusTone> = {
   accepted: "ok",
   refused: "neutral",
   withdrawn: "neutral",
+  lapsed: "neutral",
 };
 
 /**

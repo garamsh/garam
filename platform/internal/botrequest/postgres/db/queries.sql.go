@@ -13,7 +13,7 @@ import (
 
 const countAsked = `-- name: CountAsked :one
 SELECT count(*)::int FROM bot_creation_requests
-WHERE org_grn = $1 AND person_grn = $2 AND state = 'asked'
+WHERE org_grn = $1 AND person_grn = $2 AND state = 'asked' AND expires_at > now()
 `
 
 type CountAskedParams struct {
@@ -80,7 +80,7 @@ func (q *Queries) DecideBotCreationRequest(ctx context.Context, arg DecideBotCre
 }
 
 const getBotCreationRequest = `-- name: GetBotCreationRequest :one
-SELECT r.id, r.org_grn, r.person_grn, r.requested_by, r.name, r.soul, r.state, r.bot_grn, r.created_at, r.decided_at, COALESCE(p.nickname, '') AS person_name, COALESCE(a.nickname, '') AS requested_by_name
+SELECT r.id, r.org_grn, r.person_grn, r.requested_by, r.name, r.soul, r.state, r.bot_grn, r.created_at, r.decided_at, r.expires_at, COALESCE(p.nickname, '') AS person_name, COALESCE(a.nickname, '') AS requested_by_name
 FROM bot_creation_requests r
 LEFT JOIN users p ON p.grn = r.person_grn
 LEFT JOIN users a ON a.grn = r.requested_by
@@ -107,6 +107,7 @@ func (q *Queries) GetBotCreationRequest(ctx context.Context, id pgtype.UUID) (Ge
 		&i.BotCreationRequest.BotGrn,
 		&i.BotCreationRequest.CreatedAt,
 		&i.BotCreationRequest.DecidedAt,
+		&i.BotCreationRequest.ExpiresAt,
 		&i.PersonName,
 		&i.RequestedByName,
 	)
@@ -156,24 +157,8 @@ func (q *Queries) InsertBotCreationRequest(ctx context.Context, arg InsertBotCre
 	return id, err
 }
 
-const isMember = `-- name: IsMember :one
-SELECT EXISTS (SELECT 1 FROM org_members WHERE org_grn = $1 AND user_grn = $2)
-`
-
-type IsMemberParams struct {
-	OrgGrn  string
-	UserGrn string
-}
-
-func (q *Queries) IsMember(ctx context.Context, arg IsMemberParams) (bool, error) {
-	row := q.db.QueryRow(ctx, isMember, arg.OrgGrn, arg.UserGrn)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const listBotCreationRequestsByOrg = `-- name: ListBotCreationRequestsByOrg :many
-SELECT r.id, r.org_grn, r.person_grn, r.requested_by, r.name, r.soul, r.state, r.bot_grn, r.created_at, r.decided_at, COALESCE(p.nickname, '') AS person_name, COALESCE(a.nickname, '') AS requested_by_name
+SELECT r.id, r.org_grn, r.person_grn, r.requested_by, r.name, r.soul, r.state, r.bot_grn, r.created_at, r.decided_at, r.expires_at, COALESCE(p.nickname, '') AS person_name, COALESCE(a.nickname, '') AS requested_by_name
 FROM bot_creation_requests r
 LEFT JOIN users p ON p.grn = r.person_grn
 LEFT JOIN users a ON a.grn = r.requested_by
@@ -213,6 +198,7 @@ func (q *Queries) ListBotCreationRequestsByOrg(ctx context.Context, arg ListBotC
 			&i.BotCreationRequest.BotGrn,
 			&i.BotCreationRequest.CreatedAt,
 			&i.BotCreationRequest.DecidedAt,
+			&i.BotCreationRequest.ExpiresAt,
 			&i.PersonName,
 			&i.RequestedByName,
 		); err != nil {
@@ -227,11 +213,12 @@ func (q *Queries) ListBotCreationRequestsByOrg(ctx context.Context, arg ListBotC
 }
 
 const listBotCreationRequestsByPerson = `-- name: ListBotCreationRequestsByPerson :many
-SELECT r.id, r.org_grn, r.person_grn, r.requested_by, r.name, r.soul, r.state, r.bot_grn, r.created_at, r.decided_at, COALESCE(p.nickname, '') AS person_name, COALESCE(a.nickname, '') AS requested_by_name
+SELECT r.id, r.org_grn, r.person_grn, r.requested_by, r.name, r.soul, r.state, r.bot_grn, r.created_at, r.decided_at, r.expires_at, COALESCE(p.nickname, '') AS person_name, COALESCE(a.nickname, '') AS requested_by_name
 FROM bot_creation_requests r
 LEFT JOIN users p ON p.grn = r.person_grn
 LEFT JOIN users a ON a.grn = r.requested_by
 WHERE r.person_grn = $1
+  AND EXISTS (SELECT 1 FROM org_members m WHERE m.org_grn = r.org_grn AND m.user_grn = r.person_grn)
 ORDER BY r.created_at DESC, r.id
 LIMIT $2
 `
@@ -267,6 +254,7 @@ func (q *Queries) ListBotCreationRequestsByPerson(ctx context.Context, arg ListB
 			&i.BotCreationRequest.BotGrn,
 			&i.BotCreationRequest.CreatedAt,
 			&i.BotCreationRequest.DecidedAt,
+			&i.BotCreationRequest.ExpiresAt,
 			&i.PersonName,
 			&i.RequestedByName,
 		); err != nil {
@@ -281,7 +269,7 @@ func (q *Queries) ListBotCreationRequestsByPerson(ctx context.Context, arg ListB
 }
 
 const lockBotCreationRequest = `-- name: LockBotCreationRequest :one
-SELECT org_grn, person_grn, name, state FROM bot_creation_requests WHERE id = $1 FOR UPDATE
+SELECT org_grn, person_grn, name, state, expires_at FROM bot_creation_requests WHERE id = $1 FOR UPDATE
 `
 
 type LockBotCreationRequestRow struct {
@@ -289,6 +277,7 @@ type LockBotCreationRequestRow struct {
 	PersonGrn string
 	Name      string
 	State     string
+	ExpiresAt pgtype.Timestamptz
 }
 
 func (q *Queries) LockBotCreationRequest(ctx context.Context, id pgtype.UUID) (LockBotCreationRequestRow, error) {
@@ -299,6 +288,7 @@ func (q *Queries) LockBotCreationRequest(ctx context.Context, id pgtype.UUID) (L
 		&i.PersonGrn,
 		&i.Name,
 		&i.State,
+		&i.ExpiresAt,
 	)
 	return i, err
 }

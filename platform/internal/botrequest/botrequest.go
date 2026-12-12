@@ -56,6 +56,11 @@ const (
 	StateRefused State = "refused"
 	// StateWithdrawn is a request the organization took back.
 	StateWithdrawn State = "withdrawn"
+	// StateLapsed is a request nobody answered before it expired. It
+	// is derived from the clock when the request is read and is never
+	// stored; it neither counts toward the person's cap nor can be
+	// answered.
+	StateLapsed State = "lapsed"
 )
 
 // Request is an organization's ask of a person to create a bot. Every
@@ -78,6 +83,8 @@ type Request struct {
 	// Bot is the agent the acceptance created, the zero GRN until then.
 	Bot       grn.GRN
 	CreatedAt time.Time
+	// ExpiresAt is when an unanswered request lapses.
+	ExpiresAt time.Time
 	// DecidedAt is the zero time while the request is asked.
 	DecidedAt time.Time
 }

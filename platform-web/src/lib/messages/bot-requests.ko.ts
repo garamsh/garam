@@ -22,6 +22,7 @@ export const botRequestsKo: Record<keyof typeof botRequestsEn, string> = {
   "botRequests.state.accepted": "수락됨",
   "botRequests.state.refused": "거절됨",
   "botRequests.state.withdrawn": "철회됨",
+  "botRequests.state.lapsed": "만료됨",
   "botRequests.ownedBy.organization": "이 조직",
   "botRequests.soulShown": "SOUL 보기",
   "botRequests.bot": "{bot}(으)로 만들어짐",

@@ -198,6 +198,7 @@ func botRequestToAPI(b botrequest.Request) apigen.BotCreationRequest {
 		Person:      apigen.BotCreationPerson{Grn: b.Person.String(), Name: b.PersonName},
 		RequestedBy: apigen.BotCreationPerson{Grn: b.RequestedBy.String(), Name: b.RequestedByName},
 		CreatedAt:   b.CreatedAt,
+		ExpiresAt:   b.ExpiresAt,
 	}
 	if b.Bot != (grn.GRN{}) {
 		bot := b.Bot.String()

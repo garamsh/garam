@@ -19,6 +19,7 @@ export const botRequestsEn = {
   "botRequests.state.accepted": "Accepted",
   "botRequests.state.refused": "Refused",
   "botRequests.state.withdrawn": "Withdrawn",
+  "botRequests.state.lapsed": "Expired",
   "botRequests.ownedBy.organization": "This organization",
   "botRequests.soulShown": "Show the SOUL",
   "botRequests.bot": "Created as {bot}",

@@ -4,6 +4,7 @@ package postgres
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -126,7 +127,7 @@ func (s *Store) decide(
 	if !belongs(held) {
 		return botrequest.Request{}, botrequest.ErrRequestNotFound
 	}
-	if botrequest.State(held.State) != botrequest.StateAsked {
+	if botrequest.State(held.State) != botrequest.StateAsked || !held.ExpiresAt.Time.After(time.Now()) {
 		return botrequest.Request{}, botrequest.ErrNotAsked
 	}
 	bot, err := apply(ctx, q, id, held)
@@ -146,6 +147,14 @@ func (s *Store) decide(
 	return s.read(ctx, id)
 }
 
+// holdMember locks the person's membership until the answer commits,
+// so a removal cannot slip between the check and the answer. A person
+// who is no longer a member finds no request.
+func holdMember(ctx context.Context, q *db.Queries, l db.LockBotCreationRequestRow) error {
+	_, err := q.HoldMembership(ctx, db.HoldMembershipParams{OrgGrn: l.OrgGrn, UserGrn: l.PersonGrn})
+	return pgxerr.Classify(err, "hold membership", botrequest.ErrRequestNotFound, nil)
+}
+
 func none(context.Context, *db.Queries, pgtype.UUID, db.LockBotCreationRequestRow) (grn.GRN, error) {
 	return grn.GRN{}, nil
 }
@@ -155,21 +164,21 @@ func (s *Store) Withdraw(ctx context.Context, org grn.GRN, id string) (botreques
 }
 
 func (s *Store) Refuse(ctx context.Context, person grn.GRN, id string) (botrequest.Request, error) {
-	return s.decide(ctx, id, func(l db.LockBotCreationRequestRow) bool { return l.PersonGrn == person.String() }, none, botrequest.StateRefused)
+	return s.decide(ctx, id, func(l db.LockBotCreationRequestRow) bool { return l.PersonGrn == person.String() },
+		func(ctx context.Context, q *db.Queries, _ pgtype.UUID, l db.LockBotCreationRequestRow) (grn.GRN, error) {
+			return grn.GRN{}, holdMember(ctx, q, l)
+		}, botrequest.StateRefused)
 }
 
 // Accept creates the agent and records the acceptance in one
 // transaction, so a request is accepted exactly when its bot exists.
-// The person must still be a member of the organization.
+// The person must still be a member of the organization, held until
+// the commit.
 func (s *Store) Accept(ctx context.Context, person grn.GRN, id string) (botrequest.Request, error) {
 	return s.decide(ctx, id, func(l db.LockBotCreationRequestRow) bool { return l.PersonGrn == person.String() },
 		func(ctx context.Context, q *db.Queries, _ pgtype.UUID, l db.LockBotCreationRequestRow) (grn.GRN, error) {
-			member, err := q.IsMember(ctx, db.IsMemberParams{OrgGrn: l.OrgGrn, UserGrn: l.PersonGrn})
-			if err != nil {
-				return grn.GRN{}, pgxerr.Classify(err, "check membership", nil, nil)
-			}
-			if !member {
-				return grn.GRN{}, botrequest.ErrRequestNotFound
+			if err := holdMember(ctx, q, l); err != nil {
+				return grn.GRN{}, err
 			}
 			org, err := grn.Parse(l.OrgGrn)
 			if err != nil {
@@ -227,7 +236,10 @@ func request(r db.BotCreationRequest, personName, requestedByName string) (botre
 	out := botrequest.Request{
 		ID: uuid.UUID(r.ID.Bytes).String(), Organization: org, Person: person, PersonName: personName,
 		RequestedBy: by, RequestedByName: requestedByName, Name: r.Name, Soul: r.Soul,
-		State: botrequest.State(r.State), CreatedAt: r.CreatedAt.Time,
+		State: botrequest.State(r.State), CreatedAt: r.CreatedAt.Time, ExpiresAt: r.ExpiresAt.Time,
+	}
+	if out.State == botrequest.StateAsked && !out.ExpiresAt.After(time.Now()) {
+		out.State = botrequest.StateLapsed
 	}
 	if r.BotGrn.Valid {
 		if out.Bot, err = grn.Parse(r.BotGrn.String); err != nil {

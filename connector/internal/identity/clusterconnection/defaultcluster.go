@@ -49,8 +49,9 @@ func (c *Client) Instances(ctx context.Context, bearer, after string,
 	}
 	var answered struct {
 		Instances []struct {
-			GRN    string `json:"grn"`
-			OrgGRN string `json:"orgGrn"`
+			GRN     string `json:"grn"`
+			OrgGRN  string `json:"orgGrn"`
+			UserGRN string `json:"userGrn"`
 		} `json:"instances"`
 		Next string `json:"next"`
 	}
@@ -60,12 +61,20 @@ func (c *Client) Instances(ctx context.Context, bearer, after string,
 	}
 	page := defaultcluster.InstancePage{Next: answered.Next}
 	for _, instance := range answered.Instances {
-		if instance.GRN == "" || instance.OrgGRN == "" {
+		// An instance belongs to an organization or to a person, one of
+		// the two.
+		owner := instance.OrgGRN
+		if owner == "" {
+			owner = instance.UserGRN
+		} else if instance.UserGRN != "" {
+			owner = ""
+		}
+		if instance.GRN == "" || owner == "" {
 			return defaultcluster.InstancePage{}, errorx.Wrap(
 				identity.ErrUnanswered, "the instances answer names no GRN")
 		}
 		page.Instances = append(page.Instances, defaultcluster.Instance{
-			GRN: instance.GRN, Org: instance.OrgGRN})
+			GRN: instance.GRN, Org: owner})
 	}
 	return page, nil
 }

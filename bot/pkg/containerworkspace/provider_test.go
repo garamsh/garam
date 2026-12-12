@@ -267,7 +267,7 @@ func TestCheckLabels_KeepsTheProvidersKeysApartFromTheDaemonsUnderTheSamePrefix(
 
 // TestContainerFor_MountsNoFolderOfAnotherWorkspace holds that a container mounts its own two volumes
 // and its own socket directory, and that two workspaces share no mount source, so none reaches
-// another's data by path (ADR-0252).
+// another's data by path (ADR-0253).
 func TestContainerFor_MountsNoFolderOfAnotherWorkspace(t *testing.T) {
 	p := provider(t)
 	sources := map[string]v1alpha1.Name{}

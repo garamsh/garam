@@ -387,7 +387,7 @@ func TestSandbox_BoundedRead(t *testing.T) {
 
 // TestSandbox_ReachesNoOtherWorkspacesFolderByPath holds that a workspace cannot open another
 // workspace's data by the host path it lies at, nor list the state folder that holds both, and sees
-// its own data at DataPath alone (ADR-0252).
+// its own data at DataPath alone (ADR-0253).
 func TestSandbox_ReachesNoOtherWorkspacesFolderByPath(t *testing.T) {
 	requireSandbox(t)
 	cfg := testConfig(t)

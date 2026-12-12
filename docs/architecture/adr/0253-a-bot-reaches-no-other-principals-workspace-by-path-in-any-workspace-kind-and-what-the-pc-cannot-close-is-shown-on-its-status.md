@@ -1,4 +1,4 @@
-# ADR 0252: A bot reaches no other principal's workspace by path in any workspace kind, and what the PC cannot close is shown on its status
+# ADR 0253: A bot reaches no other principal's workspace by path in any workspace kind, and what the PC cannot close is shown on its status
 
 > Status: accepted
 > Date: 2026-12-13

@@ -2,7 +2,7 @@ package place
 
 // Gap is a way a bot's workspace can still reach what belongs to
 // another principal, which the hub and the daemon cannot close
-// (ADR-0252).
+// (ADR-0253).
 type Gap string
 
 // The gaps a workspace kind leaves.

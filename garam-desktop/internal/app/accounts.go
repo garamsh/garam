@@ -1,0 +1,97 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+)
+
+// EngineAccountService lists, orders, renames and removes the accounts
+// an engine runs on at the place (ACCT-1 to ACCT-4, ADR 0070). No
+// account carries a credential: the daemon keeps every login (LOGIN-7).
+type EngineAccountService struct {
+	client *place.Client
+}
+
+// NewEngineAccountService returns the service over client.
+func NewEngineAccountService(client *place.Client) *EngineAccountService {
+	return &EngineAccountService{client: client}
+}
+
+// accountsWait bounds an accounts call.
+const accountsWait = 15 * time.Second
+
+// AccountsState says what reading or changing the accounts came to.
+type AccountsState string
+
+// The states of an AccountsAnswer.
+const (
+	// AccountsRead carries the accounts as the daemon answered them.
+	AccountsRead AccountsState = "read"
+	// AccountsDaemonOlder is a daemon older than the accounts' release.
+	AccountsDaemonOlder AccountsState = "daemonOlder"
+	// AccountsNone is a harness the place keeps no accounts for.
+	AccountsNone AccountsState = "none"
+)
+
+// AccountsAnswer is a harness's accounts, or why there are none to show.
+type AccountsAnswer struct {
+	State AccountsState `json:"state"`
+	// Accounts are in the place's order, set where State is read.
+	Accounts []place.EngineAccount `json:"accounts"`
+	// Detail is the core's error, where State is not read.
+	Detail string `json:"detail"`
+}
+
+// List reads harness's accounts.
+func (s *EngineAccountService) List(ctx context.Context, harness string) (AccountsAnswer, error) {
+	return s.answer(ctx, func(ctx context.Context) ([]place.EngineAccount, error) {
+		return s.client.EngineAccounts(ctx, harness)
+	})
+}
+
+// Order sets the order of harness's accounts.
+func (s *EngineAccountService) Order(ctx context.Context, harness string, order []string) (AccountsAnswer, error) {
+	return s.answer(ctx, func(ctx context.Context) ([]place.EngineAccount, error) {
+		return s.client.OrderEngineAccounts(ctx, harness, order)
+	})
+}
+
+// Rename gives an account a label.
+func (s *EngineAccountService) Rename(ctx context.Context, harness, id, label string) (AccountsAnswer, error) {
+	return s.answer(ctx, func(ctx context.Context) ([]place.EngineAccount, error) {
+		return s.client.RenameEngineAccount(ctx, harness, id, label)
+	})
+}
+
+// Remove removes an account other than the engine's own login.
+func (s *EngineAccountService) Remove(ctx context.Context, harness, id string) (AccountsAnswer, error) {
+	return s.answer(ctx, func(ctx context.Context) ([]place.EngineAccount, error) {
+		return s.client.RemoveEngineAccount(ctx, harness, id)
+	})
+}
+
+// answer makes call and reads a daemon too old, or a harness without
+// accounts, as an answer the page acts on; any other failure is an
+// error.
+func (s *EngineAccountService) answer(ctx context.Context,
+	call func(context.Context) ([]place.EngineAccount, error)) (AccountsAnswer, error) {
+	ctx, cancel := context.WithTimeout(ctx, accountsWait)
+	defer cancel()
+	accounts, err := call(ctx)
+	if err == nil {
+		return AccountsAnswer{State: AccountsRead, Accounts: accounts}, nil
+	}
+	answer := AccountsAnswer{Detail: err.Error()}
+	switch {
+	case errors.Is(err, place.ErrUnsupported):
+		answer.State = AccountsDaemonOlder
+	case errors.Is(err, place.ErrNoAccounts):
+		answer.State = AccountsNone
+	default:
+		return AccountsAnswer{}, err
+	}
+	return answer, nil
+}

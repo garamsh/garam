@@ -7,6 +7,7 @@ import * as AutomationService from "./automationservice.js";
 import * as ConnectorService from "./connectorservice.js";
 import * as DaemonService from "./daemonservice.js";
 import * as DocumentService from "./documentservice.js";
+import * as EngineAccountService from "./engineaccountservice.js";
 import * as EngineService from "./engineservice.js";
 import * as LoginService from "./loginservice.js";
 import * as MemoryService from "./memoryservice.js";
@@ -27,6 +28,7 @@ export {
     ConnectorService,
     DaemonService,
     DocumentService,
+    EngineAccountService,
     EngineService,
     LoginService,
     MemoryService,
@@ -43,6 +45,7 @@ export {
 };
 
 export {
+    AccountsState,
     AdmitOutcome,
     ConnectorState,
     ListingState,
@@ -54,6 +57,7 @@ export {
 } from "./models.js";
 
 export type {
+    AccountsAnswer,
     ConnectorAnswer,
     DaemonAdmit,
     DaemonStart,

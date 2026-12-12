@@ -43,6 +43,7 @@ const BLOCKERS: Record<string, string> = {
   NoWorkspace: "Has no workspace",
   HarnessMismatch: "Its agent does not match its setup",
   AdapterUnavailable: "Its agent is not available",
+  AuthExhausted: "No AI account is ready",
 };
 
 export function clock(time: string): string {
@@ -115,6 +116,11 @@ export function stateOf({
   }
   if (reason === "Stopped") {
     return { kind: "notRunning", sentence: `since ${clock(available.since)}` };
+  }
+  // The daemon words an exhausted account itself ("auth exhausted,
+  // resumes 15:04").
+  if (reason === "AuthExhausted" && available.message) {
+    return { kind: "notReady", sentence: available.message };
   }
   return {
     kind: "notReady",

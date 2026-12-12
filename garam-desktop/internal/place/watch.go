@@ -99,6 +99,9 @@ type Availability struct {
 	Reason string `json:"reason"`
 	// Since is when Status last changed.
 	Since time.Time `json:"since"`
+	// Message is the daemon's words for the reason, such as "auth
+	// exhausted, resumes 15:04" (ACCT-1), empty where it gives none.
+	Message string `json:"message,omitempty"`
 }
 
 // View is what a watch holds of the place: the place as it was read
@@ -160,6 +163,7 @@ func botOf(e v1alpha1.Entry) (Bot, bool) {
 				Type               string    `json:"type"`
 				Status             string    `json:"status"`
 				Reason             string    `json:"reason"`
+				Message            string    `json:"message"`
 				LastTransitionTime time.Time `json:"lastTransitionTime"`
 			} `json:"conditions"`
 		} `json:"status"`
@@ -170,7 +174,7 @@ func botOf(e v1alpha1.Entry) (Bot, bool) {
 	var available *Availability
 	for _, c := range object.Status.Conditions {
 		if c.Type == v1alpha1.ConditionAvailable {
-			available = &Availability{Status: c.Status, Reason: c.Reason, Since: c.LastTransitionTime}
+			available = &Availability{Status: c.Status, Reason: c.Reason, Since: c.LastTransitionTime, Message: c.Message}
 		}
 	}
 	return Bot{

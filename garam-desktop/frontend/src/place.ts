@@ -4,6 +4,7 @@ import type * as daemon from "../bindings/github.com/garamsh/garam/bot/api/daemo
 import {
   DaemonService,
   EngineService,
+  EngineAccountService,
   LoginService,
   ParticipantService,
   PlaceService,
@@ -22,6 +23,7 @@ import { workspaceCore } from "./workspaceKind";
 export {
   AdmitOutcome,
   ListingState,
+  AccountsState,
   LoginState,
   StartOutcome,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
@@ -47,6 +49,9 @@ export type Login = place.Login;
 export type Engine = engine.Engine;
 export { SignInKind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/engine";
 export type LoginAnswer = app.LoginAnswer;
+export type AccountsAnswer = app.AccountsAnswer;
+// One login an engine runs on, which holds no credential.
+export type EngineAccount = place.EngineAccount;
 
 // The event the core sends when a notification is clicked, which
 // cmd/garam-desktop spells too.
@@ -148,6 +153,15 @@ export const core = {
   answerLogin: async (id: string, code: string) =>
     await LoginService.Answer(id, code),
   cancelLogin: async () => await LoginService.Cancel(),
+  // The accounts an engine of the place runs on, in the place's order.
+  listAccounts: async (harness: string) =>
+    await EngineAccountService.List(harness),
+  orderAccounts: async (harness: string, order: string[]) =>
+    await EngineAccountService.Order(harness, order),
+  renameAccount: async (harness: string, id: string, label: string) =>
+    await EngineAccountService.Rename(harness, id, label),
+  removeAccount: async (harness: string, id: string) =>
+    await EngineAccountService.Remove(harness, id),
   // Opens a link in the system's browser, never in the app's window.
   openLink: (url: string) => void Browser.OpenURL(url),
 };

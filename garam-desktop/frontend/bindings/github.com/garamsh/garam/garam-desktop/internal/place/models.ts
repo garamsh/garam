@@ -20,6 +20,12 @@ export interface Availability {
      * Since is when Status last changed.
      */
     "since": string;
+
+    /**
+     * Message is the daemon's words for the reason, such as "auth
+     * exhausted, resumes 15:04" (ACCT-1), empty where it gives none.
+     */
+    "message"?: string;
 }
 
 /**
@@ -130,6 +136,12 @@ export interface Described {
     "stopped": boolean;
     "stopping": boolean;
 }
+
+/**
+ * EngineAccount is one login an engine runs on, read through
+ * v1alpha1.Account, which holds no credential (LOGIN-7).
+ */
+export type EngineAccount = v1alpha1$0.Account;
 
 /**
  * Environment is the part of a bot that says where it works. Image and

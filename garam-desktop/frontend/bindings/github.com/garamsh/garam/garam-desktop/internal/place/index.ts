@@ -14,6 +14,7 @@ export type {
     DaemonStatus,
     Definition,
     Described,
+    EngineAccount,
     Environment,
     Login,
     Registration,

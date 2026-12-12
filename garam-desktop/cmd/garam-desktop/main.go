@@ -65,6 +65,7 @@ func main() {
 		Services: []application.Service{
 			application.NewService(app.NewPlaceService(local)),
 			application.NewService(app.NewLoginService(local)),
+			application.NewService(app.NewEngineAccountService(local)),
 			application.NewService(app.NewMemoryService(local)),
 			application.NewService(app.NewAccountService(signedIn, gate, speech)),
 			application.NewService(app.NewRegistrationService(registration.New(signedIn, local))),

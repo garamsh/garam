@@ -6,6 +6,7 @@ import { Fragment, useEffect, useState } from "react";
 import { Advanced } from "./Advanced";
 import type { Person } from "./account";
 import { Automations } from "./Automations";
+import { AiAccounts } from "./AiAccounts";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { Connectors } from "./Connectors";
 import { Computers } from "./Computers";
@@ -248,6 +249,7 @@ function Page({
             {t("settings.ai")}
           </h1>
           <ClaudeLogin core={core} waiting={false} always />
+          <AiAccounts core={core} />
         </section>
       );
     case "notifications":

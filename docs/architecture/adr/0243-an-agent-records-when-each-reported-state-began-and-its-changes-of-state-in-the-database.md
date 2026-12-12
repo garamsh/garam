@@ -1,4 +1,4 @@
-# ADR 0242: An agent records when each reported state began and its changes of state in the database
+# ADR 0243: An agent records when each reported state began and its changes of state in the database
 
 > Status: accepted
 > Date: 2026-12-12

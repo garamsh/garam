@@ -2069,7 +2069,7 @@ ADRs:
   removal takes the member's group and project rows of the org; an
   organization keeps an owner (409 `last_owner`), counted under a lock
   on the org row; accepted, built (#1718)
-- [0242](./adr/0242-an-agent-records-when-each-reported-state-began-and-its-changes-of-state-in-the-database.md)
+- [0243](./adr/0243-an-agent-records-when-each-reported-state-began-and-its-changes-of-state-in-the-database.md)
   — an agent's `provisioning_since` and `runtime_since` and an
   `agent_events` table are kept by a trigger on `agents` and move only
   when a state changes; `listAgentEvents` answers the latest, newest

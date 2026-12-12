@@ -484,3 +484,23 @@ test("allows the two of a held mail for good", async () => {
 
   await waitFor(() => expect(approveMessage).toHaveBeenCalledWith("h1", true));
 });
+
+test("shows a bot's whole mailbox again after Needs you was chosen", async () => {
+  const inbox = vi.fn(async (who: string) =>
+    who === "ada"
+      ? [mail({ sender: "bo", recipient: "ada", body: "Lunch?" })]
+      : [mail({ read: true })],
+  );
+  render(<Inbox core={chatOf({ inbox, heldMessages: async () => [held] })} />);
+  await screen.findByRole("button", { name: /The report is ready/ });
+  fireEvent.click(screen.getByRole("button", { name: "Needs you" }));
+
+  fireEvent.change(screen.getByLabelText("Mailbox"), {
+    target: { value: "ada" },
+  });
+
+  expect(await screen.findByRole("button", { name: /Lunch\?/ })).toBeDefined();
+  expect(
+    screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed"),
+  ).toBe("true");
+});

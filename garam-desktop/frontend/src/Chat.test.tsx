@@ -768,3 +768,45 @@ test("has no topics to open, rename or close", async () => {
 
   expect(screen.queryByRole("button", { name: /topic/i })).toBeNull();
 });
+
+test("sends no mail with files or without words, and says so", async () => {
+  const sendMail = vi.fn(async () => {});
+  const sendWithFiles = vi.fn(async () => {});
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      botSettings={() => {}}
+      newBot={() => {}}
+      core={hubOf({ sendMail, sendWithFiles })}
+    />,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+  const file = new File(["hi"], "notes.txt", { type: "text/plain" });
+  fireEvent.change(
+    document.querySelector<HTMLInputElement>("input[type=file]")!,
+    { target: { files: [file] } },
+  );
+  await screen.findByText("notes.txt");
+
+  fireEvent.click(screen.getByRole("button", { name: "Mail" }));
+  fireEvent.change(screen.getByLabelText("Mail to Ada"), {
+    target: { value: "Read this" },
+  });
+
+  expect(screen.getByRole("status").textContent).toBe(
+    "A mail carries no files. Leave them out, or send as Chat.",
+  );
+  const send = screen.getByRole<HTMLButtonElement>("button", { name: "Send" });
+  expect(send.disabled).toBe(true);
+
+  fireEvent.click(screen.getByRole("button", { name: "Leave out notes.txt" }));
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(send.disabled).toBe(false);
+  fireEvent.change(screen.getByLabelText("Mail to Ada"), {
+    target: { value: " " },
+  });
+  expect(send.disabled).toBe(true);
+  expect(sendMail).not.toHaveBeenCalled();
+  expect(sendWithFiles).not.toHaveBeenCalled();
+});

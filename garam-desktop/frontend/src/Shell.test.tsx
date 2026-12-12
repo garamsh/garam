@@ -285,6 +285,10 @@ test("Ctrl+K lists the commands with the keys of the tabs, and runs one", async 
     "Ctrl+W",
   );
 
+  expect(
+    list.getByRole("button", { name: /List the commands/ }).textContent,
+  ).toContain("Ctrl+K");
+
   fireEvent.click(list.getByRole("button", { name: "Open Documents" }));
   expect(screen.queryByRole("dialog", { name: "Commands" })).toBeNull();
   expect(tabs()).toEqual([

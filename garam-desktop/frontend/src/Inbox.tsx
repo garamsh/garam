@@ -105,6 +105,8 @@ export function Inbox({ core }: { core: HubCore }) {
             value={box}
             onChange={(event) => {
               setBox(event.target.value);
+              // "Needs you" is the owner's alone.
+              setFilter("all");
               setSelected(undefined);
               opened.current = false;
             }}

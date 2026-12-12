@@ -30,6 +30,7 @@ export const SCREEN = "screen";
 // The keys that open and close a tab.
 export const NEW_TAB = "Ctrl+T";
 export const CLOSE_TAB = "Ctrl+W";
+export const COMMANDS = "Ctrl+K";
 
 // The strip above the screen: the screens open, the current one
 // joined to the screen below, and a way to open another.

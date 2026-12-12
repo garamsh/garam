@@ -32,6 +32,7 @@ export const ko: Record<Word, string> = {
   "commands.find": "명령 찾기",
   "commands.none": "찾는 명령이 없어요",
   "commands.closeTab": "탭 닫기",
+  "commands.list": "명령 목록 보기",
   "commands.open": "{name} 열기",
 
   "dock.chats": "채팅",

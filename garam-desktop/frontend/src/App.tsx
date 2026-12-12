@@ -36,7 +36,7 @@ import { MENU_WORDS, type MenuKey, menuOf, YOU } from "./shellMenu";
 import { SpaceMenu } from "./SpaceMenu";
 import { type Command, Commands } from "./Commands";
 import { useShortcuts } from "./shortcuts";
-import { CLOSE_TAB, NEW_TAB, type Tab, TabBar } from "./TabBar";
+import { CLOSE_TAB, COMMANDS, NEW_TAB, type Tab, TabBar } from "./TabBar";
 import { SignIn } from "./SignIn";
 import { StarsContext, useStoredStars } from "./stars";
 
@@ -537,6 +537,12 @@ export function App({ core }: { core: Core }) {
       label: t("commands.closeTab"),
       keys: CLOSE_TAB,
       run: closeShown,
+    },
+    {
+      key: "commands",
+      label: t("commands.list"),
+      keys: COMMANDS,
+      run: () => setCommandsOpen(true),
     },
     ...menus.map((menu) => ({
       key: menu,

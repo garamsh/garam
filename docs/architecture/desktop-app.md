@@ -77,8 +77,8 @@ answers such a refusal as `permission denied`, not as a role,
 A menu picked drills down: the column shows that
 screen's list under a top row, as tall as the tab bar, with a back
 arrow to the menu. The screens whose list lives in the column (Chat,
-Bots) place it there through a slot of the shell; the others keep their
-list in the screen. Each screen opened keeps a tab in the tab bar, named
+Bots, Documents and Inbox, ADR-0264 amending ADR-0261) place it there
+through a slot of the shell; the others keep their list in the screen. Each screen opened keeps a tab in the tab bar, named
 by its space and menu, and closing the one shown opens its neighbour.
 The dock, at the bottom right, starts collapsed, lists the bots the Chat
 screen lists, and opens one as a chat room, or as the full Chat screen;

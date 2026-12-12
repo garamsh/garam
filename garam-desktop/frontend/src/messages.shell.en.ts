@@ -111,6 +111,8 @@ export const shellEn = {
   "conversation.attach": "Attach files",
   "conversation.files": "Files to send",
   "conversation.detach": "Leave out {name}",
+  "conversation.mailNoFiles":
+    "A mail carries no files. Leave them out, or send as Chat.",
   "conversation.more": "More",
   "conversation.withBots": "With bots",
   "conversation.you": "You",

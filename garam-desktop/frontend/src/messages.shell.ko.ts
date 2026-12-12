@@ -111,6 +111,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "conversation.attach": "파일 붙이기",
   "conversation.files": "보낼 파일",
   "conversation.detach": "{name} 빼기",
+  "conversation.mailNoFiles":
+    "메일에는 파일을 담을 수 없습니다. 파일을 빼거나 채팅으로 보내세요.",
   "conversation.more": "더 보기",
   "conversation.withBots": "봇과 함께",
   "conversation.you": "나",

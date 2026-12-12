@@ -125,8 +125,12 @@ export function Conversation({
   const waiting = entries?.some(
     (entry) => entry.task === "pending" || entry.task === "given",
   );
+  // A mail carries words alone; a chat takes words, files or both.
+  const sendable = asMail
+    ? Boolean(draft.trim()) && files.length === 0
+    : Boolean(draft.trim() || files.length);
   const send = () => {
-    if (sending || !(draft.trim() || files.length)) return;
+    if (sending || !sendable) return;
     setSending(true);
     setSendFailure(undefined);
     setMailed(false);
@@ -315,6 +319,11 @@ export function Conversation({
               ))}
             </ul>
           )}
+          {asMail && files.length > 0 && (
+            <p role="status" className="px-1 text-xs text-warn">
+              {t("conversation.mailNoFiles")}
+            </p>
+          )}
           <Textarea
             autoFocus
             aria-label={t(
@@ -398,7 +407,7 @@ export function Conversation({
               className={engine ? "" : "ml-auto"}
               aria-label={t("conversation.send")}
               title={t("conversation.send")}
-              disabled={sending || !(draft.trim() || files.length)}
+              disabled={sending || !sendable}
             >
               <ArrowUpIcon aria-hidden />
             </Button>

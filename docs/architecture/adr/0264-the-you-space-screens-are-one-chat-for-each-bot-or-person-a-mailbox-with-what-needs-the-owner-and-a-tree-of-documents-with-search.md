@@ -1,6 +1,6 @@
 # ADR 0264: The You space's screens are one chat for each bot or person, a mailbox with what needs the owner, and a tree of documents with search
 
-> Status: accepted
+> Status: accepted; amends ADR-0261
 > Date: 2026-12-13
 
 Drafted for #2806 and #2821. The number is the next free on `dev` when
@@ -44,7 +44,15 @@ the pull request was pushed (0263 is used by open pull requests).
 7. **What the core cannot answer is left out, not faked:** the choices a
    bot asks of the owner, asking a bot about a document, the scope word
    of a folder, the live dot of a document row, and the organization tag
-   of a mail. Each is an issue.
+   of a mail. Each is an issue. The organization tag waits on a read
+   of the organization of one item: ADR-0262 records the organizations a
+   bot handled, and the core answers them for a bot, not for a mail or a
+   document.
+8. **Documents and Inbox place their lists in the column,** as Chat and
+   Bots do. This amends decision 3 of ADR-0261, which left every other
+   screen's list in the screen: the lists of Chat, Bots, Documents and
+   Inbox are placed in the column through its slot, and the rest keep
+   theirs in the screen.
 
 ## Consequences
 

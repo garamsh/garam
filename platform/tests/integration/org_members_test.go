@@ -45,7 +45,7 @@ func membersWorld(t *testing.T) (context.Context, *orgpg.Store, map[string]grn.G
 
 func TestRemoveMember_DropsItsGroupsInThatOrgOnly(t *testing.T) {
 	ctx, orgs, ids := membersWorld(t)
-	require.NoError(t, orgs.RemoveMember(ctx, grn.Org("acme"), ids["member"]))
+	require.NoError(t, orgs.RemoveMember(ctx, grn.Org("acme"), ids["member"], ""))
 
 	_, err := orgs.GetMember(ctx, grn.Org("acme"), ids["member"])
 	assert.ErrorIs(t, err, org.ErrMemberNotFound)
@@ -59,30 +59,30 @@ func TestRemoveMember_DropsItsGroupsInThatOrgOnly(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []grn.GRN{ids["member"]}, kept)
 
-	assert.ErrorIs(t, orgs.RemoveMember(ctx, grn.Org("acme"), ids["member"]), org.ErrMemberNotFound)
+	assert.ErrorIs(t, orgs.RemoveMember(ctx, grn.Org("acme"), ids["member"], ""), org.ErrMemberNotFound)
 }
 
 func TestSetMemberRole_RefusesToDemoteTheLastOwner(t *testing.T) {
 	ctx, orgs, ids := membersWorld(t)
 	acme := grn.Org("acme")
-	_, err := orgs.SetMemberRole(ctx, acme, ids["owner"], org.RoleAdmin)
+	_, err := orgs.SetMemberRole(ctx, acme, ids["owner"], org.RoleAdmin, "")
 	assert.ErrorIs(t, err, org.ErrLastOwner)
-	assert.ErrorIs(t, orgs.RemoveMember(ctx, acme, ids["owner"]), org.ErrLastOwner)
+	assert.ErrorIs(t, orgs.RemoveMember(ctx, acme, ids["owner"], ""), org.ErrLastOwner)
 
-	m, err := orgs.SetMemberRole(ctx, acme, ids["admin"], org.RoleOwner)
+	m, err := orgs.SetMemberRole(ctx, acme, ids["admin"], org.RoleOwner, "")
 	require.NoError(t, err)
 	assert.Equal(t, org.RoleOwner, m.Role)
-	_, err = orgs.SetMemberRole(ctx, acme, ids["owner"], org.RoleAdmin)
+	_, err = orgs.SetMemberRole(ctx, acme, ids["owner"], org.RoleAdmin, "")
 	require.NoError(t, err)
 
-	_, err = orgs.SetMemberRole(ctx, acme, grn.New(grn.RootOwner, user.ServiceType, "nobody"), org.RoleAdmin)
+	_, err = orgs.SetMemberRole(ctx, acme, grn.New(grn.RootOwner, user.ServiceType, "nobody"), org.RoleAdmin, "")
 	assert.ErrorIs(t, err, org.ErrMemberNotFound)
 }
 
 func TestMembers_TwoOwnersLeavingTogetherLeaveOne(t *testing.T) {
 	ctx, orgs, ids := membersWorld(t)
 	acme := grn.Org("acme")
-	_, err := orgs.SetMemberRole(ctx, acme, ids["admin"], org.RoleOwner)
+	_, err := orgs.SetMemberRole(ctx, acme, ids["admin"], org.RoleOwner, "")
 	require.NoError(t, err)
 
 	var wg sync.WaitGroup
@@ -91,7 +91,7 @@ func TestMembers_TwoOwnersLeavingTogetherLeaveOne(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			errs[i] = orgs.RemoveMember(ctx, acme, ids[n])
+			errs[i] = orgs.RemoveMember(ctx, acme, ids[n], "")
 		}()
 	}
 	wg.Wait()
@@ -118,6 +118,7 @@ func TestTransferOwnership_SwapsRolesAtomically(t *testing.T) {
 	ctx, orgs, ids := membersWorld(t)
 	acme := grn.Org("acme")
 	assert.ErrorIs(t, orgs.TransferOwnership(ctx, acme, ids["admin"], ids["member"]), org.ErrNotOwner)
+	assert.ErrorIs(t, orgs.TransferOwnership(ctx, acme, ids["owner"], ids["owner"]), org.ErrAlreadyOwner)
 	assert.ErrorIs(t, orgs.TransferOwnership(ctx, acme, ids["owner"], grn.New(grn.RootOwner, user.ServiceType, "nobody")), org.ErrMemberNotFound)
 
 	require.NoError(t, orgs.TransferOwnership(ctx, acme, ids["owner"], ids["admin"]))
@@ -127,4 +128,22 @@ func TestTransferOwnership_SwapsRolesAtomically(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, org.RoleOwner, to.Role)
 	assert.Equal(t, org.RoleAdmin, from.Role)
+}
+
+// TestMembers_ARoleThatChangedUnderTheCheckIsRefused: the role the
+// caller was authorized against is compared with the one the locked row
+// holds, so an administrator who read "member" cannot demote or remove
+// the owner a promotion has just made (ADR-0241 item 2).
+func TestMembers_ARoleThatChangedUnderTheCheckIsRefused(t *testing.T) {
+	ctx, orgs, ids := membersWorld(t)
+	acme := grn.Org("acme")
+	_, err := orgs.SetMemberRole(ctx, acme, ids["member"], org.RoleOwner, org.RoleMember)
+	require.NoError(t, err)
+
+	_, err = orgs.SetMemberRole(ctx, acme, ids["member"], org.RoleMember, org.RoleMember)
+	assert.ErrorIs(t, err, org.ErrRoleChanged)
+	assert.ErrorIs(t, orgs.RemoveMember(ctx, acme, ids["member"], org.RoleMember), org.ErrRoleChanged)
+	got, err := orgs.GetMember(ctx, acme, ids["member"])
+	require.NoError(t, err)
+	assert.Equal(t, org.RoleOwner, got.Role)
 }

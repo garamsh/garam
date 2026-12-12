@@ -72,25 +72,50 @@ func TestUpdateOrgMember_Refusals(t *testing.T) {
 		target grn.GRN
 		body   string
 		status int
+		stays  org.Role
 	}{
-		{"member cannot change roles", m.member, m.adminG, `{"role":"member"}`, http.StatusForbidden},
-		{"admin cannot grant ownership", m.admin, m.memberG, `{"role":"owner"}`, http.StatusForbidden},
-		{"admin cannot demote an owner", m.admin, m.ownerG, `{"role":"member"}`, http.StatusForbidden},
-		{"last owner cannot be demoted", m.owner, m.ownerG, `{"role":"admin"}`, http.StatusConflict},
-		{"unknown role", m.owner, m.memberG, `{"role":"root"}`, http.StatusBadRequest},
-		{"not a member", m.owner, grn.New("root", user.ServiceType, "nobody"), `{"role":"admin"}`, http.StatusNotFound},
+		{"member cannot change roles", m.member, m.adminG, `{"role":"member"}`, http.StatusForbidden, org.RoleAdmin},
+		{"admin cannot grant ownership", m.admin, m.memberG, `{"role":"owner"}`, http.StatusForbidden, org.RoleMember},
+		{"admin cannot demote an owner", m.admin, m.ownerG, `{"role":"member"}`, http.StatusForbidden, org.RoleOwner},
+		{"last owner cannot be demoted", m.owner, m.ownerG, `{"role":"admin"}`, http.StatusConflict, org.RoleOwner},
+		{"unknown role", m.owner, m.memberG, `{"role":"root"}`, http.StatusBadRequest, org.RoleMember},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			before := m.roleOf(t, m.memberG)
 			rec := m.do(t, "PATCH", m.path(tt.target), tt.body, tt.cookie)
 			assert.Equal(t, tt.status, rec.Code)
-			assert.Equal(t, before, m.roleOf(t, m.memberG))
+			assert.Equal(t, tt.stays, m.roleOf(t, tt.target), "the row the refusal protects")
 		})
 	}
 	rec := m.do(t, "PATCH", m.path(m.ownerG), `{"role":"admin"}`, m.owner)
 	assert.Equal(t, org.ReasonLastOwner, *decodeBody[apigen.Error](t, rec).Reason)
-	assert.Equal(t, org.RoleOwner, m.roleOf(t, m.ownerG))
+}
+
+// TestMembers_AMemberOfAnotherOrgIsNotFoundHere holds the org scoping:
+// a real member of org B, addressed through org A, is 404 for every
+// operation, and keeps its role and membership in B.
+func TestMembers_AMemberOfAnotherOrgIsNotFoundHere(t *testing.T) {
+	m := newMemberFixture(t)
+	other := m.fixture.sessionCookieFor(t, "other-owner-sub", "Other")
+	otherSlug := createOrg(t, m.fixture, other, "globex")
+	otherG := userGRNOf("other-owner-sub")
+	m.permit(
+		permission{m.ownerG, org.ActionOrgInvite}, permission{m.ownerG, org.ActionOrgDelete}, permission{m.ownerG, org.ActionOrgRead},
+	)
+
+	assert.Equal(t, http.StatusNotFound, m.do(t, "PATCH", m.path(otherG), `{"role":"member"}`, m.owner).Code)
+	assert.Equal(t, http.StatusNotFound, m.do(t, "DELETE", m.path(otherG), "", m.owner).Code)
+	assert.Equal(t, http.StatusNotFound,
+		m.do(t, "POST", "/orgs/"+m.slug+"/transfer-ownership", `{"to":"`+otherG.String()+`"}`, m.owner).Code)
+	got, err := m.orgs.GetMember(testCtx(t), grn.Org(otherSlug), otherG)
+	require.NoError(t, err)
+	assert.Equal(t, org.RoleOwner, got.Role)
+}
+
+func TestMembers_NotFoundForNobody(t *testing.T) {
+	m := newMemberFixture(t)
+	nobody := grn.New("root", user.ServiceType, "nobody")
+	assert.Equal(t, http.StatusNotFound, m.do(t, "PATCH", m.path(nobody), `{"role":"admin"}`, m.owner).Code)
 }
 
 func TestUpdateOrgMember_OwnerGrantsAndDemotes(t *testing.T) {
@@ -110,6 +135,7 @@ func TestRemoveOrgMember(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, m.do(t, "DELETE", m.path(m.ownerG), "", m.admin).Code)
 	assert.Equal(t, http.StatusConflict, m.do(t, "DELETE", m.path(m.ownerG), "", m.owner).Code)
 	assert.Equal(t, http.StatusNotFound, m.do(t, "DELETE", m.path(grn.New("root", user.ServiceType, "nobody")), "", m.owner).Code)
+	assert.Equal(t, org.RoleOwner, m.roleOf(t, m.ownerG))
 	assert.Equal(t, http.StatusUnauthorized, m.do(t, "DELETE", m.path(m.memberG), "").Code)
 
 	rec := m.do(t, "DELETE", m.path(m.memberG), "", m.admin)
@@ -135,6 +161,12 @@ func TestTransferOrgOwnership(t *testing.T) {
 	url := "/orgs/" + m.slug + "/transfer-ownership"
 	assert.Equal(t, http.StatusForbidden, m.do(t, "POST", url, `{"to":"`+m.memberG.String()+`"}`, m.admin).Code)
 	assert.Equal(t, http.StatusBadRequest, m.do(t, "POST", url, `{"to":"`+m.ownerG.String()+`"}`, m.owner).Code)
+	// Handing ownership to one who already owns it is refused, not a no-op.
+	_, err := m.orgs.SetMemberRole(testCtx(t), grn.Org(m.slug), m.adminG, org.RoleOwner, "")
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusConflict, m.do(t, "POST", url, `{"to":"`+m.adminG.String()+`"}`, m.owner).Code)
+	_, err = m.orgs.SetMemberRole(testCtx(t), grn.Org(m.slug), m.adminG, org.RoleAdmin, "")
+	require.NoError(t, err)
 	assert.Equal(t, http.StatusNotFound, m.do(t, "POST", url, `{"to":"`+grn.New("root", user.ServiceType, "nobody").String()+`"}`, m.owner).Code)
 
 	rec := m.do(t, "POST", url, `{"to":"`+m.adminG.String()+`"}`, m.owner)

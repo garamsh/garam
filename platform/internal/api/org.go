@@ -553,7 +553,7 @@ func (s *Server) UpdateOrgMember(w http.ResponseWriter, r *http.Request, orgSlug
 			return
 		}
 	}
-	m, err := s.orgs.SetMemberRole(r.Context(), g, target, role)
+	m, err := s.orgs.SetMemberRole(r.Context(), g, target, role, cur.Role)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -599,7 +599,7 @@ func (s *Server) RemoveOrgMember(w http.ResponseWriter, r *http.Request, orgSlug
 			return
 		}
 	}
-	s.removeMember(w, r, g, target)
+	s.removeMember(w, r, g, target, cur.Role)
 }
 
 // LeaveOrg removes the caller from the organization. It asks for
@@ -615,13 +615,13 @@ func (s *Server) LeaveOrg(w http.ResponseWriter, r *http.Request, orgSlug apigen
 		writeError(w, err)
 		return
 	}
-	s.removeMember(w, r, g, u.GRN)
+	s.removeMember(w, r, g, u.GRN, "")
 }
 
 // removeMember ends the membership and waits for the policy service to
 // drop the member's role link and group memberships.
-func (s *Server) removeMember(w http.ResponseWriter, r *http.Request, g, target grn.GRN) {
-	if err := s.orgs.RemoveMember(r.Context(), g, target); err != nil {
+func (s *Server) removeMember(w http.ResponseWriter, r *http.Request, g, target grn.GRN, authorizedAs org.Role) {
+	if err := s.orgs.RemoveMember(r.Context(), g, target, authorizedAs); err != nil {
 		writeError(w, err)
 		return
 	}

@@ -35,6 +35,8 @@ var (
 	ErrInvitationAccepted    = errorx.NewWithReason(errorx.KindFailedPrecondition, errorx.Reason{Code: ReasonInvitationAccepted}, "invitation already accepted")
 	ErrInvitationExpired     = errorx.NewWithReason(errorx.KindFailedPrecondition, errorx.Reason{Code: ReasonInvitationExpired}, "invitation expired")
 	ErrLastOwner             = errorx.NewWithReason(errorx.KindFailedPrecondition, errorx.Reason{Code: ReasonLastOwner}, "an organization keeps at least one owner")
+	ErrRoleChanged           = errorx.New(errorx.KindFailedPrecondition, "the member's role changed since it was read; read it again")
+	ErrAlreadyOwner          = errorx.New(errorx.KindFailedPrecondition, "the member already owns the organization")
 	ErrNotOwner              = errorx.New(errorx.KindPermissionDenied, "only an owner hands over ownership")
 	ErrMemberAlreadyExists   = errorx.New(errorx.KindAlreadyExists, "org member already exists")
 	ErrMemberOfAnotherOrg    = errorx.New(errorx.KindFailedPrecondition, "member is owned by another org")

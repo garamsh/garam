@@ -64,13 +64,16 @@ func ownerCount(ctx context.Context, tx pgx.Tx, op string, orgGRN grn.GRN) (int,
 }
 
 // SetMemberRole changes a user's role in an org.
-func (s *Store) SetMemberRole(ctx context.Context, orgGRN, userGRN grn.GRN, role org.Role) (*org.Membership, error) {
+func (s *Store) SetMemberRole(ctx context.Context, orgGRN, userGRN grn.GRN, role, authorizedAs org.Role) (*org.Membership, error) {
 	const op = "set member role"
 	var out *org.Membership
 	err := s.changeMembers(ctx, op, orgGRN, func(tx pgx.Tx) error {
 		cur, err := roleOf(ctx, tx, op, orgGRN, userGRN)
 		if err != nil {
 			return err
+		}
+		if authorizedAs != "" && cur != authorizedAs {
+			return org.ErrRoleChanged
 		}
 		if cur == org.RoleOwner && role != org.RoleOwner {
 			n, err := ownerCount(ctx, tx, op, orgGRN)
@@ -98,12 +101,15 @@ func (s *Store) SetMemberRole(ctx context.Context, orgGRN, userGRN grn.GRN, role
 
 // RemoveMember ends a user's membership in an org with its group and
 // project memberships there.
-func (s *Store) RemoveMember(ctx context.Context, orgGRN, userGRN grn.GRN) error {
+func (s *Store) RemoveMember(ctx context.Context, orgGRN, userGRN grn.GRN, authorizedAs org.Role) error {
 	const op = "remove member"
 	return s.changeMembers(ctx, op, orgGRN, func(tx pgx.Tx) error {
 		cur, err := roleOf(ctx, tx, op, orgGRN, userGRN)
 		if err != nil {
 			return err
+		}
+		if authorizedAs != "" && cur != authorizedAs {
+			return org.ErrRoleChanged
 		}
 		if cur == org.RoleOwner {
 			n, err := ownerCount(ctx, tx, op, orgGRN)
@@ -148,8 +154,7 @@ func (s *Store) TransferOwnership(ctx context.Context, orgGRN, from, to grn.GRN)
 			return err
 		}
 		if toRole == org.RoleOwner {
-			// Nothing to hand over: the other already owns.
-			return nil
+			return org.ErrAlreadyOwner
 		}
 		q := db.New(tx)
 		for _, c := range []struct {

@@ -636,12 +636,15 @@ func (s *fakeOrgStore) ListMembers(_ context.Context, orgGRN grn.GRN) ([]*org.Me
 	return out, nil
 }
 
-func (s *fakeOrgStore) SetMemberRole(_ context.Context, orgGRN, userGRN grn.GRN, role org.Role) (*org.Membership, error) {
+func (s *fakeOrgStore) SetMemberRole(_ context.Context, orgGRN, userGRN grn.GRN, role, authorizedAs org.Role) (*org.Membership, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	m, ok := s.members[memberKey(orgGRN, userGRN)]
 	if !ok {
 		return nil, org.ErrMemberNotFound
+	}
+	if authorizedAs != "" && m.Role != authorizedAs {
+		return nil, org.ErrRoleChanged
 	}
 	if m.Role == org.RoleOwner && role != org.RoleOwner && s.ownersLocked(orgGRN) <= 1 {
 		return nil, org.ErrLastOwner
@@ -652,12 +655,15 @@ func (s *fakeOrgStore) SetMemberRole(_ context.Context, orgGRN, userGRN grn.GRN,
 	return &next, nil
 }
 
-func (s *fakeOrgStore) RemoveMember(_ context.Context, orgGRN, userGRN grn.GRN) error {
+func (s *fakeOrgStore) RemoveMember(_ context.Context, orgGRN, userGRN grn.GRN, authorizedAs org.Role) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	m, ok := s.members[memberKey(orgGRN, userGRN)]
 	if !ok {
 		return org.ErrMemberNotFound
+	}
+	if authorizedAs != "" && m.Role != authorizedAs {
+		return org.ErrRoleChanged
 	}
 	if m.Role == org.RoleOwner && s.ownersLocked(orgGRN) <= 1 {
 		return org.ErrLastOwner
@@ -681,7 +687,7 @@ func (s *fakeOrgStore) TransferOwnership(_ context.Context, orgGRN, from, to grn
 		return org.ErrNotOwner
 	}
 	if t.Role == org.RoleOwner {
-		return nil
+		return org.ErrAlreadyOwner
 	}
 	fn, tn := *f, *t
 	fn.Role, tn.Role = t.Role, org.RoleOwner

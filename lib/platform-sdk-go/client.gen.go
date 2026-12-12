@@ -4889,7 +4889,7 @@ type ClientInterface interface {
 
 	// TransferOrgOwnershipWithBody Hand the caller's ownership to another member. Requires `iam:org.delete`.
 	//
-	// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. The answer waits until the policy service holds both roles.
+	// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. A member who already owns the organization is 409: there is nothing to hand over. The answer waits until the policy service holds both roles.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4898,7 +4898,7 @@ type ClientInterface interface {
 
 	// TransferOrgOwnership Hand the caller's ownership to another member. Requires `iam:org.delete`.
 	//
-	// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. The answer waits until the policy service holds both roles.
+	// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. A member who already owns the organization is 409: there is nothing to hand over. The answer waits until the policy service holds both roles.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -7956,7 +7956,7 @@ func (c *Client) ListSendEvents(ctx context.Context, org Org, params *ListSendEv
 
 // TransferOrgOwnershipWithBody Hand the caller's ownership to another member. Requires `iam:org.delete`.
 //
-// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. The answer waits until the policy service holds both roles.
+// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. A member who already owns the organization is 409: there is nothing to hand over. The answer waits until the policy service holds both roles.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7975,7 +7975,7 @@ func (c *Client) TransferOrgOwnershipWithBody(ctx context.Context, org Org, cont
 
 // TransferOrgOwnership Hand the caller's ownership to another member. Requires `iam:org.delete`.
 //
-// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. The answer waits until the policy service holds both roles.
+// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. A member who already owns the organization is 409: there is nothing to hand over. The answer waits until the policy service holds both roles.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15704,7 +15704,7 @@ type ClientWithResponsesInterface interface {
 
 	// TransferOrgOwnershipWithBodyWithResponse Hand the caller's ownership to another member. Requires `iam:org.delete`.
 	//
-	// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. The answer waits until the policy service holds both roles.
+	// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. A member who already owns the organization is 409: there is nothing to hand over. The answer waits until the policy service holds both roles.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -15713,7 +15713,7 @@ type ClientWithResponsesInterface interface {
 
 	// TransferOrgOwnershipWithResponse Hand the caller's ownership to another member. Requires `iam:org.delete`.
 	//
-	// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. The answer waits until the policy service holds both roles.
+	// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. A member who already owns the organization is 409: there is nothing to hand over. The answer waits until the policy service holds both roles.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24062,6 +24062,8 @@ type TransferOrgOwnershipResponse struct {
 	JSON403 *Error
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -24082,6 +24084,11 @@ func (r TransferOrgOwnershipResponse) GetJSON403() *Error {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r TransferOrgOwnershipResponse) GetJSON404() *Error {
 	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r TransferOrgOwnershipResponse) GetJSON409() *Error {
+	return r.JSON409
 }
 
 // GetBody returns the raw response body bytes
@@ -26748,7 +26755,7 @@ func (c *ClientWithResponses) ListSendEventsWithResponse(ctx context.Context, or
 
 // TransferOrgOwnershipWithBodyWithResponse Hand the caller's ownership to another member. Requires `iam:org.delete`.
 //
-// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. The answer waits until the policy service holds both roles.
+// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. A member who already owns the organization is 409: there is nothing to hand over. The answer waits until the policy service holds both roles.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26763,7 +26770,7 @@ func (c *ClientWithResponses) TransferOrgOwnershipWithBodyWithResponse(ctx conte
 
 // TransferOrgOwnershipWithResponse Hand the caller's ownership to another member. Requires `iam:org.delete`.
 //
-// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. The answer waits until the policy service holds both roles.
+// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. A member who already owns the organization is 409: there is nothing to hand over. The answer waits until the policy service holds both roles.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33605,6 +33612,13 @@ func ParseTransferOrgOwnershipResponse(rsp *http.Response) (*TransferOrgOwnershi
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 

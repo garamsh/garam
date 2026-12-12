@@ -1221,7 +1221,9 @@ paths:
         transaction: the member becomes an owner and the caller takes the
         role the member held. Other owners are untouched. The named
         member must belong to the organization and not be the caller.
-        The answer waits until the policy service holds both roles.
+        A member who already owns the organization is 409: there is
+        nothing to hand over. The answer waits until the policy service
+        holds both roles.
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -1240,6 +1242,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
   /orgs/{org}/groups:
     post:

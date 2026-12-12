@@ -89,16 +89,20 @@ type Store interface {
 	// transaction. It returns ErrMemberNotFound when the pair names no
 	// Membership, which an Organization that does not exist does too,
 	// and ErrLastOwner when the user is the org's only owner (ADR-0241).
-	RemoveMember(ctx context.Context, orgGRN, userGRN grn.GRN) error
+	// A non-empty authorizedAs is the role the caller's authorization
+	// was decided against: where the locked row holds another, nothing
+	// changes and the answer is ErrRoleChanged. Leaving passes "".
+	RemoveMember(ctx context.Context, orgGRN, userGRN grn.GRN, authorizedAs Role) error
 	// SetMemberRole changes a user's role and returns the Membership as
 	// it now stands. It returns ErrMemberNotFound for a pair that names
 	// no Membership and ErrLastOwner when it would demote the org's only
-	// owner.
-	SetMemberRole(ctx context.Context, orgGRN, userGRN grn.GRN, role Role) (*Membership, error)
+	// owner. authorizedAs is as for RemoveMember.
+	SetMemberRole(ctx context.Context, orgGRN, userGRN grn.GRN, role, authorizedAs Role) (*Membership, error)
 	// TransferOwnership swaps the roles of from, an owner, and to, in one
 	// transaction: to becomes an owner and from takes the role to held.
-	// It returns ErrMemberNotFound when either is not a member and
-	// ErrNotOwner when from is no owner.
+	// It returns ErrMemberNotFound when either is not a member,
+	// ErrNotOwner when from is no owner and ErrAlreadyOwner when to is
+	// one.
 	TransferOwnership(ctx context.Context, orgGRN, from, to grn.GRN) error
 	ListOrgsByMember(ctx context.Context, userGRN grn.GRN, f listfilter.Filter) ([]*Organization, error)
 

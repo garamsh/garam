@@ -29,7 +29,12 @@ Drafted for #1718. The number follows 0238, the highest on `dev`; 0239
    administrator hold). Granting ownership, taking it from an owner,
    removing an owner and transferring ask `iam:org.delete`
    (`ActionOwnerManage`, the owner's alone). An administrator therefore
-   cannot reach an owner, or make themselves one. Leaving asks
+   cannot reach an owner, or make themselves one. The role the check
+   was decided against travels to the store, which compares it with the
+   locked row and writes nothing where it differs (409
+   `failed_precondition`; the caller reads again), so a promotion that
+   lands between the check and the write is not demoted or removed on
+   an administrator's authority. Leaving asks
    membership only (`iam:org.read`, which every role holds).
 3. **Removal is complete in its org.** The `org_members` row and the
    member's group and project memberships of that org go in one
@@ -46,7 +51,7 @@ Drafted for #1718. The number follows 0238, the highest on `dev`; 0239
    registration, which has no org yet.
 5. **Transfer swaps two roles.** The caller, an owner, becomes what the
    named member was and the member becomes an owner, in one
-   transaction; other owners are untouched, and naming oneself is 400.
+   transaction; other owners are untouched, and naming oneself is 400 and naming one who already owns is 409.
 6. **Each waits for the policy service.** The handlers await the role
    link mark of each member changed and, on removal, the member's mark
    (ADR-0165), so the answer means the new role is in force.

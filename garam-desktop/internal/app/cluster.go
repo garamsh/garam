@@ -29,9 +29,20 @@ type Placed struct {
 	NotHosted []string `json:"notHosted"`
 }
 
+// Clusters lists the clusters the person registered, which the default
+// cluster is not one of.
+func (s *ClusterService) Clusters(ctx context.Context) ([]account.Cluster, error) {
+	return s.account.Clusters(ctx)
+}
+
 // Bots lists the bots the person placed on the default cluster.
 func (s *ClusterService) Bots(ctx context.Context) ([]account.ClusterBot, error) {
-	return s.account.ClusterBots(ctx)
+	return s.BotsAt(ctx, account.Cluster{})
+}
+
+// BotsAt lists the bots the person placed at at.
+func (s *ClusterService) BotsAt(ctx context.Context, at account.Cluster) ([]account.ClusterBot, error) {
+	return s.account.ClusterBotsAt(ctx, at)
 }
 
 // Place sends the bot of this PC named name to the default cluster, in
@@ -39,6 +50,13 @@ func (s *ClusterService) Bots(ctx context.Context) ([]account.ClusterBot, error)
 // one placed before. The bot of this PC stays as it is; what a cluster
 // cannot host is answered and not sent.
 func (s *ClusterService) Place(ctx context.Context, name string) (Placed, error) {
+	return s.PlaceAt(ctx, account.Cluster{}, name)
+}
+
+// PlaceAt sends the bot as Place does to at, the default cluster for
+// the zero Cluster or a cluster the person registered. The bot takes
+// the person's namespace there as well.
+func (s *ClusterService) PlaceAt(ctx context.Context, at account.Cluster, name string) (Placed, error) {
 	described, err := s.local.Describe(ctx, name)
 	if err != nil {
 		return Placed{}, err
@@ -51,7 +69,7 @@ func (s *ClusterService) Place(ctx context.Context, name string) (Placed, error)
 	if err != nil {
 		return Placed{}, err
 	}
-	bot, err := s.account.PlaceOnCluster(ctx, name, declared.Object)
+	bot, err := s.account.PlaceOnClusterAt(ctx, at, name, declared.Object)
 	if err != nil {
 		return Placed{}, err
 	}
@@ -61,5 +79,10 @@ func (s *ClusterService) Place(ctx context.Context, name string) (Placed, error)
 // Remove takes the bot named name off the default cluster. The bot of
 // this PC is not touched.
 func (s *ClusterService) Remove(ctx context.Context, name string) error {
-	return s.account.RemoveFromCluster(ctx, name)
+	return s.RemoveAt(ctx, account.Cluster{}, name)
+}
+
+// RemoveAt takes the bot off at.
+func (s *ClusterService) RemoveAt(ctx context.Context, at account.Cluster, name string) error {
+	return s.account.RemoveFromClusterAt(ctx, at, name)
 }

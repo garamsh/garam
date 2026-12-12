@@ -461,7 +461,13 @@ choices. The app sets that choice per bot and for the PC.
 
 A bot lives on this PC, and a signed-in person may also place it on
 their own instance of the default cluster
-([ADR-0252](./adr/0252-the-desktop-places-a-personal-bot-on-the-default-cluster-through-the-me-route-and-says-what-a-cluster-cannot-host.md)).
+([ADR-0252](./adr/0252-the-desktop-places-a-personal-bot-on-the-default-cluster-through-the-me-route-and-says-what-a-cluster-cannot-host.md))
+or on a cluster they registered, which the bot's screen offers in a
+choice beside the default cluster once there is one
+([ADR-0254](./adr/0254-a-person-registers-a-cluster-of-their-own-as-a-person-owned-connector-installation-and-places-a-personal-bot-on-it.md)).
+A bot placed on a registered cluster is written under
+`/me/installations/<installation>/instances/<instance>/declarations`
+in the same namespace `user-<id>`.
 
 - The bot's screen has a tab, Where it lives. It says the bot is on this
   PC as it is, and, once placed, on the default cluster, isolated.
@@ -635,6 +641,9 @@ account's places and bots are is the platform's.
 - [ADR-0252](./adr/0252-the-desktop-places-a-personal-bot-on-the-default-cluster-through-the-me-route-and-says-what-a-cluster-cannot-host.md)
   — the desktop places a personal bot on the default cluster through the
   `/me` route and says what a cluster cannot host
+- [ADR-0254](./adr/0254-a-person-registers-a-cluster-of-their-own-as-a-person-owned-connector-installation-and-places-a-personal-bot-on-it.md)
+  — a person registers a cluster of their own and places a personal
+  bot on it, which the bot's screen offers beside the default cluster
 - [ADR-0211](./adr/0211-the-desktop-app-requires-interface-12-0-1-or-later-and-0-2-to-stop-a-bot-after-its-task.md)
   — the releases of interface 12 the app requires
 - [ADR-0202](./adr/0202-the-desktop-app-is-a-wails-application-in-garam-desktop-with-a-go-core-and-two-clients-that-never-meet.md)

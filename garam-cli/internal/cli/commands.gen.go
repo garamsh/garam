@@ -502,7 +502,7 @@ var apiOperations = []apiOperation{
 			{Name: "actions", In: "body", Kind: "strings", Required: true, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "orgGrn", "appGrn", "incarnation", "botHosting", "createdBy", "createdAt"},
+		Columns:  []string{"grn", "orgGrn", "userGrn", "appGrn", "incarnation", "botHosting", "createdBy", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewAcceptInstallationActionsRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -511,7 +511,7 @@ var apiOperations = []apiOperation{
 		ID: "listInstallations", Method: "GET", Path: "/orgs/{org}/installations",
 		Words: []string{"installations"}, Verb: "list", Short: "List the apps an organization has installed. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"grn", "orgGrn", "appGrn", "incarnation", "botHosting", "createdBy", "createdAt"},
+		Columns: []string{"grn", "orgGrn", "userGrn", "appGrn", "incarnation", "botHosting", "createdBy", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListInstallationsRequest(server, path[0])
 		},
@@ -525,7 +525,7 @@ var apiOperations = []apiOperation{
 			{Name: "projects", In: "body", Kind: "strings", Required: false, Help: "The slugs of the projects its grants reach."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "orgGrn", "appGrn", "incarnation", "botHosting", "createdBy", "createdAt"},
+		Columns:  []string{"grn", "orgGrn", "userGrn", "appGrn", "incarnation", "botHosting", "createdBy", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCreateInstallationRequestWithBody(server, path[0], contentType, body)
 		},
@@ -534,7 +534,7 @@ var apiOperations = []apiOperation{
 		ID: "getInstallation", Method: "GET", Path: "/orgs/{org}/installations/{installation}",
 		Words: []string{"installations"}, Verb: "get", Short: "Read one of an organization's installations. Requires the `member` role.",
 		Args: []string{"installation"}, FromOrg: true,
-		Columns: []string{"grn", "orgGrn", "appGrn", "incarnation", "botHosting", "createdBy", "createdAt"},
+		Columns: []string{"grn", "orgGrn", "userGrn", "appGrn", "incarnation", "botHosting", "createdBy", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetInstallationRequest(server, path[0], path[1])
 		},
@@ -551,7 +551,7 @@ var apiOperations = []apiOperation{
 		ID: "grantInstallationBotHosting", Method: "PUT", Path: "/orgs/{org}/installations/{installation}/bot-hosting",
 		Words: []string{"installations", "bot-hosting"}, Verb: "grant", Short: "Grant an installation bot hosting. Requires the `owner` role.",
 		Args: []string{"installation"}, FromOrg: true,
-		Columns: []string{"grn", "orgGrn", "appGrn", "incarnation", "botHosting", "createdBy", "createdAt"},
+		Columns: []string{"grn", "orgGrn", "userGrn", "appGrn", "incarnation", "botHosting", "createdBy", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGrantInstallationBotHostingRequest(server, path[0], path[1])
 		},
@@ -568,7 +568,7 @@ var apiOperations = []apiOperation{
 		ID: "listInstances", Method: "GET", Path: "/orgs/{org}/installations/{installation}/instances",
 		Words: []string{"installations", "instances"}, Verb: "list", Short: "List an installation's instances. Requires the `member` role.",
 		Args: []string{"installation"}, FromOrg: true,
-		Columns: []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "createdBy", "createdAt", "defaultCluster"},
+		Columns: []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "userGrn", "createdBy", "createdAt", "defaultCluster"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListInstancesRequest(server, path[0], path[1])
 		},
@@ -583,7 +583,7 @@ var apiOperations = []apiOperation{
 			{Name: "kind", In: "body", Kind: "string", Required: false, Help: "At most 64 characters once surrounding space is trimmed."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"instance.grn", "instance.installationGrn", "instance.name", "instance.description", "instance.kind", "instance.orgGrn", "instance.createdBy", "instance.createdAt", "instance.defaultCluster", "registration.registrationToken", "registration.expiresAt"},
+		Columns:  []string{"instance.grn", "instance.installationGrn", "instance.name", "instance.description", "instance.kind", "instance.orgGrn", "instance.userGrn", "instance.createdBy", "instance.createdAt", "instance.defaultCluster", "registration.registrationToken", "registration.expiresAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCreateInstanceRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -592,7 +592,7 @@ var apiOperations = []apiOperation{
 		ID: "getInstance", Method: "GET", Path: "/orgs/{org}/installations/{installation}/instances/{instance}",
 		Words: []string{"installations", "instances"}, Verb: "get", Short: "Read one of an organization's instances. Requires the `member` role.",
 		Args: []string{"installation", "instance"}, FromOrg: true,
-		Columns: []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "createdBy", "createdAt", "defaultCluster"},
+		Columns: []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "userGrn", "createdBy", "createdAt", "defaultCluster"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetInstanceRequest(server, path[0], path[1], path[2])
 		},
@@ -607,7 +607,7 @@ var apiOperations = []apiOperation{
 			{Name: "kind", In: "body", Kind: "string", Required: false, Help: "At most 64 characters once surrounding space is trimmed."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "createdBy", "createdAt", "defaultCluster"},
+		Columns:  []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "userGrn", "createdBy", "createdAt", "defaultCluster"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewUpdateInstanceRequestWithBody(server, path[0], path[1], path[2], contentType, body)
 		},
@@ -1035,6 +1035,148 @@ var apiOperations = []apiOperation{
 		Args: []string{"installation", "instance", "declaration"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewDeleteInstanceDeclarationRequest(server, path[0], path[1], path[2], path[3])
+		},
+	},
+	{
+		ID: "listMyInstallations", Method: "GET", Path: "/me/installations",
+		Words: []string{"me", "installations"}, Verb: "list", Short: "List the installations the signed-in person holds.",
+		Args: []string(nil), FromOrg: false,
+		Columns: []string{"grn", "orgGrn", "userGrn", "appGrn", "incarnation", "botHosting", "createdBy", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyInstallationsRequest(server)
+		},
+	},
+	{
+		ID: "createMyInstallation", Method: "POST", Path: "/me/installations",
+		Words: []string{"me", "installations"}, Verb: "create", Short: "Install an app for the signed-in person, as their own.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "app", In: "body", Kind: "string", Required: true, Help: "The slug of the app to install."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "orgGrn", "userGrn", "appGrn", "incarnation", "botHosting", "createdBy", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCreateMyInstallationRequestWithBody(server, contentType, body)
+		},
+	},
+	{
+		ID: "getMyInstallation", Method: "GET", Path: "/me/installations/{installation}",
+		Words: []string{"me", "installations"}, Verb: "get", Short: "Read one of the signed-in person's installations.",
+		Args: []string{"installation"}, FromOrg: false,
+		Columns: []string{"grn", "orgGrn", "userGrn", "appGrn", "incarnation", "botHosting", "createdBy", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetMyInstallationRequest(server, path[0])
+		},
+	},
+	{
+		ID: "deleteMyInstallation", Method: "DELETE", Path: "/me/installations/{installation}",
+		Words: []string{"me", "installations"}, Verb: "delete", Short: "Uninstall an app the signed-in person installed.",
+		Args: []string{"installation"}, FromOrg: false,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteMyInstallationRequest(server, path[0])
+		},
+	},
+	{
+		ID: "listMyInstances", Method: "GET", Path: "/me/installations/{installation}/instances",
+		Words: []string{"me", "installations", "instances"}, Verb: "list", Short: "List the instances of one of the signed-in person's installations.",
+		Args: []string{"installation"}, FromOrg: false,
+		Columns: []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "userGrn", "createdBy", "createdAt", "defaultCluster"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyInstancesRequest(server, path[0])
+		},
+	},
+	{
+		ID: "createMyInstance", Method: "POST", Path: "/me/installations/{installation}/instances",
+		Words: []string{"me", "installations", "instances"}, Verb: "create", Short: "Create an instance's record on the signed-in person's installation.",
+		Args: []string{"installation"}, FromOrg: false,
+		Fields: []apiField{
+			{Name: "name", In: "body", Kind: "string", Required: false, Help: "At most 100 characters once surrounding space is trimmed, and at least one."},
+			{Name: "description", In: "body", Kind: "string", Required: false, Help: "At most 1000 characters once surrounding space is trimmed."},
+			{Name: "kind", In: "body", Kind: "string", Required: false, Help: "At most 64 characters once surrounding space is trimmed."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"instance.grn", "instance.installationGrn", "instance.name", "instance.description", "instance.kind", "instance.orgGrn", "instance.userGrn", "instance.createdBy", "instance.createdAt", "instance.defaultCluster", "registration.registrationToken", "registration.expiresAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCreateMyInstanceRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "getMyInstance", Method: "GET", Path: "/me/installations/{installation}/instances/{instance}",
+		Words: []string{"me", "installations", "instances"}, Verb: "get", Short: "Read one of the signed-in person's instances.",
+		Args: []string{"installation", "instance"}, FromOrg: false,
+		Columns: []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "userGrn", "createdBy", "createdAt", "defaultCluster"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetMyInstanceRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "deleteMyInstance", Method: "DELETE", Path: "/me/installations/{installation}/instances/{instance}",
+		Words: []string{"me", "installations", "instances"}, Verb: "delete", Short: "Remove an instance of the signed-in person's installation.",
+		Args: []string{"installation", "instance"}, FromOrg: false,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteMyInstanceRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "reissueMyInstanceRegistrationToken", Method: "POST", Path: "/me/installations/{installation}/instances/{instance}/registration-token",
+		Words: []string{"me", "installations", "instances", "registration-token"}, Verb: "reissue", Short: "Answer a new registration token for one of the signed-in person's instances.",
+		Args: []string{"installation", "instance"}, FromOrg: false,
+		Columns: []string{"registrationToken", "expiresAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewReissueMyInstanceRegistrationTokenRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "listMyInstanceDeclarations", Method: "GET", Path: "/me/installations/{installation}/instances/{instance}/declarations",
+		Words: []string{"me", "installations", "instances", "declarations"}, Verb: "list", Short: "List the declarations placed on one of the signed-in person's instances.",
+		Args: []string{"installation", "instance"}, FromOrg: false,
+		Columns: []string{"id", "instance", "generation", "createdAt", "updatedAt"},
+		Rows:    "declarations",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyInstanceDeclarationsRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "createMyInstanceDeclaration", Method: "POST", Path: "/me/installations/{installation}/instances/{instance}/declarations",
+		Words: []string{"me", "installations", "instances", "declarations"}, Verb: "create", Short: "Place a new declaration on one of the signed-in person's instances.",
+		Args: []string{"installation", "instance"}, FromOrg: false,
+		Fields: []apiField{
+			{Name: "object", In: "body", Kind: "json", Required: true, Help: "An object of a kind cluster-connection v1alpha1 declares (DECL-7): `apiVersion`, `kind`, `metadata.namespace`, `metadata.name`, optional `metadata.labels` and `metadata.annotations`, and `spec`."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "instance", "generation", "createdAt", "updatedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCreateMyInstanceDeclarationRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "getMyInstanceDeclaration", Method: "GET", Path: "/me/installations/{installation}/instances/{instance}/declarations/{declaration}",
+		Words: []string{"me", "installations", "instances", "declarations"}, Verb: "get", Short: "Read one live declaration on the signed-in person's instance.",
+		Args: []string{"installation", "instance", "declaration"}, FromOrg: false,
+		Columns: []string{"id", "instance", "generation", "createdAt", "updatedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetMyInstanceDeclarationRequest(server, path[0], path[1], path[2])
+		},
+	},
+	{
+		ID: "putMyInstanceDeclaration", Method: "PUT", Path: "/me/installations/{installation}/instances/{instance}/declarations/{declaration}",
+		Words: []string{"me", "installations", "instances", "declarations"}, Verb: "put", Short: "Place a declaration on the signed-in person's instance under the identifier named, or its next generation.",
+		Args: []string{"installation", "instance", "declaration"}, FromOrg: false,
+		Fields: []apiField{
+			{Name: "object", In: "body", Kind: "json", Required: true, Help: "An object of a kind cluster-connection v1alpha1 declares (DECL-7): `apiVersion`, `kind`, `metadata.namespace`, `metadata.name`, optional `metadata.labels` and `metadata.annotations`, and `spec`."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "instance", "generation", "createdAt", "updatedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPutMyInstanceDeclarationRequestWithBody(server, path[0], path[1], path[2], contentType, body)
+		},
+	},
+	{
+		ID: "deleteMyInstanceDeclaration", Method: "DELETE", Path: "/me/installations/{installation}/instances/{instance}/declarations/{declaration}",
+		Words: []string{"me", "installations", "instances", "declarations"}, Verb: "delete", Short: "Tombstone a declaration on the signed-in person's instance.",
+		Args: []string{"installation", "instance", "declaration"}, FromOrg: false,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteMyInstanceDeclarationRequest(server, path[0], path[1], path[2])
 		},
 	},
 	{

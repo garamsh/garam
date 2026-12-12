@@ -155,6 +155,7 @@ test("makes the assistant with its look and opens its chat", async () => {
     size: "",
     sessionFiles: false,
     model: "",
+    workerModel: "",
     workspaceKind: "",
     look: JSON.stringify({
       color: "teal",
@@ -431,4 +432,84 @@ test("offers no model where the engine lists none", async () => {
   fireEvent.click(screen.getByRole("button", { name: "More settings" }));
 
   expect(screen.queryByRole("combobox", { name: "Model" })).toBeNull();
+});
+
+test("sends the model its tasks run on apart from the bot's own", async () => {
+  const { core, createBot } = pc({ login: loggedIn });
+  render(<App core={core} />);
+  await heading("Make your personal assistant");
+  fill("Name", "Loa");
+  fill("What is it for?", "Plans my week");
+
+  fireEvent.click(screen.getByRole("button", { name: "More settings" }));
+  const worker = screen.getByRole<HTMLSelectElement>("combobox", {
+    name: "Model for its tasks",
+  });
+  expect(worker.value).toBe("");
+  expect(
+    within(worker)
+      .getAllByRole("option")
+      .map((option) => option.textContent),
+  ).toEqual(["Same as its model", "Opus 5.5", "Sonnet 5.5"]);
+  fireEvent.change(screen.getByRole("combobox", { name: "Model" }), {
+    target: { value: "claude-opus-5-5" },
+  });
+  fireEvent.change(worker, { target: { value: "claude-sonnet-5-5" } });
+  click("Create assistant");
+
+  await screen.findByLabelText("Message to Loa");
+  expect(createBot).toHaveBeenCalledWith(
+    expect.objectContaining({
+      model: "claude-opus-5-5",
+      workerModel: "claude-sonnet-5-5",
+    }),
+  );
+});
+
+test("sends no worker model where none is picked", async () => {
+  const { core, createBot } = pc({ login: loggedIn });
+  render(<App core={core} />);
+  await heading("Make your personal assistant");
+  fill("Name", "Loa");
+  fill("What is it for?", "Plans my week");
+  click("Create assistant");
+
+  await screen.findByLabelText("Message to Loa");
+  expect(createBot).toHaveBeenCalledWith(
+    expect.objectContaining({ workerModel: "" }),
+  );
+});
+
+test("clears the models picked when the engine changes", async () => {
+  const { core, createBot } = pc({ login: loggedIn });
+  render(<App core={core} />);
+  await heading("Make your personal assistant");
+  fill("Name", "Loa");
+  fill("What is it for?", "Plans my week");
+
+  fireEvent.click(screen.getByRole("button", { name: "More settings" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Model" }), {
+    target: { value: "claude-opus-5-5" },
+  });
+  fireEvent.change(
+    screen.getByRole("combobox", { name: "Model for its tasks" }),
+    { target: { value: "claude-sonnet-5-5" } },
+  );
+  const engine = screen.getByLabelText<HTMLSelectElement>("Engine");
+  fireEvent.change(engine, { target: { value: "codex" } });
+  fireEvent.change(engine, { target: { value: "claude-code" } });
+
+  expect(
+    screen.getByRole<HTMLSelectElement>("combobox", { name: "Model" }).value,
+  ).toBe("");
+  expect(
+    screen.getByRole<HTMLSelectElement>("combobox", {
+      name: "Model for its tasks",
+    }).value,
+  ).toBe("");
+  click("Create assistant");
+  await screen.findByLabelText("Message to Loa");
+  expect(createBot).toHaveBeenCalledWith(
+    expect.objectContaining({ model: "", workerModel: "" }),
+  );
 });

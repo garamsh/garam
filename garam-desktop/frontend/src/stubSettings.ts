@@ -20,6 +20,7 @@ export const botSettings = (
       instructions: "",
       harness,
       model: "",
+      workerModel: "",
     },
     environment: {
       internet: ["api.anthropic.com"],

@@ -105,6 +105,9 @@ type NewBot struct {
 	// Model is the engine's model, by its catalog ID. Empty is the
 	// engine's own.
 	Model string `json:"model"`
+	// WorkerModel is the engine's model for the tasks the bot's
+	// messages start, by its catalog ID. Empty is Model.
+	WorkerModel string `json:"workerModel"`
 	// Internet is the hosts the bot may reach. Empty is its engine's.
 	Internet []string `json:"internet"`
 	// Size is the work environment's size. Empty is the class of the

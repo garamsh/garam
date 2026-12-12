@@ -624,3 +624,33 @@ func TestSetModel_TwoAtOnceToTheSameModelBothSucceedAndLeaveTheBotRunning(t *tes
 	assert.False(t, after.Stopping)
 	assert.Equal(t, "claude-opus-5-5", rawBot(t, "mira").Spec.Agent.Model)
 }
+
+func TestCreateBot_DeclaresTheWorkerModelAndReadsItBack(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	in := settings("Game Lead")
+	in.Definition.Model = "claude-opus-5-5"
+	in.Definition.WorkerModel = "claude-haiku-5-5"
+
+	_, err := client.CreateBot(t.Context(), "mira", in)
+	require.NoError(t, err)
+
+	assert.Equal(t, "claude-haiku-5-5", rawBot(t, "mira").Spec.Agent.WorkerModel)
+	held, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, "claude-haiku-5-5", held.Settings.Definition.WorkerModel)
+	assert.Equal(t, "claude-opus-5-5", held.Settings.Definition.Model)
+}
+
+func TestSetHarness_ClearsTheWorkerModelWithTheModel(t *testing.T) {
+	serve(t)
+	client := place.New(func(context.Context, time.Duration) error { return nil })
+	in := settings("Game Lead")
+	in.Definition.WorkerModel = "claude-haiku-5-5"
+	_, err := client.CreateBot(t.Context(), "mira", in)
+	require.NoError(t, err)
+
+	require.NoError(t, client.SetHarness(t.Context(), "mira", "codex", nil))
+
+	assert.Empty(t, rawBot(t, "mira").Spec.Agent.WorkerModel, "a model is one harness's name")
+}

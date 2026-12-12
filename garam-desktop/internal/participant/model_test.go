@@ -22,6 +22,28 @@ func TestCreateBot_DeclaresTheModelItIsGiven(t *testing.T) {
 	assert.Equal(t, "claude-opus-5-5", daemon.declared[0].Model)
 }
 
+func TestCreateBot_DeclaresTheWorkerModelItIsGivenApartFromItsModel(t *testing.T) {
+	daemon := &bots{held: map[string]bool{}}
+	s := serviceOver(t, daemon)
+
+	_, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira", Model: "claude-opus-5-5", WorkerModel: "claude-haiku-5-5"})
+
+	require.NoError(t, err)
+	require.Len(t, daemon.declared, 1)
+	assert.Equal(t, "claude-opus-5-5", daemon.declared[0].Model)
+	assert.Equal(t, "claude-haiku-5-5", daemon.declared[0].WorkerModel)
+}
+
+func TestCreateBot_RefusesAWorkerModelItsEngineLacks(t *testing.T) {
+	daemon := &bots{held: map[string]bool{}}
+	s := serviceOver(t, daemon)
+
+	_, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira", WorkerModel: "gpt-9"})
+
+	assert.ErrorIs(t, err, engine.ErrUnknownModel)
+	assert.Empty(t, daemon.declared, "nothing is declared")
+}
+
 func TestCreateBot_RefusesAModelItsEngineLacks(t *testing.T) {
 	for name, bot := range map[string]participant.NewBot{
 		"a model no engine holds":                  {Name: "Mira", Model: "gpt-9"},

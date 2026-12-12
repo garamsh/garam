@@ -108,6 +108,11 @@ export interface Definition {
      * Model is the model the harness runs, empty for its own default.
      */
     "model": string;
+
+    /**
+     * WorkerModel is the model each task runs on, empty for Model.
+     */
+    "workerModel": string;
 }
 
 /**

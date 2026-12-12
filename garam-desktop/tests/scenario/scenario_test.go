@@ -1017,3 +1017,7 @@ func (signedIn) Organizations(context.Context) ([]organization.Organization, err
 }
 
 func (signedIn) Role(context.Context, string) (string, error) { return "owner", nil }
+
+func (signedIn) BotUsage(context.Context, string) (organization.BotUsage, error) {
+	return organization.BotUsage{}, nil
+}

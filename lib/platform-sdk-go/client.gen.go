@@ -4265,7 +4265,7 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/bots/{bot}/availability (the `GetBotAvailability` operationId).
 	GetBotAvailability(ctx context.Context, org Org, botDeclaration BotDeclaration, params *GetBotAvailabilityParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CheckBotPermissionsWithBody Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.
+	// CheckBotPermissionsWithBody Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.
 	//
 	// Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
 	//
@@ -4274,7 +4274,7 @@ type ClientInterface interface {
 	// Corresponds with POST /orgs/{org}/bots/{bot}/permission-checks (the `CheckBotPermissions` operationId).
 	CheckBotPermissionsWithBody(ctx context.Context, org Org, botDeclaration BotDeclaration, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CheckBotPermissions Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.
+	// CheckBotPermissions Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.
 	//
 	// Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
 	//
@@ -6430,7 +6430,7 @@ func (c *Client) GetBotAvailability(ctx context.Context, org Org, botDeclaration
 	return c.Client.Do(req)
 }
 
-// CheckBotPermissionsWithBody Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.
+// CheckBotPermissionsWithBody Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.
 //
 // Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
 //
@@ -6449,7 +6449,7 @@ func (c *Client) CheckBotPermissionsWithBody(ctx context.Context, org Org, botDe
 	return c.Client.Do(req)
 }
 
-// CheckBotPermissions Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.
+// CheckBotPermissions Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.
 //
 // Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
 //
@@ -15427,7 +15427,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/bots/{bot}/availability (the `GetBotAvailability` operationId).
 	GetBotAvailabilityWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, params *GetBotAvailabilityParams, reqEditors ...RequestEditorFn) (*GetBotAvailabilityResponse, error)
 
-	// CheckBotPermissionsWithBodyWithResponse Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.
+	// CheckBotPermissionsWithBodyWithResponse Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.
 	//
 	// Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
 	//
@@ -15436,7 +15436,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /orgs/{org}/bots/{bot}/permission-checks (the `CheckBotPermissions` operationId).
 	CheckBotPermissionsWithBodyWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckBotPermissionsResponse, error)
 
-	// CheckBotPermissionsWithResponse Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.
+	// CheckBotPermissionsWithResponse Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.
 	//
 	// Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
 	//
@@ -26257,7 +26257,7 @@ func (c *ClientWithResponses) GetBotAvailabilityWithResponse(ctx context.Context
 	return ParseGetBotAvailabilityResponse(rsp)
 }
 
-// CheckBotPermissionsWithBodyWithResponse Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.
+// CheckBotPermissionsWithBodyWithResponse Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.
 //
 // Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
 //
@@ -26272,7 +26272,7 @@ func (c *ClientWithResponses) CheckBotPermissionsWithBodyWithResponse(ctx contex
 	return ParseCheckBotPermissionsResponse(rsp)
 }
 
-// CheckBotPermissionsWithResponse Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.
+// CheckBotPermissionsWithResponse Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.
 //
 // Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
 //

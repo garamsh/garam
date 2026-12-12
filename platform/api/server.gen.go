@@ -3774,7 +3774,7 @@ type ServerInterface interface {
 	// GetBotAvailability Read whether a bot can take a message, optionally holding for a change. Requires the `member` role.
 	// (GET /orgs/{org}/bots/{bot}/availability)
 	GetBotAvailability(w http.ResponseWriter, r *http.Request, org Org, botDeclaration BotDeclaration, params GetBotAvailabilityParams)
-	// CheckBotPermissions Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.
+	// CheckBotPermissions Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.
 	// (POST /orgs/{org}/bots/{bot}/permission-checks)
 	CheckBotPermissions(w http.ResponseWriter, r *http.Request, org Org, botDeclaration BotDeclaration)
 	// ListChangeEvents List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.

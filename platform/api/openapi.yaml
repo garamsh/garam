@@ -3012,7 +3012,7 @@ paths:
     post:
       operationId: checkBotPermissions
       tags: [bot]
-      summary: Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.
+      summary: Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.
       description: >-
         Answers each pair with the decision the organization's policy
         reaches with the bot as the principal (ADR-0248): the policy

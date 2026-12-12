@@ -1425,7 +1425,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.
+         * Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.
          * @description Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
          */
         post: operations["checkBotPermissions"];

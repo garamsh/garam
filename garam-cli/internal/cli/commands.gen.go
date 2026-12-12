@@ -672,7 +672,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "checkBotPermissions", Method: "POST", Path: "/orgs/{org}/bots/{bot}/permission-checks",
-		Words: []string{"bots", "permission-checks"}, Verb: "check", Short: "Ask whether a bot of the organization may take each of a list of actions on its PC. Requires the `member` role.",
+		Words: []string{"bots", "permission-checks"}, Verb: "check", Short: "Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "checks", In: "body", Kind: "json", Required: true, Help: ""},

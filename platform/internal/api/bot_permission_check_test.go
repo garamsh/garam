@@ -26,7 +26,7 @@ func TestBotPermissionChecks_AskThePolicyWithTheBotAsPrincipal(t *testing.T) {
 	owner := f.sessionCookieFor(t, "owner-sub", "Owner")
 	slug := createOrg(t, f, owner, "acme")
 	seedAvailability(f, slug, "rev", 1)
-	seedAvailability(f, "other", "rev", 1)
+	seedAvailability(f, "other", "theirs", 1)
 	self := bot.BotGRN(slug, "rev")
 	var asked []policydecision.Question
 	f.answers(func(q policydecision.Question) (bool, error) {
@@ -71,6 +71,9 @@ func TestBotPermissionChecks_AskThePolicyWithTheBotAsPrincipal(t *testing.T) {
 
 	assert.Equal(t, http.StatusNotFound,
 		f.do(t, "POST", "/orgs/"+slug+"/bots/nobody/permission-checks", body, owner).Code, "a bot declared nowhere")
+	assert.Equal(t, http.StatusNotFound,
+		f.do(t, "POST", "/orgs/"+slug+"/bots/theirs/permission-checks", body, owner).Code,
+		"a bot another organization declares, asked under this organization")
 	other := f.sessionCookieFor(t, "other-sub", "Other")
 	assert.Equal(t, http.StatusForbidden, f.do(t, "POST", path, body, other).Code,
 		"a person without iam:bot.read on the organization")
@@ -89,14 +92,17 @@ func TestBotPermissionChecks_RefuseWhatTheRouteDoesNotAsk(t *testing.T) {
 	pair := `{"action":"tool-call","target":"git"}`
 
 	for name, body := range map[string]string{
-		"none":           `{"checks":[]}`,
-		"fifty-one":      `{"checks":[` + strings.TrimSuffix(strings.Repeat(pair+",", 51), ",") + `]}`,
-		"unknown action": `{"checks":[{"action":"message-send","target":"git"}]}`,
-		"no target":      `{"checks":[{"action":"tool-call","target":""}]}`,
+		"none":            `{"checks":[]}`,
+		"fifty-one":       `{"checks":[` + strings.TrimSuffix(strings.Repeat(pair+",", 51), ",") + `]}`,
+		"unknown action":  `{"checks":[{"action":"message-send","target":"git"}]}`,
+		"no target":       `{"checks":[{"action":"tool-call","target":""}]}`,
+		"target too long": `{"checks":[{"action":"tool-call","target":"` + strings.Repeat("a", 254) + `"}]}`,
 	} {
 		assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", path, body, owner).Code, name)
 	}
 	fifty := `{"checks":[` + strings.TrimSuffix(strings.Repeat(pair+",", 50), ",") + `]}`
 	f.permit(permission{userGRNOf("owner-sub"), org.ActionBotRead})
 	assert.Equal(t, http.StatusOK, f.do(t, "POST", path, fifty, owner).Code, "control: fifty are asked")
+	longest := `{"checks":[{"action":"tool-call","target":"` + strings.Repeat("a", 253) + `"}]}`
+	assert.Equal(t, http.StatusOK, f.do(t, "POST", path, longest, owner).Code, "control: 253 bytes are asked")
 }

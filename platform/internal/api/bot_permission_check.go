@@ -14,6 +14,10 @@ import (
 // does for a person's.
 const maxBotPermissionChecks = 50
 
+// maxBotPermissionTarget bounds a target's length, as the specification
+// declares: the longest host name.
+const maxBotPermissionTarget = 253
+
 // botActions is the action the policy service decides each choice of
 // BotPermissionAction as, and the context key its target is carried
 // under (ADR-0248).
@@ -54,8 +58,8 @@ func (s *Server) CheckBotPermissions(w http.ResponseWriter, r *http.Request, org
 	questions := make([]policydecision.Question, len(body.Checks))
 	for i, check := range body.Checks {
 		kind, ok := botActions[check.Action]
-		if !ok || check.Target == "" {
-			writeError(w, errorx.New(errorx.KindInvalidArgument, "a bot permission check names an action and a target"))
+		if !ok || check.Target == "" || len(check.Target) > maxBotPermissionTarget {
+			writeError(w, errorx.New(errorx.KindInvalidArgument, "a bot permission check names an action and a target of 1 to 253 bytes"))
 			return
 		}
 		questions[i] = policydecision.Question{

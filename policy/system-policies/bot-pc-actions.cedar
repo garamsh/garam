@@ -3,7 +3,9 @@
 // narrows that with a forbid on `context.tool`, `context.site` or
 // `context.secret` (ADR-0248). The PC's own rules stand beside this:
 // the desktop combines the two with deny winning, so this permit never
-// lifts a PC deny. Tenant isolation holds the organization boundary.
+// lifts a PC deny. Tenant isolation holds the organization boundary: it forbids a bot
+// asking about a bot of another organization, which this permit would
+// otherwise allow (the bot_pc_actions test of a cross-organization pair).
 permit (
   principal is Iam::Bot,
   action in [

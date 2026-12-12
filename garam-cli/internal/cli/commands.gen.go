@@ -113,6 +113,47 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "updateOrgMember", Method: "PATCH", Path: "/orgs/{org}/members/{member}",
+		Words: []string{"members"}, Verb: "update", Short: "Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.",
+		Args: []string{"member"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "role", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"userGrn", "nickname", "role", "since"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewUpdateOrgMemberRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "removeOrgMember", Method: "DELETE", Path: "/orgs/{org}/members/{member}",
+		Words: []string{"members"}, Verb: "remove", Short: "Remove a member from the organization. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.",
+		Args: []string{"member"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewRemoveOrgMemberRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "leaveOrg", Method: "POST", Path: "/orgs/{org}/leave",
+		Words: []string{"leave"}, Verb: "leave", Short: "Leave the organization. Requires membership.",
+		Args: []string(nil), FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewLeaveOrgRequest(server, path[0])
+		},
+	},
+	{
+		ID: "transferOrgOwnership", Method: "POST", Path: "/orgs/{org}/transfer-ownership",
+		Words: []string{"transfer-ownership"}, Verb: "transfer", Short: "Hand the caller's ownership to another member. Requires `iam:org.delete`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "to", In: "body", Kind: "string", Required: true, Help: "GRN of the member who becomes an owner."},
+		},
+		BodyType: "application/json",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewTransferOrgOwnershipRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
 		ID: "listGroups", Method: "GET", Path: "/orgs/{org}/groups",
 		Words: []string{"groups"}, Verb: "list", Short: "List an organization's groups. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
@@ -556,6 +597,16 @@ var apiOperations = []apiOperation{
 		Args: []string{"installation", "instance", "kid"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewRevokeInstanceKeyRequest(server, path[0], path[1], path[2], path[3])
+		},
+	},
+	{
+		ID: "getBotUsage", Method: "GET", Path: "/orgs/{org}/bot-usage",
+		Words: []string{"bot-usage"}, Verb: "get", Short: "Read the organization's use of the default bot cluster this month. Requires the `member` role.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"kind", "at"},
+		Rows:    "notices",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetBotUsageRequest(server, path[0])
 		},
 	},
 	{

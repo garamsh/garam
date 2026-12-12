@@ -53,7 +53,9 @@ free one on `dev` and in the open pull requests.
 5. **A declaration is found by the bot's name.** The core keeps no
    record of placements: it lists the person's declarations and finds
    the Bot of that name, and writes over it or deletes it. The cluster's
-   own list is the one source of where a bot lives.
+   own list is the one source of where a bot lives. The screen words a
+   placed bot as declared on the cluster, not as running there, which
+   the cluster's runner decides.
 
 ## Not decided here
 
@@ -72,6 +74,13 @@ free one on `dev` and in the open pull requests.
 - A refusal of the platform (the plan's cap, a namespace the connector
   refuses, an invalid object) reaches the screen as the platform words
   it, and the bot stays on this PC as it was.
-- A bot deleted on this PC stays on the cluster until it is taken off
-  from the list the cluster keeps; the screen of the bot is gone with
-  it, so a later change gives the app a list of placements.
+- A bot that is no longer on this PC but is still declared on the
+  cluster is listed under the bots, as "Still on the default cluster",
+  with a button that takes it off, so no placement is left that the
+  person cannot reach.
+- A list and then a write is not one step on the platform, so two windows
+  placing the same bot at once could leave two declarations of its name.
+  Every placement ends by settling the name: the declaration with the
+  least identifier is the bot's, the others are deleted, so any two
+  writers reach the same one; a take-off deletes every declaration of the
+  name. A refused write leaves the placement as it was.

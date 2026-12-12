@@ -122,3 +122,70 @@ test("asks a signed-out person to sign in and offers no placement", async () => 
     screen.queryByRole("button", { name: "Place on the default cluster" }),
   ).toBeNull();
 });
+
+test("a failed send-again says why and the bot still shows as placed", async () => {
+  show(
+    stubCore({
+      clusterBots: async () => [{ name: "mira", generation: 2 }],
+      placeOnCluster: async () => {
+        throw new Error("the plan admits no more bots");
+      },
+    }),
+  );
+
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Send the current settings to the cluster",
+    }),
+  );
+
+  expect(
+    await screen.findByText(
+      /Couldn’t place it: .*the plan admits no more bots/,
+    ),
+  ).toBeDefined();
+  expect(screen.getByText(/On the default cluster, isolated/)).toBeDefined();
+  expect(
+    screen.getByRole("button", { name: "Take off the default cluster" }),
+  ).toBeDefined();
+});
+
+test("a failed take-off says why and the bot still shows as placed", async () => {
+  show(
+    stubCore({
+      clusterBots: async () => [{ name: "mira", generation: 1 }],
+      removeFromCluster: async () => {
+        throw new Error("the platform is down");
+      },
+    }),
+  );
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Take off the default cluster" }),
+  );
+
+  expect(
+    await screen.findByText(/Couldn’t take it off: .*the platform is down/),
+  ).toBeDefined();
+  expect(screen.queryByText(/Taken off the default cluster/)).toBeNull();
+  expect(screen.getByText(/On the default cluster, isolated/)).toBeDefined();
+});
+
+test("says the cluster could not be read, and offers placing all the same", async () => {
+  show(
+    stubCore({
+      clusterBots: async () => {
+        throw new Error("the platform is down");
+      },
+    }),
+  );
+
+  expect(
+    await screen.findByText(
+      /Couldn’t read the default cluster: .*the platform is down/,
+    ),
+  ).toBeDefined();
+  expect(
+    screen.getByRole("button", { name: "Place on the default cluster" }),
+  ).toBeDefined();
+});

@@ -57,6 +57,11 @@ type fake struct {
 	// default-cluster instance, by id.
 	placed map[string]json.RawMessage
 	order  []string
+	// generation is how many times each placed declaration was written.
+	generation map[string]int
+	// refusePersonal answers the person's declaration routes with a
+	// status for a method ("GET", "POST", "PUT", "DELETE"), by method.
+	refusePersonal map[string]int
 }
 
 func newFake() *fake {
@@ -251,8 +256,17 @@ func (f *fake) personal(w http.ResponseWriter, r *http.Request, rest []string) {
 	}
 	_ = json.Unmarshal(body, &write)
 	f.changes = append(f.changes, r.Method+" "+r.URL.Path+" "+strings.TrimSpace(string(body)))
-	one := func(id string, generation int) map[string]any {
-		return map[string]any{"id": id, "instance": "grn:user-u1/iam/instance/i", "generation": generation,
+	if status := f.refusePersonal[r.Method]; status != 0 {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_ = json.NewEncoder(w).Encode(map[string]string{"kind": "x", "message": "refused " + strconv.Itoa(status)})
+		return
+	}
+	if f.generation == nil {
+		f.generation = map[string]int{}
+	}
+	one := func(id string, _ int) map[string]any {
+		return map[string]any{"id": id, "instance": "grn:user-u1/iam/instance/i", "generation": f.generation[id],
 			"object": f.placed[id], "createdAt": time.Unix(0, 0), "updatedAt": time.Unix(0, 0)}
 	}
 	if f.placed == nil {
@@ -262,19 +276,21 @@ func (f *fake) personal(w http.ResponseWriter, r *http.Request, rest []string) {
 	case len(rest) == 0 && r.Method == http.MethodGet:
 		list := []map[string]any{}
 		for _, id := range f.order {
-			list = append(list, one(id, 1))
+			list = append(list, one(id, 0))
 		}
 		send(w, map[string]any{"declarations": list})
 	case len(rest) == 0 && r.Method == http.MethodPost:
 		id := "decl-" + strconv.Itoa(len(f.order)+1)
 		f.placed[id] = write.Object
+		f.generation[id] = 1
 		f.order = append(f.order, id)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(one(id, 1))
+		_ = json.NewEncoder(w).Encode(one(id, 0))
 	case len(rest) == 1 && r.Method == http.MethodPut:
 		f.placed[rest[0]] = write.Object
-		send(w, one(rest[0], 2))
+		f.generation[rest[0]]++
+		send(w, one(rest[0], 0))
 	case len(rest) == 1 && r.Method == http.MethodDelete:
 		delete(f.placed, rest[0])
 		f.order = slices.DeleteFunc(f.order, func(id string) bool { return id == rest[0] })

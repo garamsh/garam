@@ -138,6 +138,29 @@ const rows = () =>
     ).children,
   ].map((row) => row.textContent);
 
+test("lists a bot left on the default cluster that this PC no longer holds", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+  render(
+    <App
+      core={{
+        ...coreOf(async () => [bot("helper")]),
+        clusterBots: async () => [
+          { name: "helper", generation: 1 },
+          { name: "gone", generation: 2 },
+        ],
+      }}
+    />,
+  );
+  toBots();
+
+  expect(
+    await screen.findByText(/gone is declared on the default cluster/),
+  ).toBeTruthy();
+  expect(
+    screen.queryByText(/helper is declared on the default cluster/),
+  ).toBeNull();
+});
+
 test("lists each bot with its role and one state word", async () => {
   await show([
     bot("reviewer", { role: "Code review", activity: working("PR #412") }),

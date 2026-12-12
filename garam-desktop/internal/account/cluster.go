@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
+	"strings"
 
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
@@ -57,6 +59,13 @@ func (c *Client) ClusterBots(ctx context.Context) ([]ClusterBot, error) {
 // written as the next generation of the declaration the bot already
 // has there, or as a new one. The platform gives the person their
 // instance at the first placement.
+//
+// A list and then a write is not one step, so a second window placing
+// the same bot meanwhile can leave two declarations of the name. Every
+// placement therefore ends by settling the name: the declaration with
+// the least identifier is the bot's, and the others are deleted, so any
+// two writers reach the same one. A bot that has duplicates from before
+// is settled by its next placement.
 func (c *Client) PlaceOnCluster(ctx context.Context, name string, object json.RawMessage) (ClusterBot, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
@@ -67,35 +76,67 @@ func (c *Client) PlaceOnCluster(ctx context.Context, name string, object json.Ra
 		return ClusterBot{}, err
 	}
 	body := platformsdk.DeclarationWrite{Object: object}
-	for _, h := range held {
-		if h.name != name {
-			continue
-		}
-		resp, err := api.PutMyDeclarationWithResponse(ctx, h.id, body)
+	if i := slices.IndexFunc(held, func(h placedBot) bool { return h.name == name }); i >= 0 {
+		resp, err := api.PutMyDeclarationWithResponse(ctx, held[i].id, body)
 		if err != nil {
 			return ClusterBot{}, errorx.Wrap(err, "place the bot on the default cluster", errorx.KindUnavailable)
 		}
-		kept := resp.JSON200
-		if kept == nil {
-			kept = resp.JSON201
-		}
-		if kept == nil {
+		if resp.JSON200 == nil && resp.JSON201 == nil {
 			return ClusterBot{}, refusal(resp.HTTPResponse, resp.Body)
 		}
-		return ClusterBot{Name: name, Generation: kept.Generation}, nil
+	} else {
+		resp, err := api.CreateMyDeclarationWithResponse(ctx, body)
+		if err != nil {
+			return ClusterBot{}, errorx.Wrap(err, "place the bot on the default cluster", errorx.KindUnavailable)
+		}
+		if resp.JSON201 == nil {
+			return ClusterBot{}, refusal(resp.HTTPResponse, resp.Body)
+		}
 	}
-	resp, err := api.CreateMyDeclarationWithResponse(ctx, body)
-	if err != nil {
-		return ClusterBot{}, errorx.Wrap(err, "place the bot on the default cluster", errorx.KindUnavailable)
-	}
-	if resp.JSON201 == nil {
-		return ClusterBot{}, refusal(resp.HTTPResponse, resp.Body)
-	}
-	return ClusterBot{Name: name, Generation: resp.JSON201.Generation}, nil
+	return settle(ctx, api, name)
 }
 
-// RemoveFromCluster takes the bot named name off the default cluster.
-// A bot that is not there is already gone, so it is no error.
+// settle keeps the bot's declaration with the least identifier and
+// deletes the other declarations of name, and answers the kept one.
+func settle(ctx context.Context, api *platformsdk.ClientWithResponses, name string) (ClusterBot, error) {
+	held, err := placedBots(ctx, api)
+	if err != nil {
+		return ClusterBot{}, err
+	}
+	var kept *placedBot
+	for i, h := range held {
+		switch {
+		case h.name != name:
+		case kept == nil:
+			kept = &held[i]
+		default:
+			if err := deleteDeclaration(ctx, api, h.id); err != nil {
+				return ClusterBot{}, err
+			}
+		}
+	}
+	if kept == nil {
+		return ClusterBot{}, errorx.New(errorx.KindUnavailable, "the default cluster lists no declaration of the bot just placed")
+	}
+	return ClusterBot{Name: name, Generation: kept.generation}, nil
+}
+
+// deleteDeclaration deletes one declaration, and a declaration that is
+// already gone is no error.
+func deleteDeclaration(ctx context.Context, api *platformsdk.ClientWithResponses, id string) error {
+	resp, err := api.DeleteMyDeclarationWithResponse(ctx, id)
+	if err != nil {
+		return errorx.Wrap(err, "take the bot off the default cluster", errorx.KindUnavailable)
+	}
+	if resp.StatusCode() != http.StatusNoContent && resp.StatusCode() != http.StatusNotFound {
+		return refusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
+// RemoveFromCluster takes the bot named name off the default cluster,
+// every declaration of it. A bot that is not there is already gone, so
+// it is no error.
 func (c *Client) RemoveFromCluster(ctx context.Context, name string) error {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
@@ -109,12 +150,8 @@ func (c *Client) RemoveFromCluster(ctx context.Context, name string) error {
 		if h.name != name {
 			continue
 		}
-		resp, err := api.DeleteMyDeclarationWithResponse(ctx, h.id)
-		if err != nil {
-			return errorx.Wrap(err, "take the bot off the default cluster", errorx.KindUnavailable)
-		}
-		if resp.StatusCode() != http.StatusNoContent && resp.StatusCode() != http.StatusNotFound {
-			return refusal(resp.HTTPResponse, resp.Body)
+		if err := deleteDeclaration(ctx, api, h.id); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -148,5 +185,6 @@ func placedBots(ctx context.Context, api *platformsdk.ClientWithResponses) ([]pl
 		}
 		out = append(out, placedBot{id: d.Id, name: object.Metadata.Name, generation: d.Generation})
 	}
+	slices.SortFunc(out, func(a, b placedBot) int { return strings.Compare(a.id, b.id) })
 	return out, nil
 }

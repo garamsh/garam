@@ -466,7 +466,10 @@ their own instance of the default cluster
   services, harness accounts and the home workspace stay on this PC, and
   the screen says which of them stayed after each placement.
 - The core keeps no record of placements: the list the platform answers
-  is where a bot is said to live.
+  is where a bot is said to live. A placement whose bot is no longer on
+  this PC is listed under the bots, with a button that takes it off. A
+  placement settles the bot's name to one declaration, and a take-off
+  deletes every declaration of it.
 
 ## What it holds and what it must not
 

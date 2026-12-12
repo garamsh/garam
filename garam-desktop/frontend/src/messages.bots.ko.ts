@@ -52,7 +52,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botCluster.title": "있는 곳",
   "botCluster.pc": "이 PC에 있습니다. 그대로 실행됩니다.",
   "botCluster.cluster":
-    "기본 클러스터에 격리되어 있습니다. 마지막으로 보낸 선언대로 실행됩니다.",
+    "기본 클러스터에 격리되어 선언되어 있습니다. 마지막으로 보낸 설정 그대로입니다.",
   "botCluster.signIn": "이 봇을 기본 클러스터에 올리려면 로그인하세요.",
   "botCluster.place": "기본 클러스터에 올리기",
   "botCluster.update": "현재 설정을 클러스터에 보내기",
@@ -70,6 +70,10 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botCluster.accounts": "이 PC에 로그인된 하네스 계정",
   "botCluster.workspace":
     "클러스터가 정하는 홈 작업 공간의 크기와 파일 보존 기간",
+  "botCluster.leftTitle": "아직 기본 클러스터에 있는 봇",
+  "botCluster.left":
+    "{name}은(는) 기본 클러스터에 선언되어 있지만 이 PC에는 그 이름의 봇이 없습니다.",
+  "botCluster.leftTakeOff": "기본 클러스터에서 {name} 내리기",
   "botCluster.placeFailed": "올리지 못했습니다: {reason}",
   "botCluster.removeFailed": "내리지 못했습니다: {reason}",
   "botCluster.readFailed": "기본 클러스터를 읽지 못했습니다: {reason}",

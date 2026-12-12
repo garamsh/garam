@@ -50,7 +50,7 @@ export const botsEn = {
   "botCluster.title": "Where it lives",
   "botCluster.pc": "On this PC, as is.",
   "botCluster.cluster":
-    "On the default cluster, isolated. It runs there as the declaration you last sent.",
+    "On the default cluster, isolated. It is declared there as you last sent it.",
   "botCluster.signIn": "Sign in to place this bot on the default cluster.",
   "botCluster.place": "Place on the default cluster",
   "botCluster.update": "Send the current settings to the cluster",
@@ -68,6 +68,10 @@ export const botsEn = {
   "botCluster.accounts": "harness accounts signed in on this PC",
   "botCluster.workspace":
     "the home workspace’s size and file lifetime, which the cluster decides",
+  "botCluster.leftTitle": "Still on the default cluster",
+  "botCluster.left":
+    "{name} is declared on the default cluster, and this PC has no bot of that name.",
+  "botCluster.leftTakeOff": "Take {name} off the default cluster",
   "botCluster.placeFailed": "Couldn’t place it: {reason}",
   "botCluster.removeFailed": "Couldn’t take it off: {reason}",
   "botCluster.readFailed": "Couldn’t read the default cluster: {reason}",

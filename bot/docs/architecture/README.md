@@ -119,6 +119,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0077` — A Claude account is a Claude Code configuration folder the person signs in to, and the daemon never reads or copies a token
 - `0078` — The place answers whether the host sandbox runs in developer mode, and an administrator sets it through a polkit action of its own
 - `0079` — A login session of Claude Code may name a Bot and sign in that Bot's workspace through the daemon
+- `0080` — An organization's decision on a bot it is shown is fetched from the platform by the desktop and stands over the PC's rules, deny winning
 
 ### Modules
 

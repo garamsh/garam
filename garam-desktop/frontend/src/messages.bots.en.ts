@@ -55,6 +55,20 @@ export const botsEn = {
   "botPermissions.removeHost": "Remove {host}",
   "botPermissions.badHost": "Write a site name such as example.com.",
   "botPermissions.waits": "Saving restarts a running bot after its task.",
+  "botPermissions.organization": "Decided by {name}",
+  "botPermissions.organizationFetched":
+    "The organization’s decisions as fetched {at}.",
+  "botPermissions.organizationOffline":
+    "garam.sh can’t be reached, so the last decisions fetched {at} apply.",
+  "botPermissions.organizationNone":
+    "No current decision is held and garam.sh can’t be reached, so what the organization could decide is denied.",
+  "botPermissions.organizationDoesNotKnow":
+    "{name} doesn’t know this bot, so what it could decide is denied.",
+  "botPermissions.organizationDeniesNothing":
+    "The organization overrides none of this bot’s tools, sites or secrets.",
+  "botPermissions.action.tool-call": "Tool",
+  "botPermissions.action.site-reach": "Site",
+  "botPermissions.action.secret-use": "Secret",
   "botPermissions.readFailed": "Couldn’t read the permissions: {reason}",
   "botPermissions.changeFailed": "Couldn’t change it: {reason}",
 

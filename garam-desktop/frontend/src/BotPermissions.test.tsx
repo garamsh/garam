@@ -8,6 +8,7 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
+import { Action } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/orgpolicy";
 import { BotPermissions } from "./BotPermissions";
 import { Kind } from "./hub";
 import type { BotPermissions as Read } from "./hub";
@@ -265,4 +266,103 @@ test("a failed read of the allows does not hide a failed write", async () => {
 
   expect(await screen.findByText(/Couldn’t change it/)).toBeTruthy();
   expect(screen.getByText(/Couldn’t read the permissions/)).toBeTruthy();
+});
+
+test("shows what an organization denies of the bot, with when it was fetched", async () => {
+  const fetchedAt = "2026-12-12T09:00:00Z";
+  const core = {
+    ...stubCore(),
+    botPermissions: async () => read(),
+    readBot: async () => botSettings("claude-code", {}),
+    organizationDecisions: async () => ({
+      labels: { notes: "Notes" },
+      organizations: [
+        {
+          id: "acme",
+          fetchedAt,
+          offline: true,
+          unknown: false,
+          decisions: [
+            {
+              action: Action.ToolCall,
+              target: "notes",
+              known: true,
+              allow: false,
+              reason: "the organization acme denies this",
+            },
+            {
+              action: Action.SiteReach,
+              target: "ok.example",
+              known: true,
+              allow: true,
+              reason: "",
+            },
+            {
+              action: Action.SecretUse,
+              target: "key",
+              known: false,
+              allow: false,
+              reason:
+                "no current decision of the organization acme is held and garam.sh cannot be reached",
+            },
+          ],
+        },
+      ],
+    }),
+  };
+  render(
+    <LanguageProvider
+      core={{ language: async () => "en", setLanguage: async () => "en" }}
+    >
+      <BotPermissions core={core} bot={bot} changed={() => {}} />
+    </LanguageProvider>,
+  );
+
+  await screen.findByText("Decided by acme");
+  expect(screen.getByText(/garam\.sh can’t be reached/)).toBeTruthy();
+  expect(screen.getByText("Notes")).toBeTruthy();
+  expect(screen.getByText("the organization acme denies this")).toBeTruthy();
+  expect(screen.getByText(/no current decision of the organization acme/)).toBeTruthy();
+  expect(screen.queryByText("ok.example")).toBeNull();
+});
+
+test("says an organization does not know the bot and denies all it could decide", async () => {
+  const core = {
+    ...stubCore(),
+    botPermissions: async () => read(),
+    readBot: async () => botSettings("claude-code", {}),
+    organizationDecisions: async () => ({
+      labels: {},
+      organizations: [
+        {
+          id: "acme",
+          fetchedAt: null,
+          offline: false,
+          unknown: true,
+          decisions: [
+            {
+              action: Action.SiteReach,
+              target: "x.example",
+              known: false,
+              allow: false,
+              reason: "the organization acme does not know this bot",
+            },
+          ],
+        },
+      ],
+    }),
+  };
+  render(
+    <LanguageProvider
+      core={{ language: async () => "en", setLanguage: async () => "en" }}
+    >
+      <BotPermissions core={core} bot={bot} changed={() => {}} />
+    </LanguageProvider>,
+  );
+
+  await screen.findByText(/acme doesn’t know this bot/);
+  expect(screen.getByText("x.example")).toBeTruthy();
+  expect(
+    screen.getByText("the organization acme does not know this bot"),
+  ).toBeTruthy();
 });

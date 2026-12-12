@@ -10,10 +10,13 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/connectors"
+	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 )
 
@@ -58,7 +61,7 @@ func botPermissions(t *testing.T) (*app.BotPermissionService, permission.Service
 		_, err := people.CreateBot(t.Context(), participant.NewBot{Name: name})
 		require.NoError(t, err)
 	}
-	return app.NewBotPermissionService(perms, people), perms, people
+	return app.NewBotPermissionService(perms, people, nil, nil, nil), perms, people
 }
 
 func idOf(t *testing.T, people participant.Service, name string) string {
@@ -122,7 +125,7 @@ func TestBotPermissions_SaysWhereTheBotToBotSwitchOverridesAnAllow(t *testing.T)
 func TestBotPermissions_AllowIsAllOrNothing(t *testing.T) {
 	_, perms, people := botPermissions(t)
 	ann, bob := idOf(t, people, "ann"), idOf(t, people, "bob")
-	svc := app.NewBotPermissionService(failingOn{Service: perms, action: permission.ActionWake}, people)
+	svc := app.NewBotPermissionService(failingOn{Service: perms, action: permission.ActionWake}, people, nil, nil, nil)
 
 	require.ErrorContains(t, svc.Allow(t.Context(), ann, bob), "disk full")
 
@@ -165,4 +168,57 @@ func TestBotPermissions_TheLimitsStandOverAnAllow(t *testing.T) {
 
 	require.NoError(t, perms.SetSettings(t.Context(), permission.Settings{BotToBot: true, MailsPerHour: 0, WakeDepth: 8, Wakes: 32}))
 	assert.Equal(t, permission.AnswerDeny, asks(permission.ActionMailSend))
+}
+
+type listedConnectors struct {
+	connectors.Service
+	all []connectors.Connector
+}
+
+func (l listedConnectors) List(context.Context) ([]connectors.Connector, error) { return l.all, nil }
+
+type listedSecrets struct {
+	secret.Service
+	all []secret.Secret
+}
+
+func (l listedSecrets) List(context.Context) ([]secret.Secret, error) { return l.all, nil }
+
+// asking records what the tab asks the organizations.
+type asking struct {
+	orgpolicy.Service
+	bot    string
+	checks []orgpolicy.Check
+}
+
+func (a *asking) View(_ context.Context, bot string, checks []orgpolicy.Check) (orgpolicy.View, error) {
+	a.bot, a.checks = bot, checks
+	return orgpolicy.View{Organizations: []orgpolicy.Organization{{ID: "acme"}}}, nil
+}
+
+func TestBotPermissions_AsksTheOrganizationsAboutWhatTheBotIsGiven(t *testing.T) {
+	_, perms, people := botPermissions(t)
+	asked := &asking{}
+	svc := app.NewBotPermissionService(perms, people, asked,
+		listedConnectors{all: []connectors.Connector{
+			{ID: "notes", Name: "Notes", Bots: []string{"ann"}},
+			{ID: "mail", Name: "Mail", Bots: []string{"bob"}},
+		}},
+		listedSecrets{all: []secret.Secret{{
+			ID: "key", Name: "Key", Sites: []string{"api.example.com:8443", "*.cdn.example"},
+			Uses: []secret.Use{{Bot: "ann"}},
+		}, {ID: "other", Name: "Other", Sites: []string{"b.example"}, Uses: []secret.Use{{Bot: "bob"}}}}})
+
+	got, err := svc.Organizations(t.Context(), "ann", []string{"Docs.Example"})
+	require.NoError(t, err)
+
+	assert.Equal(t, "ann", asked.bot)
+	assert.Equal(t, []orgpolicy.Check{
+		{Action: orgpolicy.ToolCall, Target: "notes"},
+		{Action: orgpolicy.SecretUse, Target: "key"},
+		{Action: orgpolicy.SiteReach, Target: "api.example.com"},
+		{Action: orgpolicy.SiteReach, Target: "docs.example"},
+	}, asked.checks)
+	assert.Equal(t, map[string]string{"notes": "Notes", "key": "Key"}, got.Labels)
+	require.Len(t, got.Organizations, 1)
 }

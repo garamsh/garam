@@ -5,6 +5,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
+	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	"github.com/garamsh/garam/garam-desktop/internal/product"
 )
 
@@ -12,11 +13,14 @@ import (
 // app works in now, and what each sees of this PC (ADR-0225).
 type OrganizationService struct {
 	organizations organization.Service
+	decisions     orgpolicy.Service
 }
 
-// NewOrganizationService returns the service over organizations.
-func NewOrganizationService(organizations organization.Service) *OrganizationService {
-	return &OrganizationService{organizations: organizations}
+// NewOrganizationService returns the service over organizations, which
+// drops what an organization decided about this PC's bots when this PC
+// leaves it.
+func NewOrganizationService(organizations organization.Service, decisions orgpolicy.Service) *OrganizationService {
+	return &OrganizationService{organizations: organizations, decisions: decisions}
 }
 
 // Overview answers the current organization, empty for this PC only,
@@ -52,7 +56,10 @@ func (s *OrganizationService) SetPublished(ctx context.Context, id string, bots 
 // Leave forgets the organization on this PC. Its bots and documents
 // stay.
 func (s *OrganizationService) Leave(ctx context.Context, id string) error {
-	return s.organizations.Leave(ctx, id)
+	if err := s.organizations.Leave(ctx, id); err != nil {
+		return err
+	}
+	return s.decisions.Forget(ctx, id)
 }
 
 // Role answers the role the signed-in account holds in the
@@ -216,4 +223,38 @@ func (a AccountOrganizations) LeaveOrg(ctx context.Context, id string) error {
 		return organization.ErrSignedOut
 	}
 	return a.Client.LeaveOrg(ctx, id)
+}
+
+var _ orgpolicy.Platform = AccountOrganizations{}
+
+// Account implements orgpolicy.Platform.
+func (a AccountOrganizations) Account(ctx context.Context) (string, error) {
+	if a.Client == nil {
+		return "", organization.ErrSignedOut
+	}
+	return a.Client.Identity(ctx)
+}
+
+// CheckBot implements orgpolicy.Platform.
+func (a AccountOrganizations) CheckBot(
+	ctx context.Context, org, bot string, checks []orgpolicy.Check,
+) ([]orgpolicy.Answer, error) {
+	if a.Client == nil {
+		return nil, organization.ErrSignedOut
+	}
+	asked := make([]account.BotCheck, len(checks))
+	for i, c := range checks {
+		asked[i] = account.BotCheck{Action: string(c.Action), Target: c.Target}
+	}
+	decided, err := a.Client.CheckBot(ctx, org, bot, asked)
+	if err != nil {
+		return nil, err
+	}
+	answers := make([]orgpolicy.Answer, len(decided))
+	for i, d := range decided {
+		answers[i] = orgpolicy.Answer{
+			Check: orgpolicy.Check{Action: orgpolicy.Action(d.Action), Target: d.Target}, Allow: d.Allow,
+		}
+	}
+	return answers, nil
 }

@@ -58,6 +58,19 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botPermissions.badHost": "example.com과 같은 사이트 이름을 입력하십시오.",
   "botPermissions.waits":
     "저장하면 실행 중인 봇은 작업이 끝난 뒤 다시 시작합니다.",
+  "botPermissions.organization": "{name}의 결정",
+  "botPermissions.organizationFetched": "{at}에 가져온 조직의 결정입니다.",
+  "botPermissions.organizationOffline":
+    "garam.sh에 닿을 수 없어 {at}에 마지막으로 가져온 결정이 적용됩니다.",
+  "botPermissions.organizationNone":
+    "유효한 결정이 없고 garam.sh에 닿을 수 없어, 조직이 정할 수 있는 것은 거부됩니다.",
+  "botPermissions.organizationDoesNotKnow":
+    "{name}이(가) 이 봇을 알지 못해, 조직이 정할 수 있는 것은 거부됩니다.",
+  "botPermissions.organizationDeniesNothing":
+    "조직이 이 봇의 도구, 사이트, 비밀을 막은 것은 없습니다.",
+  "botPermissions.action.tool-call": "도구",
+  "botPermissions.action.site-reach": "사이트",
+  "botPermissions.action.secret-use": "비밀",
   "botPermissions.readFailed": "권한을 읽지 못했습니다: {reason}",
   "botPermissions.changeFailed": "변경하지 못했습니다: {reason}",
 

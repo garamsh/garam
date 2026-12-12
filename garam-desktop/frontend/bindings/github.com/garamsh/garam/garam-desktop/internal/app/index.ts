@@ -75,6 +75,7 @@ export type {
     MemoryLine,
     MemoryResult,
     MemoryView,
+    OrganizationDecisions,
     OrgsAnswer,
     ProductDetail,
     SecretAnswer,

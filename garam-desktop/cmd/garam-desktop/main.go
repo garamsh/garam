@@ -71,13 +71,13 @@ func main() {
 			application.NewService(app.NewLoginService(local)),
 			application.NewService(app.NewEngineAccountService(local)),
 			application.NewService(app.NewMemoryService(local)),
-			application.NewService(app.NewAccountService(signedIn, gate, speech)),
+			application.NewService(app.NewAccountService(signedIn, gate, speech, hub.Decisions)),
 			application.NewService(app.NewRegistrationService(registration.New(signedIn, local))),
 			application.NewService(app.NewParticipantService(hub.Participants)),
 			application.NewService(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
 			application.NewService(app.NewMessageService(hub.Messages)),
 			application.NewService(app.NewSettingsService(hub.Permissions)),
-			application.NewService(app.NewBotPermissionService(hub.Permissions, hub.Participants)),
+			application.NewService(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			application.NewService(app.NewConnectorService(hub.Connectors)),
 			application.NewService(app.NewSecretService(hub.Secrets)),
 			application.NewService(app.NewUpdateService(app.Version, updates, nil)),
@@ -89,7 +89,7 @@ func main() {
 			})),
 			application.NewService(app.NewProductService(hub.Products, hub.Orders)),
 			application.NewService(app.NewStoreService(hub.Orders, hub.Organizations)),
-			application.NewService(app.NewOrganizationService(hub.Organizations)),
+			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions)),
 			application.NewService(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
 			application.NewService(&resume{products: hub.Products}),
 			application.NewService(&scheduler{automations: hub.Automations}),
@@ -135,13 +135,17 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client)
 	if err != nil {
 		return nil, app.Hub{}, err
 	}
+	maxAge, err := app.DecisionMaxAgeFromEnvironment(os.Getenv)
+	if err != nil {
+		return nil, app.Hub{}, err
+	}
 	db, err := store.Open(ctx, path)
 	if err != nil {
 		return nil, app.Hub{}, err
 	}
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
-		Account: app.AccountOrganizations{Client: signedIn},
+		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
 	})
 	if err != nil {
 		return nil, app.Hub{}, err

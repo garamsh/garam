@@ -92,6 +92,10 @@ type Service interface {
 	// UseSecret says whether bot may use secret, and asks the
 	// owner for the grant as UseTool does.
 	UseSecret(ctx context.Context, bot, secret string) error
+	// ReachSite says whether bot may reach host with a secret: the
+	// secret's own sites decide for the PC, and an organization the bot
+	// is shown to may refuse a host.
+	ReachSite(ctx context.Context, bot, host string) error
 	// Requests answers the grant requests waiting for the owner.
 	Requests(ctx context.Context) ([]Request, error)
 	// Grant adds the grant the request id asks for.

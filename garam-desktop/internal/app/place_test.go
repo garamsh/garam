@@ -149,3 +149,45 @@ func TestBotForms_CreateChangeAndDeleteABotThroughTheService(t *testing.T) {
 	assert.True(t, deleted.Deleted)
 	assert.Empty(t, listing(t).Bots)
 }
+
+func TestDaemon_AnswersTheDaemonsReleaseAndProviders(t *testing.T) {
+	serveReference(t)
+
+	got, err := app.NewPlaceService(place.New(nil)).Daemon(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, app.ListingRead, got.State)
+	assert.Equal(t, "reference", got.Status.Version)
+	assert.Equal(t, v1alpha1.PlacePC, got.Status.Kind)
+	assert.NotNil(t, got.Status.Providers)
+}
+
+func TestDaemon_AnswersADaemonThatIsNotThereAsDown(t *testing.T) {
+	t.Setenv(v1alpha1.SocketEnv, filepath.Join(t.TempDir(), "none.sock"))
+
+	got, err := app.NewPlaceService(place.New(nil)).Daemon(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, app.ListingDown, got.State)
+	assert.NotEmpty(t, got.Detail)
+}
+
+func TestDaemon_NamesTheAccountTheDaemonDoesNotAdmit(t *testing.T) {
+	serveDaemon(t, http.StatusForbidden, `{"error":"forbidden_peer","message":"not admitted"}`)
+
+	got, err := app.NewPlaceService(place.New(nil)).Daemon(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, app.ListingNotAdmitted, got.State)
+	assert.NotEmpty(t, got.User)
+}
+
+func TestDaemon_AnswersWhichSideOfAnUnsupportedReleaseIsBehind(t *testing.T) {
+	serveDaemon(t, http.StatusOK, `{"versions":[{"version":"v1alpha1","specRelease":"0.0.9"}]}`)
+
+	got, err := app.NewPlaceService(place.New(nil)).Daemon(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, app.ListingUnsupported, got.State)
+	assert.True(t, got.DaemonOlder)
+}

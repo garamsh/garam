@@ -68,7 +68,7 @@ export function ServiceDown({ core, detail, retry }: Again & { core: Core }) {
 }
 
 // Why nothing started, absent for a start that worked.
-function whyNot({ outcome, detail }: DaemonStart): string | undefined {
+export function whyNot({ outcome, detail }: DaemonStart): string | undefined {
   switch (outcome) {
     case StartOutcome.Started:
       return undefined;

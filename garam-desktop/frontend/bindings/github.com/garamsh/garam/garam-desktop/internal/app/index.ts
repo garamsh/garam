@@ -55,6 +55,7 @@ export type {
     ConnectorAnswer,
     DaemonAdmit,
     DaemonStart,
+    DaemonStatus,
     DeleteAnswer,
     FolderList,
     ItemDetail,

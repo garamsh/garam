@@ -52,6 +52,13 @@ export function CreateBot(name: string, form: place$0.Settings): $CancellablePro
 }
 
 /**
+ * Daemon reads what the PC's daemon says of itself.
+ */
+export function Daemon(): $CancellablePromise<$models.DaemonStatus> {
+    return $Call.ByID(2546147762);
+}
+
+/**
  * DeleteAfterTask deletes the Bot name once its current task has ended,
  * and returns then. Start undoes it until it has been deleted.
  */

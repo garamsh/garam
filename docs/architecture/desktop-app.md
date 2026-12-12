@@ -458,6 +458,13 @@ a one-minute lifetime
   fingerprint shown there; Settings › This PC › Advanced turns the check
   off, kept in the webview's storage, and runs it on request. The bar
   and Advanced read the one check the app makes.
+- Settings › This PC › Advanced also shows what the PC's daemon says of
+  itself (`PlaceService.Daemon`): its release and how each workspace
+  provider stands, or why it says nothing (down, this account not
+  admitted, no release in common), and starts it where it is down. The
+  daemon reports no developer mode and the app cannot turn it on, since
+  it is a start flag in a file only root writes, so Advanced has no
+  switch for it.
 - Updates come from the package source or the AppImage's update
   information, which names the repository's latest release and its
   `.zsync` file; a pre-release is not the latest. Flatpak, Snap and

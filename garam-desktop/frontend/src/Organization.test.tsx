@@ -10,7 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Kind } from "./hub";
 import type { Joined, Overview } from "./organization";
-import { Settings } from "./Settings";
+import { initialOf, Settings } from "./Settings";
 import { stubCore } from "./stubCore";
 import { organizationsOf } from "./stubOrganization";
 
@@ -346,4 +346,17 @@ test("lists the person's sections first and opens AI accounts with the Claude lo
     await screen.findByText("Signed in as sam@example.com."),
   ).toBeDefined();
   expect(screen.getByRole("button", { name: "Sign in again" })).toBeDefined();
+});
+
+test("the mark of Me is the first letter of the person's name", () => {
+  show("profile");
+
+  const group = screen.getByRole("group", { name: "Me" });
+  expect(group.textContent).toContain("S");
+});
+
+test("the mark of Me keeps a whole character, not half of one", () => {
+  expect(initialOf("👩‍💻 Ada")).toBe("👩‍💻");
+  expect(initialOf("  ada")).toBe("A");
+  expect(initialOf("")).toBeUndefined();
 });

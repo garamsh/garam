@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { Advanced } from "./Advanced";
+import { stubCore } from "./stubCore";
 import type { Update } from "./hub";
 import { UpdateNotice } from "./UpdateNotice";
 import { UpdatesProvider } from "./updates";
@@ -23,6 +24,7 @@ const update = (over: Partial<Update> = {}): Update => ({
 });
 
 const core = (answer: () => Promise<Update>) => ({
+  ...stubCore(),
   checkUpdate: vi.fn(answer),
   openLink: vi.fn(),
 });

@@ -69,6 +69,27 @@ export interface Bot {
 }
 
 /**
+ * DaemonStatus is what the PC's daemon says of itself: its own release,
+ * the kind of place it keeps and how its workspace providers stand.
+ */
+export interface DaemonStatus {
+    /**
+     * Version is the daemon's own build.
+     */
+    "version": string;
+
+    /**
+     * Kind is the place's kind, as the daemon names it.
+     */
+    "kind": string;
+
+    /**
+     * Providers are the workspace providers the daemon links.
+     */
+    "providers": v1alpha1$0.Provider[] | null;
+}
+
+/**
  * Definition is the part of a bot that says who it is and how it
  * thinks (garam-bot#1450).
  */

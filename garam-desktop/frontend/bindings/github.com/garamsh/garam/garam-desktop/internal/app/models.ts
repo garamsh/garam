@@ -150,6 +150,37 @@ export interface DaemonStart {
 }
 
 /**
+ * DaemonStatus is the daemon's own account of itself, or why there is
+ * none. State and the other fields are the Listing's: a daemon that is
+ * down, refuses this account or serves no release the app speaks is an
+ * answer the page reads.
+ */
+export interface DaemonStatus {
+    "state": ListingState;
+
+    /**
+     * Status is set where State is read.
+     */
+    "status": place$0.DaemonStatus;
+
+    /**
+     * Detail is the core's error, where State is not read.
+     */
+    "detail": string;
+
+    /**
+     * User is the account to admit, where State is notAdmitted.
+     */
+    "user": string;
+
+    /**
+     * DaemonOlder says the daemon, not the app, is behind, where State
+     * is unsupported.
+     */
+    "daemonOlder": boolean;
+}
+
+/**
  * DeleteAnswer is what a delete that failed in no other way came to.
  */
 export interface DeleteAnswer {

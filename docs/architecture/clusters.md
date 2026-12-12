@@ -144,17 +144,18 @@ instance, first met here.
   `connector/v*` tags, and garam-bot ships none.
 - **Decided, not built: every organization has a default-cluster
   instance, served by one connector garam runs**
-  ([ADR-0246](./adr/0246-every-organization-has-a-default-cluster-instance-of-its-own-that-one-connector-run-by-garam-serves.md), #2502). Creating an organization installs
-  `garam-bot-connector` in it and makes an instance flagged
-  `default_cluster` and `metered`, which the organization places bots on
-  and cannot update, delete or re-register. The operator the deployment
-  registers as the default cluster's lists those instances and obtains a
-  registration token for each; one connector registers a key per
-  instance and applies each organization's declarations in a namespace
-  of that organization alone, under a cap of concurrent bots and
-  workspace storage. User work runs in an mvmd microVM on a network
-  apart from the home LAN. Built by #2711, #2712, #2713 and #2714; an
-  organization's AI key is #2715.
+  ([ADR-0246](./adr/0246-every-organization-has-a-default-cluster-instance-of-a-platform-app-of-its-own-that-one-connector-run-by-garam-serves.md), #2502). A platform app,
+  `garam-default-cluster`, is installed automatically in every
+  organization with the fixed policy `iam:bot.host`, and its one
+  instance is metered; the organization places bots on it and cannot
+  update, delete, re-register or uninstall it. The operator the
+  deployment registers as the default cluster's lists those instances
+  and obtains a registration token for each, and one connector
+  registers a key per instance. A bot, its engine and its tools run in
+  one mvmd machine, each organization's declaration objects sit in a
+  namespace of its own under a `ResourceQuota`, and a machine's egress
+  reaches the internet and garam alone. Built by #2711, #2722, #2712,
+  #2713, #2723 and #2714; an organization's AI key is #2715.
 - **garam's host connector holds a record of the same kind for a PC or
   mvmd-host place**, built in part
   ([ADR-0210](./adr/0210-the-host-connector-starts-the-module-connector-before-the-import-on-garam-bots-cluster-connection-release.md)).

@@ -2073,14 +2073,6 @@ ADRs:
   — the trigger of 0243 stamps a change with the database's clock, not
   the writer's `updated_at`, and keeps an agent's newest 100 events;
   refines 0243 items 1 and 5; accepted, built (#2206)
-- [0246](./adr/0246-every-organization-has-a-default-cluster-instance-of-its-own-that-one-connector-run-by-garam-serves.md)
-  — every organization has a default-cluster instance of its own, made
-  with it, flagged `default_cluster` and `metered`, that the
-  organization places bots on and cannot manage; one connector run by
-  garam registers a key per instance through an operator the deployment
-  names and applies each organization in its own namespace under a cap,
-  with user work in an mvmd microVM on a network apart from the home
-  LAN; accepted, not built (#2502)
 - [0245](./adr/0245-cowork-is-removed-and-documents-chat-and-mail-take-its-role.md)
   — cowork is removed from the repository and Documents, chat and mail
   take its role: the site hands a sign-in to the console alone, the
@@ -2088,3 +2080,11 @@ ADRs:
   and Settings, and `garam` carries no cowork command; supersedes 0127,
   0128, 0129, 0139, 0166 and 0215, and 0133, 0135 and 0224 in part;
   accepted, built (#2655)
+- [0246](./adr/0246-every-organization-has-a-default-cluster-instance-of-a-platform-app-of-its-own-that-one-connector-run-by-garam-serves.md)
+  — every organization has a default-cluster instance of a platform app of
+  its own, installed automatically with a fixed hosting policy and
+  metered, that the organization places bots on and cannot manage; one connector run by
+  garam registers a key per instance through an operator the deployment
+  names and applies each organization in a namespace under a quota, with a bot,
+  its engine and tools in one mvmd microVM whose egress reaches the
+  internet and garam alone; accepted, not built (#2502)

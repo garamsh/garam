@@ -223,6 +223,10 @@ export const ko: Record<Word, string> = {
   "members.owner": "소유자",
   "members.admin": "관리자",
   "members.member": "구성원",
+  "members.roleTitle": "{name}의 역할 바꾸기",
+  "members.roleAsk":
+    "{name}님을 {role}(으)로 바꿀까요? 조직에서 할 수 있는 일이 곧바로 달라집니다.",
+  "members.roleConfirm": "역할 바꾸기",
   "members.you": "나",
   "members.since": "{date}부터",
   "members.noName": "이름이 없습니다",

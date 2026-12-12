@@ -13,8 +13,29 @@ const ROLES: Record<string, Word> = {
   member: "members.member",
 };
 
+// The words of each act's confirmation.
+const WORDS: Record<Asked["act"], { title: Word; ask: Word; confirm: Word }> = {
+  role: {
+    title: "members.roleTitle",
+    ask: "members.roleAsk",
+    confirm: "members.roleConfirm",
+  },
+  remove: {
+    title: "members.remove",
+    ask: "members.removeAsk",
+    confirm: "members.removeConfirm",
+  },
+  transfer: {
+    title: "members.transfer",
+    ask: "members.transferAsk",
+    confirm: "members.transferConfirm",
+  },
+};
+
 // What an act on one member is waiting to be confirmed.
-type Asked = { member: Member; act: "remove" | "transfer" };
+type Asked =
+  | { member: Member; act: "remove" | "transfer" }
+  | { member: Member; act: "role"; role: string };
 
 // The organization's people with their roles, for an owner or an admin
 // (ADR-0241). An owner changes any role, removes anyone and hands
@@ -83,6 +104,13 @@ export function Members({
     );
   };
 
+  const send = (act: Asked) =>
+    act.act === "role"
+      ? core.setMemberRole(org, act.member.id, act.role)
+      : act.act === "remove"
+        ? core.removeMember(org, act.member.id)
+        : core.transferOwnership(org, act.member.id);
+
   return (
     <section aria-label={t("settings.members")} className="flex flex-col gap-3">
       <h1 className="pt-2 text-2xl font-bold tracking-tight">
@@ -127,13 +155,11 @@ export function Members({
                         value={member.role}
                         disabled={busy}
                         onChange={(event) =>
-                          change(() =>
-                            core.setMemberRole(
-                              org,
-                              member.id,
-                              event.target.value,
-                            ),
-                          )
+                          setAsked({
+                            member,
+                            act: "role",
+                            role: event.target.value,
+                          })
                         }
                         className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
                       >
@@ -175,21 +201,14 @@ export function Members({
                 {asked?.member.id === member.id && (
                   <div
                     role="group"
-                    aria-label={t(
-                      asked.act === "remove"
-                        ? "members.remove"
-                        : "members.transfer",
-                      { name },
-                    )}
+                    aria-label={t(WORDS[asked.act].title, { name })}
                     className="flex flex-col gap-2 rounded-md border bg-muted p-3 text-sm"
                   >
                     <p>
-                      {t(
-                        asked.act === "remove"
-                          ? "members.removeAsk"
-                          : "members.transferAsk",
-                        { name },
-                      )}
+                      {t(WORDS[asked.act].ask, {
+                        name,
+                        role: asked.act === "role" ? t(ROLES[asked.role]) : "",
+                      })}
                     </p>
                     <div className="flex justify-end gap-2">
                       <Button
@@ -201,22 +220,14 @@ export function Members({
                         {t("members.cancel")}
                       </Button>
                       <Button
-                        variant="destructive"
+                        variant={
+                          asked.act === "role" ? "default" : "destructive"
+                        }
                         size="sm"
                         disabled={busy}
-                        onClick={() =>
-                          change(() =>
-                            asked.act === "remove"
-                              ? core.removeMember(org, member.id)
-                              : core.transferOwnership(org, member.id),
-                          )
-                        }
+                        onClick={() => change(() => send(asked))}
                       >
-                        {t(
-                          asked.act === "remove"
-                            ? "members.removeConfirm"
-                            : "members.transferConfirm",
-                        )}
+                        {t(WORDS[asked.act].confirm)}
                       </Button>
                     </div>
                   </div>

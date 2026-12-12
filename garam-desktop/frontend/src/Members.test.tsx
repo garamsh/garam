@@ -65,11 +65,27 @@ test("an owner changes a role and the people are read again", async () => {
   fireEvent.change(await screen.findByLabelText("Role of Bo"), {
     target: { value: "admin" },
   });
+  expect(core.setMemberRole).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Change role" }));
 
   await waitFor(() =>
     expect(core.setMemberRole).toHaveBeenCalledWith("o1", "u-2", "admin"),
   );
   await waitFor(() => expect(core.members).toHaveBeenCalledTimes(2));
+});
+
+test("cancelling the role change leaves the role as it was", async () => {
+  const core = show("owner");
+
+  fireEvent.change(await screen.findByLabelText("Role of Bo"), {
+    target: { value: "admin" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+  expect(core.setMemberRole).not.toHaveBeenCalled();
+  expect((screen.getByLabelText("Role of Bo") as HTMLSelectElement).value).toBe(
+    "member",
+  );
 });
 
 test("an admin cannot touch an owner or make one", async () => {
@@ -127,6 +143,7 @@ test("says what the platform refused and shows the people as they stand", async 
   fireEvent.change(await screen.findByLabelText("Role of Cy"), {
     target: { value: "member" },
   });
+  fireEvent.click(screen.getByRole("button", { name: "Change role" }));
 
   expect(await screen.findByRole("alert")).toHaveProperty(
     "textContent",

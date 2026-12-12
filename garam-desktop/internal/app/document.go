@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 
+	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
@@ -42,6 +43,29 @@ type FolderList struct {
 // them: what the page writes is the owner's.
 type DocumentService struct {
 	documents document.Service
+	opens     DocumentOpens
+}
+
+// DocumentOpens writes an open of a document to the record of the bot
+// that made it, through the rule table, as the open of its mailbox or
+// chat is (ADR-0258). A document the owner made is no bot's, so it writes
+// nothing.
+type DocumentOpens struct {
+	Opens     Opens
+	Documents document.Service
+}
+
+// Open decides that actor opens the document id. A document that cannot
+// be read is the read's to refuse.
+func (o DocumentOpens) Open(ctx context.Context, actor, id string) error {
+	if o.Opens.Access == nil {
+		return nil
+	}
+	d, err := o.Documents.Get(ctx, id)
+	if err != nil {
+		return nil
+	}
+	return o.Opens.open(ctx, actor, d.Author, botaccess.TargetDocument)
 }
 
 // NewDocumentService returns the service over documents, which sends
@@ -63,8 +87,23 @@ func (s *DocumentService) Documents(ctx context.Context) ([]document.Summary, er
 	return s.documents.List(ctx)
 }
 
+// NewAccessedDocumentService returns the service over documents whose
+// owner's open of a document a bot made goes through the rule table,
+// which writes it to that bot's record. It is a function rather than a
+// method so the page's bindings do not carry it.
+func NewAccessedDocumentService(
+	documents document.Service, emit func(event string, data any), opens DocumentOpens,
+) *DocumentService {
+	s := NewDocumentService(documents, emit)
+	s.opens = opens
+	return s
+}
+
 // Document answers one document with its content.
 func (s *DocumentService) Document(ctx context.Context, id string) (document.Document, error) {
+	if err := s.opens.Open(ctx, participant.OwnerID, id); err != nil {
+		return document.Document{}, err
+	}
 	return s.documents.Get(ctx, id)
 }
 

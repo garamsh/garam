@@ -8,6 +8,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 func TestSuggestion_IsPlacedAfterTheDocumentMovesAndAcceptedOverIt(t *testing.T) {
@@ -228,5 +229,5 @@ func TestSuggestionsAt_AnswersTheCheckpointVersionAndStateVectorTheirPlacesRefer
 	assert.Equal(t, &document.Range{Start: 26, End: 32}, second.Suggestions[0].Place)
 
 	_, err = h.SuggestionsAt(ctx, "missing")
-	require.Error(t, err)
+	assert.Equal(t, errorx.KindNotFound, errorx.KindOf(err))
 }

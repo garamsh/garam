@@ -57,3 +57,28 @@ func TestEngine_RefusesWhatYjsCannotDecodeAndADeltaPastTheContent(t *testing.T) 
 	require.NoError(t, err)
 	assert.Equal(t, "abc", text)
 }
+
+func TestEngine_StateVectorGrowsWithEditsAndDiffersBetweenDocuments(t *testing.T) {
+	e, err := goja.New()
+	require.NoError(t, err)
+	a, err := e.Open(nil)
+	require.NoError(t, err)
+	defer a.Close()
+	empty, err := a.StateVector()
+	require.NoError(t, err)
+
+	_, err = a.Edit([]document.Op{{Insert: "plan"}})
+	require.NoError(t, err)
+	edited, err := a.StateVector()
+	require.NoError(t, err)
+	assert.NotEqual(t, empty, edited, "an edit moves the vector")
+
+	state, err := a.State()
+	require.NoError(t, err)
+	b, err := e.Open(state)
+	require.NoError(t, err)
+	defer b.Close()
+	copied, err := b.StateVector()
+	require.NoError(t, err)
+	assert.Equal(t, edited, copied, "a copy of the state holds the same edits")
+}

@@ -85,7 +85,8 @@ type Service interface {
 	// Suggest keeps a suggestion author made.
 	Suggest(ctx context.Context, author string, s NewSuggestion) (Suggestion, error)
 	// Suggestions answers the open suggestions on the document id, each
-	// placed in its latest content.
+	// placed in its latest content. It takes the service's lock and
+	// settles the live edits as a version first, as SuggestionsAt does.
 	Suggestions(ctx context.Context, id string) ([]Suggestion, error)
 	// SuggestionsAt answers the same suggestions with the version and
 	// Yjs state vector of the live text their places refer to, read

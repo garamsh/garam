@@ -81,8 +81,8 @@ none of this onto any deployment kind.
 | `serve api` | 15 | 2 | 1 |
 | `serve machine` | 20 | 8 | 2 |
 | `garam migrate` | 2 | 0 | 0 |
-| `garam/console` | 3 (+3 image) | 0 | 1 |
-| `garam/site` | 3 (+3 image) | 0 | 1 |
+| `garam/console` | 2 (+3 image) | 0 | 1 |
+| `garam/site` | 4 (+3 image) | 0 | 1 |
 | `policy serve` | 7 | 3 | 2 |
 | `policy migrate` | 1 | 0 | 0 |
 
@@ -185,8 +185,7 @@ that only its owner may reach, whose owner is the process's uid
 
 **Listeners.** One: `GARAM_HTTP_ADDR`, HTTP, plaintext, no TLS. Callers
 are browsers through the site's and the console's `/api` proxy
-(`site-web/src/proxy.ts:21-26`, `platform-web/src/proxy.ts:41-43`)
-and cowork's server (`cowork/internal/platform/http/http.go:38`).
+(`site-web/src/proxy.ts:21-26`, `platform-web/src/proxy.ts:41-43`).
 Read timeout 30s, a request body bounded at 1 MiB, keep-alives off
 (`cli.go:263,273`, `serve.go:168-176,200`).
 
@@ -273,8 +272,8 @@ owner's states the rule on what may stand in front of it.
   terminates with the pair above (`ListenAndServeTLS`,
   `machine.go:157`); no client certificate is asked for. Read timeout
   30s, body bound 1 MiB (`machine.go:347-352`). Callers: agents;
-  cowork and codehub at `/oauth/token`, and codehub at
-  `/oauth/introspect` (§codehub as a caller).
+  codehub at `/oauth/token` and `/oauth/introspect` (§codehub as a
+  caller).
   `GARAM_MACHINE_HEALTH_ADDR`: HTTP, plaintext, `/healthz`, `/readyz`
   (database) and `/metrics` (`machine.go:146-155`).
 - **Assertion audience.** An installation's assertion names as `aud`
@@ -283,8 +282,7 @@ owner's states the rule on what may stand in front of it.
   URL, a list or another string is refused as a bad client, and the
   operator exchange takes the URL form only
   (`platform/internal/operator/assertion.go`,
-  [machine-identity.md](./machine-identity.md) §cowork's principal).
-  cowork sends the issuer form (`cowork/internal/policy/assertion.go`).
+  [machine-identity.md](./machine-identity.md) §A platform app's principal).
   The token URL must still end in `/oauth/token` where the service keys
   or the JWKS URLs are set (`identity.go:110-121`). An unknown organization answers 400
   `unauthorized_client`; every other failure is `invalid_client`.
@@ -315,16 +313,15 @@ job.
 ## garam/console
 
 `garam/console` is the web app a signed-in person uses, Next.js on port
-3000 (`deploy/local/Dockerfile.web:46,72-73`).
+3000 (`deploy/local/Dockerfile.web:44,71-72`).
 
 | Setting | Required | If unset |
 |---|---|---|
 | `GARAM_API_URL` | yes | the schema fails when the proxy module loads, which is the first request; the process stays up and every request, probes included, answers 500 (`env.ts:9-12`, [ADR-0150](./adr/0150-a-web-image-reads-the-api-address-when-it-starts-and-a-published-image-is-bound-to-no-release-name.md)) |
 | `GARAM_SITE_URL` | yes | the same (`env.ts:17-20`) |
-| `COWORK_WEB_URL` | no | the sidebar offers no link to cowork (`env.ts:21-24`) |
 
-- All three are read when a request arrives and not at build
-  (`env.ts:13-16`, `deploy/local/Dockerfile.web:26-34`). `GARAM_API_URL`
+- Both are read when a request arrives and not at build
+  (`env.ts:13-16`, `deploy/local/Dockerfile.web:26-32`). `GARAM_API_URL`
   is the address the api answers at from inside the deployment; the
   browser never sees it (`env.ts:6-8`).
 - **Files.** None.
@@ -353,7 +350,6 @@ image shape on port 3000.
 |---|---|---|
 | `GARAM_API_URL` | yes | as the console (`env.ts:9-12`) |
 | `GARAM_CONSOLE_URL` | yes | as the console (`env.ts:17-20`) |
-| `GARAM_COWORK_URL` | yes | as the console (`env.ts:23-26`) |
 | `GARAM_RELEASES_URL` | no | the download page says no release is published yet |
 | `GARAM_SIGNING_KEY_FINGERPRINT` | no | the download page links garamsh/mvmd#952 instead of a value |
 
@@ -397,11 +393,11 @@ TLS listener (`policy/crates/server/src/lib.rs:106-138`). Commands:
 **Listeners, 2.** `POLICY_ADDR`: gRPC and the HTTP binding, one TLS
 listener (rustls with ring), ALPN `h2` and `http/1.1`; there is no
 plaintext path (`lib.rs:106-109,130`, `tls.rs:10-25`). Callers: garam
-as `platform`, and cowork and codehub as scoped callers, each told by
+as `platform`, and codehub as a scoped caller, each told by
 the token's `sub` (`caller.rs:35-70`); any other `sub` is denied.
-Two are named by a setting: garam's `serve api`
-(`GARAM_POLICY_ADDR`) and cowork (`COWORK_POLICY_ADDR`); codehub is
-named by none and is §codehub as a caller.
+One is named by a setting, garam's `serve api`
+(`GARAM_POLICY_ADDR`); codehub is named by none and is §codehub as a
+caller.
 `POLICY_HEALTH_ADDR`: HTTP, plaintext,
 `/healthz`, `/readyz` and `/metrics` (the denials lost, omitted and
 queued, in the Prometheus text format), a credential riding none of
@@ -440,18 +436,14 @@ leave the cluster.
 
 | Name | Behind it | What must agree with it |
 |---|---|---|
-| The site | `garam/site`, port 3000, behind a TLS-terminating proxy; `/api/*` reaches the api | `GARAM_SITE_URL` on the console and on cowork-web; `GOOGLE_REDIRECT_URL` where Google sign-in is on |
+| The site | `garam/site`, port 3000, behind a TLS-terminating proxy; `/api/*` reaches the api | `GARAM_SITE_URL` on the console; `GOOGLE_REDIRECT_URL` where Google sign-in is on |
 | The console | `garam/console`, port 3000; `/api/*` reaches the api | `GARAM_CONSOLE_URL` on the site |
-| cowork's host | one host split by path: `/api/` to cowork's server with the prefix stripped, `/mcp` to the same server as it stands, the rest to cowork-web (port 3000) | `GARAM_COWORK_URL` on the site, `COWORK_WEB_URL` on the console (optional), `COWORK_SYNC_URL` on cowork-web, `COWORK_WEB_ORIGINS` on cowork's server |
-| The user-content origin | cowork's `COWORK_USERCONTENT_ADDR` listener, port 8092 by default | `COWORK_USERCONTENT_ORIGIN`, in production `https://c-*.garam.run`: one host per result, `c-<artifact id>.garam.run`, so the listener answers a wildcard name. Aurora's part: Cloudflare's Universal SSL certificate for `garam.run` and `*.garam.run` is the edge's, and the Gateway needs a `*.garam.run` listener with the origin certificate for it, routing hosts `c-*.garam.run` to port 8092 (the user-content listener checks the host itself, so it serves nothing under another) |
 | The machine listener | `serve machine`, port 8443, TLS terminated by the process | `GARAM_MACHINE_ISSUER`, an https origin with no path and no trailing slash; the certificate named by `GARAM_MACHINE_TLS_CERT_FILE` and the root in `GARAM_MACHINE_SERVER_ROOT_FILE` |
 | The identity issuer | `serve api` and `serve machine` serving the issuer's four operations | `GARAM_IDENTITY_ISSUER`, exactly `https://<host>/api`, lowercase host, no empty port, no trailing slash (`platform/internal/identity/issuer.go:76-92`); and `GARAM_POLICY_TOKEN_ISSUER`, which where both are set must equal it, as must the policy service's `POLICY_TOKEN_ISSUER` ([deployment-contract.md](./deployment-contract.md) §The identity issuer is off until it is named) |
-| The token endpoint | `serve machine`'s `/oauth/token` | `GARAM_MACHINE_TOKEN_URL`, an absolute https URL that ends `/oauth/token` where the service-keys file or the JWKS URLs are set (`identity.go:110-121`, `platform/internal/operator/assertion.go:118-137`); `COWORK_MACHINE_TOKEN_URL` is the one cowork posts to, and the introspection address an assertion names is this value with `/oauth/token` replaced ([deployment-contract.md](./deployment-contract.md) §The identity issuer is off until it is named) |
+| The token endpoint | `serve machine`'s `/oauth/token` | `GARAM_MACHINE_TOKEN_URL`, an absolute https URL that ends `/oauth/token` where the service-keys file or the JWKS URLs are set (`identity.go:110-121`, `platform/internal/operator/assertion.go:118-137`); the introspection address an assertion names is this value with `/oauth/token` replaced ([deployment-contract.md](./deployment-contract.md) §The identity issuer is off until it is named) |
 
-- The browser API's root, without a prefix, is
-  `COWORK_PLATFORM_URL` on cowork and the web apps' `GARAM_API_URL`; it
-  is internal and need not be a public name
-  (`cowork/internal/platform/http/http.go:36-43`).
+- The browser API's root, without a prefix, is the web apps'
+  `GARAM_API_URL`; it is internal and need not be a public name.
 - The identity issuer's `/api` sits on the site's host or the
   console's: both web apps proxy `/api/*` to the api
   (`site-web/src/proxy.ts:21-26`, `platform-web/src/proxy.ts:41-43`),
@@ -463,10 +455,9 @@ leave the cluster.
   name stays one for the deployment's life: `GARAM_IDENTITY_ISSUER`
   is the `iss` of every token the issuer has signed, and the policy
   service's `POLICY_TOKEN_ISSUER` must equal it.
-- The policy service's address is internal to garam and cowork:
-  `GARAM_POLICY_ADDR` on garam and `COWORK_POLICY_ADDR` on cowork name
-  the same listener, which presents a certificate the two
-  `*_POLICY_CA_FILE` settings trust. codehub is a third caller, and
+- The policy service's address is internal to garam:
+  `GARAM_POLICY_ADDR` names the listener, which presents a certificate
+  `GARAM_POLICY_CA_FILE` trusts. codehub is a second caller, and
   whether its name for that listener is inside the deployment's network
   is the deployment's; see §codehub as a caller.
 
@@ -481,12 +472,12 @@ has three places to reach, each served by a process above:
 
 | What codehub reaches | Served by | Credential codehub brings | Must the name be reachable from outside the deployment's network |
 |---|---|---|---|
-| The policy service's listener, `POLICY_ADDR`: gRPC and the HTTP binding's evaluations and entity feed | `policy serve` | an issuer token for the `policy` audience; any other `sub` than `platform`, `cowork` or `codehub` is denied (`policy/crates/server/src/caller.rs:35-70`) | where codehub runs apart from the deployment's network, yes; where it runs beside it, no |
+| The policy service's listener, `POLICY_ADDR`: gRPC and the HTTP binding's evaluations and entity feed | `policy serve` | an issuer token for the `policy` audience; any other `sub` than `platform` or `codehub` is denied (`policy/crates/server/src/caller.rs:35-70`) | where codehub runs apart from the deployment's network, yes; where it runs beside it, no |
 | The token endpoint, `/oauth/token`, and introspection, `/oauth/introspect`, on the machine listener | `serve machine` | a `private_key_jwt` assertion signed with codehub's key | the same |
 | The issuer's discovery and JWKS, on the browser-facing listener at `GARAM_IDENTITY_ISSUER` | `serve api` | none; answered without a credential | the same; the issuer's name is a public name already (§Public names) |
 
 - **Policy service.** `POLICY_ADDR` answers codehub as it answers
-  garam and cowork, on one TLS listener with no plaintext path
+  garam, on one TLS listener with no plaintext path
   (`policy/README.md` §Callers, §AuthZEN binding;
   [ADR-0149](./adr/0149-codehub-is-a-service-of-the-policy-service-whose-repositories-are-entities-and-whose-paths-are-context.md)).
   The HTTP routes are `POST /access/v1/evaluation`,
@@ -530,19 +521,18 @@ has three places to reach, each served by a process above:
 
 ## Databases
 
-Three PostgreSQL databases, one per owner, each with a role that owns
+Two PostgreSQL databases, one per owner, each with a role that owns
 its objects:
 
 | Database | Setting | Read by | Migrated by |
 |---|---|---|---|
 | garam's | `GARAM_DATABASE_URL` | `serve api`, `serve machine`, `garam migrate` | `garam migrate` |
-| cowork's | `COWORK_DATABASE_URL` | `cowork serve`, `cowork migrate` | `cowork migrate` |
 | the policy service's | `POLICY_DATABASE_URL` | `policy serve`, `policy migrate` | `policy migrate` |
 
 - Version: PostgreSQL 17, and 17.11 in the local stack
-  (`deploy/local/docker-compose.yml:24`). No migration of any of the
-  three creates an extension: a search of `platform/migrations`,
-  `cowork/migrations` and `policy/migrations` for `CREATE EXTENSION`
+  (`deploy/local/docker-compose.yml:24`). No migration of either
+  creates an extension: a search of `platform/migrations`
+  and `policy/migrations` for `CREATE EXTENSION`
   found nothing.
 - **Session connections.** `LISTEN` holds a connection for the life of
   the process: `serve api`
@@ -567,7 +557,6 @@ enforces about key material.
 | Name | Read by | Kind |
 |---|---|---|
 | `GARAM_DATABASE_URL` | the four `garam` commands | a URL that may carry a password |
-| `COWORK_DATABASE_URL` | `cowork serve`, `cowork migrate` | the same |
 | `POLICY_DATABASE_URL` | `policy serve`, `policy migrate` | the same |
 | `GOOGLE_CLIENT_SECRET` | `serve api` | environment |
 | `APPLE_PRIVATE_KEY_FILE` | `serve api` | owner-only PKCS#8 P-256 PEM (Apple's `.p8`) |
@@ -576,9 +565,6 @@ enforces about key material.
 | `GARAM_POLICY_SIGNING_KEY_FILE` | `serve api`, `serve machine` | owner-only RSA PEM |
 | `GARAM_TRANSIT_TOKEN_FILE` | `serve machine` | owner-only file |
 | `GARAM_TRANSIT_IDENTITY_FILE` | `serve machine` | owner-only file |
-| `COWORK_S3_ACCESS_KEY`, `COWORK_S3_SECRET_KEY` | `cowork serve` | environment |
-| `COWORK_USERCONTENT_SECRET` | `cowork serve` | environment, at least 32 bytes |
-| `COWORK_DEPLOYMENT_KEY_FILE` | `cowork serve` | owner-only RSA PEM |
 | `POLICY_TLS_KEY_FILE` | `policy serve` | owner-only file |
 
 The public files, which need no owner-only mode, are the machine
@@ -591,9 +577,7 @@ the Transit CA, `GARAM_IDENTITY_SERVICE_KEYS_FILE` and
 Not guessed. Each is what the source read does not state; a deployment
 that depends on one decides it and records it as decided.
 
-- **Replica safety above one**, for cowork. No leader election exists.
-  cowork's hub is in memory (`cowork/internal/cli/serve.go:98`);
-  whether a second cowork replica is safe is not answered. For the
+- **Replica safety above one.** No leader election exists. For the
   three `serve` commands and the policy service the answer is
   [ADR-0178](./adr/0178-every-workload-runs-two-replicas-spread-across-nodes-and-the-database-stays-the-coordinator.md),
   proposed and not built, summarized in
@@ -601,27 +585,22 @@ that depends on one decides it and records it as decided.
   spreading and rollout.
 - **What a process does against a database not migrated.** No start-time
   version check was found in `platform/internal` outside
-  `cli/migrate.go`; cowork's and the policy service's were not searched
+  `cli/migrate.go`; the policy service's was not searched
   for beyond the files cited.
 - **What a process does when its database fails over or drops a
   connection.** Not read.
 - **Worst-case time from start to ready**, for every process.
 - **How the Next.js standalone server stops** on SIGTERM and how long it
-  needs, for the console, the site and cowork-web; and what the web
+  needs, for the console and the site; and what the web
   runtime writes to disk.
 - **How long `policy serve` waits for work in flight on stop**, and its
   exit code.
 - **A read-only root filesystem**, **resource requests and limits** and
-  **a resource floor**, for any of the six: the answers in
+  **a resource floor**, for any of the four: the answers in
   [deployment-contract.md](./deployment-contract.md) §Not established
-  stand and nothing was measured for cowork, cowork-web or the policy
-  service.
+  stand and nothing was measured for the policy service.
 - **The PostgreSQL privileges** each migration and each serve process
   needs beyond creating and altering its own objects.
-- **Whether aurora serves `c-*.garam.run` yet.** The origin is decided
-  (#2114); the Gateway's `*.garam.run` origin certificate and listener
-  are aurora's to add, and until they are, no HTML result is viewable
-  from there.
 - **Where codehub runs**, beside garam or apart from it, and the
   address it reaches each of the three places in §codehub as a caller
   by. codehub is a caller the documents establish; its place is the
@@ -629,8 +608,8 @@ that depends on one decides it and records it as decided.
   ([machine-identity.md](./machine-identity.md) §codehub's principal),
   so no setting of codehub's own is read here.
 - **The file mode of the CA files** (`GARAM_POLICY_CA_FILE`,
-  `GARAM_TRANSIT_CA_FILE`, `COWORK_POLICY_CA_FILE`): none enforced in
+  `GARAM_TRANSIT_CA_FILE`): none enforced in
   what was read.
-- **Rotation of `COWORK_POLICY_CA_FILE`, `GARAM_POLICY_CA_FILE` and the
+- **Rotation of `GARAM_POLICY_CA_FILE` and the
   policy service's pair** is a restart, from the reads above; whether
   anything reloads them was not searched for.

@@ -19,6 +19,7 @@ import {
 
 import {
   DEFAULT_THREAD,
+  EventKind,
   type HubCore,
   type Participant,
   type Thread,
@@ -72,10 +73,17 @@ export function Conversation({
   bots: () => void;
 }) {
   const threadId = thread?.id ?? DEFAULT_THREAD;
+  // A bot's name where the hub has it, and its id where not.
+  const names = (id: string) => (id === other.id ? other.name : id);
   const read = useCallback(
     () => core.conversation(other.id, threadId),
     [core, other.id, threadId],
   );
+  const readEvents = useCallback(
+    () => core.conversationEvents(other.id, threadId),
+    [core, other.id, threadId],
+  );
+  const { data: events } = usePolled(readEvents);
   // The new title while the topic is being renamed.
   const [title, setTitle] = useState<string>();
   const [topicFailure, setTopicFailure] = useState<string>();
@@ -226,6 +234,17 @@ export function Conversation({
           marked={shown?.message}
           markedRef={marked}
         />
+      )}
+      {events && events.length > 0 && (
+        <ul aria-label="Activity" className="flex flex-col gap-1">
+          {events.map((event) => (
+            <li key={event.id} className="text-xs text-muted-foreground">
+              {event.kind === EventKind.EventToolUse
+                ? `${names(event.sender)} used ${event.tool}`
+                : `${names(event.sender)}: ${event.body}`}
+            </li>
+          ))}
+        </ul>
       )}
       {waiting && (
         <p role="status" className="text-xs text-muted-foreground">

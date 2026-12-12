@@ -39,7 +39,10 @@ export {
   Level as DocumentLevel,
   State as ReviewState,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
-export { TaskState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
+export {
+  EventKind,
+  TaskState,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 export { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 export type Participant = participant.Participant;
 export type NewBot = participant.NewBot;
@@ -114,6 +117,13 @@ export const hubCore = {
     (thread && thread !== DEFAULT_THREAD
       ? await MessageService.ConversationIn(bot, thread)
       : await MessageService.Conversation(bot)) ?? [],
+  // What happened in the conversation besides messages: the tools the bot
+  // used and the answers other bots sent it, in order.
+  conversationEvents: async (bot: string, thread?: string) =>
+    (await MessageService.ConversationEvents(
+      bot,
+      thread && thread !== DEFAULT_THREAD ? thread : "",
+    )) ?? [],
   // The bot's open conversations, the default one first.
   threads: async (bot: string) => (await MessageService.Threads(bot)) ?? [],
   createThread: async (bot: string, title: string) =>

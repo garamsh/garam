@@ -19,6 +19,12 @@ type Repository interface {
 	// tasks it gave among it, in order.
 	// It is that of the thread.
 	Conversation(ctx context.Context, a, b, thread string) ([]Entry, error)
+	// AddToolUse keeps a bot's call of a tool.
+	AddToolUse(ctx context.Context, u ToolUse) error
+	// Events answers the tool uses of the tasks the two chatted in the
+	// thread, and the answers other bots sent into those tasks' wake
+	// chains, in order.
+	Events(ctx context.Context, a, b, thread string) ([]Event, error)
 	// Conversations answers every chat participant takes part in, a
 	// thread of its own each, the latest first.
 	Conversations(ctx context.Context, participant string) ([]Conversation, error)

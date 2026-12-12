@@ -22,6 +22,7 @@ export const stubHub: HubCore = {
   },
   setLook: async () => {},
   conversation: async () => [],
+  conversationEvents: async () => [],
   threads: async (bot) => [
     { id: "default", bot, title: "", createdAt: "", closed: false },
   ],

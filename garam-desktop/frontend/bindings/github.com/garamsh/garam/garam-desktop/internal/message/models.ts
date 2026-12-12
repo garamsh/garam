@@ -66,6 +66,61 @@ export interface Entry {
 }
 
 /**
+ * Event is one thing that happened in a conversation: a tool a bot
+ * used in a task, or another bot's answer to the bot.
+ */
+export interface Event {
+    "id": string;
+    "kind": EventKind;
+
+    /**
+     * Sender is the bot that used the tool, or the other bot that
+     * answered.
+     */
+    "sender": string;
+
+    /**
+     * Task is the message of the conversation the event came of.
+     */
+    "task": string;
+
+    /**
+     * Tool is the tool's name, for a tool use.
+     */
+    "tool"?: string;
+
+    /**
+     * Body is what the other bot answered, for an answer.
+     */
+    "body"?: string;
+    "at": string;
+}
+
+/**
+ * EventKind says what happened in a conversation besides a message.
+ */
+export enum EventKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The kinds of a conversation's events.
+     *
+     * EventToolUse is a bot calling one of the hub's tools or a
+     * connector's in the task a message gave it.
+     */
+    EventToolUse = "toolUse",
+
+    /**
+     * EventAnswer is a message another bot sent the bot in answer to
+     * what the task made it ask, in the wake chain the task started.
+     */
+    EventAnswer = "answer",
+};
+
+/**
  * Kind says whether a message wakes its recipient.
  */
 export enum Kind {

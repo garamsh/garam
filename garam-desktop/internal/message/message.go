@@ -199,6 +199,45 @@ type Entry struct {
 	Task TaskState `json:"task"`
 }
 
+// EventKind says what happened in a conversation besides a message.
+type EventKind string
+
+// The kinds of a conversation's events.
+const (
+	// EventToolUse is a bot calling one of the hub's tools or a
+	// connector's in the task a message gave it.
+	EventToolUse EventKind = "toolUse"
+	// EventAnswer is a message another bot sent the bot in answer to
+	// what the task made it ask, in the wake chain the task started.
+	EventAnswer EventKind = "answer"
+)
+
+// Event is one thing that happened in a conversation: a tool a bot
+// used in a task, or another bot's answer to the bot.
+type Event struct {
+	ID   string    `json:"id"`
+	Kind EventKind `json:"kind"`
+	// Sender is the bot that used the tool, or the other bot that
+	// answered.
+	Sender string `json:"sender"`
+	// Task is the message of the conversation the event came of.
+	Task string `json:"task"`
+	// Tool is the tool's name, for a tool use.
+	Tool string `json:"tool,omitempty"`
+	// Body is what the other bot answered, for an answer.
+	Body string    `json:"body,omitempty"`
+	At   time.Time `json:"at"`
+}
+
+// ToolUse is a bot's call of a tool in a task, as kept.
+type ToolUse struct {
+	ID   string
+	Bot  string
+	Task string
+	Tool string
+	At   time.Time
+}
+
 // Conversation is the chat a participant has with another: who that
 // is, and the last message either sent.
 type Conversation struct {

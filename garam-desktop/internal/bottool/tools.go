@@ -116,6 +116,15 @@ var tools = append([]Tool{
 }, slices.Concat(secretTools[:], documentTools[:], productTools[:], orderTools[:])...)
 
 func (s *service) Call(ctx context.Context, c Call) Answer {
+	if c.Task != "" {
+		// The use is kept for the conversation to show; a call is no less
+		// made where the keeping fails, so its error ends here.
+		_ = s.messages.RecordToolUse(ctx, c.Bot, c.Task, c.Name)
+	}
+	return s.call(ctx, c)
+}
+
+func (s *service) call(ctx context.Context, c Call) Answer {
 	var (
 		value any
 		err   error

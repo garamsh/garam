@@ -46,6 +46,7 @@ test("saves the instructions through the place", async () => {
             role: "",
             instructions: "Be brief.",
             harness: "claude-code",
+            model: "",
           },
         },
       }),

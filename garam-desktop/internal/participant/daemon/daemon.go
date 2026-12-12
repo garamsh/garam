@@ -37,12 +37,17 @@ func (b *Bots) Holds(ctx context.Context, d participant.Declaration) (bool, erro
 }
 
 func definition(d participant.Declaration) place.Definition {
-	return place.Definition{Role: d.Role, Instructions: d.Instructions, Harness: d.Harness}
+	return place.Definition{Role: d.Role, Instructions: d.Instructions, Harness: d.Harness, Model: d.Model}
 }
 
 // SetHarness implements participant.Bots.
 func (b *Bots) SetHarness(ctx context.Context, name, harness string, hosts []string) error {
 	return b.client.SetHarness(ctx, name, harness, hosts)
+}
+
+// SetModel implements participant.Bots.
+func (b *Bots) SetModel(ctx context.Context, name, model string) error {
+	return b.client.SetModel(ctx, name, model)
 }
 
 // Declare implements participant.Bots.

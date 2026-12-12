@@ -108,3 +108,76 @@ func TestSetHarness_MovesTheBotAndKeepsWhatElseItDeclares(t *testing.T) {
 	assert.False(t, got.Stopped, "a Bot that ran runs again")
 	assert.Equal(t, before.DeclaredAs(), got.DeclaredAs())
 }
+
+func TestDeclare_KeepsTheModelItIsGiven(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	bots := daemon.New(client)
+	declaration := participant.Declaration{
+		Name: "mira", Role: "Lead", Instructions: "You lead.", Harness: "claude-code", Model: "claude-opus-5-5",
+	}
+
+	require.NoError(t, bots.Declare(t.Context(), declaration))
+
+	got, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, "claude-opus-5-5", got.Settings.Definition.Model)
+	held, err := bots.Holds(t.Context(), declaration)
+	require.NoError(t, err)
+	assert.True(t, held)
+	declaration.Model = "claude-haiku-5-5"
+	held, err = bots.Holds(t.Context(), declaration)
+	require.NoError(t, err)
+	assert.False(t, held, "a Bot of another model is another definition")
+}
+
+func TestSetModel_ChangesTheModelAndKeepsWhatElseItDeclares(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	bots := daemon.New(client)
+	require.NoError(t, bots.Declare(t.Context(), participant.Declaration{
+		Name: "mira", Role: "Lead", Instructions: "You lead.", Harness: "claude-code",
+		Internet: []string{"api.anthropic.com"}, SessionFiles: true,
+	}))
+	before, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+
+	require.NoError(t, bots.SetModel(t.Context(), "mira", "claude-sonnet-5-5"))
+
+	got, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	want := before.Settings
+	want.Definition.Model = "claude-sonnet-5-5"
+	assert.Equal(t, want, got.Settings)
+	assert.False(t, got.Stopped, "a Bot that ran runs again")
+
+	require.NoError(t, bots.SetModel(t.Context(), "mira", ""))
+	got, err = client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, before.Settings, got.Settings, "no model is the engine's own")
+}
+
+func TestSetModel_OfABotThePlaceDoesNotHoldIsRefused(t *testing.T) {
+	serve(t)
+
+	err := daemon.New(place.New(nil)).SetModel(t.Context(), "nobody", "claude-opus-5-5")
+
+	assert.Error(t, err)
+}
+
+func TestSetHarness_DropsTheModelOfTheEngineItLeft(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	bots := daemon.New(client)
+	require.NoError(t, bots.Declare(t.Context(), participant.Declaration{
+		Name: "mira", Role: "Lead", Instructions: "You lead.", Harness: "claude-code", Model: "claude-opus-5-5",
+		Internet: []string{"api.anthropic.com"},
+	}))
+
+	require.NoError(t, bots.SetHarness(t.Context(), "mira", "codex", []string{"api.openai.com"}))
+
+	got, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, "codex", got.Settings.Definition.Harness)
+	assert.Empty(t, got.Settings.Definition.Model, "a model is one engine's name")
+}

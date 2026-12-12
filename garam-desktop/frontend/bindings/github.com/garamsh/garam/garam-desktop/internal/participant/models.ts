@@ -51,6 +51,12 @@ export interface NewBot {
     "harness": string;
 
     /**
+     * Model is the engine's model, by its catalog ID. Empty is the
+     * engine's own.
+     */
+    "model": string;
+
+    /**
      * Internet is the hosts the bot may reach. Empty is its engine's.
      */
     "internet": string[] | null;

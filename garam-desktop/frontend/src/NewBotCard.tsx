@@ -40,6 +40,8 @@ export function NewBotCard({
   const [keepsFiles, setKeepsFiles] = useState(true);
   const [engines, setEngines] = useState<Engine[]>([]);
   const [picked, setPicked] = useState<string>();
+  // The model chosen; empty is the engine's own.
+  const [model, setModel] = useState("");
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -76,6 +78,7 @@ export function NewBotCard({
         size: "",
         sessionFiles: !keepsFiles,
         look: JSON.stringify(look),
+        model,
       })
       .then(created, (error) => {
         setFailure(`Couldn’t create the bot: ${message(error)}`);
@@ -141,10 +144,31 @@ export function NewBotCard({
               Engine
               <select
                 value={engine?.id}
-                onChange={(event) => setPicked(event.target.value)}
+                onChange={(event) => {
+                  setPicked(event.target.value);
+                  // A model is one engine's name.
+                  setModel("");
+                }}
                 className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
               >
                 {engines.map((each) => (
+                  <option key={each.id} value={each.id}>
+                    {each.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {engine?.models?.length && (
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Model
+              <select
+                value={model}
+                onChange={(event) => setModel(event.target.value)}
+                className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
+              >
+                <option value="">{engine.name}’s own</option>
+                {engine.models?.map((each) => (
                   <option key={each.id} value={each.id}>
                     {each.name}
                   </option>

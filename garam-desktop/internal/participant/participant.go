@@ -72,6 +72,9 @@ type NewBot struct {
 	SOUL string `json:"soul"`
 	// Harness is the engine's catalog ID. Empty is engine.Default.
 	Harness string `json:"harness"`
+	// Model is the engine's model, by its catalog ID. Empty is the
+	// engine's own.
+	Model string `json:"model"`
 	// Internet is the hosts the bot may reach. Empty is its engine's.
 	Internet []string `json:"internet"`
 	// Size is the work environment's size. Empty is the standard one.

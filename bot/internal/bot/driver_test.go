@@ -877,6 +877,37 @@ func TestDriver_NamesAToolAtASocketToAnAdapterThatKnowsTheMemberAlone(t *testing
 	}
 }
 
+func TestDriver_NamesTheBotsModelInItsSessionAndNoneWhereItNamesNone(t *testing.T) {
+	for name, c := range map[string]struct {
+		model     string
+		userLogin bool
+		want      string
+	}{
+		"through the gateway":       {model: "claude-opus-5-5", want: "claude-opus-5-5"},
+		"with the user's own login": {model: "claude-sonnet-5-5", userLogin: true, want: "claude-sonnet-5-5"},
+		"none, the harness's own":   {want: ""},
+		"none with the login":       {userLogin: true, want: ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := startAdapter(t)
+			b := driverBot(agentfake.Harness)
+			b.Spec.Agent.Model = c.model
+			driver, err := bot.NewDriver(bot.DriverConfig{
+				Bot: b, Place: p, Messages: newFakeMailbox(), UserLogin: c.userLogin, Sleep: (&sleeps{}).sleep,
+			})
+			require.NoError(t, err)
+			ctx, cancel := context.WithCancel(t.Context())
+			done := make(chan struct{})
+			go func() { defer close(done); driver.Run(ctx) }()
+			defer func() { cancel(); <-done }()
+			require.Eventually(t, func() bool { _, ok := p.session(); return ok }, 5*time.Second, time.Millisecond)
+			session, _ := p.session()
+			assert.Equal(t, c.want, session.Spec.Model.Name)
+			assert.Equal(t, c.userLogin, session.Spec.Model.UserLogin)
+		})
+	}
+}
+
 func TestDriver_AsksForTheUsersOwnLoginOfAnAdapterThatKnowsItAlone(t *testing.T) {
 	for release, opens := range map[string]bool{"0.4.0": true, "1.0.0": true, "0.3.0": false} {
 		t.Run(release, func(t *testing.T) {

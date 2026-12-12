@@ -102,6 +102,7 @@ export function EngineSetting({
             installed: false,
             signIn: { kind: SignInKind.$zero, command: "" },
             hosts: null,
+            models: [],
           },
           ...catalog,
         ]

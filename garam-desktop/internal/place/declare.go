@@ -55,6 +55,8 @@ type Definition struct {
 	Role         string `json:"role"`
 	Instructions string `json:"instructions"`
 	Harness      string `json:"harness"`
+	// Model is the model the harness runs, empty for its own default.
+	Model string `json:"model"`
 }
 
 // Environment is the part of a bot that says where it works. Image and
@@ -125,6 +127,7 @@ func settingsOf(spec declared.BotSpec) Settings {
 			Role:         spec.Persona.Role,
 			Instructions: spec.Persona.Instructions,
 			Harness:      spec.Agent.Harness,
+			Model:        spec.Agent.Model,
 		},
 		Environment: Environment{
 			Internet: []string{},
@@ -153,6 +156,7 @@ func apply(spec *declared.BotSpec, s Settings) {
 	spec.Persona.Role = s.Definition.Role
 	spec.Persona.Instructions = s.Definition.Instructions
 	spec.Agent.Harness = s.Definition.Harness
+	spec.Agent.Model = s.Definition.Model
 	spec.Permissions.Egress = nil
 	for _, host := range s.Environment.Internet {
 		spec.Permissions.Egress = append(spec.Permissions.Egress, declared.EgressPermission{Host: host})
@@ -305,10 +309,12 @@ func (c *Client) DeclareHub(ctx context.Context, name string) error {
 // SetHarness has the Bot name run on harness, adding to its egress the
 // hosts it lacks, by an update after its current task as UpdateBot's.
 // Its instructions, its workspaces and the rest of its spec stay, so
-// its home, and the memory in it, does too.
+// its home, and the memory in it, does too. Its model does not: a
+// model is one harness's name, so the new harness runs its own.
 func (c *Client) SetHarness(ctx context.Context, name, harness string, hosts []string) error {
 	return c.edit(ctx, name, nil, func(spec *declared.BotSpec) {
 		spec.Agent.Harness = harness
+		spec.Agent.Model = ""
 		for _, host := range hosts {
 			if !slices.ContainsFunc(spec.Permissions.Egress,
 				func(e declared.EgressPermission) bool { return e.Host == host }) {
@@ -316,6 +322,13 @@ func (c *Client) SetHarness(ctx context.Context, name, harness string, hosts []s
 			}
 		}
 	})
+}
+
+// SetModel has the Bot name run model, empty for its harness's own, by
+// an update after its current task as UpdateBot's. The rest of its spec
+// stays.
+func (c *Client) SetModel(ctx context.Context, name, model string) error {
+	return c.edit(ctx, name, nil, func(spec *declared.BotSpec) { spec.Agent.Model = model })
 }
 
 // edit changes the Bot name's object by change after its current task:

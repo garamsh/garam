@@ -154,6 +154,7 @@ test("makes the assistant with its look and opens its chat", async () => {
     internet: null,
     size: "",
     sessionFiles: false,
+    model: "",
     look: JSON.stringify({
       color: "teal",
       head: "antenna",
@@ -387,4 +388,46 @@ test("draws a bot's saved look in the chats and saves a new one", async () => {
   );
   expect(screen.getByRole("button", { name: "Change look" })).toBeDefined();
   expect(layers(screen.getByRole("main"))).toContain("body-rose");
+});
+
+test("makes the assistant on the model chosen, and on none by default", async () => {
+  const { core, createBot } = pc({ login: loggedIn });
+  render(<App core={core} />);
+  await heading("Make your personal assistant");
+  fill("Name", "Loa");
+  fill("What is it for?", "Plans my week");
+
+  fireEvent.click(screen.getByRole("button", { name: "More settings" }));
+  const model = screen.getByRole<HTMLSelectElement>("combobox", {
+    name: "Model",
+  });
+  expect(model.value).toBe("");
+  expect(
+    within(model)
+      .getAllByRole("option")
+      .map((option) => option.textContent),
+  ).toEqual(["Claude Code’s own", "Opus 5.5", "Sonnet 5.5"]);
+  fireEvent.change(model, { target: { value: "claude-sonnet-5-5" } });
+  click("Create assistant");
+
+  await screen.findByLabelText("Message to Loa");
+  expect(createBot).toHaveBeenCalledWith(
+    expect.objectContaining({
+      harness: "claude-code",
+      model: "claude-sonnet-5-5",
+    }),
+  );
+});
+
+test("offers no model where the engine lists none", async () => {
+  const { core } = pc({
+    login: loggedIn,
+    engines: async () => catalog.filter((each) => each.id === "codex"),
+  });
+  render(<App core={core} />);
+  await heading("Make your personal assistant");
+
+  fireEvent.click(screen.getByRole("button", { name: "More settings" }));
+
+  expect(screen.queryByRole("combobox", { name: "Model" })).toBeNull();
 });

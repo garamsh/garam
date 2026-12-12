@@ -47,3 +47,18 @@ func TestLookup_RefusesAnEngineTheCatalogDoesNotHold(t *testing.T) {
 	_, err := engine.Lookup("gravity")
 	assert.ErrorIs(t, err, engine.ErrUnknown)
 }
+
+func TestHasModel_AcceptsNoneAndTheEnginesOwnAndRefusesTheRest(t *testing.T) {
+	claude, err := engine.Lookup("claude-code")
+	require.NoError(t, err)
+	codex, err := engine.Lookup("codex")
+	require.NoError(t, err)
+
+	assert.True(t, claude.HasModel(""), "none is the engine's own")
+	assert.True(t, claude.HasModel("claude-opus-5-5"))
+	assert.False(t, claude.HasModel("gpt-9"))
+	assert.True(t, codex.HasModel(""))
+	assert.False(t, codex.HasModel("claude-opus-5-5"), "an engine that lists none offers none")
+	assert.NotEmpty(t, claude.Models)
+	assert.NotNil(t, codex.Models, "the list is never null for the page")
+}

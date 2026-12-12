@@ -28,6 +28,25 @@ export interface Engine {
      * hosts depend on the provider its owner signs in with.
      */
     "hosts": string[] | null;
+
+    /**
+     * Models are the models a bot on the engine may be given, the
+     * first the largest. Empty is an engine whose model depends on the
+     * account its owner signs in with, which a bot of it leaves to the
+     * engine.
+     */
+    "models": Model[] | null;
+}
+
+/**
+ * Model is one model an engine runs, by the name it takes.
+ */
+export interface Model {
+    /**
+     * ID is the name a Bot's spec.agent.model takes.
+     */
+    "id": string;
+    "name": string;
 }
 
 /**

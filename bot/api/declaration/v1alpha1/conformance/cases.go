@@ -40,6 +40,11 @@ func tool(entry string) string {
 	return bot("  permissions: {secrets: [deploy-key/token], tools: [{name: deploy, " + entry + "}]}\n")
 }
 
+// model returns a Bot whose agent names the model name.
+func model(name string) string {
+	return strings.Replace(bot(""), "{harness: claude-code}", "{harness: claude-code, model: \""+name+"\"}", 1)
+}
+
 // service returns a Bot whose permissions name the one service entry, a YAML flow-mapping body.
 func service(entry string) string {
 	return bot("  permissions: {services: [{" + entry + "}]}\n")
@@ -247,6 +252,11 @@ func Cases() []Case {
 				"    - {name: codehub, server: \"https://other.example.com\", audience: other.example.com}\n")},
 		{Requirement: "SVC-1", Name: "an audience with a space is refused",
 			Manifest: service("name: codehub, server: \"https://codehub.example.com\", audience: \"a b\"")},
+
+		{Requirement: "MODEL-1", Name: "a Bot naming a model is admitted", Admit: true, Manifest: model("claude-opus-5-5")},
+		{Requirement: "MODEL-1", Name: "a model with a gateway's provider prefix is admitted", Admit: true, Manifest: model("anthropic/claude-sonnet-5-5")},
+		{Requirement: "MODEL-1", Name: "a model with a space is refused", Manifest: model("claude opus")},
+		{Requirement: "MODEL-1", Name: "a model of more than 128 characters is refused", Manifest: model(strings.Repeat("m", 129))},
 
 		{Requirement: "OWN-4", Name: "a malformed ownership marker does not refuse the object", Admit: true,
 			Manifest: strings.Replace(bot(""), "{name: mira}", "{name: mira, labels: {bot.garam.sh/managed-by: garam}}", 1)},

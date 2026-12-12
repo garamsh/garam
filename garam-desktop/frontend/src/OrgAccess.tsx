@@ -1,12 +1,11 @@
 import { Button } from "@garam/design/ui/button";
 import { useCallback, useEffect, useState } from "react";
 
-import type { AuditRecord } from "./administration";
+import type { AccessLog, AuditRecord, BotAccess } from "./administration";
 import { useFormat, useT } from "./i18n";
 import { message } from "./message";
 import type { Word } from "./messages.en";
 import type { Core } from "./place";
-import { useRead } from "./useRead";
 
 const ACTORS: Record<string, Word> = {
   owner: "access.actor.owner",
@@ -18,13 +17,51 @@ const TARGETS: Record<string, Word> = {
   credential: "access.target.credential",
 };
 
+// What the access log read answers: absent until the core answers.
+export type AccessRead = { data?: AccessLog; failure?: string };
+
+// One opening, in words. An actor or a target the app has no word for
+// is shown as it came.
+export function accessLine(t: ReturnType<typeof useT>, e: BotAccess): string {
+  return t("access.line", {
+    actor: ACTORS[e.actor] ? t(ACTORS[e.actor]) : e.actor,
+    bot: e.botName || e.bot,
+    target: TARGETS[e.target] ? t(TARGETS[e.target]) : e.target,
+  });
+}
+
+// The registrations whose log the organization did not answer, each
+// with its own note; the rest of the log stands.
+export function AccessUnread({ log }: { log?: AccessLog }) {
+  const t = useT();
+  if (!log?.unread.length) return null;
+  return (
+    <ul className="flex flex-col gap-1">
+      {log.unread.map((u) => (
+        <li key={u.bot} role="alert" className="text-xs text-danger">
+          {t("access.unread", { bot: u.botName || u.bot, reason: u.reason })}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // Every time the owner of a computer opened a bot running on it, and
 // the organization's audit records under it. Both are the
 // organization's to answer, and its refusal stands (#2838).
-export function OrgAccess({ core, org }: { core: Core; org: string }) {
+export function OrgAccess({
+  core,
+  org,
+  opened,
+}: {
+  core: Core;
+  org: string;
+  // The shell of the Admin reads the log once for this screen and the
+  // overview.
+  opened: AccessRead;
+}) {
   const t = useT();
   const { dateTime } = useFormat();
-  const opened = useRead(useCallback(() => core.botAccess(org), [core, org]));
   return (
     <section
       aria-label={t("admin.access")}
@@ -37,20 +74,15 @@ export function OrgAccess({ core, org }: { core: Core; org: string }) {
           {t("access.readFailed", { reason: opened.failure })}
         </p>
       )}
-      {opened.data && !opened.data.length && (
+      <AccessUnread log={opened.data} />
+      {opened.data && !opened.data.entries.length && (
         <p className="text-sm text-muted-foreground">{t("access.none")}</p>
       )}
-      {!!opened.data?.length && (
+      {!!opened.data?.entries.length && (
         <ul className="divide-y rounded-xl border bg-card">
-          {opened.data.map((e) => (
+          {opened.data.entries.map((e) => (
             <li key={e.id} className="flex items-center gap-3 px-4 py-3">
-              <span className="min-w-0 flex-1 text-sm">
-                {t("access.line", {
-                  actor: ACTORS[e.actor] ? t(ACTORS[e.actor]) : e.actor,
-                  bot: e.botName || e.bot,
-                  target: TARGETS[e.target] ? t(TARGETS[e.target]) : e.target,
-                })}
-              </span>
+              <span className="min-w-0 flex-1 text-sm">{accessLine(t, e)}</span>
               <time
                 dateTime={e.openedAt}
                 className="text-xs text-muted-foreground"

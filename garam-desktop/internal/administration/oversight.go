@@ -56,6 +56,22 @@ type BotAccess struct {
 	OpenedAt time.Time `json:"openedAt"`
 }
 
+// AccessLog is the merged access log of an organization's registered
+// bots. A registration whose log could not be read is named in Unread
+// with the reason, and the rest of the log stands.
+type AccessLog struct {
+	Entries []BotAccess `json:"entries"`
+	Unread  []UnreadBot `json:"unread"`
+}
+
+// UnreadBot is a registration whose access log the organization did
+// not answer.
+type UnreadBot struct {
+	Bot     string `json:"bot"`
+	BotName string `json:"botName"`
+	Reason  string `json:"reason"`
+}
+
 // AuditRecord is one decision the organization's policy service kept.
 type AuditRecord struct {
 	ID       int64  `json:"id"`

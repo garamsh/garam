@@ -20,6 +20,7 @@ type oversight struct {
 	requests      []administration.BotRequest
 	registrations []administration.Registration
 	access        map[string][]administration.BotAccess
+	accessFailure map[string]error
 	invitations   []administration.Invitation
 	page          administration.AuditPage
 	failure       error
@@ -64,6 +65,9 @@ func (o *oversight) EndRegistration(_ context.Context, _, slug string) error {
 }
 
 func (o *oversight) BotAccess(_ context.Context, _, slug string) ([]administration.BotAccess, error) {
+	if err := o.accessFailure[slug]; err != nil {
+		return nil, err
+	}
 	return o.access[slug], o.failure
 }
 
@@ -142,9 +146,29 @@ func TestBotAccess_MergesTheLogOfEveryRegistrationThatWasActive(t *testing.T) {
 	got, err := administration.NewService(a).BotAccess(t.Context(), "acme")
 
 	require.NoError(t, err)
-	require.Len(t, got, 2, "an offer nobody accepted has no log to read")
-	assert.Equal(t, "Scribe", got[0].BotName)
-	assert.Equal(t, "Painter", got[1].BotName)
+	require.Len(t, got.Entries, 2, "an offer nobody accepted has no log to read")
+	assert.Equal(t, "Scribe", got.Entries[0].BotName)
+	assert.Equal(t, "Painter", got.Entries[1].BotName)
+	assert.Empty(t, got.Unread)
+}
+
+func TestBotAccess_NamesTheRegistrationWhoseLogWasNotAnswered(t *testing.T) {
+	a := &account{signedIn: true}
+	a.registrations = []administration.Registration{
+		{Slug: "painter", Name: "Painter", State: "active"},
+		{Slug: "scribe", Name: "Scribe", State: "ended"},
+	}
+	a.access = map[string][]administration.BotAccess{
+		"painter": {{ID: "1", Bot: "painter", OpenedAt: at(5)}},
+	}
+	a.accessFailure = map[string]error{"scribe": errors.New("gone")}
+
+	got, err := administration.NewService(a).BotAccess(t.Context(), "acme")
+
+	require.NoError(t, err)
+	require.Len(t, got.Entries, 1, "the rest of the log stands")
+	assert.Equal(t, "Painter", got.Entries[0].BotName)
+	assert.Equal(t, []administration.UnreadBot{{Bot: "scribe", BotName: "Scribe", Reason: "gone"}}, got.Unread)
 }
 
 func TestBotAccess_IsCutAtTheLimit(t *testing.T) {
@@ -159,8 +183,8 @@ func TestBotAccess_IsCutAtTheLimit(t *testing.T) {
 	got, err := administration.NewService(a).BotAccess(t.Context(), "acme")
 
 	require.NoError(t, err)
-	assert.Len(t, got, administration.AccessLimit)
-	assert.True(t, got[0].OpenedAt.After(got[len(got)-1].OpenedAt))
+	assert.Len(t, got.Entries, administration.AccessLimit)
+	assert.True(t, got.Entries[0].OpenedAt.After(got.Entries[len(got.Entries)-1].OpenedAt))
 }
 
 func TestOversight_AnswersTheOrganizationsRefusalAndNoPartialList(t *testing.T) {
@@ -175,7 +199,7 @@ func TestOversight_AnswersTheOrganizationsRefusalAndNoPartialList(t *testing.T) 
 	assert.Nil(t, requests)
 	access, err := s.BotAccess(t.Context(), "acme")
 	assert.ErrorIs(t, err, refused)
-	assert.Nil(t, access)
+	assert.Empty(t, access.Entries)
 	assert.ErrorIs(t, s.Revoke(t.Context(), "acme", "1"), refused)
 }
 

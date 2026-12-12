@@ -47,8 +47,13 @@ over the issue body where they differ (#2460).
    writes. Weak isolation is shown and not blocked (mockup 8).
 4. **Access log.** The log merges the access trail of every registration
    that was active or ended, newest first and at most 100, because the
-   platform answers one registration at a time; the audit records are
-   read a page at a time with the token the previous page answered.
+   platform answers one registration at a time. The reads run side by
+   side, four at a time. A registration whose log is not answered is
+   named with its reason and the rest of the log stands; the list of
+   registrations is the organization's to refuse, and its refusal
+   stands whole. The Admin reads the log once for the Overview and the
+   Access log together. The audit records are read a page at a time
+   with the token the previous page answered.
 5. **Invitations.** An invitation is made with the role admin or member.
    Its token is a bearer secret the platform answers once, so the page
    shows it once, when it is made, and the list shows the role and the
@@ -79,7 +84,8 @@ over the issue body where they differ (#2460).
 - The access log costs a read for each registration that was active. The
   cap of 100 entries bounds what the page shows, not what is read; an
   organization with many registered bots would want the platform to
-  answer the organization's log in one call, which is not asked here.
+  answer the organization's log in one call; that is a platform route
+  and is asked in #2850.
 - The bot's chat in an organization's Bots is the bot's one chat
   (ADR-0265), the same one the You space shows.
 - Accepting an application makes the registration active on the

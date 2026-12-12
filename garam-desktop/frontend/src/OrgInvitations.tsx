@@ -16,15 +16,7 @@ const ROLES: Record<string, Word> = {
 // The invitations to the organization nobody used: made with a role,
 // revoked while unused. A token is a bearer secret, shown once, when
 // the invitation is made (ADR-0136).
-export function OrgInvitations({
-  core,
-  org,
-  changed,
-}: {
-  core: Core;
-  org: string;
-  changed?: () => void;
-}) {
+export function OrgInvitations({ core, org }: { core: Core; org: string }) {
   const t = useT();
   const { date } = useFormat();
   const { data, failure, refresh } = useRead(
@@ -41,7 +33,6 @@ export function OrgInvitations({
       () => {
         setWorking(false);
         refresh();
-        changed?.();
       },
       (error: unknown) => {
         setProblem(t("requests.failed", { reason: message(error, t) }));

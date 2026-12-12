@@ -134,7 +134,7 @@ test("People tells an administrator how many invitations wait, and a member noth
     />,
   );
   fireEvent.click(
-    await screen.findByRole("button", { name: "1 invitations waiting ›" }),
+    await screen.findByRole("button", { name: "Invitations waiting: 1 ›" }),
   );
   expect(manage).toHaveBeenCalled();
   unmount();
@@ -150,5 +150,5 @@ test("People tells an administrator how many invitations wait, and a member noth
     />,
   );
   await screen.findByRole("button", { name: /Ada/ });
-  expect(screen.queryByText(/invitations waiting/)).toBeNull();
+  expect(screen.queryByText(/Invitations waiting/)).toBeNull();
 });

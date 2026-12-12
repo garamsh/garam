@@ -8,13 +8,37 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { OrgAccess } from "./OrgAccess";
-import { OrgAdmin } from "./OrgAdmin";
+import { type AdminSection, OrgAdmin } from "./OrgAdmin";
 import { OrgInvitations } from "./OrgInvitations";
 import { OrgRequests } from "./OrgRequests";
 import { stubCore } from "./stubCore";
 
 afterEach(cleanup);
+
+const acme = { id: "o1", name: "Acme", joinedAt: "", registered: [] };
+
+// The Admin of Acme at one section.
+const admin = (core: ReturnType<typeof stubCore>, section: AdminSection) => (
+  <OrgAdmin
+    core={core}
+    org={acme}
+    role="admin"
+    section={section}
+    show={() => {}}
+    products={() => {}}
+    changed={() => {}}
+  />
+);
+
+const opening = (over: Record<string, unknown> = {}) => ({
+  id: "a1",
+  bot: "painter",
+  botName: "Painter",
+  actor: "owner",
+  target: "mailbox",
+  openedAt: "2026-12-13T09:12:00Z",
+  ...over,
+});
 
 const registration = (over: Record<string, unknown> = {}) => ({
   slug: "painter",
@@ -180,22 +204,32 @@ test("the access log lists each opening and the audit records, a page at a time"
       : { records: [record(1, "doc.read")], next: "more" },
   );
   const core = stubCore({
-    botAccess: async () => [
-      {
-        id: "a1",
-        bot: "painter",
-        botName: "Painter",
-        actor: "owner",
-        target: "mailbox",
-        openedAt: "2026-12-13T09:12:00Z",
-      },
-    ],
+    botAccess: async () => ({
+      entries: [
+        opening(),
+        opening({
+          id: "a2",
+          actor: "personal_bot",
+          target: "credential",
+          openedAt: "2026-12-13T09:10:00Z",
+        }),
+        opening({ id: "a3", actor: "agent", target: "calendar" }),
+      ],
+      unread: [],
+    }),
     auditRecords,
   });
-  render(<OrgAccess core={core} org="o1" />);
+  render(admin(core, "access"));
 
   expect(
     await screen.findByText("The owner opened Painter’s mailbox"),
+  ).toBeDefined();
+  expect(
+    screen.getByText("The owner’s bot opened Painter’s key"),
+  ).toBeDefined();
+  expect(
+    screen.getByText("agent opened Painter’s calendar"),
+    "an actor or target without a word is shown as it came",
   ).toBeDefined();
   expect(await screen.findByText(/doc\.read/)).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Show older records" }));
@@ -253,8 +287,20 @@ test("an invitation is made with a role, its token shown once, and revoked while
   );
 });
 
-test("the overview says what waits and what happened last", async () => {
+test("the overview says what waits and what happened last, from one read of the log", async () => {
   const show = vi.fn();
+  const botAccess = vi.fn(async () => ({
+    entries: [
+      opening({ target: "chat" }),
+      opening({
+        id: "a2",
+        actor: "personal_bot",
+        target: "credential",
+        openedAt: "2026-12-13T09:10:00Z",
+      }),
+    ],
+    unread: [],
+  }));
   const core = stubCore({
     orgRegistrations: async () => [registration()],
     orgInvitations: async () => [
@@ -266,16 +312,7 @@ test("the overview says what waits and what happened last", async () => {
         expiresAt: "2026-12-18T09:00:00Z",
       },
     ],
-    botAccess: async () => [
-      {
-        id: "a1",
-        bot: "painter",
-        botName: "Painter",
-        actor: "owner",
-        target: "chat",
-        openedAt: "2026-12-13T09:12:00Z",
-      },
-    ],
+    botAccess,
   });
   render(
     <OrgAdmin
@@ -289,9 +326,79 @@ test("the overview says what waits and what happened last", async () => {
     />,
   );
 
-  expect(await screen.findByText("1 invitations waiting")).toBeDefined();
+  expect(await screen.findByText("Invitations waiting: 1")).toBeDefined();
   expect(screen.getByText("Mina applied to register Painter")).toBeDefined();
   expect(screen.getByText("The owner opened Painter’s chat")).toBeDefined();
+  expect(
+    screen.getByText("The owner’s bot opened Painter’s key"),
+  ).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Review" }));
   expect(show).toHaveBeenCalledWith("requests");
+  expect(botAccess).toHaveBeenCalledTimes(1);
 });
+
+test("the Overview and the Access log share one read of the log", async () => {
+  const botAccess = vi.fn(async () => ({ entries: [opening()], unread: [] }));
+  const core = stubCore({ botAccess });
+  const { rerender } = render(admin(core, "overview"));
+  await screen.findByText("The owner opened Painter’s mailbox");
+
+  rerender(admin(core, "access"));
+
+  expect(
+    await screen.findByText("The owner opened Painter’s mailbox"),
+  ).toBeDefined();
+  expect(botAccess).toHaveBeenCalledTimes(1);
+});
+
+test("a registration whose log is not answered gets its own note and the rest of the log stands", async () => {
+  const core = stubCore({
+    botAccess: async () => ({
+      entries: [opening()],
+      unread: [{ bot: "scribe", botName: "Scribe", reason: "gone" }],
+    }),
+  });
+  render(admin(core, "access"));
+
+  expect(
+    await screen.findByText("The owner opened Painter’s mailbox"),
+  ).toBeDefined();
+  expect(
+    screen.getByText(
+      "Scribe’s log could not be read, so its openings are missing: gone",
+    ),
+  ).toBeDefined();
+});
+
+test.each([
+  ["Requests", "requests"],
+  ["Access log", "access"],
+  ["Members", "members"],
+] as const)(
+  "for someone the organization refuses, the %s screen shows the refusal and no data",
+  async (_name, section) => {
+    const refused = async () => {
+      throw new Error("not an administrator");
+    };
+    const core = stubCore({
+      orgRegistrations: refused,
+      askedBots: refused,
+      botAccess: refused,
+      auditRecords: refused,
+      orgInvitations: refused,
+    });
+    render(admin(core, section));
+
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole("alert")
+          .map((a) => a.textContent)
+          .join(" "),
+      ).toContain("not an administrator"),
+    );
+    expect(screen.queryByText(/opened/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Revoke" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+  },
+);

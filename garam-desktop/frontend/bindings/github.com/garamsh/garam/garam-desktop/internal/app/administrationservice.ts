@@ -33,7 +33,7 @@ export function Audit(id: string, token: string): $CancellablePromise<administra
 /**
  * BotAccess answers every time a registered bot of the organization was opened.
  */
-export function BotAccess(id: string): $CancellablePromise<administration$0.BotAccess[] | null> {
+export function BotAccess(id: string): $CancellablePromise<administration$0.AccessLog> {
     return $Call.ByID(635298434, id);
 }
 

@@ -14,16 +14,7 @@ import { useRead } from "./useRead";
 // invited to register, or were asked to create (#2838): an application
 // waits for an administrator to read the bot's instructions and accept
 // or decline it. The organization's own check stands on every act.
-export function OrgRequests({
-  core,
-  org,
-  changed,
-}: {
-  core: Core;
-  org: string;
-  // Called after an act that moves what the Overview counts.
-  changed?: () => void;
-}) {
+export function OrgRequests({ core, org }: { core: Core; org: string }) {
   const t = useT();
   const read = useCallback(async () => {
     const [registrations, asked] = await Promise.all([
@@ -44,7 +35,6 @@ export function OrgRequests({
         setActing(false);
         setReviewing(undefined);
         refresh();
-        changed?.();
       },
       (error: unknown) => {
         setProblem(t("requests.failed", { reason: message(error, t) }));

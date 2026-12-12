@@ -76,7 +76,7 @@ func (s *AdministrationService) EndRegistration(ctx context.Context, id, slug st
 }
 
 // BotAccess answers every time a registered bot of the organization was opened.
-func (s *AdministrationService) BotAccess(ctx context.Context, id string) ([]administration.BotAccess, error) {
+func (s *AdministrationService) BotAccess(ctx context.Context, id string) (administration.AccessLog, error) {
 	return s.administration.BotAccess(ctx, id)
 }
 

@@ -8,7 +8,8 @@ import { useFormat, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
 import { Members } from "./Members";
 import type { Word } from "./messages.en";
-import { OrgAccess } from "./OrgAccess";
+import { AccessUnread, accessLine, OrgAccess } from "./OrgAccess";
+import type { AccessRead } from "./OrgAccess";
 import { OrgHere } from "./OrgHere";
 import { OrgInvitations } from "./OrgInvitations";
 import { OrgRequests } from "./OrgRequests";
@@ -57,6 +58,15 @@ export function OrgAdmin({
   changed: () => void;
 }) {
   const t = useT();
+  // One read of the access log serves the overview and the Access log,
+  // and only while one of them is open.
+  const wanted = section === "overview" || section === "access";
+  const opened = useRead(
+    useCallback(
+      () => (wanted ? core.botAccess(org.id) : Promise.resolve(undefined)),
+      [core, org.id, wanted],
+    ),
+  );
   return (
     <div className="flex min-h-0 flex-1">
       <InColumn>
@@ -79,7 +89,13 @@ export function OrgAdmin({
       </InColumn>
       <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
         {section === "overview" && (
-          <Overview core={core} org={org} show={show} products={products} />
+          <Overview
+            core={core}
+            org={org}
+            show={show}
+            products={products}
+            opened={opened}
+          />
         )}
         {section === "members" && (
           <>
@@ -90,7 +106,9 @@ export function OrgAdmin({
         {section === "groups" && <Groups core={core} />}
         {section === "bots" && <Computers core={core} org={org.id} />}
         {section === "requests" && <OrgRequests core={core} org={org.id} />}
-        {section === "access" && <OrgAccess core={core} org={org.id} />}
+        {section === "access" && (
+          <OrgAccess core={core} org={org.id} opened={opened} />
+        )}
         {section === "settings" && (
           <>
             <OrgHere core={core} org={org} changed={changed} />
@@ -107,11 +125,13 @@ function Overview({
   org,
   show,
   products,
+  opened,
 }: {
   core: Core;
   org: Joined;
   show: (section: AdminSection) => void;
   products: () => void;
+  opened: AccessRead;
 }) {
   const t = useT();
   const { dateTime } = useFormat();
@@ -133,9 +153,6 @@ function Overview({
   );
   const invites = useRead(
     useCallback(() => core.orgInvitations(org.id), [core, org.id]),
-  );
-  const opened = useRead(
-    useCallback(() => core.botAccess(org.id), [core, org.id]),
   );
   const applications = (offers.data ?? []).filter(
     (r) => r.state === "requested",
@@ -242,31 +259,16 @@ function Overview({
         <h2 className="text-xs font-semibold text-muted-foreground">
           {t("admin.recent")}
         </h2>
-        {opened.data && !opened.data.length && (
+        <AccessUnread log={opened.data} />
+        {opened.data && !opened.data.entries.length && (
           <p className="text-sm text-muted-foreground">
             {t("admin.nothingRecent")}
           </p>
         )}
         <ul className="flex flex-col gap-1">
-          {(opened.data ?? []).slice(0, RECENT).map((e) => (
+          {(opened.data?.entries ?? []).slice(0, RECENT).map((e) => (
             <li key={e.id} className="flex items-center gap-3 text-sm">
-              <span className="min-w-0 flex-1">
-                {t("access.line", {
-                  actor: t(
-                    e.actor === "owner"
-                      ? "access.actor.owner"
-                      : "access.actor.personal_bot",
-                  ),
-                  bot: e.botName || e.bot,
-                  target: t(
-                    e.target === "mailbox"
-                      ? "access.target.mailbox"
-                      : e.target === "chat"
-                        ? "access.target.chat"
-                        : "access.target.credential",
-                  ),
-                })}
-              </span>
+              <span className="min-w-0 flex-1">{accessLine(t, e)}</span>
               <time
                 dateTime={e.openedAt}
                 className="text-xs text-muted-foreground"

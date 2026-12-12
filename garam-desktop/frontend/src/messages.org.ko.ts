@@ -75,7 +75,6 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "admin.requests": "요청",
   "admin.access": "접근 기록",
   "admin.openRequests": "요청 ›",
-  "admin.waiting": "{count}건 대기",
   "admin.invitesWaiting": "초대 {count}건 대기",
   "admin.needs": "확인이 필요해요",
   "admin.recent": "최근",
@@ -109,9 +108,7 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "requests.withdraw": "철회",
   "requests.failed": "처리하지 못했습니다: {reason}",
   "requests.readFailed": "요청을 읽지 못했습니다: {reason}",
-  "requests.ask": "구성원에게 봇 생성 요청",
   "requests.askSend": "요청",
-  "requests.inviteTitle": "구성원을 봇 등록에 초대",
   "requests.reach":
     "구성원을 봇 등록에 초대하거나, 지침을 적어 봇 생성을 요청합니다",
   "requests.inviteSend": "초대",
@@ -119,6 +116,8 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "requests.name": "봇 이름",
   "requests.askSoul": "시작할 지침",
   "access.desc": "컴퓨터 주인이 그 위에서 실행되는 봇을 연 모든 기록입니다.",
+  "access.unread":
+    "{bot}의 기록을 읽지 못해 열람 내역이 빠져 있습니다: {reason}",
   "access.none": "봇을 연 사람이 없습니다.",
   "access.line": "{actor}이(가) {bot}의 {target}을(를) 열었습니다",
   "access.actor.owner": "주인",

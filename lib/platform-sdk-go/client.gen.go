@@ -350,6 +350,24 @@ func (e BotAvailabilityStatus) Valid() bool {
 	}
 }
 
+// Defines values for BotMailDirection.
+const (
+	In  BotMailDirection = "in"
+	Out BotMailDirection = "out"
+)
+
+// Valid indicates whether the value is a known member of the BotMailDirection enum.
+func (e BotMailDirection) Valid() bool {
+	switch e {
+	case In:
+		return true
+	case Out:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BotPermissionAction.
 const (
 	SecretUse BotPermissionAction = "secret-use"
@@ -1741,6 +1759,34 @@ type BotAvailability struct {
 // BotAvailabilityStatus `True` where the bot can take a message, `False` where its place says it cannot, `Unknown` where garam cannot tell.
 type BotAvailabilityStatus string
 
+// BotMail defines model for BotMail.
+type BotMail struct {
+	Body string `json:"body"`
+
+	// Bot The registered bot's GRN.
+	Bot       string           `json:"bot"`
+	CreatedAt time.Time        `json:"createdAt"`
+	Direction BotMailDirection `json:"direction"`
+	Id        string           `json:"id"`
+	InReplyTo *string          `json:"inReplyTo,omitempty"`
+
+	// Person The member who wrote it, or who it answers.
+	Person string `json:"person"`
+}
+
+// BotMailDirection defines model for BotMail.Direction.
+type BotMailDirection string
+
+// BotMailBody defines model for BotMailBody.
+type BotMailBody struct {
+	Body string `json:"body"`
+}
+
+// BotMailList defines model for BotMailList.
+type BotMailList struct {
+	Mail []BotMail `json:"mail"`
+}
+
 // BotPermissionAction defines model for BotPermissionAction.
 type BotPermissionAction string
 
@@ -2987,6 +3033,35 @@ type ProjectPatch struct {
 	Roles *ScopedRoles `json:"roles,omitempty"`
 }
 
+// RegisterDesktopBots defines model for RegisterDesktopBots.
+type RegisterDesktopBots struct {
+	Bots []struct {
+		// Id The bot's identifier on the desktop.
+		Id   string `json:"id"`
+		Name string `json:"name"`
+
+		// Representative Whether it is the desktop's one representative bot.
+		Representative bool `json:"representative"`
+	} `json:"bots"`
+}
+
+// RegisteredBot defines model for RegisteredBot.
+type RegisteredBot struct {
+	Grn   string `json:"grn"`
+	Name  string `json:"name"`
+	Owner struct {
+		Grn  string `json:"grn"`
+		Name string `json:"name"`
+	} `json:"owner"`
+	RegisteredAt   time.Time `json:"registeredAt"`
+	Representative bool      `json:"representative"`
+}
+
+// RegisteredBotList defines model for RegisteredBotList.
+type RegisteredBotList struct {
+	Bots []RegisteredBot `json:"bots"`
+}
+
 // Registry defines model for Registry.
 type Registry struct {
 	Services []RegistryService `json:"services"`
@@ -3240,6 +3315,9 @@ type ContractVersion = string
 // DeclarationID defines model for declaration.
 type DeclarationID = string
 
+// Desktop defines model for desktop.
+type Desktop = string
+
 // GroupSlug defines model for group.
 type GroupSlug = string
 
@@ -3257,6 +3335,9 @@ type KeyID = string
 
 // Limit defines model for limit.
 type Limit = int
+
+// Mail defines model for mail.
+type Mail = string
 
 // MemberGrn defines model for member.
 type MemberGrn = string
@@ -3290,6 +3371,9 @@ type ProjectSlug = string
 
 // Provider defines model for provider.
 type Provider = string
+
+// RegisteredBotSlug defines model for registeredBotSlug.
+type RegisteredBotSlug = string
 
 // ContractError defines model for ContractError.
 type ContractError = Error
@@ -3512,6 +3596,12 @@ type RegisterPasswordJSONRequestBody = PasswordRegistration
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = UserPatch
 
+// ReplyToDesktopMailJSONRequestBody defines body for ReplyToDesktopMail for application/json ContentType.
+type ReplyToDesktopMailJSONRequestBody = BotMailBody
+
+// RegisterDesktopBotsJSONRequestBody defines body for RegisterDesktopBots for application/json ContentType.
+type RegisterDesktopBotsJSONRequestBody = RegisterDesktopBots
+
 // UpdateMyPreferencesJSONRequestBody defines body for UpdateMyPreferences for application/json ContentType.
 type UpdateMyPreferencesJSONRequestBody = PreferencesPatch
 
@@ -3619,6 +3709,9 @@ type UpdateProjectJSONRequestBody = ProjectPatch
 
 // AddProjectMemberJSONRequestBody defines body for AddProjectMember for application/json ContentType.
 type AddProjectMemberJSONRequestBody = MemberRef
+
+// SendRegisteredBotMailJSONRequestBody defines body for SendRegisteredBotMail for application/json ContentType.
+type SendRegisteredBotMailJSONRequestBody = BotMailBody
 
 // TransferOrgOwnershipJSONRequestBody defines body for TransferOrgOwnership for application/json ContentType.
 type TransferOrgOwnershipJSONRequestBody = OwnershipTransfer
@@ -3938,6 +4031,70 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /me (the `UpdateMe` operationId).
 	UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyBotReplies List the replies registered bots sent the signed-in person.
+	//
+	// Newest first, at most 100.
+	//
+	// Corresponds with GET /me/bot-replies (the `ListMyBotReplies` operationId).
+	ListMyBotReplies(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDesktopMail List the mail waiting for a desktop's registered bots.
+	//
+	// The mail members sent the signed-in person's registered bots on this desktop that it has not taken, oldest first, at most 100. The desktop opens this connection itself (#2465): garam never dials it.
+	//
+	// Corresponds with GET /me/desktops/{desktop}/mail (the `ListDesktopMail` operationId).
+	ListDesktopMail(ctx context.Context, desktop Desktop, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplyToDesktopMailWithBody Reply to mail a member sent a registered bot.
+	//
+	// Stores the reply for the member who wrote the mail, who reads it with `listMyBotReplies`. Mail the desktop does not hold is 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /me/desktops/{desktop}/mail/{mail}/replies (the `ReplyToDesktopMail` operationId).
+	ReplyToDesktopMailWithBody(ctx context.Context, desktop Desktop, mail Mail, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplyToDesktopMail Reply to mail a member sent a registered bot.
+	//
+	// Stores the reply for the member who wrote the mail, who reads it with `listMyBotReplies`. Mail the desktop does not hold is 404.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /me/desktops/{desktop}/mail/{mail}/replies (the `ReplyToDesktopMail` operationId).
+	ReplyToDesktopMail(ctx context.Context, desktop Desktop, mail Mail, body ReplyToDesktopMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TakeDesktopMail Mark mail as taken into the desktop's inbox.
+	//
+	// Once taken, mail is no longer listed. Taking it again changes nothing. Mail the desktop does not hold is 404.
+	//
+	// Corresponds with PUT /me/desktops/{desktop}/mail/{mail}/taken (the `TakeDesktopMail` operationId).
+	TakeDesktopMail(ctx context.Context, desktop Desktop, mail Mail, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EndDesktopRegistration Remove every bot a desktop registered with an organization. Requires membership of it.
+	//
+	// What the desktop does when it leaves the organization, and what its owner does to end a registration from garam.sh: the desktop's bots leave the organization's members and their mail goes. The bots and their memory stay on the desktop. Ending what is not held changes nothing.
+	//
+	// Corresponds with DELETE /me/desktops/{desktop}/organizations/{org}/bots (the `EndDesktopRegistration` operationId).
+	EndDesktopRegistration(ctx context.Context, desktop Desktop, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RegisterDesktopBotsWithBody Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
+	//
+	// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0250): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /me/desktops/{desktop}/organizations/{org}/bots (the `RegisterDesktopBots` operationId).
+	RegisterDesktopBotsWithBody(ctx context.Context, desktop Desktop, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RegisterDesktopBots Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
+	//
+	// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0250): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /me/desktops/{desktop}/organizations/{org}/bots (the `RegisterDesktopBots` operationId).
+	RegisterDesktopBots(ctx context.Context, desktop Desktop, org Org, body RegisterDesktopBotsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMyPreferences Read the signed-in user's preferences.
 	//
@@ -5119,6 +5276,31 @@ type ClientInterface interface {
 	// Corresponds with DELETE /orgs/{org}/projects/{project}/members/{member} (the `RemoveProjectMember` operationId).
 	RemoveProjectMember(ctx context.Context, org Org, projectSlug ProjectSlug, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListRegisteredBots List the personal bots registered with an organization, each with its owner. Requires the `member` role.
+	//
+	// Every registered personal bot of the organization with the person whose bot it is (ADR-0249). Authorized as `iam:bot.read` on the organization.
+	//
+	// Corresponds with GET /orgs/{org}/registered-bots (the `ListRegisteredBots` operationId).
+	ListRegisteredBots(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendRegisteredBotMailWithBody Mail a registered bot. Requires the `member` role.
+	//
+	// Stores mail for the bot, which its owner's desktop takes into its inbox. The organization cannot wake, create or change the bot by it (#2465). Authorized as `iam:bot.read` on the organization.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
+	SendRegisteredBotMailWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendRegisteredBotMail Mail a registered bot. Requires the `member` role.
+	//
+	// Stores mail for the bot, which its owner's desktop takes into its inbox. The organization cannot wake, create or change the bot by it (#2465). Authorized as `iam:bot.read` on the organization.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
+	SendRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SendRegisteredBotMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SearchOrg Find an organization's people, agents, teams, policies and projects by name. Requires the `member` role.
 	//
 	// Answers, for each kind the caller may list, the objects of that kind whose name or identifier holds `q`, case aside. `q` matches as typed: `%` and `_` match only themselves.
@@ -5684,6 +5866,150 @@ func (c *Client) UpdateMeWithBody(ctx context.Context, contentType string, body 
 // Corresponds with PATCH /me (the `UpdateMe` operationId).
 func (c *Client) UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateMeRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyBotReplies List the replies registered bots sent the signed-in person.
+//
+// Newest first, at most 100.
+//
+// Corresponds with GET /me/bot-replies (the `ListMyBotReplies` operationId).
+func (c *Client) ListMyBotReplies(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyBotRepliesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDesktopMail List the mail waiting for a desktop's registered bots.
+//
+// The mail members sent the signed-in person's registered bots on this desktop that it has not taken, oldest first, at most 100. The desktop opens this connection itself (#2465): garam never dials it.
+//
+// Corresponds with GET /me/desktops/{desktop}/mail (the `ListDesktopMail` operationId).
+func (c *Client) ListDesktopMail(ctx context.Context, desktop Desktop, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDesktopMailRequest(c.Server, desktop)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplyToDesktopMailWithBody Reply to mail a member sent a registered bot.
+//
+// Stores the reply for the member who wrote the mail, who reads it with `listMyBotReplies`. Mail the desktop does not hold is 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /me/desktops/{desktop}/mail/{mail}/replies (the `ReplyToDesktopMail` operationId).
+func (c *Client) ReplyToDesktopMailWithBody(ctx context.Context, desktop Desktop, mail Mail, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplyToDesktopMailRequestWithBody(c.Server, desktop, mail, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplyToDesktopMail Reply to mail a member sent a registered bot.
+//
+// Stores the reply for the member who wrote the mail, who reads it with `listMyBotReplies`. Mail the desktop does not hold is 404.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /me/desktops/{desktop}/mail/{mail}/replies (the `ReplyToDesktopMail` operationId).
+func (c *Client) ReplyToDesktopMail(ctx context.Context, desktop Desktop, mail Mail, body ReplyToDesktopMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplyToDesktopMailRequest(c.Server, desktop, mail, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TakeDesktopMail Mark mail as taken into the desktop's inbox.
+//
+// Once taken, mail is no longer listed. Taking it again changes nothing. Mail the desktop does not hold is 404.
+//
+// Corresponds with PUT /me/desktops/{desktop}/mail/{mail}/taken (the `TakeDesktopMail` operationId).
+func (c *Client) TakeDesktopMail(ctx context.Context, desktop Desktop, mail Mail, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTakeDesktopMailRequest(c.Server, desktop, mail)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EndDesktopRegistration Remove every bot a desktop registered with an organization. Requires membership of it.
+//
+// What the desktop does when it leaves the organization, and what its owner does to end a registration from garam.sh: the desktop's bots leave the organization's members and their mail goes. The bots and their memory stay on the desktop. Ending what is not held changes nothing.
+//
+// Corresponds with DELETE /me/desktops/{desktop}/organizations/{org}/bots (the `EndDesktopRegistration` operationId).
+func (c *Client) EndDesktopRegistration(ctx context.Context, desktop Desktop, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEndDesktopRegistrationRequest(c.Server, desktop, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RegisterDesktopBotsWithBody Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
+//
+// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0250): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /me/desktops/{desktop}/organizations/{org}/bots (the `RegisterDesktopBots` operationId).
+func (c *Client) RegisterDesktopBotsWithBody(ctx context.Context, desktop Desktop, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRegisterDesktopBotsRequestWithBody(c.Server, desktop, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RegisterDesktopBots Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
+//
+// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0250): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /me/desktops/{desktop}/organizations/{org}/bots (the `RegisterDesktopBots` operationId).
+func (c *Client) RegisterDesktopBots(ctx context.Context, desktop Desktop, org Org, body RegisterDesktopBotsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRegisterDesktopBotsRequest(c.Server, desktop, org, body)
 	if err != nil {
 		return nil, err
 	}
@@ -8314,6 +8640,61 @@ func (c *Client) RemoveProjectMember(ctx context.Context, org Org, projectSlug P
 	return c.Client.Do(req)
 }
 
+// ListRegisteredBots List the personal bots registered with an organization, each with its owner. Requires the `member` role.
+//
+// Every registered personal bot of the organization with the person whose bot it is (ADR-0249). Authorized as `iam:bot.read` on the organization.
+//
+// Corresponds with GET /orgs/{org}/registered-bots (the `ListRegisteredBots` operationId).
+func (c *Client) ListRegisteredBots(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRegisteredBotsRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendRegisteredBotMailWithBody Mail a registered bot. Requires the `member` role.
+//
+// Stores mail for the bot, which its owner's desktop takes into its inbox. The organization cannot wake, create or change the bot by it (#2465). Authorized as `iam:bot.read` on the organization.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
+func (c *Client) SendRegisteredBotMailWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendRegisteredBotMailRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendRegisteredBotMail Mail a registered bot. Requires the `member` role.
+//
+// Stores mail for the bot, which its owner's desktop takes into its inbox. The organization cannot wake, create or change the bot by it (#2465). Authorized as `iam:bot.read` on the organization.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
+func (c *Client) SendRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SendRegisteredBotMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendRegisteredBotMailRequest(c.Server, org, registeredBotSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // SearchOrg Find an organization's people, agents, teams, policies and projects by name. Requires the `member` role.
 //
 // Answers, for each kind the caller may list, the objects of that kind whose name or identifier holds `q`, case aside. `q` matches as typed: `%` and `_` match only themselves.
@@ -9106,6 +9487,257 @@ func NewUpdateMeRequestWithBody(server string, contentType string, body io.Reade
 	}
 
 	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListMyBotRepliesRequest constructs an http.Request for the ListMyBotReplies method
+func NewListMyBotRepliesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/bot-replies"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListDesktopMailRequest constructs an http.Request for the ListDesktopMail method
+func NewListDesktopMailRequest(server string, desktop Desktop) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "desktop", desktop, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/desktops/" + pathParam0 + "/mail"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReplyToDesktopMailRequest calls the generic ReplyToDesktopMail builder with application/json body
+func NewReplyToDesktopMailRequest(server string, desktop Desktop, mail Mail, body ReplyToDesktopMailJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplyToDesktopMailRequestWithBody(server, desktop, mail, "application/json", bodyReader)
+}
+
+// NewReplyToDesktopMailRequestWithBody constructs an http.Request for the ReplyToDesktopMail method, with any body, and a specified content type
+func NewReplyToDesktopMailRequestWithBody(server string, desktop Desktop, mail Mail, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "desktop", desktop, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "mail", mail, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/desktops/" + pathParam0 + "/mail/" + pathParam1 + "/replies"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewTakeDesktopMailRequest constructs an http.Request for the TakeDesktopMail method
+func NewTakeDesktopMailRequest(server string, desktop Desktop, mail Mail) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "desktop", desktop, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "mail", mail, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/desktops/" + pathParam0 + "/mail/" + pathParam1 + "/taken"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewEndDesktopRegistrationRequest constructs an http.Request for the EndDesktopRegistration method
+func NewEndDesktopRegistrationRequest(server string, desktop Desktop, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "desktop", desktop, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/desktops/" + pathParam0 + "/organizations/" + pathParam1 + "/bots"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRegisterDesktopBotsRequest calls the generic RegisterDesktopBots builder with application/json body
+func NewRegisterDesktopBotsRequest(server string, desktop Desktop, org Org, body RegisterDesktopBotsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRegisterDesktopBotsRequestWithBody(server, desktop, org, "application/json", bodyReader)
+}
+
+// NewRegisterDesktopBotsRequestWithBody constructs an http.Request for the RegisterDesktopBots method, with any body, and a specified content type
+func NewRegisterDesktopBotsRequestWithBody(server string, desktop Desktop, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "desktop", desktop, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/desktops/" + pathParam0 + "/organizations/" + pathParam1 + "/bots"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -14487,6 +15119,94 @@ func NewRemoveProjectMemberRequest(server string, org Org, projectSlug ProjectSl
 	return req, nil
 }
 
+// NewListRegisteredBotsRequest constructs an http.Request for the ListRegisteredBots method
+func NewListRegisteredBotsRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSendRegisteredBotMailRequest calls the generic SendRegisteredBotMail builder with application/json body
+func NewSendRegisteredBotMailRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body SendRegisteredBotMailJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSendRegisteredBotMailRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewSendRegisteredBotMailRequestWithBody constructs an http.Request for the SendRegisteredBotMail method, with any body, and a specified content type
+func NewSendRegisteredBotMailRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/mail"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewSearchOrgRequest constructs an http.Request for the SearchOrg method
 func NewSearchOrgRequest(server string, org Org, params *SearchOrgParams) (*http.Request, error) {
 	var err error
@@ -15054,6 +15774,78 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /me (the `UpdateMe` operationId).
 	UpdateMeWithResponse(ctx context.Context, body UpdateMeJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMeResponse, error)
+
+	// ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
+	//
+	// Newest first, at most 100.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/bot-replies (the `ListMyBotReplies` operationId).
+	ListMyBotRepliesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyBotRepliesResponse, error)
+
+	// ListDesktopMailWithResponse List the mail waiting for a desktop's registered bots.
+	//
+	// The mail members sent the signed-in person's registered bots on this desktop that it has not taken, oldest first, at most 100. The desktop opens this connection itself (#2465): garam never dials it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/desktops/{desktop}/mail (the `ListDesktopMail` operationId).
+	ListDesktopMailWithResponse(ctx context.Context, desktop Desktop, reqEditors ...RequestEditorFn) (*ListDesktopMailResponse, error)
+
+	// ReplyToDesktopMailWithBodyWithResponse Reply to mail a member sent a registered bot.
+	//
+	// Stores the reply for the member who wrote the mail, who reads it with `listMyBotReplies`. Mail the desktop does not hold is 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/desktops/{desktop}/mail/{mail}/replies (the `ReplyToDesktopMail` operationId).
+	ReplyToDesktopMailWithBodyWithResponse(ctx context.Context, desktop Desktop, mail Mail, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplyToDesktopMailResponse, error)
+
+	// ReplyToDesktopMailWithResponse Reply to mail a member sent a registered bot.
+	//
+	// Stores the reply for the member who wrote the mail, who reads it with `listMyBotReplies`. Mail the desktop does not hold is 404.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/desktops/{desktop}/mail/{mail}/replies (the `ReplyToDesktopMail` operationId).
+	ReplyToDesktopMailWithResponse(ctx context.Context, desktop Desktop, mail Mail, body ReplyToDesktopMailJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplyToDesktopMailResponse, error)
+
+	// TakeDesktopMailWithResponse Mark mail as taken into the desktop's inbox.
+	//
+	// Once taken, mail is no longer listed. Taking it again changes nothing. Mail the desktop does not hold is 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /me/desktops/{desktop}/mail/{mail}/taken (the `TakeDesktopMail` operationId).
+	TakeDesktopMailWithResponse(ctx context.Context, desktop Desktop, mail Mail, reqEditors ...RequestEditorFn) (*TakeDesktopMailResponse, error)
+
+	// EndDesktopRegistrationWithResponse Remove every bot a desktop registered with an organization. Requires membership of it.
+	//
+	// What the desktop does when it leaves the organization, and what its owner does to end a registration from garam.sh: the desktop's bots leave the organization's members and their mail goes. The bots and their memory stay on the desktop. Ending what is not held changes nothing.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /me/desktops/{desktop}/organizations/{org}/bots (the `EndDesktopRegistration` operationId).
+	EndDesktopRegistrationWithResponse(ctx context.Context, desktop Desktop, org Org, reqEditors ...RequestEditorFn) (*EndDesktopRegistrationResponse, error)
+
+	// RegisterDesktopBotsWithBodyWithResponse Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
+	//
+	// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0250): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /me/desktops/{desktop}/organizations/{org}/bots (the `RegisterDesktopBots` operationId).
+	RegisterDesktopBotsWithBodyWithResponse(ctx context.Context, desktop Desktop, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RegisterDesktopBotsResponse, error)
+
+	// RegisterDesktopBotsWithResponse Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
+	//
+	// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0250): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /me/desktops/{desktop}/organizations/{org}/bots (the `RegisterDesktopBots` operationId).
+	RegisterDesktopBotsWithResponse(ctx context.Context, desktop Desktop, org Org, body RegisterDesktopBotsJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterDesktopBotsResponse, error)
 
 	// GetMyPreferencesWithResponse Read the signed-in user's preferences.
 	//
@@ -16379,6 +17171,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /orgs/{org}/projects/{project}/members/{member} (the `RemoveProjectMember` operationId).
 	RemoveProjectMemberWithResponse(ctx context.Context, org Org, projectSlug ProjectSlug, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*RemoveProjectMemberResponse, error)
 
+	// ListRegisteredBotsWithResponse List the personal bots registered with an organization, each with its owner. Requires the `member` role.
+	//
+	// Every registered personal bot of the organization with the person whose bot it is (ADR-0249). Authorized as `iam:bot.read` on the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/registered-bots (the `ListRegisteredBots` operationId).
+	ListRegisteredBotsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListRegisteredBotsResponse, error)
+
+	// SendRegisteredBotMailWithBodyWithResponse Mail a registered bot. Requires the `member` role.
+	//
+	// Stores mail for the bot, which its owner's desktop takes into its inbox. The organization cannot wake, create or change the bot by it (#2465). Authorized as `iam:bot.read` on the organization.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
+	SendRegisteredBotMailWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendRegisteredBotMailResponse, error)
+
+	// SendRegisteredBotMailWithResponse Mail a registered bot. Requires the `member` role.
+	//
+	// Stores mail for the bot, which its owner's desktop takes into its inbox. The organization cannot wake, create or change the bot by it (#2465). Authorized as `iam:bot.read` on the organization.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
+	SendRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SendRegisteredBotMailJSONRequestBody, reqEditors ...RequestEditorFn) (*SendRegisteredBotMailResponse, error)
+
 	// SearchOrgWithResponse Find an organization's people, agents, teams, policies and projects by name. Requires the `member` role.
 	//
 	// Answers, for each kind the caller may list, the objects of that kind whose name or identifier holds `q`, case aside. `q` matches as typed: `%` and `_` match only themselves.
@@ -17410,6 +18229,378 @@ func (r UpdateMeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateMeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyBotRepliesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotMailList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyBotRepliesResponse) GetJSON200() *BotMailList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMyBotRepliesResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListMyBotRepliesResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyBotRepliesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyBotRepliesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyBotRepliesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyBotRepliesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListDesktopMailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotMailList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDesktopMailResponse) GetJSON200() *BotMailList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListDesktopMailResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListDesktopMailResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDesktopMailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDesktopMailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDesktopMailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDesktopMailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReplyToDesktopMailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *BotMail
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ReplyToDesktopMailResponse) GetJSON201() *BotMail {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReplyToDesktopMailResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReplyToDesktopMailResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReplyToDesktopMailResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReplyToDesktopMailResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReplyToDesktopMailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplyToDesktopMailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplyToDesktopMailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplyToDesktopMailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TakeDesktopMailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r TakeDesktopMailResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r TakeDesktopMailResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r TakeDesktopMailResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r TakeDesktopMailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TakeDesktopMailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TakeDesktopMailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TakeDesktopMailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EndDesktopRegistrationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r EndDesktopRegistrationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r EndDesktopRegistrationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r EndDesktopRegistrationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r EndDesktopRegistrationResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r EndDesktopRegistrationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EndDesktopRegistrationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EndDesktopRegistrationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EndDesktopRegistrationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RegisterDesktopBotsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RegisteredBotList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RegisterDesktopBotsResponse) GetJSON200() *RegisteredBotList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RegisterDesktopBotsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RegisterDesktopBotsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RegisterDesktopBotsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RegisterDesktopBotsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RegisterDesktopBotsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RegisterDesktopBotsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RegisterDesktopBotsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RegisterDesktopBotsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RegisterDesktopBotsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24910,6 +26101,151 @@ func (r RemoveProjectMemberResponse) ContentType() string {
 	return ""
 }
 
+type ListRegisteredBotsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RegisteredBotList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListRegisteredBotsResponse) GetJSON200() *RegisteredBotList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListRegisteredBotsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListRegisteredBotsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListRegisteredBotsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListRegisteredBotsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListRegisteredBotsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListRegisteredBotsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListRegisteredBotsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListRegisteredBotsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SendRegisteredBotMailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *BotMail
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r SendRegisteredBotMailResponse) GetJSON201() *BotMail {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SendRegisteredBotMailResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SendRegisteredBotMailResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SendRegisteredBotMailResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SendRegisteredBotMailResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SendRegisteredBotMailResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SendRegisteredBotMailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SendRegisteredBotMailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SendRegisteredBotMailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SendRegisteredBotMailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SearchOrgResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -25637,6 +26973,126 @@ func (c *ClientWithResponses) UpdateMeWithResponse(ctx context.Context, body Upd
 		return nil, err
 	}
 	return ParseUpdateMeResponse(rsp)
+}
+
+// ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
+//
+// Newest first, at most 100.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/bot-replies (the `ListMyBotReplies` operationId).
+func (c *ClientWithResponses) ListMyBotRepliesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyBotRepliesResponse, error) {
+	rsp, err := c.ListMyBotReplies(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyBotRepliesResponse(rsp)
+}
+
+// ListDesktopMailWithResponse List the mail waiting for a desktop's registered bots.
+//
+// The mail members sent the signed-in person's registered bots on this desktop that it has not taken, oldest first, at most 100. The desktop opens this connection itself (#2465): garam never dials it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/desktops/{desktop}/mail (the `ListDesktopMail` operationId).
+func (c *ClientWithResponses) ListDesktopMailWithResponse(ctx context.Context, desktop Desktop, reqEditors ...RequestEditorFn) (*ListDesktopMailResponse, error) {
+	rsp, err := c.ListDesktopMail(ctx, desktop, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDesktopMailResponse(rsp)
+}
+
+// ReplyToDesktopMailWithBodyWithResponse Reply to mail a member sent a registered bot.
+//
+// Stores the reply for the member who wrote the mail, who reads it with `listMyBotReplies`. Mail the desktop does not hold is 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/desktops/{desktop}/mail/{mail}/replies (the `ReplyToDesktopMail` operationId).
+func (c *ClientWithResponses) ReplyToDesktopMailWithBodyWithResponse(ctx context.Context, desktop Desktop, mail Mail, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplyToDesktopMailResponse, error) {
+	rsp, err := c.ReplyToDesktopMailWithBody(ctx, desktop, mail, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplyToDesktopMailResponse(rsp)
+}
+
+// ReplyToDesktopMailWithResponse Reply to mail a member sent a registered bot.
+//
+// Stores the reply for the member who wrote the mail, who reads it with `listMyBotReplies`. Mail the desktop does not hold is 404.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/desktops/{desktop}/mail/{mail}/replies (the `ReplyToDesktopMail` operationId).
+func (c *ClientWithResponses) ReplyToDesktopMailWithResponse(ctx context.Context, desktop Desktop, mail Mail, body ReplyToDesktopMailJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplyToDesktopMailResponse, error) {
+	rsp, err := c.ReplyToDesktopMail(ctx, desktop, mail, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplyToDesktopMailResponse(rsp)
+}
+
+// TakeDesktopMailWithResponse Mark mail as taken into the desktop's inbox.
+//
+// Once taken, mail is no longer listed. Taking it again changes nothing. Mail the desktop does not hold is 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /me/desktops/{desktop}/mail/{mail}/taken (the `TakeDesktopMail` operationId).
+func (c *ClientWithResponses) TakeDesktopMailWithResponse(ctx context.Context, desktop Desktop, mail Mail, reqEditors ...RequestEditorFn) (*TakeDesktopMailResponse, error) {
+	rsp, err := c.TakeDesktopMail(ctx, desktop, mail, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTakeDesktopMailResponse(rsp)
+}
+
+// EndDesktopRegistrationWithResponse Remove every bot a desktop registered with an organization. Requires membership of it.
+//
+// What the desktop does when it leaves the organization, and what its owner does to end a registration from garam.sh: the desktop's bots leave the organization's members and their mail goes. The bots and their memory stay on the desktop. Ending what is not held changes nothing.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /me/desktops/{desktop}/organizations/{org}/bots (the `EndDesktopRegistration` operationId).
+func (c *ClientWithResponses) EndDesktopRegistrationWithResponse(ctx context.Context, desktop Desktop, org Org, reqEditors ...RequestEditorFn) (*EndDesktopRegistrationResponse, error) {
+	rsp, err := c.EndDesktopRegistration(ctx, desktop, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEndDesktopRegistrationResponse(rsp)
+}
+
+// RegisterDesktopBotsWithBodyWithResponse Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
+//
+// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0250): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /me/desktops/{desktop}/organizations/{org}/bots (the `RegisterDesktopBots` operationId).
+func (c *ClientWithResponses) RegisterDesktopBotsWithBodyWithResponse(ctx context.Context, desktop Desktop, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RegisterDesktopBotsResponse, error) {
+	rsp, err := c.RegisterDesktopBotsWithBody(ctx, desktop, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRegisterDesktopBotsResponse(rsp)
+}
+
+// RegisterDesktopBotsWithResponse Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
+//
+// Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0250): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /me/desktops/{desktop}/organizations/{org}/bots (the `RegisterDesktopBots` operationId).
+func (c *ClientWithResponses) RegisterDesktopBotsWithResponse(ctx context.Context, desktop Desktop, org Org, body RegisterDesktopBotsJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterDesktopBotsResponse, error) {
+	rsp, err := c.RegisterDesktopBots(ctx, desktop, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRegisterDesktopBotsResponse(rsp)
 }
 
 // GetMyPreferencesWithResponse Read the signed-in user's preferences.
@@ -27827,6 +29283,51 @@ func (c *ClientWithResponses) RemoveProjectMemberWithResponse(ctx context.Contex
 	return ParseRemoveProjectMemberResponse(rsp)
 }
 
+// ListRegisteredBotsWithResponse List the personal bots registered with an organization, each with its owner. Requires the `member` role.
+//
+// Every registered personal bot of the organization with the person whose bot it is (ADR-0249). Authorized as `iam:bot.read` on the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/registered-bots (the `ListRegisteredBots` operationId).
+func (c *ClientWithResponses) ListRegisteredBotsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListRegisteredBotsResponse, error) {
+	rsp, err := c.ListRegisteredBots(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListRegisteredBotsResponse(rsp)
+}
+
+// SendRegisteredBotMailWithBodyWithResponse Mail a registered bot. Requires the `member` role.
+//
+// Stores mail for the bot, which its owner's desktop takes into its inbox. The organization cannot wake, create or change the bot by it (#2465). Authorized as `iam:bot.read` on the organization.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
+func (c *ClientWithResponses) SendRegisteredBotMailWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendRegisteredBotMailResponse, error) {
+	rsp, err := c.SendRegisteredBotMailWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendRegisteredBotMailResponse(rsp)
+}
+
+// SendRegisteredBotMailWithResponse Mail a registered bot. Requires the `member` role.
+//
+// Stores mail for the bot, which its owner's desktop takes into its inbox. The organization cannot wake, create or change the bot by it (#2465). Authorized as `iam:bot.read` on the organization.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
+func (c *ClientWithResponses) SendRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SendRegisteredBotMailJSONRequestBody, reqEditors ...RequestEditorFn) (*SendRegisteredBotMailResponse, error) {
+	rsp, err := c.SendRegisteredBotMail(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendRegisteredBotMailResponse(rsp)
+}
+
 // SearchOrgWithResponse Find an organization's people, agents, teams, policies and projects by name. Requires the `member` role.
 //
 // Answers, for each kind the caller may list, the objects of that kind whose name or identifier holds `q`, case aside. `q` matches as typed: `%` and `_` match only themselves.
@@ -28683,6 +30184,294 @@ func ParseUpdateMeResponse(rsp *http.Response) (*UpdateMeResponse, error) {
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyBotRepliesResponse parses an HTTP response from a ListMyBotRepliesWithResponse call
+func ParseListMyBotRepliesResponse(rsp *http.Response) (*ListMyBotRepliesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyBotRepliesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotMailList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListDesktopMailResponse parses an HTTP response from a ListDesktopMailWithResponse call
+func ParseListDesktopMailResponse(rsp *http.Response) (*ListDesktopMailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDesktopMailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotMailList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReplyToDesktopMailResponse parses an HTTP response from a ReplyToDesktopMailWithResponse call
+func ParseReplyToDesktopMailResponse(rsp *http.Response) (*ReplyToDesktopMailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplyToDesktopMailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BotMail
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTakeDesktopMailResponse parses an HTTP response from a TakeDesktopMailWithResponse call
+func ParseTakeDesktopMailResponse(rsp *http.Response) (*TakeDesktopMailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TakeDesktopMailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEndDesktopRegistrationResponse parses an HTTP response from a EndDesktopRegistrationWithResponse call
+func ParseEndDesktopRegistrationResponse(rsp *http.Response) (*EndDesktopRegistrationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EndDesktopRegistrationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRegisterDesktopBotsResponse parses an HTTP response from a RegisterDesktopBotsWithResponse call
+func ParseRegisterDesktopBotsResponse(rsp *http.Response) (*RegisterDesktopBotsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RegisterDesktopBotsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RegisteredBotList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -34785,6 +36574,121 @@ func ParseRemoveProjectMemberResponse(rsp *http.Response) (*RemoveProjectMemberR
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListRegisteredBotsResponse parses an HTTP response from a ListRegisteredBotsWithResponse call
+func ParseListRegisteredBotsResponse(rsp *http.Response) (*ListRegisteredBotsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListRegisteredBotsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RegisteredBotList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSendRegisteredBotMailResponse parses an HTTP response from a SendRegisteredBotMailWithResponse call
+func ParseSendRegisteredBotMailResponse(rsp *http.Response) (*SendRegisteredBotMailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SendRegisteredBotMailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BotMail
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

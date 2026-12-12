@@ -648,6 +648,92 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "registerDesktopBots", Method: "PUT", Path: "/me/desktops/{desktop}/organizations/{org}/bots",
+		Words: []string{"me", "desktops", "organizations", "bots"}, Verb: "register", Short: "Register a desktop's representative bot and personal bots with an organization. Requires membership of it.",
+		Args: []string{"desktop"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "bots", In: "body", Kind: "json", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "name", "representative", "owner.grn", "owner.name", "registeredAt"},
+		Rows:     "bots",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewRegisterDesktopBotsRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "endDesktopRegistration", Method: "DELETE", Path: "/me/desktops/{desktop}/organizations/{org}/bots",
+		Words: []string{"me", "desktops", "organizations", "bots"}, Verb: "end", Short: "Remove every bot a desktop registered with an organization. Requires membership of it.",
+		Args: []string{"desktop"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewEndDesktopRegistrationRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "listDesktopMail", Method: "GET", Path: "/me/desktops/{desktop}/mail",
+		Words: []string{"me", "desktops", "mail"}, Verb: "list", Short: "List the mail waiting for a desktop's registered bots.",
+		Args: []string{"desktop"}, FromOrg: false,
+		Columns: []string{"id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
+		Rows:    "mail",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListDesktopMailRequest(server, path[0])
+		},
+	},
+	{
+		ID: "takeDesktopMail", Method: "PUT", Path: "/me/desktops/{desktop}/mail/{mail}/taken",
+		Words: []string{"me", "desktops", "mail", "taken"}, Verb: "take", Short: "Mark mail as taken into the desktop's inbox.",
+		Args: []string{"desktop", "mail"}, FromOrg: false,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewTakeDesktopMailRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "replyToDesktopMail", Method: "POST", Path: "/me/desktops/{desktop}/mail/{mail}/replies",
+		Words: []string{"me", "desktops", "mail", "replies"}, Verb: "reply", Short: "Reply to mail a member sent a registered bot.",
+		Args: []string{"desktop", "mail"}, FromOrg: false,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewReplyToDesktopMailRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "listMyBotReplies", Method: "GET", Path: "/me/bot-replies",
+		Words: []string{"me", "bot-replies"}, Verb: "list", Short: "List the replies registered bots sent the signed-in person.",
+		Args: []string(nil), FromOrg: false,
+		Columns: []string{"id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
+		Rows:    "mail",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyBotRepliesRequest(server)
+		},
+	},
+	{
+		ID: "listRegisteredBots", Method: "GET", Path: "/orgs/{org}/registered-bots",
+		Words: []string{"registered-bots"}, Verb: "list", Short: "List the personal bots registered with an organization, each with its owner. Requires the `member` role.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"grn", "name", "representative", "owner.grn", "owner.name", "registeredAt"},
+		Rows:    "bots",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListRegisteredBotsRequest(server, path[0])
+		},
+	},
+	{
+		ID: "sendRegisteredBotMail", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/mail",
+		Words: []string{"registered-bots", "mail"}, Verb: "send", Short: "Mail a registered bot. Requires the `member` role.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSendRegisteredBotMailRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
 		ID: "getBotUsage", Method: "GET", Path: "/orgs/{org}/bot-usage",
 		Words: []string{"bot-usage"}, Verb: "get", Short: "Read the organization's use of the default bot cluster this month. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,

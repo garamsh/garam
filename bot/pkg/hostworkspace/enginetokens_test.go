@@ -338,7 +338,7 @@ func TestRenewStore_HoldsNoStoreLockWhileTheIssuerIsAsked(t *testing.T) {
 	<-inside
 
 	locked := make(chan struct{})
-	go func() { storeMu.Lock(); storeMu.Unlock(); close(locked) }()
+	go func() { storeMu.Lock(); close(locked); storeMu.Unlock() }()
 	select {
 	case <-locked:
 	case <-time.After(5 * time.Second):

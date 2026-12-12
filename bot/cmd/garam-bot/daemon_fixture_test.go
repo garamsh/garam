@@ -15,7 +15,6 @@ import (
 	"os/signal"
 	"path"
 	"path/filepath"
-	"strconv"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -95,7 +94,7 @@ func (f *fixturePlace) now() time.Time { return time.Now().Add(time.Duration(f.o
 // start starts the place from what dir keeps, its host child running as a new instance each start.
 func (f *fixturePlace) start(ctx context.Context) error {
 	if f.homes == nil {
-		f.homes = &homeProvider{Provider: workspacefake.New(workspace.Capabilities{Labels: true})}
+		f.homes = &homeProvider{Provider: workspacefake.New(workspace.Capabilities{Labels: true, BoundedRead: true})}
 	}
 	if f.login == nil {
 		f.login = &loginStandin{harness: reference.LoginHarness, state: v1alpha1.LoginUnknown}
@@ -582,7 +581,7 @@ func (f *fixturePlace) putMemory(ctx context.Context, bot, file string, content 
 		at = path.Join("/workspace", file)
 	}
 	if fifo {
-		// The path is one stat names a FIFO of size 0, as it does a link to /dev/zero (MEM-3).
+		// The path is no regular file, as a FIFO or a link to /dev/zero is not, and a bounded read refuses (MEM-3).
 		if f.homes.special == nil {
 			f.homes.special = map[homeFile]bool{}
 		}
@@ -591,11 +590,10 @@ func (f *fixturePlace) putMemory(ctx context.Context, bot, file string, content 
 	return f.homes.WriteFile(ctx, name, at, content)
 }
 
-// homeProvider is the fake provider with the one command the memory routes ask a workspace of: stat -L
-// -c %s -- FILE, which sizes a file as a workspace image's stat does (MEM-3).
+// homeProvider is the fake provider with the files a bounded read refuses as no regular file (MEM-3).
 type homeProvider struct {
 	*workspacefake.Provider
-	// special is the files stat names a FIFO of size 0 (MEM-3), each in the home it was made in.
+	// special is the files that are no regular file (a FIFO), each in the home it was made in.
 	special map[homeFile]bool
 }
 
@@ -605,23 +603,11 @@ type homeFile struct {
 	path      string
 }
 
-func (h *homeProvider) Exec(ctx context.Context, name workspace.Name, req workspace.ExecRequest) (workspace.ExecResult, error) {
-	if len(req.Command) != 8 || req.Command[0] != "env" || req.Command[1] != "LC_ALL=C" || req.Command[2] != "stat" {
-		return h.Provider.Exec(ctx, name, req)
+// ReadFileBounded reads as interface 3's bounded read does, which refuses a path that is no regular
+// file as invalid (READ-1), as it does one through a link.
+func (h *homeProvider) ReadFileBounded(ctx context.Context, name workspace.Name, file string, limit int64) ([]byte, error) {
+	if h.special[homeFile{name, file}] {
+		return nil, fmt.Errorf("%w: %s is no regular file", workspace.ErrInvalid, file)
 	}
-	if h.special[homeFile{name, req.Command[7]}] {
-		return workspace.ExecResult{Stdout: []byte("fifo|0\n")}, nil
-	}
-	data, err := h.ReadFile(ctx, name, req.Command[7])
-	switch {
-	case errors.Is(err, workspace.ErrFileNotFound):
-		return workspace.ExecResult{ExitCode: 1, Stderr: []byte("stat: can't stat '" + req.Command[7] + "': No such file or directory\n")}, nil
-	case err != nil:
-		return workspace.ExecResult{}, err
-	}
-	kind := "regular file"
-	if len(data) == 0 {
-		kind = "regular empty file"
-	}
-	return workspace.ExecResult{Stdout: []byte(kind + "|" + strconv.Itoa(len(data)) + "\n")}, nil
+	return h.Provider.ReadFileBounded(ctx, name, file, limit)
 }

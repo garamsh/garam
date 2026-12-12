@@ -20,7 +20,7 @@ func newTestSandbox(t *testing.T) *Sandbox {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := NewSandbox(SandboxConfig{RuntimeDir: t.TempDir(), Helper: helper, HelperArgs: []string{"sandbox-guest"}})
+	s, err := NewSandbox(SandboxConfig{RuntimeDir: shortDir(t), Helper: helper, HelperArgs: []string{"sandbox-guest"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func runCommand(t *testing.T, s *Sandbox, c Command) (int, string) {
 // write that a read-only bind and the system paths refuse goes through to the writable one.
 func TestSandbox_ACommandWritesOnlyUnderTmpAndItsWritableBinds(t *testing.T) {
 	s := newTestSandbox(t)
-	readOnly, writable, hidden := t.TempDir(), t.TempDir(), t.TempDir()
+	readOnly, writable, hidden := shortDir(t), shortDir(t), shortDir(t)
 	for _, dir := range []string{readOnly, hidden} {
 		if err := os.WriteFile(filepath.Join(dir, "f"), []byte("seen\n"), 0o600); err != nil {
 			t.Fatal(err)
@@ -158,7 +158,7 @@ func TestSandbox_CheckPassesWhereBubblewrapBuildsASandbox(t *testing.T) {
 // builds it.
 func TestSandbox_CheckAnswersTheLineThatStoppedTheSandbox(t *testing.T) {
 	const refused = "bwrap: Can't mount proc on /newroot/proc: Operation not permitted"
-	dir := t.TempDir()
+	dir := shortDir(t)
 	argsFile := filepath.Join(dir, "args")
 	fake := func(name, body string) *Sandbox {
 		path := filepath.Join(dir, name)

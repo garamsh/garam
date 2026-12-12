@@ -10,6 +10,10 @@ import { API_URL } from "@/testing/mocks/handlers";
 import { server } from "@/testing/setup";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+const language = vi.hoisted(() => ({ value: "en" as "en" | "ko" }));
+vi.mock("@/lib/locale-server", () => ({
+  readLocale: async () => language.value,
+}));
 
 function form(values: Record<string, string>): FormData {
   const data = new FormData();
@@ -102,19 +106,37 @@ describe("inviteBotRegistration", () => {
 
     const state = await inviteBotRegistration(
       idle,
-      form({ user: "grn:garam:user:ada", name: " Rex " }),
+      form({ user: "grn:root/iam/user/ada", name: " Rex " }),
     );
 
     expect(state).toEqual({ status: "done" });
-    expect(sent).toEqual([{ user: "grn:garam:user:ada", name: "Rex" }]);
+    expect(sent).toEqual([{ user: "grn:root/iam/user/ada", name: "Rex" }]);
   });
 
   it("sends nothing without a name", async () => {
     const state = await inviteBotRegistration(
       idle,
-      form({ user: "grn:garam:user:ada", name: "  " }),
+      form({ user: "grn:root/iam/user/ada", name: "  " }),
     );
 
     expect(state.status).toBe("error");
+  });
+});
+
+describe("a refusal the action words itself", () => {
+  it("is in the language the request asks for", async () => {
+    language.value = "ko";
+    try {
+      const state = await inviteBotRegistration(
+        idle,
+        form({ user: "grn:root/iam/user/ada", name: "" }),
+      );
+      expect(state).toEqual({
+        status: "error",
+        message: "구성원을 고르고 봇 이름을 입력하세요.",
+      });
+    } finally {
+      language.value = "en";
+    }
   });
 });

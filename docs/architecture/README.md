@@ -2144,3 +2144,10 @@ ADRs:
   directory over other bots' folders, and the isolation value (shared
   kernel, developer mode) is derived for the bot's status; adds to 0250;
   accepted (#2778; display #2779, owner's access #2781)
+- [0255](./adr/0255-platform-web-takes-its-language-from-one-cookie-then-the-browser-and-words-its-screens-from-one-catalogue.md)
+  — platform-web takes its language from the `garam-locale` cookie, then
+  `Accept-Language`, then English, and words its screens from one
+  catalogue of English and Korean keys in the desktop's style; the
+  account menu sets the cookie; the registered-bot screens are the first
+  words in it; accepted, built in part (#2779; the rest of the console
+  is #2793)

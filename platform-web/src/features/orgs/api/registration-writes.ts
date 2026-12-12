@@ -4,7 +4,14 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { garamFetchAuthenticated, refusal } from "@/lib/garam";
+import { readLocale } from "@/lib/locale-server";
+import { translator } from "@/lib/messages";
 import type { components } from "@garam/platform-sdk-ts/api";
+
+/** The words of the request's language, for a refusal this module words itself. */
+async function words() {
+  return translator(await readLocale());
+}
 
 /** What a registration control has to show: nothing yet, a refusal, or done. */
 export type RegistrationState =
@@ -34,7 +41,10 @@ export async function approveBotRegistration(
     soulVersion: formData.get("soulVersion"),
   });
   if (!parsed.success) {
-    return { status: "error", message: "Name the bot and the SOUL read." };
+    return {
+      status: "error",
+      message: (await words())("registeredBots.approveRefused"),
+    };
   }
 
   const { org, bot, soulVersion } = parsed.data;
@@ -71,7 +81,10 @@ export async function endBotRegistration(
     bot: formData.get("bot"),
   });
   if (!parsed.success) {
-    return { status: "error", message: "Name the registration to end." };
+    return {
+      status: "error",
+      message: (await words())("registeredBots.endRefused"),
+    };
   }
 
   const { org, bot } = parsed.data;
@@ -106,7 +119,10 @@ export async function inviteBotRegistration(
       name: formData.get("name"),
     });
   if (!parsed.success) {
-    return { status: "error", message: "Choose a member and name the bot." };
+    return {
+      status: "error",
+      message: (await words())("registeredBots.inviteRefused"),
+    };
   }
 
   const { org, user, name } = parsed.data;

@@ -4,7 +4,8 @@ import {
   inviteBotRegistration,
   type RegistrationState,
 } from "@/features/orgs/actions";
-import type { Copy } from "@/app/console/orgs/[org]/registered-bots/_components/copy";
+import type { Locale } from "@/lib/locale";
+import { translator } from "@/lib/messages";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
@@ -20,30 +21,33 @@ export type InviteChoice = { grn: string; label: string };
 export function InviteBot({
   org,
   members,
-  copy,
+  locale,
 }: {
   org: string;
   members: InviteChoice[];
-  copy: Copy;
+  locale: Locale;
 }) {
   const hydrated = useHydrated();
+  const t = translator(locale);
   return (
     <ActionDialog
-      trigger={<Button disabled={!hydrated}>{copy.invite}</Button>}
-      title={copy.inviteTitle}
-      description={<p>{copy.inviteBody}</p>}
+      trigger={
+        <Button disabled={!hydrated}>{t("registeredBots.invite")}</Button>
+      }
+      title={t("registeredBots.inviteTitle")}
+      description={<p>{t("registeredBots.inviteBody")}</p>}
       action={inviteBotRegistration}
       initialState={initialState}
       fields={{ org }}
-      confirmLabel={copy.inviteConfirm}
-      dismissLabel={copy.inviteDismiss}
-      pendingLabel={copy.invitePending}
+      confirmLabel={t("registeredBots.inviteConfirm")}
+      dismissLabel={t("registeredBots.inviteDismiss")}
+      pendingLabel={t("registeredBots.invitePending")}
       done={(state) => state.status === "done"}
     >
       {() => (
         <div className="flex flex-col gap-3">
           <label className="flex flex-col gap-1">
-            <span>{copy.inviteMember}</span>
+            <span>{t("registeredBots.inviteMember")}</span>
             <select
               name="user"
               required
@@ -59,7 +63,7 @@ export function InviteBot({
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span>{copy.inviteName}</span>
+            <span>{t("registeredBots.inviteName")}</span>
             <Input name="name" required maxLength={128} />
           </label>
         </div>

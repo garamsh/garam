@@ -2,16 +2,15 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { RegisteredBot } from "@/features/orgs";
-import { copyFor } from "@/app/console/orgs/[org]/registered-bots/_components/copy";
 
 import { BotPlace } from "../_components/bot-place";
 
 const BOT: RegisteredBot = {
-  grn: "grn:garam:registered-bot:acme/rex",
+  grn: "grn:root/iam/registered-bot/rex",
   name: "Rex",
   state: "active",
   startedBy: "owner",
-  owner: { grn: "grn:garam:user:ada", name: "Ada" },
+  owner: { grn: "grn:root/iam/user/ada", name: "Ada" },
   createdAt: "2026-12-01T00:00:00Z",
 };
 
@@ -20,7 +19,6 @@ describe("BotPlace", () => {
     render(
       <BotPlace
         bot={{ ...BOT, runsOn: "member_pc", isolation: "on_this_pc" }}
-        copy={copyFor("en")}
         locale="en"
       />,
     );
@@ -37,7 +35,6 @@ describe("BotPlace", () => {
     render(
       <BotPlace
         bot={{ ...BOT, runsOn: "cluster", isolation: "isolated" }}
-        copy={copyFor("en")}
         locale="en"
       />,
     );
@@ -58,19 +55,12 @@ describe("BotPlace", () => {
           runsOn: "cluster",
           placeChangedAt: "2026-12-10T09:00:00Z",
         }}
-        copy={copyFor("en")}
         locale="en"
       />,
     );
     expect(screen.getByText(/changed after it was accepted/)).toBeVisible();
 
-    rerender(
-      <BotPlace
-        bot={{ ...BOT, runsOn: "cluster" }}
-        copy={copyFor("en")}
-        locale="en"
-      />,
-    );
+    rerender(<BotPlace bot={{ ...BOT, runsOn: "cluster" }} locale="en" />);
     expect(screen.queryByText(/changed after it was accepted/)).toBeNull();
   });
 
@@ -78,7 +68,6 @@ describe("BotPlace", () => {
     render(
       <BotPlace
         bot={{ ...BOT, runsOn: "member_pc", isolation: "isolated" }}
-        copy={copyFor("ko")}
         locale="ko"
       />,
     );
@@ -87,5 +76,14 @@ describe("BotPlace", () => {
       screen.getByText(/PC 소유자와 그의 개인 봇이 열 수 있습니다/),
     ).toBeVisible();
     expect(screen.getByText("격리됨")).toBeVisible();
+  });
+});
+
+describe("BotPlace with nothing said", () => {
+  it("names neither place nor isolation and shows no notice", () => {
+    render(<BotPlace bot={BOT} locale="en" />);
+
+    expect(screen.getAllByText("Not said yet")).toHaveLength(2);
+    expect(screen.queryByRole("note")).toBeNull();
   });
 });

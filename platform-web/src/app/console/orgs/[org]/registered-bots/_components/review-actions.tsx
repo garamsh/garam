@@ -5,10 +5,8 @@ import {
   endBotRegistration,
   type RegistrationState,
 } from "@/features/orgs/actions";
-import {
-  fill,
-  type Copy,
-} from "@/app/console/orgs/[org]/registered-bots/_components/copy";
+import type { Locale } from "@/lib/locale";
+import { translator } from "@/lib/messages";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { Button } from "@garam/design/ui/button";
 
@@ -26,31 +24,34 @@ export function ReviewActions({
   bot,
   state,
   soulVersion,
-  copy,
+  locale,
 }: {
   org: string;
   bot: string;
   state: "requested" | "invited" | "active";
   soulVersion: number | undefined;
-  copy: Copy;
+  locale: Locale;
 }) {
   const hydrated = useHydrated();
+  const t = translator(locale);
   const fields = { org, bot };
   return (
     <div className="flex flex-wrap gap-2">
       {state === "requested" && soulVersion !== undefined && (
         <ActionDialog
-          trigger={<Button disabled={!hydrated}>{copy.accept}</Button>}
-          title={copy.acceptTitle}
+          trigger={
+            <Button disabled={!hydrated}>{t("registeredBots.accept")}</Button>
+          }
+          title={t("registeredBots.acceptTitle")}
           description={
-            <p>{fill(copy.acceptBody, { version: String(soulVersion) })}</p>
+            <p>{t("registeredBots.acceptBody", { version: soulVersion })}</p>
           }
           action={approveBotRegistration}
           initialState={initialState}
           fields={{ ...fields, soulVersion }}
-          confirmLabel={copy.accept}
-          dismissLabel={copy.acceptDismiss}
-          pendingLabel={copy.acceptPending}
+          confirmLabel={t("registeredBots.accept")}
+          dismissLabel={t("registeredBots.acceptDismiss")}
+          pendingLabel={t("registeredBots.acceptPending")}
           done={(next) => next.status === "done"}
         />
       )}
@@ -58,17 +59,17 @@ export function ReviewActions({
         <ActionDialog
           trigger={
             <Button variant="outline" disabled={!hydrated}>
-              {copy.refuse}
+              {t("registeredBots.refuse")}
             </Button>
           }
-          title={copy.refuseTitle}
-          description={<p>{copy.refuseBody}</p>}
+          title={t("registeredBots.refuseTitle")}
+          description={<p>{t("registeredBots.refuseBody")}</p>}
           action={endBotRegistration}
           initialState={initialState}
           fields={fields}
-          confirmLabel={copy.refuse}
-          dismissLabel={copy.refuseDismiss}
-          pendingLabel={copy.refusePending}
+          confirmLabel={t("registeredBots.refuse")}
+          dismissLabel={t("registeredBots.refuseDismiss")}
+          pendingLabel={t("registeredBots.refusePending")}
           destructive
           done={(next) => next.status === "done"}
         />
@@ -77,17 +78,17 @@ export function ReviewActions({
         <ActionDialog
           trigger={
             <Button variant="outline" disabled={!hydrated}>
-              {copy.end}
+              {t("registeredBots.end")}
             </Button>
           }
-          title={copy.endTitle}
-          description={<p>{copy.endBody}</p>}
+          title={t("registeredBots.endTitle")}
+          description={<p>{t("registeredBots.endBody")}</p>}
           action={endBotRegistration}
           initialState={initialState}
           fields={fields}
-          confirmLabel={copy.end}
-          dismissLabel={copy.endDismiss}
-          pendingLabel={copy.endPending}
+          confirmLabel={t("registeredBots.end")}
+          dismissLabel={t("registeredBots.endDismiss")}
+          pendingLabel={t("registeredBots.endPending")}
           destructive
           done={(next) => next.status === "done"}
         />

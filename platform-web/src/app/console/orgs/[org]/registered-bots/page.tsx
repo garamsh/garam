@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 
 import { lookupBotRegistrations, lookupOrgMembers } from "@/features/orgs";
-import { copyFor } from "@/app/console/orgs/[org]/registered-bots/_components/copy";
+import { translator } from "@/lib/messages";
 import { slugFromGrn } from "@/lib/grn";
-import { resolveLocale } from "@/lib/locale";
+import { readLocale } from "@/lib/locale-server";
 import { checkPermissions } from "@/lib/permission-check";
 
 import { Banner } from "@garam/design/components/banner";
@@ -14,8 +13,10 @@ import { ListPage } from "../../../_components/templates/list-page";
 import { InviteBot } from "./_components/invite-bot";
 import { RegisteredBotTable } from "./_components/registered-bot-table";
 
-/** Head metadata for the registered-bots route; Next.js reads it by name. */
-export const metadata: Metadata = { title: "Registered bots — garam" };
+/** Head metadata for the registered-bots route, in the request's language. */
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: translator(await readLocale())("registeredBots.pageTitle") };
+}
 
 type Params = { params: Promise<{ org: string }> };
 
@@ -28,8 +29,8 @@ type Params = { params: Promise<{ org: string }> };
  */
 export default async function RegisteredBotsPage({ params }: Params) {
   const { org } = await params;
-  const locale = resolveLocale((await headers()).get("accept-language"));
-  const copy = copyFor(locale);
+  const locale = await readLocale();
+  const t = translator(locale);
   const [registrations, members, may] = await Promise.all([
     lookupBotRegistrations(org),
     lookupOrgMembers(org),
@@ -38,15 +39,15 @@ export default async function RegisteredBotsPage({ params }: Params) {
 
   if (registrations.status === "unreachable") {
     return (
-      <ListPage title={copy.title}>
-        <Banner tone="warn" title={copy.unreachable} />
+      <ListPage title={t("registeredBots.title")}>
+        <Banner tone="warn" title={t("registeredBots.unreachable")} />
       </ListPage>
     );
   }
   if (registrations.status === "forbidden") {
     return (
-      <ListPage title={copy.title}>
-        <Banner tone="info" title={copy.readRefused} />
+      <ListPage title={t("registeredBots.title")}>
+        <Banner tone="info" title={t("registeredBots.readRefused")} />
       </ListPage>
     );
   }
@@ -56,10 +57,14 @@ export default async function RegisteredBotsPage({ params }: Params) {
     (bot) => bot.state === "requested" || bot.state === "invited",
   );
   const invite =
-    may.get("register") === "denied" || members.status !== "ok" ? undefined : (
+    may.get("register") === "denied" ? undefined : members.status !== "ok" ? (
+      <p role="note" className="text-muted-foreground">
+        {t("registeredBots.inviteNoMembers")}
+      </p>
+    ) : (
       <InviteBot
         org={org}
-        copy={copy}
+        locale={locale}
         members={members.data.map((member) => ({
           grn: member.userGrn,
           label: member.nickname ?? slugFromGrn(member.userGrn),
@@ -69,29 +74,29 @@ export default async function RegisteredBotsPage({ params }: Params) {
 
   return (
     <ListPage
-      title={copy.title}
-      description={copy.description}
+      title={t("registeredBots.title")}
+      description={t("registeredBots.description")}
       count={active.length}
       primaryAction={invite}
     >
-      <Section title={copy.active} count={active.length} region>
+      <Section title={t("registeredBots.active")} count={active.length} region>
         <RegisteredBotTable
           org={org}
           bots={active}
-          copy={copy}
           locale={locale}
-          label={copy.active}
-          empty={copy.none}
+
+          label={t("registeredBots.active")}
+          empty={t("registeredBots.none")}
         />
       </Section>
-      <Section title={copy.requests} count={open.length} region>
+      <Section title={t("registeredBots.requests")} count={open.length} region>
         <RegisteredBotTable
           org={org}
           bots={open}
-          copy={copy}
           locale={locale}
-          label={copy.requests}
-          empty={copy.noneOpen}
+
+          label={t("registeredBots.requests")}
+          empty={t("registeredBots.noneOpen")}
         />
       </Section>
     </ListPage>

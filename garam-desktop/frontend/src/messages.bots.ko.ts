@@ -21,12 +21,12 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "usage.used": "사용한 봇 시간",
   "usage.hours": "이번 달 {limit}시간 중 {used}시간",
   "usage.usedUp":
-    "한도를 모두 사용했습니다. 다음 달까지 봇은 중지된 상태로 유지됩니다.",
+    "이번 달 실행 시간을 모두 사용해 다음 달까지 봇이 중지됩니다. 한도를 올리려면 운영자에게 요청하세요.",
   "usage.close": "한도에 가까워졌습니다.",
   "usage.notices": "알림",
   "usage.warning": "경고",
   "usage.limit": "한도에 도달함",
-  "usage.stopped": "봇이 중지됨",
+  "usage.stopped": "봇 중지됨: 이번 달 실행 시간을 모두 사용함",
   "usage.readFailed": "봇 사용량을 읽지 못했습니다: {reason}",
 
   "botConnectors.title": "커넥터",

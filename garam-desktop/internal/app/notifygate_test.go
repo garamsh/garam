@@ -148,3 +148,14 @@ func TestNotifyGate_ForgetsWhatTheSessionNoLongerReaches(t *testing.T) {
 
 	assert.True(t, g.Allows(chat))
 }
+
+func TestNotifyGate_RaisesAStopOfAnOrganizationsBotsAsAFault(t *testing.T) {
+	stopped := app.Notification{ID: "usage-stopped-acme", Title: "Acme bots stopped"}
+	on := gateOver(&kept{value: account.Notifications{Faults: true}})
+	off := gateOver(&kept{value: account.Notifications{Chats: true, HandOffs: true}})
+	require.NoError(t, on.Refresh(t.Context()))
+	require.NoError(t, off.Refresh(t.Context()))
+
+	assert.True(t, on.Allows(stopped))
+	assert.False(t, off.Allows(stopped))
+}

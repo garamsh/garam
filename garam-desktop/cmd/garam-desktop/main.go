@@ -23,6 +23,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/engine/lookpath"
+	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registration"
 	secretkeyring "github.com/garamsh/garam/garam-desktop/internal/secret/keyring"
@@ -51,7 +52,7 @@ func main() {
 	speech := app.NewSpeech(signedIn.Language, systemLocale())
 	var window *application.WebviewWindow
 	var wails *application.App
-	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, titles: app.ItemTitles(hub.Products), speech: speech, open: func(event string, data any) {
+	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, organizations: hub.Organizations, usageTold: organizationsqlite.NewUsageTold(db), titles: app.ItemTitles(hub.Products), speech: speech, open: func(event string, data any) {
 		window.Show()
 		window.UnMinimise()
 		window.Focus()

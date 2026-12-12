@@ -594,6 +594,8 @@ func refusal(resp *http.Response, body []byte) error {
 		kind = errorx.KindInvalidArgument
 	case http.StatusTooManyRequests:
 		kind = errorx.KindResourceExhausted
+	case http.StatusServiceUnavailable:
+		kind = errorx.KindUnavailable
 	}
 	return errorx.New(kind, e.Message)
 }

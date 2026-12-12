@@ -408,8 +408,9 @@ func TestBotUsage_IsTheMonthsHoursAgainstTheLimit(t *testing.T) {
 
 func TestBotUsage_AnswersARefusalAndNeverNumbers(t *testing.T) {
 	for status, kind := range map[int]errorx.Kind{
-		http.StatusForbidden: errorx.KindPermissionDenied,
-		http.StatusNotFound:  errorx.KindNotFound,
+		http.StatusForbidden:          errorx.KindPermissionDenied,
+		http.StatusNotFound:           errorx.KindNotFound,
+		http.StatusServiceUnavailable: errorx.KindUnavailable,
 	} {
 		f := newFake()
 		c, _ := signedIn(t, f)

@@ -10,6 +10,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -51,7 +52,12 @@ type botNotifications struct {
 	gate     *app.NotifyGate
 	list     func(context.Context) ([]place.Bot, error)
 	messages message.Service
-	titles   app.Titles
+	// organizations is read for the stops that tell the person's
+	// organizations' administrators.
+	organizations organization.Service
+	// usageTold keeps which stops were told of.
+	usageTold app.UsageTold
+	titles    app.Titles
 	// speech picks the language a notification is worded in.
 	speech *app.Speech
 	// open raises the window and emits event with data.
@@ -94,6 +100,9 @@ func (b *botNotifications) ServiceStartup(ctx context.Context, options applicati
 		log.Printf("notify: %v", err)
 	})
 	go app.NewNotifier(b.list, send, place.ClockSleep, b.speech).Run(ctx, func(err error) {
+		log.Printf("notify: %v", err)
+	})
+	go app.NewUsageNotifier(b.organizations, b.usageTold, send, place.ClockSleep, b.speech).Run(ctx, func(err error) {
 		log.Printf("notify: %v", err)
 	})
 	go app.NewReplyNotifier(b.messages, b.titles, send, place.ClockSleep, b.speech).Run(ctx, func(err error) {

@@ -19,12 +19,12 @@ export const botsEn = {
   "usage.used": "Bot hours used",
   "usage.hours": "{used} of {limit} hours this month",
   "usage.usedUp":
-    "The limit is used up; the bots stay stopped until next month.",
+    "The month’s run time is used up, so the bots are stopped until next month. Ask your operator to raise the limit.",
   "usage.close": "Close to the limit.",
   "usage.notices": "Notices",
   "usage.warning": "Warning",
   "usage.limit": "Limit reached",
-  "usage.stopped": "Bots stopped",
+  "usage.stopped": "Bots stopped: the month’s run time was used up",
   "usage.readFailed": "Couldn’t read the bot usage: {reason}",
 
   "botConnectors.title": "Connectors",

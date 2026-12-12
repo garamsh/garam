@@ -1,6 +1,7 @@
 package hostworkspace
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -45,6 +46,9 @@ type EngineLogin struct {
 	// Store is the host folder that holds the login files, this engine's and no other's. It is never
 	// bound into a workspace.
 	Store string
+	// Harness is the engine, whose refresh token the daemon alone holds: a workspace's copy carries
+	// none (bot ADR 0069). It names a harness the daemon knows how to renew a login of.
+	Harness string
 	// Path is the folder the engine reads its login in, relative to the workspace's HOME, such as
 	// ".codex".
 	Path string
@@ -66,6 +70,11 @@ func (l *EngineLogin) valid() error {
 		return fmt.Errorf("login path %q is not a path below HOME", l.Path)
 	case len(l.Files) == 0:
 		return errors.New("no login file")
+	case l.Account == nil:
+		return errors.New("no account reader: a login that proves no account is not copied")
+	}
+	if _, ok := tokensOf[l.Harness]; !ok {
+		return fmt.Errorf("harness %q has no refresh the daemon performs", l.Harness)
 	}
 	for _, f := range l.Files {
 		if f == "" || f != filepath.Base(f) || f == "." || f == ".." {
@@ -76,15 +85,9 @@ func (l *EngineLogin) valid() error {
 	return nil
 }
 
-// Errors of a write-back.
-var (
-	// ErrAccountChanged is what a write-back answers where the copy is signed in as another account
-	// than the store, or holds none.
-	ErrAccountChanged = errors.New("hostworkspace: the workspace's login is not the store's account")
-	// ErrStoreMoved is what a write-back answers where the store changed since the workspace's copy
-	// was made, such as another workspace's refresh: the newer login is kept.
-	ErrStoreMoved = errors.New("hostworkspace: the store changed since the workspace's copy was made")
-)
+// ErrAccountChanged is what a renewal answers where the issuer's answer is signed in as another
+// account than the store records, or as none.
+var ErrAccountChanged = errors.New("hostworkspace: the renewed login is not the store's account")
 
 // loginFiles reads the login files of dir, each opened without following a link and a regular
 // file: a file that is missing, a link, another kind or past the limit is refused. Any other file of
@@ -230,91 +233,115 @@ func recoverStore(store string) {
 	}
 }
 
-// seedLogin makes the workspace's copy of the engine's login: the login files, written over the
-// workspace's own at the engine's folder below dataDir, which is made where it is not there. What
-// else the engine keeps in that folder, its configuration and history, is the workspace's own and
-// stays. It answers the
-// digest of what it copied, which a write-back is compared with. The caller holds the logins' lock.
-func seedLogin(l *EngineLogin, dataDir, rel string) (string, error) {
+// seedLogin makes the workspace's copy of the engine's login: the login files with every refresh
+// token emptied, written over the workspace's own at the engine's folder below dataDir, which is
+// made where it is not there. What else the engine keeps in that folder, its configuration and
+// history, is the workspace's own and stays. The copy is never written back: a workspace holds no
+// refresh token to swap, and the daemon alone renews the store (bot ADR 0069). The caller holds the
+// logins' lock.
+func seedLogin(l *EngineLogin, dataDir, rel string) error {
 	recoverStore(l.Store)
 	files, err := loginFiles(l.Store, l.Files)
 	if err != nil {
-		return "", fmt.Errorf("seed the %s login: %w", l.Path, err)
+		return fmt.Errorf("seed the %s login: %w", l.Path, err)
+	}
+	strip := tokensOf[l.Harness].strip
+	if strip == nil {
+		return fmt.Errorf("seed the %s login: the harness has no copy without a refresh token", l.Path)
 	}
 	dir, err := ensureDir(dataDir, rel)
 	if err != nil {
-		return "", fmt.Errorf("seed the %s login: %w", l.Path, err)
+		return fmt.Errorf("seed the %s login: %w", l.Path, err)
 	}
 	for name, raw := range files {
-		if err := putLoginFile(dir, name, raw); err != nil {
-			return "", fmt.Errorf("seed the %s login: %w", l.Path, err)
+		stripped, err := strip(raw)
+		if err != nil {
+			return fmt.Errorf("seed the %s login: %w", l.Path, err)
+		}
+		if err := putLoginFile(dir, name, stripped); err != nil {
+			return fmt.Errorf("seed the %s login: %w", l.Path, err)
 		}
 	}
 
-	return digestOf(files, l.Files), nil
+	return nil
 }
 
-// writeBack replaces the store with the login files the workspace's copy holds now, where
-//   - no folder on the way to the copy and no login file is a link, and the files are regular;
-//   - the store is still what the copy was seeded from, so a login another workspace refreshed since
-//     is not overwritten;
-//   - the copy is signed in as the store's account.
-//
-// Anything else is refused and leaves the store as it was. A copy no change was made to writes
-// nothing. Only the login files are read: no other file of the copy is. It logs nothing and the
-// errors it answers carry no file's content. The caller holds the logins' lock.
-func writeBack(l *EngineLogin, dataDir, rel, seeded string) error {
-	if l.Account == nil {
-		return nil
-	}
-	there, err := plainDir(dataDir, rel)
-	if err != nil {
-		return err
-	}
-	if !there {
-		return nil
-	}
-	files, err := loginFiles(filepath.Join(dataDir, rel), l.Files)
-	if err != nil {
-		return err
-	}
+// renewStore renews the store's access tokens through the issuer where they end soon and replaces
+// the store with the answer, only where the answer is signed in as the account the import recorded.
+// A refused answer leaves the store as it was. It answers whether the store changed. It logs nothing
+// and the errors it answers carry no token. The caller holds the logins' lock.
+func renewStore(ctx context.Context, r *refresher, l *EngineLogin) (bool, error) {
 	recoverStore(l.Store)
-	current, err := loginFiles(l.Store, l.Files)
+	files, err := loginFiles(l.Store, l.Files)
 	if err != nil {
-		return fmt.Errorf("read the store: %w", err)
+		return false, fmt.Errorf("read the store: %w", err)
 	}
-	switch {
-	case digestOf(current, l.Files) != seeded:
-		return ErrStoreMoved
-	case digestOf(files, l.Files) == seeded:
-		return nil
+	tokens := tokensOf[l.Harness]
+	next := make(map[string][]byte, len(files))
+	changed := false
+	for name, raw := range files {
+		out, did, err := tokens.renew(ctx, r, raw)
+		if err != nil {
+			return false, fmt.Errorf("renew the %s login: %w", l.Harness, err)
+		}
+		next[name], changed = out, changed || did
 	}
-	// Whose login the store holds is what the import recorded from the owner's own, not what the
-	// store's files say now: the files the copy would replace.
+	if !changed {
+		return false, nil
+	}
 	recorded, err := os.ReadFile(filepath.Join(l.Store, accountFile))
 	if err != nil || len(recorded) == 0 {
-		return fmt.Errorf("the store records no account: %w", ErrAccountChanged)
+		return false, fmt.Errorf("the store records no account: %w", ErrAccountChanged)
 	}
-	want := string(recorded)
-	staged := l.Store + ".writeback"
+	staged := l.Store + ".renew"
 	if err := os.RemoveAll(staged); err != nil {
-		return err
+		return false, err
 	}
-	if err := writeLoginDir(staged, files); err != nil {
+	if err := writeLoginDir(staged, next); err != nil {
 		_ = os.RemoveAll(staged)
-		return err
+		return false, err
 	}
+	// The issuer's answer must name the account the owner's own login did: a refresh token that was
+	// swapped for another account's comes back as that account's tokens, and is refused here.
 	got, err := l.Account(staged)
-	if err != nil || got != want {
+	if err != nil || got != string(recorded) {
 		_ = os.RemoveAll(staged)
-		return ErrAccountChanged
+		return false, ErrAccountChanged
 	}
 	if err := os.WriteFile(filepath.Join(staged, accountFile), recorded, 0o600); err != nil {
 		_ = os.RemoveAll(staged)
-		return err
+		return false, err
 	}
 
-	return swapStore(l.Store, staged)
+	return true, swapStore(l.Store, staged)
+}
+
+// RefreshLogin renews the place's login for harness in its store under storeDir where its access
+// tokens end soon, and answers whether it did. The daemon is the one holder of a refresh token
+// (bot ADR 0069).
+func RefreshLogin(ctx context.Context, harness, storeDir string) (bool, error) {
+	l, err := loginOf(harness, storeDir)
+	if err != nil {
+		return false, err
+	}
+	storeMu.Lock()
+	defer storeMu.Unlock()
+	if _, err := os.Lstat(l.Store); errors.Is(err, fs.ErrNotExist) {
+		return false, ErrNoLogin
+	}
+
+	return renewStore(ctx, defaultRefresher, l)
+}
+
+// loginOf is the login of an engine whose store is under storeDir.
+func loginOf(harness, storeDir string) (*EngineLogin, error) {
+	where, ok := EnginePath[harness]
+	if !ok {
+		return nil, fmt.Errorf("hostworkspace: %q is not an engine whose login location is known", harness)
+	}
+	l := &EngineLogin{Harness: harness, Store: filepath.Join(storeDir, harness), Path: where.Path, Files: where.Files, Account: where.Account}
+
+	return l, l.valid()
 }
 
 // ImportLogin makes the place's login for the harness from the login files the owner's own engine
@@ -391,46 +418,32 @@ func ReadLogin(harness, storeDir string) (digest, account string, err error) {
 }
 
 // LoginCopy is one private copy of the place's login for an engine, in a home folder of its own: the
-// engine's login files at the engine's path below home, seeded from the store and written back to it
-// under the rules of ADR 0064 decision 4. The daemon's own runs of an engine, its sign-in and its
-// verification, work on a copy as a workspace does, so no run holds the store itself.
+// engine's login files at the engine's path below home, seeded from the store without a refresh
+// token (bot ADR 0069). The daemon's own verification of an engine's login works on a copy as a
+// workspace does, so no run holds the store itself.
 type LoginCopy struct {
-	login  *EngineLogin
-	home   string
-	seeded string
+	login *EngineLogin
+	home  string
 }
 
 // NewLoginCopy seeds a copy of harness's login from storeDir into home, which is a folder the caller
 // made.
 func NewLoginCopy(harness, storeDir, home string) (*LoginCopy, error) {
-	where, ok := EnginePath[harness]
-	if !ok {
-		return nil, fmt.Errorf("hostworkspace: %q is not an engine whose login location is known", harness)
-	}
-	login := &EngineLogin{Store: filepath.Join(storeDir, harness), Path: where.Path, Files: where.Files, Account: where.Account}
-	if err := login.valid(); err != nil {
+	login, err := loginOf(harness, storeDir)
+	if err != nil {
 		return nil, err
 	}
 	storeMu.Lock()
 	defer storeMu.Unlock()
-	seeded, err := seedLogin(login, home, login.Path)
-	if err != nil {
+	if err := seedLogin(login, home, login.Path); err != nil {
 		return nil, err
 	}
 
-	return &LoginCopy{login: login, home: home, seeded: seeded}, nil
+	return &LoginCopy{login: login, home: home}, nil
 }
 
 // Dir is the folder of the copy's login files.
 func (c *LoginCopy) Dir() string { return filepath.Join(c.home, c.login.Path) }
-
-// WriteBack writes the copy's login back to the store where ADR 0064 decision 4 allows it.
-func (c *LoginCopy) WriteBack() error {
-	storeMu.Lock()
-	defer storeMu.Unlock()
-
-	return writeBack(c.login, c.home, c.login.Path, c.seeded)
-}
 
 // ImportLoginFrom is ImportLogin under the stores' lock, for the daemon's own sign-in.
 func ImportLoginFrom(harness, from, storeDir string) error {

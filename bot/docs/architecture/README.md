@@ -108,6 +108,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0066` — A Bot's harness is given the secrets its owner granted with a variable as its task's environment, held in memory alone
 - `0067` — A Bot declares the model its harness runs, and a harness that cannot choose one refuses a name
 - `0068` — The daemon runs Codex's and opencode's own device sign-in and keeps the login they make in the engine login store
+- `0069` — The daemon performs an engine's login refresh and no workspace holds a refresh token
 
 ### Modules
 

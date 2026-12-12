@@ -75,6 +75,11 @@ type Provider struct {
 	// processes while it holds mu, and waits for a process with mu released.
 	mu   sync.Mutex
 	live map[v1alpha1.Name]*process
+	// copies are the engine login copies of the running workspaces, guarded by storeMu.
+	copies map[v1alpha1.Name]liveCopy
+	// stopRenew ends the loop that renews the engines' logins, and renewed closes when it has.
+	stopRenew context.CancelFunc
+	renewed   chan struct{}
 }
 
 var _ v1alpha1.Provider = (*Provider)(nil)
@@ -122,12 +127,18 @@ func New(cfg Config) (*Provider, error) {
 			return nil, fmt.Errorf("hostworkspace: %w", err)
 		}
 	}
-	p := &Provider{cfg: cfg, bubblewrap: box, log: cfg.Logger, live: map[v1alpha1.Name]*process{}}
+	p := &Provider{cfg: cfg, bubblewrap: box, log: cfg.Logger, live: map[v1alpha1.Name]*process{}, copies: map[v1alpha1.Name]liveCopy{}}
 	if cfg.Unsandboxed {
 		p.log.Warn("developer mode: workspaces run on the host with no sandbox, its files and network open to them")
 	}
 	if err := p.resume(); err != nil {
 		return nil, err
+	}
+	if p.copiesLogin() {
+		var ctx context.Context
+		ctx, p.stopRenew = context.WithCancel(context.Background())
+		p.renewed = make(chan struct{})
+		go p.renewLoop(ctx, p.renewed)
 	}
 
 	return p, nil
@@ -136,6 +147,10 @@ func New(cfg Config) (*Provider, error) {
 // Close ends every workspace's processes and keeps their records, so a provider made again starts
 // those recorded as running.
 func (p *Provider) Close() error {
+	if p.stopRenew != nil {
+		p.stopRenew()
+		<-p.renewed
+	}
 	p.mu.Lock()
 	procs := make([]*process, 0, len(p.live))
 	for _, proc := range p.live {

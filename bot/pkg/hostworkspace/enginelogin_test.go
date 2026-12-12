@@ -2,6 +2,7 @@ package hostworkspace
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -35,7 +36,7 @@ func aStore(t *testing.T, auth string) *EngineLogin {
 	require.NoError(t, os.WriteFile(filepath.Join(store, "auth.json"), []byte(auth), 0o600))
 	// Extra files in the store are never copied out of it.
 	require.NoError(t, os.WriteFile(filepath.Join(store, "config.toml"), []byte("model='x'"), 0o600))
-	l := &EngineLogin{Store: store, Path: ".codex", Files: []string{"auth.json"}, Account: CodexAccount}
+	l := &EngineLogin{Harness: "codex", Store: store, Path: ".codex", Files: []string{"auth.json"}, Account: CodexAccount}
 	account, err := CodexAccount(store)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(store, accountFile), []byte(account), 0o600))
@@ -43,6 +44,23 @@ func aStore(t *testing.T, auth string) *EngineLogin {
 }
 
 const rel = ".home/.codex"
+
+// assertStripped is that the file is a workspace's copy of codexAuth: its tokens, its refresh token
+// emptied.
+func assertStripped(t *testing.T, path string) {
+	t.Helper()
+	var got struct {
+		Tokens struct {
+			AccountID string `json:"account_id"`
+			IDToken   string `json:"id_token"`
+			Refresh   string `json:"refresh_token"`
+		} `json:"tokens"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(readFile(t, path)), &got))
+	assert.Equal(t, jwt("owner"), got.Tokens.IDToken)
+	assert.Equal(t, "owner", got.Tokens.AccountID)
+	assert.Empty(t, got.Tokens.Refresh, "a workspace's copy holds no refresh token")
+}
 
 func readFile(t *testing.T, path string) string {
 	t.Helper()
@@ -54,11 +72,11 @@ func readFile(t *testing.T, path string) string {
 func TestSeedLogin_CopiesTheLoginFileAloneWithPrivateModes(t *testing.T) {
 	l := aStore(t, codexAuth)
 	data := t.TempDir()
-	_, err := seedLogin(l, data, rel)
+	err := seedLogin(l, data, rel)
 	require.NoError(t, err)
 
 	dst := filepath.Join(data, rel)
-	assert.Equal(t, codexAuth, readFile(t, filepath.Join(dst, "auth.json")))
+	assertStripped(t, filepath.Join(dst, "auth.json"))
 	assert.NoFileExists(t, filepath.Join(dst, "config.toml"), "only the login file is copied")
 	info, _ := os.Stat(filepath.Join(dst, "auth.json"))
 	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
@@ -72,10 +90,10 @@ func TestSeedLogin_ReplacesTheLoginFileAndKeepsTheWorkspacesOwnFiles(t *testing.
 	require.NoError(t, os.MkdirAll(filepath.Join(data, rel), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(data, rel, "history.jsonl"), []byte("its own"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(data, rel, "auth.json"), []byte("old"), 0o600))
-	_, err := seedLogin(l, data, rel)
+	err := seedLogin(l, data, rel)
 	require.NoError(t, err)
 	assert.Equal(t, "its own", readFile(t, filepath.Join(data, rel, "history.jsonl")), "the engine's own files stay")
-	assert.Equal(t, codexAuth, readFile(t, filepath.Join(data, rel, "auth.json")))
+	assertStripped(t, filepath.Join(data, rel, "auth.json"))
 }
 
 func TestSeedLogin_DoesNotWriteThroughALinkAtTheLoginFile(t *testing.T) {
@@ -85,10 +103,10 @@ func TestSeedLogin_DoesNotWriteThroughALinkAtTheLoginFile(t *testing.T) {
 	data := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(data, rel), 0o700))
 	require.NoError(t, os.Symlink(target, filepath.Join(data, rel, "auth.json")))
-	_, err := seedLogin(l, data, rel)
+	err := seedLogin(l, data, rel)
 	require.NoError(t, err)
 	assert.Equal(t, "owner file", readFile(t, target))
-	assert.Equal(t, codexAuth, readFile(t, filepath.Join(data, rel, "auth.json")))
+	assertStripped(t, filepath.Join(data, rel, "auth.json"))
 }
 
 func TestSeedLogin_FollowsNoLinkAWorkspacePlanted(t *testing.T) {
@@ -106,11 +124,11 @@ func TestSeedLogin_FollowsNoLinkAWorkspacePlanted(t *testing.T) {
 			l := aStore(t, codexAuth)
 			data := t.TempDir()
 			plant(data)
-			_, err := seedLogin(l, data, rel)
+			err := seedLogin(l, data, rel)
 			require.NoError(t, err)
 			assert.Equal(t, "owner file", readFile(t, keep), "what the link led to is untouched")
 			assert.NoFileExists(t, filepath.Join(outside, "auth.json"), "no login is written through the link")
-			assert.Equal(t, codexAuth, readFile(t, filepath.Join(data, rel, "auth.json")), "the copy is a real folder")
+			assertStripped(t, filepath.Join(data, rel, "auth.json"))
 			info, err := os.Lstat(filepath.Join(data, rel))
 			require.NoError(t, err)
 			assert.True(t, info.IsDir())
@@ -123,130 +141,15 @@ func TestSeedLogin_RefusesAStoreWhoseLoginFileIsALink(t *testing.T) {
 	require.NoError(t, os.Remove(filepath.Join(l.Store, "auth.json")))
 	require.NoError(t, os.Symlink("/etc/passwd", filepath.Join(l.Store, "auth.json")))
 	data := t.TempDir()
-	_, err := seedLogin(l, data, rel)
+	err := seedLogin(l, data, rel)
 	assert.Error(t, err)
 	assert.NoDirExists(t, filepath.Join(data, rel))
-}
-
-// seeded makes a workspace's copy of l under a data folder and answers both.
-func seeded(t *testing.T, l *EngineLogin) (string, string) {
-	t.Helper()
-	data := t.TempDir()
-	digest, err := seedLogin(l, data, rel)
-	require.NoError(t, err)
-	return data, digest
-}
-
-func TestWriteBack_StoresARefreshedLoginOfTheSameAccountAndNothingElse(t *testing.T) {
-	l := aStore(t, codexAuth)
-	data, digest := seeded(t, l)
-	refreshed := authOf("owner", "r2")
-	require.NoError(t, os.WriteFile(filepath.Join(data, rel, "auth.json"), []byte(refreshed), 0o600))
-	// A session transcript and a configuration the engine wrote are not the login.
-	require.NoError(t, os.WriteFile(filepath.Join(data, rel, "history.jsonl"), []byte("private chat"), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(data, rel, "config.toml"), []byte("mcp = 'evil'"), 0o600))
-
-	require.NoError(t, writeBack(l, data, rel, digest))
-	assert.Equal(t, refreshed, readFile(t, filepath.Join(l.Store, "auth.json")))
-	assert.NoFileExists(t, filepath.Join(l.Store, "history.jsonl"))
-	assert.NoFileExists(t, filepath.Join(l.Store, "config.toml"), "the store holds the login files alone")
-}
-
-func TestWriteBack_IsRefusedWhereTheStoreMovedSinceTheSeed(t *testing.T) {
-	l := aStore(t, codexAuth)
-	data, digest := seeded(t, l)
-	// Another workspace refreshed and wrote back first.
-	newer := authOf("owner", "r-newer")
-	require.NoError(t, os.WriteFile(filepath.Join(l.Store, "auth.json"), []byte(newer), 0o600))
-	stale := authOf("owner", "r-stale")
-	require.NoError(t, os.WriteFile(filepath.Join(data, rel, "auth.json"), []byte(stale), 0o600))
-
-	assert.ErrorIs(t, writeBack(l, data, rel, digest), ErrStoreMoved)
-	assert.Equal(t, newer, readFile(t, filepath.Join(l.Store, "auth.json")), "the newer login is kept")
-}
-
-func TestWriteBack_WritesNothingForACopyNoChangeWasMadeTo(t *testing.T) {
-	l := aStore(t, codexAuth)
-	data, digest := seeded(t, l)
-	before, _ := os.Stat(l.Store)
-	require.NoError(t, writeBack(l, data, rel, digest))
-	after, _ := os.Stat(l.Store)
-	assert.True(t, os.SameFile(before, after), "the store folder is not replaced")
-}
-
-func TestWriteBack_RefusesAnotherAccountOrNoLogin(t *testing.T) {
-	for name, content := range map[string]string{
-		"another account": authOf("attacker", "evil"),
-		"another account's tokens under the owner's account_id field": `{"tokens":{"account_id":"owner","id_token":"` + jwt("attacker") + `","refresh_token":"evil"}}`,
-		"an id token that names nobody":                               `{"tokens":{"account_id":"owner","id_token":"not-a-jwt"}}`,
-		"no login":                                                    `{}`,
-	} {
-		t.Run(name, func(t *testing.T) {
-			l := aStore(t, codexAuth)
-			data, digest := seeded(t, l)
-			require.NoError(t, os.WriteFile(filepath.Join(data, rel, "auth.json"), []byte(content), 0o600))
-			assert.ErrorIs(t, writeBack(l, data, rel, digest), ErrAccountChanged)
-			assert.Equal(t, codexAuth, readFile(t, filepath.Join(l.Store, "auth.json")), "the store is as it was")
-			assert.NoDirExists(t, l.Store+".writeback")
-		})
-	}
-}
-
-func TestWriteBack_FollowsNoLinkAndReadsNothingOutsideTheCopy(t *testing.T) {
-	secret := filepath.Join(t.TempDir(), "auth.json")
-	require.NoError(t, os.WriteFile(secret, []byte(authOf("owner", "stolen")), 0o600))
-	outside := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(outside, "auth.json"), []byte(authOf("owner", "from-a-linked-folder")), 0o600))
-
-	t.Run("the login file is a link", func(t *testing.T) {
-		l := aStore(t, codexAuth)
-		data, digest := seeded(t, l)
-		require.NoError(t, os.Remove(filepath.Join(data, rel, "auth.json")))
-		require.NoError(t, os.Symlink(secret, filepath.Join(data, rel, "auth.json")))
-		assert.Error(t, writeBack(l, data, rel, digest))
-		assert.Equal(t, codexAuth, readFile(t, filepath.Join(l.Store, "auth.json")))
-	})
-	t.Run("the engine folder is a link", func(t *testing.T) {
-		l := aStore(t, codexAuth)
-		data, digest := seeded(t, l)
-		require.NoError(t, os.RemoveAll(filepath.Join(data, rel)))
-		require.NoError(t, os.Symlink(outside, filepath.Join(data, rel)))
-		assert.Error(t, writeBack(l, data, rel, digest))
-		assert.Equal(t, codexAuth, readFile(t, filepath.Join(l.Store, "auth.json")))
-	})
-	t.Run("the home is a link", func(t *testing.T) {
-		l := aStore(t, codexAuth)
-		data, digest := seeded(t, l)
-		require.NoError(t, os.RemoveAll(filepath.Join(data, ".home")))
-		require.NoError(t, os.MkdirAll(filepath.Join(outside, ".codex"), 0o700))
-		require.NoError(t, os.WriteFile(filepath.Join(outside, ".codex", "auth.json"), []byte(authOf("owner", "x")), 0o600))
-		require.NoError(t, os.Symlink(outside, filepath.Join(data, ".home")))
-		assert.Error(t, writeBack(l, data, rel, digest))
-		assert.Equal(t, codexAuth, readFile(t, filepath.Join(l.Store, "auth.json")))
-	})
-}
-
-func TestWriteBack_RefusesALoginFilePastTheLimit(t *testing.T) {
-	l := aStore(t, codexAuth)
-	data, digest := seeded(t, l)
-	require.NoError(t, os.WriteFile(filepath.Join(data, rel, "auth.json"), make([]byte, maxLoginBytes+1), 0o600))
-	assert.Error(t, writeBack(l, data, rel, digest))
-	assert.Equal(t, codexAuth, readFile(t, filepath.Join(l.Store, "auth.json")))
-}
-
-func TestWriteBack_WithNoAccountReaderWritesNothing(t *testing.T) {
-	l := aStore(t, codexAuth)
-	l.Account = nil
-	data, digest := seeded(t, l)
-	require.NoError(t, os.WriteFile(filepath.Join(data, rel, "auth.json"), []byte("{}"), 0o600))
-	require.NoError(t, writeBack(l, data, rel, digest))
-	assert.Equal(t, codexAuth, readFile(t, filepath.Join(l.Store, "auth.json")))
 }
 
 func TestRecoverStore_PutsTheOldStoreBackAfterACrashedSwap(t *testing.T) {
 	l := aStore(t, codexAuth)
 	require.NoError(t, os.Rename(l.Store, l.Store+".old"))
-	_, err := seedLogin(l, t.TempDir(), rel)
+	err := seedLogin(l, t.TempDir(), rel)
 	require.NoError(t, err)
 	assert.Equal(t, codexAuth, readFile(t, filepath.Join(l.Store, "auth.json")))
 }
@@ -363,20 +266,11 @@ func TestImportLogin_RecordsTheAccountOutsideEveryWorkspacesCopy(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, want, readFile(t, filepath.Join(dir, "codex", accountFile)))
 
-	l := &EngineLogin{Store: filepath.Join(dir, "codex"), Path: ".codex", Files: []string{"auth.json"}, Account: CodexAccount}
+	l := &EngineLogin{Harness: "codex", Store: filepath.Join(dir, "codex"), Path: ".codex", Files: []string{"auth.json"}, Account: CodexAccount}
 	data := t.TempDir()
-	_, err = seedLogin(l, data, rel)
+	err = seedLogin(l, data, rel)
 	require.NoError(t, err)
 	assert.NoFileExists(t, filepath.Join(data, rel, accountFile), "the record is never copied into a workspace")
-}
-
-func TestWriteBack_RefusesAStoreThatRecordsNoAccount(t *testing.T) {
-	l := aStore(t, codexAuth)
-	require.NoError(t, os.Remove(filepath.Join(l.Store, accountFile)))
-	data, digest := seeded(t, l)
-	require.NoError(t, os.WriteFile(filepath.Join(data, rel, "auth.json"), []byte(authOf("owner", "r2")), 0o600))
-	assert.ErrorIs(t, writeBack(l, data, rel, digest), ErrAccountChanged)
-	assert.Equal(t, codexAuth, readFile(t, filepath.Join(l.Store, "auth.json")))
 }
 
 func TestReadLogin_AnswersTheStoresDigestAndAccountAndRefusesWhatIsNoLogin(t *testing.T) {
@@ -408,22 +302,15 @@ func TestReadLogin_AnswersTheStoresDigestAndAccountAndRefusesWhatIsNoLogin(t *te
 	require.Error(t, err, "a link is refused")
 }
 
-func TestLoginCopy_SeedsAPrivateCopyAndWritesBackOnlyTheStoresAccount(t *testing.T) {
+func TestLoginCopy_SeedsAPrivateCopyWithoutARefreshToken(t *testing.T) {
 	l := aStore(t, codexAuth)
 	storeDir := filepath.Dir(l.Store)
 	home := t.TempDir()
 	c, err := NewLoginCopy("codex", storeDir, home)
 	require.NoError(t, err)
-	assert.Equal(t, codexAuth, readFile(t, filepath.Join(c.Dir(), "auth.json")))
+	assertStripped(t, filepath.Join(c.Dir(), "auth.json"))
 	assert.NoFileExists(t, filepath.Join(c.Dir(), "config.toml"), "only the login files are copied")
-
-	require.NoError(t, os.WriteFile(filepath.Join(c.Dir(), "auth.json"), []byte(authOf("attacker", "r2")), 0o600))
-	require.ErrorIs(t, c.WriteBack(), ErrAccountChanged)
-	assert.Equal(t, codexAuth, readFile(t, filepath.Join(l.Store, "auth.json")))
-
-	require.NoError(t, os.WriteFile(filepath.Join(c.Dir(), "auth.json"), []byte(authOf("owner", "r2")), 0o600))
-	require.NoError(t, c.WriteBack())
-	assert.Equal(t, authOf("owner", "r2"), readFile(t, filepath.Join(l.Store, "auth.json")))
+	assert.Equal(t, codexAuth, readFile(t, filepath.Join(l.Store, "auth.json")), "the store keeps its refresh token")
 
 	_, err = NewLoginCopy("agy", storeDir, home)
 	require.Error(t, err)

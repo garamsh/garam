@@ -64,7 +64,7 @@ func hostEngines(sb sandboxConfig) map[string]hostworkspace.Engine {
 	for _, h := range engineHarnesses {
 		e := hostworkspace.Engine{Entrypoint: []string{sb.acpEntrypoint, h}}
 		if where, ok := hostworkspace.EnginePath[h]; ok && sb.engineLoginDir != "" {
-			e.Login = &hostworkspace.EngineLogin{Store: filepath.Join(sb.engineLoginDir, h), Path: where.Path, Files: where.Files, Account: where.Account}
+			e.Login = &hostworkspace.EngineLogin{Harness: h, Store: filepath.Join(sb.engineLoginDir, h), Path: where.Path, Files: where.Files, Account: where.Account}
 		}
 		engines[h] = e
 	}

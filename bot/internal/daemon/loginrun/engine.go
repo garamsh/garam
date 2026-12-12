@@ -132,7 +132,7 @@ func NewEngine(cfg EngineConfig) (daemon.LoginHarness, error) {
 		return nil, fmt.Errorf("loginrun: %w", err)
 	}
 
-	return &engineHarness{name: cfg.Harness, kind: kind, store: cfg.Store, log: cfg.Logger, run: &sandboxRunner{sandbox: sandbox, program: cfg.Program, hosts: kind.hosts, log: cfg.Logger}}, nil
+	return &engineHarness{name: cfg.Harness, kind: kind, store: cfg.Store, log: cfg.Logger, renew: hostworkspace.RefreshLogin, run: &sandboxRunner{sandbox: sandbox, program: cfg.Program, hosts: kind.hosts, log: cfg.Logger}}, nil
 }
 
 // engineHarness is one engine's login at the place.
@@ -146,6 +146,9 @@ type engineHarness struct {
 	// and how long a person has to authorise; zero is signInTimeout and v1alpha1.CodeWait. A test sets
 	// them.
 	showWithin, authoriseWithin time.Duration
+	// renew renews the store's login where its access token ends soon; the daemon holds the refresh
+	// token (bot ADR 0069).
+	renew func(ctx context.Context, harness, storeDir string) (bool, error)
 }
 
 func orDefault(d, fallback time.Duration) time.Duration {
@@ -172,12 +175,16 @@ func (h *engineHarness) Check(context.Context) (daemon.LoginFinding, error) {
 }
 
 // Verify makes the engine's one authenticated turn on a private copy of the store's login and
-// reports what the provider answered (LOGIN-2). The copy's refreshed login is written back where
-// ADR 0064 decision 4 allows it.
+// reports what the provider answered (LOGIN-2). The store's access token is renewed first where it
+// ends soon, and the copy holds no refresh token, so nothing the turn does changes the store (bot
+// ADR 0069).
 func (h *engineHarness) Verify(ctx context.Context) (daemon.LoginFinding, error) {
 	finding, err := h.Check(ctx)
 	if err != nil || finding.Token != daemon.TokenPresent {
 		return finding, err
+	}
+	if _, err := h.renew(ctx, h.name, h.store); err != nil {
+		h.log.Warn("an engine's login was not renewed before its check", "harness", h.name, "error", err)
 	}
 	home, err := os.MkdirTemp("", "garam-engine-login-")
 	if err != nil {
@@ -191,15 +198,6 @@ func (h *engineHarness) Verify(ctx context.Context) (daemon.LoginFinding, error)
 	verdict, reason, err := h.call(ctx, home, copied.Dir())
 	if err != nil {
 		return daemon.LoginFinding{}, err
-	}
-	if h.kind.harvest != nil {
-		if err := h.kind.harvest(ctx, h.run, home, copied.Dir()); err == nil {
-			if err := copied.WriteBack(); err != nil {
-				h.log.Warn("an engine's verified login was not written back to the store, the store is as it was", "harness", h.name, "error", err)
-			}
-		}
-	} else if err := copied.WriteBack(); err != nil {
-		h.log.Warn("an engine's verified login was not written back to the store, the store is as it was", "harness", h.name, "error", err)
 	}
 	finding.Verdict, finding.Reason = verdict, reason
 

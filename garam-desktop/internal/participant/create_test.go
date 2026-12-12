@@ -40,7 +40,10 @@ func (b *bots) wait() {
 	if b.waiting == nil {
 		return
 	}
-	b.waiting <- struct{}{}
+	select {
+	case b.waiting <- struct{}{}:
+	default:
+	}
 	<-b.release
 }
 

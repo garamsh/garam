@@ -101,4 +101,8 @@ var (
 		"the engine depends on the provider it signs in with: give the bot the hosts it may reach")
 	// ErrNotBot is a change only a bot takes, asked of a person.
 	ErrNotBot = errorx.New(errorx.KindInvalidArgument, "the participant is not a bot")
+	// ErrChanged is a change that no longer applies: what it depended
+	// on was changed, by another process, while it waited for the
+	// bot's task.
+	ErrChanged = errorx.New(errorx.KindFailedPrecondition, "the bot was changed while this change waited")
 )

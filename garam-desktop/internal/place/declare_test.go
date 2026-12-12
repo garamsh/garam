@@ -600,3 +600,26 @@ func TestSetModel_ReplacesABotOnAnotherModelAfterItsTask(t *testing.T) {
 
 	assert.Equal(t, "claude-opus-5-5", rawBot(t, "mira").Spec.Agent.Model)
 }
+
+func TestSetModel_TwoAtOnceToTheSameModelBothSucceedAndLeaveTheBotRunning(t *testing.T) {
+	daemon := serve(t)
+	client := place.New(func(_ context.Context, _ time.Duration) error {
+		return daemon.EndTask("mira", v1alpha1.OutcomeDone, nil, 0)
+	})
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
+
+	errs := make(chan error, 2)
+	for range 2 {
+		go func() { errs <- client.SetModel(t.Context(), "mira", "claude-opus-5-5") }()
+	}
+	require.NoError(t, <-errs)
+	require.NoError(t, <-errs)
+
+	after, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.False(t, after.Stopped)
+	assert.False(t, after.Stopping)
+	assert.Equal(t, "claude-opus-5-5", rawBot(t, "mira").Spec.Agent.Model)
+}

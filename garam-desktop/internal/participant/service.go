@@ -38,6 +38,7 @@ type Service interface {
 type service struct {
 	repository Repository
 	bots       Bots
+	turns      turns
 }
 
 // NewService returns the Service over repository and bots.

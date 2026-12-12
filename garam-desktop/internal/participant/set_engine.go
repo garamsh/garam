@@ -39,13 +39,20 @@ func (s *service) bot(ctx context.Context, id string) (Participant, error) {
 // The daemon's change waits for the Bot's current task, which can take
 // minutes, so the repository lock is not held while it runs: a creation
 // or a repair goes on meanwhile. The lock is taken to read the Bot and
-// again to keep the choice, which reads the Bot once more, as it may
-// have gone while the daemon worked.
+// again to keep the choice, which reads the Bot once more. The Bot's
+// turn is held throughout, so another change of the Bot reads it after
+// this one has ended, and the hub and the daemon see changes in one
+// order.
 func (s *service) SetEngine(ctx context.Context, id, harness string) (Participant, error) {
 	runsOn, err := engine.Lookup(harness)
 	if err != nil {
 		return Participant{}, err
 	}
+	end, err := s.turns.take(ctx, id)
+	if err != nil {
+		return Participant{}, err
+	}
+	defer end()
 	var p Participant
 	if err := s.held(ctx, func() (err error) {
 		p, err = s.bot(ctx, id)
@@ -56,13 +63,17 @@ func (s *service) SetEngine(ctx context.Context, id, harness string) (Participan
 	if p.Harness == harness {
 		return p, nil
 	}
+	was := p.Harness
 	if err := s.bots.SetHarness(ctx, id, harness, runsOn.Hosts); err != nil {
 		return Participant{}, err
 	}
-	err = s.held(ctx, func() error {
+	if err := s.held(ctx, func() error {
 		var err error
 		if p, err = s.bot(ctx, id); err != nil {
 			return err
+		}
+		if p.Harness != was && p.Harness != harness {
+			return errorx.Wrap(ErrChanged, fmt.Sprintf("%s: engine %q, not %q", id, p.Harness, was))
 		}
 		if p.Harness == harness {
 			return nil
@@ -72,8 +83,7 @@ func (s *service) SetEngine(ctx context.Context, id, harness string) (Participan
 		}
 		p.Harness = harness
 		return nil
-	})
-	if err != nil {
+	}); err != nil {
 		return Participant{}, err
 	}
 	return p, nil
@@ -82,9 +92,18 @@ func (s *service) SetEngine(ctx context.Context, id, harness string) (Participan
 // SetModel has the daemon run the Bot on model, which its engine must
 // offer. The model lives in the Bot's declaration alone, so there is
 // nothing for the hub to keep after. The repository lock is held to
-// read the Bot and not while the daemon waits for its current task,
-// and the daemon leaves a Bot already on model alone.
+// read the Bot and not while the daemon waits for its current task, and
+// the daemon leaves a Bot already on model alone. The Bot's turn is
+// held, so the engine model was checked against is the Bot's own once
+// the change after it, a change of engine among them, has ended; the
+// Bot is read again after the wait, and a change that no longer applies
+// is ErrChanged.
 func (s *service) SetModel(ctx context.Context, id, model string) (Participant, error) {
+	end, err := s.turns.take(ctx, id)
+	if err != nil {
+		return Participant{}, err
+	}
+	defer end()
 	var p Participant
 	if err := s.held(ctx, func() error {
 		var err error
@@ -104,6 +123,19 @@ func (s *service) SetModel(ctx context.Context, id, model string) (Participant, 
 		return Participant{}, err
 	}
 	if err := s.bots.SetModel(ctx, id, model); err != nil {
+		return Participant{}, err
+	}
+	was := p.Harness
+	if err := s.held(ctx, func() error {
+		var err error
+		if p, err = s.bot(ctx, id); err != nil {
+			return err
+		}
+		if p.Harness != was {
+			return errorx.Wrap(ErrChanged, fmt.Sprintf("%s: engine %q, not %q", id, p.Harness, was))
+		}
+		return nil
+	}); err != nil {
 		return Participant{}, err
 	}
 	return p, nil

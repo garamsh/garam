@@ -1,0 +1,54 @@
+package place_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
+
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+)
+
+func TestEngineAccounts_ListOrderRenameAndRemoveOverTheReferenceDaemon(t *testing.T) {
+	serveOwned(t)
+	client := place.New(nil)
+	harness := reference.AccountHarness
+
+	listed, err := client.EngineAccounts(t.Context(), harness)
+	require.NoError(t, err)
+	require.Len(t, listed, 2)
+	assert.Equal(t, "default", listed[0].ID)
+
+	ordered, err := client.OrderEngineAccounts(t.Context(), harness, []string{"second", "default"})
+	require.NoError(t, err)
+	assert.Equal(t, "second", ordered[0].ID)
+
+	renamed, err := client.RenameEngineAccount(t.Context(), harness, "second", "Work")
+	require.NoError(t, err)
+	assert.Equal(t, "Work", renamed[0].Label)
+
+	removed, err := client.RemoveEngineAccount(t.Context(), harness, "second")
+	require.NoError(t, err)
+	require.Len(t, removed, 1)
+	assert.Equal(t, "default", removed[0].ID)
+}
+
+func TestEngineAccounts_RefuseWhatThePlaceRefuses(t *testing.T) {
+	serveOwned(t)
+	client := place.New(nil)
+	harness := reference.AccountHarness
+
+	_, err := client.EngineAccounts(t.Context(), "opencode")
+	require.ErrorIs(t, err, place.ErrNoAccounts)
+
+	_, err = client.RemoveEngineAccount(t.Context(), harness, "default")
+	require.Error(t, err)
+
+	_, err = client.RenameEngineAccount(t.Context(), harness, "second", "")
+	require.Error(t, err)
+
+	_, err = client.OrderEngineAccounts(t.Context(), harness, []string{"default"})
+	require.Error(t, err)
+}

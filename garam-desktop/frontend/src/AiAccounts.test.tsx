@@ -56,7 +56,7 @@ test("lists an engine's accounts with their states and shows a resting one's tim
   expect(await screen.findByText("Codex")).toBeDefined();
   expect(screen.getByText("Work")).toBeDefined();
   expect(screen.getByText(/Resting, resumes 15:04/)).toBeDefined();
-  expect(screen.getByText(/API key · Expired/)).toBeDefined();
+  expect(screen.getByText(/API key · Expired: sign in with/)).toBeDefined();
   expect(screen.queryByText("OpenCode")).toBeNull();
 });
 
@@ -119,4 +119,73 @@ test("removes an account other than the default one after a second click", async
 
   await waitFor(() => expect(removeAccount).toHaveBeenCalledWith("codex", "b"));
   await waitFor(() => expect(screen.queryByText("Work")).toBeNull());
+});
+
+test("the remove confirmation says Bots move on, and can be cancelled", async () => {
+  const removeAccount = vi.fn();
+  render(
+    <AiAccounts
+      core={core([account({}), account({ id: "b", label: "Work" })], {
+        removeAccount,
+      })}
+    />,
+  );
+
+  await screen.findByText("Work");
+  fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+  expect(screen.getByText(/moves on to the next one/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+  expect(screen.queryByText(/moves on to the next one/)).toBeNull();
+  expect(removeAccount).not.toHaveBeenCalled();
+});
+
+test("a refused rename keeps the form open and shows why", async () => {
+  const renameAccount = vi.fn(async () => {
+    throw new Error("a label is one line");
+  });
+  render(<AiAccounts core={core([account({})], { renameAccount })} />);
+
+  await screen.findByText("Owner");
+  fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+  fireEvent.change(screen.getByLabelText("Account name"), {
+    target: { value: "Mine" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  expect((await screen.findAllByText(/a label is one line/)).length).toBeGreaterThan(0);
+  expect(screen.getByLabelText("Account name")).toBeDefined();
+});
+
+test("a second reorder waits for the first one's answer", async () => {
+  let answer: (list: AccountsAnswer) => void = () => {};
+  const orderAccounts = vi.fn(
+    () => new Promise<AccountsAnswer>((resolve) => (answer = resolve)),
+  );
+  render(
+    <AiAccounts
+      core={core([account({}), account({ id: "b", label: "Work" })], {
+        orderAccounts,
+      })}
+    />,
+  );
+
+  await screen.findByText("Work");
+  fireEvent.click(screen.getAllByRole("button", { name: "Move down" })[0]);
+
+  await waitFor(() =>
+    expect(
+      screen
+        .getAllByRole("button", { name: /Move (up|down)/ })
+        .every((b) => (b as HTMLButtonElement).disabled),
+    ).toBe(true),
+  );
+  answer(read([account({ id: "b", label: "Work" }), account({})]));
+  await waitFor(() =>
+    expect(
+      (screen.getAllByRole("button", { name: "Move down" })[0] as HTMLButtonElement)
+        .disabled,
+    ).toBe(false),
+  );
+  expect(orderAccounts).toHaveBeenCalledTimes(1);
 });

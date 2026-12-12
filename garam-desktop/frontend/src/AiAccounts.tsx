@@ -47,15 +47,28 @@ function Engine({
   const [answer, setAnswer] = useState<AccountsAnswer>();
   const [failure, setFailure] = useState<string>();
 
+  // Whether a change is on its way: a second one waits for it, so each
+  // order is built from the list the daemon last answered.
+  const [busy, setBusy] = useState(false);
+
+  // Runs a call and answers why the daemon refused it, if it did.
   const run = useCallback(
-    (call: () => Promise<AccountsAnswer>) =>
-      call().then(
-        (next) => {
-          setAnswer(next);
-          setFailure(undefined);
-        },
-        (error: unknown) => setFailure(message(error)),
-      ),
+    (call: () => Promise<AccountsAnswer>): Promise<string | undefined> => {
+      setBusy(true);
+      return call()
+        .then(
+          (next) => {
+            setAnswer(next);
+            setFailure(undefined);
+            return undefined;
+          },
+          (error: unknown) => {
+            setFailure(message(error));
+            return message(error);
+          },
+        )
+        .finally(() => setBusy(false));
+    },
     [],
   );
   useEffect(() => {
@@ -86,6 +99,7 @@ function Engine({
           <Row
             key={account.id}
             account={account}
+            busy={busy}
             first={i === 0}
             last={i === accounts.length - 1}
             up={() => move(i, -1)}
@@ -103,6 +117,7 @@ function Engine({
 
 function Row({
   account,
+  busy,
   first,
   last,
   up,
@@ -111,17 +126,20 @@ function Row({
   remove,
 }: {
   account: EngineAccount;
+  busy: boolean;
   first: boolean;
   last: boolean;
   up: () => void;
   down: () => void;
-  rename: (label: string) => Promise<void>;
-  remove: () => Promise<void>;
+  rename: (label: string) => Promise<string | undefined>;
+  remove: () => Promise<string | undefined>;
 }) {
   const t = useT();
   const format = useFormat();
   const [label, setLabel] = useState<string>();
   const [removing, setRemoving] = useState(false);
+  // Why the daemon refused the new name.
+  const [refusal, setRefusal] = useState<string>();
   const state =
     account.state === "resting" && account.restUntil
       ? t("aiAccounts.resting", {
@@ -143,7 +161,10 @@ function Row({
           className="flex gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            void rename(label).then(() => setLabel(undefined));
+            void rename(label).then((refused) => {
+              setRefusal(refused);
+              if (refused === undefined) setLabel(undefined);
+            });
           }}
         >
           <Input
@@ -152,9 +173,18 @@ function Row({
             maxLength={128}
             onChange={(event) => setLabel(event.target.value)}
           />
-          <Button type="submit" size="sm" disabled={label.trim() === ""}>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={busy || label.trim() === ""}
+          >
             {t("aiAccounts.save")}
           </Button>
+          {refusal && (
+            <span role="alert" className="text-sm text-destructive">
+              {refusal}
+            </span>
+          )}
         </form>
       )}
       <span className="text-sm text-muted-foreground">
@@ -165,10 +195,10 @@ function Row({
         {state}
       </span>
       <span className="ml-auto flex gap-1">
-        <Button variant="ghost" size="sm" disabled={first} onClick={up}>
+        <Button variant="ghost" size="sm" disabled={busy || first} onClick={up}>
           {t("aiAccounts.up")}
         </Button>
-        <Button variant="ghost" size="sm" disabled={last} onClick={down}>
+        <Button variant="ghost" size="sm" disabled={busy || last} onClick={down}>
           {t("aiAccounts.down")}
         </Button>
         <Button
@@ -180,13 +210,24 @@ function Row({
         </Button>
         {account.id !== "default" &&
           (removing ? (
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => void remove()}
-            >
-              {t("aiAccounts.confirmRemove")}
-            </Button>
+            <>
+              <span className="text-sm">{t("aiAccounts.removeWarning")}</span>
+              <Button
+                variant="destructive"
+                size="sm"
+                disabled={busy}
+                onClick={() => void remove()}
+              >
+                {t("aiAccounts.confirmRemove")}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setRemoving(false)}
+              >
+                {t("aiAccounts.cancel")}
+              </Button>
+            </>
           ) : (
             <Button variant="ghost" size="sm" onClick={() => setRemoving(true)}>
               {t("aiAccounts.remove")}

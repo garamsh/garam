@@ -3,9 +3,13 @@
 package integration_test
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"os"
+	"path"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -13,6 +17,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/garamsh/garam/lib/grn"
 	policyv1 "github.com/garamsh/garam/lib/policy-sdk-go/gen/garam/policy/v1"
@@ -94,9 +100,65 @@ func startRealPolicy(t *testing.T, p *pgxpool.Pool) *realPolicy {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conn.Close() })
 	client := policyv1.NewPolicyServiceClient(conn)
-	return &realPolicy{
+	rp := &realPolicy{
 		asked: &askedOf{Service: decisiongrpc.New(client)}, client: client, pool: p,
 		store: feedpg.NewStore(p), sender: feedgrpc.NewSender(client),
+	}
+	// The service outlives the test and keys policies by the
+	// organization's name, which every case of the suites reuses, so
+	// what the case wrote, and what the feed wrote for its members and
+	// teams, is removed when it ends. It runs before the connection
+	// closes.
+	t.Cleanup(func() { rp.removePolicies(t) })
+	return rp
+}
+
+// removePolicies removes every policy the service holds for the
+// organizations of the case's database, each as its owner, and fails
+// the case on a removal the service refuses. A role link the feed wrote
+// is removed as the platform does, naming no writer.
+func (r *realPolicy) removePolicies(t *testing.T) {
+	t.Helper()
+	ctx := context.Background()
+	rows, err := r.pool.Query(ctx, `SELECT o.grn, m.user_grn FROM orgs o JOIN org_members m ON m.org_grn = o.grn AND m.role = 'owner'`)
+	require.NoError(t, err)
+	type owned struct{ org, owner string }
+	var all []owned
+	for rows.Next() {
+		var o owned
+		require.NoError(t, rows.Scan(&o.org, &o.owner))
+		all = append(all, o)
+	}
+	rows.Close()
+	require.NoError(t, rows.Err())
+	for _, o := range all {
+		writer := &policyv1.Subject{Type: "Iam::User", Id: o.owner}
+		listed, err := r.client.ListPolicies(ctx, &policyv1.ListPoliciesRequest{Writer: writer, Org: o.org})
+		if status.Code(err) == codes.PermissionDenied {
+			// A case that composes two stacks over one database is
+			// swept twice, and its owner's link went with the first.
+			continue
+		}
+		if !assert.NoError(t, err, "listing the policies of %s", o.org) {
+			continue
+		}
+		isLink := func(summary *policyv1.PolicySummary) bool {
+			return strings.HasPrefix(path.Base(summary.GetPolicy()), "link-")
+		}
+		// The owner's own link goes last, since it is what lets the
+		// owner remove the rest.
+		policies := listed.GetPolicies()
+		slices.SortStableFunc(policies, func(a, b *policyv1.PolicySummary) int {
+			return cmp.Compare(btoi(isLink(a)), btoi(isLink(b)))
+		})
+		for _, summary := range policies {
+			who := writer
+			if isLink(summary) {
+				who = nil
+			}
+			_, err := r.client.DeletePolicy(ctx, &policyv1.DeletePolicyRequest{Writer: who, Org: o.org, Policy: summary.GetPolicy()})
+			assert.NoError(t, err, "removing %s of %s", summary.GetPolicy(), o.org)
+		}
 	}
 }
 
@@ -281,4 +343,11 @@ func TestDelegatedAuthorityPolicy_TheOperatorHalfIsTheServicesDecision(t *testin
 	require.NoError(t, err)
 	got = s.prove(t, s.hostedTLS, s.controller, s.controllerShown, "")
 	assert.Equal(t, http.StatusForbidden, got.status, "a guardrail of the organization forbids it: %s", got.body)
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }

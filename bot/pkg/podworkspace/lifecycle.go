@@ -138,6 +138,10 @@ func rootImageReason(pod *corev1.Pod) string {
 // createAgain answers a Create of a name that has a claim: the same spec is the same workspace,
 // whose missing Pod or policy a failed earlier Create left behind and this one makes.
 func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1alpha1.Spec, claim *corev1.PersistentVolumeClaim) (v1alpha1.Workspace, bool, error) {
+	claim, err := p.adopt(ctx, name, claim)
+	if err != nil {
+		return v1alpha1.Workspace{}, false, err
+	}
 	if claim.Labels[labelWorkspace] != string(name) {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s was made by another creator", v1alpha1.ErrConflict, name)
 	}
@@ -214,6 +218,10 @@ func (p *Provider) record(ctx context.Context, name v1alpha1.Name) (*corev1.Pers
 
 		return nil, v1alpha1.Spec{}, fmt.Errorf("get claim %s: %w", name, err)
 	}
+	claim, err = p.adopt(ctx, name, claim)
+	if err != nil {
+		return nil, v1alpha1.Spec{}, err
+	}
 	if claim.Labels[labelWorkspace] != string(name) {
 		return nil, v1alpha1.Spec{}, fmt.Errorf("%w: workspace %s", v1alpha1.ErrNotFound, name)
 	}
@@ -241,6 +249,15 @@ func (p *Provider) Get(ctx context.Context, name v1alpha1.Name) (v1alpha1.Worksp
 
 // List returns every workspace in the namespace, ordered by name (LIFE-2).
 func (p *Provider) List(ctx context.Context) ([]v1alpha1.Workspace, error) {
+	old, err := p.kube.CoreV1().PersistentVolumeClaims(p.cfg.Namespace).List(ctx, metav1.ListOptions{LabelSelector: legacyLabelWorkspace})
+	if err != nil {
+		return nil, fmt.Errorf("list claims: %w", err)
+	}
+	for i := range old.Items {
+		if _, err := p.adopt(ctx, v1alpha1.Name(old.Items[i].Name), &old.Items[i]); err != nil {
+			return nil, err
+		}
+	}
 	opts := metav1.ListOptions{LabelSelector: labelWorkspace}
 	claims, err := p.kube.CoreV1().PersistentVolumeClaims(p.cfg.Namespace).List(ctx, opts)
 	if err != nil {

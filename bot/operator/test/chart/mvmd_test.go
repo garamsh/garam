@@ -131,7 +131,8 @@ func TestChart_PassesTheMvmdBoundedReadStatementOnlyWhenSet(t *testing.T) {
 	if got := mvmdArgs(t, render(t, mvmdValues...)); slices.Contains(got, flag) {
 		t.Errorf("the default arguments %v carry %s", got, flag)
 	}
-	if got := mvmdArgs(t, render(t, append(slices.Clone(mvmdValues), "--set=connector.mvmd.boundedRead=true")...)); !slices.Contains(got, flag) {
+	set := append(slices.Clone(mvmdValues), "--set=connector.mvmd.boundedRead=true")
+	if got := mvmdArgs(t, render(t, set...)); !slices.Contains(got, flag) {
 		t.Errorf("the arguments %v with boundedRead set lack %s", got, flag)
 	}
 }

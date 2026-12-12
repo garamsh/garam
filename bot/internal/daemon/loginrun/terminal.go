@@ -7,11 +7,6 @@ import (
 )
 
 const (
-	// consoleWidth and consoleHeight size the sign-in's terminal. The harness wraps what it prints at
-	// the terminal's width, and a wrapped address is a cut one, so the terminal is wider than anything
-	// the harness prints on one line (LOGIN-5).
-	consoleWidth  = 1000
-	consoleHeight = 50
 	// verifyTimeout bounds a verification: the harness retries a provider it cannot reach for as long
 	// as it runs, so a verification that outlasts this reached no verdict (LOGIN-2).
 	verifyTimeout = 2 * time.Minute

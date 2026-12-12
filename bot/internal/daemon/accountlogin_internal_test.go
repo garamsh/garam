@@ -222,9 +222,8 @@ func (c *claudeStubNamed) Harness() string { return c.name }
 // claudeSignerStub stands in for Claude Code's sign-in: it records the folder it was started in and
 // finishes when the person does.
 type claudeSignerStub struct {
-	dir  string
-	run  *accountRun
-	fail bool
+	dir string
+	run *accountRun
 }
 
 func (c *claudeSignerStub) SignInFolder(_ context.Context, dir string) (LoginSignIn, error) {
@@ -260,7 +259,7 @@ type failingSigner struct{ dir string }
 func (f *failingSigner) SignInFolder(_ context.Context, dir string) (LoginSignIn, error) {
 	f.dir = dir
 
-	return nil, errors.New("Claude Code's sign-in showed no address in time")
+	return nil, errors.New("the sign-in of Claude Code showed no address in time")
 }
 
 func TestStartLogin_AClaudeSignInThatStartsNothingRemovesItsFolderAndSaysWhy(t *testing.T) {
@@ -270,7 +269,7 @@ func TestStartLogin_AClaudeSignInThatStartsNothingRemovesItsFolderAndSaysWhy(t *
 	_, err := s.StartLogin(context.Background(), "claude-code", v1alpha1.NewAccount)
 	require.NoError(t, err)
 	session := claudeSession(t, s, v1alpha1.SessionFailed)
-	assert.Equal(t, "Claude Code's sign-in showed no address in time", session.Message)
+	assert.Equal(t, "the sign-in of Claude Code showed no address in time", session.Message)
 	assert.NoDirExists(t, failing.dir)
 	list, err := store.List("claude-code")
 	require.NoError(t, err)

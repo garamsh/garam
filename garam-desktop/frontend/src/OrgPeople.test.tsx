@@ -1,0 +1,111 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { OrgAdmin } from "./OrgAdmin";
+import { OrgPeople } from "./OrgPeople";
+import { stubCore } from "./stubCore";
+
+afterEach(cleanup);
+
+const acme = {
+  id: "o1",
+  name: "Acme",
+  joinedAt: "2026-12-11T10:00:00Z",
+  registered: [],
+};
+
+const members = async () => [
+  {
+    id: "u1",
+    name: "Sam",
+    role: "owner",
+    since: "2026-12-01T00:00:00Z",
+    you: true,
+  },
+  {
+    id: "u2",
+    name: "Ada",
+    role: "member",
+    since: "2026-12-05T00:00:00Z",
+    you: false,
+  },
+];
+
+test("People lists who is in the organization and what each is", async () => {
+  render(
+    <OrgPeople
+      core={stubCore({ members })}
+      org={acme}
+      role="member"
+      admin={false}
+      manage={() => {}}
+      changed={() => {}}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: /Ada/ }));
+  expect(await screen.findByRole("heading", { name: "Ada" })).toBeDefined();
+  expect(screen.getAllByText("Member").length).toBeGreaterThan(0);
+  expect(
+    screen.queryByRole("button", { name: "Invite or manage members" }),
+  ).toBeNull();
+  expect(screen.queryByRole("button", { name: "Members" })).toBeNull();
+});
+
+test("People shows an administrator the way to manage the members", async () => {
+  const manage = vi.fn();
+  render(
+    <OrgPeople
+      core={stubCore({ members })}
+      org={acme}
+      role="admin"
+      admin
+      manage={manage}
+      changed={() => {}}
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Invite or manage members" }),
+  );
+  expect(manage).toHaveBeenCalled();
+});
+
+test("Admin opens its sections and links to Products without a tab of its own", async () => {
+  const products = vi.fn();
+  const show = vi.fn();
+  render(
+    <OrgAdmin
+      core={stubCore({ members })}
+      org={acme}
+      role="admin"
+      section="overview"
+      show={show}
+      products={products}
+      changed={() => {}}
+    />,
+  );
+  const nav = screen.getByRole("navigation", { name: "Admin of Acme" });
+  expect(
+    within(nav)
+      .getAllByRole("button")
+      .map((b) => b.textContent),
+  ).toEqual([
+    "Overview",
+    "Members",
+    "Groups and leads",
+    "Bots and clusters",
+    "Settings",
+  ]);
+  fireEvent.click(screen.getByRole("button", { name: "Open Products ›" }));
+  expect(products).toHaveBeenCalled();
+  expect(await screen.findByText("2")).toBeDefined();
+  fireEvent.click(
+    within(nav).getByRole("button", { name: "Groups and leads" }),
+  );
+  expect(show).toHaveBeenCalledWith("groups");
+});

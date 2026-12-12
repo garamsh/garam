@@ -1,5 +1,4 @@
 import {
-  act,
   cleanup,
   fireEvent,
   render,
@@ -10,6 +9,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Kind } from "./hub";
 import type { Joined, Overview } from "./organization";
+import { OrgPeople } from "./OrgPeople";
 import { initialOf, Settings } from "./Settings";
 import { stubCore } from "./stubCore";
 import { organizationsOf } from "./stubOrganization";
@@ -82,88 +82,26 @@ const navItems = (group: string) =>
     .getAllByRole("button")
     .map((button) => button.textContent);
 
-test("lists an admin's sections of the organization", async () => {
-  show("here", { organizationRole: async () => "admin" });
-
-  await screen.findByRole("button", { name: "Groups and leads" });
-
-  expect(navItems("Organization · Acme")).toEqual([
-    "This PC here",
-    "Members",
-    "Groups and leads",
-    "Permissions",
-    "Computers",
-  ]);
-});
-
-test("lists an owner's sections like an admin's", async () => {
-  show("here", { organizationRole: async () => "owner" });
-
-  await screen.findByRole("button", { name: "Groups and leads" });
-});
-
-test("lists a member's sections, with their membership", async () => {
-  show("membership", { organizationRole: async () => "member" });
-
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Your membership" }),
-  ).toBeDefined();
-  expect(navItems("Organization · Acme")).toEqual([
-    "This PC here",
-    "Your membership",
-  ]);
-  expect(screen.getByText("Member")).toBeDefined();
-});
-
-test("takes a role the organization does not list for a member's", async () => {
-  show("groups", { organizationRole: async () => "" });
-
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "This PC here" }),
-  ).toBeDefined();
-  expect(navItems("Organization · Acme")).toEqual([
-    "This PC here",
-    "Your membership",
-  ]);
-});
-
-test("takes a role the core could not read for a member's", async () => {
-  show("membership", {
-    organizationRole: async () => {
-      throw new Error("offline");
-    },
-  });
-
-  await screen.findByRole("heading", { level: 1, name: "Your membership" });
-  expect(screen.queryByText("Role")).toBeNull();
-  expect((await screen.findByRole("status")).textContent).toBe(
-    "Couldn’t read your role, so this is the member view.",
+// Leaving, as the person's membership offers it in People.
+function leave(over: Parameters<typeof stubCore>[0] = {}) {
+  const changed = vi.fn();
+  const core = stubCore(over);
+  render(
+    <OrgPeople
+      core={core}
+      org={joined()}
+      role="member"
+      admin={false}
+      manage={() => {}}
+      changed={changed}
+    />,
   );
-});
-
-test("shows no admin section until the role is known", async () => {
-  let answer: (role: string) => void = () => {};
-  show("groups", {
-    organizationRole: () => new Promise((resolve) => (answer = resolve)),
-  });
-
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "This PC here" }),
-  ).toBeDefined();
-  expect(
-    screen.queryByRole("heading", { name: "Groups and leads" }),
-  ).toBeNull();
-  expect(screen.queryByRole("button", { name: "Groups and leads" })).toBeNull();
-  await act(async () => answer("admin"));
-
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Groups and leads" }),
-  ).toBeDefined();
-});
+  return { core, changed };
+}
 
 test("leaves only once confirmed", async () => {
   const leaveOrganization = vi.fn(async () => {});
-  const { changed } = show("here", { leaveOrganization });
+  const { changed } = leave({ leaveOrganization });
   fireEvent.click(await screen.findByRole("button", { name: "Leave Acme" }));
 
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -182,7 +120,7 @@ test("leaves only once confirmed", async () => {
 test("leaves the membership only once confirmed, then this PC forgets it", async () => {
   const leaveMembership = vi.fn(async () => {});
   const leaveOrganization = vi.fn(async () => {});
-  const { changed } = show("here", { leaveMembership, leaveOrganization });
+  const { changed } = leave({ leaveMembership, leaveOrganization });
   fireEvent.click(
     await screen.findByRole("button", { name: "Leave Acme as a member" }),
   );
@@ -215,7 +153,7 @@ test("tells the last owner what the platform refused and stays in the organizati
     );
   });
   const leaveOrganization = vi.fn(async () => {});
-  const { changed } = show("here", { leaveMembership, leaveOrganization });
+  const { changed } = leave({ leaveMembership, leaveOrganization });
   fireEvent.click(
     await screen.findByRole("button", { name: "Leave Acme as a member" }),
   );
@@ -234,7 +172,7 @@ test("tells the last owner what the platform refused and stays in the organizati
 
 test("leaves the membership once however often confirm is clicked", async () => {
   const leaveMembership = vi.fn(() => new Promise<void>(() => {}));
-  show("here", { leaveMembership });
+  leave({ leaveMembership });
   fireEvent.click(
     await screen.findByRole("button", { name: "Leave Acme as a member" }),
   );
@@ -256,7 +194,7 @@ test("says it left but could not forget it here, and a retry only forgets", asyn
     .fn<(id: string) => Promise<void>>()
     .mockRejectedValueOnce(new Error("disk is full"))
     .mockResolvedValue(undefined);
-  const { changed } = show("here", { leaveMembership, leaveOrganization });
+  const { changed } = leave({ leaveMembership, leaveOrganization });
   fireEvent.click(
     await screen.findByRole("button", { name: "Leave Acme as a member" }),
   );

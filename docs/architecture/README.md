@@ -2227,6 +2227,12 @@ ADRs:
   — the desktop shows an organization a registered bot and no other:
   `SetRepresentative` and `SetRegistered` are retired, the stored
   choice cleared; amends 0225 and 0249; accepted (#2799)
+- [0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)
+  — an organization's Bots are its registered bots on this PC with the
+  waiting offers, invitations and requests to create a bot; People is
+  who is in it; Admin holds an overview, members, groups, bots and
+  settings; Settings keeps the person's and this PC's; amends 0261 and
+  0241; accepted (#2808, #2798, #2794)
 - [0271](./adr/0271-admin-holds-an-overview-members-bots-and-requests-and-people-is-a-directory-of-the-organizations-people-and-bots.md)
   — Admin lists Overview, Members, Bots and Requests, each a section of
   its own, and People is a directory of the organization's people and

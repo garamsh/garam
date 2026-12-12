@@ -1,7 +1,7 @@
 import { cn } from "@garam/design/lib/utils";
 import { Separator } from "@garam/design/ui/separator";
 import { MonitorIcon, UserIcon } from "lucide-react";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment } from "react";
 
 import { Advanced } from "./Advanced";
 import type { Person } from "./account";
@@ -9,21 +9,15 @@ import { Automations } from "./Automations";
 import { AiAccounts } from "./AiAccounts";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { Connectors } from "./Connectors";
-import { Computers } from "./Computers";
-import { Groups } from "./Groups";
 import { JoinOrg } from "./JoinOrg";
 import { useT } from "./i18n";
 import { Look } from "./Look";
 import type { Word } from "./messages.en";
-import { Members } from "./Members";
-import { Membership } from "./Membership";
 import { Notifications } from "./Notifications";
-import { OrgHere } from "./OrgHere";
-import { administers, type Joined, type Overview } from "./organization";
+import type { Overview } from "./organization";
 import { HubSettings } from "./HubSettings";
 import { type Org, OrgBadge } from "./OrgBadge";
 import type { Core } from "./place";
-import { Permissions } from "./Permissions";
 import { Profile } from "./Profile";
 import { Secrets } from "./Secrets";
 import { WorkspaceDefault } from "./WorkspaceDefault";
@@ -34,13 +28,7 @@ const SECTIONS = {
   ai: "settings.ai",
   notifications: "settings.notifications",
   look: "settings.look",
-  here: "settings.here",
-  membership: "settings.membership",
-  members: "settings.members",
   join: "settings.join",
-  groups: "settings.groups",
-  permissions: "settings.permissions",
-  computers: "settings.computers",
   connectors: "settings.connectors",
   secrets: "settings.secrets",
   automations: "settings.automations",
@@ -51,22 +39,12 @@ const SECTIONS = {
 
 export type SettingsSection = keyof typeof SECTIONS;
 
-// The sections of the organization, by what the person is to it. An
-// organization that does not list the person is the member's.
 const OF_THE_PERSON: SettingsSection[] = [
   "profile",
   "ai",
   "notifications",
   "look",
 ];
-const OF_AN_ADMIN: SettingsSection[] = [
-  "here",
-  "members",
-  "groups",
-  "permissions",
-  "computers",
-];
-const OF_A_MEMBER: SettingsSection[] = ["here", "membership"];
 const OF_NO_ORG: SettingsSection[] = ["join"];
 const OF_THIS_PC: SettingsSection[] = [
   "connectors",
@@ -105,49 +83,12 @@ export function Settings({
   changed: () => void;
 }) {
   const t = useT();
-  const joined = overview?.joined?.find((one) => one.id === org?.id);
-  // Absent until the core answers.
-  const [role, setRole] = useState<{
-    org: string;
-    role: string;
-    failed?: boolean;
-  }>();
-  const orgId = org?.id;
-  useEffect(() => {
-    if (!orgId) return;
-    let current = true;
-    core.organizationRole(orgId).then(
-      (answer) => current && setRole({ org: orgId, role: answer }),
-      () => current && setRole({ org: orgId, role: "", failed: true }),
-    );
-    return () => {
-      current = false;
-    };
-  }, [core, orgId]);
-  const known = role?.org === orgId ? role?.role : undefined;
-  // Until the role is known only what both have is listed. Joining
-  // another organization is listed where it was asked for.
-  const base = !org
-    ? OF_NO_ORG
-    : known === undefined
-      ? ["here" as const]
-      : administers(known)
-        ? OF_AN_ADMIN
-        : OF_A_MEMBER;
-  const ofTheOrg = org && asked === "join" ? [...base, "join" as const] : base;
-  const ofAnOrg = [...OF_AN_ADMIN, ...OF_A_MEMBER, ...OF_NO_ORG];
-  // A section of an organization is not there for one that has none,
-  // or for a role that lacks it. Until the role is known, only what
-  // both roles have is shown.
-  // The People of the shell asks for the members, which a member is
-  // shown as their membership.
-  const section = !ofAnOrg.includes(asked)
-    ? asked
-    : ofTheOrg.includes(asked)
-      ? asked
-      : asked === "members" && ofTheOrg.includes("membership")
-        ? "membership"
-        : ofTheOrg[0];
+  // The organization's own screens are the shell's People and Admin
+  // (ADR-0269); Settings holds the person's, this PC's, and joining,
+  // which is listed where the person has no organization or asked for it.
+  const ofTheOrg = !org || asked === "join" ? OF_NO_ORG : [];
+  const listed = [...OF_THE_PERSON, ...ofTheOrg, ...OF_THIS_PC];
+  const section = listed.includes(asked) ? asked : OF_THE_PERSON[0];
   const thisPc = {
     label: t("settings.thisPc"),
     mark: <PcMark />,
@@ -160,19 +101,13 @@ export function Settings({
   };
   const groups = [
     me,
-    org
-      ? {
-          label: t("settings.organizationNamed", { name: org.name }),
-          mark: <OrgBadge org={org} />,
-          sections: ofTheOrg,
-        }
-      : {
-          label: t("settings.organization"),
-          mark: <OrgBadge />,
-          sections: ofTheOrg,
-        },
+    {
+      label: t("settings.organization"),
+      mark: <OrgBadge />,
+      sections: ofTheOrg,
+    },
     thisPc,
-  ];
+  ].filter((group) => group.sections.length > 0);
   const location = groups.find((one) => one.sections.includes(section))?.label;
 
   return (
@@ -211,17 +146,9 @@ export function Settings({
           ))}
         </nav>
         <div className="flex min-w-0 flex-1 flex-col gap-4">
-          {role?.org === orgId && role?.failed && (
-            <p role="status" className="text-xs text-muted-foreground">
-              {t("settings.roleFailed")}
-            </p>
-          )}
           <Page
             core={core}
             section={section}
-            org={org}
-            joined={joined}
-            role={known ?? ""}
             overview={overview}
             changed={changed}
             account={account}
@@ -235,18 +162,12 @@ export function Settings({
 function Page({
   core,
   section,
-  org,
-  joined,
-  role,
   overview,
   changed,
   account,
 }: {
   core: Core;
   section: SettingsSection;
-  org?: Org;
-  joined?: Joined;
-  role: string;
   overview?: Overview;
   changed: () => void;
   account: Parameters<typeof Settings>[0]["account"];
@@ -272,20 +193,8 @@ function Page({
       return <Notifications core={core} />;
     case "look":
       return <Look />;
-    case "here":
-      return joined && <OrgHere core={core} org={joined} changed={changed} />;
-    case "membership":
-      return joined && org && <Membership org={joined} role={role} />;
-    case "members":
-      return org && <Members core={core} org={org.id} role={role} />;
     case "join":
       return <JoinOrg core={core} overview={overview} changed={changed} />;
-    case "groups":
-      return <Groups core={core} />;
-    case "permissions":
-      return joined && <Permissions core={core} org={joined.id} />;
-    case "computers":
-      return joined && <Computers core={core} org={joined.id} />;
     case "connectors":
       return <Connectors core={core} />;
     case "secrets":

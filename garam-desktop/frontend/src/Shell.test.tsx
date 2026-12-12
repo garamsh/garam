@@ -142,7 +142,12 @@ test("drills down into a menu's list and back to the menu", async () => {
 });
 
 test("opens Products, People and Admin on their screens", async () => {
-  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1"),
+      organizationRole: async () => "admin",
+    }),
+  );
 
   toMenu("Products");
   expect(
@@ -152,12 +157,12 @@ test("opens Products, People and Admin on their screens", async () => {
 
   toMenu("People");
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Members" }),
+    await screen.findByRole("heading", { level: 1, name: "Your membership" }),
   ).toBeDefined();
 
   toMenu("Admin");
   expect(
-    await screen.findByRole("heading", { level: 1, name: "This PC here" }),
+    await screen.findByRole("heading", { level: 1, name: "Acme" }),
   ).toBeDefined();
 });
 
@@ -184,7 +189,7 @@ test("has no Store on the rail with no organization", async () => {
   expect(within(rail()).queryByRole("button", { name: "Store" })).toBeNull();
 });
 
-test("opens Settings from the gear, in two groups with every screen in one", async () => {
+test("opens Settings from the gear, with the person's and this PC's screens", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
 
   click("Settings");
@@ -195,17 +200,10 @@ test("opens Settings from the gear, in two groups with every screen in one", asy
   expect(
     await screen.findByRole("heading", { level: 1, name: "Profile" }),
   ).toBeDefined();
+  // The organization's screens are the space's People and Admin.
   expect(
-    within(screen.getByRole("group", { name: "Organization · Acme" }))
-      .getAllByRole("button")
-      .map((button) => button.textContent),
-  ).toEqual([
-    "This PC here",
-    "Members",
-    "Groups and leads",
-    "Permissions",
-    "Computers",
-  ]);
+    screen.queryByRole("group", { name: "Organization · Acme" }),
+  ).toBeNull();
 });
 
 test("offers joining an organization from the + of the rail", async () => {

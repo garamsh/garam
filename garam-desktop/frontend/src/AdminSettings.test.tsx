@@ -7,46 +7,30 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { Settings } from "./Settings";
+import { OrgAdmin } from "./OrgAdmin";
 import { stubCore } from "./stubCore";
 
 afterEach(cleanup);
 
 const acme = { id: "o1", name: "Acme" };
 
+const SECTIONS = { permissions: "settings", computers: "bots" } as const;
+
 function show(
-  section: Parameters<typeof Settings>[0]["section"],
+  section: keyof typeof SECTIONS,
   role: string,
   over: Parameters<typeof stubCore>[0] = {},
 ) {
   const core = stubCore({ organizationRole: async () => role, ...over });
   render(
-    <Settings
+    <OrgAdmin
       core={core}
-      section={section}
+      org={{ ...acme, joinedAt: "2026-12-11T10:00:00Z", registered: [] }}
+      role={role}
+      section={SECTIONS[section]}
       show={() => {}}
-      org={acme}
-      overview={{
-        current: "o1",
-        joined: [
-          {
-            ...acme,
-            joinedAt: "2026-12-11T10:00:00Z",
-            registered: [],
-          },
-        ],
-        joinable: [],
-        signedIn: true,
-        owner: "Sam",
-      }}
+      products={() => {}}
       changed={() => {}}
-      account={{
-        signedIn: true,
-        person: { name: "Sam", orgs: [] },
-        signIn: () => {},
-        signOut: () => {},
-        rename: async () => {},
-      }}
     />,
   );
   return core;

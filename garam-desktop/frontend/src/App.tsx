@@ -19,7 +19,9 @@ import { ClusterLeftBehind } from "./ClusterLeftBehind";
 import { BotList } from "./BotList";
 import { Documents, type DocumentsAsk } from "./Documents";
 import { Inbox } from "./Inbox";
+import { OrgAdmin, type AdminSection } from "./OrgAdmin";
 import { OrgBots } from "./OrgBots";
+import { OrgPeople } from "./OrgPeople";
 import { message } from "./message";
 import { type Participant, Kind } from "./hub";
 import { LooksContext } from "./HubAvatar";
@@ -67,7 +69,8 @@ interface State {
 
 // A screen of the window: one a menu names, Settings, or the card a
 // bot is made with, "first" where it is the PC's first.
-type Screen = "chat" | "documents" | "bots" | "inbox" | "store";
+type Screen =
+  "chat" | "documents" | "bots" | "inbox" | "store" | "people" | "admin";
 type View = Screen | "settings" | "new" | "first";
 
 // A screen kept open in the tab bar: a menu of a space, or Settings.
@@ -90,10 +93,11 @@ export function App({ core }: { core: Core }) {
   // The hub's participants as last read: null where they could not be,
   // absent until the core answers.
   const [hub, setHub] = useState<Participant[] | null>();
-  const [section, setSection] = useState<SettingsSection>("here");
+  const [section, setSection] = useState<SettingsSection>("profile");
   const [open, setOpen] = useState<string>();
   // The offer form of the organization's Bots is shown.
   const [offering, setOffering] = useState(false);
+  const [adminSection, setAdminSection] = useState<AdminSection>("overview");
   // The item a clicked notification opened, a new object each click.
   const [openedItem, setOpenedItem] = useState<{ item: string }>();
   // The chat a clicked notification opened, a new object each click.
@@ -183,7 +187,13 @@ export function App({ core }: { core: Core }) {
   }, [core, orgId]);
   const admin = role?.org === orgId && administers(role?.role);
   // With no organization there is no Store to be on.
-  const shown = view === "store" && !org ? "bots" : view;
+  const shown =
+    (view === "store" || view === "people" || view === "admin") && !org
+      ? "bots"
+      : view === "admin" && !admin
+        ? "people"
+        : view;
+  const joined = overview?.joined?.find((one) => one.id === org?.id);
 
   useEffect(() => {
     let current = true;
@@ -424,22 +434,14 @@ export function App({ core }: { core: Core }) {
     go("settings");
     setSection(to);
   };
-  // The menu a Settings section is the screen of, in the space shown.
-  const settingsMenu = (): OpenTab["menu"] =>
-    org && (section === "members" || section === "membership")
-      ? "people"
-      : org &&
-          admin &&
-          ["here", "groups", "permissions", "computers"].includes(section)
-        ? "admin"
-        : "settings";
+
   // The menu the screen shown is of; absent until the first reads say
   // which screen to open on.
   const active: OpenTab["menu"] | undefined =
     shown === undefined
       ? undefined
       : shown === "settings"
-        ? settingsMenu()
+        ? "settings"
         : shown === "store"
           ? inStore
             ? "store"
@@ -480,8 +482,6 @@ export function App({ core }: { core: Core }) {
     const open = () => {
       setColumn(how.drill ? "list" : "menu");
       if (to.menu === "settings") showSection(how.section ?? "profile");
-      else if (to.menu === "people") showSection("members");
-      else if (to.menu === "admin") showSection("here");
       else if (to.menu === "store") {
         go("store");
         setInStore(true);
@@ -580,6 +580,8 @@ export function App({ core }: { core: Core }) {
           <Shell
             bleed={
               ((shown === "chat" ||
+                shown === "people" ||
+                shown === "admin" ||
                 shown === "inbox" ||
                 shown === "documents") &&
                 !signingIn) ||
@@ -849,6 +851,28 @@ export function App({ core }: { core: Core }) {
                   enter({ space: YOU, menu: "bots" });
                   setOpen(bot);
                 }}
+              />
+            ) : shown === "people" && org && joined ? (
+              <OrgPeople
+                core={core}
+                org={joined}
+                role={role?.org === org.id ? role.role : ""}
+                admin={!!admin}
+                manage={() => {
+                  setAdminSection("members");
+                  go("admin");
+                }}
+                changed={readOrganizations}
+              />
+            ) : shown === "admin" && org && joined ? (
+              <OrgAdmin
+                core={core}
+                org={joined}
+                role={role?.org === org.id ? role.role : ""}
+                section={adminSection}
+                show={setAdminSection}
+                products={() => go("store")}
+                changed={readOrganizations}
               />
             ) : shown === "store" && org ? (
               <Products core={core} org={org.id} opened={openedItem} />

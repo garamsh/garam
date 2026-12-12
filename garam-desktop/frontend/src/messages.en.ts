@@ -198,6 +198,27 @@ export const en = {
   "membership.owner": "Owner",
   "membership.admin": "Admin",
   "membership.member": "Member",
+
+  "groups.groups": "Groups",
+  "groups.title": "Groups and leads",
+  "groups.new": "New group",
+  "groups.lead":
+    "A group acts through its lead: what it manages or owns is its lead’s to act on.",
+  "groups.unreadable": "Couldn’t read the groups: {reason}",
+  "groups.none": "No groups yet.",
+  "groups.leadOf": "Lead: {name}",
+  "groups.membersOf": "Members: {names}",
+  "groups.createFailed": "Couldn’t create the group: {reason}",
+  "groups.name": "Name",
+  "groups.leadLabel": "Lead",
+  "groups.chooseLead": "Choose the lead",
+  "groups.members": "Members",
+  "groups.cancel": "Cancel",
+  "groups.creating": "Creating…",
+  "groups.create": "Create group",
+  "groups.chooseWho": "Choose who",
+  "groups.participants": "Participants",
+  "groups.leadShort": "A group acts through its lead.",
 } as const;
 
 // A word of the app.

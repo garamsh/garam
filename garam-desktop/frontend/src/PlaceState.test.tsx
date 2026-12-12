@@ -15,6 +15,7 @@ import { stubLogin } from "./stubLogin";
 import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
 import { stubWorkspace } from "./workspaceKind";
+import { stubCluster } from "./stubCluster";
 import { stubOrganization } from "./stubOrganization";
 import {
   AdmitOutcome,
@@ -54,6 +55,7 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     ...stubHub,
     ...stubWorkspace,
     ...stubOrganization,
+    ...stubCluster,
     listBots: async () => listing,
     daemonStatus: async () => ({
       state: listing.state,

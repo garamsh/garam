@@ -621,6 +621,18 @@ export enum OrgsState {
 };
 
 /**
+ * Placed is a bot as the default cluster now holds it.
+ */
+export interface Placed {
+    "bot": account$0.ClusterBot;
+
+    /**
+     * NotHosted names what stayed on this PC, from place.NotHosted*.
+     */
+    "notHosted": string[] | null;
+}
+
+/**
  * ProductDetail is a product with its processes, in the order they
  * were added.
  */

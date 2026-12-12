@@ -5,6 +5,7 @@ import * as AccountService from "./accountservice.js";
 import * as AdministrationService from "./administrationservice.js";
 import * as AutomationService from "./automationservice.js";
 import * as BotPermissionService from "./botpermissionservice.js";
+import * as ClusterService from "./clusterservice.js";
 import * as ConnectorService from "./connectorservice.js";
 import * as DaemonService from "./daemonservice.js";
 import * as DocumentService from "./documentservice.js";
@@ -27,6 +28,7 @@ export {
     AdministrationService,
     AutomationService,
     BotPermissionService,
+    ClusterService,
     ConnectorService,
     DaemonService,
     DocumentService,
@@ -77,6 +79,7 @@ export type {
     MemoryView,
     OrganizationDecisions,
     OrgsAnswer,
+    Placed,
     ProductDetail,
     SecretAnswer,
     Sender,

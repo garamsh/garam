@@ -47,6 +47,30 @@ export const botsEn = {
     "To stop being an organization’s main bot, choose another in Settings > This PC here.",
   "botOrganizations.keeps":
     "Ending a registration removes the bot from the organization’s members. The bot and its memory stay with you.",
+  "botCluster.title": "Where it lives",
+  "botCluster.pc": "On this PC, as is.",
+  "botCluster.cluster":
+    "On the default cluster, isolated. It runs there as the declaration you last sent.",
+  "botCluster.signIn": "Sign in to place this bot on the default cluster.",
+  "botCluster.place": "Place on the default cluster",
+  "botCluster.update": "Send the current settings to the cluster",
+  "botCluster.remove": "Take off the default cluster",
+  "botCluster.placed": "Placed on the default cluster.",
+  "botCluster.removed":
+    "Taken off the default cluster. The bot stays on this PC.",
+  "botCluster.keeps":
+    "The bot on this PC stays as it is and keeps its memory, mail and files. The cluster gets who it is, its agent and the sites it may reach.",
+  "botCluster.stayed": "Stayed on this PC, which a cluster cannot host:",
+  "botCluster.hub": "the hub’s tools",
+  "botCluster.tools": "tools served from this PC",
+  "botCluster.secrets": "secrets kept on this PC",
+  "botCluster.services": "services of this PC’s place",
+  "botCluster.accounts": "harness accounts signed in on this PC",
+  "botCluster.workspace":
+    "the home workspace’s size and file lifetime, which the cluster decides",
+  "botCluster.placeFailed": "Couldn’t place it: {reason}",
+  "botCluster.removeFailed": "Couldn’t take it off: {reason}",
+  "botCluster.readFailed": "Couldn’t read the default cluster: {reason}",
   "botPermissions.title": "Permissions",
   "botPermissions.senders": "Allowed to reach {name}",
   "botPermissions.noSenders": "Nobody has a standing allow yet.",

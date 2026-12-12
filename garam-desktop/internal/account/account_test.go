@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -50,6 +51,12 @@ type fake struct {
 	// changes records the member writes the platform took, as
 	// "METHOD path body".
 	changes []string
+	// userGRN is who /me names, "grn:user:u-1" where empty.
+	userGRN string
+	// placed are the declarations the person placed on their own
+	// default-cluster instance, by id.
+	placed map[string]json.RawMessage
+	order  []string
 }
 
 func newFake() *fake {
@@ -137,7 +144,13 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if f.nickname != "" {
 			name = f.nickname
 		}
-		send(w, map[string]any{"grn": "grn:user:u-1", "nickname": name})
+		who := "grn:user:u-1"
+		if f.userGRN != "" {
+			who = f.userGRN
+		}
+		send(w, map[string]any{"grn": who, "nickname": name})
+	case parts[0] == "me" && len(parts) >= 3 && parts[1] == "default-cluster" && parts[2] == "declarations":
+		f.personal(w, r, parts[3:])
 	case path == "/orgs":
 		off, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 		lim, _ := strconv.Atoi(r.URL.Query().Get("limit"))
@@ -223,6 +236,49 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		send(w, map[string]any{"declarations": f.decls})
 	case len(parts) == 5 && parts[2] == "bots" && parts[4] == "availability":
 		f.availability(w, r)
+	default:
+		w.WriteHeader(http.StatusNotFound)
+	}
+}
+
+// personal is the person's own default-cluster declarations (ADR-0250).
+func (f *fake) personal(w http.ResponseWriter, r *http.Request, rest []string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	body, _ := io.ReadAll(r.Body)
+	var write struct {
+		Object json.RawMessage `json:"object"`
+	}
+	_ = json.Unmarshal(body, &write)
+	f.changes = append(f.changes, r.Method+" "+r.URL.Path+" "+strings.TrimSpace(string(body)))
+	one := func(id string, generation int) map[string]any {
+		return map[string]any{"id": id, "instance": "grn:user-u1/iam/instance/i", "generation": generation,
+			"object": f.placed[id], "createdAt": time.Unix(0, 0), "updatedAt": time.Unix(0, 0)}
+	}
+	if f.placed == nil {
+		f.placed = map[string]json.RawMessage{}
+	}
+	switch {
+	case len(rest) == 0 && r.Method == http.MethodGet:
+		list := []map[string]any{}
+		for _, id := range f.order {
+			list = append(list, one(id, 1))
+		}
+		send(w, map[string]any{"declarations": list})
+	case len(rest) == 0 && r.Method == http.MethodPost:
+		id := "decl-" + strconv.Itoa(len(f.order)+1)
+		f.placed[id] = write.Object
+		f.order = append(f.order, id)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(one(id, 1))
+	case len(rest) == 1 && r.Method == http.MethodPut:
+		f.placed[rest[0]] = write.Object
+		send(w, one(rest[0], 2))
+	case len(rest) == 1 && r.Method == http.MethodDelete:
+		delete(f.placed, rest[0])
+		f.order = slices.DeleteFunc(f.order, func(id string) bool { return id == rest[0] })
+		w.WriteHeader(http.StatusNoContent)
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}

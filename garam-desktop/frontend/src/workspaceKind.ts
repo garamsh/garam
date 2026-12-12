@@ -1,13 +1,19 @@
 import type { Word } from "./messages.en";
-import { ParticipantService } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import {
+  BotStatusService,
+  IsolationState,
+  ParticipantService,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import {
   type DefaultChange,
   Kind,
   type KindStatus,
   WorkspaceKind,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
+import * as place from "../bindings/github.com/garamsh/garam/garam-desktop/internal/place";
 
-export { WorkspaceKind };
+export { IsolationState, WorkspaceKind };
+export { Gap } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/place";
 export type { DefaultChange, KindStatus };
 
 // Where a kind of workspace is named, in the words a person reads.
@@ -36,6 +42,10 @@ export const workspaceCore = {
   // follow the default.
   setWorkspaceKind: async (bot: string, kind: WorkspaceKind) =>
     await ParticipantService.SetWorkspaceKind(bot, kind),
+  // How far the bot's workspace is held apart from the PC's others.
+  botIsolation: async (bot: string) => await BotStatusService.Isolation(bot),
+  // How many organizations' material the bot has handled.
+  botMixed: async (bot: string) => await BotStatusService.Mixed(bot),
 };
 
 // A PC that can run every kind and holds the host sandbox as its
@@ -58,4 +68,15 @@ export const stubWorkspace: typeof workspaceCore = {
     look: "",
     workspaceKind: kind,
   }),
+  // An unread daemon: the stand-in claims nothing it cannot prove.
+  botIsolation: async () => ({
+    state: IsolationState.IsolationUnknown,
+    isolation: {
+      kind: place.WorkspaceKind.KindHostSandbox,
+      isolated: false,
+      ownWorkspaceOnly: false,
+      gaps: [place.Gap.GapSharedKernel, place.Gap.GapUnknown],
+    },
+  }),
+  botMixed: async () => ({ count: 0, mixed: false }),
 };

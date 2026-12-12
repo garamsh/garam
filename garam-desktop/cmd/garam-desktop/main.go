@@ -68,6 +68,7 @@ func main() {
 		MarshalError: app.MarshalError,
 		Services: []application.Service{
 			application.NewService(app.NewPlaceService(local)),
+			application.NewService(app.NewBotStatusService(local, hub.Participants, hub.Orders)),
 			application.NewService(app.NewLoginService(local)),
 			application.NewService(app.NewEngineAccountService(local)),
 			application.NewService(app.NewMemoryService(local)),

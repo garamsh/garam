@@ -242,4 +242,20 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "place.copy": "복사",
   "place.copied": "복사됨",
   "place.copyFailed": "복사하지 못했습니다",
+
+  "isolation.label": "격리",
+  "isolation.isolated": "격리됨: 이 봇만의 microVM에서 일합니다.",
+  "isolation.asIs": "PC에 그대로: 이 PC를 다른 봇과 함께 씁니다.",
+  "isolation.unknown":
+    "알 수 없음: 이 PC가 어떻게 분리되어 있는지 알려 주지 않습니다.",
+  "isolation.sharedKernel": "이 PC의 커널을 함께 씁니다.",
+  "isolation.developerMode":
+    "개발자 모드가 켜져 있습니다: PC의 파일과 다른 봇의 폴더가 보입니다.",
+  "isolation.developerModeUnknown":
+    "데몬이 개발자 모드가 켜져 있는지 알려 주지 않아 샌드박스를 보증할 수 없습니다.",
+  "isolation.unreadable": "격리 상태를 읽지 못했습니다: {reason}",
+  "isolation.mixed":
+    "이 봇은 {count}개 조직의 자료를 다뤘습니다. 막는 것은 없습니다. 한 조직에서 알게 된 것이 다른 조직의 일에 나타날 수 있다는 점을 염두에 두세요.",
+  "isolation.mixedUnreadable":
+    "여러 조직의 자료를 다뤘는지 읽지 못했습니다: {reason}",
 };

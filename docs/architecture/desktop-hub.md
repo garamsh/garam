@@ -547,8 +547,13 @@ other bots' folders, a container binds a socket directory only from the
 daemon's socket root, and a microVM is given its own folder. What the
 PC cannot close, the host's shared kernel and the host sandbox's
 developer mode, `place.IsolationOf` derives as the bot's isolation
-value; showing it on the bot's status is #2779's
-([ADR-0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)).
+value. The bot's screen shows it as "isolated", "on this PC as is" or
+"unknown" with each gap beside it (a microVM kind the PC does not say it can run reads unknown, not isolated), and tells a bot that has handled
+delivered orders of more than one organization so; neither refuses
+anything, and the PC holds no record of an organization's material
+beyond its orders. The organization's list of registered bots shows it
+once the registered bot's record carries the value (#2779;
+[ADR-0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)).
 
 ## Chat, mail and permission
 

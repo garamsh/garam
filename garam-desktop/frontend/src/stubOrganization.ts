@@ -11,6 +11,7 @@ export const stubOrganization: Pick<
   | "setRepresentative"
   | "setPublished"
   | "organizationRole"
+  | "botUsage"
 > = {
   organizations: async () => ({
     current: "",
@@ -45,6 +46,13 @@ export const stubOrganization: Pick<
     published: bots,
   }),
   organizationRole: async () => "",
+  botUsage: async () => ({
+    period: "2026-12-01",
+    hours: 0,
+    limit: 100,
+    state: "ok",
+    notices: [],
+  }),
 };
 
 // A core whose PC joined these organizations and works in current, where

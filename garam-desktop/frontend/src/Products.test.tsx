@@ -62,7 +62,13 @@ test("refuses a product without a manager before asking the core", async () => {
   const createProduct = vi.fn(stubHub.createProduct);
   render(
     <Products
-      core={{ ...stubHub, participants: async () => PEOPLE, createProduct }}
+      org="acme"
+      core={{
+        ...stubHub,
+        ...stubOrganization,
+        participants: async () => PEOPLE,
+        createProduct,
+      }}
     />,
   );
 
@@ -79,6 +85,7 @@ test("refuses a product without a manager before asking the core", async () => {
 test("shows lists the core answers as null as empty", async () => {
   render(
     <Products
+      org="acme"
       core={{
         ...stubHub,
         ...stubOrganization,
@@ -154,7 +161,13 @@ test("keeps the last list and says why where a later read fails", async () => {
     .mockRejectedValue(new Error("the hub is closed"));
   render(
     <Products
-      core={{ ...stubHub, participants: async () => PEOPLE, products }}
+      org="acme"
+      core={{
+        ...stubHub,
+        ...stubOrganization,
+        participants: async () => PEOPLE,
+        products,
+      }}
     />,
   );
   await act(() => vi.advanceTimersByTimeAsync(0));
@@ -172,9 +185,9 @@ test("keeps the last list and says why where a later read fails", async () => {
 });
 
 test("builds a product managed by a new group and runs an item through a branch", async () => {
-  const core = productHub(PEOPLE);
+  const core = { ...productHub(PEOPLE), ...stubOrganization };
   const handOn = vi.spyOn(core, "handOn");
-  render(<Products core={core} />);
+  render(<Products org="acme" core={core} />);
 
   // A group, made from the manager's picker, manages the product.
   await click("New product");
@@ -249,7 +262,7 @@ test("builds a product managed by a new group and runs an item through a branch"
 });
 
 test("removes a product with its processes and items once the owner confirms", async () => {
-  const core = productHub(PEOPLE);
+  const core = { ...productHub(PEOPLE), ...stubOrganization };
   const product = await core.createProduct({ name: "Website", manager: "ada" });
   const draft = await core.addProcess(product.id, {
     name: "Draft",
@@ -263,7 +276,7 @@ test("removes a product with its processes and items once the owner confirms", a
     content: "",
   });
   const removeProduct = vi.spyOn(core, "removeProduct");
-  render(<Products core={core} />);
+  render(<Products org="acme" core={core} />);
 
   await click(/^Website/);
   await screen.findByRole("region", { name: "Draft" });
@@ -283,7 +296,7 @@ test("removes a product with its processes and items once the owner confirms", a
 });
 
 test("says in words why the core keeps a process that holds items", async () => {
-  const core = productHub(PEOPLE);
+  const core = { ...productHub(PEOPLE), ...stubOrganization };
   const product = await core.createProduct({ name: "Website", manager: "ada" });
   const draft = await core.addProcess(product.id, {
     name: "Draft",
@@ -296,7 +309,7 @@ test("says in words why the core keeps a process that holds items", async () => 
     title: "Logo",
     content: "",
   });
-  render(<Products core={core} />);
+  render(<Products org="acme" core={core} />);
 
   await click(/^Website/);
   await click("Remove Draft");
@@ -310,4 +323,23 @@ test("says in words why the core keeps a process that holds items", async () => 
     "Couldn’t remove it: the process holds items",
   );
   expect(screen.getByRole("alertdialog")).toBeDefined();
+});
+
+test("shows the organization's bot usage above the products", async () => {
+  const botUsage = vi.fn(async () => ({
+    period: "2026-12-01",
+    hours: 85,
+    limit: 100,
+    state: "warning",
+    notices: [],
+  }));
+  render(
+    <Products
+      org="acme"
+      core={{ ...productHub(PEOPLE), ...stubOrganization, botUsage }}
+    />,
+  );
+
+  expect(await screen.findByText("85 of 100 hours this month")).toBeDefined();
+  expect(botUsage).toHaveBeenCalledWith("acme");
 });

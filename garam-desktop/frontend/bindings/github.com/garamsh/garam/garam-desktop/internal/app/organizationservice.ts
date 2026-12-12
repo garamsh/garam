@@ -16,6 +16,15 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as organization$0 from "../organization/models.js";
 
 /**
+ * BotUsage answers the organization's use of the default bot cluster
+ * this month: the bot-hours used, the limit, where that stands and
+ * what the organization was told.
+ */
+export function BotUsage(id: string): $CancellablePromise<organization$0.BotUsage> {
+    return $Call.ByID(1499999630, id);
+}
+
+/**
  * Choose makes a joined organization current, or this PC only for an
  * empty id.
  */

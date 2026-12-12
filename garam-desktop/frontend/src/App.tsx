@@ -440,7 +440,7 @@ export function App({ core }: { core: Core }) {
             ) : shown === "documents" ? (
               <Documents core={core} opened={openedDocument} />
             ) : shown === "store" && org ? (
-              <Products core={core} opened={openedItem} />
+              <Products core={core} org={org.id} opened={openedItem} />
             ) : shown === "settings" ? (
               <Settings
                 core={core}

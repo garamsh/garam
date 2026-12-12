@@ -62,6 +62,13 @@ func (s *OrganizationService) Role(ctx context.Context, id string) (string, erro
 	return s.organizations.Role(ctx, id)
 }
 
+// BotUsage answers the organization's use of the default bot cluster
+// this month: the bot-hours used, the limit, where that stands and
+// what the organization was told.
+func (s *OrganizationService) BotUsage(ctx context.Context, id string) (organization.BotUsage, error) {
+	return s.organizations.BotUsage(ctx, id)
+}
+
 // ProductOrganizations is the organizations as products belong to them.
 type ProductOrganizations struct {
 	Organizations organization.Service
@@ -114,4 +121,22 @@ func (a AccountOrganizations) Role(ctx context.Context, id string) (string, erro
 		return "", organization.ErrSignedOut
 	}
 	return a.Client.Role(ctx, id)
+}
+
+// BotUsage implements organization.Account.
+func (a AccountOrganizations) BotUsage(ctx context.Context, id string) (organization.BotUsage, error) {
+	if a.Client == nil {
+		return organization.BotUsage{}, organization.ErrSignedOut
+	}
+	usage, err := a.Client.BotUsage(ctx, id)
+	if err != nil {
+		return organization.BotUsage{}, err
+	}
+	notices := make([]organization.UsageNotice, 0, len(usage.Notices))
+	for _, n := range usage.Notices {
+		notices = append(notices, organization.UsageNotice{Kind: n.Kind, At: n.At})
+	}
+	return organization.BotUsage{
+		Period: usage.Period, Hours: usage.Hours, Limit: usage.Limit, State: usage.State, Notices: notices,
+	}, nil
 }

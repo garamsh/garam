@@ -7,6 +7,7 @@ import type * as organization from "../bindings/github.com/garamsh/garam/garam-d
 export type Overview = organization.Overview;
 export type Joined = organization.Joined;
 export type Joinable = organization.Organization;
+export type BotUsage = organization.BotUsage;
 
 // What the page asks of the core about the organizations this PC
 // joined.
@@ -28,6 +29,8 @@ export const organizationCore = {
   // The signed-in account's role there; empty while the organization
   // does not list it.
   organizationRole: async (id: string) => await OrganizationService.Role(id),
+  // The organization's month of the default bot cluster.
+  botUsage: async (id: string) => await OrganizationService.BotUsage(id),
 };
 
 // Whether a role administers the organization. An unlisted role is not

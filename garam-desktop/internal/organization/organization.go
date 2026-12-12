@@ -60,6 +60,26 @@ type Overview struct {
 	SignedIn bool `json:"signedIn"`
 }
 
+// BotUsage is an organization's month of the default bot cluster
+// (ADR-0237): the bot-hours used against the limit.
+type BotUsage struct {
+	// Period is the first day of the month, UTC, as 2006-01-02.
+	Period string `json:"period"`
+	Hours  int    `json:"hours"`
+	Limit  int    `json:"limit"`
+	// State is ok, warning or limit.
+	State string `json:"state"`
+	// Notices is what the organization was told this month, once each.
+	Notices []UsageNotice `json:"notices"`
+}
+
+// UsageNotice is one thing the organization was told about its usage.
+type UsageNotice struct {
+	// Kind is warning, limit or stopped.
+	Kind string    `json:"kind"`
+	At   time.Time `json:"at"`
+}
+
 // Record is what the store holds of a joined organization.
 type Record struct {
 	ID       string

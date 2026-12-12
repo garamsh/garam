@@ -19,6 +19,8 @@ type Account interface {
 	// Role answers the role the account holds in id, empty while the
 	// organization does not list it.
 	Role(ctx context.Context, id string) (string, error)
+	// BotUsage answers id's use of the default bot cluster this month.
+	BotUsage(ctx context.Context, id string) (BotUsage, error)
 }
 
 // Participants is who can be shown to an organization.
@@ -53,6 +55,9 @@ type Service interface {
 	// Role answers the role the signed-in account holds in id: owner,
 	// admin or member, empty while the organization does not list it.
 	Role(ctx context.Context, id string) (string, error)
+	// BotUsage answers id's use of the default bot cluster this month,
+	// for a signed-in account that belongs to it.
+	BotUsage(ctx context.Context, id string) (BotUsage, error)
 }
 
 type service struct {
@@ -89,6 +94,13 @@ func (s *service) Role(ctx context.Context, id string) (string, error) {
 		return "", ErrSignedOut
 	}
 	return s.account.Role(ctx, id)
+}
+
+func (s *service) BotUsage(ctx context.Context, id string) (BotUsage, error) {
+	if !s.account.SignedIn(ctx) {
+		return BotUsage{}, ErrSignedOut
+	}
+	return s.account.BotUsage(ctx, id)
 }
 
 func (s *service) Overview(ctx context.Context) (Overview, error) {

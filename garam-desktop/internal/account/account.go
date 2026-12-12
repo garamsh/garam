@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"sort"
+	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
@@ -136,6 +137,49 @@ func (c *Client) Role(ctx context.Context, org string) (string, error) {
 		}
 	}
 	return "", nil
+}
+
+// Notice is one thing an organization was told about its bot usage.
+type Notice struct {
+	// Kind is warning, limit or stopped.
+	Kind string
+	At   time.Time
+}
+
+// BotUsage is an organization's month of the default bot cluster
+// (ADR-0237).
+type BotUsage struct {
+	// Period is the first day of the month, UTC, as 2006-01-02.
+	Period string
+	Hours  int
+	Limit  int
+	// State is ok, warning or limit.
+	State   string
+	Notices []Notice
+}
+
+// BotUsage reads org's use of the default bot cluster this month. The
+// route needs the member role; a refusal is the error.
+func (c *Client) BotUsage(ctx context.Context, org string) (BotUsage, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return BotUsage{}, err
+	}
+	resp, err := api.GetBotUsageWithResponse(ctx, org)
+	if err != nil {
+		return BotUsage{}, errorx.Wrap(err, "read bot usage", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return BotUsage{}, refusal(resp.HTTPResponse, resp.Body)
+	}
+	usage := BotUsage{
+		Period: resp.JSON200.Period.Format("2006-01-02"), Hours: resp.JSON200.Hours,
+		Limit: resp.JSON200.Limit, State: string(resp.JSON200.State),
+	}
+	for _, n := range resp.JSON200.Notices {
+		usage.Notices = append(usage.Notices, Notice{Kind: string(n.Kind), At: n.At})
+	}
+	return usage, nil
 }
 
 // Web is the address of garam in a browser.

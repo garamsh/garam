@@ -65,6 +65,9 @@ func TestServer(t *testing.T) {
 		{"ENV-1/a message's environment is answered to its bot alone, and {} for one the place holds none for", environmentAnswered},
 		{"ENV-1/an environment of a bot not assigned to the instance is unknown_bot, and a bad identifier invalid", environmentRefused},
 		{"ENV-2/a refusal and a report carry no value of an environment", environmentNotInRefusal},
+		{"FILES-1/a message's files are answered to its bot alone, in order, and none for a message without", filesAnswered},
+		{"FILES-1/files of a bot not assigned to the instance are unknown_bot, and a bad identifier or a body invalid", filesRefused},
+		{"FILES-3/files of a bot with no workspace are no_home", filesNoHome},
 		{"DRAIN-1/a pending stop marks the bot to drain, wakes a held read, and a start clears it", drainMarked},
 		{"DRAIN-2/the end of the task in hand completes the pending stop", drainCompletes},
 		{"PLACE-1/the assignment of a host at a PC says so, and no other does", placePC},
@@ -745,4 +748,73 @@ func environmentNotInRefusal(t *testing.T) {
 		assert.NotContains(t, refused.raw, envValue)
 	}
 	assert.NotContains(t, fmt.Sprint(h.activity(t, "mira")), envValue)
+}
+
+// fileMarker is the content the FILES cases give, which no refusal may hold.
+const fileMarker = "conformance-file-marker-77d2"
+
+// files has the place put the files of the bot's message in the bot's workspace.
+func (h *host) files(t *testing.T, name, message string) answered {
+	t.Helper()
+	return h.call(t, http.MethodPut, v1alpha1.BotsPath+name+v1alpha1.MessagesSegment+message+v1alpha1.FilesSuffix, nil)
+}
+
+func filesAnswered(t *testing.T) {
+	h := newHost(t)
+	h.assign(t, "mira")
+	h.assign(t, "nova")
+	run(t, "give-files", h.instance, "mira", "m-1", "notes.txt="+fileMarker, "data.bin=0123456789")
+	a := h.files(t, "mira", "m-1")
+	require.Equal(t, http.StatusOK, a.status, a.raw)
+	assert.Equal(t, "no-store", a.header.Get("Cache-Control"))
+	var got v1alpha1.MessageFiles
+	require.NoError(t, json.Unmarshal([]byte(a.raw), &got), a.raw)
+	require.Len(t, got.Files, 2, a.raw)
+	assert.Equal(t, "notes.txt", got.Files[0].Name, "the files come in the order given")
+	assert.Equal(t, int64(len(fileMarker)), got.Files[0].Size)
+	assert.Equal(t, v1alpha1.AttachmentsDir+"m-1/notes.txt", got.Files[0].Path, "a file is at the message's directory (FILES-2)")
+	assert.Equal(t, v1alpha1.FilePath("m-1", "data.bin"), got.Files[1].Path)
+	assert.NotContains(t, a.raw, fileMarker, "the answer holds a path, never the content")
+	again := h.files(t, "mira", "m-1")
+	assert.Equal(t, http.StatusOK, again.status, "the call is repeated until it is answered (FILES-3)")
+	assert.JSONEq(t, a.raw, again.raw)
+
+	for label, other := range map[string]answered{
+		"another bot's message of the same identifier": h.files(t, "nova", "m-1"),
+		"a message the place does not know":            h.files(t, "mira", "m-2"),
+	} {
+		require.Equal(t, http.StatusOK, other.status, "%s: %s", label, other.raw)
+		assert.JSONEq(t, `{"files":[]}`, other.raw, label)
+	}
+}
+
+func filesRefused(t *testing.T) {
+	h := newHost(t)
+	h.assign(t, "mira")
+	run(t, "give-files", h.instance, "mira", "m-1", "notes.txt="+fileMarker)
+	unassigned := h.files(t, "nova", "m-1")
+	assert.Equal(t, http.StatusForbidden, unassigned.status, unassigned.raw)
+	assert.Equal(t, v1alpha1.CodeUnknownBot, unassigned.code)
+	bad := h.files(t, "mira", ".hidden")
+	assert.Equal(t, http.StatusBadRequest, bad.status, bad.raw)
+	assert.Equal(t, v1alpha1.CodeInvalid, bad.code)
+	query := h.call(t, http.MethodPut, v1alpha1.BotsPath+"mira"+v1alpha1.MessagesSegment+"m-1"+v1alpha1.FilesSuffix+"?all=1", nil)
+	assert.Equal(t, http.StatusBadRequest, query.status, query.raw)
+	body := h.call(t, http.MethodPut, v1alpha1.BotsPath+"mira"+v1alpha1.MessagesSegment+"m-1"+v1alpha1.FilesSuffix, []byte(`{"files":[]}`))
+	assert.Equal(t, http.StatusBadRequest, body.status, body.raw)
+	for _, refused := range []answered{unassigned, bad, query, body} {
+		assert.NotContains(t, refused.raw, fileMarker)
+	}
+}
+
+func filesNoHome(t *testing.T) {
+	h := newHost(t)
+	h.assign(t, "mira")
+	run(t, "give-files", h.instance, "mira", "m-1", "--no-home", "notes.txt="+fileMarker)
+	refused := h.files(t, "mira", "m-1")
+	assert.Equal(t, http.StatusConflict, refused.status, refused.raw)
+	assert.Equal(t, v1alpha1.CodeNoHome, refused.code)
+	assert.NotContains(t, refused.raw, fileMarker)
+	none := h.files(t, "mira", "m-2")
+	assert.Equal(t, http.StatusOK, none.status, "a message with no file needs no workspace: %s", none.raw)
 }

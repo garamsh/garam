@@ -87,6 +87,8 @@ type Server struct {
 	accounts []v1alpha1.Account
 	// messages holds each Bot's messages by identifier, nil where taken, which a restart keeps (MSG-6).
 	messages map[string]map[string]*v1alpha1.Message
+	// files holds the files each message of a Bot was given, in memory (MSG-10).
+	files map[string]map[string][]v1alpha1.MessageFile
 	// homes holds the memory files of the Bots the fixture gave a home, by Bot and then file.
 	homes map[string]map[string]string
 	// fifos holds the memory files, by Bot and file, that are not regular files.
@@ -137,6 +139,7 @@ func New(opts Options) *Server {
 		logins:     map[string]*login{},
 		accounts:   seedAccounts(),
 		messages:   map[string]map[string]*v1alpha1.Message{},
+		files:      map[string]map[string][]v1alpha1.MessageFile{},
 		homes:      map[string]map[string]string{},
 		fifos:      map[string]bool{},
 		tools:      newTools(),
@@ -257,7 +260,7 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 			fail(w, http.StatusForbidden, v1alpha1.ErrForbiddenPeer, "the peer's uid is not admitted")
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, v1alpha1.MaxBody)
+		r.Body = http.MaxBytesReader(w, r.Body, v1alpha1.BodyLimit(r.Method, r.URL.Path))
 		mux.ServeHTTP(w, r)
 	})
 }
@@ -385,7 +388,7 @@ func failWith(w http.ResponseWriter, err error) {
 	case errors.As(err, &refusal):
 		fail(w, refusal.status, refusal.code, refusal.message)
 	case errors.As(err, &tooLarge):
-		fail(w, http.StatusRequestEntityTooLarge, v1alpha1.ErrRequestTooLarge, "the body is larger than 1 MiB")
+		fail(w, http.StatusRequestEntityTooLarge, v1alpha1.ErrRequestTooLarge, "the body is larger than T-7 and MSG-10 allow")
 	default:
 		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, err.Error())
 	}

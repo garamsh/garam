@@ -27,7 +27,7 @@ func InboxDir(stateDir string) string { return filepath.Join(stateDir, inboxName
 // MessagesDir is where the state directory stateDir holds the Bots' message records.
 func MessagesDir(stateDir string) string { return filepath.Join(stateDir, messagesName) }
 
-func (s *service) GiveMessage(name, id, content string, env map[string]string) (v1alpha1.Message, error) {
+func (s *service) GiveMessage(name, id, content string, env map[string]string, files []v1alpha1.MessageFile) (v1alpha1.Message, error) {
 	switch {
 	case !bot.ValidTaskID(id):
 		return v1alpha1.Message{}, fmt.Errorf("%w: %q is not a message identifier", ErrInvalidRequest, id)
@@ -36,6 +36,10 @@ func (s *service) GiveMessage(name, id, content string, env map[string]string) (
 	}
 	// What it says names a variable at most, never a value (MSG-9).
 	if err := agent.CheckEnvironment(env); err != nil {
+		return v1alpha1.Message{}, fmt.Errorf("%w: %v", ErrInvalidRequest, err)
+	}
+	// What it says names a file's position at most, never its name or content (MSG-10).
+	if err := v1alpha1.CheckFiles(files); err != nil {
 		return v1alpha1.Message{}, fmt.Errorf("%w: %v", ErrInvalidRequest, err)
 	}
 	s.mu.Lock()
@@ -51,13 +55,18 @@ func (s *service) GiveMessage(name, id, content string, env map[string]string) (
 	} else if err != nil {
 		return v1alpha1.Message{}, fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
+	// The files come before the inbox file, so the host child never finds a message whose files are
+	// not kept (MSG-10).
 	inbox := filepath.Join(InboxDir(s.opts.StateDir), name)
-	err = os.MkdirAll(inbox, 0o770)
+	err = s.keepFilesLocked(name, id, files)
+	if err == nil {
+		err = os.MkdirAll(inbox, 0o770)
+	}
 	if err == nil {
 		err = bot.PutMessage(inbox, id, strings.NewReader(content))
 	}
 	if err != nil {
-		return v1alpha1.Message{}, fmt.Errorf("%w: %v", ErrNotKept, errors.Join(err, records.Remove(id)))
+		return v1alpha1.Message{}, fmt.Errorf("%w: %v", ErrNotKept, errors.Join(err, s.dropFilesLocked(name, id), records.Remove(id)))
 	}
 	if len(env) > 0 {
 		if s.environments[name] == nil {
@@ -116,6 +125,9 @@ func (s *service) TakeMessage(name, id string) error {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
 	s.forgetEnvironmentLocked(name, id)
+	if err := s.dropFilesLocked(name, id); err != nil {
+		return fmt.Errorf("%w: %v", ErrNotKept, err)
+	}
 	if err := records.Take(id); err != nil {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
@@ -173,6 +185,9 @@ func message(r bot.MessageRecord) v1alpha1.Message {
 // directory stays, since a host part may still read it. s.mu is held.
 func (s *service) dropMessagesLocked(name string) {
 	delete(s.environments, name)
+	if err := os.RemoveAll(filepath.Join(AttachmentsDir(s.opts.StateDir), name)); err != nil {
+		s.log.Error("a deleted Bot's files are not dropped", "bot", name, "error", err)
+	}
 	if err := os.RemoveAll(filepath.Join(MessagesDir(s.opts.StateDir), name)); err != nil {
 		s.log.Error("a deleted Bot's messages are not dropped", "bot", name, "error", err)
 	}

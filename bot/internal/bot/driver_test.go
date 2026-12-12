@@ -27,6 +27,7 @@ import (
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/agentfake"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
 )
@@ -1062,6 +1063,91 @@ func TestDriver_RejectsAMessageWithAnEnvironmentAnAdapterBefore080CannotTake(t *
 	require.Len(t, given, 1, "the message with an environment is never given without it")
 	assert.Equal(t, "task-2", given[0].ID, "control: a message with none is given to the earlier adapter")
 	assert.NotContains(t, out.String(), envValue)
+}
+
+// fileSources answers where each message's files are put, as interface 9's server would, failing
+// while fail is set and answering ErrNoHome for a message in noHome.
+type fileSources struct {
+	byMessage map[string][]hosting.MessageFile
+	noHome    map[string]bool
+	fail      atomic.Bool
+	asked     atomic.Int32
+}
+
+func (f *fileSources) Files(_ context.Context, message string) ([]hosting.MessageFile, error) {
+	f.asked.Add(1)
+	switch {
+	case f.fail.Load():
+		return nil, errors.New("the hosting server answered 503 internal")
+	case f.noHome[message]:
+		return nil, bot.ErrNoHome
+	}
+	return f.byMessage[message], nil
+}
+
+func runFilesDriver(t *testing.T, p *adapterPlace, inbox string, files bot.FileSource) *bot.Driver {
+	t.Helper()
+	waits := &sleeps{}
+	logger := slog.New(slog.NewTextHandler(&logs{}, nil))
+	driver, err := bot.NewDriver(bot.DriverConfig{
+		Bot: driverBot(agentfake.Harness), Place: p, Files: files, Sleep: waits.sleep, Logger: logger,
+		Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
+	})
+	require.NoError(t, err)
+	runUntilCleanup(t, driver)
+	return driver
+}
+
+func TestDriver_TellsTheHarnessWhereTheMessagesFilesAre(t *testing.T) {
+	p := startAdapter(t)
+	inbox := t.TempDir()
+	writeFile(t, filepath.Join(inbox, "task-1"), "read the notes")
+	writeFile(t, filepath.Join(inbox, "task-2"), "no files")
+	files := &fileSources{byMessage: map[string][]hosting.MessageFile{"task-1": {
+		{Name: "notes.txt", Type: "text/plain", Size: 12, Path: hosting.FilePath("task-1", "notes.txt")},
+		{Name: "data.bin", Size: 3, Path: hosting.FilePath("task-1", "data.bin")},
+	}}}
+	driver := runFilesDriver(t, p, inbox, files)
+
+	require.Eventually(t, func() bool { return driver.Status().Completed == 2 }, 5*time.Second, time.Millisecond)
+	given := p.tasksGiven()
+	require.Len(t, given, 2)
+	require.Len(t, given[0].Input, 2, "the message's own input, and a note of its files")
+	assert.Equal(t, "read the notes", given[0].Input[0].Text)
+	assert.Equal(t, "The message carries these files, put in your workspace:\n"+
+		"- /workspace/attachments/task-1/notes.txt (12 bytes, text/plain)\n"+
+		"- /workspace/attachments/task-1/data.bin (3 bytes)", given[0].Input[1].Text)
+	assert.Len(t, given[1].Input, 1, "a message with no file is given as before")
+}
+
+func TestDriver_GivesNoTaskWhileItsFilesAreNotPut(t *testing.T) {
+	p := startAdapter(t)
+	inbox := t.TempDir()
+	writeFile(t, filepath.Join(inbox, "task-1"), "read the notes")
+	files := &fileSources{byMessage: map[string][]hosting.MessageFile{"task-1": {
+		{Name: "notes.txt", Size: 12, Path: hosting.FilePath("task-1", "notes.txt")},
+	}}}
+	files.fail.Store(true)
+	driver := runFilesDriver(t, p, inbox, files)
+
+	require.Eventually(t, func() bool { return files.asked.Load() >= 2 }, 5*time.Second, time.Millisecond)
+	assert.Equal(t, bot.ReasonSourceUnavailable, driver.Status().Reason)
+	assert.Empty(t, p.tasksGiven(), "a task whose files are not put is not given without them")
+
+	files.fail.Store(false)
+	require.Eventually(t, func() bool { return driver.Status().Completed == 1 }, 5*time.Second, time.Millisecond)
+	require.Len(t, p.tasksGiven(), 1)
+}
+
+func TestDriver_RejectsAMessageWhoseBotHasNoWorkspaceForItsFiles(t *testing.T) {
+	p := startAdapter(t)
+	inbox := t.TempDir()
+	writeFile(t, filepath.Join(inbox, "task-1"), "read the notes")
+	files := &fileSources{noHome: map[string]bool{"task-1": true}}
+	driver := runFilesDriver(t, p, inbox, files)
+
+	require.Eventually(t, func() bool { return driver.Status().Rejected == 1 }, 5*time.Second, time.Millisecond)
+	assert.Empty(t, p.tasksGiven(), "the message is never given without its files")
 }
 
 func runWorkerModelDriver(t *testing.T, p *adapterPlace, model string) *bot.Driver {

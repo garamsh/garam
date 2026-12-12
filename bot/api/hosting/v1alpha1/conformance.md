@@ -30,6 +30,7 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `stop-after-current <instance> <name>` | Stops the assigned Bot after its task in hand, as interface 12's STOP-6 and STOP-7 do. A place with no such stop cannot model it. | `{}` |
 | `start <instance> <name>` | Cancels the pending stop (interface 12's STOP-8). | `{}` |
 | `give-message <instance> <name> <message> [<variable>=<value>]...` | Gives the assigned Bot the message `<message>` with those variables as its environment, as interface 12's MSG-9 does (ENV-1). | `{}` |
+| `give-files <instance> <name> <message> [--no-home] [<file>=<content>]...` | Gives the assigned Bot the message `<message>` with those files, as interface 12's MSG-10 does, which the place puts in the Bot's workspace when the host asks (FILES-1). `--no-home` makes the Bot one with no workspace to put them in (FILES-3). | `{}` |
 | `clock --advance <duration>` | Moves the server's clock for proofs' `iat` and `jti` (PROOF-1) and for the age of reports (REP-3). A credential's times stay the place's. | `{}` |
 | `limits` | The server's limit for each instance: its burst, and the seconds it takes to give one call back (LIMIT-1). | `instanceBurst`, `instanceEverySeconds` |
 
@@ -58,6 +59,8 @@ Each case is a subtest of `TestServer`.
 | LIMIT-1 | `LIMIT-1/an instance past its request limit is answered 429, refused requests counted`, with another instance as its control |
 | SEC-1 | `SEC-1/a refusal carries no credential`. What a server logs is the production servers' tests' |
 | ENV-1 | `ENV-1/a message's environment is answered to its bot alone, and {} for one the place holds none for`, `ENV-1/an environment of a bot not assigned to the instance is unknown_bot, and a bad identifier invalid`. Each reads `Cache-Control: no-store` |
+| FILES-1 | `FILES-1/a message's files are answered to its bot alone, in order, and none for a message without`, `FILES-1/files of a bot not assigned to the instance are unknown_bot, and a bad identifier or a body invalid`. Each reads `Cache-Control: no-store` |
+| FILES-3 | `FILES-3/files of a bot with no workspace are no_home`. That the host repeats the call and gives no task while it fails is the host client's own tests' |
 | ENV-2 | `ENV-2/a refusal and a report carry no value of an environment`. That a place writes no value to a file or a log, and holds none past the message's task, is the production servers' tests' (`internal/daemon`'s `TestMessageEnvironment_…`) |
 | KEY-1, AUTH-2, ASSIGN-3, REP-2, REN-1, TASK-2, TASK-3, DRAIN-1, ENV-3, PLACE-1's client rule | the client's. No client suite is built yet: the host client in `internal/bot/` holds them in its own tests until one is |
 | VER-1 | `SpecRelease` in this package, read by review: the release is a constant, not behaviour |

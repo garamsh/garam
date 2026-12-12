@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"time"
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
@@ -26,6 +27,14 @@ func (s *Server) FinishMessage(bot, id, outcome, result string) error {
 	done := s.opts.Now().UTC().Truncate(time.Second)
 	m.State, m.Outcome, m.Result, m.DoneAt = v1alpha1.MessageDone, outcome, result, &done
 	return nil
+}
+
+// MessageFiles are the files the Bot was given with the message id, as a test reads what the server
+// kept: the reference runs no host, so nothing else takes them.
+func (s *Server) MessageFiles(bot, id string) []v1alpha1.MessageFile {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.files[bot][id])
 }
 
 func (s *Server) putMessage(w http.ResponseWriter, r *http.Request) {
@@ -53,6 +62,11 @@ func (s *Server) putMessage(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, err.Error())
 		return
 	}
+	// What a refusal says names a file's position at most, never its name or content (MSG-10).
+	if err := v1alpha1.CheckFiles(given.Files); err != nil {
+		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, err.Error())
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.objects[v1alpha1.KindBot+"/"+bot]; !ok {
@@ -68,6 +82,12 @@ func (s *Server) putMessage(w http.ResponseWriter, r *http.Request) {
 		s.messages[bot] = map[string]*v1alpha1.Message{}
 	}
 	s.messages[bot][id] = m
+	if len(given.Files) > 0 {
+		if s.files[bot] == nil {
+			s.files[bot] = map[string][]v1alpha1.MessageFile{}
+		}
+		s.files[bot][id] = given.Files
+	}
 	// The reference runs no host, so the variables are held for none: nothing keeps them (MSG-9).
 	answer(w, http.StatusCreated, m)
 }
@@ -102,5 +122,6 @@ func (s *Server) deleteMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	// The identifier stays, with no message under it: it is never given again (MSG-7).
 	s.messages[r.PathValue("name")][m.ID] = nil
+	delete(s.files[r.PathValue("name")], m.ID)
 	w.WriteHeader(http.StatusNoContent)
 }

@@ -97,7 +97,7 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 			answer(w, http.StatusForbidden, v1alpha1.Error{Error: v1alpha1.ErrForbiddenPeer, Message: "the peer's uid is not admitted"})
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, v1alpha1.MaxBody)
+		r.Body = http.MaxBytesReader(w, r.Body, v1alpha1.BodyLimit(r.Method, r.URL.Path))
 		mux.ServeHTTP(w, r)
 	})))
 }
@@ -377,7 +377,7 @@ func (h *handler) putMessage(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	message, err := h.svc.GiveMessage(r.PathValue("name"), r.PathValue("id"), given.Content, given.Environment)
+	message, err := h.svc.GiveMessage(r.PathValue("name"), r.PathValue("id"), given.Content, given.Environment, given.Files)
 	if err != nil {
 		h.fail(w, r, err)
 		return

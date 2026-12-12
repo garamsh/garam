@@ -57,7 +57,7 @@ func (p *place) control() http.Handler {
 var controlled = map[string]bool{
 	"host": true, "restart": true, "end": true, "assign": true, "unassign": true, "availability": true,
 	"clock": true, "limits": true, "activity": true, "stop-after-current": true, "start": true,
-	"give-message": true,
+	"give-message": true, "give-files": true,
 }
 
 // InstanceAnswer is what host, restart and end print.
@@ -103,6 +103,7 @@ func (p *place) run(name string, args []string) (any, error) {
 		inst.bots, inst.reports = map[string]assigned{}, map[string]report{}
 		inst.activity, inst.draining = map[string]*activity{}, map[string]bool{}
 		inst.environments = map[string]map[string]map[string]string{}
+		inst.files, inst.noHome = map[string]map[string][]v1alpha1.MessageFile{}, map[string]bool{}
 		p.instances[inst.id] = inst
 		return InstanceAnswer{Instance: inst.id}, nil
 	case "restart", "end":
@@ -127,6 +128,8 @@ func (p *place) run(name string, args []string) (any, error) {
 		return p.assign(args)
 	case "give-message":
 		return p.giveMessage(args)
+	case "give-files":
+		return p.giveFiles(args)
 	case "unassign":
 		inst, err := p.host(name, args)
 		if err != nil {
@@ -315,5 +318,43 @@ func (p *place) giveMessage(args []string) (any, error) {
 		inst.environments[bot] = map[string]map[string]string{}
 	}
 	inst.environments[bot][message] = env
+	return done{}, nil
+}
+
+// giveFiles gives the assigned bot a message under its identifier with the files NAME=CONTENT name, as
+// interface 12's MSG-10 gives them, which the place keeps for the bot's host (FILES-1). With --no-home
+// the bot has no workspace to put them in (FILES-3). The caller holds mu.
+func (p *place) giveFiles(args []string) (any, error) {
+	if len(args) < 3 {
+		return nil, errors.New("give-files takes INSTANCE NAME MESSAGE, --no-home and NAME=CONTENT pairs")
+	}
+	inst, err := p.host("give-files", args[:2])
+	if err != nil {
+		return nil, err
+	}
+	bot, message := args[1], args[2]
+	if _, ok := inst.bots[bot]; !ok {
+		return nil, errors.New("the instance is assigned no such bot")
+	}
+	if !v1alpha1.ValidMessageID(message) {
+		return nil, errors.New("the message's identifier is not of MSG-1's form")
+	}
+	var files []v1alpha1.MessageFile
+	inst.noHome[bot] = false
+	for _, pair := range args[3:] {
+		if pair == "--no-home" {
+			inst.noHome[bot] = true
+			continue
+		}
+		name, content, ok := strings.Cut(pair, "=")
+		if !ok {
+			return nil, errors.New("a file is NAME=CONTENT")
+		}
+		files = append(files, v1alpha1.MessageFile{Name: name, Size: int64(len(content)), Path: v1alpha1.FilePath(message, name)})
+	}
+	if inst.files[bot] == nil {
+		inst.files[bot] = map[string][]v1alpha1.MessageFile{}
+	}
+	inst.files[bot][message] = files
 	return done{}, nil
 }

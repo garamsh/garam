@@ -7,7 +7,7 @@ package v1alpha1
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.11.0"
+const SpecRelease = "0.12.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
@@ -23,6 +23,9 @@ const (
 	Prefix = "/daemon/v1alpha1"
 	// MaxBody is the largest request body a server must read (T-7).
 	MaxBody = 1 << 20
+	// MaxMessageBody is the largest body a message's PUT must read, which carries the message's files
+	// (T-7, MSG-10). Since 0.12.0.
+	MaxMessageBody = 36 << 20
 	// MaxWait is the longest wait a changes request may ask for, and its default (WATCH-4).
 	MaxWait = 50
 )

@@ -45,7 +45,9 @@ type Memory interface {
 
 // NewMemory is the memory of the Bots svc runs, in their workspaces, which providers hold. With no
 // provider no Bot has a home.
-func NewMemory(svc Service, providers []WorkspaceProvider) Memory {
+func NewMemory(svc Service, providers []WorkspaceProvider) Memory { return newMemory(svc, providers) }
+
+func newMemory(svc Service, providers []WorkspaceProvider) *memory {
 	m := &memory{svc: svc, providers: map[string]*WorkspaceProvider{}}
 	for _, p := range providers {
 		if p.Isolated != nil {

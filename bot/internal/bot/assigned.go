@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
@@ -102,6 +103,7 @@ func hostedPart(reports *reports, pc func() bool) func(*service, *v1alpha1.Bot) 
 		part.options.Environments = func(BotRef) EnvironmentSource {
 			return messageEnvironments{client: reports.client, bot: bot.Name}
 		}
+		part.options.Files = func(BotRef) FileSource { return messageFiles{client: reports.client, bot: bot.Name} }
 	}
 }
 
@@ -266,6 +268,49 @@ func (m messageEnvironments) Environment(ctx context.Context, message string) (m
 		return nil, fmt.Errorf("the hosting server answered an environment that is not one: %w", err)
 	}
 	return env.Environment, nil
+}
+
+// filesTimeout bounds the call that has the place put a message's files in the workspace, which writes
+// up to 25 MiB through interface 3.
+const filesTimeout = 5 * time.Minute
+
+// messageFiles has the hosting server put the files of a message of bot in its workspace (interface
+// 9's FILES-1 and FILES-3).
+type messageFiles struct {
+	client *hostingClient
+	bot    string
+}
+
+// Files answers where each file of the message is. A server before 0.5.0 answers the call 404, which is
+// none; a refusal no_home is ErrNoHome; any other failure is answered, so the task waits for the call
+// to be answered.
+func (m messageFiles) Files(ctx context.Context, message string) ([]hosting.MessageFile, error) {
+	answer, err := m.client.call(ctx, http.MethodPut, filesPath(m.bot, message), nil, nil, filesTimeout)
+	var refused *hostingRefusal
+	switch {
+	case errors.As(err, &refused) && refused.status == http.StatusNotFound:
+		return nil, nil
+	case errors.As(err, &refused) && refused.code == hosting.CodeNoHome:
+		return nil, ErrNoHome
+	case err != nil:
+		return nil, err
+	}
+	var put hosting.MessageFiles
+	if err := json.Unmarshal(answer, &put); err != nil {
+		return nil, errors.New("the hosting server answered no files")
+	}
+	for _, f := range put.Files {
+		if f.Path != hosting.FilePath(message, f.Name) || f.Name == "" || f.Name == "." || f.Name == ".." ||
+			strings.ContainsFunc(f.Name, func(r rune) bool { return r == '/' || r == '\\' || unicode.IsControl(r) }) {
+			return nil, errors.New("the hosting server answered a file at a path that is not the message's")
+		}
+	}
+	return put.Files, nil
+}
+
+// filesPath is the path of the files of the bot's message.
+func filesPath(bot, message string) string {
+	return hosting.BotsPath + url.PathEscape(bot) + hosting.MessagesSegment + url.PathEscape(message) + hosting.FilesSuffix
 }
 
 // environmentPath is the path of the environment of the bot's message.

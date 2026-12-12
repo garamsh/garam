@@ -109,7 +109,11 @@ func NewHostRunner(svc Service, opts HostRunnerOptions) (HostRunner, error) {
 	}
 	r := &hostRunner{svc: svc, opts: opts, listener: listener, origin: origin,
 		credentialEvery: credentialEvery, credentialCheck: credentialCheck, stopGrace: hostStopGrace}
-	r.handler, err = NewHostingHandler(HostingOptions{Places: HostChild(svc), Origin: origin, Logger: opts.Logger})
+	hosting := HostingOptions{Places: HostChild(svc), Origin: origin, Logger: opts.Logger}
+	if len(opts.Workspaces) > 0 {
+		hosting.Attachments = NewAttachments(svc, opts.Workspaces)
+	}
+	r.handler, err = NewHostingHandler(hosting)
 	if err == nil && len(opts.Workspaces) > 0 {
 		r.access, err = NewAccessServer(AccessOptions{Places: HostWorkspaces(svc), Workspaces: opts.Workspaces, ToolSockets: opts.ToolSockets, Origin: origin, Logger: opts.Logger})
 		if err == nil {

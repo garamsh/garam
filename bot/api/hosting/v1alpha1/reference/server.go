@@ -13,6 +13,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -60,6 +61,8 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("PUT "+v1alpha1.BotsPath+"{name}"+v1alpha1.TasksSegment+"{task}", s.authenticated(s.task))
 	mux.HandleFunc("GET "+v1alpha1.BotsPath+"{name}"+v1alpha1.MessagesSegment+"{message}"+v1alpha1.EnvironmentSuffix,
 		s.authenticated(s.environment))
+	mux.HandleFunc("PUT "+v1alpha1.BotsPath+"{name}"+v1alpha1.MessagesSegment+"{message}"+v1alpha1.FilesSuffix,
+		s.authenticated(s.messageFiles))
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		refuse(w, http.StatusNotFound, v1alpha1.CodeNotFound, "no such call")
 	})
@@ -381,6 +384,41 @@ func (s *server) environment(w http.ResponseWriter, r *http.Request, inst *insta
 		env = map[string]string{}
 	}
 	writeJSON(w, http.StatusOK, v1alpha1.MessageEnvironment{Environment: env})
+}
+
+// messageFiles answers where the place put the files of one message of an assigned bot, none where it
+// holds none (FILES-1).
+func (s *server) messageFiles(w http.ResponseWriter, r *http.Request, inst *instance) {
+	name, message := r.PathValue("name"), r.PathValue("message")
+	if !noBody(w, r) {
+		return
+	}
+	if len(r.URL.Query()) > 0 {
+		refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, "the call takes no query parameter")
+		return
+	}
+	p := s.place
+	p.mu.Lock()
+	_, assigned := inst.bots[name]
+	files := slices.Clone(inst.files[name][message])
+	noHome := inst.noHome[name]
+	p.mu.Unlock()
+	switch {
+	case !assigned:
+		refuse(w, http.StatusForbidden, v1alpha1.CodeUnknownBot, "the place assigned the instance no such bot")
+		return
+	case !v1alpha1.ValidMessageID(message):
+		refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, "the message's identifier is not of MSG-1's form")
+		return
+	case len(files) > 0 && noHome:
+		refuse(w, http.StatusConflict, v1alpha1.CodeNoHome, "the bot has no workspace to put the files in")
+		return
+	}
+	if files == nil {
+		files = []v1alpha1.MessageFile{}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, v1alpha1.MessageFiles{Files: files})
 }
 
 // noBody refuses a request whose body is not empty or {} with 400 invalid, so a member the server does

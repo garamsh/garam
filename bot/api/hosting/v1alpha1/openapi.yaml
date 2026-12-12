@@ -123,6 +123,35 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Retry" }
         "503": { $ref: "#/components/responses/Retry" }
+  /hosting/v1alpha1/bots/{name}/messages/{message}/files:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        description: The name of a Bot assigned to the host instance.
+        schema: { type: string, minLength: 1 }
+      - name: message
+        in: path
+        required: true
+        description: The identifier of the message the task handles, interface 12's MSG-1 id.
+        schema: { type: string, pattern: "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$" }
+      - $ref: "#/components/parameters/Proof"
+    put:
+      operationId: messageFiles
+      summary: Puts the files the place holds for one message of a bot in the bot's workspace and answers where each is (FILES-1). Since 0.5.0.
+      security: [{ credential: [] }]
+      responses:
+        "200":
+          description: The files put in the workspace, empty where the message has none. Answered with Cache-Control no-store.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MessageFiles" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Retry" }
+        "503": { $ref: "#/components/responses/Retry" }
 components:
   securitySchemes:
     credential:
@@ -208,6 +237,23 @@ components:
           type: object
           additionalProperties: { type: string }
           description: The variables by name, each a value the Bot's owner gave the Bot, to be held in memory alone (ENV-2). Since 0.4.0.
+    MessageFiles:
+      type: object
+      required: [files]
+      properties:
+        files:
+          type: array
+          maxItems: 10
+          items: { $ref: "#/components/schemas/MessageFile" }
+          description: The files in the order the client gave them (FILES-1). Since 0.5.0.
+    MessageFile:
+      type: object
+      required: [name, size, path]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255, description: "The name the client gave the file, one path component." }
+        type: { type: string, maxLength: 127, description: "The file's media type where the client gave one." }
+        size: { type: integer, format: int64, minimum: 0 }
+        path: { type: string, description: "Where the file is in the workspace: /workspace/attachments/, the message's identifier and the name (FILES-2)." }
     Link:
       type: object
       required: [url]
@@ -216,7 +262,7 @@ components:
         title: { type: string }
     Code:
       type: string
-      enum: [invalid, invalid_credential, invalid_dpop_proof, invalid_key, unknown_host, unknown_bot, not_found, temporarily_unavailable]
+      enum: [invalid, invalid_credential, invalid_dpop_proof, invalid_key, unknown_host, unknown_bot, no_home, not_found, temporarily_unavailable]
       description: Names a refusal. A client keeps a code it does not know as the string it is and acts on the status.
     ErrorBody:
       type: object

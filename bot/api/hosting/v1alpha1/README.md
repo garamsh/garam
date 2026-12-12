@@ -53,20 +53,22 @@ The normative specification of garam-bot's interface 9, hosting, at version `v1a
 | `PUT .../bots/{name}/availability` | One bot's availability (REP-1) |
 | `PUT .../bots/{name}/tasks/{task}` | One bot's task, begun or ended (TASK-1) |
 | `GET .../bots/{name}/messages/{message}/environment` | The variables the place holds for one message of a bot (ENV-1). Since 0.4.0 |
+| `PUT .../bots/{name}/messages/{message}/files` | Puts the files the place holds for one message of a bot in the bot's workspace and answers where each is (FILES-1). Since 0.5.0 |
 
 ## Answers and refusals
 
 | Status | Code | Meaning |
 |---|---|---|
-| 200 | — | `Assignment` (ASSIGN-1), `MessageEnvironment` (ENV-1) |
+| 200 | — | `Assignment` (ASSIGN-1), `MessageEnvironment` (ENV-1), `MessageFiles` (FILES-1) |
 | 204 | — | The report or the task is taken (REP-1, TASK-1) |
-| 400 | `invalid` | A body, member, query parameter or `wait` the specification refuses, a report or task `CheckReport` or `CheckTask` refuses, or a message identifier not of MSG-1's form (T-2, ASSIGN-2, REP-1, TASK-1, ENV-1) |
+| 400 | `invalid` | A body, member, query parameter or `wait` the specification refuses, a report or task `CheckReport` or `CheckTask` refuses, or a message identifier not of MSG-1's form (T-2, ASSIGN-2, REP-1, TASK-1, ENV-1, FILES-1) |
 | 401 | `invalid_credential` | The place's credential is missing, does not verify, has expired, names another audience or more than one, lives longer than an hour, was issued before the server started, or is not bound to a running workload instance (CRED-2) |
 | 401 | `invalid_dpop_proof` | The proof is missing, does not verify, names another method, URL or credential, is outside the clock window, or replays a `jti` (PROOF-1) |
 | 401 | `invalid_key` | The proof's key is not the key pinned to the instance (PIN-1) |
 | 403 | `unknown_host` | The credential's instance is no host of Bots at the place (HOST-1) |
-| 403 | `unknown_bot` | A report, a task or a message's environment names a bot the place did not assign to the instance (REP-1, TASK-1, ENV-1) |
+| 403 | `unknown_bot` | A report, a task or a message's environment names a bot the place did not assign to the instance (REP-1, TASK-1, ENV-1, FILES-1) |
 | 404 | `not_found` | No such call |
+| 409 | `no_home` | The message has files and the bot has no workspace to put them in (FILES-3) |
 | 429 | `temporarily_unavailable` | The instance's limit is reached: try again after `Retry-After` (LIMIT-1) |
 | 503 | `temporarily_unavailable` | The server cannot answer now: try again after `Retry-After` where it is given |
 
@@ -149,6 +151,15 @@ The Bot's owner may give a Bot a value its own code reads, such as an API key, a
 - **ENV-2.** The place MUST hold a message's variables in memory alone, from the message's being given until its task is done, the message is taken or the Bot is deleted, and answer them for that Bot's message alone. Neither side may write a value of them to a file, a log, a metric, an event, a status, a task report or a refusal: each MUST NOT. A place that restarts holds none, and answers `{}` for every message given before.
 - **ENV-3.** Before it gives the agent adapter a task of a message whose identifier it knows, the client MUST make this call, and MUST give the task exactly the variables answered as interface 2's `environment` (its ENV-1), each time it gives the task. It MUST give no task of the message while the call is answered 401, 429, 503 or another 5xx, or not answered, and MUST repeat it as AUTH-2 and REN-1 time it. A server of an earlier release answers 404, which the client reads as `{}`. It MUST hold the answer in memory only until the task is given, and MUST NOT give the variables to another task. An adapter whose release takes no `environment` is given no task of a message whose environment is not empty: the client ends the message rejected rather than run it without the variables.
 
+## A message's files
+
+A client of interface 12 may give a message files, each whole, that the Bot's task reads (interface 12's MSG-10, garam-bot ADR 0075). The place keeps them; the host's call has the place put them in the Bot's workspace, where its harness reads them.
+
+- **FILES-1.** `PUT .../bots/{name}/messages/{message}/files` puts the files the place holds for the message `{message}` of the Bot `{name}` in the Bot's workspace and answers 200 `MessageFiles`, `{"files": [{"name": <name>, "type": <type>, "size": <bytes>, "path": <path>}, ...]}`, in the order the client gave them, with `Cache-Control: no-store`. It answers `{"files": []}` where the place holds none, for a message it does not know as for one given without files, and then needs no workspace. The call takes no body and no query parameter (T-2), and is repeatable: a file of the same name is replaced by the same content, and the answer is the same. A name the place did not assign to the instance is answered 403 `unknown_bot`, and a `{message}` not of interface 12's MSG-1 form 400 `invalid`. A workspace that does not run, or a write that fails, is 503 `temporarily_unavailable`.
+- **FILES-2.** The place writes each file whole at `/workspace/attachments/<message>/<name>`, in the home of the Bot's first attachment's workspace (interface 12's MEM-1), through interface 3's `WriteFile`, which follows no symbolic link at any component of the path (its FILE-3) and creates the directories (its FILE-4), so that code in the workspace cannot send a file out of the message's directory by planting a link. A name is one path component (interface 12's MSG-10), so the path stays in the message's directory. `path` answers that path, `size` the file's length in bytes, and `name` and `type` what the client gave.
+- **FILES-3.** Before it gives the agent adapter a task of a message whose identifier it knows, the client MUST make this call, and MUST tell the harness in the task's input where each file answered is. It MUST give no task of the message while the call is answered 401, 429, 503 or another 5xx, or not answered, and MUST repeat it as AUTH-2 and REN-1 time it. It allows the call longer than other calls, since the place writes up to 25 MiB. A server of an earlier release answers 404, which the client reads as no file. A Bot with no workspace to put them in is answered 409 `no_home`, and the client ends the message rejected rather than run it without its files. It MUST refuse an answer whose `path` is not the one FILES-2 gives for its `name`, or whose `name` is no single path component.
+- **FILES-4.** Neither side may write a file's name or content to a log, a metric, an event, a status, a task report or a refusal: each MUST NOT. A place that no longer holds a message's files, because its task is done, the message is taken or the Bot is deleted, answers `{"files": []}`. The files the place put in a workspace are the Bot's own from then on: the place does not remove them, and the workspace's volume bounds them.
+
 ## Drain
 
 - **DRAIN-1.** While a Bot's `drain` is true, its part MUST take no new message for the Bot, from any source, and MUST let the task in hand run to its end and report it (TASK-2). The part keeps running and reporting its availability. When `drain` is absent again, as after interface 12's STOP-8, it takes messages again.
@@ -161,7 +172,7 @@ The Bot's owner may give a Bot a value its own code reads, such as an API key, a
 
 ## Secrets
 
-- **SEC-1.** Neither side may write a credential, a proof or a value of a message's environment (ENV-2) to a log, a metric, an event, a status or a refusal: each MUST NOT. The server logs a call with the host instance, the call and its outcome, and nothing more.
+- **SEC-1.** Neither side may write a credential, a proof, a value of a message's environment (ENV-2) or a file's name or content (FILES-4) to a log, a metric, an event, a status or a refusal: each MUST NOT. The server logs a call with the host instance, the call and its outcome, and nothing more.
 
 ## Versioning and compatibility
 
@@ -190,6 +201,8 @@ The Bot's owner may give a Bot a value its own code reads, such as an API key, a
 - **Release 0.4.0** adds a message's environment (ENV-1 to ENV-3), a call, and the values of SEC-1 (ADR 0066).
   - **A client of 0.4.0 at a server of 0.3.0** is answered 404 for the call and gives each task no environment, which is what that server holds. The daemon serves this interface and runs its client in one binary, so the two move together.
   - **A client of 0.3.0 at a server of 0.2.0** is answered 400 for a task that carries `message`, and does not repeat it (TASK-3): the task is missing from the Bot's activity. The daemon serves this interface and runs its client in one binary, so the two move together.
+- **Release 0.5.0** adds a message's files (FILES-1 to FILES-4), a call, and the code `no_home` (ADR 0075).
+  - **A client of 0.5.0 at a server of 0.4.0** is answered 404 for the call and gives each task no file, which is what that server holds: a message of interface 12's 0.12.0 reaches a daemon that serves 0.5.0 of this interface, since the daemon serves both in one binary.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the daemon and the cluster connector.
 

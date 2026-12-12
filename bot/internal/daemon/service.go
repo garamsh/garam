@@ -47,9 +47,13 @@ type Service interface {
 	StopAfterCurrent(name string) (v1alpha1.Entry, error)
 	// Activity is a Bot's activity (ACT-2).
 	Activity(name string) (v1alpha1.Activity, error)
-	// GiveMessage gives a Bot one message under id, its task's identifier (MSG-1), and holds env, the
-	// variables its task's harness is given, in memory alone (MSG-9).
-	GiveMessage(name, id, content string, env map[string]string) (v1alpha1.Message, error)
+	// GiveMessage gives a Bot one message under id, its task's identifier (MSG-1), holds env, the
+	// variables its task's harness is given, in memory alone (MSG-9), and keeps files, which its task
+	// is given in the Bot's workspace, in the state directory until the message ends (MSG-10).
+	GiveMessage(name, id, content string, env map[string]string, files []v1alpha1.MessageFile) (v1alpha1.Message, error)
+	// MessageFiles answers the files kept for the message id of the Bot name, none where it has none
+	// (interface 9's FILES-1). A message whose task is done has none, and its files are dropped.
+	MessageFiles(name, id string) ([]v1alpha1.MessageFile, error)
 	// MessageEnvironment answers the variables held for the message id of the Bot name, none where it
 	// holds none (interface 9's ENV-1). A message whose task is done has none, and is forgotten.
 	MessageEnvironment(name, id string) map[string]string
@@ -366,6 +370,9 @@ func (s *service) start() error {
 	}
 	dropped = s.restoreToolsLocked(kept.Tools) || dropped
 	if err := s.sweepMessagesLocked(); err != nil {
+		return err
+	}
+	if err := s.sweepAttachmentsLocked(); err != nil {
 		return err
 	}
 	if kept.PlaceID == "" || dropped {

@@ -23,6 +23,8 @@ Decided for garamsh/garam#2755, which ADR 0079 left open on 2026-12-12.
 ## Consequences
 
 - A container or mvmd Bot that declares `subscription` is reported `subscription` at a place with no PC Claude login, and its Machine reaches Anthropic's hosts.
+- A declaration written by someone other than the place's owner can give a `claude-code` Bot's Machine the four Anthropic hosts by declaring `subscription`. They are the set ADR 0077 already allows a subscription Bot, and `gatewayHostsOf` gives them to `claude-code` alone, so nothing widens beyond it.
+- A manifest that carries `auth` is refused as an unknown field (SCH-3) by a reader of declaration release 0.9.0 or earlier, which is what the versioning rules give; a writer requires 0.10.0 first.
 - A Bot that declares `subscription` for a harness that signs in nowhere is reported `subscription`, so its requests wait for approval. That is the safe error.
 - ADR 0079's consequence that a signed-in workspace is not `subscription` at such a place no longer holds for a Bot that declares it.
 

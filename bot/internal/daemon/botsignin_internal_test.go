@@ -126,7 +126,9 @@ func TestStartBotLogin_CancelEndsTheRunAndASecondSessionIsRefusedWhileOneRuns(t 
 	require.NoError(t, err)
 	assert.Equal(t, "ivy", other.Session.Bot)
 
-	l, err := s.CancelLogin("claude-code")
+	_, err = s.CancelLogin("claude-code", "")
+	require.ErrorIs(t, err, ErrNotFound, "an unscoped cancel ends no Bot's session")
+	l, err := s.CancelLogin("claude-code", "kai")
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.SessionCancelled, l.Session.State)
 	select {
@@ -134,6 +136,34 @@ func TestStartBotLogin_CancelEndsTheRunAndASecondSessionIsRefusedWhileOneRuns(t 
 	case <-time.After(5 * time.Second):
 		t.Fatal("the run was not ended")
 	}
+}
+
+func TestCancelLogin_ABotsCancelEndsThatBotsSessionAndNoOtherBots(t *testing.T) {
+	s, signer := botSignInPlace(t)
+	_, err := s.StartBotLogin(t.Context(), "claude-code", "kai")
+	require.NoError(t, err)
+	claudeSession(t, s, v1alpha1.SessionWaitingForCode)
+	kai := signer.run
+	_, _, err = s.PutObject(v1alpha1.KindBot, "ivy", []byte(strings.ReplaceAll(claudeBotDeclaration, "kai", "ivy")), Precondition{})
+	require.NoError(t, err)
+	_, err = s.StartBotLogin(t.Context(), "claude-code", "ivy")
+	require.NoError(t, err)
+
+	l, err := s.CancelLogin("claude-code", "kai")
+	require.NoError(t, err)
+
+	state := map[string]string{}
+	for _, session := range l.BotSessions {
+		state[session.Bot] = session.State
+	}
+	assert.Equal(t, map[string]string{"kai": v1alpha1.SessionCancelled, "ivy": v1alpha1.SessionWaitingForCode}, state)
+	select {
+	case <-kai.ended:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the run was not ended")
+	}
+	_, err = s.CancelLogin("claude-code", "nobody")
+	require.ErrorIs(t, err, ErrNotFound)
 }
 
 func TestStartBotLogin_TheLoginListsEveryBotsSessionWhileTwoSignInAtOnce(t *testing.T) {

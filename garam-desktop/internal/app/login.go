@@ -91,6 +91,14 @@ func (s *LoginService) Cancel(ctx context.Context) (LoginAnswer, error) {
 	})
 }
 
+// CancelBot ends the running sign-in of bot's workspace, and no other
+// Bot's (LOGIN-12).
+func (s *LoginService) CancelBot(ctx context.Context, bot string) (LoginAnswer, error) {
+	return s.answer(ctx, func(ctx context.Context) (place.Login, error) {
+		return s.client.CancelBotLogin(ctx, place.ClaudeCode, bot)
+	})
+}
+
 // StartBot starts a sign-in of the workspace of bot, which Claude Code
 // runs in, and answers the address to open (LOGIN-11). The code goes
 // through Answer, as the place's own sign-in's does.

@@ -243,3 +243,37 @@ func TestLogin_ABotSessionNeedsADaemonOfTheBotsRelease(t *testing.T) {
 	require.ErrorIs(t, err, place.ErrUnsupported)
 	assert.False(t, asked, "an older daemon would sign the place in, not the Bot")
 }
+
+func TestLogin_CancelsOnlyTheNamedBotsSession(t *testing.T) {
+	var asked []string
+	serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method != http.MethodDelete {
+			_, _ = w.Write([]byte(`{"versions":[{"version":"v1alpha1","specRelease":"0.16.0"}]}`))
+			return
+		}
+		asked = append(asked, r.URL.RequestURI())
+		_, _ = w.Write([]byte(`{"harness":"claude-code","state":"missing"}`))
+	}))
+
+	_, err := place.New(nil).CancelBotLogin(t.Context(), place.ClaudeCode, "mira")
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"/daemon/v1alpha1/logins/claude-code/session?bot=mira"}, asked)
+}
+
+func TestLogin_ABotCancelNeedsADaemonOfTheSessionsRelease(t *testing.T) {
+	asked := false
+	serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodDelete {
+			asked = true
+		}
+		_, _ = w.Write([]byte(`{"versions":[{"version":"v1alpha1","specRelease":"0.15.0"}]}`))
+	}))
+
+	_, err := place.New(nil).CancelBotLogin(t.Context(), place.ClaudeCode, "mira")
+
+	require.ErrorIs(t, err, place.ErrUnsupported)
+	assert.False(t, asked, "an older daemon would end the place's session, not the Bot's")
+}

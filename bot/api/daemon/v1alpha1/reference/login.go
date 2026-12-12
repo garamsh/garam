@@ -262,28 +262,36 @@ func (s *Server) answerCode(w http.ResponseWriter, r *http.Request) {
 	answer(w, http.StatusOK, s.withSessionLocked(place, l))
 }
 
-// cancelSession ends a running session as cancelled; an ended one is left as it is (LOGIN-8).
+// cancelSession ends a running session as cancelled; an ended one is left as it is (LOGIN-8). Without a
+// bot query it is the session of the place's own login, and with one it is that Bot's, and no other
+// (LOGIN-11).
 func (s *Server) cancelSession(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	l, ok := s.loginLocked(w, r)
-	switch {
-	case !ok:
-	case l.Session == nil && len(s.botSlots) == 0:
-		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "this harness has no session")
-	default:
-		if active(l.Session) {
-			s.endSessionLocked(l, v1alpha1.SessionCancelled, "")
-		} else {
-			// With no session of the place's own running, the cancel ends the Bots' (LOGIN-11).
-			for _, slot := range s.botSlots {
-				if active(slot.Session) {
-					s.endSessionLocked(slot, v1alpha1.SessionCancelled, "")
-				}
-			}
-		}
-		answer(w, http.StatusOK, s.viewLocked(l))
+	if !ok {
+		return
 	}
+	if bot := r.URL.Query().Get("bot"); bot != "" {
+		slot, found := s.botSlots[bot]
+		if !found || slot.Session == nil {
+			fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "this Bot has no session")
+			return
+		}
+		if active(slot.Session) {
+			s.endSessionLocked(slot, v1alpha1.SessionCancelled, "")
+		}
+		answer(w, http.StatusOK, s.withSessionLocked(l, slot))
+		return
+	}
+	if l.Session == nil {
+		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "this harness has no session")
+		return
+	}
+	if active(l.Session) {
+		s.endSessionLocked(l, v1alpha1.SessionCancelled, "")
+	}
+	answer(w, http.StatusOK, s.viewLocked(l))
 }
 
 // CheckLogin is a check of harness's login finding state, as the harness itself would report it

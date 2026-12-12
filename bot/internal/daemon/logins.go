@@ -567,15 +567,27 @@ func (s *service) AnswerLoginCode(ctx context.Context, harness, id, code string)
 	return s.withSessionLocked(place.Login, l), nil
 }
 
-// CancelLogin ends a running session as cancelled, and leaves an ended one as it is (LOGIN-8).
-func (s *service) CancelLogin(harness string) (v1alpha1.Login, error) {
+// CancelLogin ends a running session as cancelled, and leaves an ended one as it is (LOGIN-8). Where bot
+// is empty it is the session of the place's own login, and no Bot's; where bot is named it is that
+// Bot's, and no other (LOGIN-11).
+func (s *service) CancelLogin(harness, bot string) (v1alpha1.Login, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	l, err := s.loginLocked(harness)
 	if err != nil {
 		return v1alpha1.Login{}, err
 	}
-	if l.Session == nil && len(s.botSlots) == 0 {
+	if bot != "" {
+		slot, ok := s.botSlots[bot]
+		if !ok || slot.Session == nil {
+			return v1alpha1.Login{}, fmt.Errorf("%w: this Bot has no session", ErrNotFound)
+		}
+		if active(slot.Session) {
+			s.endSessionLocked(slot, v1alpha1.SessionCancelled, "")
+		}
+		return s.withSessionLocked(l.Login, slot), nil
+	}
+	if l.Session == nil {
 		return v1alpha1.Login{}, fmt.Errorf("%w: this harness has no session", ErrNotFound)
 	}
 	if active(l.Session) {
@@ -585,13 +597,6 @@ func (s *service) CancelLogin(harness string) (v1alpha1.Login, error) {
 			return s.viewLocked(l), nil
 		}
 		s.endSessionLocked(l, v1alpha1.SessionCancelled, "")
-		return s.viewLocked(l), nil
-	}
-	// With no session of the place's own running, the cancel ends the Bots' (LOGIN-11).
-	for _, slot := range s.botSlots {
-		if active(slot.Session) {
-			s.endSessionLocked(slot, v1alpha1.SessionCancelled, "")
-		}
 	}
 	return s.viewLocked(l), nil
 }

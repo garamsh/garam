@@ -132,6 +132,24 @@ test("follows its own bot's session by the login's list while another bot signs 
   );
 });
 
+test("cancels only its own bot's sign-in", async () => {
+  const cancelBotLogin = vi.fn(async () =>
+    read(sessionOf({ state: "cancelled" })),
+  );
+  const core = stubCore({
+    startBotLogin: async () => read(sessionOf({})),
+    cancelBotLogin,
+  });
+  render(<BotWorkspaceSignIn core={core} bot={bot} done={() => {}} />);
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Sign in to Claude" }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+
+  await waitFor(() => expect(cancelBotLogin).toHaveBeenCalledWith("scout"));
+});
+
 test("asks again while the bot's workspace is not running yet", async () => {
   vi.useFakeTimers();
   const startBotLogin = vi

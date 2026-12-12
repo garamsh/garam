@@ -109,7 +109,7 @@ export function BotWorkspaceSignIn({
   const cancel = () => {
     setBusy(true);
     void core
-      .cancelLogin()
+      .cancelBotLogin(bot.id)
       .then(setAnswer)
       .catch((error: unknown) => setFailure(message(error)))
       .finally(() => setBusy(false));

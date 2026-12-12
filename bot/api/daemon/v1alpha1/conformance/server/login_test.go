@@ -340,6 +340,8 @@ func objectsReportADeclaredSubscription(t *testing.T, harness string) {
 	assert.Equal(t, v1alpha1.AuthKindAPIKey, putOther(t).AuthKind, "OBJ-9 as before")
 	assert.Equal(t, v1alpha1.AuthKindSubscription, put("codex", "subscription").AuthKind,
 		"a declared subscription holds where the place keeps no login for the harness (OBJ-9)")
+	assert.Equal(t, v1alpha1.AuthKindAPIKey, put("codex", "apiKey").AuthKind,
+		"a declared apiKey where the place keeps no login for the harness is the gateway's (OBJ-9)")
 	assert.Equal(t, v1alpha1.AuthKindSubscription, put(harness, "apiKey").AuthKind,
 		"a declared apiKey lowers nothing where the place keeps the harness's login (OBJ-9)")
 }
@@ -414,4 +416,16 @@ func loginsListEveryBotSession(t *testing.T, harness string) {
 	require.NotNil(t, started.Session)
 	assert.Equal(t, names[1], started.Session.Bot, "the answer to a start carries the session it started")
 	assert.Len(t, started.BotSessions, 2, "and lists every Bot's")
+
+	// A cancel that names a Bot ends that Bot's session and no other's (LOGIN-12).
+	cancelled := api(t, http.MethodDelete, path+"?bot="+names[0], nil)
+	require.Equal(t, http.StatusOK, cancelled.status, cancelled.raw)
+	state := map[string]string{}
+	for _, session := range listed() {
+		state[session.Bot] = session.State
+	}
+	assert.Equal(t, v1alpha1.SessionCancelled, state[names[0]], "the named Bot's session is cancelled")
+	assert.Equal(t, v1alpha1.SessionWaitingForCode, state[names[1]], "another Bot's session keeps running")
+	missing := api(t, http.MethodDelete, path+"?bot=signin-nobody", nil)
+	assert.Equal(t, http.StatusNotFound, missing.status, "a Bot that started no session has none to cancel")
 }

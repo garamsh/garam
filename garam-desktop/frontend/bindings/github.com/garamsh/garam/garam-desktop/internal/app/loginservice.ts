@@ -57,6 +57,14 @@ export function CancelAccountLogin(harness: string): $CancellablePromise<$models
 }
 
 /**
+ * CancelBot ends the running sign-in of bot's workspace, and no other
+ * Bot's (LOGIN-12).
+ */
+export function CancelBot(bot: string): $CancellablePromise<$models.LoginAnswer> {
+    return $Call.ByID(172269631, bot);
+}
+
+/**
  * Login reads the place's Claude login.
  */
 export function Login(): $CancellablePromise<$models.LoginAnswer> {

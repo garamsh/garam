@@ -722,6 +722,20 @@ func (r *rig) seenWith(session, id, model string) agentSeen {
 	return s
 }
 
+func TestAdapter_RefusesAHomeThatNamesConfigurationFiles(t *testing.T) {
+	r := newRigIn(t, fakeProfile(), t.TempDir())
+	r.spec.WorkingDir = ""
+	r.spec.Instructions = ""
+	r.spec.Home = &v1alpha1.Home{Soul: "I am Mira.", Config: []v1alpha1.HomeFile{{Path: "CLAUDE.md", Content: "Be brief."}}}
+	status, body := r.do(http.MethodPut, "sessions/s", r.spec)
+
+	assert.Equal(t, http.StatusBadRequest, status)
+	assert.Contains(t, string(body), "home.config")
+	// The control: the same home without files is taken.
+	r.spec.Home.Config = nil
+	r.start("s", r.spec)
+}
+
 func TestAdapter_UnderAHomeChoosesEachTasksModelOnItsOwnSession(t *testing.T) {
 	r := homeRig(t, t.TempDir())
 	r.start("s", r.spec)

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"sync"
 	"testing"
 	"time"
 
@@ -203,6 +204,10 @@ func TestUpdateBot_ChangesNothingWhereTheAppQuitsWhileTheTaskRuns(t *testing.T) 
 
 	require.ErrorIs(t, err, context.Canceled)
 	assert.Equal(t, "Game Lead", rawBot(t, "mira").Spec.Persona.Role)
+	after, err := place.New(nil).Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.False(t, after.Stopped, "the Bot goes on")
+	assert.False(t, after.Stopping, "the stop was cancelled, so the Bot does not stop when its task ends")
 }
 
 func TestUpdateBot_ChangesNothingOfABotStartedWhileItWaited(t *testing.T) {
@@ -219,6 +224,93 @@ func TestUpdateBot_ChangesNothingOfABotStartedWhileItWaited(t *testing.T) {
 	err = client.UpdateBot(t.Context(), "mira", settings("Engineer"))
 
 	require.ErrorIs(t, err, place.ErrStartedMeanwhile)
+	assert.Equal(t, "Game Lead", rawBot(t, "mira").Spec.Persona.Role)
+}
+
+func TestUpdateBot_ChangesOfOneBotRunOneAfterAnother(t *testing.T) {
+	daemon := serve(t)
+	waiting, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	client := place.New(func(_ context.Context, _ time.Duration) error {
+		once.Do(func() {
+			close(waiting)
+			<-release
+			_ = daemon.EndTask("mira", v1alpha1.OutcomeDone, nil, 0)
+		})
+		return nil
+	})
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
+	errs := make(chan error, 2)
+	go func() { errs <- client.UpdateBot(t.Context(), "mira", settings("First")) }()
+	<-waiting
+	go func() { errs <- client.UpdateBot(t.Context(), "mira", settings("Second")) }()
+	time.Sleep(50 * time.Millisecond)
+	close(release)
+
+	require.NoError(t, <-errs)
+	require.NoError(t, <-errs, "the second change is not a start that cancelled the first")
+
+	assert.Equal(t, "Second", rawBot(t, "mira").Spec.Persona.Role)
+	after, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.False(t, after.Stopped)
+	assert.False(t, after.Stopping)
+}
+
+func TestUpdateBot_DuringADeleteIsRefusedAndTheDeleteGoesOn(t *testing.T) {
+	daemon := serve(t)
+	waiting, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	client := place.New(func(_ context.Context, _ time.Duration) error {
+		once.Do(func() {
+			close(waiting)
+			<-release
+			_ = daemon.EndTask("mira", v1alpha1.OutcomeDone, nil, 0)
+		})
+		return nil
+	})
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	withoutHub(t, client, "mira")
+	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
+	deleted := make(chan place.Deletion, 1)
+	deleteErr := make(chan error, 1)
+	go func() {
+		outcome, err := client.DeleteAfterTask(t.Context(), "mira")
+		deleted <- outcome
+		deleteErr <- err
+	}()
+	<-waiting
+
+	err = client.UpdateBot(t.Context(), "mira", settings("Engineer"))
+	require.ErrorIs(t, err, place.ErrBotBusy)
+	err = client.DeclareHub(t.Context(), "mira")
+	require.ErrorIs(t, err, place.ErrBotBusy)
+	close(release)
+
+	require.NoError(t, <-deleteErr)
+	assert.Equal(t, place.Deleted, <-deleted)
+	_, err = client.Describe(t.Context(), "mira")
+	require.ErrorIs(t, err, place.ErrNotFound)
+}
+
+func TestUpdateBot_OfABotStoppingForAnotherStopIsRefusedAndNotStarted(t *testing.T) {
+	daemon := serve(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
+	_, err = client.Stop(t.Context(), "mira", place.StopAfterCurrent)
+	require.NoError(t, err)
+
+	err = client.UpdateBot(t.Context(), "mira", settings("Engineer"))
+
+	require.ErrorIs(t, err, place.ErrBotBusy)
+	after, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.True(t, after.Stopping, "the pause stays")
 	assert.Equal(t, "Game Lead", rawBot(t, "mira").Spec.Persona.Role)
 }
 

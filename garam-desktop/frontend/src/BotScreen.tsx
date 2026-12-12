@@ -25,7 +25,7 @@ import { HubAvatar } from "./HubAvatar";
 import { message } from "./message";
 import { ModelSetting } from "./ModelSetting";
 import { PauseDialog } from "./PauseDialog";
-import type { Bot, Core, FinishedTask } from "./place";
+import { type Bot, type Core, type FinishedTask, StopMode } from "./place";
 import { RestartDialog } from "./RestartDialog";
 import { StarButton } from "./StarButton";
 import { age, clock, stateOf, waitsForModel, WORDS } from "./state";
@@ -59,7 +59,7 @@ export function BotScreen({
   changed: () => void;
   paused: (done: Undoable) => void;
 }) {
-  const [asking, setAsking] = useState<"pause" | "restart">();
+  const [asking, setAsking] = useState<"pause" | "stop-now" | "restart">();
   const [failure, setFailure] = useState<string>();
   const close = () => setAsking(undefined);
   const start = () => {
@@ -118,7 +118,12 @@ export function BotScreen({
             </TabsList>
             <TabsContent value="overview" className="flex flex-col gap-4">
               <BotLookSetting core={core} id={name} saved={changed} />
-              <Now bot={bot} now={now} resume={start} />
+              <Now
+                bot={bot}
+                now={now}
+                resume={start}
+                stopNow={() => setAsking("stop-now")}
+              />
               {waitsForModel(bot) && <ClaudeLogin core={core} waiting />}
               <EngineSetting
                 key={name}
@@ -161,6 +166,16 @@ export function BotScreen({
               paused={paused}
             />
           )}
+          {asking === "stop-now" && (
+            <PauseDialog
+              bot={bot}
+              now={now}
+              stop={(mode) => core.stop(name, mode)}
+              close={close}
+              paused={paused}
+              initial={StopMode.StopNow}
+            />
+          )}
           {asking === "restart" && (
             <RestartDialog
               bot={bot}
@@ -189,10 +204,12 @@ function Now({
   bot,
   now,
   resume,
+  stopNow,
 }: {
   bot: Bot;
   now: number;
   resume: () => void;
+  stopNow: () => void;
 }) {
   const state = stateOf(bot);
   const { current } = bot.activity;
@@ -215,6 +232,21 @@ function Now({
         <p className="text-xs text-muted-foreground">
           Current task: {current.summary}
         </p>
+      )}
+      {state.kind === "pausing" && current && (
+        <div className="flex items-center gap-2">
+          <p className="text-xs text-muted-foreground">
+            A change to the bot waits for this task to end.
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            className="ml-auto"
+            onClick={stopNow}
+          >
+            Stop the task now…
+          </Button>
+        </div>
       )}
       {bot.stopped && (
         <Button size="sm" className="mt-1 self-start" onClick={resume}>

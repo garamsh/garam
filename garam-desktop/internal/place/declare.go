@@ -287,9 +287,12 @@ func (d Described) own() error {
 
 // UpdateBot replaces the Bot name's settings after its current task:
 // it stops the Bot after the task, waits until the task has ended,
-// replaces the object at the revision it then has, and starts it again. A Bot that was stopped stays so. A
-// daemon too old to wait for the task is ErrUnsupported and the Bot is
-// left alone. Whatever fails after the stop starts the Bot again.
+// replaces the object at the revision it then has, and starts it again.
+// Changes of one Bot run one after another. A Bot that is being deleted,
+// or is stopping already, is ErrBotBusy. A Bot that was stopped stays so.
+// A daemon too old to wait for the task is ErrUnsupported and the Bot is
+// left alone. Whatever fails after the stop, ctx ending while the task
+// runs among it, starts the Bot again on the spec it had.
 func (c *Client) UpdateBot(ctx context.Context, name string, s Settings) error {
 	return c.edit(ctx, name, func() error { return c.ensureClass(ctx, s.Environment.Size) },
 		func(spec *declared.BotSpec) { apply(spec, s) })
@@ -342,8 +345,20 @@ func (c *Client) SetModel(ctx context.Context, name, model string) error {
 // is when the task has ended, changes the object at the revision it
 // then has, and starts it again. A Bot that was stopped stays so. Where
 // ctx ends while the task runs, or a start cancels the stop, nothing is
-// changed.
+// changed, and the Bot is started again on the spec it had.
 func (c *Client) edit(ctx context.Context, name string, ready func() error, change func(*declared.BotSpec)) error {
+	if c.guard.isDeleting(name) {
+		return errorx.Wrap(ErrBotBusy, name)
+	}
+	end, err := c.guard.turn(ctx, name)
+	if err != nil {
+		return err
+	}
+	defer end()
+	// A delete asked while this change queued is not undone by it.
+	if c.guard.isDeleting(name) {
+		return errorx.Wrap(ErrBotBusy, name)
+	}
 	before, err := c.Describe(ctx, name)
 	if err != nil {
 		return err
@@ -351,19 +366,25 @@ func (c *Client) edit(ctx context.Context, name string, ready func() error, chan
 	if err := before.own(); err != nil {
 		return err
 	}
+	if before.Stopping {
+		// Another stop is pending, whose Bot starting again would
+		// cancel it.
+		return errorx.Wrap(ErrBotBusy, name)
+	}
 	if ready != nil {
 		if err := ready(); err != nil {
 			return err
 		}
 	}
 	if !before.Stopped {
-		if !before.Stopping {
-			if _, err := c.Stop(ctx, name, StopAfterCurrent); err != nil {
-				return err
-			}
+		if _, err := c.Stop(ctx, name, StopAfterCurrent); err != nil {
+			return err
 		}
 		if err := c.awaitStopped(ctx, name); err != nil {
-			return err
+			// The Bot goes on as it was, on its old spec: the stop
+			// pending is cancelled by a start that the end of ctx
+			// does not stop.
+			return errors.Join(err, c.resume(ctx, name))
 		}
 	}
 	err = c.replaceBot(ctx, name, change)
@@ -374,6 +395,16 @@ func (c *Client) edit(ctx context.Context, name string, ready func() error, chan
 		err = errors.Join(err, fmt.Errorf("%s is stopped and was not started again: %w", name, startErr))
 	}
 	return err
+}
+
+// resume starts the Bot name again after a wait that failed, unless
+// the Bot is gone or someone started it. It is not cut off by ctx.
+func (c *Client) resume(ctx context.Context, name string) error {
+	ctx = context.WithoutCancel(ctx)
+	if _, err := c.Start(ctx, name); err != nil && !errors.Is(err, ErrNotFound) {
+		return fmt.Errorf("%s is stopping and was not started again: %w", name, err)
+	}
+	return nil
 }
 
 // awaitStopped waits until the Bot name has stopped, which a stop after
@@ -428,6 +459,14 @@ const (
 // does, the Bot stays stopped and is not deleted. A daemon too old to
 // wait for the task is ErrUnsupported and the Bot is left alone.
 func (c *Client) DeleteAfterTask(ctx context.Context, name string) (Deletion, error) {
+	// A change of the Bot that runs now ends first; one asked after
+	// this is refused rather than starting the Bot again.
+	defer c.guard.deletes(name)()
+	end, err := c.guard.turn(ctx, name)
+	if err != nil {
+		return "", err
+	}
+	defer end()
 	bot, err := c.Describe(ctx, name)
 	if err != nil {
 		return "", err

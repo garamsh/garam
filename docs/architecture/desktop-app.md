@@ -202,7 +202,11 @@ without actions can report a dismissal as a click.
   pending stop moved it) and starts it again, so the task in hand is
   not cancelled (garamsh/garam#2514). A start while it waits cancels the
   stop and the Bot is left unchanged, as is a Bot whose wait the app's
-  quitting ends. A Bot that was stopped stays so. The page lists
+  quitting ends, which the app starts again on the spec it had. Changes
+  of one Bot run one after another; one asked of a Bot that is being
+  deleted, or is stopping for a pause, is refused, so it never undoes
+  either. The Bot's screen says a change waits for the task and offers
+  to stop it now. A Bot that was stopped stays so. The page lists
   the engines of the catalog, each with what this PC lacks to run it,
   changes a bot's engine through `ParticipantService.SetEngine` so the
   hub's record follows, and asks before the change, saying it restarts

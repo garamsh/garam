@@ -234,6 +234,18 @@ test("pauses after the task by default, and undoes it", async () => {
   expect(row()).toContain("Working");
 });
 
+test("offers to stop a task that a pause or a change waits for", async () => {
+  const core = fake({ ...busy, stopping: true });
+  await openBot(core);
+
+  expect(screen.getByText(/waits for this task to end/)).toBeTruthy();
+  await press("Stop the task now…");
+  expect(core.stop).not.toHaveBeenCalled();
+  await press("Pause now");
+
+  expect(core.stop).toHaveBeenCalledWith("reviewer", "now");
+});
+
 test("pauses now when chosen", async () => {
   const core = fake(busy);
   await openBot(core);

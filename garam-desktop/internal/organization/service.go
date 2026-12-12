@@ -21,6 +21,14 @@ type Account interface {
 	Role(ctx context.Context, id string) (string, error)
 	// BotUsage answers id's use of the default bot cluster this month.
 	BotUsage(ctx context.Context, id string) (BotUsage, error)
+	// Members answers id's people with their roles.
+	Members(ctx context.Context, id string) ([]Member, error)
+	// SetMemberRole changes a member's role in id.
+	SetMemberRole(ctx context.Context, id, member, role string) error
+	// RemoveMember removes a member from id.
+	RemoveMember(ctx context.Context, id, member string) error
+	// TransferOwnership hands the account's ownership of id to member.
+	TransferOwnership(ctx context.Context, id, member string) error
 }
 
 // Participants is who can be shown to an organization.
@@ -58,6 +66,17 @@ type Service interface {
 	// BotUsage answers id's use of the default bot cluster this month,
 	// for a signed-in account that belongs to it.
 	BotUsage(ctx context.Context, id string) (BotUsage, error)
+	// Members answers id's people with their roles, for a signed-in
+	// account that belongs to it.
+	Members(ctx context.Context, id string) ([]Member, error)
+	// SetMemberRole changes a member's role in id. The platform
+	// decides what the account may change.
+	SetMemberRole(ctx context.Context, id, member, role string) error
+	// RemoveMember removes a member from id, with their teams and
+	// projects there.
+	RemoveMember(ctx context.Context, id, member string) error
+	// TransferOwnership hands the account's ownership of id to member.
+	TransferOwnership(ctx context.Context, id, member string) error
 }
 
 type service struct {
@@ -101,6 +120,34 @@ func (s *service) BotUsage(ctx context.Context, id string) (BotUsage, error) {
 		return BotUsage{}, ErrSignedOut
 	}
 	return s.account.BotUsage(ctx, id)
+}
+
+func (s *service) Members(ctx context.Context, id string) ([]Member, error) {
+	if !s.account.SignedIn(ctx) {
+		return nil, ErrSignedOut
+	}
+	return s.account.Members(ctx, id)
+}
+
+func (s *service) SetMemberRole(ctx context.Context, id, member, role string) error {
+	if !s.account.SignedIn(ctx) {
+		return ErrSignedOut
+	}
+	return s.account.SetMemberRole(ctx, id, member, role)
+}
+
+func (s *service) RemoveMember(ctx context.Context, id, member string) error {
+	if !s.account.SignedIn(ctx) {
+		return ErrSignedOut
+	}
+	return s.account.RemoveMember(ctx, id, member)
+}
+
+func (s *service) TransferOwnership(ctx context.Context, id, member string) error {
+	if !s.account.SignedIn(ctx) {
+		return ErrSignedOut
+	}
+	return s.account.TransferOwnership(ctx, id, member)
 }
 
 func (s *service) Overview(ctx context.Context) (Overview, error) {

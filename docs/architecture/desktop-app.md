@@ -74,7 +74,7 @@ joining or creating an organization.
 
 Settings is two groups of sections. The current organization's, by what
 the signed-in person is to it: for an owner or admin, This PC here (the
-main bot, the bots shown to the organization, leaving), groups and
+main bot, the bots shown to the organization, leaving), members, groups and
 leads, permissions and computers; for a member, This PC here and their membership. With no
 organization, Join / Create: joining one of the account's organizations,
 and a link to garam.sh, which makes accounts and organizations. The role
@@ -83,12 +83,18 @@ organization's members; one the organization does not list, or the core
 could not read, is a member's. This PC's group: connectors, secrets,
 automations and bot-to-bot limits. The hub holds the groups on this PC,
 under no organization, and every organization chosen shows the same
-ones. Permissions and computers are read through `AdministrationService`:
+ones. Members lists the organization's people with their roles
+(`OrganizationService.Members`) and changes a role, removes a member or
+hands the owner's ownership over, each through the platform's member
+calls ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-removal-leave-and-ownership-transfer-and-always-keeps-an-owner.md));
+an admin is not offered an owner's row or the owner role, and the
+platform refuses what the role does not allow. Permissions and computers
+are read through `AdministrationService`:
 the organization's permission rules, what the person may do in it as
 `permission-checks` answers (a fixed list of organization-level actions),
 and its clusters (the platform's operators) and bots; the screens change
-nothing. Members and usage have no screen: the core binds none of what
-they read, and they are not listed.
+nothing. Usage has no screen: the core binds none of what it reads, and
+it is not listed.
 
 The app opens on Chat where the PC has a bot, in the hub or at the
 daemon. Where it has none, it opens on the card that makes the first

@@ -4,6 +4,7 @@
 export type {
     BotUsage,
     Joined,
+    Member,
     Organization,
     Overview,
     UsageNotice

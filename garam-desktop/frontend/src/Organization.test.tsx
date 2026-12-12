@@ -91,6 +91,7 @@ test("lists an admin's sections of the organization", async () => {
 
   expect(navItems("Organization · Acme")).toEqual([
     "This PC here",
+    "Members",
     "Groups and leads",
     "Permissions",
     "Computers",

@@ -80,6 +80,20 @@ type UsageNotice struct {
 	At   time.Time `json:"at"`
 }
 
+// Member is one person of an organization, as it lists them
+// (ADR-0241).
+type Member struct {
+	// ID is what the organization's paths name the member by.
+	ID string `json:"id"`
+	// Name is the member's nickname, empty where garam holds none.
+	Name string `json:"name"`
+	// Role is owner, admin or member.
+	Role  string    `json:"role"`
+	Since time.Time `json:"since"`
+	// You says the member is the signed-in account.
+	You bool `json:"you"`
+}
+
 // Record is what the store holds of a joined organization.
 type Record struct {
 	ID       string

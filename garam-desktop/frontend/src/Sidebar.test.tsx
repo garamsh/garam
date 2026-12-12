@@ -113,6 +113,7 @@ test("keeps Settings in two groups, with every screen in one", async () => {
   await screen.findByRole("button", { name: "Groups and leads" });
   expect(sections("Organization · Acme")).toEqual([
     "This PC here",
+    "Members",
     "Groups and leads",
     "Permissions",
     "Computers",

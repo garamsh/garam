@@ -69,6 +69,28 @@ func (s *OrganizationService) BotUsage(ctx context.Context, id string) (organiza
 	return s.organizations.BotUsage(ctx, id)
 }
 
+// Members answers the organization's people with their roles.
+func (s *OrganizationService) Members(ctx context.Context, id string) ([]organization.Member, error) {
+	return s.organizations.Members(ctx, id)
+}
+
+// SetMemberRole changes a member's role in the organization.
+func (s *OrganizationService) SetMemberRole(ctx context.Context, id, member, role string) error {
+	return s.organizations.SetMemberRole(ctx, id, member, role)
+}
+
+// RemoveMember removes a member from the organization with their
+// teams and projects there.
+func (s *OrganizationService) RemoveMember(ctx context.Context, id, member string) error {
+	return s.organizations.RemoveMember(ctx, id, member)
+}
+
+// TransferOwnership hands the signed-in account's ownership of the
+// organization to member.
+func (s *OrganizationService) TransferOwnership(ctx context.Context, id, member string) error {
+	return s.organizations.TransferOwnership(ctx, id, member)
+}
+
 // ProductOrganizations is the organizations as products belong to them.
 type ProductOrganizations struct {
 	Organizations organization.Service
@@ -139,4 +161,44 @@ func (a AccountOrganizations) BotUsage(ctx context.Context, id string) (organiza
 	return organization.BotUsage{
 		Period: usage.Period, Hours: usage.Hours, Limit: usage.Limit, State: usage.State, Notices: notices,
 	}, nil
+}
+
+// Members implements organization.Account.
+func (a AccountOrganizations) Members(ctx context.Context, id string) ([]organization.Member, error) {
+	if a.Client == nil {
+		return nil, organization.ErrSignedOut
+	}
+	listed, err := a.Client.Members(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	members := make([]organization.Member, 0, len(listed))
+	for _, m := range listed {
+		members = append(members, organization.Member{ID: m.ID, Name: m.Name, Role: m.Role, Since: m.Since, You: m.You})
+	}
+	return members, nil
+}
+
+// SetMemberRole implements organization.Account.
+func (a AccountOrganizations) SetMemberRole(ctx context.Context, id, member, role string) error {
+	if a.Client == nil {
+		return organization.ErrSignedOut
+	}
+	return a.Client.SetMemberRole(ctx, id, member, role)
+}
+
+// RemoveMember implements organization.Account.
+func (a AccountOrganizations) RemoveMember(ctx context.Context, id, member string) error {
+	if a.Client == nil {
+		return organization.ErrSignedOut
+	}
+	return a.Client.RemoveMember(ctx, id, member)
+}
+
+// TransferOwnership implements organization.Account.
+func (a AccountOrganizations) TransferOwnership(ctx context.Context, id, member string) error {
+	if a.Client == nil {
+		return organization.ErrSignedOut
+	}
+	return a.Client.TransferOwnership(ctx, id, member)
 }

@@ -49,6 +49,13 @@ export function Leave(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * Members answers the organization's people with their roles.
+ */
+export function Members(id: string): $CancellablePromise<organization$0.Member[] | null> {
+    return $Call.ByID(408817713, id);
+}
+
+/**
  * Overview answers the current organization, empty for this PC only,
  * the joined ones and, while an account is signed in, those it could
  * join.
@@ -58,12 +65,27 @@ export function Overview(): $CancellablePromise<organization$0.Overview> {
 }
 
 /**
+ * RemoveMember removes a member from the organization with their
+ * teams and projects there.
+ */
+export function RemoveMember(id: string, member: string): $CancellablePromise<void> {
+    return $Call.ByID(3108944676, id, member);
+}
+
+/**
  * Role answers the role the signed-in account holds in the
  * organization: owner, admin or member, empty while the organization
  * does not list it.
  */
 export function Role(id: string): $CancellablePromise<string> {
     return $Call.ByID(2504410102, id);
+}
+
+/**
+ * SetMemberRole changes a member's role in the organization.
+ */
+export function SetMemberRole(id: string, member: string, role: string): $CancellablePromise<void> {
+    return $Call.ByID(3708704208, id, member, role);
 }
 
 /**
@@ -79,4 +101,12 @@ export function SetPublished(id: string, bots: string[] | null): $CancellablePro
  */
 export function SetRepresentative(id: string, bot: string): $CancellablePromise<organization$0.Joined> {
     return $Call.ByID(1248747803, id, bot);
+}
+
+/**
+ * TransferOwnership hands the signed-in account's ownership of the
+ * organization to member.
+ */
+export function TransferOwnership(id: string, member: string): $CancellablePromise<void> {
+    return $Call.ByID(1735600318, id, member);
 }

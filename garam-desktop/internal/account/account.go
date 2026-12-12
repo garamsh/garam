@@ -268,6 +268,105 @@ func (c *Client) Role(ctx context.Context, org string) (string, error) {
 	return "", nil
 }
 
+// Member is one person of an organization, as it lists them.
+type Member struct {
+	// ID is the member's GRN, which the API's paths name them by.
+	ID string
+	// Name is the member's nickname, empty where their user row is
+	// gone.
+	Name string
+	// Role is owner, admin or member.
+	Role  string
+	Since time.Time
+	// You says the member is the signed-in person.
+	You bool
+}
+
+// Members lists org's people with their roles, the signed-in person
+// marked. The route needs the member role; a refusal is the error.
+func (c *Client) Members(ctx context.Context, org string) ([]Member, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	me, err := api.MeWithResponse(ctx)
+	if err != nil {
+		return nil, errorx.Wrap(err, "read who is signed in", errorx.KindUnavailable)
+	}
+	if me.JSON200 == nil {
+		return nil, refusal(me.HTTPResponse, me.Body)
+	}
+	resp, err := api.ListOrgMembersWithResponse(ctx, org)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list organization members", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return nil, refusal(resp.HTTPResponse, resp.Body)
+	}
+	members := make([]Member, 0, len(*resp.JSON200))
+	for _, m := range *resp.JSON200 {
+		member := Member{ID: m.UserGrn, Role: string(m.Role), Since: m.Since, You: m.UserGrn == me.JSON200.Grn}
+		if m.Nickname != nil {
+			member.Name = *m.Nickname
+		}
+		members = append(members, member)
+	}
+	return members, nil
+}
+
+// SetMemberRole changes a member's role in org (ADR-0241). The
+// platform refuses what the caller's role does not allow and
+// demoting the last owner.
+func (c *Client) SetMemberRole(ctx context.Context, org, member, role string) error {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.UpdateOrgMemberWithResponse(ctx, org, member, platformsdk.MemberUpdate{Role: platformsdk.Role(role)})
+	if err != nil {
+		return errorx.Wrap(err, "change the member's role", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return refusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
+// RemoveMember removes a member from org with their team and project
+// memberships in it (ADR-0241).
+func (c *Client) RemoveMember(ctx context.Context, org, member string) error {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.RemoveOrgMemberWithResponse(ctx, org, member)
+	if err != nil {
+		return errorx.Wrap(err, "remove the member", errorx.KindUnavailable)
+	}
+	if resp.StatusCode() != http.StatusNoContent {
+		return refusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
+// TransferOwnership hands the signed-in person's ownership of org to
+// member, who becomes an owner while the person takes the role member
+// held (ADR-0241).
+func (c *Client) TransferOwnership(ctx context.Context, org, member string) error {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.TransferOrgOwnershipWithResponse(ctx, org, platformsdk.OwnershipTransfer{To: member})
+	if err != nil {
+		return errorx.Wrap(err, "hand the ownership over", errorx.KindUnavailable)
+	}
+	if resp.StatusCode() != http.StatusNoContent {
+		return refusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
 // Notice is one thing an organization was told about its bot usage.
 type Notice struct {
 	// Kind is warning, limit or stopped.
@@ -471,6 +570,8 @@ func refusal(resp *http.Response, body []byte) error {
 		kind = errorx.KindPermissionDenied
 	case http.StatusNotFound:
 		kind = errorx.KindNotFound
+	case http.StatusConflict:
+		kind = errorx.KindFailedPrecondition
 	case http.StatusBadRequest:
 		kind = errorx.KindInvalidArgument
 	case http.StatusTooManyRequests:

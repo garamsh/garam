@@ -3,6 +3,7 @@ package account_test
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -46,6 +47,9 @@ type fake struct {
 	agents []string
 	// unlisted leaves the person out of an organization's members.
 	unlisted bool
+	// changes records the member writes the platform took, as
+	// "METHOD path body".
+	changes []string
 }
 
 func newFake() *fake {
@@ -142,6 +146,22 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			out = append(out, map[string]any{"grn": grn.Org(f.orgs[i]).String(), "name": f.orgs[i], "createdAt": time.Unix(0, 0)})
 		}
 		send(w, out)
+	case len(parts) == 4 && parts[2] == "members" && r.Method != http.MethodGet:
+		body, _ := io.ReadAll(r.Body)
+		f.mu.Lock()
+		f.changes = append(f.changes, r.Method+" "+path+" "+strings.TrimSpace(string(body)))
+		f.mu.Unlock()
+		if r.Method == http.MethodDelete {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		send(w, map[string]any{"userGrn": parts[3], "role": "member", "since": time.Unix(0, 0)})
+	case len(parts) == 3 && parts[2] == "transfer-ownership":
+		body, _ := io.ReadAll(r.Body)
+		f.mu.Lock()
+		f.changes = append(f.changes, r.Method+" "+path+" "+strings.TrimSpace(string(body)))
+		f.mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
 	case len(parts) == 3 && parts[2] == "members":
 		members := []map[string]any{{"userGrn": "grn:user:u-9", "role": "owner", "since": time.Unix(0, 0)}}
 		if !f.unlisted {
@@ -313,6 +333,57 @@ func TestRole_AnswersARefusalOfTheMembersAndNeverARole(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, errorx.KindPermissionDenied, errorx.KindOf(err))
 	assert.Empty(t, got)
+}
+
+func TestMembers_ListTheOrganizationsPeopleAndMarkThePerson(t *testing.T) {
+	c, _ := signedIn(t, newFake())
+
+	got, err := c.Members(t.Context(), "acme")
+
+	require.NoError(t, err)
+	assert.Equal(t, []account.Member{
+		{ID: "grn:user:u-9", Role: "owner", Since: time.Unix(0, 0)},
+		{ID: "grn:user:u-1", Role: "admin", Since: time.Unix(0, 0), You: true},
+	}, got)
+}
+
+func TestMemberChanges_AreSentToTheOrganizationsMemberRoutes(t *testing.T) {
+	f := newFake()
+	c, _ := signedIn(t, f)
+
+	require.NoError(t, c.SetMemberRole(t.Context(), "acme", "grn:user:u-9", "member"))
+	require.NoError(t, c.RemoveMember(t.Context(), "acme", "grn:user:u-9"))
+	require.NoError(t, c.TransferOwnership(t.Context(), "acme", "grn:user:u-9"))
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	assert.Equal(t, []string{
+		`PATCH /orgs/acme/members/grn:user:u-9 {"role":"member"}`,
+		"DELETE /orgs/acme/members/grn:user:u-9 ",
+		`POST /orgs/acme/transfer-ownership {"to":"grn:user:u-9"}`,
+	}, f.changes)
+}
+
+func TestMemberChanges_AnswerARefusalWithItsKind(t *testing.T) {
+	for status, kind := range map[int]errorx.Kind{
+		http.StatusForbidden: errorx.KindPermissionDenied,
+		http.StatusConflict:  errorx.KindFailedPrecondition,
+	} {
+		f := newFake()
+		c, _ := signedIn(t, f)
+		f.mu.Lock()
+		f.refuse = status
+		f.mu.Unlock()
+
+		for name, err := range map[string]error{
+			"role":     c.SetMemberRole(t.Context(), "acme", "grn:user:u-9", "member"),
+			"remove":   c.RemoveMember(t.Context(), "acme", "grn:user:u-9"),
+			"transfer": c.TransferOwnership(t.Context(), "acme", "grn:user:u-9"),
+		} {
+			require.Error(t, err, name)
+			assert.Equal(t, kind, errorx.KindOf(err), name)
+		}
+	}
 }
 
 func TestBotUsage_IsTheMonthsHoursAgainstTheLimit(t *testing.T) {

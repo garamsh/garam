@@ -1021,3 +1021,11 @@ func (signedIn) Role(context.Context, string) (string, error) { return "owner", 
 func (signedIn) BotUsage(context.Context, string) (organization.BotUsage, error) {
 	return organization.BotUsage{}, nil
 }
+
+func (signedIn) Members(context.Context, string) ([]organization.Member, error) { return nil, nil }
+
+func (signedIn) SetMemberRole(context.Context, string, string, string) error { return nil }
+
+func (signedIn) RemoveMember(context.Context, string, string) error { return nil }
+
+func (signedIn) TransferOwnership(context.Context, string, string) error { return nil }

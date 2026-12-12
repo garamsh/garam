@@ -14,6 +14,10 @@ export const stubOrganization: Pick<
   | "setPublished"
   | "organizationRole"
   | "botUsage"
+  | "members"
+  | "setMemberRole"
+  | "removeMember"
+  | "transferOwnership"
 > = {
   ...stubAdministration,
   organizations: async () => ({
@@ -56,6 +60,10 @@ export const stubOrganization: Pick<
     state: "ok",
     notices: [],
   }),
+  members: async () => [],
+  setMemberRole: async () => {},
+  removeMember: async () => {},
+  transferOwnership: async () => {},
 };
 
 // A core whose PC joined these organizations and works in current, where

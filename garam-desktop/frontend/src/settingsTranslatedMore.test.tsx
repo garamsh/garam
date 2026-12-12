@@ -5,7 +5,9 @@ import { Automations } from "./Automations";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { Connectors } from "./Connectors";
 import { HubSettings } from "./HubSettings";
+import { EngineSetting } from "./EngineSetting";
 import { LanguageProvider } from "./i18n";
+import { ModelSetting } from "./ModelSetting";
 import { Secrets } from "./Secrets";
 
 afterEach(() => {
@@ -124,4 +126,53 @@ test("the Claude login is in Korean", async () => {
 
   expect(await screen.findByText("로그인되어 있지 않습니다.")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Claude에 로그인" })).toBeTruthy();
+});
+
+const settingsCore = {
+  readBot: async () => ({
+    owner: "cluster",
+    origin: "",
+    settings: { definition: { harness: "claude", model: "" } },
+  }),
+  engines: async () => [
+    {
+      id: "claude",
+      name: "Claude",
+      installed: true,
+      signIn: { kind: "", command: "" },
+      models: [{ id: "m", name: "M" }],
+    },
+    {
+      id: "other",
+      name: "Other",
+      installed: false,
+      signIn: { kind: "", command: "" },
+      models: [],
+    },
+  ],
+  login: async () => ({}),
+};
+
+test("the model and engine settings are in Korean", async () => {
+  korean(
+    <>
+      <ModelSetting
+        core={settingsCore as never}
+        bot={{ name: "ada" } as never}
+        now={0}
+        changed={() => {}}
+      />
+      <EngineSetting
+        core={settingsCore as never}
+        bot={{ name: "ada", stopping: false } as never}
+        now={0}
+        changed={() => {}}
+      />
+    </>,
+  );
+
+  expect(await screen.findByText("모델")).toBeTruthy();
+  expect(screen.getByText("변경하면 봇이 다시 시작됩니다.")).toBeTruthy();
+  expect(screen.getByText("엔진")).toBeTruthy();
+  expect(screen.getByRole("option", { name: "Other (설치되지 않음)" })).toBeTruthy();
 });

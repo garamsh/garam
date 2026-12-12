@@ -1394,6 +1394,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/bot-creation-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the bots an organization asked its members to create. Requires `iam:bot.request`.
+         * @description Every request of the organization in every state, newest first, at most 1000, each with the SOUL it carries. An accepted request names the bot it created, which is an agent of the organization: `ownedBy` is always `organization` (ADR-0257).
+         */
+        get: operations["listBotCreationRequests"];
+        put?: never;
+        /**
+         * Ask a member to create a bot for the organization. Requires `iam:bot.request`.
+         * @description Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
+         */
+        post: operations["requestBotCreation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/bot-creation-requests/{request}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take back a request the member has not answered. Requires `iam:bot.request`. */
+        post: operations["withdrawBotCreationRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/bot-creation-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the requests organizations made of the signed-in person.
+         * @description The requests of the organizations the caller is a member of, in every state, newest first, at most 1000, each with the SOUL the person is to read before answering.
+         */
+        get: operations["listMyBotCreationRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/bot-creation-requests/{request}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a request, which creates the bot as an agent of the organization.
+         * @description The bot is created in the same transaction that records the answer, with its own identity and queue, and belongs to the organization, which keeps it if the person leaves. A request of an organization the person has left is not found.
+         */
+        post: operations["acceptBotCreationRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/bot-creation-requests/{request}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refuse a request. Nothing is created. */
+        post: operations["refuseBotCreationRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/registered-bots": {
         parameters: {
             query?: never;
@@ -3595,6 +3693,50 @@ export interface components {
             /** Format: date-time */
             endedAt?: string;
         };
+        BotCreationAsk: {
+            /** @description The GRN of the member asked to create the bot. */
+            user: string;
+            name: string;
+            soul: string;
+        };
+        BotCreationRequest: {
+            id: string;
+            /** @description The organization's slug. */
+            org: string;
+            name: string;
+            /** @description What the organization wants the bot to start from. It never changes. */
+            soul: string;
+            /**
+             * @description lapsed is a request nobody answered before expiresAt; it no longer counts toward the person's cap and cannot be answered.
+             * @enum {string}
+             */
+            state: "asked" | "accepted" | "refused" | "withdrawn" | "lapsed";
+            /**
+             * @description A bot made by request belongs to the organization, never to the person.
+             * @enum {string}
+             */
+            ownedBy: "organization";
+            /** @description The GRN of the agent an acceptance created. */
+            bot?: string;
+            person: components["schemas"]["BotCreationPerson"];
+            requestedBy: components["schemas"]["BotCreationPerson"];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When an unanswered request lapses, 30 days after it was made.
+             */
+            expiresAt: string;
+            /** Format: date-time */
+            decidedAt?: string;
+        };
+        BotCreationPerson: {
+            grn: string;
+            name: string;
+        };
+        BotCreationRequestList: {
+            requests: components["schemas"]["BotCreationRequest"][];
+        };
         RegisteredBotList: {
             bots: components["schemas"]["RegisteredBot"][];
         };
@@ -3911,6 +4053,8 @@ export interface components {
         provider: string;
         /** @description A registered bot's mail identifier. */
         registeredBotMailId: string;
+        /** @description A bot creation request's identifier. */
+        botCreationRequest: string;
         /** @description A registered bot's identifier (the last GRN segment). */
         registeredBotSlug: string;
         /** @description Organization identifier (the last GRN segment). */
@@ -6610,6 +6754,172 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotCreationRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotCreationRequestList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    requestBotCreation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotCreationAsk"];
+            };
+        };
+        responses: {
+            /** @description The request, as `asked`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotCreationRequest"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    withdrawBotCreationRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A bot creation request's identifier. */
+                request: components["parameters"]["botCreationRequest"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request, as `withdrawn`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotCreationRequest"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyBotCreationRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotCreationRequestList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    acceptBotCreationRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A bot creation request's identifier. */
+                request: components["parameters"]["botCreationRequest"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request, as `accepted`, naming the bot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotCreationRequest"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    refuseBotCreationRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A bot creation request's identifier. */
+                request: components["parameters"]["botCreationRequest"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request, as `refused`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotCreationRequest"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

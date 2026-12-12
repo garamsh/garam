@@ -329,6 +329,18 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listAgentEvents", Method: "GET", Path: "/orgs/{org}/agents/{agent}/events",
+		Words: []string{"agents", "events"}, Verb: "list", Short: "List an agent's recent changes of state. Requires the `member` role.",
+		Args: []string{"agent"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "Maximum entries to return; 0 means no limit."},
+		},
+		Columns: []string{"at", "kind", "state", "previous"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListAgentEventsRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
 		ID: "listSendEvents", Method: "GET", Path: "/orgs/{org}/send-events",
 		Words: []string{"send-events"}, Verb: "list", Short: "List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.",
 		Args: []string(nil), FromOrg: true,

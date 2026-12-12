@@ -575,6 +575,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/members/{member}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a member from the organization. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+         * @description Deletes the membership and the member's group and project memberships in this organization in one transaction, so the member loses access on the next authorization check. Their sessions and their memberships in other organizations stand. A policy attached to the member stays. Removing the last owner is refused with 409 `last_owner`; a member leaves with `leaveOrg`.
+         */
+        delete: operations["removeOrgMember"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
+         * @description An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role.
+         */
+        patch: operations["updateOrgMember"];
+        trace?: never;
+    };
+    "/orgs/{org}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave the organization. Requires membership.
+         * @description Removes the caller's own membership as `removeOrgMember` removes one, and asks for no role beyond membership. The last owner cannot leave: 409 `last_owner`, until another member is made an owner or the organization is deleted.
+         */
+        post: operations["leaveOrg"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/transfer-ownership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand the caller's ownership to another member. Requires `iam:org.delete`.
+         * @description Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. A member who already owns the organization is 409: there is nothing to hand over. The answer waits until the policy service holds both roles.
+         */
+        post: operations["transferOrgOwnership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/groups": {
         parameters: {
             query?: never;
@@ -749,6 +813,26 @@ export interface paths {
          * @description Authorized on `iam:bot.read` on the organization. Leaves out each agent whose own `iam:bot.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
          */
         get: operations["listAgents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/agents/{agent}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List an agent's recent changes of state. Requires the `member` role.
+         * @description The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. `limit` defaults to 20 and is at most 100.
+         */
+        get: operations["listAgentEvents"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1257,6 +1341,26 @@ export interface paths {
          * @description Withdraws the key (ADR-0184 decision 7): the next request presenting a token exchanged under it is refused, on a connection already open too. The key's record stays, listed as `revoked`, and a rotation to it is refused. Withdrawing a key already withdrawn answers 204 again. Authorized as `iam:instance.reissue` on the installation, as withdrawing an operator's key is `iam:operator.reissue`.
          */
         delete: operations["revokeInstanceKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/bot-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the organization's use of the default bot cluster this month. Requires the `member` role.
+         * @description The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
+         */
+        get: operations["getBotUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2129,6 +2233,13 @@ export interface components {
             /** Format: date-time */
             since: string;
         };
+        MemberUpdate: {
+            role: components["schemas"]["Role"];
+        };
+        OwnershipTransfer: {
+            /** @description GRN of the member who becomes an owner. */
+            to: string;
+        };
         /** @description What deleting one organization would destroy, read from the server rather than assembled from what a caller happens to hold. A count taken from a list the caller already has is wrong exactly when that list is filtered or stale, which is when the answer matters most. */
         OrgDeletionPreview: {
             counts: components["schemas"]["OrgDeletionCounts"];
@@ -2572,6 +2683,30 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /**
+             * Format: date-time
+             * @description When the agent entered the provisioning state it reports now. For a `ready` agent this is when its setup finished.
+             */
+            provisioningSince: string;
+            /**
+             * Format: date-time
+             * @description When the agent entered the runtime state it reports now.
+             */
+            runtimeSince: string;
+        };
+        /** @description One change of an agent's state. */
+        AgentEvent: {
+            /** Format: date-time */
+            at: string;
+            /**
+             * @description Which of the two states changed.
+             * @enum {string}
+             */
+            kind: "provisioning" | "runtime";
+            /** @description The state the agent entered. */
+            state: string;
+            /** @description The state it left. */
+            previous: string;
         };
         CredentialEvent: {
             subjectGrn: string;
@@ -2947,6 +3082,30 @@ export interface components {
         DeclarationList: {
             declarations: components["schemas"]["Declaration"][];
         };
+        /** @description An organization's month of the default bot cluster (ADR-0237). */
+        BotUsage: {
+            /**
+             * Format: date
+             * @description The first day of the month, UTC.
+             */
+            period: string;
+            /** @description Bot-hours counted this month. */
+            hours: number;
+            /** @description The bot-hours the month allows: the organization's own limit, else the deployment's configured default. */
+            limit: number;
+            /**
+             * @description `warning` from the configured share of the limit, `limit` once the month's hours are all used and the next exchange is refused.
+             * @enum {string}
+             */
+            state: "ok" | "warning" | "limit";
+            /** @description What the organization was told this month, once each. */
+            notices: {
+                /** @enum {string} */
+                kind: "warning" | "limit" | "stopped";
+                /** Format: date-time */
+                at: string;
+            }[];
+        };
         /** @description Whether a bot can take a message, as garam judges it from what its place reported and by garam's own clock (ADR-0197). */
         BotAvailability: {
             /** @description The bot's GRN. */
@@ -3140,7 +3299,7 @@ export interface components {
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
             message: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `message`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. The same reason answers a grant or a withdrawal of an organization's consent when the policy service has not applied it in that time: the half is stored and stays so, and until the service applies it the policy service decides by the consents it last held. Repeating the request changes nothing. The answer names the organization that granted or withdrew in `resource`. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `message`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. The same reason answers a grant or a withdrawal of an organization's consent when the policy service has not applied it in that time: the half is stored and stays so, and until the service applies it the policy service decides by the consents it last held. Repeating the request changes nothing. The answer names the organization that granted or withdrew in `resource`. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
@@ -4084,6 +4243,123 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    removeOrgMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Member GRN of a user or agent. */
+                member: components["parameters"]["member"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Member removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateOrgMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Member GRN of a user or agent. */
+                member: components["parameters"]["member"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberUpdate"];
+            };
+        };
+        responses: {
+            /** @description The membership as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    leaveOrg: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller left. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    transferOrgOwnership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnershipTransfer"];
+            };
+        };
+        responses: {
+            /** @description Ownership handed over. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
     listGroups: {
         parameters: {
             query?: {
@@ -4585,6 +4861,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Agent"][];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAgentEvents: {
+        parameters: {
+            query?: {
+                /** @description Maximum entries to return; 0 means no limit. */
+                limit?: components["parameters"]["limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Agent identifier (the last GRN segment). */
+                agent: components["parameters"]["agent"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentEvent"][];
                 };
             };
             400: components["responses"]["Error"];
@@ -5636,6 +5944,33 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getBotUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The month's usage. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotUsage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getBotAvailability: {

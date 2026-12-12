@@ -13,8 +13,10 @@ export type {
     Conversation,
     Entry,
     Event,
+    FileInfo,
     Mail,
     Message,
     Request,
-    Thread
+    Thread,
+    Upload
 } from "./models.js";

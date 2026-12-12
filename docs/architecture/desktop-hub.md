@@ -81,6 +81,13 @@ The app around them is [desktop-app.md](./desktop-app.md).
   conversation it answers. `internal/app/` binds
   sending, conversations, the inbox, held messages, grant requests and
   the settings to the page.
+- The owner's chat carries up to 10 files, each up to 10 MiB and all up
+  to 25 MiB (`MessageService.SendMessageWithFiles`). The hub keeps each
+  file's name, type and bytes in `message_files` with the message; an
+  entry lists name, type and size, and `MessageService.MessageFile`
+  answers one file's bytes. The bot's task input does not carry them: the
+  daemon's message request has no file parts, and a container or mvmd
+  workspace cannot read a PC path (#2676).
 - Every send is decided by `Check` and kept in the same step, one send
   at a time. A bot sends only from the task it has in hand, the one it
   was given or else its oldest pending one: what it sends, a reply

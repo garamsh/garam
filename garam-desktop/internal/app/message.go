@@ -26,6 +26,23 @@ func (s *MessageService) SendMessage(ctx context.Context, bot, body string) (mes
 	return s.send(ctx, message.Draft{Kind: message.KindChat, Recipient: bot, Body: body})
 }
 
+// SendMessageWithFiles keeps the owner's chat to the bot in a
+// conversation of it, "default" or a topic's id from Threads, with the
+// files attached to it. The core keeps their bytes.
+func (s *MessageService) SendMessageWithFiles(
+	ctx context.Context, bot, thread, body string, files []message.Upload,
+) (message.Message, error) {
+	return s.send(ctx, message.Draft{
+		Kind: message.KindChat, Recipient: bot, Body: body, Thread: thread, Files: files,
+	})
+}
+
+// MessageFile answers the file at index of a message of the owner's
+// chat, in the order it was attached.
+func (s *MessageService) MessageFile(ctx context.Context, id string, index int) (message.Upload, error) {
+	return s.messages.File(ctx, id, index)
+}
+
 // SendMessageIn keeps the owner's chat to the bot in a conversation of
 // it: "default" or a topic's id from Threads.
 func (s *MessageService) SendMessageIn(ctx context.Context, bot, thread, body string) (message.Message, error) {

@@ -47,6 +47,10 @@ export { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/interna
 export type Participant = participant.Participant;
 export type NewBot = participant.NewBot;
 export type Entry = message.Entry;
+export type FileInfo = message.FileInfo;
+// A file to attach to a chat message; data is the file's bytes as base64,
+// which is how the bindings carry bytes.
+export type Upload = message.Upload;
 // One message as the hub keeps it.
 export type Sent = message.Message;
 export type Conversation = message.Conversation;
@@ -148,6 +152,25 @@ export const hubCore = {
       await MessageService.SendMessage(bot, body);
     }
   },
+  // Sends the chat with files attached, in the default conversation or a
+  // topic's; the core keeps each file's bytes and lists its name, type and
+  // size on the entry.
+  sendWithFiles: async (
+    bot: string,
+    body: string,
+    files: Upload[],
+    thread?: string,
+  ) => {
+    await MessageService.SendMessageWithFiles(
+      bot,
+      thread || DEFAULT_THREAD,
+      body,
+      files,
+    );
+  },
+  // The file at index of a message, in the order it was attached.
+  messageFile: async (message: string, index: number) =>
+    await MessageService.MessageFile(message, index),
   // repliedTo is the mail this one answers, empty for none.
   sendMail: async (recipient: string, body: string, repliedTo: string) => {
     await MessageService.SendMail(recipient, body, repliedTo);

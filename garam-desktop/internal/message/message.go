@@ -63,7 +63,44 @@ type Message struct {
 	// Thread is the conversation of the owner and a bot the chat is in:
 	// DefaultThread or the identifier of one of the bot's topic threads.
 	Thread string `json:"thread,omitempty"`
+	// Files lists what the message carries: name, type and size of each
+	// attached file, in the order they were attached. Their bytes are
+	// read through MessageService.MessageFile.
+	Files []FileInfo `json:"files,omitempty"`
+	// Uploads holds the bytes of the files a message being sent carries,
+	// for the repository to keep with it; no message that was read has
+	// them.
+	Uploads []Upload `json:"-"`
 }
+
+// FileInfo is what a message says of one file attached to it.
+type FileInfo struct {
+	Name string `json:"name"`
+	// Type is the file's media type.
+	Type string `json:"type"`
+	// Size is the file's bytes.
+	Size int64 `json:"size"`
+}
+
+// Upload is a file attached to a message being sent.
+type Upload struct {
+	Name string `json:"name"`
+	// Type is the file's media type, empty where it is not known.
+	Type string `json:"type"`
+	Data []byte `json:"data"`
+}
+
+// The most files a message carries, and the most bytes of one file and
+// of all of them.
+const (
+	MaxFiles     = 10
+	MaxFileBytes = 10 << 20
+	MaxFilesSize = 25 << 20
+	// MaxFileName is the most characters of a file's name.
+	MaxFileName = 255
+	// DefaultFileType is the type of a file sent with none.
+	DefaultFileType = "application/octet-stream"
+)
 
 // DefaultThread is the identifier of a bot's default conversation. Every
 // message is in one thread; the default has no record, each topic thread
@@ -100,6 +137,9 @@ type Draft struct {
 	// thread, except for a bot's chat to the owner from a task the owner
 	// sent in a thread: that answers the task's thread.
 	Thread string
+	// Files are the files the message carries; only the owner's chat to
+	// a bot carries any.
+	Files []Upload
 	// Task is the task a bot sends from, the one it has in hand: what it
 	// sends is in that task's wake chain (ADR-0219 decision 9). The
 	// owner sends from none.
@@ -271,6 +311,12 @@ var (
 	// ErrBody is a message without text, or one whose request to the
 	// daemon, escapes included, is larger than the daemon reads.
 	ErrBody = errorx.New(errorx.KindInvalidArgument, "a message is empty or longer than the daemon takes")
+	// ErrFiles is files a message cannot carry: too many, too large, one
+	// without a name or one on a message that is not the owner's chat.
+	ErrFiles = errorx.New(errorx.KindInvalidArgument,
+		"a chat carries up to 10 named files, each up to 10 MiB and all up to 25 MiB")
+	// ErrNoFile is a file a message does not hold.
+	ErrNoFile = errorx.New(errorx.KindNotFound, "no such file on the message")
 	// ErrKind is a message that is neither chat nor mail.
 	ErrKind = errorx.New(errorx.KindInvalidArgument, "a message is chat or mail")
 	// ErrThread is a thread the chat cannot be in: none, another bot's,

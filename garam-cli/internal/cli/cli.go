@@ -2,19 +2,14 @@
 // the one client CLI of every service (ADR-0120, ADR-0133): the user
 // commands a person signs in and reads garam's objects with —
 // `login`, `logout`, `whoami`, `orgs`, `operators`, `agents` — the
-// commands derived from the platform's browser API (ADR-0122) and,
-// under `cowork`, from cowork's, and `mcp cowork`, the stdio bridge to
-// cowork's tools. They reach each service through its SDK under lib/,
-// and cowork's tools through its MCP endpoint. Commands are
+// commands derived from the platform's browser API (ADR-0122). They
+// reach the service through its SDK under lib/. Commands are
 // constructed here; cmd/garam only executes the root.
 //
 // Configuration is via environment variables:
 //
 //	GARAM_ENDPOINT         the garam a user command talks to (default
 //	                       "https://garam.sh"; --endpoint overrides it)
-//	COWORK_ENDPOINT        the cowork a cowork command talks to
-//	                       (default "https://cowork.garam.sh";
-//	                       --cowork-endpoint overrides it)
 //	XDG_CONFIG_HOME        where a user command keeps its credentials
 //	                       file, under garam/ (default ~/.config)
 package cli
@@ -36,15 +31,13 @@ func NewRootCommand() *cobra.Command {
 		// its other lines with.
 		SilenceErrors: true,
 	}
-	cowork, coworkAt := newCoworkCommand()
 	for _, user := range []*cobra.Command{
 		newLoginCommand(), newLogoutCommand(), newWhoamiCommand(),
-		newOrgsCommand(), newAgentsCommand(), cowork, newMCPCommand(),
+		newOrgsCommand(), newAgentsCommand(),
 	} {
 		root.AddCommand(user)
 	}
 	addAPICommands(root, apiOperations, platformServer)
-	addAPICommands(root, coworkOperations, coworkAt)
 	for _, name := range userCommandNames(root) {
 		for _, c := range root.Commands() {
 			if c.Name() == name {
@@ -85,9 +78,8 @@ type envName string
 
 // The environment the client reads.
 const (
-	envEndpoint       envName = "GARAM_ENDPOINT"
-	envCoworkEndpoint envName = "COWORK_ENDPOINT"
-	envXDGConfigHome  envName = "XDG_CONFIG_HOME"
+	envEndpoint      envName = "GARAM_ENDPOINT"
+	envXDGConfigHome envName = "XDG_CONFIG_HOME"
 )
 
 // envOr reads a declared name, or the fallback when it is unset or

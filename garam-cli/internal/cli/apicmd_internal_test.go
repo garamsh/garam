@@ -37,7 +37,6 @@ func TestAPIOperations_PlaceEveryOperationOfTheSpecification(t *testing.T) {
 		// The counts docs/architecture/cli.md §Coverage states; an
 		// operation added or removed changes both.
 		{"../../../platform/api/openapi.yaml", "commands.yaml", apiOperations, 130},
-		{"../../../cowork/api/openapi.yaml", "cowork.yaml", coworkOperations, 28},
 	} {
 		t.Run(tc.config, func(t *testing.T) {
 			raw, err := os.ReadFile(tc.spec)
@@ -402,46 +401,4 @@ func TestInvitationsGet_SendsNoSession(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, presented["/api/invitations/inv_token"], "no session is sent where none is asked for")
 	assert.Equal(t, "Bearer access", presented["/api/orgs/acme"])
-}
-
-// TestCoworkCommand_CallsCoworkAsThePlatformSession: a derived cowork
-// command goes to the cowork --cowork-endpoint names, in the saved
-// workspace, with the bearer of the session kept for the platform
-// --endpoint names. The platform is never called, which is the control
-// that the request reached cowork and not the session's endpoint.
-func TestCoworkCommand_CallsCoworkAsThePlatformSession(t *testing.T) {
-	var asked, presented string
-	cowork := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		asked, presented = r.URL.Path, r.Header.Get("Authorization")
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"id":"p1","title":"Retro","position":0}`))
-	}))
-	t.Cleanup(cowork.Close)
-	var platformCalls atomic.Int32
-	platform := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		platformCalls.Add(1)
-		w.WriteHeader(http.StatusNotFound)
-	}))
-	t.Cleanup(platform.Close)
-	signedInTo(t, platform.URL)
-
-	stdout, stderr, _, err := runRoot(t, "cowork", "pages", "get", "p1",
-		"--endpoint", platform.URL, "--cowork-endpoint", cowork.URL)
-	require.NoError(t, err, stderr)
-	assert.Equal(t, "/api/orgs/acme/pages/p1", asked)
-	assert.Equal(t, "Bearer access", presented)
-	assert.Regexp(t, `(?m)^TITLE\s+Retro$`, stdout)
-	assert.Zero(t, platformCalls.Load())
-}
-
-// TestCoworkCommand_RefusesACoworkTheTokensWouldCrossInTheClear: the
-// session's bearer goes to cowork, so cowork's address is held to the
-// platform endpoint's terms and nothing is sent to an http one that is
-// not loopback.
-func TestCoworkCommand_RefusesACoworkTheTokensWouldCrossInTheClear(t *testing.T) {
-	signedInTo(t, "https://garam.sh")
-	_, _, cmd, err := runRoot(t, "cowork", "pages", "list", "--endpoint", "https://garam.sh",
-		"--cowork-endpoint", "http://cowork.example")
-	require.Error(t, err)
-	assert.Equal(t, ExitInvalid, ExitCode(cmd, err))
 }

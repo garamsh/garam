@@ -21,7 +21,7 @@ func TestGaram_TheBuiltClientStartsAndExitsByKind(t *testing.T) {
 
 	help, err := exec.Command(bin, "--help").Output()
 	require.NoError(t, err)
-	for _, name := range []string{"login", "logout", "whoami", "orgs", "agents", "operators", "cowork", "mcp"} {
+	for _, name := range []string{"login", "logout", "whoami", "orgs", "agents", "operators"} {
 		assert.Contains(t, string(help), "  "+name+" ", "--help lists %s", name)
 	}
 	assert.NotContains(t, string(help), "  serve ", "the server commands are not the client's")

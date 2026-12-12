@@ -111,6 +111,9 @@ function Engine({
   return (
     <section aria-label={name} className="flex flex-col gap-2">
       <h2 className="text-lg font-semibold">{name}</h2>
+      {accounts.length > 1 && (
+        <p className="text-xs text-muted-foreground">{t("aiAccounts.order")}</p>
+      )}
       {failure && (
         <p role="alert" className="text-sm text-destructive">
           {failure}

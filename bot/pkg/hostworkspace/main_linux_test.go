@@ -150,6 +150,19 @@ var (
 	imageErr  error
 )
 
+// shortDir is a folder of the test's own under /tmp, removed with the test. A socket the sandbox or
+// the suite binds in it stays inside a unix socket's 107 bytes, which a long TMPDIR (t.TempDir
+// follows it) does not leave room for.
+func shortDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("/tmp", "hw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	return dir
+}
+
 // conformanceImage builds the conformance image's command (internal/podworkspace/conformanceimage)
 // into a folder of its own, linked as true, false, cat and connect, and answers the folder: the
 // host's tools, as HOST-1 has the suite run them. HOSTWORKSPACE_TEST_IMAGE names such a folder
@@ -197,7 +210,7 @@ func conformanceImage(t *testing.T) string {
 func testConfig(t *testing.T) Config {
 	t.Helper()
 	image := conformanceImage(t)
-	root := t.TempDir()
+	root := shortDir(t)
 	helper, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)

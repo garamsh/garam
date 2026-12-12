@@ -212,7 +212,7 @@ func TestSandbox_GivesAHarnessNoOtherHarnessesLogin(t *testing.T) {
 
 func TestNew_RefusesAnEngineWithNoAdapterOrAnUnsafeLogin(t *testing.T) {
 	base := func() Config {
-		return Config{Place: "pc", StateDir: t.TempDir(), RuntimeDir: t.TempDir(), Entrypoint: []string{"/a"}}
+		return Config{Place: "pc", StateDir: t.TempDir(), RuntimeDir: shortDir(t), Entrypoint: []string{"/a"}}
 	}
 	cfg := base()
 	cfg.Engines = map[string]Engine{"codex": {}}

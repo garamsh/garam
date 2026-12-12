@@ -279,7 +279,7 @@ func TestEndSessionLocked_LeavesASessionAReaderHoldsAsItWas(t *testing.T) {
 	l := &login{}
 	l.Harness = "codex"
 	l.Session = &v1alpha1.LoginSession{ID: "s1", State: v1alpha1.SessionWaitingForCode, URL: "https://auth.example", UserCode: "ABCD-1234", ExpiresAt: &expires}
-	held := l.Login.Session
+	held := l.Session
 
 	s.endSessionLocked(l, v1alpha1.SessionExpired, "gone")
 

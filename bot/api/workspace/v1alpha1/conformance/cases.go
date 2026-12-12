@@ -456,7 +456,13 @@ const socketPath = "/run/conformance-sockets"
 // and the listener, closed when the case ends.
 func socketDir(t *testing.T) (string, string, net.Listener) {
 	t.Helper()
-	dir := t.TempDir()
+	// Under /tmp, not t.TempDir: the socket's path stays inside a unix socket's 107 bytes however
+	// long the run's TMPDIR is.
+	dir, err := os.MkdirTemp("/tmp", "sock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	if err := os.Chmod(dir, 0o755); err != nil { //nolint:gosec // SOCK-1: the workspace's user searches it
 		t.Fatal(err)
 	}

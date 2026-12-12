@@ -97,7 +97,7 @@ func slicesOf(s []string) []string { return append([]string(nil), s...) }
 // the provider's own folders (ADR 0220).
 func TestSandbox_HidesTheHostsSession(t *testing.T) {
 	requireSandbox(t)
-	dir := t.TempDir()
+	dir := shortDir(t)
 	agent := filepath.Join(dir, "agent.sock")
 	listener, err := net.Listen("unix", agent)
 	if err != nil {
@@ -312,7 +312,7 @@ func TestUnsandboxed_RunsOnTheHostAsItIs(t *testing.T) {
 // binds nothing there.
 func TestSandbox_SocketDirIsReachedReadOnly(t *testing.T) {
 	requireSandbox(t)
-	dir := t.TempDir()
+	dir := shortDir(t)
 	socket := filepath.Join(dir, "tool.sock")
 	listen := func() net.Listener {
 		listener, err := net.Listen("unix", socket)

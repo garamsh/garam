@@ -22,6 +22,8 @@ function save(key: string, value: unknown) {
 
 // moveStored moves everything kept under the owner from to the owner to,
 // which is what a renamed person's sidebar and stars are kept under.
+// What is already kept under to stays: the layout of another person who
+// held that name is not overwritten, and the old copy is dropped.
 export function moveStored(from: string, to: string) {
   const old = `${PREFIX}${from}:`;
   try {
@@ -32,8 +34,9 @@ export function moveStored(from: string, to: string) {
       if (!key?.startsWith(old)) continue;
       const value = localStorage.getItem(key);
       localStorage.removeItem(key);
-      if (value !== null)
-        localStorage.setItem(`${PREFIX}${to}:${key.slice(old.length)}`, value);
+      const target = `${PREFIX}${to}:${key.slice(old.length)}`;
+      if (value !== null && localStorage.getItem(target) === null)
+        localStorage.setItem(target, value);
     }
   } catch {
     // Storage that refuses leaves the person's layout under the old name.

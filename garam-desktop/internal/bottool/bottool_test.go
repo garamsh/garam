@@ -2,6 +2,7 @@ package bottool_test
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -131,6 +132,7 @@ type documents struct {
 	writers []string
 	drafts  []document.Draft
 	refuse  error
+	images  []document.Image
 }
 
 func newDocuments() *documents {
@@ -148,7 +150,7 @@ func (d *documents) List(context.Context) ([]document.Summary, error) {
 }
 
 func (d *documents) Images(context.Context, string) ([]document.Image, error) {
-	return nil, nil
+	return d.images, nil
 }
 
 func (d *documents) Get(_ context.Context, id string) (document.Document, error) {
@@ -470,6 +472,24 @@ func TestCall_ReadsAndExportsACanvas(t *testing.T) {
 	assert.Empty(t, svg.Structured, "the image is carried once")
 	assert.True(t, missing.Failed)
 	assert.Contains(t, missing.Text, "no such page")
+}
+
+func TestCall_ExportsACanvasPageWithTheImagesTheHubKeeps(t *testing.T) {
+	data := []byte("\x89PNG\r\n\x1a\n")
+	d := canvasDocuments()
+	d.held.Content = "garam-canvas 1\n" + `# {"id":"p1","name":"Page 1"}` + "\n" +
+		`{"id":"i1","type":"image","x":5,"y":6,"width":40,"height":30,"fileId":"f1"}`
+	s := bottool.NewService(&messages{}, participants{}, d, newProducts(), &servers{}, nil)
+
+	bare := s.Call(t.Context(), call(bottool.ExportCanvasPage, `{"id":"d1","page":"p1"}`))
+	d.images = []document.Image{{Document: "d1", ID: "f1", Mime: "image/png", Data: data}}
+	kept := s.Call(t.Context(), call(bottool.ExportCanvasPage, `{"id":"d1","page":"p1"}`))
+
+	require.False(t, bare.Failed, bare.Text)
+	assert.NotContains(t, bare.Text, "<image ", "an image the hub does not hold is a placeholder")
+	require.False(t, kept.Failed, kept.Text)
+	assert.Contains(t, kept.Text, `<image x="5" y="6" width="40" height="30"`)
+	assert.Contains(t, kept.Text, `href="data:image/png;base64,`+base64.StdEncoding.EncodeToString(data)+`"`)
 }
 
 func TestCall_RefusesToReadADocumentThatIsNoCanvasAsOne(t *testing.T) {

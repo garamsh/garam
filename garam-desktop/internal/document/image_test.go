@@ -3,6 +3,7 @@ package document_test
 import (
 	"bytes"
 	"encoding/base64"
+	"fmt"
 	"image"
 	"image/png"
 	"strings"
@@ -111,4 +112,48 @@ func TestCanvasImage_StaysWithinWhatACanvasKeeps(t *testing.T) {
 	images, err := h.Images(ctx, d.ID)
 	require.NoError(t, err)
 	assert.Len(t, images, 1)
+}
+
+func TestCanvasImage_StaysWithinTheBytesACanvasKeeps(t *testing.T) {
+	h := newHub(t)
+	ctx := t.Context()
+	d, err := h.Create(ctx, participant.OwnerID, canvasDraft(canvas()))
+	require.NoError(t, err)
+	// A png header and padding up to the most one image may be.
+	full := append(pngBytes(t), make([]byte, document.MaxImageBytes-len(pngBytes(t)))...)
+	require.Len(t, full, document.MaxImageBytes)
+
+	for i := range document.MaxCanvasImageBytes / document.MaxImageBytes {
+		require.NoError(t, h.PutImage(ctx, participant.OwnerID, d.ID, document.Image{ID: fmt.Sprintf("big%d", i), Mime: "image/png", Data: full}))
+	}
+	err = h.PutImage(ctx, participant.OwnerID, d.ID, document.Image{ID: "over", Mime: "image/png", Data: pngBytes(t)})
+	require.ErrorIs(t, err, document.ErrImage, "the canvas holds 16 MiB and no more")
+
+	// One of the same id replaces it, so the total does not grow.
+	require.NoError(t, h.PutImage(ctx, participant.OwnerID, d.ID, document.Image{ID: "big0", Mime: "image/png", Data: full}))
+	images, err := h.Images(ctx, d.ID)
+	require.NoError(t, err)
+	assert.Len(t, images, document.MaxCanvasImageBytes/document.MaxImageBytes)
+}
+
+func TestCanvasImage_IsNotPutByOneWhoMayOnlySuggest(t *testing.T) {
+	h := newHub(t)
+	ctx := t.Context()
+	folder, err := h.CreateFolder(ctx, participant.OwnerID, document.NewFolder{Name: "Read only"})
+	require.NoError(t, err)
+	draft := canvasDraft(canvas(imageLine))
+	draft.Folder = folder.ID
+	d, err := h.Create(ctx, participant.OwnerID, draft)
+	require.NoError(t, err)
+	require.NoError(t, h.PutImage(ctx, participant.OwnerID, d.ID, document.Image{ID: "f1", Mime: "image/png", Data: pngBytes(t)}))
+	require.NoError(t, h.SetRule(ctx, participant.OwnerID, document.Rule{
+		Folder: folder.ID, Participant: participant.OwnerID, Level: document.LevelSuggest,
+	}))
+
+	err = h.PutImage(ctx, participant.OwnerID, d.ID, document.Image{ID: "f2", Mime: "image/png", Data: pngBytes(t)})
+	require.ErrorIs(t, err, document.ErrSuggestOnly)
+	images, err := h.Images(ctx, d.ID)
+	require.NoError(t, err)
+	require.Len(t, images, 1, "what is kept is still read")
+	assert.Equal(t, "f1", images[0].ID)
 }

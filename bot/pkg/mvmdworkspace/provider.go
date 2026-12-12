@@ -31,7 +31,8 @@ type Config struct {
 	// component of its path (the guest agent opens it with openat2 and RESOLVE_NO_SYMLINKS), which
 	// READ-1 needs and mvmd's runtime API cannot be asked: its ReadFileRequest carries no such
 	// rule. The provider holds the bound itself, but a link is the guest's to refuse, so a place
-	// whose mvmd does not read so leaves this false and the workspace reports no BoundedRead.
+	// whose mvmd does not read so leaves this false and the workspace reports no BoundedRead. It
+	// waits for garamsh/mvmd#1019, which asks the guest agent's read to refuse links.
 	BoundedRead bool
 }
 

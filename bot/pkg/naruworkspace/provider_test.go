@@ -7,6 +7,10 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"sync"
 	"testing"
@@ -292,4 +296,44 @@ func TestReadFileBounded_ServesOnlyWhereThePlaceStatesNoLinkIsFollowed(t *testin
 	assert.False(t, caps.BoundedRead, "the default: the Machine API's read follows links")
 	_, err = off.ReadFileBounded(t.Context(), "ws", v1alpha1.DataPath+"/a", 10)
 	assert.ErrorIs(t, err, v1alpha1.ErrUnsupported)
+}
+
+func TestReadFileBounded_ClosesTheResponseAtTheBound(t *testing.T) {
+	ended := make(chan struct{})
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("path") == v1alpha1.DataPath+"/small" {
+			_, _ = w.Write([]byte("abc"))
+			return
+		}
+		// A file that never ends: only the client's close stops the handler.
+		defer close(ended)
+		chunk := make([]byte, 4096)
+		for r.Context().Err() == nil {
+			if _, err := w.Write(chunk); err != nil {
+				return
+			}
+			w.(http.Flusher).Flush()
+		}
+	}))
+	t.Cleanup(srv.Close)
+	roots := x509.NewCertPool()
+	roots.AddCert(srv.Certificate())
+	p, err := naruworkspace.New(naruworkspace.Config{
+		URL: srv.URL, Roots: roots, TokenFile: "token", Store: &memoryStore{}, ProxyAddress: "proxy.example:443",
+		RootDiskBytes: 1 << 30, BoundedRead: true, Warn: func(string) {}, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	require.NoError(t, err)
+
+	got, err := p.ReadFileBounded(t.Context(), "ws", v1alpha1.DataPath+"/small", 3)
+	require.NoError(t, err, "control: a file of exactly the bound is read whole")
+	assert.Equal(t, "abc", string(got))
+
+	got, err = p.ReadFileBounded(t.Context(), "ws", v1alpha1.DataPath+"/endless", 10)
+	assert.ErrorIs(t, err, v1alpha1.ErrFileTooLarge)
+	assert.Empty(t, got)
+	select {
+	case <-ended:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the server was still sending after the read passed its bound")
+	}
 }

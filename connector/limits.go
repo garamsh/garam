@@ -8,6 +8,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/grn"
 )
 
 // EnvLimitsFile names the file holding the default cluster's plans.
@@ -43,9 +44,12 @@ type Limits struct {
 
 // PlanOf answers the plan the organization holds.
 func (l Limits) PlanOf(org string) Plan {
-	name, ok := l.Organizations[org]
-	if !ok {
-		name = l.DefaultPlan
+	name := l.DefaultPlan
+	// ParseLimits keys Organizations by the canonical form alone.
+	if canonical, err := grn.CanonicalOrganization(org); err == nil {
+		if held, ok := l.Organizations[canonical]; ok {
+			name = held
+		}
 	}
 	return l.Plans[name]
 }
@@ -80,10 +84,24 @@ func ParseLimits(content io.Reader) (Limits, error) {
 	if err := check(limits.DefaultPlan); err != nil {
 		return Limits{}, err
 	}
+	// Each organization is keyed in its canonical form, whichever form
+	// the file wrote, and two keys of one organization are refused.
+	keyed := make(map[string]string, len(limits.Organizations))
 	for org, name := range limits.Organizations {
 		if err := check(name); err != nil {
 			return Limits{}, errorx.Wrap(err, "organization "+org)
 		}
+		canonical, err := grn.CanonicalOrganization(org)
+		if err != nil {
+			return Limits{}, invalid("limits: " + org + " names no organization")
+		}
+		if _, dup := keyed[canonical]; dup {
+			return Limits{}, invalid("limits: more than one key names the organization " + canonical)
+		}
+		keyed[canonical] = name
+	}
+	if limits.Organizations != nil {
+		limits.Organizations = keyed
 	}
 	return limits, nil
 }

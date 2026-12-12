@@ -22,6 +22,7 @@ import (
 
 	"github.com/garamsh/garam/connector/internal/defaultcluster"
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/grn"
 )
 
 const (
@@ -159,7 +160,7 @@ func (c *Client) EnsureNamespace(ctx context.Context, namespace, org string) err
 			if err := json.Unmarshal(body, &held); err != nil {
 				return errorx.Wrap(err, "read a namespace", errorx.KindUnavailable)
 			}
-			if held.Metadata.Annotations[organizationAnnotation] != org {
+			if !sameOrganization(held.Metadata.Annotations[organizationAnnotation], org) {
 				return errorx.Wrap(defaultcluster.ErrNamespaceHeld,
 					"the namespace "+namespace+" is not "+org+"'s")
 			}
@@ -302,4 +303,16 @@ func (c *Client) List(ctx context.Context, namespace string) ([]defaultcluster.S
 		}
 	}
 	return stored, nil
+}
+
+// sameOrganization reports whether two annotations name one
+// organization, each read in either form of its GRN, so a namespace an
+// earlier connector annotated `grn:<id>` is still its organization's.
+func sameOrganization(held, org string) bool {
+	a, errA := grn.CanonicalOrganization(held)
+	b, errB := grn.CanonicalOrganization(org)
+	if errA != nil || errB != nil {
+		return held == org
+	}
+	return a == b
 }

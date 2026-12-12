@@ -79,6 +79,17 @@ func TestClient_RefusesANamespaceAnotherOrganizationHolds(t *testing.T) {
 	assert.Len(t, fake.requests, 1, "nothing is written")
 }
 
+func TestClient_ANamespaceAnnotatedInEitherFormOfTheOrganizationIsItsOwn(t *testing.T) {
+	for _, held := range []string{"grn:a", "grn:root/iam/org/a"} {
+		fake := newAPI()
+		fake.answers["GET /api/v1/namespaces/org-a"] = `{"metadata":{"annotations":{"garam.sh/organization":"` + held + `"}}}`
+		c := client(t, fake)
+
+		require.NoError(t, c.EnsureNamespace(t.Context(), "org-a", "grn:root/iam/org/a"), held)
+		require.NoError(t, c.EnsureNamespace(t.Context(), "org-a", "grn:a"), held)
+	}
+}
+
 func TestClient_AppliesTheQuotaAndTheObjectByServerSideApply(t *testing.T) {
 	fake := newAPI()
 	c := client(t, fake)

@@ -13,6 +13,7 @@ import (
 	"github.com/garamsh/garam/connector/internal/declaration"
 	"github.com/garamsh/garam/connector/internal/defaultcluster"
 	"github.com/garamsh/garam/connector/internal/defaultcluster/clustertest"
+	"github.com/garamsh/garam/lib/grn"
 )
 
 const plans = `{
@@ -207,4 +208,24 @@ func TestNamespaceOf(t *testing.T) {
 		_, err := defaultcluster.NamespaceOf(org)
 		assert.Error(t, err, org)
 	}
+}
+
+// TestContained_TheOrganizationAsThePlatformNamesItIsTheSameOrganization
+// feeds the connector the form the platform answers `orgGrn` in
+// (grn.Org, `grn:root/iam/org/b`) and reads it as the short `grn:b`:
+// the namespace, and the plan the limits file keys by either form.
+func TestContained_TheOrganizationAsThePlatformNamesItIsTheSameOrganization(t *testing.T) {
+	kube := clustertest.New()
+	applier := defaultcluster.NewContained(kube, limits(t))
+	platform := defaultcluster.Instance{GRN: instanceB, Org: grn.Org("b").String()}
+
+	assert.Equal(t, declaration.Applied,
+		apply(t, applier, platform, "id-b", object(t, "Bot", "org-b", "bot", nil)).Result)
+
+	assert.Equal(t, 1, kube.Count("org-b", "Bot"))
+	quantity := kube.Quota("org-b")["count/bots.bot.garam.sh"]
+	assert.EqualValues(t, 3, quantity.Value(), "the plan keyed by grn:b")
+	outcome := apply(t, applier, platform, "id-x", object(t, "Bot", "team-a", "other", nil))
+	assert.Equal(t, declaration.Conflict, outcome.Result)
+	assert.Contains(t, outcome.Message, `"org-b"`)
 }

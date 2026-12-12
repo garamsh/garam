@@ -377,6 +377,16 @@ replacing it. For an engine the owner signs in to with its own command
 import writes the daemon's own folder, so the app does not run it until
 a polkit action allows it (#2702).
 
+A bot made where the PC's default workspace is a container or a mvmd
+machine works inside that workspace, so its Claude Code signs in there
+(interface 12 LOGIN-11, ADR 0079). The first-run card then shows no place
+sign-in; once the bot is made, the step "Sign in to Claude for <bot>"
+starts a login session that names the bot, opens the address the session
+reports, takes the code the page shows and passes it to the daemon
+without keeping it, and shows the result. While the bot's workspace is
+not running (`notReady`) the step asks again every three seconds. "Skip
+for now" leaves the step; the sign-in can be made later.
+
 ## Signing the bots in to Claude
 
 `internal/place/` reads the place's `claude-code` login and starts,

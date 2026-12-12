@@ -3,6 +3,8 @@ package containerworkspace
 import (
 	"archive/tar"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/moby/moby/api/types/container"
@@ -22,7 +24,7 @@ const (
 // these tests make is refused before it would.
 func provider(t *testing.T) *Provider {
 	t.Helper()
-	p, err := New(Config{Host: "unix:///nonexistent.sock", Place: "test", HelperImage: helperImage})
+	p, err := New(Config{Host: "unix:///nonexistent.sock", Place: "test", HelperImage: helperImage, SocketRoot: "/run/garam-bot-daemon/tools"})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = p.Close() })
 
@@ -262,5 +264,55 @@ func TestCheckLabels_KeepsTheProvidersKeysApartFromTheDaemonsUnderTheSamePrefix(
 		own := spec()
 		own.Labels = map[string]string{key: "x"}
 		assert.ErrorIs(t, checkLabels(own), v1alpha1.ErrInvalid, key)
+	}
+}
+
+// TestContainerFor_MountsNoFolderOfAnotherWorkspace holds that a container mounts exactly its own two
+// volumes and its own socket directory, and that two workspaces share no mount source, so none reaches
+// another's data by path (ADR-0253).
+func TestContainerFor_MountsNoFolderOfAnotherWorkspace(t *testing.T) {
+	p := provider(t)
+	sources := map[string]v1alpha1.Name{}
+	for _, name := range []v1alpha1.Name{"one", "two"} {
+		s := spec()
+		s.SocketDirs = []v1alpha1.SocketDir{{Host: "/run/garam-bot-daemon/tools/" + string(name), Path: "/run/garam-tools"}}
+		_, host, err := p.containerFor(name, s, container.NetworkMode("none"))
+		require.NoError(t, err)
+		want := []string{"garam-test-" + string(name) + "-data", "garam-test-" + string(name) + "-helper", "/run/garam-bot-daemon/tools/" + string(name)}
+		var got []string
+		for _, m := range host.Mounts {
+			got = append(got, m.Source)
+			if other, shared := sources[m.Source]; shared {
+				t.Errorf("%s and %s both mount %s", name, other, m.Source)
+			}
+			sources[m.Source] = name
+		}
+		assert.Equal(t, want, got)
+	}
+}
+
+// TestCreate_RefusesASocketDirectoryThatIsNoFolderOfTheSocketRoot holds that a spec cannot have the
+// container bind another folder of the host: the root, a folder beside it or below one, a path that is
+// not clean and absolute, or a link.
+func TestCreate_RefusesASocketDirectoryThatIsNoFolderOfTheSocketRoot(t *testing.T) {
+	root := t.TempDir()
+	link := filepath.Join(root, "link")
+	require.NoError(t, os.Symlink("/var/lib", link))
+	p, err := New(Config{Host: "unix:///nonexistent.sock", Place: "test", HelperImage: helperImage, SocketRoot: root})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = p.Close() })
+	for name, host := range map[string]string{
+		"the root":         root,
+		"beside the root":  filepath.Join(filepath.Dir(root), "other"),
+		"below a folder":   filepath.Join(root, "a", "b"),
+		"not clean":        root + "/a/../b",
+		"relative":         "tools/a",
+		"a link":           link,
+		"the host's state": "/var/lib/garam-bot",
+	} {
+		s := spec()
+		s.SocketDirs = []v1alpha1.SocketDir{{Host: host, Path: "/run/garam-tools"}}
+		_, _, err := p.Create(t.Context(), "ws", s)
+		assert.ErrorIs(t, err, v1alpha1.ErrInvalid, name)
 	}
 }

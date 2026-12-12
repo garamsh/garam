@@ -2118,7 +2118,7 @@ ADRs:
   the plan table's personal plan (tentative, settings only), placed
   through `/me/default-cluster/declarations`; amends 0246 and 0247
   where they say only organizations hold one; accepted, built in part
-  (#2766; own cluster #2771)
+  (#2766; own cluster #2771, desktop #2772)
 - [0252](./adr/0252-the-desktop-places-a-personal-bot-on-the-default-cluster-through-the-me-route-and-says-what-a-cluster-cannot-host.md)
   — the desktop places a personal bot on the default cluster from the
   bot's screen through `/me/default-cluster/declarations`, writing the
@@ -2127,3 +2127,9 @@ ADRs:
   host (the hub, PC-served tools, secrets, services, harness accounts,
   the home workspace), the bot of this PC unchanged; accepted, built
   (#2772)
+- [0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)
+  — a bot reaches no other principal's workspace by path in any
+  workspace kind: the host sandbox refuses a read-only path or socket
+  directory over other bots' folders, and the isolation value (shared
+  kernel, developer mode) is derived for the bot's status; adds to 0250;
+  accepted (#2778; display #2779, owner's access #2781)

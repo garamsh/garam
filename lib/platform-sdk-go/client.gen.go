@@ -3947,7 +3947,7 @@ type ClientInterface interface {
 
 	// ListMyDeclarations List the declarations the signed-in person placed on their own default-cluster instance.
 	//
-	// The live declarations on the person's own instance of the default cluster (ADR-0249), in the order each was last written. A person who has placed nothing has no instance and reads an empty list. The route names no person: the session does.
+	// The live declarations on the person's own instance of the default cluster (ADR-0250), in the order each was last written. A person who has placed nothing has no instance and reads an empty list. The route names no person: the session does.
 	//
 	// Corresponds with GET /me/default-cluster/declarations (the `ListMyDeclarations` operationId).
 	ListMyDeclarations(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5755,7 +5755,7 @@ func (c *Client) UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, req
 
 // ListMyDeclarations List the declarations the signed-in person placed on their own default-cluster instance.
 //
-// The live declarations on the person's own instance of the default cluster (ADR-0249), in the order each was last written. A person who has placed nothing has no instance and reads an empty list. The route names no person: the session does.
+// The live declarations on the person's own instance of the default cluster (ADR-0250), in the order each was last written. A person who has placed nothing has no instance and reads an empty list. The route names no person: the session does.
 //
 // Corresponds with GET /me/default-cluster/declarations (the `ListMyDeclarations` operationId).
 func (c *Client) ListMyDeclarations(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15421,7 +15421,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyDeclarationsWithResponse List the declarations the signed-in person placed on their own default-cluster instance.
 	//
-	// The live declarations on the person's own instance of the default cluster (ADR-0249), in the order each was last written. A person who has placed nothing has no instance and reads an empty list. The route names no person: the session does.
+	// The live declarations on the person's own instance of the default cluster (ADR-0250), in the order each was last written. A person who has placed nothing has no instance and reads an empty list. The route names no person: the session does.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -26416,7 +26416,7 @@ func (c *ClientWithResponses) UpdateMeWithResponse(ctx context.Context, body Upd
 
 // ListMyDeclarationsWithResponse List the declarations the signed-in person placed on their own default-cluster instance.
 //
-// The live declarations on the person's own instance of the default cluster (ADR-0249), in the order each was last written. A person who has placed nothing has no instance and reads an empty list. The route names no person: the session does.
+// The live declarations on the person's own instance of the default cluster (ADR-0250), in the order each was last written. A person who has placed nothing has no instance and reads an empty list. The route names no person: the session does.
 //
 // Returns a wrapper object for the known response body format(s).
 //

@@ -276,7 +276,7 @@ ON CONFLICT (singleton) DO UPDATE SET operator_grn = excluded.operator_grn;
 -- instance, written in one statement so neither exists without the
 -- other and two first placements make one pair: the second finds the
 -- installation held, writes nothing, and reads the first's instance
--- (ADR-0249); it is not metered, as bot-hours are an organization's.
+-- (ADR-0250); it is not metered, as bot-hours are an organization's.
 -- An installation's GRN is built from the person's:
 -- grn:user-<id>/iam/installation/<slug>.
 -- name: EnsurePersonalDefaultCluster :exec

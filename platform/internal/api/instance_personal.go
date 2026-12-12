@@ -12,7 +12,7 @@ import (
 
 // personalCall is what every route on a person's own default-cluster
 // instance reads before it acts: the instance's GRN, the declarations,
-// and the namespace the person's bots are declared in (ADR-0249). The
+// and the namespace the person's bots are declared in (ADR-0250). The
 // person is the session's and no one else, and the person alone decides
 // what is placed on their own instance, so no policy is asked. Where
 // place is set the instance is written on first use; otherwise a person

@@ -211,7 +211,7 @@ type Installation struct {
 	GRN grn.GRN
 	// Organization is the organization that owns the installation, and
 	// the zero GRN for a person's own (User), as an installation has one
-	// owner (ADR-0249).
+	// owner (ADR-0250).
 	Organization grn.GRN
 	// User is the person that owns the installation of the default
 	// cluster of their own; the zero GRN for an organization's.
@@ -342,7 +342,7 @@ func (p DetailsPatch) Kind() *string { return p.kind }
 type Instance struct {
 	GRN grn.GRN
 	// Organization owns the instance, and is the zero GRN for a person's
-	// own instance (User): an instance has one owner (ADR-0249).
+	// own instance (User): an instance has one owner (ADR-0250).
 	Organization grn.GRN
 	// User is the person that owns the instance, the zero GRN for an
 	// organization's.

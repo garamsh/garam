@@ -90,7 +90,7 @@ func CanonicalOwner(owner string) (string, error) {
 }
 
 // NamespaceOf answers the namespace a bot of owner is declared in on
-// the default cluster (ADR-0246, ADR-0249): for the organization
+// the default cluster (ADR-0246, ADR-0250): for the organization
 // `grn:acme` (in either form), `org-acme`, and for the person
 // `grn:root/iam/user/ada`, `user-ada`. The platform writes it into the
 // declaration and the default-cluster connector accepts no other, so

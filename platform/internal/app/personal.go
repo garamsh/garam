@@ -7,7 +7,7 @@ import (
 )
 
 // PersonalStore is what a person's own default-cluster instance is
-// written and read through (ADR-0249).
+// written and read through (ADR-0250).
 type PersonalStore interface {
 	// EnsurePersonalDefaultInstance writes the person's installation of
 	// the default cluster and its one instance where they do not exist,

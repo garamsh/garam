@@ -1,5 +1,5 @@
 -- A person owns a default-cluster installation and instance of their
--- own, as an organization does (ADR-0249). Exactly one of org_grn and
+-- own, as an organization does (ADR-0250). Exactly one of org_grn and
 -- user_grn names the owner, each keeping its foreign key, and the
 -- owner's segment of every GRN beneath is the organization's
 -- identifier or `user-<id>` for a person.

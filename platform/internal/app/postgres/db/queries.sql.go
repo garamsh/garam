@@ -381,7 +381,7 @@ INSERT INTO instances (grn, user_grn, installation_grn, created_by, created_at, 
 SELECT 'grn:user-' || grn_id(installed.user_grn) || '/iam/instance/'
            || substr(replace(gen_random_uuid()::text, '-', ''), 1, 16),
        installed.user_grn, installed.grn, installed.created_by, $1,
-       'default cluster', 'The bot cluster garam runs for every person.', '', true
+       'default cluster', 'The bot cluster garam runs for every person.', '', false
 FROM installed
 `
 
@@ -394,7 +394,8 @@ type EnsurePersonalDefaultClusterParams struct {
 // instance, written in one statement so neither exists without the
 // other and two first placements make one pair: the second finds the
 // installation held, writes nothing, and reads the first's instance
-// (ADR-0249). An installation's GRN is built from the person's:
+// (ADR-0250); it is not metered, as bot-hours are an organization's.
+// An installation's GRN is built from the person's:
 // grn:user-<id>/iam/installation/<slug>.
 func (q *Queries) EnsurePersonalDefaultCluster(ctx context.Context, arg EnsurePersonalDefaultClusterParams) error {
 	_, err := q.db.Exec(ctx, ensurePersonalDefaultCluster, arg.CreatedAt, arg.UserGrn)

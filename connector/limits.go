@@ -41,7 +41,7 @@ type Limits struct {
 	// Organizations names the plan of an organization, by its GRN.
 	Organizations map[string]string `json:"organizations,omitempty"`
 	// PersonalPlan names the plan a person's own bots hold, from the
-	// one plan table the organizations use (ADR-0249). Empty is the
+	// one plan table the organizations use (ADR-0250). Empty is the
 	// DefaultPlan.
 	PersonalPlan string `json:"personalPlan,omitempty"`
 	// People names the plan of a person, by their GRN, where it is not

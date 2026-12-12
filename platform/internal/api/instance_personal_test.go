@@ -11,7 +11,7 @@ import (
 )
 
 // TestPersonalDeclarations_APersonPlacesBotsOnTheirOwnDefaultInstanceInTheirNamespace
-// holds ADR-0249 decision 1: the first placement gives the person
+// holds ADR-0250 decision 1: the first placement gives the person
 // their instance, the connector's namespace for it is `user-<id>`, and
 // no other person reads or changes it.
 func TestPersonalDeclarations_APersonPlacesBotsOnTheirOwnDefaultInstanceInTheirNamespace(t *testing.T) {

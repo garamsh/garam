@@ -1516,7 +1516,7 @@ export interface paths {
         };
         /**
          * List the declarations the signed-in person placed on their own default-cluster instance.
-         * @description The live declarations on the person's own instance of the default cluster (ADR-0249), in the order each was last written. A person who has placed nothing has no instance and reads an empty list. The route names no person: the session does.
+         * @description The live declarations on the person's own instance of the default cluster (ADR-0250), in the order each was last written. A person who has placed nothing has no instance and reads an empty list. The route names no person: the session does.
          */
         get: operations["listMyDeclarations"];
         put?: never;

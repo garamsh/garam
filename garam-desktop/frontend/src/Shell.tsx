@@ -1,64 +1,61 @@
-import { Button } from "@garam/design/ui/button";
 import { cn } from "@garam/design/lib/utils";
-import { PanelLeftOpenIcon } from "lucide-react";
-import { useEffect } from "react";
+import { useState } from "react";
 
-import { useT } from "./i18n";
+import { ListSlot } from "./ListColumn";
 
-// The app's frame: the sidebar at the left and the screen beside it.
+// The app's frame: the rail at the far left, the list column beside it
+// (the space's menu, or the list of the menu opened, under its top
+// row), and the tab bar above the screen, with the chats floating over
+// the corner.
 export function Shell({
-  sidebar,
-  closed,
-  setClosed,
+  rail,
+  menu,
+  header,
+  tabs,
+  dock,
   wide,
   children,
 }: {
-  sidebar: React.ReactNode;
-  closed: boolean;
-  setClosed: (closed: boolean) => void;
+  rail: React.ReactNode;
+  // The column's first view. Absent while a menu's list shows.
+  menu?: React.ReactNode;
+  // The top row of the list the column shows then.
+  header?: React.ReactNode;
+  tabs: React.ReactNode;
+  dock?: React.ReactNode;
   // A screen with a list of its own beside it takes more room.
   wide?: boolean;
   children: React.ReactNode;
 }) {
-  const t = useT();
-  useEffect(() => {
-    const press = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "b")
-        return;
-      event.preventDefault();
-      setClosed(!closed);
-    };
-    window.addEventListener("keydown", press);
-    return () => window.removeEventListener("keydown", press);
-  }, [closed, setClosed]);
-
+  // The element a screen's list goes into, once the column has it.
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
     <div className="flex h-screen">
-      {closed ? (
-        <div className="p-2">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("shell.show")}
-            title={t("shell.showTitle")}
-            onClick={() => setClosed(false)}
+      {rail}
+      <div className="flex w-65 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
+        {menu ?? (
+          <>
+            {header}
+            <div ref={setSlot} className="min-h-0 flex-1 overflow-y-auto p-2" />
+          </>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {tabs}
+        <main className="min-h-0 flex-1 overflow-y-auto px-4 py-6">
+          <div
+            className={cn(
+              "mx-auto flex flex-col gap-4",
+              wide ? "max-w-4xl" : "max-w-2xl",
+            )}
           >
-            <PanelLeftOpenIcon aria-hidden />
-          </Button>
-        </div>
-      ) : (
-        sidebar
-      )}
-      <main className="min-w-0 flex-1 overflow-y-auto px-4 py-6">
-        <div
-          className={cn(
-            "mx-auto flex flex-col gap-4",
-            wide ? "max-w-4xl" : "max-w-2xl",
-          )}
-        >
-          {children}
-        </div>
-      </main>
+            <ListSlot.Provider value={menu ? null : slot}>
+              {children}
+            </ListSlot.Provider>
+          </div>
+        </main>
+      </div>
+      {dock}
     </div>
   );
 }

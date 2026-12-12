@@ -53,25 +53,30 @@ core's is written by hand. The bindings are committed:
 pins, and its `check-gen`, part of its `ci`, fails where they are not
 what the generator writes. The page holds no token, socket path or
 daemon address; the one address it reads is garam's own in a browser,
-to open it there. It is a shell: a
-sidebar beside one content column (#2460).
+to open it there. It is a shell (#2460, #2805): a 64-pixel rail, a
+column of 260 pixels, a tab bar above one content column, and a floating
+chat dock.
 
-The sidebar holds the current organization, which a list changes; Chat,
-Documents, Bots, Inbox and Store; the starred chats, documents and Bots;
-Settings; and the account. The Store, which holds the products, is there
-only with an organization chosen. The person reorders and hides the
-entries, and a hidden Store is shown while an item waits in it. The sidebar is dragged between 200 and 360 pixels, collapses
-to a 64-pixel rail of icons, and Ctrl+B hides it. The order, what is
-hidden, the width, the collapsed and hidden states and the stars are
-kept in the web view's local storage,
-under the signed-in person's nickname, or under one name for a person
-signed out. Signed in and not yet told who by the core, the page asks
-again every 5 seconds and meanwhile reads and keeps none of them. The
-core keeps the organizations this PC joined and the current one, and
-binds them through `OrganizationService`
-([desktop-hub.md](./desktop-hub.md) §Organizations, ADR-0225); the
-sidebar's list reads and changes the current one through it, and offers
-joining or creating an organization.
+The rail holds the garam mark; a badge for the person's own space (You)
+and one for each organization, the one shown marked; a + that offers
+joining or creating an organization; the Store, only with an organization
+joined; and, at the bottom, the gear for Settings and the account menu.
+A space has a menu the column shows: You has Chat, Documents, Bots and
+Inbox; an organization adds Products and People, and an owner or admin
+sees Admin, last. A menu picked drills down: the column shows that
+screen's list under a top row, as tall as the tab bar, with a back
+arrow to the menu. The screens whose list lives in the column (Chat,
+Bots) place it there through a slot of the shell; the others keep their
+list in the screen. Each screen opened keeps a tab in the tab bar, named
+by its space and menu, and closing the one shown opens its neighbour.
+The dock, at the bottom right, starts collapsed, lists the bots, and
+opens one as a chat room, or as the full Chat screen; it is not shown on
+an organization's Chat. The tabs are kept in the page; none of the shell
+is kept in local storage. The core keeps the organizations this PC
+joined and the current one, and binds them through `OrganizationService`
+([desktop-hub.md](./desktop-hub.md) §Organizations, ADR-0225); the rail
+reads and changes the current one through it. An organization's space is
+the current organization of the core, so choosing a space chooses it.
 
 Settings is two groups of sections. The current organization's, by what
 the signed-in person is to it: for an owner or admin, This PC here (the
@@ -133,10 +138,10 @@ the core stops the Bot at once, waits the 5 seconds in which the daemon
 takes a stopped Bot from its host, and starts it. If the app ends in
 that wait, the Bot stays stopped.
 
-A person who is signed out is offered the sign-in by the sidebar. The
+A person who is signed out is offered the sign-in by the account menu of the rail. The
 page shows the grant's code and opens the page that approves it in the
 system's browser; cancelling ends the wait in the core. Signed in, the
-sidebar ends in an account menu that shows the person's nickname and
+account menu of the rail shows the person's nickname and
 organizations, which the core reads from the public API, and signs out.
 
 A bound call that panics rejects in the page rather than ending the

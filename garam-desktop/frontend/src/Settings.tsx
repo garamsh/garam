@@ -21,7 +21,7 @@ import { Notifications } from "./Notifications";
 import { OrgHere } from "./OrgHere";
 import { administers, type Joined, type Overview } from "./organization";
 import { HubSettings } from "./HubSettings";
-import { type Org, OrgBadge } from "./OrgSwitcher";
+import { type Org, OrgBadge } from "./OrgBadge";
 import type { Core } from "./place";
 import { Permissions } from "./Permissions";
 import { Profile } from "./Profile";

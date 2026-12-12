@@ -20,6 +20,7 @@ import {
 import { ItemState, Kind, TaskState } from "./hub";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
+import { toMenu } from "./shellTesting";
 import { organizationsOf } from "./stubOrganization";
 import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
@@ -124,8 +125,7 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
 
 // The app opens on the chats or on making the first bot: these tests
 // are of the Bots screen.
-const toBots = () =>
-  fireEvent.click(screen.getByRole("button", { name: "Bots" }));
+const toBots = () => toMenu("Bots");
 
 function show(bots: Bot[]) {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
@@ -228,8 +228,9 @@ test("says how to get a first bot where the place holds none", async () => {
       "Connect this PC to garam, then put a bot on it from garam",
     ),
   ).toBeDefined();
-  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
-  expect(screen.queryByRole("list")).toBeNull();
+  const main = within(screen.getByRole("main"));
+  expect(main.queryByRole("heading", { level: 2 })).toBeNull();
+  expect(main.queryByRole("list")).toBeNull();
 });
 
 test("offers no connect where the daemon knows this PC is connected", async () => {
@@ -295,7 +296,7 @@ test("shows a busy placeholder until the core answers", () => {
   render(<App core={coreOf(() => new Promise(() => {}))} />);
 
   expect(screen.getByRole("status").getAttribute("aria-busy")).toBe("true");
-  expect(screen.queryByRole("heading")).toBeNull();
+  expect(within(screen.getByRole("main")).queryByRole("heading")).toBeNull();
 });
 
 test("shows the core's error and reads again on request", async () => {
@@ -309,7 +310,7 @@ test("shows the core's error and reads again on request", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe(
     "the daemon cannot be reached",
   );
-  expect(screen.queryByRole("list")).toBeNull();
+  expect(within(screen.getByRole("main")).queryByRole("list")).toBeNull();
   expect(screen.getByRole("navigation", { name: "Main" })).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -357,12 +358,14 @@ test("opens the chat with no account, where this PC holds no bot", async () => {
 
   // The first bot is made here: it needs no account.
   await screen.findByText("Make your personal assistant");
-  fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+  toMenu("Chat");
 
   expect(await screen.findByRole("button", { name: "New bot" })).toBeDefined();
 
-  fireEvent.click(screen.getByRole("button", { name: "Inbox" }));
-  expect(await screen.findByRole("heading", { name: "Inbox" })).toBeDefined();
+  toMenu("Inbox");
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Inbox" }),
+  ).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: "Settings" }));
   fireEvent.click(screen.getByRole("button", { name: "Bot-to-bot limits" }));
@@ -442,14 +445,29 @@ function coreWithAHandOff() {
 
 const mainNav = () => screen.getByRole("navigation", { name: "Main" });
 
-async function chooseOrganization(from: string, to: string) {
-  fireEvent.keyDown(
-    screen.getByRole("button", { name: `Organization: ${from}` }),
-    { key: "Enter" },
+// Chooses a space on the rail; This PC only is the person's own.
+async function chooseSpace(to: string) {
+  const name = to === "This PC only" ? "You" : to;
+  fireEvent.click(within(mainNav()).getByRole("button", { name }));
+  await vi.waitFor(() =>
+    expect(
+      within(mainNav())
+        .getByRole("button", { name })
+        .getAttribute("aria-current"),
+    ).toBe("true"),
   );
-  fireEvent.click(await screen.findByRole("menuitem", { name: to }));
-  await screen.findByRole("button", { name: `Organization: ${to}` });
 }
+
+// Waits for what waits in the Store to show beside Products in the
+// column's menu, which the column goes back to.
+const waitingInMenu = () =>
+  vi.waitFor(() => {
+    const back = screen.queryByRole("button", {
+      name: /^Back to the .* menu$/,
+    });
+    if (back) fireEvent.click(back);
+    expect(screen.getByLabelText("1 waiting for you")).toBeDefined();
+  });
 
 const itemShown = () =>
   screen.findByRole("heading", { level: 1, name: "Launch" });
@@ -460,23 +478,23 @@ test.each([
 ])("opens the item a clicked hand-off names, %s", async (_, thisPcOnly) => {
   const { core, clicked } = coreWithAHandOff();
   render(<App core={core} />);
-  await within(mainNav()).findByLabelText("1 waiting for you");
+  await waitingInMenu();
   if (thisPcOnly) {
-    await chooseOrganization("Acme", "This PC only");
-    expect(
-      within(mainNav()).queryByRole("button", { name: /^Store/ }),
-    ).toBeNull();
+    await chooseSpace("This PC only");
   }
 
   act(() => clicked.open("i1"));
 
   expect(await itemShown()).toBeDefined();
   expect(screen.getByText("In Draft of Website")).toBeDefined();
-  expect(
-    within(mainNav())
-      .getByRole("button", { name: /^Store/ })
-      .getAttribute("aria-current"),
-  ).toBe("page");
+  // The products are the organization's, so its space is shown.
+  await vi.waitFor(() =>
+    expect(
+      within(mainNav())
+        .getByRole("button", { name: "Acme" })
+        .getAttribute("aria-current"),
+    ).toBe("true"),
+  );
 });
 
 test("opens a hand-off clicked before the core says which organization it works in", async () => {
@@ -504,16 +522,16 @@ test("opens a hand-off clicked before the core says which organization it works 
 test("does not go back to the Store when an organization is chosen again", async () => {
   const { core, clicked } = coreWithAHandOff();
   render(<App core={core} />);
-  await within(mainNav()).findByLabelText("1 waiting for you");
+  await waitingInMenu();
   act(() => clicked.open("i1"));
   await itemShown();
 
-  await chooseOrganization("Acme", "This PC only");
-  await chooseOrganization("This PC only", "Acme");
+  await chooseSpace("This PC only");
+  await chooseSpace("Acme");
 
   expect(
-    within(mainNav())
-      .getByRole("button", { name: "Bots" })
+    within(screen.getByRole("list", { name: "Acme menu" }))
+      .getByRole("button", { name: "Chat" })
       .getAttribute("aria-current"),
   ).toBe("page");
   expect(screen.queryByRole("heading", { name: "Launch" })).toBeNull();
@@ -558,9 +576,8 @@ test("opens the chat a clicked chat names at its message, from any screen", asyn
       }}
     />,
   );
-  const nav = screen.getByRole("navigation", { name: "Main" });
-  fireEvent.click(within(nav).getByRole("button", { name: "Inbox" }));
-  await screen.findByRole("heading", { name: "Inbox" });
+  toMenu("Inbox");
+  await screen.findByRole("heading", { level: 1, name: "Inbox" });
 
   act(() => openChat({ participant: "ada", message: "m2" }));
 
@@ -572,10 +589,8 @@ test("opens the chat a clicked chat names at its message, from any screen", asyn
     expect(conversation).toHaveBeenCalledWith("ada", "default"),
   );
   expect(
-    within(nav)
-      .getByRole("button", { name: "Chat" })
-      .getAttribute("aria-current"),
-  ).toBe("page");
+    screen.getByRole("tab", { name: /Chat/ }).getAttribute("aria-selected"),
+  ).toBe("true");
   expect(
     (await screen.findByText("Here is the plan"))
       .closest("li")

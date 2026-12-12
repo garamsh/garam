@@ -3,6 +3,7 @@ package orgpolicy_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -21,7 +22,12 @@ type platform struct {
 	err     error
 	unknown map[string]bool
 	asked   int
+	account string
+	// reply changes the answers before they are returned.
+	reply func([]orgpolicy.Answer) []orgpolicy.Answer
 }
+
+func (p *platform) Account(context.Context) (string, error) { return p.account, nil }
 
 func (p *platform) CheckBot(_ context.Context, org, _ string, checks []orgpolicy.Check) ([]orgpolicy.Answer, error) {
 	p.asked++
@@ -39,6 +45,9 @@ func (p *platform) CheckBot(_ context.Context, org, _ string, checks []orgpolicy
 				out[i].Allow = false
 			}
 		}
+	}
+	if p.reply != nil {
+		out = p.reply(out)
 	}
 	return out, nil
 }
@@ -61,7 +70,7 @@ func setup(t *testing.T, p *platform, s shown) (orgpolicy.Service, *clock) {
 }
 
 func TestDecideAsksThePlatformForABotOfAnOrganization(t *testing.T) {
-	p := &platform{denied: map[string][]string{"acme": {"evil.example"}}}
+	p := &platform{account: "me", denied: map[string][]string{"acme": {"evil.example"}}}
 	svc, _ := setup(t, p, shown{"ann": {"acme"}})
 
 	allowed, err := svc.Decide(t.Context(), "ann", orgpolicy.SiteReach, "good.example")
@@ -78,15 +87,141 @@ func TestDecideCoversNothingForABotNoOrganizationHolds(t *testing.T) {
 	p := &platform{unknown: map[string]bool{"acme": true}}
 	svc, _ := setup(t, p, shown{"ann": {"acme"}})
 
-	for _, bot := range []string{"ann", "loner"} {
-		d, err := svc.Decide(t.Context(), bot, orgpolicy.ToolCall, "files")
-		require.NoError(t, err)
-		assert.False(t, d.Covered, bot)
+	d, err := svc.Decide(t.Context(), "loner", orgpolicy.ToolCall, "files")
+	require.NoError(t, err)
+	assert.False(t, d.Covered)
+}
+
+func TestDecideDeniesWhereTheOrganizationDoesNotKnowTheBot(t *testing.T) {
+	p := &platform{account: "me"}
+	svc, c := setup(t, p, shown{"ann": {"acme"}})
+	allowed, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "files")
+	require.NoError(t, err)
+	require.True(t, allowed.Allow)
+
+	// The organization stops knowing the bot: its last allow is not kept.
+	p.unknown = map[string]bool{"acme": true}
+	c.at = c.at.Add(time.Hour)
+	d, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "files")
+	require.NoError(t, err)
+	assert.True(t, d.Covered)
+	assert.False(t, d.Allow)
+	assert.Contains(t, d.Reason, "does not know this bot")
+
+	view, err := svc.View(t.Context(), "ann", []orgpolicy.Check{{Action: orgpolicy.ToolCall, Target: "files"}})
+	require.NoError(t, err)
+	require.Len(t, view.Organizations, 1)
+	assert.True(t, view.Organizations[0].Unknown)
+	assert.False(t, view.Organizations[0].Decisions[0].Allow)
+}
+
+func TestDecideDeniesAnAnswerThatIsNotTheQuestions(t *testing.T) {
+	asked := orgpolicy.Check{Action: orgpolicy.ToolCall, Target: "files"}
+	for name, reply := range map[string]func([]orgpolicy.Answer) []orgpolicy.Answer{
+		"another target": func(a []orgpolicy.Answer) []orgpolicy.Answer {
+			return []orgpolicy.Answer{{Check: orgpolicy.Check{Action: orgpolicy.ToolCall, Target: "notes"}, Allow: true}}
+		},
+		"another action": func(a []orgpolicy.Answer) []orgpolicy.Answer {
+			return []orgpolicy.Answer{{Check: orgpolicy.Check{Action: orgpolicy.SiteReach, Target: "files"}, Allow: true}}
+		},
+		"none": func([]orgpolicy.Answer) []orgpolicy.Answer { return nil },
+		"an extra one": func(a []orgpolicy.Answer) []orgpolicy.Answer {
+			return append(a, orgpolicy.Answer{Check: orgpolicy.Check{Action: orgpolicy.ToolCall, Target: "notes"}, Allow: true})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := &platform{account: "me", reply: reply}
+			svc, _ := setup(t, p, shown{"ann": {"acme"}})
+			d, err := svc.Decide(t.Context(), "ann", asked.Action, asked.Target)
+			require.NoError(t, err)
+			assert.True(t, d.Covered)
+			assert.False(t, d.Allow)
+			// Nothing was kept under either key.
+			p.reply = nil
+			p.err = errors.New("offline")
+			d, err = svc.Decide(t.Context(), "ann", asked.Action, asked.Target)
+			require.NoError(t, err)
+			assert.False(t, d.Allow)
+			d, err = svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "notes")
+			require.NoError(t, err)
+			assert.False(t, d.Allow)
+		})
 	}
 }
 
+func TestDecideMatchesAnswersToQuestionsByIdentity(t *testing.T) {
+	p := &platform{account: "me", denied: map[string][]string{"acme": {"evil.example"}}, reply: func(a []orgpolicy.Answer) []orgpolicy.Answer {
+		slices.Reverse(a)
+		return a
+	}}
+	svc, _ := setup(t, p, shown{"ann": {"acme"}})
+	checks := []orgpolicy.Check{
+		{Action: orgpolicy.SiteReach, Target: "good.example"},
+		{Action: orgpolicy.SiteReach, Target: "evil.example"},
+	}
+	view, err := svc.View(t.Context(), "ann", checks)
+	require.NoError(t, err)
+	assert.Equal(t, []orgpolicy.Verdict{
+		{Check: checks[0], Known: true, Allow: true},
+		{Check: checks[1], Known: true, Allow: false},
+	}, view.Organizations[0].Decisions)
+}
+
+func TestTheCacheBelongsToTheAccountThatFetchedIt(t *testing.T) {
+	p := &platform{account: "ada", denied: map[string][]string{"acme": {"files"}}}
+	svc, c := setup(t, p, shown{"ann": {"acme"}})
+	d, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "files")
+	require.NoError(t, err)
+	require.False(t, d.Allow)
+
+	// Another person signs in, for whom files is allowed, then loses
+	// contact: nothing of Ada's decision stands for them.
+	p.account, p.denied = "bo", nil
+	c.at = c.at.Add(time.Hour)
+	d, err = svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "notes")
+	require.NoError(t, err)
+	require.True(t, d.Allow)
+	p.err = errors.New("offline")
+	d, err = svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "files")
+	require.NoError(t, err)
+	assert.False(t, d.Allow, "Ada's decision on files is not kept for Bo, so none was fetched")
+	assert.Contains(t, d.Reason, "was fetched")
+}
+
+func TestForgetDropsDecisionsSoOfflineDeniesAgain(t *testing.T) {
+	for name, forget := range map[string]string{"sign-out and sign-in": "", "leaving the organization": "acme"} {
+		t.Run(name, func(t *testing.T) {
+			p := &platform{account: "ada"}
+			svc, c := setup(t, p, shown{"ann": {"acme"}})
+			d, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "files")
+			require.NoError(t, err)
+			require.True(t, d.Allow)
+
+			require.NoError(t, svc.Forget(t.Context(), forget))
+			p.err = errors.New("offline")
+			c.at = c.at.Add(time.Hour)
+			d, err = svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "files")
+			require.NoError(t, err)
+			assert.False(t, d.Allow)
+		})
+	}
+}
+
+func TestForgetAnotherOrganizationKeepsTheDecisions(t *testing.T) {
+	p := &platform{account: "ada"}
+	svc, c := setup(t, p, shown{"ann": {"acme"}})
+	_, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "files")
+	require.NoError(t, err)
+	require.NoError(t, svc.Forget(t.Context(), "beta"))
+	p.err = errors.New("offline")
+	c.at = c.at.Add(time.Hour)
+	d, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "files")
+	require.NoError(t, err)
+	assert.True(t, d.Allow)
+}
+
 func TestDecideDeniesWhereOneOfTheOrganizationsDenies(t *testing.T) {
-	p := &platform{denied: map[string][]string{"beta": {"files"}}}
+	p := &platform{account: "me", denied: map[string][]string{"beta": {"files"}}}
 	svc, _ := setup(t, p, shown{"ann": {"acme", "beta"}})
 
 	d, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "files")
@@ -96,7 +231,7 @@ func TestDecideDeniesWhereOneOfTheOrganizationsDenies(t *testing.T) {
 }
 
 func TestDecideKeepsAFetchedDecisionForAMinute(t *testing.T) {
-	p := &platform{}
+	p := &platform{account: "me"}
 	svc, c := setup(t, p, shown{"ann": {"acme"}})
 
 	for range 3 {
@@ -112,7 +247,7 @@ func TestDecideKeepsAFetchedDecisionForAMinute(t *testing.T) {
 }
 
 func TestDecideUsesTheLastDecisionOffline(t *testing.T) {
-	p := &platform{denied: map[string][]string{"acme": {"files"}}}
+	p := &platform{account: "me", denied: map[string][]string{"acme": {"files"}}}
 	svc, c := setup(t, p, shown{"ann": {"acme"}})
 	_, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "files")
 	require.NoError(t, err)
@@ -131,7 +266,7 @@ func TestDecideUsesTheLastDecisionOffline(t *testing.T) {
 }
 
 func TestDecideDeniesOfflineWhereNoDecisionWasFetched(t *testing.T) {
-	p := &platform{err: errors.New("offline")}
+	p := &platform{account: "me", err: errors.New("offline")}
 	svc, _ := setup(t, p, shown{"ann": {"acme"}})
 
 	d, err := svc.Decide(t.Context(), "ann", orgpolicy.SecretUse, "key")
@@ -142,7 +277,7 @@ func TestDecideDeniesOfflineWhereNoDecisionWasFetched(t *testing.T) {
 }
 
 func TestViewShowsEachDecisionWithItsTime(t *testing.T) {
-	p := &platform{denied: map[string][]string{"acme": {"evil.example"}}}
+	p := &platform{account: "me", denied: map[string][]string{"acme": {"evil.example"}}}
 	svc, c := setup(t, p, shown{"ann": {"acme"}})
 	checks := []orgpolicy.Check{
 		{Action: orgpolicy.SiteReach, Target: "good.example"},
@@ -172,7 +307,7 @@ func TestViewShowsEachDecisionWithItsTime(t *testing.T) {
 }
 
 func TestViewMarksWhatWasNeverFetched(t *testing.T) {
-	p := &platform{err: errors.New("offline")}
+	p := &platform{account: "me", err: errors.New("offline")}
 	svc, _ := setup(t, p, shown{"ann": {"acme"}})
 
 	view, err := svc.View(t.Context(), "ann", []orgpolicy.Check{{Action: orgpolicy.ToolCall, Target: "files"}})

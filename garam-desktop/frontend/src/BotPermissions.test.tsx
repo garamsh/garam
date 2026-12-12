@@ -281,6 +281,7 @@ test("shows what an organization denies of the bot, with when it was fetched", a
           id: "acme",
           fetchedAt,
           offline: true,
+          unknown: false,
           decisions: [
             {
               action: Action.ToolCall,
@@ -319,4 +320,42 @@ test("shows what an organization denies of the bot, with when it was fetched", a
   expect(screen.getByText("Denied by the organization")).toBeTruthy();
   expect(screen.getByText("Denied until a decision is fetched")).toBeTruthy();
   expect(screen.queryByText("ok.example")).toBeNull();
+});
+
+test("says an organization does not know the bot and denies all it could decide", async () => {
+  const core = {
+    ...stubCore(),
+    botPermissions: async () => read(),
+    readBot: async () => botSettings("claude-code", {}),
+    organizationDecisions: async () => ({
+      labels: {},
+      organizations: [
+        {
+          id: "acme",
+          fetchedAt: null,
+          offline: false,
+          unknown: true,
+          decisions: [
+            {
+              action: Action.SiteReach,
+              target: "x.example",
+              known: false,
+              allow: false,
+            },
+          ],
+        },
+      ],
+    }),
+  };
+  render(
+    <LanguageProvider
+      core={{ language: async () => "en", setLanguage: async () => "en" }}
+    >
+      <BotPermissions core={core} bot={bot} changed={() => {}} />
+    </LanguageProvider>,
+  );
+
+  await screen.findByText(/acme doesn’t know this bot/);
+  expect(screen.getByText("x.example")).toBeTruthy();
+  expect(screen.getByText("Denied by the organization")).toBeTruthy();
 });

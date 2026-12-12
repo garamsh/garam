@@ -64,6 +64,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
     "garam.sh에 닿을 수 없어 {at}에 마지막으로 가져온 결정이 적용됩니다.",
   "botPermissions.organizationNone":
     "가져온 결정이 없고 garam.sh에 닿을 수 없어, 조직이 정할 수 있는 것은 거부됩니다.",
+  "botPermissions.organizationDoesNotKnow":
+    "{name}이(가) 이 봇을 알지 못해, 조직이 정할 수 있는 것은 거부됩니다.",
   "botPermissions.organizationDeniesNothing":
     "조직이 이 봇의 도구, 사이트, 비밀을 막은 것은 없습니다.",
   "botPermissions.organizationDenied": "조직이 거부함",

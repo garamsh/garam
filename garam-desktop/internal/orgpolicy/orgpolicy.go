@@ -9,6 +9,7 @@ package orgpolicy
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -42,6 +43,8 @@ type Answer struct {
 // organization holds no declaration of is errorx.KindNotFound.
 type Platform interface {
 	CheckBot(ctx context.Context, org, bot string, checks []Check) ([]Answer, error)
+	// Account answers who is signed in, as a stable identifier.
+	Account(ctx context.Context) (string, error)
 }
 
 // Shown answers the organizations a bot is shown to.
@@ -55,13 +58,21 @@ type Entry struct {
 	At time.Time
 }
 
-// Store keeps the last decision fetched for each question.
+// Store keeps the last decision fetched for each question, for the
+// account that fetched it.
 type Store interface {
-	// Get answers what is kept for org, bot and each of checks, in
-	// their order; an entry with a zero At is one never fetched.
-	Get(ctx context.Context, org, bot string, checks []Check) ([]Entry, error)
-	// Put keeps answers as fetched at.
-	Put(ctx context.Context, org, bot string, answers []Answer, at time.Time) error
+	// Account answers the account the newest decision kept was fetched
+	// for, empty while none is kept.
+	Account(ctx context.Context) (string, error)
+	// Get answers what is kept for account, org, bot and each of
+	// checks, in their order; an entry with a zero At is one never
+	// fetched.
+	Get(ctx context.Context, account, org, bot string, checks []Check) ([]Entry, error)
+	// Put keeps answers as fetched for account at.
+	Put(ctx context.Context, account, org, bot string, answers []Answer, at time.Time) error
+	// Forget drops every decision kept for org, or every one where org
+	// is empty.
+	Forget(ctx context.Context, org string) error
 }
 
 // Decision is the combined organization decision on one action.
@@ -72,7 +83,8 @@ type Decision struct {
 	Covered bool
 	// Allow is the organization's decision; false where Covered is.
 	Allow bool
-	// Reason says why a denial stands, for a person to read.
+	// Reason says why a denial stands, for a person to read; it is set
+	// where the denial rests on no decision of the organization.
 	Reason string
 }
 
@@ -88,6 +100,11 @@ type Service interface {
 	// decision on every one of checks and when it was fetched, for the
 	// bot's Permissions tab.
 	View(ctx context.Context, bot string, checks []Check) (View, error)
+	// Forget drops what is kept for org, or for every organization
+	// where org is empty: at sign-out, sign-in and leaving, so a
+	// decision never outlives the account or the membership it was
+	// fetched for.
+	Forget(ctx context.Context, org string) error
 }
 
 // View is what the organizations decide on one bot.
@@ -103,7 +120,10 @@ type Organization struct {
 	FetchedAt *time.Time `json:"fetchedAt"`
 	// Offline says garam.sh could not be asked just now, so the
 	// decisions are the last fetched.
-	Offline   bool      `json:"offline"`
+	Offline bool `json:"offline"`
+	// Unknown says the organization answered that it holds no
+	// declaration of the bot, so every action is denied.
+	Unknown   bool      `json:"unknown"`
 	Decisions []Verdict `json:"decisions"`
 }
 
@@ -157,30 +177,97 @@ func (s *service) Decide(ctx context.Context, bot string, action Action, target 
 	return out, nil
 }
 
+// fetched is what asking the platform for checks came to.
+type fetched struct {
+	answers []Answer
+	// err is why none were, nil where they were.
+	err error
+	// unknown says the organization holds no declaration of the bot.
+	unknown bool
+}
+
+// fetch asks the platform for checks and keeps the answers. Each
+// answer is matched to its question by action and target, and a
+// response that misses one, repeats one or holds one not asked is an
+// error, so a decision is never applied to a question it was not made
+// for. Where the account changed since the answers kept were fetched,
+// those are dropped first.
+func (s *service) fetch(ctx context.Context, org, bot string, checks []Check) (fetched, error) {
+	got, err := s.platform.CheckBot(ctx, org, bot, checks)
+	if errorx.IsKind(err, errorx.KindNotFound) {
+		return fetched{unknown: true}, nil
+	}
+	if err != nil {
+		return fetched{err: err}, nil
+	}
+	ordered, err := match(checks, got)
+	if err != nil {
+		return fetched{err: err}, nil
+	}
+	who, err := s.platform.Account(ctx)
+	if err != nil {
+		return fetched{err: err}, nil
+	}
+	last, err := s.store.Account(ctx)
+	if err != nil {
+		return fetched{}, err
+	}
+	if last != "" && last != who {
+		if err := s.store.Forget(ctx, ""); err != nil {
+			return fetched{}, err
+		}
+	}
+	if err := s.store.Put(ctx, who, org, bot, ordered, s.now()); err != nil {
+		return fetched{}, err
+	}
+	return fetched{answers: ordered}, nil
+}
+
+// match answers got in the order of checks, or an error where got is
+// not exactly one answer for each.
+func match(checks []Check, got []Answer) ([]Answer, error) {
+	if len(got) != len(checks) {
+		return nil, errors.New("the platform answered a different number of checks than were asked")
+	}
+	ordered := make([]Answer, len(checks))
+	seen := make([]bool, len(checks))
+	for _, a := range got {
+		i := slices.Index(checks, a.Check)
+		if i < 0 || seen[i] {
+			return nil, fmt.Errorf("the platform answered %s %q, which was not asked or was answered twice", a.Action, a.Target)
+		}
+		seen[i], ordered[i] = true, a
+	}
+	return ordered, nil
+}
+
 func (s *service) decideAt(ctx context.Context, org, bot string, c Check) (Decision, error) {
-	kept, err := s.store.Get(ctx, org, bot, []Check{c})
+	account, err := s.store.Account(ctx)
 	if err != nil {
 		return Decision{}, err
 	}
-	known := len(kept) == 1 && !kept[0].At.IsZero()
+	kept, err := s.store.Get(ctx, account, org, bot, []Check{c})
+	if err != nil {
+		return Decision{}, err
+	}
+	known := account != "" && len(kept) == 1 && !kept[0].At.IsZero()
 	if known && s.now().Sub(kept[0].At) < freshFor {
 		return Decision{Covered: true, Allow: kept[0].Allow}, nil
 	}
-	answers, err := s.platform.CheckBot(ctx, org, bot, []Check{c})
+	f, err := s.fetch(ctx, org, bot, []Check{c})
 	switch {
-	case err == nil:
-		if err := s.store.Put(ctx, org, bot, answers, s.now()); err != nil {
-			return Decision{}, err
-		}
-		return Decision{Covered: true, Allow: answers[0].Allow}, nil
-	case errorx.IsKind(err, errorx.KindNotFound):
-		return Decision{}, nil
+	case err != nil:
+		return Decision{}, err
+	case f.unknown:
+		return Decision{Covered: true, Reason: "the organization " + org + " does not know this bot"}, nil
+	case f.err == nil:
+		return Decision{Covered: true, Allow: f.answers[0].Allow}, nil
 	case known:
 		return Decision{Covered: true, Allow: kept[0].Allow}, nil
 	}
 	return Decision{
 		Covered: true,
-		Reason:  "no decision of the organization " + org + " was fetched and garam.sh cannot be reached: " + err.Error(),
+		Reason:  "no decision of the organization " + org + " was fetched and garam.sh cannot be reached: " + f.err.Error(),
 	}, nil
 }
 
@@ -194,51 +281,52 @@ func (s *service) View(ctx context.Context, bot string, checks []Check) (View, e
 		return view, nil
 	}
 	for _, org := range orgs {
-		o, covered, err := s.viewAt(ctx, org, bot, checks)
+		o, err := s.viewAt(ctx, org, bot, checks)
 		if err != nil {
 			return View{}, err
 		}
-		if covered {
-			view.Organizations = append(view.Organizations, o)
-		}
+		view.Organizations = append(view.Organizations, o)
 	}
 	return view, nil
 }
 
-func (s *service) viewAt(ctx context.Context, org, bot string, checks []Check) (Organization, bool, error) {
+func (s *service) viewAt(ctx context.Context, org, bot string, checks []Check) (Organization, error) {
 	o := Organization{ID: org}
 	for chunk := range slices.Chunk(checks, maxChecks) {
-		answers, err := s.platform.CheckBot(ctx, org, bot, chunk)
-		switch {
-		case err == nil:
-			if err := s.store.Put(ctx, org, bot, answers, s.now()); err != nil {
-				return o, false, err
-			}
-		case errorx.IsKind(err, errorx.KindNotFound):
-			return o, false, nil
-		default:
-			o.Offline = true
+		f, err := s.fetch(ctx, org, bot, chunk)
+		if err != nil {
+			return o, err
 		}
+		o.Unknown = o.Unknown || f.unknown
+		o.Offline = o.Offline || f.err != nil
 	}
-	kept, err := s.store.Get(ctx, org, bot, checks)
+	if o.Unknown {
+		for _, c := range checks {
+			o.Decisions = append(o.Decisions, Verdict{Check: c})
+		}
+		return o, nil
+	}
+	account, err := s.store.Account(ctx)
 	if err != nil {
-		return o, false, err
+		return o, err
 	}
-	if len(kept) != len(checks) {
-		return o, false, errors.New("the store answered fewer decisions than asked")
+	kept, err := s.store.Get(ctx, account, org, bot, checks)
+	if err != nil {
+		return o, err
 	}
 	for i, e := range kept {
-		o.Decisions = append(o.Decisions, Verdict{Check: checks[i], Known: !e.At.IsZero(), Allow: e.Allow})
-		if e.At.IsZero() {
-			o.Decisions[i].Allow = false
-			continue
-		}
-		if o.FetchedAt == nil || e.At.Before(*o.FetchedAt) {
+		known := account != "" && !e.At.IsZero()
+		o.Decisions = append(o.Decisions, Verdict{Check: checks[i], Known: known, Allow: known && e.Allow})
+		if known && (o.FetchedAt == nil || e.At.Before(*o.FetchedAt)) {
 			at := e.At
 			o.FetchedAt = &at
 		}
 	}
-	return o, true, nil
+	return o, nil
+}
+
+func (s *service) Forget(ctx context.Context, org string) error {
+	return s.store.Forget(ctx, org)
 }
 
 // maxChecks is the most pairs one request of the platform takes.

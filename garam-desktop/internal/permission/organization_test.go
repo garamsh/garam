@@ -26,6 +26,8 @@ func (o organizations) Decide(_ context.Context, bot string, a orgpolicy.Action,
 	return o.decided[bot+"/"+string(a)+"/"+target], nil
 }
 
+func (organizations) Forget(context.Context, string) error { return nil }
+
 func (organizations) View(context.Context, string, []orgpolicy.Check) (orgpolicy.View, error) {
 	return orgpolicy.View{}, nil
 }

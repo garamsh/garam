@@ -2,8 +2,10 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
+	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 )
 
 // AccountService is the person's whole account, reached through
@@ -12,13 +14,18 @@ type AccountService struct {
 	client *account.Client
 	gate   *NotifyGate
 	speech *Speech
+	// decisions are what organizations decided about this PC's bots,
+	// which belong to the account that fetched them.
+	decisions orgpolicy.Service
 }
 
 // NewAccountService returns the service over client, which keeps the
 // person's notification settings through gate and the language the
 // core words them in through speech.
-func NewAccountService(client *account.Client, gate *NotifyGate, speech *Speech) *AccountService {
-	return &AccountService{client: client, gate: gate, speech: speech}
+func NewAccountService(
+	client *account.Client, gate *NotifyGate, speech *Speech, decisions orgpolicy.Service,
+) *AccountService {
+	return &AccountService{client: client, gate: gate, speech: speech, decisions: decisions}
 }
 
 // Notifications reads which desktop notifications the person wants
@@ -50,7 +57,8 @@ func (s *AccountService) FinishSignIn(ctx context.Context) error {
 	s.gate.Reset()
 	s.speech.Reset()
 	_ = s.gate.Refresh(ctx)
-	return nil
+	// Nor are the decisions of the organizations the last one was in.
+	return s.decisions.Forget(ctx, "")
 }
 
 // SignOut revokes the session.
@@ -60,7 +68,7 @@ func (s *AccountService) SignOut(ctx context.Context) error {
 	// person's.
 	s.gate.Reset()
 	s.speech.Reset()
-	return err
+	return errors.Join(err, s.decisions.Forget(ctx, ""))
 }
 
 // Me reads who is signed in.

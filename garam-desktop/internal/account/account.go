@@ -428,6 +428,23 @@ func (c *Client) BotUsage(ctx context.Context, org string) (BotUsage, error) {
 	return usage, nil
 }
 
+// Identity answers who is signed in as the GRN the platform names the
+// person by, which stays the same for the person across sign-ins.
+func (c *Client) Identity(ctx context.Context) (string, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return "", err
+	}
+	resp, err := api.MeWithResponse(ctx)
+	if err != nil {
+		return "", errorx.Wrap(err, "read who is signed in", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return "", refusal(resp.HTTPResponse, resp.Body)
+	}
+	return resp.JSON200.Grn, nil
+}
+
 // BotCheck is one question of CheckBot: an action (tool-call,
 // site-reach or secret-use) and the tool, host or secret it is taken on.
 type BotCheck struct {

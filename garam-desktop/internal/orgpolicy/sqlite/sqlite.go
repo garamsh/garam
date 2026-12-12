@@ -24,7 +24,7 @@ func New(db *sql.DB) *Store {
 }
 
 // Get implements orgpolicy.Store.
-func (s *Store) Get(ctx context.Context, org, bot string, checks []orgpolicy.Check) ([]orgpolicy.Entry, error) {
+func (s *Store) Get(ctx context.Context, account, org, bot string, checks []orgpolicy.Check) ([]orgpolicy.Entry, error) {
 	entries := make([]orgpolicy.Entry, len(checks))
 	for i, c := range checks {
 		entries[i].Check = c
@@ -32,8 +32,8 @@ func (s *Store) Get(ctx context.Context, org, bot string, checks []orgpolicy.Che
 		var at int64
 		err := s.db.QueryRowContext(ctx,
 			"SELECT allowed, fetched_at FROM organization_decisions "+
-				"WHERE organization = ? AND bot = ? AND action = ? AND target = ?",
-			org, bot, string(c.Action), c.Target).Scan(&allow, &at)
+				"WHERE account = ? AND organization = ? AND bot = ? AND action = ? AND target = ?",
+			account, org, bot, string(c.Action), c.Target).Scan(&allow, &at)
 		if err == sql.ErrNoRows {
 			continue
 		}
@@ -46,7 +46,7 @@ func (s *Store) Get(ctx context.Context, org, bot string, checks []orgpolicy.Che
 }
 
 // Put implements orgpolicy.Store.
-func (s *Store) Put(ctx context.Context, org, bot string, answers []orgpolicy.Answer, at time.Time) error {
+func (s *Store) Put(ctx context.Context, account, org, bot string, answers []orgpolicy.Answer, at time.Time) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return errorx.Wrap(err, "keep the organization's decisions")
@@ -54,16 +54,44 @@ func (s *Store) Put(ctx context.Context, org, bot string, answers []orgpolicy.An
 	defer func() { _ = tx.Rollback() }()
 	for _, a := range answers {
 		_, err = tx.ExecContext(ctx,
-			"INSERT INTO organization_decisions (organization, bot, action, target, allowed, fetched_at) "+
-				"VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (organization, bot, action, target) "+
+			"INSERT INTO organization_decisions (account, organization, bot, action, target, allowed, fetched_at) "+
+				"VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (account, organization, bot, action, target) "+
 				"DO UPDATE SET allowed = excluded.allowed, fetched_at = excluded.fetched_at",
-			org, bot, string(a.Action), a.Target, a.Allow, at.UnixNano())
+			account, org, bot, string(a.Action), a.Target, a.Allow, at.UnixNano())
 		if err != nil {
 			return errorx.Wrap(err, "keep the organization's decisions")
 		}
 	}
 	if err := tx.Commit(); err != nil {
 		return errorx.Wrap(err, "keep the organization's decisions")
+	}
+	return nil
+}
+
+// Account implements orgpolicy.Store.
+func (s *Store) Account(ctx context.Context) (string, error) {
+	var account string
+	err := s.db.QueryRowContext(ctx,
+		"SELECT account FROM organization_decisions ORDER BY fetched_at DESC LIMIT 1").Scan(&account)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	if err != nil {
+		return "", errorx.Wrap(err, "read whose decisions are kept")
+	}
+	return account, nil
+}
+
+// Forget implements orgpolicy.Store.
+func (s *Store) Forget(ctx context.Context, org string) error {
+	var err error
+	if org == "" {
+		_, err = s.db.ExecContext(ctx, "DELETE FROM organization_decisions")
+	} else {
+		_, err = s.db.ExecContext(ctx, "DELETE FROM organization_decisions WHERE organization = ?", org)
+	}
+	if err != nil {
+		return errorx.Wrap(err, "forget the organization's decisions")
 	}
 	return nil
 }

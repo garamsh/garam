@@ -681,8 +681,10 @@ Where the ADR is silent the hub decides (#2438):
   decision over the PC's rule, deny winning: an organization's deny
   overrides a PC allow and its allow lifts no PC deny. Offline the last
   answer stands, and with none fetched the actions the organization
-  could cover are denied. An organization that holds no declaration of
-  the bot decides nothing. The bot's Permissions tab lists what is
+  could cover are denied, as they are where the organization answers
+  that it holds no declaration of the bot. The kept answers belong to
+  the account that fetched them and are dropped at sign-out, sign-in
+  and leaving. The bot's Permissions tab lists what is
   denied and when it was fetched (bot ADR 0080; a declared egress host
   is not narrowed at the daemon yet, #2762).
 - garam does not yet know a joined PC's representative, so the

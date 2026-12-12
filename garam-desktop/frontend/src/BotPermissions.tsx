@@ -289,14 +289,18 @@ export function BotPermissions({
               {t("botPermissions.organization", { name: one.id })}
             </h2>
             <p className="text-xs text-muted-foreground">
-              {one.fetchedAt
-                ? t(
-                    one.offline
-                      ? "botPermissions.organizationOffline"
-                      : "botPermissions.organizationFetched",
-                    { at: formatDateTime(one.fetchedAt) },
-                  )
-                : t("botPermissions.organizationNone")}
+              {one.unknown
+                ? t("botPermissions.organizationDoesNotKnow", {
+                    name: one.id,
+                  })
+                : one.fetchedAt
+                  ? t(
+                      one.offline
+                        ? "botPermissions.organizationOffline"
+                        : "botPermissions.organizationFetched",
+                      { at: formatDateTime(one.fetchedAt) },
+                    )
+                  : t("botPermissions.organizationNone")}
             </p>
             {held.length === 0 ? (
               <p className="text-sm text-muted-foreground">
@@ -319,7 +323,7 @@ export function BotPermissions({
                     </span>
                     <span className="text-xs text-danger">
                       {t(
-                        d.known
+                        d.known || one.unknown
                           ? "botPermissions.organizationDenied"
                           : "botPermissions.organizationUnknown",
                       )}

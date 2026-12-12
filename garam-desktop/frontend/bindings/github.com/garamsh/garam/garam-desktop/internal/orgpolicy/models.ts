@@ -35,6 +35,12 @@ export interface Organization {
      * decisions are the last fetched.
      */
     "offline": boolean;
+
+    /**
+     * Unknown says the organization answered that it holds no
+     * declaration of the bot, so every action is denied.
+     */
+    "unknown": boolean;
     "decisions": Verdict[] | null;
 }
 

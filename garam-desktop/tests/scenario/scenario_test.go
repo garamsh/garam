@@ -1056,6 +1056,9 @@ func TestChat_AMessagesFilesReachTheBotsDaemonWithItsTask(t *testing.T) {
 	}, s.daemon.MessageFiles("mira", task.id), "the daemon kept the files the task was given with")
 }
 
+// Account is who is signed in.
+func (signedIn) Account(context.Context) (string, error) { return "grn:/iam/user/ada", nil }
+
 // CheckBot is the platform's default: the organization writes no policy
 // that forbids a tool, a site or a secret of its bots (platform
 // ADR-0248 decision 3).

@@ -43,5 +43,13 @@ function excalidrawFonts(): Plugin {
 export default defineConfig({
   plugins: [react(), tailwindcss(), excalidrawFonts()],
   build: { outDir: "dist", emptyOutDir: true },
-  test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
+  test: {
+    environment: "jsdom",
+    include: ["src/**/*.test.{ts,tsx}"],
+    // Node 25+ defines its own global localStorage, a getter that is
+    // undefined without a storage file, and vitest's jsdom environment
+    // keeps a global that already exists, so the tests would read
+    // undefined instead of jsdom's Storage. The flag keeps Node's out.
+    execArgv: ["--no-experimental-webstorage"],
+  },
 });

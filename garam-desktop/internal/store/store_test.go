@@ -306,7 +306,7 @@ func TestOpen_GivesTheProductsKeptBeforeOrganizationsTheCurrentOneOrTheFirstJoin
 			require.NoError(t, err)
 			files, err := filepath.Glob("migrations/*.sql")
 			require.NoError(t, err)
-			before := slices.Index(files, filepath.Join("migrations", "0022_product_organizations.sql"))
+			before := slices.Index(files, filepath.Join("migrations", "0025_product_organizations.sql"))
 			require.Positive(t, before)
 			for _, file := range files[:before] {
 				statements, err := os.ReadFile(file)

@@ -373,13 +373,13 @@ func TestOpen_KeepsOrdersAcrossARestartAndRefusesAnOrdererThatIsNobody(t *testin
 	assert.False(t, result.Valid, "an order has no result until it is delivered")
 }
 
-func TestOpen_KeepsATaskGivenBeforeItsStartWasKeptWithNoStart(t *testing.T) {
+func TestOpen_DiscardsTheGiveTimeOfATaskAndKeepsItWithNoStart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "hub.db")
 	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
 	require.NoError(t, err)
 	files, err := filepath.Glob("migrations/*.sql")
 	require.NoError(t, err)
-	before := slices.Index(files, filepath.Join("migrations", "0029_task_given_at.sql"))
+	before := slices.Index(files, filepath.Join("migrations", "0031_task_started_at.sql"))
 	require.Positive(t, before)
 	for _, file := range files[:before] {
 		statements, err := os.ReadFile(file)
@@ -396,6 +396,8 @@ func TestOpen_KeepsATaskGivenBeforeItsStartWasKeptWithNoStart(t *testing.T) {
 	require.NoError(t, err)
 	_, err = db.Exec(`INSERT INTO tasks (message, bot, state) VALUES ('m1', 'mira', 'given')`)
 	require.NoError(t, err)
+	_, err = db.Exec(`UPDATE tasks SET given_at = 1700000000000 WHERE message = 'm1'`)
+	require.NoError(t, err)
 	require.NoError(t, db.Close())
 
 	db, err = store.Open(t.Context(), path)
@@ -403,8 +405,10 @@ func TestOpen_KeepsATaskGivenBeforeItsStartWasKeptWithNoStart(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 
 	var state string
-	var givenAt sql.NullInt64
-	require.NoError(t, db.QueryRow("SELECT state, given_at FROM tasks WHERE message = 'm1'").Scan(&state, &givenAt))
+	var startedAt sql.NullInt64
+	require.NoError(t, db.QueryRow("SELECT state, started_at FROM tasks WHERE message = 'm1'").Scan(&state, &startedAt))
 	assert.Equal(t, "given", state)
-	assert.False(t, givenAt.Valid, "a task given before the column has no start")
+	assert.False(t, startedAt.Valid, "the give time is discarded, not taken for a start")
+	_, err = db.Exec("SELECT given_at FROM tasks")
+	assert.Error(t, err, "the column is dropped")
 }

@@ -47,3 +47,26 @@ func TestMessageRecordsCutAResultAtACharacter(t *testing.T) {
 	assert.Len(t, got.Result, bot.MaxResult-1, "the character that crosses the limit is dropped whole")
 	assert.True(t, utf8.ValidString(got.Result))
 }
+
+func TestMessageRecordsKeepTheFirstStartOfAMessageAndNoneOfADoneOrStrayOne(t *testing.T) {
+	records := bot.NewMessageRecords(filepath.Join(t.TempDir(), "mira"))
+	at := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
+	later := at.Add(time.Minute)
+	require.NoError(t, records.Create("one", at))
+	require.NoError(t, records.Start("one", later))
+	require.NoError(t, records.Start("one", later.Add(time.Hour)))
+	got, err := records.Get("one")
+	require.NoError(t, err)
+	assert.Equal(t, bot.MessageRecord{ID: "one", GivenAt: at, StartedAt: &later}, got)
+
+	require.NoError(t, records.Create("two", at))
+	require.NoError(t, records.Finish("two", agent.OutcomeCompleted, "x", at))
+	require.NoError(t, records.Start("two", later))
+	got, err = records.Get("two")
+	require.NoError(t, err)
+	assert.Nil(t, got.StartedAt, "a done message starts no more")
+
+	require.NoError(t, records.Start("stray", later))
+	_, err = records.Get("stray")
+	assert.ErrorIs(t, err, bot.ErrNoMessage)
+}

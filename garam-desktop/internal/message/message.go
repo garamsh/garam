@@ -233,6 +233,8 @@ type Task struct {
 	Message Message
 	Bot     string
 	State   TaskState
+	// Started is whether the hub keeps the task's start.
+	Started bool
 }
 
 // Entry is one message of a conversation.
@@ -255,7 +257,7 @@ const (
 	// what the task made it ask, in the wake chain the task started.
 	EventAnswer EventKind = "answer"
 	// EventWorkerStart is the bot's worker starting the task a message
-	// gave it: the hub gave the task to the bot's daemon.
+	// gave it, as its daemon reports the start.
 	EventWorkerStart EventKind = "workerStart"
 )
 
@@ -307,6 +309,8 @@ type Conversation struct {
 type Result struct {
 	Ended  bool
 	Failed bool
+	// Started is when the bot's worker began the task, zero until it has.
+	Started time.Time
 	// Text is what the bot said in the task, empty where it said nothing.
 	Text string
 }

@@ -121,6 +121,7 @@ func (s *service) ReportTask(instance, name, id string, body hosting.Task) error
 	}
 	if body.Outcome == "" {
 		s.taskStartedLocked(name, id)
+		s.messageStartedLocked(name, body.Message)
 	}
 	if body.Outcome == v1alpha1.OutcomeFailed {
 		// The token a subscription Bot uses may have stopped working (LOGIN-2), or its account may have

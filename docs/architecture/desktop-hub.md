@@ -96,6 +96,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   already kept ends its task failed; a daemon that answers 503 is asked
   again, after its `Retry-After` up to 10 seconds, 3 times at most. A
   file's name is at most 255 bytes.
+- A conversation's events include a worker start: the time the bot's
+  worker began the task a message gave it, which the daemon reports as the
+  message's `startedAt` (interface 12, release 0.13.0) and the hub keeps
+  with the task, once, as it reads the message. A task the daemon holds
+  waiting, or one a daemon before 0.13.0 holds, has no start event.
 - Every send is decided by `Check` and kept in the same step, one send
   at a time. A bot sends only from the task it has in hand, the one it
   was given or else its oldest pending one: what it sends, a reply

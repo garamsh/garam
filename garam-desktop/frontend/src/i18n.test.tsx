@@ -71,7 +71,12 @@ test("what is not a language is the system's", () => {
 
 test("the words are English until anything says otherwise", () => {
   render(
-    <AccountMenu signedIn={false} compact={false} signIn={() => {}} signOut={() => {}} />,
+    <AccountMenu
+      signedIn={false}
+      compact={false}
+      signIn={() => {}}
+      signOut={() => {}}
+    />,
   );
 
   expect(screen.getByRole("button", { name: "Sign in" })).toBeDefined();
@@ -80,7 +85,12 @@ test("the words are English until anything says otherwise", () => {
 test("the account's language is what the words are in", async () => {
   render(
     <LanguageProvider core={account("ko")}>
-      <AccountMenu signedIn={false} compact={false} signIn={() => {}} signOut={() => {}} />
+      <AccountMenu
+        signedIn={false}
+        compact={false}
+        signIn={() => {}}
+        signOut={() => {}}
+      />
     </LanguageProvider>,
   );
 
@@ -95,7 +105,12 @@ test("a language this PC kept is the words until the account answers, and stays 
   core.language.mockRejectedValue(new Error("not signed in"));
   render(
     <LanguageProvider core={core}>
-      <AccountMenu signedIn={false} compact={false} signIn={() => {}} signOut={() => {}} />
+      <AccountMenu
+        signedIn={false}
+        compact={false}
+        signIn={() => {}}
+        signOut={() => {}}
+      />
     </LanguageProvider>,
   );
 
@@ -115,11 +130,15 @@ test("choosing a language in Look keeps it with the account and changes the word
   fireEvent.click(await screen.findByRole("radio", { name: "한국어" }));
 
   await waitFor(() =>
-    expect(screen.getByRole("heading", { level: 1, name: "화면과 언어" })).toBeDefined(),
+    expect(
+      screen.getByRole("heading", { level: 1, name: "화면과 언어" }),
+    ).toBeDefined(),
   );
   expect(core.setLanguage).toHaveBeenCalledWith("ko");
   expect(localStorage.getItem("garam-desktop:language")).toBe("ko");
-  expect((screen.getByRole("radio", { name: "한국어" }) as HTMLInputElement).checked).toBe(true);
+  expect(
+    (screen.getByRole("radio", { name: "한국어" }) as HTMLInputElement).checked,
+  ).toBe(true);
 });
 
 test("a language the account refuses is not applied, and the person is told", async () => {
@@ -134,7 +153,9 @@ test("a language the account refuses is not applied, and the person is told", as
   fireEvent.click(await screen.findByRole("radio", { name: "한국어" }));
 
   expect((await screen.findByRole("alert")).textContent).toContain("offline");
-  expect(screen.getByRole("heading", { level: 1, name: "Look and language" })).toBeDefined();
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Look and language" }),
+  ).toBeDefined();
   expect(localStorage.getItem("garam-desktop:language")).toBe("system");
 });
 
@@ -150,7 +171,12 @@ test("signing out forgets the language so the next account does not inherit it",
   render(
     <LanguageProvider core={account("ko")}>
       <Out />
-      <AccountMenu signedIn={false} compact={false} signIn={() => {}} signOut={() => {}} />
+      <AccountMenu
+        signedIn={false}
+        compact={false}
+        signIn={() => {}}
+        signOut={() => {}}
+      />
     </LanguageProvider>,
   );
   expect(await screen.findByRole("button", { name: "로그인" })).toBeDefined();

@@ -54,12 +54,20 @@ export function Notifications({
     );
   };
   return (
-    <section aria-label={t("settings.notifications")} className="flex flex-col gap-4 pt-2">
+    <section
+      aria-label={t("settings.notifications")}
+      className="flex flex-col gap-4 pt-2"
+    >
       <h1 className="text-2xl font-bold tracking-tight">
         {t("settings.notifications")}
       </h1>
-      <fieldset className="flex flex-col gap-3 text-sm" disabled={!kinds || saving}>
-        <legend className="mb-1 text-sm font-semibold">{t("notifications.tellMe")}</legend>
+      <fieldset
+        className="flex flex-col gap-3 text-sm"
+        disabled={!kinds || saving}
+      >
+        <legend className="mb-1 text-sm font-semibold">
+          {t("notifications.tellMe")}
+        </legend>
         {CHOICES.map(([kind, label, hint]) => (
           <label key={kind} className="flex items-start gap-2">
             <input
@@ -70,16 +78,12 @@ export function Notifications({
             />
             <span className="flex flex-col">
               {t(label)}
-              <span className="text-xs text-muted-foreground">
-                {t(hint)}
-              </span>
+              <span className="text-xs text-muted-foreground">{t(hint)}</span>
             </span>
           </label>
         ))}
       </fieldset>
-      <p className="text-xs text-muted-foreground">
-        {t("notifications.kept")}
-      </p>
+      <p className="text-xs text-muted-foreground">{t("notifications.kept")}</p>
       {failure && (
         <p role="alert" className="text-xs text-danger">
           {failure}

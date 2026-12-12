@@ -276,7 +276,7 @@ test("the notifications say so when the account cannot be read", async () => {
   expect((await screen.findByRole("alert")).textContent).toContain(
     "not signed in",
   );
-  expect(screen.getByRole("checkbox", { name: /Chats/ }).matches(":disabled")).toBe(
-    true,
-  );
+  expect(
+    screen.getByRole("checkbox", { name: /Chats/ }).matches(":disabled"),
+  ).toBe(true);
 });

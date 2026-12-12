@@ -114,7 +114,11 @@ export function SidebarMenu({
     );
   return (
     <div className="flex flex-col gap-0.5">
-      <div role="group" aria-label={t("menu.group")} className="flex flex-col gap-0.5">
+      <div
+        role="group"
+        aria-label={t("menu.group")}
+        className="flex flex-col gap-0.5"
+      >
         {listed.map((id) => (
           <SidebarEntry
             key={id}
@@ -134,7 +138,9 @@ export function SidebarMenu({
           onClick={() => setEditing(true)}
           className="self-start rounded-md px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
         >
-          {hidden > 0 ? t("menu.editHidden", { count: hidden }) : t("menu.edit")}
+          {hidden > 0
+            ? t("menu.editHidden", { count: hidden })
+            : t("menu.edit")}
         </button>
       )}
     </div>

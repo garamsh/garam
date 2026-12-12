@@ -43,10 +43,7 @@ export const accountCore = {
   notifications: async () => await AccountService.Notifications(),
   // Turns one kind on or off and answers all three as kept.
   setNotification: async (kind: keyof account.Notifications, on: boolean) =>
-    await AccountService.SetNotification(
-      kind as account.NotificationKind,
-      on,
-    ),
+    await AccountService.SetNotification(kind as account.NotificationKind, on),
   // The language of the app's words, as the account keeps it.
   language: async () => await AccountService.Language(),
   setLanguage: async (language: string) =>

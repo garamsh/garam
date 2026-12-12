@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -358,10 +359,15 @@ func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec
 // and holds no task, so the current task is given to it again: after a workspace restart, a task runs
 // a second time.
 func (d *Driver) open(ctx context.Context, spec agent.SessionSpec) error {
-	body, err := json.Marshal(spec)
-	if err != nil {
+	// Without HTML escaping a string of the declaration's definition is at most twice its UTF-8 in
+	// the body, which keeps the spec under the adapter's 1 MiB (ADR 0074 decision 2).
+	var encoded bytes.Buffer
+	encoder := json.NewEncoder(&encoded)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(spec); err != nil {
 		return err
 	}
+	body := bytes.TrimSuffix(encoded.Bytes(), []byte("\n"))
 	status, err := d.client.call(ctx, http.MethodPut, "sessions/"+sessionID, body, nil)
 	var refused *adapterRefusal
 	if errors.As(err, &refused) && refused.Code == agent.CodeConflict {

@@ -57,7 +57,7 @@ type BotSpec struct {
 // Persona is who the bot is: its whole definition, which the place writes into its home at every
 // task's start (ADR 0074).
 //
-// +kubebuilder:validation:XValidation:rule="!has(self.config) || self.config.map(f, size(f.content)).sum() <= 262144",message="the config's files hold at most 256 KiB together"
+// +kubebuilder:validation:XValidation:rule="!has(self.config) || self.config.map(f, size(bytes(f.content))).sum() <= 196608",message="the config's files hold at most 192 KiB of UTF-8 together"
 type Persona struct {
 	// Role is the bot's role in its organization, in a few words.
 	// +kubebuilder:validation:MinLength=1
@@ -69,10 +69,13 @@ type Persona struct {
 	// +kubebuilder:validation:MaxLength=65536
 	Instructions string `json:"instructions,omitempty"`
 
-	// Soul is the bot's identity and way of working, as text, written as SOUL.md in its home. Added in
-	// release 0.9.0.
+	// Soul is the bot's identity and way of working, as text, written as SOUL.md in its home: at most
+	// 64 KiB of UTF-8, with no control character but tab, line feed and carriage return (DEF-1).
+	// Added in release 0.9.0.
 	// +optional
 	// +kubebuilder:validation:MaxLength=65536
+	// +kubebuilder:validation:Pattern=`^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F]*$`
+	// +kubebuilder:validation:XValidation:rule="size(bytes(self)) <= 65536",message="the soul holds at most 64 KiB of UTF-8"
 	Soul string `json:"soul,omitempty"`
 
 	// Config is files of the declared harness's own configuration, each by its path relative to the
@@ -92,8 +95,11 @@ type ConfigFile struct {
 	// +kubebuilder:validation:Pattern=`^[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*$`
 	Path string `json:"path"`
 
-	// Content is the file's text.
+	// Content is the file's text: at most 64 KiB of UTF-8, with no control character but tab, line
+	// feed and carriage return.
 	// +kubebuilder:validation:MaxLength=65536
+	// +kubebuilder:validation:Pattern=`^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F]*$`
+	// +kubebuilder:validation:XValidation:rule="size(bytes(self)) <= 65536",message="a config file holds at most 64 KiB of UTF-8"
 	Content string `json:"content"`
 }
 

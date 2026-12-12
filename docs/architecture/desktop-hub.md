@@ -600,6 +600,17 @@ Where the ADR is silent the hub decides (#2438):
   listed as not protected (ADR-0227). Putting that variable in the
   workspace waits on `bot/`'s interfaces (#2507).
 - Automations are chat from the owner on a schedule (decision 17).
+- A bot's own permissions are the Bots screen's Permissions tab, served
+  by `BotPermissionService` over `internal/permission/`: who holds a
+  standing allow to chat with, mail and wake the bot, made or taken back
+  as one allow over those three actions, and the PC-wide limits that
+  stand over every allow. A bot sender while bot-to-bot is off shows as
+  not in effect, since rule 4 of decision 12 denies it before any grant
+  is read. The sites a bot may reach are its declaration's
+  `permissions.egress`, read and written through the place like the rest
+  of its definition (bot ADR 0074); the app keeps no copy. A tool's
+  grant stays with Connectors. What an organization's policy service
+  would add to these is not here.
 - Documents are readable by every participant, and their HTML runs no
   script (decision 18): it is kept to an allowlist and shown in a
   sandboxed frame (ADR 0221). People and bots edit them together

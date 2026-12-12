@@ -124,6 +124,9 @@ func New(cfg Config) (*Provider, error) {
 		if !filepath.IsAbs(p) || filepath.Clean(p) != p || p == "/" {
 			return nil, fmt.Errorf("hostworkspace: read-only path %q is not a clean absolute path below the root", p)
 		}
+		if other, ok := cfg.otherPrincipalsPath(p); ok {
+			return nil, fmt.Errorf("hostworkspace: read-only path %q holds or lies in %q, where other bots' folders are, and no workspace reaches another's by path", p, other)
+		}
 	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
@@ -185,6 +188,27 @@ func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) 
 		Egress:        sandboxed,
 		PublicNetwork: sandboxed && p.cfg.PublicNetwork,
 	}, nil
+}
+
+// otherPrincipalsPath answers the folder of the host that holds what belongs to more than one bot, or
+// to a bot other than the one that asks: the state folder with every workspace's data, the runtime
+// folder with their sockets and the Claude accounts' folder. It answers it where path is that folder,
+// holds it or lies in it, since a bind of such a path shows a workspace what another bot keeps.
+func (c Config) otherPrincipalsPath(path string) (string, bool) {
+	for _, dir := range []string{c.StateDir, c.RuntimeDir, c.ClaudeAccounts} {
+		if dir != "" && (within(path, dir) || within(dir, path)) {
+			return dir, true
+		}
+	}
+
+	return "", false
+}
+
+// within reports whether path is dir or lies in it.
+func within(path, dir string) bool {
+	path, dir = filepath.Clean(path), filepath.Clean(dir)
+
+	return path == dir || strings.HasPrefix(path, strings.TrimSuffix(dir, "/")+"/")
 }
 
 // placeDir is the folder of the place's workspaces.

@@ -264,3 +264,27 @@ func TestCheckLabels_KeepsTheProvidersKeysApartFromTheDaemonsUnderTheSamePrefix(
 		assert.ErrorIs(t, checkLabels(own), v1alpha1.ErrInvalid, key)
 	}
 }
+
+// TestContainerFor_MountsNoFolderOfAnotherWorkspace holds that a container mounts its own two volumes
+// and its own socket directory, and that two workspaces share no mount source, so none reaches
+// another's data by path (ADR-0252).
+func TestContainerFor_MountsNoFolderOfAnotherWorkspace(t *testing.T) {
+	p := provider(t)
+	sources := map[string]v1alpha1.Name{}
+	for _, name := range []v1alpha1.Name{"one", "two"} {
+		s := spec()
+		s.SocketDirs = []v1alpha1.SocketDir{{Host: "/run/garam-bot-daemon/tools/" + string(name), Path: "/run/garam-tools"}}
+		_, host, err := p.containerFor(name, s, container.NetworkMode("none"))
+		require.NoError(t, err)
+		require.Len(t, host.Mounts, 3)
+		for _, m := range host.Mounts {
+			assert.NotEqual(t, "/", m.Source, "no mount of the host's root")
+			assert.Contains(t, m.Source, string(name), "a mount is of this workspace's own folder or volume")
+			if other, shared := sources[m.Source]; shared {
+				t.Errorf("%s and %s both mount %s", name, other, m.Source)
+			}
+			sources[m.Source] = name
+		}
+	}
+	assert.Len(t, sources, 6)
+}

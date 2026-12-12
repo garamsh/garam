@@ -384,3 +384,68 @@ func TestSandbox_BoundedRead(t *testing.T) {
 		t.Errorf("a missing file: %v, want ErrFileNotFound", err)
 	}
 }
+
+// TestSandbox_ReachesNoOtherWorkspacesFolderByPath holds that a workspace cannot open another
+// workspace's data by the host path it lies at, nor list the state folder that holds both, and sees
+// its own data at DataPath alone (ADR-0252).
+func TestSandbox_ReachesNoOtherWorkspacesFolderByPath(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	p := newTestProvider(t, cfg)
+	running(t, p, "alpha", v1alpha1.Spec{})
+	running(t, p, "beta", v1alpha1.Spec{})
+	if code, out := run(t, p, "beta", "sh", "-c", "echo secret > "+v1alpha1.DataPath+"/own"); code != 0 {
+		t.Fatalf("beta writes its own data: exit %d: %s", code, out)
+	}
+	betaData := filepath.Join(cfg.dir("beta"), "data")
+	for _, argv := range [][]string{
+		{"cat", filepath.Join(betaData, "own")},
+		{"ls", betaData},
+		{"ls", cfg.StateDir},
+		{"ls", cfg.placeDir()},
+		{"ls", cfg.RuntimeDir},
+	} {
+		if code, out := run(t, p, "alpha", argv...); code == 0 {
+			t.Errorf("alpha ran %q: exit 0, want a refusal; it printed %q", argv, out)
+		}
+	}
+	if code, out := run(t, p, "alpha", "ls", v1alpha1.DataPath+"/own"); code == 0 {
+		t.Errorf("alpha lists beta's file at its own DataPath: %s", out)
+	}
+}
+
+// TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders holds that an operator cannot bind the state,
+// the runtime or the accounts folder, or a folder holding or inside one, into every workspace.
+func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
+	requireSandbox(t)
+	base := testConfig(t)
+	base.ClaudeAccounts = filepath.Join(filepath.Dir(base.StateDir), "accounts")
+	for name, path := range map[string]string{
+		"the state folder":        base.StateDir,
+		"inside the state folder": filepath.Join(base.StateDir, base.Place, "alpha"),
+		"holding the state":       filepath.Dir(base.StateDir),
+		"the runtime folder":      base.RuntimeDir,
+		"the accounts folder":     base.ClaudeAccounts,
+	} {
+		cfg := base
+		cfg.ReadOnly = []string{path}
+		if p, err := New(cfg); err == nil {
+			_ = p.Close()
+			t.Errorf("%s as a read-only path: no refusal", name)
+		}
+	}
+}
+
+// TestCreate_RefusesASocketDirectoryOfOtherBotsFolders holds that a spec cannot bind the state folder
+// as a socket directory.
+func TestCreate_RefusesASocketDirectoryOfOtherBotsFolders(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	p := newTestProvider(t, cfg)
+	for _, host := range []string{cfg.StateDir, cfg.dir("beta"), cfg.RuntimeDir} {
+		spec := v1alpha1.Spec{Resources: resources, SocketDirs: []v1alpha1.SocketDir{{Host: host, Path: "/run/garam-tools"}}}
+		if _, _, err := p.Create(t.Context(), "alpha", spec); !errors.Is(err, v1alpha1.ErrInvalid) {
+			t.Errorf("Create with socket directory %s: %v, want ErrInvalid", host, err)
+		}
+	}
+}

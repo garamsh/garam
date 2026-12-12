@@ -54,6 +54,9 @@ func specMessage(s v1alpha1.Spec) *Spec {
 		m.Egress = append(m.Egress, rule)
 	}
 	m.GatewayHosts = slices.Clone(s.GatewayHosts)
+	for _, b := range s.SecretBindings {
+		m.SecretBindings = append(m.SecretBindings, &SecretBinding{Placeholder: b.Placeholder, Secret: b.Secret})
+	}
 	for _, d := range s.SocketDirs {
 		m.SocketDirs = append(m.SocketDirs, &SocketDir{Host: d.Host, Path: d.Path})
 	}
@@ -102,6 +105,9 @@ func specValue(m *Spec) (v1alpha1.Spec, error) {
 		s.Egress = append(s.Egress, rule)
 	}
 	s.GatewayHosts = slices.Clone(m.GetGatewayHosts())
+	for _, b := range m.GetSecretBindings() {
+		s.SecretBindings = append(s.SecretBindings, v1alpha1.SecretBinding{Placeholder: b.GetPlaceholder(), Secret: b.GetSecret()})
+	}
 	for _, d := range m.GetSocketDirs() {
 		s.SocketDirs = append(s.SocketDirs, v1alpha1.SocketDir{Host: d.GetHost(), Path: d.GetPath()})
 	}

@@ -27,6 +27,12 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 	if err := spec.Check(); err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}
+	if len(spec.GatewayHosts) > 0 {
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: gateway hosts: the container provider has no egress gateway (GATE-1)", v1alpha1.ErrUnsupported)
+	}
+	if len(spec.SecretBindings) > 0 {
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: secret bindings: the container provider has no egress gateway (GATE-2)", v1alpha1.ErrUnsupported)
+	}
 	if err := checkLabels(spec); err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}

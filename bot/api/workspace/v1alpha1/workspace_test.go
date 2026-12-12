@@ -1,6 +1,7 @@
 package v1alpha1_test
 
 import (
+	"fmt"
 	"net/netip"
 	"strings"
 	"testing"
@@ -21,6 +22,10 @@ func valid() v1alpha1.Spec {
 		Egress:     []v1alpha1.EgressRule{{Prefix: netip.MustParsePrefix("10.0.0.0/8"), Protocol: v1alpha1.ProtocolTCP, Ports: []v1alpha1.PortRange{{First: 443, Last: 443}}}},
 		Labels:     map[string]string{"bot.garam.sh/bot-uid": "6d3c0f1e-1b2a-4c5d-8e9f-0a1b2c3d4e5f", "attachment": "main", "empty": ""},
 		SocketDirs: []v1alpha1.SocketDir{{Host: "/run/garam-bot-daemon/tools/w", Path: "/run/garam-tools"}},
+		SecretBindings: []v1alpha1.SecretBinding{
+			{Placeholder: "garam-stand-in-0123456789abcdef", Secret: "s-github"},
+			{Placeholder: "garam-stand-in-fedcba9876543210", Secret: "s-linear"},
+		},
 	}
 }
 
@@ -72,6 +77,21 @@ func TestSpecCheck_SPEC1(t *testing.T) {
 		"a socket path under another": func(s *v1alpha1.Spec) {
 			s.SocketDirs = append(s.SocketDirs, v1alpha1.SocketDir{Host: "/run/other", Path: s.SocketDirs[0].Path + "/inner"})
 		},
+		"an empty placeholder":          func(s *v1alpha1.Spec) { s.SecretBindings[0].Placeholder = "" },
+		"a placeholder of 257":          func(s *v1alpha1.Spec) { s.SecretBindings[0].Placeholder = strings.Repeat("p", 257) },
+		"a placeholder with a space":    func(s *v1alpha1.Spec) { s.SecretBindings[0].Placeholder = "stand in" },
+		"a placeholder not ASCII":       func(s *v1alpha1.Spec) { s.SecretBindings[0].Placeholder = "stand-ïn" },
+		"a placeholder repeated":        func(s *v1alpha1.Spec) { s.SecretBindings[1].Placeholder = s.SecretBindings[0].Placeholder },
+		"a placeholder inside another":  func(s *v1alpha1.Spec) { s.SecretBindings[1].Placeholder = "0123456789" },
+		"a placeholder holding another": func(s *v1alpha1.Spec) { s.SecretBindings[1].Placeholder = "x" + s.SecretBindings[0].Placeholder },
+		"a secret name not a label":     func(s *v1alpha1.Spec) { s.SecretBindings[0].Secret = "S_github" },
+		"no secret name":                func(s *v1alpha1.Spec) { s.SecretBindings[0].Secret = "" },
+		"more bindings than MaxSecretBindings": func(s *v1alpha1.Spec) {
+			s.SecretBindings = nil
+			for i := range v1alpha1.MaxSecretBindings + 1 {
+				s.SecretBindings = append(s.SecretBindings, v1alpha1.SecretBinding{Placeholder: fmt.Sprintf("stand-in-%03d", i), Secret: "s"})
+			}
+		},
 	} {
 		spec := valid()
 		change(&spec)
@@ -81,6 +101,16 @@ func TestSpecCheck_SPEC1(t *testing.T) {
 			assert.ErrorIs(t, spec.CheckHost(), v1alpha1.ErrInvalid, name+", on the host")
 		}
 	}
+}
+
+func TestSpecCheck_TakesAsManyBindingsAsTheBound_GATE2(t *testing.T) {
+	spec := valid()
+	spec.SecretBindings = nil
+	for i := range v1alpha1.MaxSecretBindings {
+		spec.SecretBindings = append(spec.SecretBindings, v1alpha1.SecretBinding{Placeholder: fmt.Sprintf("stand-in-%03d", i), Secret: "s"})
+	}
+	spec.SecretBindings[0].Placeholder = strings.Repeat("p", v1alpha1.MaxPlaceholder)
+	require.NoError(t, spec.Check())
 }
 
 func TestSpecCheck_AnImageIsRequiredUnlessTheHostsToolsRun_HOST1(t *testing.T) {
@@ -104,6 +134,11 @@ func TestSameSpec_LIFE1(t *testing.T) {
 		"another label":      func(s *v1alpha1.Spec) { s.Labels = map[string]string{"attachment": "other"} },
 		"another socket dir": func(s *v1alpha1.Spec) { s.SocketDirs[0].Host = "/run/other" },
 		"no socket dir":      func(s *v1alpha1.Spec) { s.SocketDirs = nil },
+		"another secret":     func(s *v1alpha1.Spec) { s.SecretBindings[0].Secret = "s-other" },
+		"bindings reordered": func(s *v1alpha1.Spec) {
+			s.SecretBindings[0], s.SecretBindings[1] = s.SecretBindings[1], s.SecretBindings[0]
+		},
+		"no binding": func(s *v1alpha1.Spec) { s.SecretBindings = nil },
 	} {
 		spec := valid()
 		change(&spec)

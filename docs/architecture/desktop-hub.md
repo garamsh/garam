@@ -363,8 +363,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   that is an address is refused before anything is sent; a model key
   and a secret of another kind are not put (#2796). Values go in
   plaintext over mutual TLS to the PC until mvmd's spec release 7 lets
-  the hub seal them (#2795). A bot's Machine binding the secrets it was
-  given is #2485's next part.
+  the hub seal them (#2795). Interface 3's release 0.12.0 lets a
+  Machine bind a stand-in to such a secret by name, so its value stays
+  in the gateway (garam-bot ADR 0085); the daemon binding the secrets a
+  bot was given, on a Machine of this PC, is #2485's next part.
 - The page's secrets screen, under Settings, lists each secret with its
   kind, its sites or its model key's models and limits, and the bots
   given it, each with where the value lives: "Kept outside the bot", "Inside

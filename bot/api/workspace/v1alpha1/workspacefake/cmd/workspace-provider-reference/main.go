@@ -80,6 +80,8 @@ func parseCapabilities(list string) (v1alpha1.Capabilities, error) {
 			caps.Sockets = true
 		case "gateway-hosts":
 			caps.GatewayHosts = true
+		case "secret-bindings":
+			caps.SecretBindings = true
 		case "bounded-read":
 			caps.BoundedRead = true
 		default:

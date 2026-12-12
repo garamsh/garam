@@ -101,6 +101,9 @@ func (p *Provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.S
 	if len(spec.GatewayHosts) > 0 && !p.caps.GatewayHosts {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: gateway hosts", v1alpha1.ErrUnsupported)
 	}
+	if len(spec.SecretBindings) > 0 && !p.caps.SecretBindings {
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: secret bindings", v1alpha1.ErrUnsupported)
+	}
 	if len(spec.SocketDirs) > 0 && !p.caps.Sockets {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: socket directories", v1alpha1.ErrUnsupported)
 	}
@@ -420,6 +423,7 @@ func clone(spec v1alpha1.Spec) v1alpha1.Spec {
 	spec.Labels = maps.Clone(spec.Labels)
 	spec.SocketDirs = slices.Clone(spec.SocketDirs)
 	spec.GatewayHosts = slices.Clone(spec.GatewayHosts)
+	spec.SecretBindings = slices.Clone(spec.SecretBindings)
 
 	return spec
 }

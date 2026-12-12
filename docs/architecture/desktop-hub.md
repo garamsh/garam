@@ -88,9 +88,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   to 25 MiB (`MessageService.SendMessageWithFiles`). The hub keeps each
   file's name, type and bytes in `message_files` with the message; an
   entry lists name, type and size, and `MessageService.MessageFile`
-  answers one file's bytes. The bot's task input does not carry them: the
-  daemon's message request has no file parts, and a container or mvmd
-  workspace cannot read a PC path (#2676).
+  answers one file's bytes. The courier gives them to the bot with its
+  task, in the daemon's message request (interface 12, release 0.12.0),
+  and the daemon puts them in the bot's workspace (bot ADR 0075); a
+  daemon before 0.12.0 would drop them, so a send with files is refused
+  there with a message that says to update the daemon, and a message
+  already kept ends its task failed; a daemon that answers 503 is asked
+  again, after its `Retry-After` up to 10 seconds, 3 times at most. A
+  file's name is at most 255 bytes.
 - Every send is decided by `Check` and kept in the same step, one send
   at a time. A bot sends only from the task it has in hand, the one it
   was given or else its oldest pending one: what it sends, a reply

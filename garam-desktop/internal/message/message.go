@@ -99,7 +99,8 @@ const (
 	MaxFiles     = 10
 	MaxFileBytes = 10 << 20
 	MaxFilesSize = 25 << 20
-	// MaxFileName is the most characters of a file's name.
+	// MaxFileName is the most bytes of a file's name, as the daemon counts
+	// them (MSG-10).
 	MaxFileName = 255
 	// DefaultFileType is the type of a file sent with none.
 	DefaultFileType = "application/octet-stream"
@@ -318,6 +319,11 @@ var (
 	// without a name or one on a message that is not the owner's chat.
 	ErrFiles = errorx.New(errorx.KindInvalidArgument,
 		"a chat carries up to 10 named files, each up to 10 MiB and all up to 25 MiB")
+	// ErrFilesUnsupported is a message with files for a daemon older than
+	// the release that takes them; the message is not given, and the
+	// person updates the daemon or sends it without the files.
+	ErrFilesUnsupported = errorx.New(errorx.KindFailedPrecondition,
+		"the daemon is older than release 0.12.0 and takes no files with a message: update the daemon, or send the message without them")
 	// ErrNoFile is a file a message does not hold.
 	ErrNoFile = errorx.New(errorx.KindNotFound, "no such file on the message")
 	// ErrKind is a message that is neither chat nor mail.

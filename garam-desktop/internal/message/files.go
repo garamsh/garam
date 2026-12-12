@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/errorx"
@@ -28,7 +27,7 @@ func checkFiles(d Draft) ([]Upload, error) {
 	for _, f := range d.Files {
 		name := strings.TrimSpace(f.Name)
 		switch {
-		case name == "" || utf8.RuneCountInString(name) > MaxFileName || strings.ContainsAny(name, "/\\") || hasControl(name):
+		case name == "" || len(name) > MaxFileName || strings.ContainsAny(name, "/\\") || hasControl(name):
 			return nil, errorx.Wrap(ErrFiles, fmt.Sprintf("the file name %q", f.Name))
 		case len(f.Data) > MaxFileBytes:
 			return nil, errorx.Wrap(ErrFiles, fmt.Sprintf("%q is larger than %d bytes", name, MaxFileBytes))

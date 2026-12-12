@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"time"
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -19,6 +20,19 @@ const messagesSince = "0.5.0"
 // environmentSince is the release that added a message's environment
 // (MSG-9, VER-3).
 const environmentSince = "0.8.0"
+
+// filesSince is the release that added a message's files (MSG-10,
+// VER-3).
+const filesSince = "0.12.0"
+
+// maxBusyWaits is how many times a message is given again after the
+// daemon answered 503 or 429, and maxBusyWait the longest wait between
+// two (T-9). The daemon answers so when it is reading other large
+// messages (T-7).
+const (
+	maxBusyWaits = 3
+	maxBusyWait  = 10 * time.Second
+)
 
 // The refusals of a message a caller acts on (MSG-1).
 var (
@@ -45,10 +59,11 @@ func newMessage(content string) ([]byte, error) {
 
 // GiveMessage gives the Bot bot a message under id, its task's
 // identifier, and env, the variables its task's harness is given
-// (MSG-9). A daemon before 0.8.0 would drop env, so one is given a
-// message with env not at all: ErrUnsupported. No error names a value
-// of env.
-func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, env map[string]string) error {
+// (MSG-9), and files, which the daemon puts in the Bot's workspace
+// (MSG-10). A daemon before 0.8.0 would drop env and one before 0.12.0
+// would drop files, so one is given a message with either not at all:
+// ErrUnsupported. No error names a value of env or a file's bytes.
+func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, env map[string]string, files []v1alpha1.MessageFile) error {
 	if len(env) > 0 {
 		if err := agent.CheckEnvironment(env); err != nil {
 			return fmt.Errorf("%w: %w", ErrInvalid, err)
@@ -57,15 +72,53 @@ func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, env m
 			return err
 		}
 	}
-	body, err := json.Marshal(v1alpha1.NewMessage{Content: content, Environment: env})
+	if len(files) > 0 {
+		if err := v1alpha1.CheckFiles(files); err != nil {
+			return fmt.Errorf("%w: %w", ErrInvalid, err)
+		}
+		if err := c.CarriesFiles(ctx); err != nil {
+			return err
+		}
+	}
+	body, err := json.Marshal(v1alpha1.NewMessage{Content: content, Environment: env, Files: files})
 	if err != nil {
 		return err
 	}
-	if len(body) > v1alpha1.MaxBody {
-		return fmt.Errorf("%w: the message and its environment pass the daemon's %d bytes", ErrInvalid, v1alpha1.MaxBody)
+	limit := v1alpha1.MaxBody
+	if len(files) > 0 {
+		limit = v1alpha1.MaxMessageBody
 	}
-	_, err = c.message(ctx, http.MethodPut, bot, id, body, http.StatusCreated)
-	return err
+	if len(body) > limit {
+		return fmt.Errorf("%w: the message, its environment and its files pass the daemon's %d bytes", ErrInvalid, limit)
+	}
+	if err := c.requires(ctx, messagesSince); err != nil {
+		return err
+	}
+	path := objectPath(v1alpha1.KindBot, bot) + "/messages/" + url.PathEscape(id)
+	for waited := 0; ; waited++ {
+		a, err := sendBody(ctx, http.MethodPut, path, nil, nil, body)
+		if err != nil {
+			return err
+		}
+		if a.status == http.StatusCreated {
+			return nil
+		}
+		busy := a.status == http.StatusServiceUnavailable || a.status == http.StatusTooManyRequests
+		if !busy || waited == maxBusyWaits {
+			return a.failure(http.MethodPut, path)
+		}
+		wait := min(max(a.retryAfter, time.Second), maxBusyWait)
+		if err := c.sleep(ctx, wait); err != nil {
+			return err
+		}
+	}
+}
+
+// CarriesFiles is nil where the daemon takes a message's files, and an
+// ErrUnsupported where it is older than filesSince; a daemon that
+// cannot be asked is that call's own error.
+func (c *Client) CarriesFiles(ctx context.Context) error {
+	return c.requires(ctx, filesSince)
 }
 
 // Message reads the message id of the Bot bot.

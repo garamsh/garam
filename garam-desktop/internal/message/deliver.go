@@ -57,7 +57,11 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		if err != nil {
 			return nil, err
 		}
-		err = s.bots.Give(ctx, task.Bot, id, content)
+		files, err := s.uploads(ctx, task.Message)
+		if err != nil {
+			return nil, err
+		}
+		err = s.bots.Give(ctx, task.Bot, id, content, files)
 		switch {
 		// A given identifier is one an earlier run gave and did not
 		// record.
@@ -96,6 +100,23 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		return nil, err
 	}
 	return reply, nil
+}
+
+// uploads reads the bytes of the files m carries, in the order they
+// were attached. A task's message is read without its file list, so the
+// files are read until there is none.
+func (s *service) uploads(ctx context.Context, m Message) ([]Upload, error) {
+	var files []Upload
+	for i := 0; ; i++ {
+		f, err := s.repository.File(ctx, m.ID, i)
+		if errors.Is(err, ErrNoFile) {
+			return files, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("read file %d of %s: %w", i, m.ID, err)
+		}
+		files = append(files, f)
+	}
 }
 
 // reply is a task's result in the conversation that started it. To a

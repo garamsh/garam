@@ -112,6 +112,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0070` — The daemon keeps more than one login of an engine and moves a Bot to the next at a usage limit or a refusal
 - `0071` — A Bot declares the model its tasks run on, and the task carries it to the harness
 - `0072` — A task that failed at an engine account's limit runs again on the next account in the same turn
+- `0073` — A claude-code workspace reads its Claude token from a folder of its own, so the daemon can keep more than one
 
 ### Modules
 

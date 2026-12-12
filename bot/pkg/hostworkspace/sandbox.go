@@ -92,7 +92,11 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout) san
 		s.stage = append(s.stage, "--socket-dir", d.Path)
 	}
 	if p.cfg.LoginDir != "" && p.engine(spec) == nil {
-		s.binds = append(s.binds, "--ro-bind", p.cfg.LoginDir, LoginPath)
+		if p.claudeAccounts() {
+			s.binds = append(s.binds, "--ro-bind", p.claudeTokenDir(name), TokenPath)
+		} else {
+			s.binds = append(s.binds, "--ro-bind", p.cfg.LoginDir, LoginPath)
+		}
 	}
 	for _, path := range p.cfg.ReadOnly {
 		s.binds = append(s.binds, "--ro-bind", path, path)
@@ -108,9 +112,14 @@ func (p *Provider) loginEnv(spec v1alpha1.Spec) map[string]string {
 		return nil
 	}
 
+	token := LoginPath
+	if p.claudeAccounts() {
+		token = TokenPath
+	}
+
 	return map[string]string{
 		"CLAUDE_CONFIG_DIR":            configPath,
-		"CLAUDE_CODE_OAUTH_TOKEN_FILE": LoginPath + "/oauth-token",
+		"CLAUDE_CODE_OAUTH_TOKEN_FILE": token + "/oauth-token",
 	}
 }
 

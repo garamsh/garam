@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
@@ -53,6 +54,12 @@ type Config struct {
 	// LoginDir is a folder of the host holding the user's Claude login. Each workspace then sees it
 	// read-only at LoginPath and keeps its HOME and its Claude configuration on its own folder.
 	LoginDir string
+	// ClaudeAccounts is a folder of the host holding one folder for each further Claude account of
+	// the place, each with the token as `oauth-token`, outside LoginDir (bot ADR 0073). Set with
+	// LoginDir, a claude-code workspace is given no LoginPath: it sees a folder of its own at
+	// TokenPath with the token of the account its LabelAccount label names (the file of LoginDir for
+	// DefaultAccount), and SwitchAccount changes that file. Empty, a workspace sees LoginDir whole.
+	ClaudeAccounts string
 	// Engines are the other harnesses' adapters, by the harness a spec's HarnessLabel names, each
 	// with the owner's login for that engine where there is one. A spec with no label is
 	// claude-code's, which Entrypoint and LoginDir serve.
@@ -77,6 +84,8 @@ type Provider struct {
 	live map[v1alpha1.Name]*process
 	// copies are the engine login copies of the running workspaces, guarded by storeMu.
 	copies map[v1alpha1.Name]liveCopy
+	// tokens are the token folders of the running claude-code workspaces, guarded by storeMu.
+	tokens map[v1alpha1.Name]claudeCopy
 	// stopRenew ends the loop that renews the engines' logins, and renewed closes when it has.
 	stopRenew context.CancelFunc
 	renewed   chan struct{}
@@ -104,6 +113,9 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.LoginDir != "" && (!filepath.IsAbs(cfg.LoginDir) || filepath.Clean(cfg.LoginDir) != cfg.LoginDir || cfg.LoginDir == "/") {
 		return nil, fmt.Errorf("hostworkspace: login folder %q is not a clean absolute path below the root", cfg.LoginDir)
 	}
+	if cfg.ClaudeAccounts != "" && (cfg.LoginDir == "" || !filepath.IsAbs(cfg.ClaudeAccounts) || filepath.Clean(cfg.ClaudeAccounts) != cfg.ClaudeAccounts || cfg.ClaudeAccounts == "/" || cfg.ClaudeAccounts == cfg.LoginDir || strings.HasPrefix(cfg.ClaudeAccounts, cfg.LoginDir+"/")) {
+		return nil, fmt.Errorf("hostworkspace: the Claude accounts folder %q is not a clean absolute path outside the login folder", cfg.ClaudeAccounts)
+	}
 	for harness, e := range cfg.Engines {
 		if harness == claudeHarness || len(e.Entrypoint) == 0 {
 			return nil, fmt.Errorf("hostworkspace: engine %q is claude-code's or has no entrypoint", harness)
@@ -127,7 +139,7 @@ func New(cfg Config) (*Provider, error) {
 			return nil, fmt.Errorf("hostworkspace: %w", err)
 		}
 	}
-	p := &Provider{cfg: cfg, bubblewrap: box, log: cfg.Logger, live: map[v1alpha1.Name]*process{}, copies: map[v1alpha1.Name]liveCopy{}}
+	p := &Provider{cfg: cfg, bubblewrap: box, log: cfg.Logger, live: map[v1alpha1.Name]*process{}, copies: map[v1alpha1.Name]liveCopy{}, tokens: map[v1alpha1.Name]claudeCopy{}}
 	if cfg.Unsandboxed {
 		p.log.Warn("developer mode: workspaces run on the host with no sandbox, its files and network open to them")
 	}

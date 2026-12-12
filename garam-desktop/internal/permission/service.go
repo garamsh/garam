@@ -41,8 +41,8 @@ type service struct {
 // Option changes what NewService makes.
 type Option func(*service)
 
-// WithOrganizations puts the decisions of the organizations a bot is
-// shown to over the PC's rules for the bot's tools, sites and secrets:
+// WithOrganizations puts the decision of the organization a bot is
+// registered with over the PC's rules for the bot's tools, sites and secrets:
 // an organization's deny turns an allow or a needed grant into a deny,
 // and its allow lifts no deny of the PC's.
 func WithOrganizations(o orgpolicy.Service) Option {

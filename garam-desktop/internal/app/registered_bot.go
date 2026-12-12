@@ -8,6 +8,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
+	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
@@ -263,6 +264,26 @@ func (p accessPrincipals) Standing(ctx context.Context, bot string) (string, bot
 // Showing implements botaccess.Principals.
 func (p accessPrincipals) Showing(ctx context.Context, bot string) ([]string, error) {
 	return p.organizations.Showing(ctx, bot)
+}
+
+// lateRegistrations is orgpolicy.Registered over registrations that are
+// made after the service asking for them.
+type lateRegistrations struct{ registered registeredbot.Service }
+
+var _ orgpolicy.Registered = (*lateRegistrations)(nil)
+
+// Registration implements orgpolicy.Registered: the organization an
+// active registered bot belongs to and the name it holds it by. A
+// personal bot is none.
+func (l *lateRegistrations) Registration(ctx context.Context, bot string) (string, string, bool, error) {
+	if l.registered == nil {
+		return "", "", false, errors.New("the registered bots are not ready")
+	}
+	r, ok, err := l.registered.Active(ctx, bot)
+	if err != nil || !ok {
+		return "", "", false, err
+	}
+	return r.Organization, r.Slug, true, nil
 }
 
 // RegisteredBotService is what the page does with the bots this PC runs

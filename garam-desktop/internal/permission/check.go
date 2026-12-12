@@ -31,7 +31,7 @@ func (s *service) Denial(ctx context.Context, principal string, action Action, r
 	return reason, err
 }
 
-// organizationDenies asks the organizations the principal is shown to,
+// organizationDenies asks the organization the principal is registered with,
 // and answers whether one denies, with its reason.
 func (s *service) organizationDenies(ctx context.Context, principal string, action Action, resource string) (bool, string, error) {
 	kind, ok := organizationAction(action)

@@ -690,8 +690,10 @@ Where the ADR is silent the hub decides (#2438):
   members; an organization that does not list the person answers an
   empty role, which the app takes for a member's, and nothing is
   defaulted.
-- `internal/orgpolicy/` asks each joined organization a bot is shown to
-  (the representative or a registered bot) what its policy decides of
+- `internal/orgpolicy/` asks the organization a bot is registered with
+  (an active registered bot alone; a personal bot is governed by its
+  owner and asked of none, bot ADR 0082) by the name that organization
+  holds it by, what its policy decides of
   the bot's tool calls, hosts and secrets, one batch through the
   platform's `permission-checks` route for a bot (platform ADR-0248),
   and keeps each answer with its time. `permission.Check` puts the

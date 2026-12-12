@@ -138,13 +138,15 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		account = AccountOrganizations{}
 	}
 	organizations := organization.NewService(organizationsqlite.New(db), participants, account, parts.Now)
-	// The organizations a bot is shown to decide its tools, sites and
-	// secrets over the PC's own rules (bot ADR 0080).
+	// The organization a bot is registered with decides its tools, sites
+	// and secrets over the PC's own rules (bot ADR 0080, 0082). The
+	// registrations are made after the messages, which this needs.
+	registrations := &lateRegistrations{}
 	platform, ok := account.(orgpolicy.Platform)
 	if !ok {
 		platform = AccountOrganizations{}
 	}
-	decisions := orgpolicy.NewService(platform, organizations, orgpolicysqlite.New(db), parts.Now,
+	decisions := orgpolicy.NewService(platform, registrations, orgpolicysqlite.New(db), parts.Now,
 		orgpolicy.WithMaxAge(parts.DecisionMaxAge))
 	permissions := permission.NewService(permissionsqlite.New(db), participants, kept, parts.Now,
 		permission.WithOrganizations(decisions))
@@ -172,6 +174,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			participants: participants, organizations: organizations, messages: messages,
 			isolation: parts.Isolation, ended: parts.NotifyEnded,
 		}, organizations, parts.Now)
+	registrations.registered = registered
 	access := botaccess.NewService(botaccesssqlite.New(db),
 		accessPrincipals{registered: registered, organizations: organizations}, registered, parts.Now)
 	opens := Opens{Access: access, Participants: participants, Notify: parts.Notify}

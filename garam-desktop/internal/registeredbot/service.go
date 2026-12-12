@@ -45,6 +45,10 @@ type Service interface {
 	// ended registration is a standing: its bot is none of the owner's
 	// personal bots.
 	Standing(ctx context.Context, bot string) (organization string, state State, found bool, err error)
+	// Active answers the active registration of bot, and whether bot
+	// has one. An organization's rules bind a bot only through it (bot
+	// ADR 0082).
+	Active(ctx context.Context, bot string) (Registration, bool, error)
 	// Trace tells the organization of e, with the bot's credential.
 	botaccess.Tracer
 }
@@ -88,6 +92,14 @@ func (s *service) Standing(ctx context.Context, bot string) (string, State, bool
 		return "", "", false, err
 	}
 	return r.Organization, r.State, true, nil
+}
+
+func (s *service) Active(ctx context.Context, bot string) (Registration, bool, error) {
+	r, ok, err := s.repository.ByBot(ctx, bot)
+	if err != nil || !ok || r.State != StateActive {
+		return Registration{}, false, err
+	}
+	return r, true, nil
 }
 
 // kept makes the registration of remote, which this PC keeps under

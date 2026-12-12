@@ -28,7 +28,7 @@ export function Allow(bot: string, sender: string): $CancellablePromise<void> {
 }
 
 /**
- * Organizations asks the organizations bot is shown to what they decide
+ * Organizations asks the organization bot is registered with what it decides
  * for each connector and secret the bot is given, each host of those
  * secrets, and each of hosts, the sites its declaration reaches. An
  * organization garam.sh cannot reach answers its last decision, with

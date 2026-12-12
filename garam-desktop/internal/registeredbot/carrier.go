@@ -26,6 +26,28 @@ func (s *service) Deliver(ctx context.Context) error {
 	return failed
 }
 
+// Present implements Service.
+func (s *service) Present(ctx context.Context) error {
+	all, err := s.repository.List(ctx)
+	if err != nil {
+		return err
+	}
+	var failed error
+	for _, r := range all {
+		if r.State != StateActive || r.Bot == "" || !r.Credentialed {
+			continue
+		}
+		token, err := s.credentials.Get(ctx, r.ID)
+		if err == nil {
+			err = s.platform.Present(ctx, r.Organization, r.Slug, token, "online")
+		}
+		if err != nil {
+			failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("tell the organization %q is here", r.Name)))
+		}
+	}
+	return failed
+}
+
 // carry moves one registered bot's mail, with its own credential.
 func (s *service) carry(ctx context.Context, r Registration) error {
 	token, err := s.credentials.Get(ctx, r.ID)

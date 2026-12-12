@@ -249,6 +249,9 @@ func (signedOutPlatform) Take(context.Context, string, string, string, string) e
 func (signedOutPlatform) Reply(context.Context, string, string, string, string, string) error {
 	return errSignedOut
 }
+func (signedOutPlatform) Present(context.Context, string, string, string, string) error {
+	return errSignedOut
+}
 func (signedOutPlatform) Access(context.Context, string, string, string, botaccess.Entry) error {
 	return errSignedOut
 }

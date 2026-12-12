@@ -42,10 +42,6 @@ test.describe("teams", () => {
     page,
     signedIn,
   }) => {
-    const breadcrumb = page.getByRole("navigation", {
-      name: "breadcrumb",
-      exact: true,
-    });
     await page.goto(`/console/orgs/${signedIn.orgSlug}`);
 
     await page
@@ -69,10 +65,6 @@ test.describe("teams", () => {
         exact: true,
       }),
     ).toBeVisible();
-    // Substring on purpose: the breadcrumb is a trail, and the section
-    // and the team are two items in it.
-    await expect(breadcrumb).toContainText("Groups and leads");
-    await expect(breadcrumb).toContainText(signedIn.groupName);
     await expect(
       page.getByRole("link", { name: "Groups", exact: true }),
     ).toHaveAttribute("aria-current", "page");
@@ -84,7 +76,8 @@ test.describe("teams", () => {
       page.getByRole("link", { name: signedIn.groupName, exact: true }),
     ).toBeVisible();
 
-    await breadcrumb
+    await page
+      .getByRole("navigation", { name: "Main" })
       .getByRole("link", { name: signedIn.orgName, exact: true })
       .click();
     await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}`);

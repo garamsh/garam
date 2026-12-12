@@ -72,14 +72,16 @@ in part, in one place: the sidebar of the console's shell.
 5. **There is no top bar** (the owner's decision, #2809). The way back
    is the column's top row, which keeps the height and the underline a
    tab bar would have given it; the command palette stays on its
-   shortcut (⌘K, Ctrl+K, `/`) with no control on screen; the breadcrumb
-   stays as a plain trail above the page. There is no tab bar on the web.
+   shortcut (⌘K, Ctrl+K, `/`) with no control on screen, and its footer
+   lists the keys. There is no breadcrumb and no tab bar on the web, as
+   on the desktop: the column's "‹ name" row is the only way back, so
+   the breadcrumb and the entry names pages handed to it are removed.
 6. **The menu is not arranged by the reader,** and stars are gone. The
    arrangement and the stars lived in the browser alone and their only
    reader was the sidebar; the column's menu is three entries.
 7. **Every word is from the catalogue** (ADR-0256): `shell.*` for the
-   rail and the column, `nav.*` and `palette.*` for the breadcrumb and
-   the command palette, in English and Korean, with a test that holds
+   rail and the column, `nav.*` and `palette.*` for the command
+   palette, in English and Korean, with a test that holds
    the pairing.
 
 ## Consequences

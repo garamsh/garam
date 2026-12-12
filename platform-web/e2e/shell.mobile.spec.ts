@@ -1,26 +1,20 @@
 import { axeViolations, expectHydrated } from "./axe";
 import { expect, test } from "./fixtures";
 
-// The console at 390px: the list column is a sheet behind the trigger, and
-// the breadcrumb alone has to say which organization a page acts on.
+// The console at 390px: the list column is a sheet behind the trigger in
+// the rail, which keeps the organization a page acts on marked.
 test.describe("console shell on a phone", () => {
-  test("keeps the organization's name in the breadcrumb", async ({
+  test("keeps the organization marked in the rail", async ({
     page,
     signedIn,
   }) => {
     await page.goto(`/console/orgs/${signedIn.orgSlug}/teams`);
 
-    const breadcrumb = page.getByRole("navigation", { name: "breadcrumb" });
     await expect(
-      breadcrumb.getByRole("link", { name: signedIn.orgName, exact: true }),
-    ).toBeVisible();
-    await expect(
-      breadcrumb.getByText("Groups and leads", { exact: true }),
-    ).toBeVisible();
-    // Control: the crumb above the organization gives way for it.
-    await expect(
-      breadcrumb.getByRole("link", { name: "Organizations", exact: true }),
-    ).toBeHidden();
+      page
+        .getByRole("navigation", { name: "Main" })
+        .getByRole("link", { name: signedIn.orgName, exact: true }),
+    ).toHaveAttribute("aria-current", "page");
   });
 
   test("opens the list column as a sheet and moves between sections", async ({

@@ -13,8 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { navigationEn } from "@/lib/messages/navigation.en";
-import type { MessageKey, Translate } from "@/lib/messages";
+import type { MessageKey } from "@/lib/messages";
 
 /** An organization as the console shows it: its slug and name, never its GRN. */
 export type ConsoleOrg = { slug: string; name: string };
@@ -34,32 +33,27 @@ export type ConsoleSection = {
   reads?: readonly string[];
   /**
    * Present on a section whose entries each have a page of their own
-   * below it: what the breadcrumb calls the create page, and what it
-   * calls an entry's page before that page has named the entry. A
-   * section whose identifiers may be `NEW_ITEM` itself has no create
-   * page, so that segment stays an entry's.
+   * below it. A section whose identifiers may be `NEW_ITEM` itself has
+   * no create page, so that segment stays an entry's.
    */
   items?: {
-    create?: MessageKey;
-    fallback: MessageKey;
     /** Pages below an entry's own page, each a segment of its own. */
     pages?: readonly ConsoleItemPage[];
     /**
      * Present where an entry holds entries of its own, each with a
-     * page of its own below the entry's: what the breadcrumb calls one
-     * before its page has named it.
+     * page of its own below the entry's.
      */
-    children?: { fallback: MessageKey };
+    children?: true;
   };
 };
 
 /** A page below one entry's page, such as an operator's setup. */
-export type ConsoleItemPage = { segment: string; label: MessageKey };
+export type ConsoleItemPage = { segment: string };
 
 /** The segment below an item section that opens its create page. */
 export const NEW_ITEM = "new";
 
-/** The org-scoped sections, in the palette's and the breadcrumb's order. */
+/** The org-scoped sections, in the palette's order. */
 export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
   { segment: "", label: "nav.home", icon: House },
   {
@@ -67,14 +61,14 @@ export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
     label: "nav.projects",
     icon: FolderGit2,
     reads: ["iam:project.read"],
-    items: { fallback: "nav.fallback.project" },
+    items: {},
   },
   {
     segment: "agents",
     label: "nav.bots",
     icon: Bot,
     reads: ["iam:bot.read"],
-    items: { create: "nav.create.bot", fallback: "nav.fallback.bot" },
+    items: {},
   },
   {
     // The personal bots members registered with the organization
@@ -83,21 +77,21 @@ export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
     label: "nav.registeredBots",
     icon: Bot,
     reads: ["iam:bot.read"],
-    items: { fallback: "nav.fallback.registeredBot" },
+    items: {},
   },
   {
     segment: "people",
     label: "nav.members",
     icon: UserRound,
     reads: ["iam:org.member-list"],
-    items: { fallback: "nav.fallback.member" },
+    items: {},
   },
   {
     segment: "teams",
     label: "nav.groups",
     icon: UsersRound,
     reads: ["iam:group.read"],
-    items: { create: "nav.create.group", fallback: "nav.fallback.group" },
+    items: {},
   },
   {
     segment: "settings",
@@ -118,8 +112,7 @@ export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
     // it; both sit below an identifier, so neither takes one
     // (ADR-0074).
     items: {
-      fallback: "nav.fallback.cluster",
-      pages: [{ segment: "connect", label: "nav.page.connect" }],
+      pages: [{ segment: "connect" }],
     },
   },
   {
@@ -130,8 +123,7 @@ export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
     // An installation is named by its app's slug, and each of its
     // instances by the identifier garam minted (ADR-0192).
     items: {
-      fallback: "nav.fallback.app",
-      children: { fallback: "nav.fallback.instance" },
+      children: true,
     },
   },
   {
@@ -142,9 +134,7 @@ export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
     // A policy's identifier is the platform's `p-` or `link-` one, so
     // `new` takes none; `new-version` sits below an identifier.
     items: {
-      create: "nav.create.policy",
-      fallback: "nav.fallback.policy",
-      pages: [{ segment: "new-version", label: "nav.page.newVersion" }],
+      pages: [{ segment: "new-version" }],
     },
   },
   {
@@ -183,14 +173,11 @@ export type ConsoleLocation =
   | { kind: "sessions" }
   | { kind: "unknown" };
 
-/** What the breadcrumb and the page call the CLI sign-in page. */
-export const DEVICE_LABEL = navigationEn["nav.device"];
+/** What the page calls the CLI sign-in page. */
+export const DEVICE_LABEL = "Sign in the CLI";
 
-/** What the breadcrumb, the page and the user menu call the sessions page. */
-export const SESSIONS_LABEL = navigationEn["nav.sessions"];
-
-/** A breadcrumb entry; the last one is the current page and has no href. */
-export type Crumb = { label: string; href?: string };
+/** What the page calls the sessions page. */
+export const SESSIONS_LABEL = "Sessions";
 
 /** The URL of a section inside an organization; "" is Home. */
 export function orgHref(org: string, segment: string): string {
@@ -251,88 +238,6 @@ export function parseConsolePath(pathname: string): ConsoleLocation {
 }
 
 /**
- * The trail from the organizations list down to the current page.
- * `itemName` is what an item page has named its entry; until it has,
- * the crumb carries the section's fallback rather than the identifier.
- */
-export function consoleCrumbs(
-  location: ConsoleLocation,
-  orgs: readonly ConsoleOrg[],
-  t: Translate,
-  itemName?: string,
-): Crumb[] {
-  const organizations: Crumb = {
-    label: t("nav.organizations"),
-    href: "/console/orgs",
-  };
-  switch (location.kind) {
-    case "orgs":
-      return [{ label: organizations.label }];
-    case "new-org":
-      return [organizations, { label: t("nav.newOrganization") }];
-    case "org": {
-      // An organization the caller cannot see is not in the list; its
-      // slug is the only name the shell has for it.
-      const org = orgs.find((candidate) => candidate.slug === location.org);
-      const trail: Crumb[] = [
-        organizations,
-        { label: org?.name ?? location.org, href: orgHref(location.org, "") },
-      ];
-      const { section, item, itemPage, child } = location;
-      if (item === undefined || !section.items) {
-        return [...trail, { label: t(section.label) }];
-      }
-      const sectionCrumb: Crumb = {
-        label: t(section.label),
-        href: orgHref(location.org, section.segment),
-      };
-      if (child !== undefined && section.items.children) {
-        return [
-          ...trail,
-          sectionCrumb,
-          {
-            // The installation is named by its app's slug, which the
-            // trail already holds.
-            label: item,
-            href: orgHref(location.org, `${section.segment}/${item}`),
-          },
-          { label: itemName ?? t(section.items.children.fallback) },
-        ];
-      }
-      if (itemPage && section.items) {
-        return [
-          ...trail,
-          sectionCrumb,
-          {
-            label: itemName ?? t(section.items.fallback),
-            href: orgHref(location.org, `${section.segment}/${item}`),
-          },
-          { label: t(itemPage.label) },
-        ];
-      }
-      return [
-        ...trail,
-        sectionCrumb,
-        {
-          label:
-            item === NEW_ITEM && section.items.create !== undefined
-              ? t(section.items.create)
-              : (itemName ?? t(section.items.fallback)),
-        },
-      ];
-    }
-    case "invitation":
-      return [organizations, { label: t("nav.invitation") }];
-    case "device":
-      return [organizations, { label: t("nav.device") }];
-    case "sessions":
-      return [organizations, { label: t("nav.sessions") }];
-    case "unknown":
-      return [];
-  }
-}
-
-/**
  * Whether the location is inside an organization the caller's list,
  * read in full, does not hold. A list the API did not answer (`null`)
  * says nothing either way.
@@ -346,21 +251,4 @@ export function isUnknownOrg(
     orgs !== null &&
     !orgs.some((org) => org.slug === location.org)
   );
-}
-
-/**
- * The trail to a page that does not exist: the crumbs above it that do,
- * then "Not found" in place of a name the page never read. An unknown
- * organization has nothing above it but the organizations list.
- */
-export function notFoundCrumbs(
-  location: ConsoleLocation,
-  orgs: readonly ConsoleOrg[] | null,
-  t: Translate,
-): Crumb[] {
-  const notFound: Crumb = { label: t("nav.notFound") };
-  if (location.kind !== "org" || isUnknownOrg(location, orgs)) {
-    return [{ label: t("nav.organizations"), href: "/console/orgs" }, notFound];
-  }
-  return [...consoleCrumbs(location, orgs ?? [], t).slice(0, -1), notFound];
 }

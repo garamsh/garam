@@ -12,14 +12,6 @@ test.describe("console shell", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Page not found" }),
     ).toBeVisible();
-    const breadcrumb = page.getByRole("navigation", { name: "breadcrumb" });
-    await expect(
-      breadcrumb.getByRole("link", { name: "Groups and leads", exact: true }),
-    ).toBeVisible();
-    await expect(
-      breadcrumb.getByText("Not found", { exact: true }),
-    ).toBeVisible();
-    await expect(breadcrumb.getByText("Group", { exact: true })).toHaveCount(0);
     // The rail still marks the organization the page is inside.
     await expect(
       page
@@ -40,12 +32,6 @@ test.describe("console shell", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Page not found" }),
     ).toBeVisible();
-    const breadcrumb = page.getByRole("navigation", { name: "breadcrumb" });
-    await expect(breadcrumb).toContainText("Organizations");
-    await expect(
-      breadcrumb.getByText("Not found", { exact: true }),
-    ).toBeVisible();
-    await expect(breadcrumb).not.toContainText("Home");
     await expect(page.getByRole("list", { name: "Menu" })).toHaveCount(0);
   });
 

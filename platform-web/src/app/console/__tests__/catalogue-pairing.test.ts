@@ -9,7 +9,7 @@ const slots = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
 
 describe.each([
   ["the shell", shellEn, shellKo],
-  ["the trail and palette", navigationEn, navigationKo],
+  ["the palette", navigationEn, navigationKo],
 ])("the catalogue of %s", (_name, en, ko) => {
   it("has a Korean word, with the same slots, for every English one", () => {
     const korean: Record<string, string> = ko;

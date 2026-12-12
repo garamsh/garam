@@ -1,12 +1,7 @@
-// The words of the console's trail and command palette, in English.
+// The words of the command palette and of the section names, in English.
 // Merged into `en` in en.ts.
 export const navigationEn = {
-  "nav.organizations": "Organizations",
   "nav.newOrganization": "New organization",
-  "nav.invitation": "Invitation",
-  "nav.device": "Sign in the CLI",
-  "nav.sessions": "Sessions",
-  "nav.notFound": "Not found",
   "nav.home": "Home",
   "nav.projects": "Projects",
   "nav.bots": "Bots",
@@ -19,20 +14,6 @@ export const navigationEn = {
   "nav.permissions": "Permissions",
   "nav.appAccess": "App access",
   "nav.audit": "Audit log",
-  "nav.fallback.project": "Project",
-  "nav.fallback.bot": "Bot",
-  "nav.fallback.registeredBot": "Registered bot",
-  "nav.fallback.member": "Member",
-  "nav.fallback.group": "Group",
-  "nav.fallback.cluster": "Cluster",
-  "nav.fallback.app": "App",
-  "nav.fallback.instance": "Instance",
-  "nav.fallback.policy": "Policy",
-  "nav.create.bot": "New bot",
-  "nav.create.group": "New group",
-  "nav.create.policy": "New policy",
-  "nav.page.connect": "Connect",
-  "nav.page.newVersion": "New version",
   "palette.title.actions": "Actions on this page",
   "palette.title.search": "Search or jump to",
   "palette.description.actions":

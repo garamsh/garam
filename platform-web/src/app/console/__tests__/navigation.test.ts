@@ -2,13 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   CONSOLE_SECTIONS,
-  consoleCrumbs,
   parseConsolePath,
 } from "@/app/console/_components/navigation";
-import { translator } from "@/lib/messages";
-
-const orgs = [{ slug: "acme", name: "Acme" }];
-const t = translator("en");
 
 describe("parseConsolePath", () => {
   it("reads the organizations list", () => {
@@ -102,192 +97,6 @@ describe("parseConsolePath", () => {
   });
 });
 
-describe("consoleCrumbs", () => {
-  it("names the organization and the section", () => {
-    const crumbs = consoleCrumbs(
-      parseConsolePath("/console/orgs/acme/people"),
-      orgs,
-      t,
-    );
-
-    expect(crumbs).toEqual([
-      { label: "Organizations", href: "/console/orgs" },
-      { label: "Acme", href: "/console/orgs/acme" },
-      { label: "Members" },
-    ]);
-  });
-
-  it("links the section above a team and names the team", () => {
-    const crumbs = consoleCrumbs(
-      parseConsolePath("/console/orgs/acme/teams/eng"),
-      orgs,
-      t,
-      "Engineering",
-    );
-
-    expect(crumbs).toEqual([
-      { label: "Organizations", href: "/console/orgs" },
-      { label: "Acme", href: "/console/orgs/acme" },
-      { label: "Groups and leads", href: "/console/orgs/acme/teams" },
-      { label: "Engineering" },
-    ]);
-  });
-
-  it("calls a team page 'Team' until the page has named it", () => {
-    const crumbs = consoleCrumbs(
-      parseConsolePath("/console/orgs/acme/teams/eng"),
-      orgs,
-      t,
-    );
-
-    expect(crumbs.at(-1)).toEqual({ label: "Group" });
-  });
-
-  it("names the page that creates a team", () => {
-    const crumbs = consoleCrumbs(
-      parseConsolePath("/console/orgs/acme/teams/new"),
-      orgs,
-      t,
-      "Engineering",
-    );
-
-    expect(crumbs.at(-1)).toEqual({ label: "New group" });
-  });
-
-  it("links Bots above a bot and names the page that creates one", () => {
-    expect(
-      consoleCrumbs(
-        parseConsolePath("/console/orgs/acme/agents/9f2ac1b4"),
-        orgs,
-        t,
-        "Scout",
-      ).slice(2),
-    ).toEqual([
-      { label: "Bots", href: "/console/orgs/acme/agents" },
-      { label: "Scout" },
-    ]);
-    expect(
-      consoleCrumbs(
-        parseConsolePath("/console/orgs/acme/agents/new"),
-        orgs,
-        t,
-      ).at(-1),
-    ).toEqual({ label: "New bot" });
-  });
-
-  it("names a policy's page", () => {
-    const policy = parseConsolePath("/console/orgs/acme/permissions/9f2ac1b4");
-
-    expect(consoleCrumbs(policy, orgs, t).at(-1)).toEqual({ label: "Policy" });
-    expect(consoleCrumbs(policy, orgs, t, "Deny exports").at(-1)).toEqual({
-      label: "Deny exports",
-    });
-  });
-
-  it("names an operator's page, the identifier new included", () => {
-    const operator = parseConsolePath("/console/orgs/acme/places/field-one");
-
-    expect(consoleCrumbs(operator, orgs, t).at(-2)).toEqual({
-      label: "Places",
-      href: "/console/orgs/acme/places",
-    });
-    expect(consoleCrumbs(operator, orgs, t).at(-1)).toEqual({
-      label: "Cluster",
-    });
-    expect(consoleCrumbs(operator, orgs, t, "Field cluster").at(-1)).toEqual({
-      label: "Field cluster",
-    });
-    // Operators has no create page: `new` is a valid identifier, so it
-    // is an operator's page and takes the name that page reads.
-    const named = parseConsolePath("/console/orgs/acme/places/new");
-    expect(consoleCrumbs(named, orgs, t, "New cluster").at(-1)).toEqual({
-      label: "New cluster",
-    });
-    // The control: a section with a create page still names it.
-    expect(
-      consoleCrumbs(
-        parseConsolePath("/console/orgs/acme/teams/new"),
-        orgs,
-        t,
-        "x",
-      ).at(-1),
-    ).toEqual({ label: "New group" });
-  });
-
-  it("falls back to the slug for an organization not in the list", () => {
-    const crumbs = consoleCrumbs(
-      parseConsolePath("/console/orgs/other"),
-      [],
-      t,
-    );
-
-    expect(crumbs.map((crumb) => crumb.label)).toEqual([
-      "Organizations",
-      "other",
-      "Home",
-    ]);
-  });
-
-  it("names the CLI sign-in page and the sessions page, outside any organization", () => {
-    expect(consoleCrumbs(parseConsolePath("/console/device"), orgs, t)).toEqual(
-      [
-        { label: "Organizations", href: "/console/orgs" },
-        { label: "Sign in the CLI" },
-      ],
-    );
-    expect(
-      consoleCrumbs(parseConsolePath("/console/sessions"), orgs, t),
-    ).toEqual([
-      { label: "Organizations", href: "/console/orgs" },
-      { label: "Sessions" },
-    ]);
-    // The control: nothing is placed below either.
-    expect(parseConsolePath("/console/sessions/s-cli")).toEqual({
-      kind: "unknown",
-    });
-  });
-
-  it("names the invitation page (ADR-0011: it renders in the shell)", () => {
-    const crumbs = consoleCrumbs(
-      parseConsolePath("/console/invitations/token"),
-      orgs,
-      t,
-    );
-
-    expect(crumbs).toEqual([
-      { label: "Organizations", href: "/console/orgs" },
-      { label: "Invitation" },
-    ]);
-  });
-
-  it("leaves the current page unlinked", () => {
-    const crumbs = consoleCrumbs(parseConsolePath("/console/orgs"), orgs, t);
-
-    expect(crumbs).toEqual([{ label: "Organizations" }]);
-  });
-});
-
-describe("the trail in Korean", () => {
-  it("words every crumb of an organization page from the catalogue", () => {
-    const ko = translator("ko");
-    const crumbs = consoleCrumbs(
-      parseConsolePath("/console/orgs/acme/teams/eng"),
-      orgs,
-      ko,
-    );
-
-    expect(crumbs.map((crumb) => crumb.label)).toEqual([
-      "조직",
-      "Acme",
-      "그룹과 리드",
-      "그룹",
-    ]);
-    expect(
-      consoleCrumbs(parseConsolePath("/console/sessions"), orgs, ko).at(-1),
-    ).toEqual({ label: "세션" });
-  });
-});
-
 describe("the sections", () => {
   it("gate every section but Home on a read", () => {
     const ungated = CONSOLE_SECTIONS.filter(
@@ -307,23 +116,8 @@ describe("an operator's setup page", () => {
     expect(location).toMatchObject({
       kind: "org",
       item: "field-one",
-      itemPage: { segment: "connect", label: "nav.page.connect" },
+      itemPage: { segment: "connect" },
     });
-  });
-
-  it("links the operator above its setup and names both", () => {
-    const crumbs = consoleCrumbs(
-      parseConsolePath("/console/orgs/acme/places/field-one/connect"),
-      orgs,
-      t,
-      "Field one",
-    );
-
-    expect(crumbs.slice(2)).toEqual([
-      { label: "Places", href: "/console/orgs/acme/places" },
-      { label: "Field one", href: "/console/orgs/acme/places/field-one" },
-      { label: "Connect" },
-    ]);
   });
 
   it("reads a page no operator declares as unknown", () => {
@@ -344,26 +138,6 @@ describe("an installed app's instance page", () => {
       kind: "org",
       item: "garam-bot-connector",
       child: "i-1a2b",
-    });
-  });
-
-  it("links the app above its instance and names all three", () => {
-    const location = parseConsolePath(
-      "/console/orgs/acme/apps/garam-bot-connector/i-1a2b",
-    );
-
-    // The page names the instance; the installation above it is the
-    // app's slug, which is its name in the address.
-    expect(consoleCrumbs(location, orgs, t, "Field one").slice(2)).toEqual([
-      { label: "Apps", href: "/console/orgs/acme/apps" },
-      {
-        label: "garam-bot-connector",
-        href: "/console/orgs/acme/apps/garam-bot-connector",
-      },
-      { label: "Field one" },
-    ]);
-    expect(consoleCrumbs(location, orgs, t).at(-1)).toEqual({
-      label: "Instance",
     });
   });
 

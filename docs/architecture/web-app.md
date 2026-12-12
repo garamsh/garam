@@ -161,7 +161,7 @@ Apps, Permissions, App access and Access log one level down under it.
 Admin is shown only once the caller's role reads owner or admin. The
 org-scoped sections are declared in one place,
 `platform-web/src/app/console/_components/navigation.ts`, which the
-breadcrumb and the command palette read, and `CONSOLE_SECTIONS` names the
+command palette reads, and `CONSOLE_SECTIONS` names the
 actions each section's lists are read under; adding a section is an entry
 there, a place in `shell-menu.ts` and a route folder. Chat, Documents,
 Products and the Store are not entries: the platform has no API for them
@@ -193,16 +193,15 @@ one of its instances
 ([apps.md](./apps.md), ADR-0192), the one section whose entries have
 entries of their own,
 and `…/permissions/{policy}` is a policy's.
-On such a page the column keeps the section's entry open, and the
-breadcrumb links the section and names the entry with the name the
-page read, handed to it through
-`platform-web/src/app/console/_components/item-crumb.tsx` because the
-layout cannot read the entry
+On such a page the column keeps the section's entry open and its row
+marked, and the page names the entry itself
 ([ADR-0072](./adr/0072-the-console-presents-a-group-as-a-team-with-a-page-of-its-own.md)).
+The console has no breadcrumb: the column's "‹ name" row is the way
+back.
 garam keeps no template of its own, so none has a page (ADR-0117).
 
 The shell's links prefetch on intent, not on sight. The column's
-sections and the breadcrumb are `IntentLink`s
+sections are `IntentLink`s
 (`platform-web/src/app/console/_components/intent-link.tsx`), which
 prefetch a route once the pointer rests on the link, it takes focus, or
 it is touched. Next.js prefetches every visible link by default, and on
@@ -232,9 +231,7 @@ The rest of the shell, and where each part is decided:
   read, the page's actions, the caller's organizations and the theme.
   `.` opens it on the page's actions alone, each with its consequence in
   one line: a confirmation dialog given a `command` lists itself while
-  its page is mounted, and choosing it opens that dialog. The
-  breadcrumb is a plain trail above the page, and on a phone it keeps
-  the organization's name beside the page's.
+  its page is mounted, and choosing it opens that dialog.
 - **The theme** is system, light or dark, chosen in the user menu or
   the palette and kept in the browser alone.
   `platform-web/src/lib/theme.ts` applies it before the first paint, so
@@ -568,9 +565,8 @@ it is under Roster.
     the account at its foot, and a list column that opens on the organization's menu and
     drills into an entry (ADR-0260);
   - Roster's navigation (§What it serves);
-  - the breadcrumb above the page, which keeps the organization's name
-    on mobile, and the command palette on its shortcut; there is no top
-    bar.
+  - the command palette on its shortcut; there is no top bar and no
+    breadcrumb.
 
 - **Density.** A page shows a sentence of explanation only where its
   action is not self-evident, and a one-line consequence lives in the

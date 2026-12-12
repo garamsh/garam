@@ -17,7 +17,6 @@ import {
 
 import { ApiUnreachable } from "../../../../_components/api-unreachable";
 import type { Replaces } from "../../../../_components/approve-host-dialog";
-import { ItemCrumb } from "../../../../_components/item-crumb";
 import { orgHref } from "../../../../_components/navigation";
 import { PageHeader } from "../../../../_components/page-header";
 import { RefusedRead } from "../../../../_components/refused-read";
@@ -182,7 +181,6 @@ export default async function AgentPage({ params }: Params) {
   ];
   return (
     <>
-      <ItemCrumb label={name} />
       <DetailPage
         name={name}
         actions={

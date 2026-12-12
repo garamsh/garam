@@ -1,14 +1,9 @@
-// The words of the console's trail and command palette in Korean: a
+// The words of the command palette and of the section names in Korean: a
 // record of every English word.
 import type { navigationEn } from "./navigation.en";
 
 export const navigationKo: Record<keyof typeof navigationEn, string> = {
-  "nav.organizations": "조직",
   "nav.newOrganization": "새 조직",
-  "nav.invitation": "초대",
-  "nav.device": "CLI 로그인",
-  "nav.sessions": "세션",
-  "nav.notFound": "찾을 수 없음",
   "nav.home": "홈",
   "nav.projects": "프로젝트",
   "nav.bots": "봇",
@@ -21,20 +16,6 @@ export const navigationKo: Record<keyof typeof navigationEn, string> = {
   "nav.permissions": "권한",
   "nav.appAccess": "앱 접근",
   "nav.audit": "접근 기록",
-  "nav.fallback.project": "프로젝트",
-  "nav.fallback.bot": "봇",
-  "nav.fallback.registeredBot": "등록된 봇",
-  "nav.fallback.member": "구성원",
-  "nav.fallback.group": "그룹",
-  "nav.fallback.cluster": "클러스터",
-  "nav.fallback.app": "앱",
-  "nav.fallback.instance": "인스턴스",
-  "nav.fallback.policy": "정책",
-  "nav.create.bot": "새 봇",
-  "nav.create.group": "새 그룹",
-  "nav.create.policy": "새 정책",
-  "nav.page.connect": "연결",
-  "nav.page.newVersion": "새 버전",
   "palette.title.actions": "이 페이지의 작업",
   "palette.title.search": "검색 또는 이동",
   "palette.description.actions":

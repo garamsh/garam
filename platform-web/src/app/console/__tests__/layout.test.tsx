@@ -15,21 +15,10 @@ vi.mock("@/app/console/_components/console-shell", () => ({
     if (shell.pending) throw shell.pending;
     return <p>Sidebar</p>;
   },
-  ConsoleShellMenu: () => {
-    if (shell.pending) throw shell.pending;
-    return <p>Menu button</p>;
-  },
 }));
 
 vi.mock("@/app/console/_components/shell-rail", () => ({
   ShellRailFallback: () => <p>Sidebar loading</p>,
-}));
-
-vi.mock("@/app/console/_components/console-breadcrumb", () => ({
-  ConsoleBreadcrumb: () => {
-    if (shell.pending) throw shell.pending;
-    return <p>Breadcrumb</p>;
-  },
 }));
 
 vi.mock("@/app/console/_components/console-command", () => ({
@@ -69,7 +58,6 @@ describe("console layout", () => {
       "Loading organizations…",
     );
     expect(screen.getByText("Sidebar loading")).toBeInTheDocument();
-    expect(screen.queryByText("Breadcrumb")).not.toBeInTheDocument();
     expect(screen.queryByText("Command palette")).not.toBeInTheDocument();
 
     await act(async () => {
@@ -77,7 +65,6 @@ describe("console layout", () => {
       resolve();
     });
     expect(screen.getByText("Sidebar")).toBeInTheDocument();
-    expect(screen.getByText("Breadcrumb")).toBeInTheDocument();
     expect(screen.getByText("Command palette")).toBeInTheDocument();
   });
 });

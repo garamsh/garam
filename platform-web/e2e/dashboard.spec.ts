@@ -41,11 +41,6 @@ test.describe("signed in", () => {
     await expect(
       page.getByRole("heading", { name: signedIn.orgName, exact: true }),
     ).toBeVisible();
-    // Substring on purpose: the breadcrumb is a trail, and the org and
-    // Home are two items in it.
-    const breadcrumb = page.getByRole("navigation", { name: "breadcrumb" });
-    await expect(breadcrumb).toContainText(signedIn.orgName);
-    await expect(breadcrumb).toContainText("Home");
     await expect(
       page.getByRole("region", { name: /^Your groups/ }),
     ).toBeVisible();
@@ -56,7 +51,6 @@ test.describe("signed in", () => {
     signedIn,
   }) => {
     const menu = page.getByRole("list", { name: "Menu" });
-    const breadcrumb = page.getByRole("navigation", { name: "breadcrumb" });
     await page.goto(`/console/orgs/${signedIn.orgSlug}`);
 
     await menu.getByRole("link", { name: "Bots", exact: true }).click();
@@ -87,7 +81,9 @@ test.describe("signed in", () => {
       page.getByRole("row", { name: signedIn.userSlug }),
     ).toContainText("Owner");
 
-    await expect(breadcrumb).toContainText("Members");
+    await expect(
+      page.getByRole("link", { name: /back to the menu/ }),
+    ).toContainText("People");
   });
 
   test("switches organizations from the rail", async ({ page, signedIn }) => {

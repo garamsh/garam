@@ -568,7 +568,7 @@ var apiOperations = []apiOperation{
 		ID: "listInstances", Method: "GET", Path: "/orgs/{org}/installations/{installation}/instances",
 		Words: []string{"installations", "instances"}, Verb: "list", Short: "List an installation's instances. Requires the `member` role.",
 		Args: []string{"installation"}, FromOrg: true,
-		Columns: []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "createdBy", "createdAt"},
+		Columns: []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "createdBy", "createdAt", "defaultCluster"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListInstancesRequest(server, path[0], path[1])
 		},
@@ -583,7 +583,7 @@ var apiOperations = []apiOperation{
 			{Name: "kind", In: "body", Kind: "string", Required: false, Help: "At most 64 characters once surrounding space is trimmed."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"instance.grn", "instance.installationGrn", "instance.name", "instance.description", "instance.kind", "instance.orgGrn", "instance.createdBy", "instance.createdAt", "registration.registrationToken", "registration.expiresAt"},
+		Columns:  []string{"instance.grn", "instance.installationGrn", "instance.name", "instance.description", "instance.kind", "instance.orgGrn", "instance.createdBy", "instance.createdAt", "instance.defaultCluster", "registration.registrationToken", "registration.expiresAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCreateInstanceRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -592,7 +592,7 @@ var apiOperations = []apiOperation{
 		ID: "getInstance", Method: "GET", Path: "/orgs/{org}/installations/{installation}/instances/{instance}",
 		Words: []string{"installations", "instances"}, Verb: "get", Short: "Read one of an organization's instances. Requires the `member` role.",
 		Args: []string{"installation", "instance"}, FromOrg: true,
-		Columns: []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "createdBy", "createdAt"},
+		Columns: []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "createdBy", "createdAt", "defaultCluster"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetInstanceRequest(server, path[0], path[1], path[2])
 		},
@@ -607,7 +607,7 @@ var apiOperations = []apiOperation{
 			{Name: "kind", In: "body", Kind: "string", Required: false, Help: "At most 64 characters once surrounding space is trimmed."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "createdBy", "createdAt"},
+		Columns:  []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "createdBy", "createdAt", "defaultCluster"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewUpdateInstanceRequestWithBody(server, path[0], path[1], path[2], contentType, body)
 		},

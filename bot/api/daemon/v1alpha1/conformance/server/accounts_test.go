@@ -20,12 +20,21 @@ const accountHarness = "codex"
 // since0100 skips a test of release 0.10.0 against a daemon that serves an earlier one, and one
 // against a place that keeps no accounts of the engine, and runs it with the accounts the place lists.
 func since0100(test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T) {
+	return sinceAccounts(10, "0.10.0", test)
+}
+
+// since0110 is since0100 for a test of release 0.11.0.
+func since0110(test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T) {
+	return sinceAccounts(11, "0.11.0", test)
+}
+
+func sinceAccounts(minor int, release string, test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T) {
 	return func(t *testing.T) {
 		var versions v1alpha1.Versions
 		do(t, socket, http.MethodGet, v1alpha1.VersionsPath, nil).unmarshal(t, &versions)
 		for _, v := range versions.Versions {
-			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, 10) {
-				t.Skipf("the daemon serves %s %s, before 0.10.0", v.Version, v.SpecRelease)
+			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, minor) {
+				t.Skipf("the daemon serves %s %s, before %s", v.Version, v.SpecRelease, release)
 			}
 		}
 		got := api(t, http.MethodGet, "/accounts/"+accountHarness, nil)
@@ -125,4 +134,28 @@ func accountsRefuseWhatStays(t *testing.T, _ []v1alpha1.Account) {
 	var list v1alpha1.List[v1alpha1.Account]
 	api(t, http.MethodGet, "/accounts/"+accountHarness, nil).unmarshal(t, &list)
 	assert.Contains(t, idsOf(list.Items), "default")
+}
+
+// accountsRefuseASession holds ACCT-5's refusals on every login the place keeps: a session that names
+// an account the harness does not keep, or one the place does not hold, or a body that is no JSON, is
+// refused, and the refusal starts no session. A session that signs an account in needs the engine's own
+// sign-in and is held by the daemon's own tests.
+func accountsRefuseASession(t *testing.T, _ []v1alpha1.Account) {
+	logins := loginList(t)
+	require.NotEmpty(t, logins)
+	for _, l := range logins {
+		path := "/logins/" + l.Harness + "/session"
+		before := loginOf(t, l.Harness).Session
+		kept := api(t, http.MethodGet, "/accounts/"+l.Harness, nil).status == http.StatusOK
+		unknown, _ := json.Marshal(v1alpha1.LoginSessionStart{Account: "no-such-account"})
+		got := api(t, http.MethodPost, path, unknown)
+		if kept {
+			assert.Equal(t, http.StatusNotFound, got.status, l.Harness+" an account the place does not hold")
+			assert.Equal(t, http.StatusBadRequest, api(t, http.MethodPost, path, []byte("{not json")).status, l.Harness+" a body that is no JSON")
+		} else {
+			assert.Equal(t, http.StatusNotFound, got.status, l.Harness+" keeps no accounts")
+		}
+		// Control: the refusal started no session.
+		assert.Equal(t, before, loginOf(t, l.Harness).Session, l.Harness)
+	}
 }

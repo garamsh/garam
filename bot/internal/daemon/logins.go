@@ -14,6 +14,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 )
 
 // LoginHarness is one harness whose login the place keeps (LOGIN-1): a check of the place's store, the
@@ -33,6 +34,15 @@ type LoginHarness interface {
 	// SignIn starts the harness's own login and answers the address the harness printed (LOGIN-4,
 	// LOGIN-5). An error means no session started.
 	SignIn(ctx context.Context) (LoginSignIn, error)
+}
+
+// LoginAccountHarness is a harness that can also sign in a further account of its engine (ACCT-5):
+// its device sign-in hands the verified login to keep instead of writing the place's store.
+type LoginAccountHarness interface {
+	LoginHarness
+	// SignInAccount is SignIn for an account: the run it answers is a LoginDeviceSignIn whose Wait
+	// calls keep with the folder of the verified login files and answers an empty digest.
+	SignInAccount(ctx context.Context, keep func(dir string) error) (LoginSignIn, error)
 }
 
 // LoginSignIn is one running sign-in (LOGIN-4).
@@ -219,9 +229,14 @@ func (s *service) ageLoginsLocked() {
 // StartLogin starts a session of a harness's login and answers the login with its new session
 // (LOGIN-4). It holds the answer up to SessionHeld for the session to leave starting, and answers it
 // still starting past that; the watch carries the rest.
-func (s *service) StartLogin(ctx context.Context, harness string) (v1alpha1.Login, error) {
+func (s *service) StartLogin(ctx context.Context, harness, account string) (v1alpha1.Login, error) {
 	s.mu.Lock()
 	l, err := s.loginLocked(harness)
+	if err != nil {
+		s.mu.Unlock()
+		return v1alpha1.Login{}, err
+	}
+	signIn, err := s.accountSignInLocked(l, harness, account)
 	if err != nil {
 		s.mu.Unlock()
 		return v1alpha1.Login{}, err
@@ -233,8 +248,10 @@ func (s *service) StartLogin(ctx context.Context, harness string) (v1alpha1.Logi
 	}
 	now := s.clock()
 	session := &v1alpha1.LoginSession{ID: newUUID(), State: v1alpha1.SessionStarting, CreatedAt: now, UpdatedAt: now}
+	if account != "" && account != accounts.DefaultID {
+		session.Account = account
+	}
 	l.Session, l.run = session, nil
-	check := l.harness
 	s.changed(v1alpha1.ChangeLogin, harness)
 	s.mu.Unlock()
 
@@ -245,7 +262,7 @@ func (s *service) StartLogin(ctx context.Context, harness string) (v1alpha1.Logi
 	go func() {
 		defer close(updated)
 		s.loginRun.Lock()
-		run, err := check.SignIn(runCtx)
+		run, err := signIn(runCtx)
 		s.loginRun.Unlock()
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -306,7 +323,7 @@ func (s *service) awaitDevice(l *login, id string, device LoginDeviceSignIn) {
 	})
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err == nil {
+	if err == nil && digest != "" {
 		s.verifiedLocked(l, digest, s.clock())
 		s.refreshLoginBotsLocked(l.Harness)
 	}

@@ -92,6 +92,19 @@ func TestReplace_MakesAnExpiredAccountReadyWithTheNewLogin(t *testing.T) {
 	assert.Equal(t, "Work", again.Label, "the label stays")
 }
 
+func TestReplaceAccount_DoesNotBringBackAnAccountRemovedMeanwhile(t *testing.T) {
+	s, _ := aPlace(t)
+	a, err := s.Add("codex", folder(t, "second"), "Work")
+	require.NoError(t, err)
+	require.NoError(t, s.Remove("codex", a.ID))
+
+	_, err = s.ReplaceAccount("codex", a.ID, folder(t, "second"))
+	assert.ErrorIs(t, err, ErrNotFound)
+	assert.NoDirExists(t, filepath.Join(s.Dir("codex"), a.ID))
+	list, _ := s.List("codex")
+	assert.Equal(t, []string{DefaultID}, ids(list))
+}
+
 func TestSetOrder_NamesEveryAccountOnceAndChoiceFollowsIt(t *testing.T) {
 	s, _ := aPlace(t)
 	a, err := s.Add("codex", folder(t, "second"), "")

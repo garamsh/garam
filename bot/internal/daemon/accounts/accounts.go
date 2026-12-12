@@ -238,13 +238,22 @@ func (s *Store) List(harness string) ([]Account, error) {
 // already holds is refused, whatever its state: a login that stopped working is replaced with
 // Replace.
 func (s *Store) Add(harness, from, label string) (Account, error) {
-	return s.add(harness, from, label, false)
+	return s.add(harness, from, label, false, "")
 }
 
 // Replace is Add for an account the place holds: it replaces the account's login and makes it ready.
-func (s *Store) Replace(harness, from string) (Account, error) { return s.add(harness, from, "", true) }
+func (s *Store) Replace(harness, from string) (Account, error) {
+	return s.add(harness, from, "", true, "")
+}
 
-func (s *Store) add(harness, from, label string, replace bool) (Account, error) {
+// ReplaceAccount is Replace for the account id: a login of another account is refused and nothing
+// changes, so a sign-in of one account cannot overwrite another; an account removed since is not
+// brought back (ErrNotFound).
+func (s *Store) ReplaceAccount(harness, id, from string) (Account, error) {
+	return s.add(harness, from, "", true, id)
+}
+
+func (s *Store) add(harness, from, label string, replace bool, want string) (Account, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.known(harness); err != nil {
@@ -261,7 +270,13 @@ func (s *Store) add(harness, from, label string, replace bool) (Account, error) 
 	if _, held, err := hostworkspace.ReadLogin(harness, s.engines); err == nil && held == account {
 		id = DefaultID
 	}
+	if want != "" && id != want {
+		return Account{}, fmt.Errorf("%w: the login is of another account than the one signed in again", ErrInvalid)
+	}
 	_, statErr := os.Lstat(filepath.Join(s.Dir(harness), id))
+	if want != "" && id != DefaultID && statErr != nil {
+		return Account{}, fmt.Errorf("%w: the account %q was removed", ErrNotFound, want)
+	}
 	switch {
 	case id == DefaultID && !replace:
 		return Account{}, ErrDuplicate

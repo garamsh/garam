@@ -238,12 +238,22 @@ var refusedLogin = regexp.MustCompile(`(?i)\b401\b|unauthori[sz]ed|invalid_grant
 // (LOGIN-4, LOGIN-10). The login it makes is verified with the engine's authenticated call and
 // written to the store only then.
 func (h *engineHarness) SignIn(ctx context.Context) (daemon.LoginSignIn, error) {
+	return h.signIn(ctx, nil)
+}
+
+// SignInAccount is SignIn for a further account of the engine (ACCT-5): the login the engine makes is
+// verified as SignIn's is and handed to keep, and the engine's own login in the store is not changed.
+func (h *engineHarness) SignInAccount(ctx context.Context, keep func(dir string) error) (daemon.LoginSignIn, error) {
+	return h.signIn(ctx, keep)
+}
+
+func (h *engineHarness) signIn(ctx context.Context, keep func(dir string) error) (daemon.LoginSignIn, error) {
 	home, err := os.MkdirTemp("", "garam-engine-login-")
 	if err != nil {
 		return nil, err
 	}
 	where := hostworkspace.EnginePath[h.name]
-	s := &deviceSignIn{h: h, home: home, dir: filepath.Join(home, where.Path), seen: make(chan struct{}), done: make(chan struct{})}
+	s := &deviceSignIn{h: h, keep: keep, home: home, dir: filepath.Join(home, where.Path), seen: make(chan struct{}), done: make(chan struct{})}
 	s.lines.onBoth = func() { close(s.seen) }
 	proc, err := h.run.start(engineRun{argv: h.kind.signIn, home: home, network: true, stdout: &s.lines})
 	if err != nil {
@@ -271,7 +281,9 @@ func (h *engineHarness) SignIn(ctx context.Context) (daemon.LoginSignIn, error) 
 
 // deviceSignIn is one running device sign-in (LOGIN-10).
 type deviceSignIn struct {
-	h    *engineHarness
+	h *engineHarness
+	// keep takes the verified login of an account's sign-in instead of the store (ACCT-5).
+	keep func(dir string) error
 	home string
 	dir  string
 	proc engineProc
@@ -340,6 +352,9 @@ func (s *deviceSignIn) Wait(verifying func()) (string, error) {
 		return "", errors.New("the provider did not accept the login the engine made")
 	}
 	s.began.Store(true)
+	if s.keep != nil {
+		return "", s.keep(s.dir)
+	}
 	if err := hostworkspace.ImportLoginFrom(s.h.name, s.dir, s.h.store); err != nil {
 		return "", errors.New("the login could not be written to the store")
 	}

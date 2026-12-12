@@ -95,20 +95,20 @@ func TestLogins_AnswerEachAndRefuseAnUnknownHarness(t *testing.T) {
 	assert.Equal(t, logins[0], mustLogin(t, svc, "claude-code"))
 	_, err := svc.Login("codex")
 	assert.ErrorIs(t, err, daemon.ErrNotFound, "LOGIN-1")
-	_, err = svc.StartLogin(context.Background(), "codex")
+	_, err = svc.StartLogin(context.Background(), "codex", "")
 	assert.ErrorIs(t, err, daemon.ErrNotFound, "LOGIN-1")
 }
 
 func TestLogins_SignInTakesOneCode(t *testing.T) {
 	_, _, svc := loginFixture(t)
-	l, err := svc.StartLogin(context.Background(), "claude-code")
+	l, err := svc.StartLogin(context.Background(), "claude-code", "")
 	require.NoError(t, err)
 	require.NotNil(t, l.Session)
 	assert.Equal(t, v1alpha1.SessionWaitingForCode, l.Session.State, "LOGIN-4")
 	assert.Equal(t, "https://login.example/authorize?state=test", l.Session.URL, "LOGIN-5")
 	require.NotNil(t, l.Session.ExpiresAt, "LOGIN-3")
 
-	_, err = svc.StartLogin(context.Background(), "claude-code")
+	_, err = svc.StartLogin(context.Background(), "claude-code", "")
 	assert.ErrorIs(t, err, daemon.ErrLoginInProgress, "LOGIN-4")
 
 	for _, bad := range []string{"", strings.Repeat("c", v1alpha1.MaxLoginCode+1), "one\ntwo"} {
@@ -133,7 +133,7 @@ func TestLogins_SignInTakesOneCode(t *testing.T) {
 func TestLogins_RefusedCodeFailsTheSessionAndLeavesTheLogin(t *testing.T) {
 	_, _, svc := loginFixture(t)
 	require.NoError(t, svc.SetLoginState("claude-code", v1alpha1.LoginExpired, ""))
-	l, err := svc.StartLogin(context.Background(), "claude-code")
+	l, err := svc.StartLogin(context.Background(), "claude-code", "")
 	require.NoError(t, err)
 	l, err = svc.AnswerLoginCode(context.Background(), "claude-code", l.Session.ID, "wrong-code")
 	require.NoError(t, err)
@@ -144,7 +144,7 @@ func TestLogins_RefusedCodeFailsTheSessionAndLeavesTheLogin(t *testing.T) {
 func TestLogins_SessionAnswersHTTPSAlone(t *testing.T) {
 	_, h, svc := loginFixture(t)
 	h.nextURL = "http://login.example/authorize"
-	l, err := svc.StartLogin(context.Background(), "claude-code")
+	l, err := svc.StartLogin(context.Background(), "claude-code", "")
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.SessionFailed, l.Session.State, "LOGIN-5")
 	assert.Empty(t, l.Session.URL, "LOGIN-5")
@@ -152,7 +152,7 @@ func TestLogins_SessionAnswersHTTPSAlone(t *testing.T) {
 
 func TestLogins_CancelAndExpire(t *testing.T) {
 	f, _, svc := loginFixture(t)
-	_, err := svc.StartLogin(context.Background(), "claude-code")
+	_, err := svc.StartLogin(context.Background(), "claude-code", "")
 	require.NoError(t, err)
 	cancelled, err := svc.CancelLogin("claude-code")
 	require.NoError(t, err)
@@ -161,7 +161,7 @@ func TestLogins_CancelAndExpire(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.SessionCancelled, again.Session.State, "an ended session is left as it is (LOGIN-8)")
 
-	l, err := svc.StartLogin(context.Background(), "claude-code")
+	l, err := svc.StartLogin(context.Background(), "claude-code", "")
 	require.NoError(t, err)
 	require.Equal(t, v1alpha1.SessionWaitingForCode, l.Session.State)
 	f.clock.Add(v1alpha1.CodeWait)
@@ -173,7 +173,7 @@ func TestLogins_CancelAndExpire(t *testing.T) {
 func TestLogins_ACancelOnceTheWriteBeganEndsAsTheWriteDoes(t *testing.T) {
 	_, h, svc := loginFixture(t)
 	h.hold = true
-	l, err := svc.StartLogin(context.Background(), "claude-code")
+	l, err := svc.StartLogin(context.Background(), "claude-code", "")
 	require.NoError(t, err)
 	answered := make(chan v1alpha1.Login)
 	go func() {
@@ -316,7 +316,7 @@ func eventually(t *testing.T, svc daemon.Service, state string) v1alpha1.Login {
 
 func TestLogins_ADeviceSignInShowsItsCodeAndEndsByItself(t *testing.T) {
 	h, svc := deviceFixture(t)
-	l, err := svc.StartLogin(context.Background(), "codex")
+	l, err := svc.StartLogin(context.Background(), "codex", "")
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.SessionWaitingForCode, l.Session.State, "LOGIN-10")
 	assert.Equal(t, "WXYZ-12345", l.Session.UserCode, "LOGIN-10")
@@ -334,7 +334,7 @@ func TestLogins_ADeviceSignInShowsItsCodeAndEndsByItself(t *testing.T) {
 
 func TestLogins_ADeviceSignInThatFailsLeavesTheLogin(t *testing.T) {
 	h, svc := deviceFixture(t)
-	_, err := svc.StartLogin(context.Background(), "codex")
+	_, err := svc.StartLogin(context.Background(), "codex", "")
 	require.NoError(t, err)
 	h.run.authorised <- errors.New("the provider refused the login")
 	l := eventually(t, svc, v1alpha1.SessionFailed)
@@ -344,7 +344,7 @@ func TestLogins_ADeviceSignInThatFailsLeavesTheLogin(t *testing.T) {
 
 func TestLogins_CancellingADeviceSignInEndsItsRun(t *testing.T) {
 	h, svc := deviceFixture(t)
-	_, err := svc.StartLogin(context.Background(), "codex")
+	_, err := svc.StartLogin(context.Background(), "codex", "")
 	require.NoError(t, err)
 	l, err := svc.CancelLogin("codex")
 	require.NoError(t, err)

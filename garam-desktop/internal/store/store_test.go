@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -269,8 +270,10 @@ func TestOpen_FoldsTheTopicThreadsKeptBeforeMigration0039IntoTheOneChat(t *testi
 	files, err := filepath.Glob("migrations/*.sql")
 	require.NoError(t, err)
 	// The hub as it was kept before 0039, with topic threads.
-	before := len(files) - 1
-	require.Contains(t, files[before], "0039_")
+	before := slices.IndexFunc(files, func(file string) bool {
+		return strings.Contains(file, "0039_")
+	})
+	require.NotEqual(t, -1, before, "migration 0039 is among the files")
 	for _, file := range files[:before] {
 		statements, err := os.ReadFile(file)
 		require.NoError(t, err)
@@ -306,6 +309,67 @@ func TestOpen_FoldsTheTopicThreadsKeptBeforeMigration0039IntoTheOneChat(t *testi
 	assert.Equal(t, []string{"before topics", "in a topic"}, bodies)
 	_, err = db.Exec("SELECT 1 FROM threads")
 	assert.Error(t, err, "the threads are gone")
+}
+
+func TestOpen_LeavesAnOrganizationOnlyTheBotsARegistrationBacks(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	// The hub as it was kept before 0040, which still showed the owner's
+	// own bots to an organization.
+	before := slices.IndexFunc(files, func(file string) bool {
+		return strings.Contains(file, "0040_")
+	})
+	require.NotEqual(t, -1, before, "migration 0040 is among the files")
+	for _, file := range files[:before] {
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		_, err = db.Exec(string(statements))
+		require.NoError(t, err, file)
+	}
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role) VALUES
+		('owner', 'person', 'Ada', ''), ('mira', 'bot', 'mira', 'Writer'),
+		('painter', 'bot', 'painter', 'Registered'), ('scribe', 'bot', 'scribe', 'Registered')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO organizations (id, name, joined_at, representative) VALUES
+		('acme', 'Acme', 1, 'mira'), ('initech', 'Initech', 1, NULL)`)
+	require.NoError(t, err)
+	// mira is the owner's own bot shown to both; painter is registered
+	// with acme and active; scribe's registration with acme ended.
+	_, err = db.Exec(`INSERT INTO organization_bots (organization, bot) VALUES
+		('acme', 'mira'), ('initech', 'mira'), ('acme', 'painter'), ('acme', 'scribe')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO registered_bots
+		(id, organization, slug, name, soul, soul_version, state, started_by, bot, created_at) VALUES
+		('r1', 'acme', 'painter', 'Painter', 'Paint.', 1, 'active', 'owner', 'painter', 1),
+		('r2', 'acme', 'scribe', 'Scribe', 'Write.', 1, 'ended', 'owner', 'scribe', 1)`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	db, err = store.Open(t.Context(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	var shown []string
+	rows, err := db.Query("SELECT organization || '/' || bot FROM organization_bots ORDER BY 1")
+	require.NoError(t, err)
+	for rows.Next() {
+		var one string
+		require.NoError(t, rows.Scan(&one))
+		shown = append(shown, one)
+	}
+	require.NoError(t, rows.Close())
+	assert.Equal(t, []string{"acme/painter"}, shown, "only the active registered bot is still shown")
+	var kept int
+	require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM participants WHERE id = 'mira'").Scan(&kept))
+	assert.Equal(t, 1, kept, "the owner's bot is not touched")
+	var representative sql.NullString
+	require.NoError(t, db.QueryRow("SELECT representative FROM organizations WHERE id = 'acme'").Scan(&representative))
+	assert.False(t, representative.Valid, "the stored representative is cleared")
 }
 
 func TestOpen_GivesTheProductsKeptBeforeOrganizationsTheCurrentOneOrTheFirstJoined(t *testing.T) {

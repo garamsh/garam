@@ -11,6 +11,7 @@ import { Groups } from "./Groups";
 import { Kind, type NewGroup } from "./hub";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
+import { stubRegisteredBots } from "./stubRegisteredBots";
 
 afterEach(cleanup);
 
@@ -32,6 +33,7 @@ test("lists each group's name, lead and members by name alone", async () => {
       core={{
         ...stubHub,
         ...stubOrganization,
+        ...stubRegisteredBots,
         participants: async () => PEOPLE,
         groups: async () => [
           { id: "crew", name: "Crew", lead: "ada", members: ["ada", "owner"] },

@@ -13,6 +13,7 @@ import { type HubCore, ItemState, Kind, type Participant } from "./hub";
 import { Products } from "./Products";
 import { productHub, stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
+import { stubRegisteredBots } from "./stubRegisteredBots";
 
 afterEach(() => {
   cleanup();
@@ -65,6 +66,7 @@ test("refuses a product without a manager before asking the core", async () => {
       core={{
         ...stubHub,
         ...stubOrganization,
+        ...stubRegisteredBots,
         participants: async () => PEOPLE,
         createProduct,
       }}
@@ -88,6 +90,7 @@ test("shows lists the core answers as null as empty", async () => {
       core={{
         ...stubHub,
         ...stubOrganization,
+        ...stubRegisteredBots,
         participants: async () => PEOPLE,
         products: async () => [
           {
@@ -164,6 +167,7 @@ test("keeps the last list and says why where a later read fails", async () => {
       core={{
         ...stubHub,
         ...stubOrganization,
+        ...stubRegisteredBots,
         participants: async () => PEOPLE,
         products,
       }}

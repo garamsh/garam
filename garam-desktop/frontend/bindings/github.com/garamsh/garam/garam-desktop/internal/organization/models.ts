@@ -37,23 +37,8 @@ export interface Joined {
     "joinedAt": string;
 
     /**
-     * Representative is the bot this PC is to the organization, whose
-     * inbox takes the organization's mail: the one the owner chose, or
-     * else the first assistant, or else the first bot. It is empty
-     * while this PC has no bot.
-     */
-    "representative": string;
-
-    /**
-     * Chosen says whether the owner chose the representative, rather
-     * than it being the default.
-     */
-    "chosen": boolean;
-
-    /**
-     * Registered are the other bots this PC's owner registered with the
-     * organization, as a person joins it: it sees them as members,
-     * ordered by identifier. The representative is never among them.
+     * Registered are the registered bots this PC runs for the
+     * organization, which it sees as members, ordered by identifier.
      */
     "registered": string[] | null;
 }

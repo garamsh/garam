@@ -20,6 +20,8 @@ export function DocumentTree({
   selected,
   select,
   toggle,
+  scopes,
+  editing,
 }: {
   folders: DocumentFolder[];
   documents: DocumentSummary[];
@@ -31,6 +33,10 @@ export function DocumentTree({
   selected?: Selected;
   select: (what: Selected) => void;
   toggle: (folder: string) => void;
+  // The word each folder shows for who it is shared with, by folder id.
+  scopes?: ReadonlyMap<string, string>;
+  // The ids of the documents being edited now.
+  editing?: ReadonlySet<string>;
 }) {
   const t = useT();
   const level = (parent: string, depth: number): React.ReactNode => [
@@ -45,6 +51,7 @@ export function DocumentTree({
               depth={depth}
               active={selected?.at === "folder" && selected.id === f.id}
               label={f.name}
+              trail={scopes?.get(f.id)}
               expanded={open}
               onClick={() => {
                 toggle(f.id);
@@ -71,6 +78,7 @@ export function DocumentTree({
             depth={depth}
             active={selected?.at === "document" && selected.id === d.id}
             label={d.title}
+            live={editing?.has(d.id)}
             onClick={() => select({ at: "document", id: d.id })}
             icon={<FileText className="size-4" aria-hidden />}
           />
@@ -93,6 +101,7 @@ export function DocumentTree({
                   depth={0}
                   active={selected?.at === "document" && selected.id === d.id}
                   label={d.title}
+                  live={editing?.has(d.id)}
                   onClick={() => select({ at: "document", id: d.id })}
                   icon={<FileText className="size-4" aria-hidden />}
                 />
@@ -117,6 +126,8 @@ function Row({
   active,
   label,
   expanded,
+  trail,
+  live,
   icon,
   onClick,
 }: {
@@ -124,9 +135,14 @@ function Row({
   active: boolean;
   label: string;
   expanded?: boolean;
+  // A word at the end of the row: who a folder is shared with.
+  trail?: string;
+  // Whether somebody is editing the document now.
+  live?: boolean;
   icon: React.ReactNode;
   onClick: () => void;
 }) {
+  const t = useT();
   return (
     <button
       type="button"
@@ -139,7 +155,19 @@ function Row({
       }`}
     >
       {icon}
-      <span className="truncate">{label}</span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {trail && (
+        <span className="max-w-24 shrink-0 truncate text-xs text-muted-foreground">
+          {trail}
+        </span>
+      )}
+      {live && (
+        <span
+          role="img"
+          aria-label={t("docs.editingNow")}
+          className="size-2 shrink-0 rounded-full bg-ok"
+        />
+      )}
     </button>
   );
 }

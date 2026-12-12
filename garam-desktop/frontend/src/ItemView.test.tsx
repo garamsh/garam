@@ -5,6 +5,7 @@ import { type HubCore, type Item, ItemState, type Move, Woken } from "./hub";
 import { ItemView } from "./ItemView";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
+import { stubRegisteredBots } from "./stubRegisteredBots";
 
 afterEach(cleanup);
 
@@ -35,6 +36,7 @@ const move = (over: Partial<Move>): Move => ({
 const hubOf = (shown: Item, moves: Move[], over: Partial<HubCore> = {}) => ({
   ...stubHub,
   ...stubOrganization,
+  ...stubRegisteredBots,
   product: async () => ({
     product: {
       id: "p1",

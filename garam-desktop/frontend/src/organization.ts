@@ -31,14 +31,6 @@ export const organizationCore = {
   leaveMembership: async (id: string) => {
     await OrganizationService.LeaveMembership(id);
   },
-  // An empty bot returns to the default representative.
-  setRepresentative: async (id: string, bot: string) =>
-    await OrganizationService.SetRepresentative(id, bot),
-  // Ends the bot's registration; the bot and its memory stay.
-  endRegistration: async (id: string, bot: string) =>
-    await OrganizationService.EndRegistration(id, bot),
-  setRegistered: async (id: string, bots: string[]) =>
-    await OrganizationService.SetRegistered(id, bots),
   // The signed-in account's role there; empty while the organization
   // does not list it.
   organizationRole: async (id: string) => await OrganizationService.Role(id),

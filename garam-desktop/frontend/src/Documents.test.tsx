@@ -20,6 +20,7 @@ import {
 } from "./hub";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
+import { stubRegisteredBots } from "./stubRegisteredBots";
 
 afterEach(cleanup);
 
@@ -57,6 +58,7 @@ const hubOf = (
 ): HubCore => ({
   ...stubHub,
   ...stubOrganization,
+  ...stubRegisteredBots,
   participants: async () => [
     who("owner", Kind.KindPerson, "Sam"),
     who("ada", Kind.KindBot, "Ada"),
@@ -116,12 +118,13 @@ test("lists the documents in a tree, a folder's inside it, and says nothing of t
   const rows = within(tree)
     .getAllByRole("button")
     .map((row) => row.textContent);
-  expect(rows).toEqual(["Specs", "Notes", "Plan"]);
+  // A folder says who it is shared with, a document nothing but its name.
+  expect(rows).toEqual(["SpecsOnly you", "Notes", "Plan"]);
   expect(tree.textContent).not.toMatch(/Markdown|Text|HTML|\.md|\.txt/);
 
-  fireEvent.click(within(tree).getByRole("button", { name: "Specs" }));
+  fireEvent.click(within(tree).getByRole("button", { name: /^Specs/ }));
   expect(within(tree).queryByRole("button", { name: "Notes" })).toBeNull();
-  fireEvent.click(within(tree).getByRole("button", { name: "Specs" }));
+  fireEvent.click(within(tree).getByRole("button", { name: /^Specs/ }));
   await within(tree).findByRole("button", { name: "Notes" });
 });
 
@@ -204,7 +207,7 @@ test("the owner writes a new document in the folder that is open", async () => {
   const core = hubOf([], { createDocument });
   const view = render(<Documents core={core} />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Specs" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Specs/ }));
   view.rerender(<Documents core={core} ask={{ what: "document" }} />);
   const save = screen.getByRole("button", { name: "Save" });
   expect((save as HTMLButtonElement).disabled).toBe(true);

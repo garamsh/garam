@@ -747,7 +747,7 @@ test("sets what each participant may do in a folder, and takes a rule away", asy
     />,
   );
 
-  fireEvent.click(await screen.findByRole("button", { name: "Specs" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Specs/ }));
   const ada = await screen.findByLabelText("Access of Ada");
   expect((ada as HTMLSelectElement).value).toBe("");
   expect(
@@ -802,7 +802,7 @@ test("makes a folder inside the one that is open", async () => {
   });
   const view = render(<Documents core={core} />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Specs" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Specs/ }));
   view.rerender(<Documents core={core} ask={{ what: "folder" }} />);
   fireEvent.change(screen.getByLabelText("Folder name"), {
     target: { value: "Drafts" },

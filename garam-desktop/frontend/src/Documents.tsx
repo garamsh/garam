@@ -45,6 +45,14 @@ import { StarButton } from "./StarButton";
 import { useT } from "./i18n";
 import type { Word } from "./messages.en";
 import { usePolled } from "./usePolled";
+import { folderScopes } from "./folderScope";
+import {
+  NO_ORGANIZATIONS,
+  OrganizationChips,
+  tagNames,
+  useTags,
+  type OrganizationNames,
+} from "./organizationTags";
 
 // The formats, in the words the form shows them in. Go's zero value,
 // which the core never answers, has none.
@@ -73,8 +81,12 @@ export function Documents({
   opened,
   ask,
   link = hubDocumentLink,
+  organizations = NO_ORGANIZATIONS,
 }: {
   core: HubCore;
+  // The organizations this PC joined, for the organization a document is
+  // of.
+  organizations?: OrganizationNames;
   // A document to show, a new object each time it is asked for.
   opened?: { id: string };
   ask?: DocumentsAsk;
@@ -83,9 +95,11 @@ export function Documents({
 }) {
   const t = useT();
   const participants = usePolled(core.participants);
-  const names = nameOf(participants.data);
+  const names = useMemo(() => nameOf(participants.data), [participants.data]);
   const documents = usePolled(core.documents);
   const folders = usePolled(core.documentFolders);
+  const editing = usePolled(core.documentsEditing);
+  const tags = useTags(core.documentOrganizations);
   const [showing, setShowing] = useState<Showing>({ at: "folder", id: "" });
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [naming, setNaming] = useState(false);
@@ -117,6 +131,24 @@ export function Documents({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ask]);
   const failure = documents.failure ?? folders.failure;
+  const live = useMemo(
+    () => new Set((editing.data ?? []).map((one) => one.document)),
+    [editing.data],
+  );
+  const scopes = useMemo(() => {
+    const words = new Map<string, string>();
+    for (const [folder, who] of folderScopes(list, folders.data?.top ?? [])) {
+      words.set(
+        folder,
+        who.length === 0
+          ? t("docs.scope.you")
+          : who.length === 1
+            ? names(who[0])
+            : t("docs.scope.many", { count: who.length }),
+      );
+    }
+    return words;
+  }, [list, folders.data?.top, names, t]);
 
   return (
     <>
@@ -162,6 +194,8 @@ export function Documents({
             selected={showing.at === "writing" ? undefined : showing}
             select={setShowing}
             toggle={toggle}
+            scopes={scopes}
+            editing={live}
           />
         </div>
       </InColumn>
@@ -173,6 +207,7 @@ export function Documents({
             link={link}
             id={showing.id}
             names={names}
+            organizations={tagNames(tags, showing.id, organizations)}
             folders={list}
             back={() => {
               documents.refresh();
@@ -306,11 +341,12 @@ const VIEW_WORDS: Record<View, Word> = {
   history: "docs.history",
 };
 
-function DocumentView({
+export function DocumentView({
   core,
   link,
   id,
   names,
+  organizations,
   folders,
   back,
   edit,
@@ -320,9 +356,12 @@ function DocumentView({
   link: DocumentLink;
   id: string;
   names: Names;
+  // The names of the organizations the document is of.
+  organizations: readonly string[];
   folders: DocumentFolder[];
   back: () => void;
-  edit: () => void;
+  // Opens the form of the document's details; absent where there is none.
+  edit?: () => void;
   // Shows who may edit what is in the folder.
   share: (folder: string) => void;
 }) {
@@ -443,6 +482,11 @@ function DocumentView({
                   {shown.document.description}
                 </p>
               )}
+              {organizations.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  <OrganizationChips names={organizations} />
+                </div>
+              )}
               <About document={shown.document} names={names} />
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -477,9 +521,11 @@ function DocumentView({
                   <EllipsisIcon aria-hidden className="size-4" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={edit}>
-                    {t("docs.details")}
-                  </DropdownMenuItem>
+                  {edit && (
+                    <DropdownMenuItem onSelect={edit}>
+                      {t("docs.details")}
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem onSelect={() => setRemoving(true)}>
                     {t("docs.remove")}
                   </DropdownMenuItem>

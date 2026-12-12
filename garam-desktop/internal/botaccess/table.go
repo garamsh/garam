@@ -26,7 +26,7 @@ var table = map[Subject]map[Action]rule{
 // organization are told.
 func Allows(subject Subject, action Action, target Target, own bool) bool {
 	switch target {
-	case TargetMailbox, TargetChat:
+	case TargetMailbox, TargetChat, TargetDocument:
 	default:
 		return false
 	}

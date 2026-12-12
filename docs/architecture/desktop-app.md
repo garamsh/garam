@@ -65,8 +65,8 @@ joined; and, at the bottom, the gear for Settings and the account menu.
 A space has a menu the column shows: You has Chat, Documents, Bots and
 Inbox; an organization has Chat, Documents, Products, Bots and People,
 for every member, and an owner or admin also sees Admin, last. People
-opens the members for an owner or admin and the person's own membership
-for a member. What is hidden from a member is a courtesy of the page:
+lists who is in the organization with the person's own membership, and
+Admin holds the members' management. What is hidden from a member is a courtesy of the page:
 the platform refuses a member the administrator's routes whatever the
 page shows (`TestGroupFlow_RoleEnforcement` and
 `TestUpdateOrgMember_Refusals` in `platform/internal/api`; the core
@@ -96,7 +96,9 @@ the current organization of the core, so choosing a space chooses it.
 
 The You space's screens
 ([ADR-0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md), #2806)
-fill the content column to its edges. Chat lists, in the column, those
+fill the content column to its edges. In an organization's space Chat lists its registered bots alone and
+Documents is a table of the documents they made
+([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md), #2808). Chat lists, in the column, those
 the owner has a conversation with, as a row of the name, when the last
 message went and what it said, with a green dot on a bot at work; the +
 of the column's header finds anyone, bot or person, to start a chat
@@ -119,25 +121,31 @@ six days, and a short date beyond. Ctrl+T opens the menu of a new tab,
 Ctrl+W closes the tab shown, and Ctrl+K lists the commands with their
 keys (#2821).
 
-Settings is two groups of sections. The current organization's, by what
-the signed-in person is to it: for an owner or admin, This PC here (the
-main bot, the bots registered with the organization, leaving), members, groups and
-leads, permissions and computers; for a member, This PC here and their membership. With no
-organization, Join / Create: joining one of the account's organizations,
-and a link to garam.sh, which makes accounts and organizations. The role
-is read through `OrganizationService.Role`, which asks `/me` and the
-organization's members; one the organization does not list, or the core
-could not read, is a member's. This PC's group: connectors, secrets,
-automations and bot-to-bot limits. The hub holds the groups on this PC,
-under no organization, and every organization chosen shows the same
-ones. Members lists the organization's people with their roles
+Settings holds the person's sections (profile, AI accounts, notifications,
+look), this PC's (connectors, secrets, automations, workspaces, bot-to-bot
+limits, advanced) and, with no organization or when asked for, Join /
+Create: joining one of the account's organizations, and a link to garam.sh,
+which makes accounts and organizations. The organization's own screens
+are its space's ([ADR-0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)):
+Bots lists the registered bots of the organization on this PC and the
+offers, invitations and requests to create a bot that wait for an answer
+(`RegisteredBotService`, `BotRequestService`); People lists who is in it
+with the person's own membership and leaving; Admin, for an owner or
+admin, holds an overview, members, groups, bots and clusters, and the
+organization's settings. The role is read through `OrganizationService.Role`,
+which asks `/me` and the organization's members; one the organization does
+not list, or the core could not read, is a member's. The hub holds the groups
+on this PC, under no organization, and every organization chosen shows the
+same ones. Admin's members lists the organization's people with their roles
 (`OrganizationService.Members`) and changes a role, removes a member or
 hands the owner's ownership over, each through the platform's member
 calls ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-removal-leave-and-ownership-transfer-and-always-keeps-an-owner.md));
 an admin is not offered an owner's row or the owner role, and the
-platform refuses what the role does not allow. This PC here offers two
+platform refuses what the role does not allow. Leaving offers two
 leaves: `OrganizationService.Leave` only forgets the organization on this PC
-and keeps the person's membership; `OrganizationService.LeaveMembership`
+and keeps the person's membership; it also ends this PC's registered bots
+with the organization through the ended path
+([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md)); `OrganizationService.LeaveMembership`
 leaves it on the platform (`POST /orgs/{org}/leave`) and nothing else. The
 screen calls it, then `Leave`; a refusal (the last owner must hand
 ownership over first) stops before `Leave`, and a `Leave` that fails
@@ -729,6 +737,9 @@ account's places and bots are is the platform's.
   — the You space's Chat, Inbox and Documents, and the tab keys
 - [ADR-0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
   — a bot's one chat beside its work and settings
+- [ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md)
+  — an organization space's Chat and Documents, and the organization,
+  scope and live dot the lists show
 - [ADR-0272](./adr/0272-the-desktop-and-the-console-show-the-store-as-a-shop-window-a-product-an-order-and-my-orders-and-an-organizations-products-read-from-the-platform.md)
   — the Store on the rail and an organization's Products on the platform
 - [ADR-0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md)

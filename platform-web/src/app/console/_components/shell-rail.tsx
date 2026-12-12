@@ -9,6 +9,7 @@ import { cn } from "@garam/design/lib/utils";
 import { useTranslator } from "@/lib/messages/locale-context";
 
 import { parseConsolePath, type ConsoleOrg } from "./navigation";
+import { IntentLink } from "./intent-link";
 import { OrgTile } from "./org-tile";
 import { ShellListSheet } from "./shell-list";
 import { AppSettingsMenu, UserMenu } from "./user-menu";
@@ -37,7 +38,7 @@ export function ShellRail({
       className="sticky top-0 flex h-svh w-16 shrink-0 flex-col items-center gap-1 border-r bg-sidebar py-3"
     >
       <BrandMark
-        linkComponent={Link}
+        linkComponent={IntentLink}
         wordmark="garam"
         className="gap-0 text-2xl [&>span]:sr-only"
       />
@@ -60,7 +61,7 @@ export function ShellRail({
                   current ? "h-8" : "h-2 opacity-0",
                 )}
               />
-              <Link
+              <IntentLink
                 href={`/console/orgs/${org.slug}`}
                 aria-label={org.name}
                 aria-current={current ? "page" : undefined}
@@ -72,19 +73,19 @@ export function ShellRail({
                 )}
               >
                 <OrgTile name={org.name} size="lg" />
-              </Link>
+              </IntentLink>
             </li>
           );
         })}
         <li>
-          <Link
+          <IntentLink
             href="/console/orgs"
             aria-label={t("shell.addOrg")}
             title={t("shell.addOrg")}
             className="flex size-9 items-center justify-center rounded-xl border border-dashed text-muted-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <Plus className="size-4" />
-          </Link>
+          </IntentLink>
         </li>
         <li>
           <Link

@@ -11,9 +11,6 @@ type Repository interface {
 	// List answers every joined organization, in the order they were
 	// joined.
 	List(ctx context.Context) ([]Record, error)
-	// SetRepresentative keeps bot as the representative of id, empty
-	// for the default. An id not joined is ErrUnknown.
-	SetRepresentative(ctx context.Context, id, bot string) error
 	// SetRegistered keeps bots as the bots registered with id, in place
 	// of those it was. An id not joined is ErrUnknown.
 	SetRegistered(ctx context.Context, id string, bots []string) error

@@ -1,8 +1,7 @@
 // Package organization owns the organizations this PC joined and what
-// each of them sees of it: one representative bot, whose inbox takes
-// the organization's mail, and the bots the owner registered with it. It also
-// keeps which organization the app works in now, or none (ADR-0225,
-// #2465).
+// each of them sees of it: the registered bots this PC runs for it
+// (ADR-0258). It also keeps which organization the app works in now, or
+// none (ADR-0225, #2465).
 //
 // Joining is this PC's own record. The person belongs to the
 // organization on garam.sh first, and leaving forgets the record alone,
@@ -29,17 +28,8 @@ type Joined struct {
 	Name string `json:"name"`
 	// JoinedAt is when this PC joined it.
 	JoinedAt time.Time `json:"joinedAt"`
-	// Representative is the bot this PC is to the organization, whose
-	// inbox takes the organization's mail: the one the owner chose, or
-	// else the first assistant, or else the first bot. It is empty
-	// while this PC has no bot.
-	Representative string `json:"representative"`
-	// Chosen says whether the owner chose the representative, rather
-	// than it being the default.
-	Chosen bool `json:"chosen"`
-	// Registered are the other bots this PC's owner registered with the
-	// organization, as a person joins it: it sees them as members,
-	// ordered by identifier. The representative is never among them.
+	// Registered are the registered bots this PC runs for the
+	// organization, which it sees as members, ordered by identifier.
 	Registered []string `json:"registered"`
 }
 
@@ -101,12 +91,10 @@ type Member struct {
 
 // Record is what the store holds of a joined organization.
 type Record struct {
-	ID       string
-	Name     string
-	JoinedAt time.Time
-	// Representative is the bot the owner chose, empty for the default.
-	Representative string
-	Registered     []string
+	ID         string
+	Name       string
+	JoinedAt   time.Time
+	Registered []string
 }
 
 var (
@@ -118,7 +106,6 @@ var (
 		"the signed-in account does not belong to that organization; join it on garam.sh first", nil)
 	// ErrUnknown is an organization this PC has not joined.
 	ErrUnknown = errorx.NewWithCode(errorx.KindNotFound, "organization.unknown", "this PC has not joined that organization", nil)
-	// ErrBot is a representative or a registered bot that is not one of
-	// this PC's bots.
+	// ErrBot is a registered bot that is not one of this PC's bots.
 	ErrBot = errorx.NewWithCode(errorx.KindInvalidArgument, "organization.bot", "only this PC's bots can be registered with an organization", nil)
 )

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 
+	"github.com/garamsh/garam/garam-desktop/internal/order"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/product"
 )
@@ -11,11 +12,13 @@ import (
 // the page does is the owner's, with no task in hand.
 type ProductService struct {
 	products product.Service
+	orders   order.Service
 }
 
-// NewProductService returns the service over products.
-func NewProductService(products product.Service) *ProductService {
-	return &ProductService{products: products}
+// NewProductService returns the service over products, which keeps the
+// deliveries of orders on a product before it is removed.
+func NewProductService(products product.Service, orders order.Service) *ProductService {
+	return &ProductService{products: products, orders: orders}
 }
 
 // ProductDetail is a product with its processes, in the order they
@@ -78,6 +81,11 @@ func (s *ProductService) Unpublish(ctx context.Context, id string) (product.Prod
 
 // RemoveProduct forgets the product with its processes and items.
 func (s *ProductService) RemoveProduct(ctx context.Context, id string) error {
+	// An order whose item is done keeps its result, which the removal
+	// takes with the item unless it was kept first (ADR-0236).
+	if err := s.orders.Settle(ctx, id); err != nil {
+		return err
+	}
 	return s.products.RemoveProduct(ctx, participant.OwnerID, id)
 }
 

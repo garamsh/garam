@@ -33,6 +33,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/order"
+	ordersqlite "github.com/garamsh/garam/garam-desktop/internal/order/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	participantdaemon "github.com/garamsh/garam/garam-desktop/internal/participant/daemon"
 	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
@@ -93,6 +95,7 @@ type hub struct {
 	permissions  permission.Service
 	documents    document.Service
 	products     product.Service
+	orders       order.Service
 	wakes        *wakes
 	connectors   connectors.Service
 	keys         *keys
@@ -150,6 +153,7 @@ func placeHub(t *testing.T, bots ...string) *hub {
 	h.documents = document.NewService(documentsqlite.New(db), h.participants, engine, time.Now)
 	h.wakes = &wakes{}
 	h.products = product.NewService(productsqlite.New(db), h.participants, joined{}, h.wakes, time.Now)
+	h.orders = order.NewService(ordersqlite.New(db), h.products, h.participants, time.Now)
 	h.connectors = connectors.NewService(connectorsqlite.New(db), h.keys, h.permissions, h.messages, connectormcp.New(),
 		oauth.New())
 	h.secrets = secret.NewService(secretsqlite.New(db), h.values, h.permissions, h.messages, h, func(string) bool { return false })
@@ -168,7 +172,7 @@ func (h *hub) run(t *testing.T, republish time.Duration) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	tools := daemon.New(
-		bottool.NewService(h.messages, h.participants, h.documents, h.products, h.connectors, h.secrets),
+		bottool.NewService(h.messages, h.participants, h.documents, h.products, h.orders, h.connectors, h.secrets),
 		h.participants,
 		place.New(nil), place.ClockSleep)
 	if republish > 0 {
@@ -606,7 +610,7 @@ func TestServer_WaitsQuietlyForADaemonWithoutTools(t *testing.T) {
 	waited := make(chan time.Duration, 1)
 	ctx, cancel := context.WithCancel(t.Context())
 	server := daemon.New(
-		bottool.NewService(h.messages, h.participants, h.documents, h.products, h.connectors, h.secrets),
+		bottool.NewService(h.messages, h.participants, h.documents, h.products, h.orders, h.connectors, h.secrets),
 		h.participants,
 		client,
 		func(_ context.Context, d time.Duration) error {

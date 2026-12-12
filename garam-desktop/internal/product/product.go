@@ -117,6 +117,10 @@ type Item struct {
 // Product and Process; CreateItem takes Product from Process where it
 // is empty.
 type ItemDraft struct {
+	// ID is the identifier the item takes, chosen by a caller that must
+	// keep a record of the item before it exists; empty chooses one.
+	// It is never read from the page or a bot.
+	ID      string `json:"-"`
 	Product string `json:"product"`
 	Process string `json:"process"`
 	Title   string `json:"title"`

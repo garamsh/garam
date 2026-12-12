@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/order"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/product"
 )
@@ -30,6 +31,17 @@ func (a *actors) CreateProduct(_ context.Context, actor string, _ product.Produc
 func (a *actors) ChangeProduct(_ context.Context, actor, _ string, _ product.ProductDraft) (product.Product, error) {
 	a.act(actor)
 	return product.Product{}, nil
+}
+
+// settling records that orders were settled before a product went.
+type settling struct {
+	order.Service
+	a *actors
+}
+
+func (s settling) Settle(_ context.Context, id string) error {
+	s.a.as = append(s.a.as, "settled/"+id)
+	return nil
 }
 
 func (a *actors) RemoveProduct(_ context.Context, actor, _ string) error {
@@ -82,7 +94,7 @@ func (a *actors) Item(_ context.Context, id string) (product.Item, []product.Mov
 
 func TestProductService_ActsAsTheOwnerWithNoTask(t *testing.T) {
 	a := &actors{}
-	s := app.NewProductService(a)
+	s := app.NewProductService(a, settling{a: a})
 	ctx := t.Context()
 
 	_, err := s.CreateProduct(ctx, product.ProductDraft{})
@@ -105,11 +117,12 @@ func TestProductService_ActsAsTheOwnerWithNoTask(t *testing.T) {
 	require.NoError(t, err)
 
 	owner := participant.OwnerID + "/"
-	assert.Equal(t, []string{owner, owner, owner, owner, owner, owner, owner, owner, owner, owner}, a.as)
+	assert.Equal(t, []string{owner, owner, "settled/p", owner, owner, owner, owner, owner, owner, owner, owner}, a.as,
+		"the orders of a product are settled before the product is removed")
 }
 
 func TestProductService_AnswersAProductWithItsProcessesAndAnItemWithItsMoves(t *testing.T) {
-	s := app.NewProductService(&actors{})
+	s := app.NewProductService(&actors{}, nil)
 
 	p, err := s.Product(t.Context(), "p")
 	require.NoError(t, err)

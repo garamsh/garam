@@ -21,6 +21,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/order"
+	ordersqlite "github.com/garamsh/garam/garam-desktop/internal/order/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -44,8 +46,10 @@ type Hub struct {
 	Automations  automation.Service
 	Documents    document.Service
 	Products     product.Service
-	Connectors   connectors.Service
-	Secrets      secret.Service
+	// Orders are the Store's orders (ADR-0236).
+	Orders     order.Service
+	Connectors connectors.Service
+	Secrets    secret.Service
 	// Organizations are the organizations this PC joined (ADR-0225).
 	Organizations organization.Service
 	// Tools serves the bots' calls of the hub's tools over the daemon
@@ -112,7 +116,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	organizations := organization.NewService(organizationsqlite.New(db), participants, account, parts.Now)
 	products := product.NewService(productsqlite.New(db), participants,
 		ProductOrganizations{Organizations: organizations}, Waker{Messages: messages}, parts.Now)
+	orders := order.NewService(ordersqlite.New(db), products, participants, parts.Now)
 	return Hub{
+		Orders:        orders,
 		Organizations: organizations,
 		Participants:  participants,
 		Permissions:   permissions,
@@ -122,7 +128,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Products:      products,
 		Connectors:    connected,
 		Secrets:       secrets,
-		Tools: bottooldaemon.New(bottool.NewService(messages, participants, documents, products, connected, secrets),
+		Tools: bottooldaemon.New(bottool.NewService(messages, participants, documents, products, orders, connected, secrets),
 			participants, parts.Daemon, parts.Sleep),
 	}, nil
 }

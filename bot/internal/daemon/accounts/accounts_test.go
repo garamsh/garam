@@ -293,11 +293,31 @@ func TestClaudeStore_ReadsNoFileOfTheAccountFolder(t *testing.T) {
 	assert.Len(t, list, 2, "an unreadable credential file changes nothing, because none is opened")
 }
 
+func TestRemove_ClaudeDeletesAFolderItMadeAndSetsAsideOneThePersonMade(t *testing.T) {
+	s, _ := aClaudePlace(t)
+	made, err := s.Create("Made")
+	require.NoError(t, err)
+	theirs := filepath.Join(s.claudeDir, "aabbccddeeff")
+	require.NoError(t, os.Mkdir(theirs, 0o700))
+	secret := filepath.Join(theirs, "state")
+	require.NoError(t, os.WriteFile(secret, []byte("the person's sign-in"), 0o600))
+
+	require.NoError(t, s.Remove("claude-code", made.ID))
+	assert.NoDirExists(t, filepath.Join(s.claudeDir, made.ID))
+	require.NoError(t, s.Remove("claude-code", "aabbccddeeff"))
+	list, err := s.List("claude-code")
+	require.NoError(t, err)
+	assert.NotContains(t, ids(list), "aabbccddeeff", "the account is gone from the place")
+	assert.FileExists(t, filepath.Join(theirs+".kept", "state"), "the person's folder is kept, not deleted")
+}
+
 // TestNoDaemonPackageNamesACredentialFile fails if the code of the daemon, the providers or the
-// Claude adapter names a file Claude Code keeps a login in, so none can open one (bot ADR 0077).
+// Claude adapter names a file Claude Code keeps a login in, so none can open one (bot ADR 0077). It
+// is a name check, so it cannot see a path built at run time: TestClaudeStore_ReadsNoFileOfTheAccountFolder is its
+// behavioural twin, which runs the store over a folder that cannot be read.
 func TestNoDaemonPackageNamesACredentialFile(t *testing.T) {
 	roots := []string{"../../../internal/daemon", "../../../internal/claudeadapter", "../../../pkg/hostworkspace", "../../../pkg/containerworkspace", "../../../cmd/garam-bot"}
-	banned := []string{"oauth-token", ".credentials.json", "CLAUDE_CODE_OAUTH_TOKEN"}
+	banned := []string{"oauth-token", ".credentials.json", "CLAUDE_CODE_OAUTH_TOKEN", ".claude.json"}
 	checked := 0
 	for _, root := range roots {
 		require.NoError(t, filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {

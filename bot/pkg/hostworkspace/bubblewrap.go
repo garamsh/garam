@@ -94,6 +94,8 @@ func preflight(runtimeDir, socket, bwrap, helper string, helperArgs []string) (b
 
 // sandboxSpec is what one sandbox has that another does not.
 type sandboxSpec struct {
+	// err is why the sandbox cannot be made as the spec asks, such as an account folder that is gone.
+	err error
 	// hostname is its host name.
 	hostname string
 	// home is its HOME, and env is laid over the environment it starts with, in order.

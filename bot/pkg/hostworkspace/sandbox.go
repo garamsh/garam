@@ -92,8 +92,9 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout) san
 		s.stage = append(s.stage, "--socket-dir", d.Path)
 	}
 	if p.claudeFolders() && p.engine(spec) == nil {
-		dir, err := p.claudeAccountFolder(spec.Labels[LabelAccount])
-		if err == nil {
+		if dir, err := p.claudeAccountFolder(spec.Labels[LabelAccount]); err != nil {
+			s.err = err
+		} else {
 			s.binds = append(s.binds, "--bind", dir, AccountPath)
 		}
 	}

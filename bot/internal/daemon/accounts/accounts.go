@@ -78,6 +78,9 @@ type meta struct {
 	Label     string     `json:"label"`
 	State     State      `json:"state"`
 	RestUntil *time.Time `json:"restUntil,omitempty"`
+	// Made is set on a Claude folder the daemon created, which Remove deletes; a folder the person
+	// made is theirs, and Remove sets it aside instead.
+	Made bool `json:"made,omitempty"`
 }
 
 // Store is a place's accounts. engines is the folder of the engines' own login stores
@@ -391,10 +394,8 @@ func (s *Store) Create(label string) (Account, error) {
 	if err := os.Mkdir(filepath.Join(s.claudeDir, id), 0o700); err != nil {
 		return Account{}, err
 	}
-	if label != "" {
-		if err := s.writeMeta(hostworkspace.ClaudeHarness, id, meta{Label: label, State: StateReady}); err != nil {
-			return Account{}, err
-		}
+	if err := s.writeMeta(hostworkspace.ClaudeHarness, id, meta{Label: label, State: StateReady, Made: true}); err != nil {
+		return Account{}, err
 	}
 	list, err := s.listLocked(hostworkspace.ClaudeHarness)
 	if err != nil {
@@ -439,6 +440,9 @@ func (s *Store) SetOrder(harness string, ids []string) error {
 }
 
 // Remove deletes an account and its login. The default account stays: it is the engine's own login.
+// A Claude folder the daemon did not create is the person's, with their sign-in in it, so Remove does
+// not delete it: it renames the folder to `<id>.kept`, which the store does not list, and leaves it
+// for the person (bot ADR 0077). A folder the daemon created is deleted.
 func (s *Store) Remove(harness, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -454,7 +458,12 @@ func (s *Store) Remove(harness, id string) error {
 	if _, err := os.Lstat(filepath.Join(s.Dir(harness), id)); err != nil {
 		return ErrNotFound
 	}
-	if err := os.RemoveAll(filepath.Join(s.Dir(harness), id)); err != nil {
+	dir := filepath.Join(s.Dir(harness), id)
+	if harness == hostworkspace.ClaudeHarness && !s.readMeta(harness, id).Made {
+		if err := os.Rename(dir, dir+".kept"); err != nil {
+			return err
+		}
+	} else if err := os.RemoveAll(dir); err != nil {
 		return err
 	}
 	_ = os.Remove(s.metaPath(harness, id))

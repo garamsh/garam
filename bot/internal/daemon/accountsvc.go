@@ -235,13 +235,14 @@ func (s *service) moveBotsLocked(harness string) {
 	}
 }
 
-// switchWorkspacesLocked seeds the running workspaces of the Bot from the account id, in each
-// provider that can. s.mu is held.
+// switchWorkspacesLocked moves the workspaces of the Bot to the account id, in each provider that
+// can: an engine's running workspaces are seeded from it, and a Claude workspace ends its run and
+// starts on the account's folder at its next start (bot ADR 0077 decision 4). s.mu is held.
 func (s *service) switchWorkspacesLocked(name, id string) {
 	for _, p := range s.switchers {
 		n, err := p.SwitchAccount(context.Background(), name, id)
 		if err != nil {
-			s.log.Warn("a workspace was not seeded from the next account", "bot", name, "account", id, "error", err)
+			s.log.Warn("a workspace was not moved to the next account", "bot", name, "account", id, "error", err)
 			continue
 		}
 		if n > 0 {

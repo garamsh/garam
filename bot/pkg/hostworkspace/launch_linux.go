@@ -43,10 +43,9 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (proc *process
 			}
 		}()
 	}
-	if p.engine(spec) == nil && p.claudeFolders() {
-		if _, err := p.claudeAccountFolder(spec.Labels[LabelAccount]); err != nil {
-			return nil, err
-		}
+	sb := p.sandbox(name, spec, l)
+	if sb.err != nil {
+		return nil, sb.err
 	}
 	log, err := openLog(filepath.Join(dir, "log"))
 	if err != nil {
@@ -96,7 +95,7 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (proc *process
 		}
 	}
 
-	argv := p.bubblewrap.args(p.sandbox(name, spec, l))
+	argv := p.bubblewrap.args(sb)
 	cmd := exec.Command(argv[0], argv[1:]...) //nolint:gosec // the provider builds every argument
 	cmd.Env = []string{"PATH=" + workspacePath}
 	cmd.ExtraFiles = []*os.File{listenerFile}

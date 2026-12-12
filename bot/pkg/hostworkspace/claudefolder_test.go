@@ -1,6 +1,8 @@
 package hostworkspace
 
 import (
+	"context"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -61,4 +63,45 @@ func errString(err error) string {
 	}
 
 	return err.Error()
+}
+
+func TestSwitchAccount_MovesTheClaudeWorkspacesOfTheBotToTheNextFolderAndStopsThem(t *testing.T) {
+	p := aClaudePlace(t)
+	p.log = slog.New(slog.DiscardHandler)
+	p.live = map[v1alpha1.Name]*process{}
+	save := func(name v1alpha1.Name, bot, account string) {
+		labels := map[string]string{labelBotName: bot}
+		if account != "" {
+			labels[LabelAccount] = account
+		}
+		require.NoError(t, os.MkdirAll(p.cfg.dir(name), 0o700))
+		require.NoError(t, p.cfg.save(name, record{Spec: v1alpha1.Spec{Labels: labels}, Running: true}))
+	}
+	save("mine", "bot-a", DefaultAccount)
+	save("other", "bot-b", DefaultAccount)
+
+	n, err := p.SwitchAccount(context.Background(), "bot-a", "second")
+	require.NoError(t, err)
+	assert.Equal(t, 1, n)
+	rec, err := p.cfg.load("mine")
+	require.NoError(t, err)
+	assert.Equal(t, "second", rec.Spec.Labels[LabelAccount], "the next start binds the next folder")
+	assert.False(t, rec.Running, "the run on the exhausted folder ends")
+	rec, err = p.cfg.load("other")
+	require.NoError(t, err)
+	assert.Equal(t, DefaultAccount, rec.Spec.Labels[LabelAccount], "another Bot keeps its folder")
+	assert.True(t, rec.Running)
+
+	n, err = p.SwitchAccount(context.Background(), "bot-a", "second")
+	require.NoError(t, err)
+	assert.Zero(t, n, "a workspace already on the folder is not moved")
+
+	_, err = p.SwitchAccount(context.Background(), "bot-a", "missing")
+	assert.Error(t, err, "a folder the place does not keep is refused before any record changes")
+}
+
+func TestSandbox_AFolderThatIsGoneIsAnErrorAndNoBindIsSkipped(t *testing.T) {
+	p := aClaudePlace(t)
+	sb := p.sandbox("w", v1alpha1.Spec{Labels: map[string]string{LabelAccount: "missing"}}, p.layout("w", false))
+	assert.Error(t, sb.err)
 }

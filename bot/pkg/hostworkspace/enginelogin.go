@@ -142,72 +142,6 @@ func writeLoginDir(dir string, files map[string][]byte) error {
 	return nil
 }
 
-// plainDir walks rel below root, which the provider made, and answers whether every folder on the way
-// is a real folder: a link or a file on the way is an error, and a folder that is not there is
-// (false, nil). Nothing is followed, so a link a workspace planted in its own folder leads nowhere.
-func plainDir(root, rel string) (bool, error) {
-	cur := root
-	for _, part := range strings.Split(rel, string(filepath.Separator)) {
-		cur = filepath.Join(cur, part)
-		info, err := os.Lstat(cur)
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
-			return false, nil
-		case err != nil:
-			return false, err
-		case !info.IsDir():
-			return false, fmt.Errorf("%s is %s, not a folder", rel, info.Mode().Type())
-		}
-	}
-
-	return true, nil
-}
-
-// ensureDir makes the folder rel below root as a real folder, keeping what is in it. A link or a
-// file a workspace left in the place of a folder on the way is removed as itself, never followed.
-func ensureDir(root, rel string) (string, error) {
-	cur := root
-	for _, part := range strings.Split(rel, string(filepath.Separator)) {
-		cur = filepath.Join(cur, part)
-		info, err := os.Lstat(cur)
-		switch {
-		case err == nil && info.IsDir():
-			continue
-		case err != nil && !errors.Is(err, fs.ErrNotExist):
-			return "", err
-		case err == nil:
-			if err := os.RemoveAll(cur); err != nil {
-				return "", err
-			}
-		}
-		if err := os.Mkdir(cur, 0o700); err != nil {
-			return "", err
-		}
-	}
-
-	return cur, nil
-}
-
-// putLoginFile writes one login file, 0600, in place of what was there: a link or a file a
-// workspace put at its name is removed as itself, and the new file is made with no link followed.
-func putLoginFile(dir, name string, raw []byte) error {
-	path := filepath.Join(dir, name)
-	if err := os.RemoveAll(path); err != nil {
-		return err
-	}
-	fd, err := syscall.Open(path, syscall.O_WRONLY|syscall.O_CREAT|syscall.O_EXCL|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0o600)
-	if err != nil {
-		return err
-	}
-	f := os.NewFile(uintptr(fd), path)
-	_, err = f.Write(raw)
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-
-	return err
-}
-
 // swapStore replaces the store with the staged folder, keeping the old one until the new is in
 // place so that a crash leaves one of them, which recoverStore puts back.
 func swapStore(store, staged string) error {
@@ -234,11 +168,10 @@ func recoverStore(store string) {
 }
 
 // seedLogin makes the workspace's copy of the engine's login: the login files with every refresh
-// token emptied, written over the workspace's own at the engine's folder below dataDir, which is
-// made where it is not there. What else the engine keeps in that folder, its configuration and
-// history, is the workspace's own and stays. The copy is never written back: a workspace holds no
-// refresh token to swap, and the daemon alone renews the store (bot ADR 0069). The caller holds the
-// logins' lock.
+// token emptied, placed in the engine's folder below dataDir by placeLogin, which follows no path
+// the workspace controls. What else the engine keeps in that folder, its configuration and history,
+// is the workspace's own and stays. The copy is never written back: a workspace holds no refresh
+// token to swap, and the daemon alone renews the store (bot ADR 0069). The caller holds storeMu.
 func seedLogin(l *EngineLogin, dataDir, rel string) error {
 	recoverStore(l.Store)
 	files, err := loginFiles(l.Store, l.Files)
@@ -249,33 +182,60 @@ func seedLogin(l *EngineLogin, dataDir, rel string) error {
 	if strip == nil {
 		return fmt.Errorf("seed the %s login: the harness has no copy without a refresh token", l.Path)
 	}
-	dir, err := ensureDir(dataDir, rel)
-	if err != nil {
-		return fmt.Errorf("seed the %s login: %w", l.Path, err)
-	}
+	stripped := make(map[string][]byte, len(files))
 	for name, raw := range files {
-		stripped, err := strip(raw)
+		out, err := strip(raw)
 		if err != nil {
 			return fmt.Errorf("seed the %s login: %w", l.Path, err)
 		}
-		if err := putLoginFile(dir, name, stripped); err != nil {
-			return fmt.Errorf("seed the %s login: %w", l.Path, err)
-		}
+		stripped[name] = out
+	}
+	if err := placeLogin(dataDir, rel, stripped); err != nil {
+		return fmt.Errorf("seed the %s login: %w", l.Path, err)
 	}
 
 	return nil
 }
 
+// renewLocks holds one lock per store, taken across a renewal so that two renewals of one store do
+// not both spend its refresh token. storeMu is not held across the exchange, which may take up to
+// the refresher's timeout and would stop every other login operation meanwhile.
+var renewLocks sync.Map
+
+func renewLock(store string) *sync.Mutex {
+	m, _ := renewLocks.LoadOrStore(store, new(sync.Mutex))
+
+	return m.(*sync.Mutex)
+}
+
+// ErrRenewedNotKept is what a renewal answers where the issuer accepted the refresh token, and so may
+// have retired it, but the renewed login could not be installed. The renewed files stay beside the
+// store and the next renewal installs them; the owner signs in again where that fails too.
+var ErrRenewedNotKept = errors.New("hostworkspace: the renewed login could not be installed")
+
 // renewStore renews the store's access tokens through the issuer where they end soon and replaces
 // the store with the answer, only where the answer is signed in as the account the import recorded.
-// A refused answer leaves the store as it was. It answers whether the store changed. It logs nothing
-// and the errors it answers carry no token. The caller holds the logins' lock.
+// A refused answer leaves the store as it was; a store that changed meanwhile, by an import, is left
+// as the import made it. A renewed login that cannot be installed is kept beside the store
+// (ErrRenewedNotKept). It answers whether the store changed. It logs nothing and the errors it
+// answers carry no token. The caller does not hold storeMu: renewStore takes it for the reads and
+// the swap and not for the exchange.
 func renewStore(ctx context.Context, r *refresher, l *EngineLogin) (bool, error) {
+	mu := renewLock(l.Store)
+	mu.Lock()
+	defer mu.Unlock()
+
+	storeMu.Lock()
+	adoptRenewed(l)
 	recoverStore(l.Store)
 	files, err := loginFiles(l.Store, l.Files)
+	recorded, accErr := os.ReadFile(filepath.Join(l.Store, accountFile))
+	storeMu.Unlock()
 	if err != nil {
 		return false, fmt.Errorf("read the store: %w", err)
 	}
+	before := digestOf(files, l.Files)
+
 	tokens := tokensOf[l.Harness]
 	next := make(map[string][]byte, len(files))
 	changed := false
@@ -289,17 +249,25 @@ func renewStore(ctx context.Context, r *refresher, l *EngineLogin) (bool, error)
 	if !changed {
 		return false, nil
 	}
-	recorded, err := os.ReadFile(filepath.Join(l.Store, accountFile))
-	if err != nil || len(recorded) == 0 {
+	if accErr != nil || len(recorded) == 0 {
 		return false, fmt.Errorf("the store records no account: %w", ErrAccountChanged)
 	}
-	staged := l.Store + ".renew"
+
+	storeMu.Lock()
+	defer storeMu.Unlock()
+	recoverStore(l.Store)
+	now, err := loginFiles(l.Store, l.Files)
+	if err != nil || digestOf(now, l.Files) != before {
+		// An import replaced the login while the issuer was asked: its tokens are not the ones renewed.
+		return false, nil
+	}
+	staged := renewedOf(l)
 	if err := os.RemoveAll(staged); err != nil {
-		return false, err
+		return false, fmt.Errorf("%w: %w", ErrRenewedNotKept, err)
 	}
 	if err := writeLoginDir(staged, next); err != nil {
 		_ = os.RemoveAll(staged)
-		return false, err
+		return false, fmt.Errorf("%w: %w", ErrRenewedNotKept, err)
 	}
 	// The issuer's answer must name the account the owner's own login did: a refresh token that was
 	// swapped for another account's comes back as that account's tokens, and is refused here.
@@ -309,11 +277,38 @@ func renewStore(ctx context.Context, r *refresher, l *EngineLogin) (bool, error)
 		return false, ErrAccountChanged
 	}
 	if err := os.WriteFile(filepath.Join(staged, accountFile), recorded, 0o600); err != nil {
-		_ = os.RemoveAll(staged)
-		return false, err
+		return false, fmt.Errorf("%w: %w", ErrRenewedNotKept, err)
+	}
+	if err := swapStore(l.Store, staged); err != nil {
+		return false, fmt.Errorf("%w: %w", ErrRenewedNotKept, err)
 	}
 
-	return true, swapStore(l.Store, staged)
+	return true, nil
+}
+
+// renewedOf is where a renewed login is staged beside its store.
+func renewedOf(l *EngineLogin) string { return l.Store + ".renew" }
+
+// adoptRenewed installs a renewed login a renewal left beside the store, where it is signed in as the
+// account the store records, and removes it where it is not. The caller holds storeMu.
+func adoptRenewed(l *EngineLogin) {
+	staged := renewedOf(l)
+	if _, err := os.Lstat(staged); err != nil {
+		return
+	}
+	recoverStore(l.Store)
+	recorded, err := os.ReadFile(filepath.Join(l.Store, accountFile))
+	got, aerr := l.Account(staged)
+	if err != nil || aerr != nil || len(recorded) == 0 || got != string(recorded) {
+		_ = os.RemoveAll(staged)
+		return
+	}
+	if err := os.WriteFile(filepath.Join(staged, accountFile), recorded, 0o600); err != nil {
+		return
+	}
+	if err := swapStore(l.Store, staged); err != nil {
+		return
+	}
 }
 
 // RefreshLogin renews the place's login for harness in its store under storeDir where its access
@@ -325,8 +320,10 @@ func RefreshLogin(ctx context.Context, harness, storeDir string) (bool, error) {
 		return false, err
 	}
 	storeMu.Lock()
-	defer storeMu.Unlock()
-	if _, err := os.Lstat(l.Store); errors.Is(err, fs.ErrNotExist) {
+	recoverStore(l.Store)
+	_, err = os.Lstat(l.Store)
+	storeMu.Unlock()
+	if errors.Is(err, fs.ErrNotExist) {
 		return false, ErrNoLogin
 	}
 

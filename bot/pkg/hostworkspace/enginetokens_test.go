@@ -322,3 +322,124 @@ func TestProvider_RenewalReachesTheCopyOfARunningWorkspaceAndStopsAtItsEnd(t *te
 	p.renewAll(context.Background())
 	assert.Contains(t, readFile(t, copyPath), "access-3")
 }
+
+func TestRenewStore_HoldsNoStoreLockWhileTheIssuerIsAsked(t *testing.T) {
+	l := aStore(t, codexLogin("owner", "refresh-1", soon()))
+	inside, release := make(chan struct{}), make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(inside)
+		<-release
+		_ = json.NewEncoder(w).Encode(map[string]any{"id_token": idTokenOf("owner", late()), "access_token": "a2", "refresh_token": "refresh-2"})
+	}))
+	t.Cleanup(srv.Close)
+	r := &refresher{client: srv.Client(), endpoint: srv.URL, now: func() time.Time { return testNow }}
+	done := make(chan error, 1)
+	go func() { _, err := renewStore(context.Background(), r, l); done <- err }()
+	<-inside
+
+	locked := make(chan struct{})
+	go func() { storeMu.Lock(); storeMu.Unlock(); close(locked) }()
+	select {
+	case <-locked:
+	case <-time.After(5 * time.Second):
+		t.Fatal("storeMu is held across the exchange")
+	}
+	close(release)
+	require.NoError(t, <-done)
+	assert.Contains(t, readFile(t, filepath.Join(l.Store, "auth.json")), "refresh-2")
+}
+
+func TestRenewStore_DiscardsAnAnswerForALoginAnImportReplacedMeanwhile(t *testing.T) {
+	l := aStore(t, codexLogin("owner", "refresh-1", soon()))
+	inside, release := make(chan struct{}), make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(inside)
+		<-release
+		_ = json.NewEncoder(w).Encode(map[string]any{"id_token": idTokenOf("owner", late()), "access_token": "a2", "refresh_token": "refresh-2"})
+	}))
+	t.Cleanup(srv.Close)
+	r := &refresher{client: srv.Client(), endpoint: srv.URL, now: func() time.Time { return testNow }}
+	done := make(chan error, 1)
+	var changed bool
+	go func() { var err error; changed, err = renewStore(context.Background(), r, l); done <- err }()
+	<-inside
+	replacement := codexLogin("owner", "refresh-imported", late())
+	storeMu.Lock()
+	require.NoError(t, os.WriteFile(filepath.Join(l.Store, "auth.json"), []byte(replacement), 0o600))
+	storeMu.Unlock()
+	close(release)
+	require.NoError(t, <-done)
+	assert.False(t, changed)
+	assert.Equal(t, replacement, readFile(t, filepath.Join(l.Store, "auth.json")))
+}
+
+func TestRenewStore_KeepsARotatedRefreshTokenItCouldNotInstallAndInstallsItNext(t *testing.T) {
+	l := aStore(t, codexLogin("owner", "refresh-1", soon()))
+	grant := map[string]any{"id_token": idTokenOf("owner", late()), "access_token": "access-2", "refresh_token": "refresh-2"}
+	iss := newIssuer(t, 200, grant)
+	// A file where the swap puts the old store aside makes the swap fail after the exchange.
+	require.NoError(t, os.MkdirAll(filepath.Join(l.Store+".old", "x"), 0o700))
+	require.NoError(t, os.Chmod(l.Store+".old", 0o500))
+	t.Cleanup(func() { _ = os.Chmod(l.Store+".old", 0o700) })
+	if os.Geteuid() == 0 {
+		t.Skip("a read-only folder stops nothing for root")
+	}
+
+	_, err := renewStore(context.Background(), iss.refresher(), l)
+	require.ErrorIs(t, err, ErrRenewedNotKept)
+	assert.Contains(t, readFile(t, filepath.Join(l.Store+".renew", "auth.json")), "refresh-2", "the rotated token is on disk")
+
+	require.NoError(t, os.Chmod(l.Store+".old", 0o700))
+	require.NoError(t, os.RemoveAll(l.Store+".old"))
+	changed, err := renewStore(context.Background(), iss.refresher(), l)
+	require.NoError(t, err)
+	_ = changed
+	assert.Contains(t, readFile(t, filepath.Join(l.Store, "auth.json")), "refresh-2")
+	assert.NoDirExists(t, l.Store+".renew")
+}
+
+func TestRenewOpencode_KeepsAnOAuthEntryOfAnotherIntegrationAndOnlyStripsItsCopy(t *testing.T) {
+	other := map[string]any{"id": "c3", "integrationID": "anthropic", "value": map[string]any{
+		"type": "oauth", "refresh": "other-refresh", "expires": soon().Unix(),
+		"access": token(map[string]any{"sub": "owner", "exp": soon().Unix()})}}
+	entries, err := opencodeEntries([]byte(opencodeLogin("owner", "refresh-1", late(), false)))
+	require.NoError(t, err)
+	raw, _ := json.Marshal(append(entries, object{}))
+	var all []map[string]any
+	require.NoError(t, json.Unmarshal(raw, &all))
+	all = append(all[:len(all)-1], other)
+	raw, _ = json.Marshal(all)
+
+	iss := newIssuer(t, 200, map[string]any{"access_token": "x"})
+	out, changed, err := renewOpencode(context.Background(), iss.refresher(), raw)
+	require.NoError(t, err)
+	assert.False(t, changed)
+	assert.Zero(t, iss.calls.Load(), "no other integration's refresh token is sent to OpenAI")
+	assert.Contains(t, string(out), "other-refresh", "the store keeps the entry")
+	stripped, err := stripOpencode(raw)
+	require.NoError(t, err)
+	assert.Contains(t, string(stripped), `"anthropic"`, "the workspace's copy keeps the entry")
+	assert.NotContains(t, string(stripped), "other-refresh")
+}
+
+func TestDue_UsesTheLoginsRecordedEndWhereNoTokenSaysOne(t *testing.T) {
+	r := &refresher{now: func() time.Time { return testNow }}
+	opaque := "not-a-jwt"
+	assert.False(t, r.due(testNow.Add(48*time.Hour), opaque), "an end the file records, far off")
+	assert.True(t, r.due(testNow.Add(5*time.Minute), opaque), "an end the file records, near")
+	assert.True(t, r.due(time.Time{}, opaque), "no end anywhere is renewed rather than guessed")
+	assert.False(t, r.due(testNow.Add(5*time.Minute), idTokenOf("o", late())), "a token's own exp outranks the fallback")
+}
+
+func TestRenewCodex_ReadsAnOpaqueTokensEndFromLastRefresh(t *testing.T) {
+	login := func(lastRefresh string) []byte {
+		b, _ := json.Marshal(map[string]any{"last_refresh": lastRefresh, "tokens": map[string]any{
+			"id_token": "opaque", "access_token": "opaque", "refresh_token": "r"}})
+		return b
+	}
+	iss := newIssuer(t, 200, map[string]any{"id_token": idTokenOf("owner", late()), "access_token": "a2"})
+	_, changed, err := renewCodex(context.Background(), iss.refresher(), login(testNow.Add(-time.Hour).Format(time.RFC3339)))
+	require.NoError(t, err)
+	assert.False(t, changed)
+	assert.Zero(t, iss.calls.Load(), "a login refreshed an hour ago is not asked about again")
+}

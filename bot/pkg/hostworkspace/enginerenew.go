@@ -2,6 +2,7 @@ package hostworkspace
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"time"
 
@@ -23,11 +24,11 @@ type liveCopy struct {
 // without a token and leaves the store as it was: the copy then holds what the store does, and the
 // engine reports a login it cannot use.
 func (p *Provider) seedWorkspace(ctx context.Context, name v1alpha1.Name, l *EngineLogin, data string) error {
+	if _, err := renewStore(ctx, defaultRefresher, l); err != nil {
+		p.logRenewal("the engine's login was not renewed before a workspace started", l.Harness, err, "workspace", name)
+	}
 	storeMu.Lock()
 	defer storeMu.Unlock()
-	if _, err := renewStore(ctx, defaultRefresher, l); err != nil {
-		p.log.Warn("the engine's login was not renewed before a workspace started", "workspace", name, "harness", l.Harness, "error", err)
-	}
 	if err := seedLogin(l, data, filepath.Join(".home", l.Path)); err != nil {
 		return err
 	}
@@ -70,16 +71,16 @@ func (p *Provider) renewAll(ctx context.Context) {
 }
 
 func (p *Provider) renewHarness(ctx context.Context, harness string, l *EngineLogin) {
-	storeMu.Lock()
-	defer storeMu.Unlock()
 	changed, err := renewStore(ctx, defaultRefresher, l)
 	if err != nil {
-		p.log.Warn("the engine's login was not renewed", "harness", harness, "error", err)
+		p.logRenewal("the engine's login was not renewed", harness, err)
 		return
 	}
 	if !changed {
 		return
 	}
+	storeMu.Lock()
+	defer storeMu.Unlock()
 	for name, c := range p.copies {
 		if c.login != l {
 			continue
@@ -88,6 +89,17 @@ func (p *Provider) renewHarness(ctx context.Context, harness string, l *EngineLo
 			p.log.Warn("a workspace's engine login was not renewed", "workspace", name, "harness", harness, "error", err)
 		}
 	}
+}
+
+// logRenewal logs a failed renewal: at error level where the issuer may have retired the refresh
+// token and the renewed login was not installed, so the owner must sign in again, else as a warning.
+func (p *Provider) logRenewal(msg, harness string, err error, kv ...any) {
+	args := append([]any{"harness", harness, "error", err}, kv...)
+	if errors.Is(err, ErrRenewedNotKept) {
+		p.log.Error(msg+"; the owner must sign in again if the next attempt fails too", args...)
+		return
+	}
+	p.log.Warn(msg, args...)
 }
 
 // copiesLogin reports whether any engine of the provider has a login to copy and so to renew.

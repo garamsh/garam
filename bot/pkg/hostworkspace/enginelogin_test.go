@@ -323,3 +323,44 @@ func TestImportLoginFrom_ImportsAnEngineFolder(t *testing.T) {
 	require.NoError(t, ImportLoginFrom("codex", from, store))
 	assert.Equal(t, codexAuth, readFile(t, filepath.Join(store, "codex", "auth.json")))
 }
+
+func TestSeedLogin_ALiveCopySwappedForALinkIsReplacedAndNothingBehindItTouched(t *testing.T) {
+	outside := t.TempDir()
+	victim := filepath.Join(outside, "auth.json")
+	require.NoError(t, os.WriteFile(victim, []byte("owner file"), 0o600))
+	l := aStore(t, codexAuth)
+	data := t.TempDir()
+	require.NoError(t, seedLogin(l, data, rel))
+
+	// The workspace's process swaps the engine folder for a link to a folder of the host's, as the
+	// daemon's next renewal is about to rewrite the copy.
+	require.NoError(t, os.RemoveAll(filepath.Join(data, rel)))
+	require.NoError(t, os.Symlink(outside, filepath.Join(data, rel)))
+	require.NoError(t, seedLogin(l, data, rel))
+
+	assert.Equal(t, "owner file", readFile(t, victim))
+	info, err := os.Lstat(filepath.Join(data, rel))
+	require.NoError(t, err)
+	assert.True(t, info.IsDir(), "the link itself was replaced by a folder")
+	assertStripped(t, filepath.Join(data, rel, "auth.json"))
+
+	// The same for the home folder, and for a file where a folder belongs.
+	require.NoError(t, os.RemoveAll(filepath.Join(data, ".home")))
+	require.NoError(t, os.Symlink(outside, filepath.Join(data, ".home")))
+	require.NoError(t, seedLogin(l, data, rel))
+	assert.Equal(t, "owner file", readFile(t, victim))
+	assert.NoDirExists(t, filepath.Join(outside, ".codex"))
+	require.NoError(t, os.RemoveAll(filepath.Join(data, ".home")))
+	require.NoError(t, os.WriteFile(filepath.Join(data, ".home"), []byte("x"), 0o600))
+	require.NoError(t, seedLogin(l, data, rel))
+	assertStripped(t, filepath.Join(data, rel, "auth.json"))
+}
+
+func TestPlaceLogin_RefusesAFolderAtAFilesNameAndLeavesNoTempFile(t *testing.T) {
+	data := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(data, "a", "auth.json", "inner"), 0o700))
+	err := placeLogin(data, "a", map[string][]byte{"auth.json": []byte("x")})
+	require.Error(t, err)
+	entries, _ := os.ReadDir(filepath.Join(data, "a"))
+	assert.Len(t, entries, 1, "no staged file stays behind")
+}

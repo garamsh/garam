@@ -144,19 +144,45 @@ func expiry(token string) (time.Time, bool) {
 	return time.Unix(int64(exp), 0), true
 }
 
-// due reports whether any of the tokens ends within the margin, or says no end that can be read, in
-// which case the daemon renews it rather than guess.
-func (r *refresher) due(tokens ...string) bool {
+// codexStaleAfter is how old a Codex login's last refresh may be, where none of its tokens says
+// when it ends, before the daemon renews it: the age at which Codex itself refreshes.
+const codexStaleAfter = 8 * 24 * time.Hour
+
+// due reports whether the login ends within the margin. The tokens' own exp claims say; where none
+// of them says one, the end the login file records (fallback) does, and where that is unknown too
+// (the zero time) the daemon renews rather than guess.
+func (r *refresher) due(fallback time.Time, tokens ...string) bool {
+	known := false
 	for _, t := range tokens {
 		if t == "" {
 			continue
 		}
-		if end, ok := expiry(t); !ok || end.Sub(r.now()) < renewMargin {
-			return true
+		if end, ok := expiry(t); ok {
+			known = true
+			if end.Sub(r.now()) < renewMargin {
+				return true
+			}
 		}
 	}
+	if known {
+		return false
+	}
 
-	return false
+	return fallback.IsZero() || fallback.Sub(r.now()) < renewMargin
+}
+
+// endOf is the end a login file records as a count of seconds or of milliseconds since the epoch;
+// the zero time where it records none.
+func endOf(raw json.RawMessage) time.Time {
+	var n int64
+	if json.Unmarshal(raw, &n) != nil || n <= 0 {
+		return time.Time{}
+	}
+	if n > 1e11 {
+		return time.UnixMilli(n)
+	}
+
+	return time.Unix(n, 0)
 }
 
 // clientOf is the OAuth client a token was issued to: its client_id claim, else its audience.
@@ -210,7 +236,11 @@ func renewCodex(ctx context.Context, r *refresher, raw []byte) ([]byte, bool, er
 	if !ok || tokens.str("refresh_token") == "" {
 		return raw, false, nil // an API key's login has nothing to renew
 	}
-	if !r.due(tokens.str("access_token"), tokens.str("id_token")) {
+	var fallback time.Time
+	if at, err := time.Parse(time.RFC3339, auth.str("last_refresh")); err == nil {
+		fallback = at.Add(codexStaleAfter)
+	}
+	if !r.due(fallback, tokens.str("access_token"), tokens.str("id_token")) {
 		return raw, false, nil
 	}
 	client := clientOf(tokens.str("id_token"), tokens.str("access_token"))
@@ -269,7 +299,7 @@ func renewOpencode(ctx context.Context, r *refresher, raw []byte) ([]byte, bool,
 	changed := false
 	for _, e := range entries {
 		v, ok := e.obj("value")
-		if !ok || v.str("type") != "oauth" || e.str("integrationID") != "openai" || v.str("refresh") == "" || !r.due(v.str("access")) {
+		if !ok || v.str("type") != "oauth" || e.str("integrationID") != "openai" || v.str("refresh") == "" || !r.due(endOf(v["expires"]), v.str("access")) {
 			continue
 		}
 		client := clientOf(v.str("access"))

@@ -91,11 +91,11 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout) san
 		s.binds = append(s.binds, "--ro-bind", d.Host, d.Path)
 		s.stage = append(s.stage, "--socket-dir", d.Path)
 	}
-	if p.cfg.LoginDir != "" && p.engine(spec) == nil {
-		if p.claudeAccounts() {
-			s.binds = append(s.binds, "--ro-bind", p.claudeTokenDir(name), TokenPath)
+	if p.claudeFolders() && p.engine(spec) == nil {
+		if dir, err := p.claudeAccountFolder(spec.Labels[LabelAccount]); err != nil {
+			s.err = err
 		} else {
-			s.binds = append(s.binds, "--ro-bind", p.cfg.LoginDir, LoginPath)
+			s.binds = append(s.binds, "--bind", dir, AccountPath)
 		}
 	}
 	for _, path := range p.cfg.ReadOnly {
@@ -105,22 +105,14 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout) san
 	return s
 }
 
-// loginEnv names the login folder's token and a configuration folder of the workspace's own where
-// the place names a login folder, and nothing where it names none.
+// loginEnv points Claude Code at the account folder bound at AccountPath, where the place keeps
+// Claude accounts, and sets nothing where it keeps none.
 func (p *Provider) loginEnv(spec v1alpha1.Spec) map[string]string {
-	if p.cfg.LoginDir == "" || p.engine(spec) != nil {
+	if !p.claudeFolders() || p.engine(spec) != nil {
 		return nil
 	}
 
-	token := LoginPath
-	if p.claudeAccounts() {
-		token = TokenPath
-	}
-
-	return map[string]string{
-		"CLAUDE_CONFIG_DIR":            configPath,
-		"CLAUDE_CODE_OAUTH_TOKEN_FILE": token + "/oauth-token",
-	}
+	return map[string]string{"CLAUDE_CONFIG_DIR": AccountPath}
 }
 
 // unsandboxedMounts lays developer mode's files out: the host's as they are, devices and all, with

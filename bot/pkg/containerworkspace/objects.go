@@ -51,7 +51,7 @@ func (p *Provider) dataVolume(name v1alpha1.Name) string   { return p.objectName
 func (p *Provider) helperVolume(name v1alpha1.Name) string { return p.objectName(name) + "-helper" }
 
 // ownLabels are the keys the provider sets itself, which a caller's label may not use (LABEL-1).
-var ownLabels = []string{labelPlace, labelWorkspace, labelSpec, labelLogin, labelToken}
+var ownLabels = []string{labelPlace, labelWorkspace, labelSpec, labelLogin}
 
 // checkLabels refuses a spec whose labels use one of the provider's own keys.
 func checkLabels(spec v1alpha1.Spec) error {
@@ -94,16 +94,6 @@ func (p *Provider) containerFor(name v1alpha1.Name, spec v1alpha1.Spec, mode con
 	labels := p.objectLabels(name, spec)
 	labels[labelSpec] = string(raw)
 	values := spec.Env
-	if p.mountsLogin(spec.Image) {
-		labels[labelLogin] = p.cfg.LoginDir
-		dir := LoginPath
-		if p.claudeAccounts() {
-			labels[labelToken] = "true"
-			dir = TokenPath
-		}
-		values = loginEnv(dir)
-		maps.Copy(values, spec.Env)
-	}
 	env := make([]string, 0, len(values))
 	for _, k := range slices.Sorted(maps.Keys(values)) {
 		env = append(env, k+"="+values[k])
@@ -117,12 +107,6 @@ func (p *Provider) containerFor(name v1alpha1.Name, spec v1alpha1.Spec, mode con
 			{Type: mount.TypeVolume, Source: p.dataVolume(name), Target: v1alpha1.DataPath},
 			{Type: mount.TypeVolume, Source: p.helperVolume(name), Target: helperDir, ReadOnly: true},
 		},
-	}
-	switch {
-	case p.mountsLogin(spec.Image) && p.claudeAccounts():
-		host.Mounts = append(host.Mounts, p.tokenMount(name))
-	case p.mountsLogin(spec.Image):
-		host.Mounts = append(host.Mounts, p.loginMount())
 	}
 	// A bind of each socket directory, read-only and as it stands, so a socket its caller makes again
 	// is reached (SOCK-1).

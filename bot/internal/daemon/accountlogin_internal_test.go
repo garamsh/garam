@@ -213,3 +213,12 @@ type claudeStubNamed struct {
 }
 
 func (c *claudeStubNamed) Harness() string { return c.name }
+
+func TestStartLogin_AClaudeSignInAnswersAClearErrorThatNamesTheIssue(t *testing.T) {
+	s, _, _, _ := signInPlace(t, "second")
+	for _, account := range []string{"", v1alpha1.NewAccount} {
+		_, err := s.StartLogin(context.Background(), "claude-code", account)
+		require.ErrorIs(t, err, ErrInvalidRequest)
+		assert.Contains(t, err.Error(), "garamsh/garam#2738")
+	}
+}

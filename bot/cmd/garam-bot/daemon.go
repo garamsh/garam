@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"slices"
 	"sync"
 	"syscall"
@@ -39,15 +38,14 @@ type daemonConfig struct {
 	workspaceImages map[string]string
 	// Off unless the place's operator turns it on (ADR 0055).
 	workspaceNetwork bool
-	// The host folder holding the user's login, empty where no workspace gets one (ADR 0056).
+	// The PC's own Claude Code configuration folder, the default Claude account; the daemon reads and
+	// writes nothing in it (ADR 0077). Empty, the place has no default Claude account.
 	userLoginDir string
-	// The host folder of the further Claude accounts, one folder of a token each, which the daemon
-	// writes (ADR 0073); empty, a claude-code workspace is given the whole of userLoginDir.
+	// The host folder of the further Claude accounts, one Claude Code configuration folder each,
+	// which the person signs in to (ADR 0077); it needs no userLoginDir.
 	claudeAccountsDir string
 	// The uids the place names as its login's (T-5); none, no peer reaches a login.
 	loginUIDs []int
-	// The host's claude program a login on the host runs (ADR 0062); empty, claude on the PATH.
-	loginClaude string
 }
 
 // loginHarness is the one harness whose workspaces get the user's login folder, which holds a
@@ -93,9 +91,8 @@ func newDaemonCommand() *cobra.Command {
 	flags.StringVar(&cfg.sandbox.runtimeDir, "sandbox-runtime-dir", defaultSandboxRuntimeDir, "the folder of the host sandbox's sockets, the daemon's account's alone, short enough for a socket's path")
 	flags.BoolVar(&cfg.sandbox.developerMode, "sandbox-developer-mode", false, "developer mode: run the host sandbox's workspaces on the host with no sandbox, every file and address the daemon's account reaches open to them; off by default, and no declaration turns it on")
 	flags.BoolVar(&cfg.workspaceNetwork, "workspace-network", false, "give each workspace made from then on the public IPv4 internet, and no private, link-local or host address; off, a workspace has no network")
-	flags.StringVar(&cfg.claudeAccountsDir, "claude-accounts-dir", "", "the folder the daemon keeps the further Claude accounts in, one folder of a long-lived token each, outside --user-login-dir; a claude-code workspace, of the host sandbox or a container, then sees a folder of its own with the token of the account the daemon chose, and a Bot can move between accounts (ADR 0070, ADR 0073, ADR 0076); needs --user-login-dir")
-	flags.StringVar(&cfg.userLoginDir, "user-login-dir", "", "the place's login store, a folder of the host the daemon writes the place owner's long-lived Claude token to, mounted read-only into each claude-code workspace made from then on, whose processes can read the token; only at a pc")
-	flags.StringVar(&cfg.loginClaude, "login-claude", "", "the host's claude program the daemon signs the place's login in with where it links no container provider, in a sandbox of its own; empty, claude on the daemon's PATH")
+	flags.StringVar(&cfg.claudeAccountsDir, "claude-accounts-dir", "", "the folder of the further Claude accounts, one Claude Code configuration folder each that the person signs in to with `claude auth login`; a claude-code workspace of the host sandbox sees the folder of the account the daemon chose, read-write, and a Bot can move between accounts at its next start; the daemon reads, copies and renames no file in them (ADR 0070, ADR 0077); needs no --user-login-dir")
+	flags.StringVar(&cfg.userLoginDir, "user-login-dir", "", "the PC's own Claude Code configuration folder, the default Claude account; a claude-code workspace of the host sandbox that the daemon gave this account sees it read-write, and the daemon reads and writes nothing in it (ADR 0077); only at a pc")
 	flags.IntSliceVar(&cfg.loginUIDs, "login-uid", nil, "a uid the place names as its login's, repeated for each (T-5); a login is served to these uids alone, and the connector's own uid is refused")
 
 	return command
@@ -122,39 +119,14 @@ func cutOff(ctx context.Context, provider *containerworkspace.Provider, logger *
 	}
 }
 
-// hostSignsLogin reports whether the daemon signs the place's login in on the host: wherever it runs
-// the host sandbox, which is at a PC unless --no-host-sandbox is given. The token is then the daemon's
-// account's, which the host sandbox's workspaces run as, and no container workspace gets the store:
-// a container's harness runs as the image's uid, which cannot read it (ADR 0062).
-func hostSignsLogin(cfg daemonConfig) bool {
-	return cfg.userLoginDir != "" && !cfg.sandbox.off && cfg.options.Kind == v1alpha1.PlacePC
-}
-
-// loginImageOf is the image whose container workspaces get the user's login folder, empty where cfg
-// names no folder or the host signs the login in. set counts the container provider's flags given.
-func loginImageOf(cfg daemonConfig, set int) (string, error) {
-	if cfg.claudeAccountsDir != "" && cfg.userLoginDir == "" {
-		return "", errors.New("--claude-accounts-dir needs --user-login-dir")
-	}
-	if cfg.userLoginDir == "" {
-		return "", nil
-	}
-	// A subscription login is accepted at a PC alone (interface 2's MODEL-1).
-	if cfg.options.Kind != v1alpha1.PlacePC {
-		return "", errors.New("--user-login-dir is a pc's alone")
-	}
-	if hostSignsLogin(cfg) {
-		return "", nil
-	}
-	if set == 0 {
-		return "", errors.New("--user-login-dir with --no-host-sandbox needs --container-host, --workspace-helper-image and --workspace-image")
-	}
-	image := cfg.workspaceImages[loginHarness]
-	if image == "" && set == 3 {
-		return "", fmt.Errorf("--user-login-dir needs --workspace-image %s=IMAGE", loginHarness)
+// checkUserLoginDir refuses --user-login-dir where the place is not a PC: a subscription login is
+// accepted at a PC alone (interface 2's MODEL-1).
+func checkUserLoginDir(cfg daemonConfig) error {
+	if cfg.userLoginDir != "" && cfg.options.Kind != v1alpha1.PlacePC {
+		return errors.New("--user-login-dir is a pc's alone")
 	}
 
-	return image, nil
+	return nil
 }
 
 // containerProvider is the name of the container provider, as a WorkspaceClass names it.
@@ -172,13 +144,14 @@ func containerSet(cfg daemonConfig) int {
 }
 
 // workspacesOf links the providers cfg's flags name for the place: the host sandbox at a PC unless
+
+// workspacesOf links the providers cfg's flags name for the place: the host sandbox at a PC unless
 // it is turned off or cannot run there, and the container provider where its flags are given. It
 // cuts off, until closed, what the container provider holds of a network or login folder the place
 // has turned off. unlinked names the host sandbox's reason where it is on and could not be linked.
 func workspacesOf(ctx context.Context, cfg daemonConfig, place string) (linked []daemon.WorkspaceProvider, closeAll func() error, unlinked string, err error) {
 	set := containerSet(cfg)
-	loginImage, err := loginImageOf(cfg, set)
-	if err != nil {
+	if err := checkUserLoginDir(cfg); err != nil {
 		return nil, nil, "", err
 	}
 	if set != 0 && set != 3 {
@@ -212,7 +185,7 @@ func workspacesOf(ctx context.Context, cfg daemonConfig, place string) (linked [
 		}
 	}
 	if set == 3 {
-		container, closeContainer, err := linkContainer(ctx, cfg, place, loginImage)
+		container, closeContainer, err := linkContainer(ctx, cfg, place)
 		if err != nil {
 			return nil, nil, "", errors.Join(err, closeAll())
 		}
@@ -223,9 +196,9 @@ func workspacesOf(ctx context.Context, cfg daemonConfig, place string) (linked [
 
 // linkContainer links the container provider cfg's flags name, and the one with no network beside it
 // where the place's network is on.
-func linkContainer(ctx context.Context, cfg daemonConfig, place, loginImage string) (daemon.WorkspaceProvider, func() error, error) {
+func linkContainer(ctx context.Context, cfg daemonConfig, place string) (daemon.WorkspaceProvider, func() error, error) {
 	link := func(place string, network bool) (*containerworkspace.Provider, error) {
-		return containerworkspace.New(containerConfig(cfg, place, network, loginImage))
+		return containerworkspace.New(containerConfig(cfg, place, network))
 	}
 	provider, err := link(place, cfg.workspaceNetwork)
 	if err != nil {
@@ -288,13 +261,6 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 		return daemon.Options{}, err
 	}
 	opts.LoginOwners = cfg.loginUIDs
-	if cfg.userLoginDir != "" {
-		runner, err := loginRunner(cfg)
-		if err != nil {
-			return daemon.Options{}, err
-		}
-		opts.LoginHarnesses = []daemon.LoginHarness{runner}
-	}
 	// The host sandbox's engines are signed in with the engine's own device login, into the folder
 	// --engine-login-dir names (ADR 0068).
 	if cfg.claudeAccountsDir != "" {
@@ -410,30 +376,15 @@ func switchersOf(linked []daemon.WorkspaceProvider) []daemon.AccountSwitcher {
 	return switchers
 }
 
-// containerConfig is the container provider's configuration for place. The login folder and the
-// accounts go to it only where a container signs the login in, so loginImage is not empty: where the
-// host signs it in, the login is the daemon's account's, which no container reads.
-func containerConfig(cfg daemonConfig, place string, network bool, loginImage string) containerworkspace.Config {
-	conf := containerworkspace.Config{Host: cfg.containerHost, Place: place, HelperImage: cfg.helperImage, PublicNetwork: network, LoginImage: loginImage}
-	if loginImage != "" {
-		conf.LoginDir = cfg.userLoginDir
-		if cfg.claudeAccountsDir != "" {
-			conf.ClaudeAccounts, conf.TokenDir = cfg.claudeAccountsDir, claudeTokenDir(cfg)
-		}
-	}
-
-	return conf
-}
-
-// claudeTokenDir is the daemon's folder the container workspaces' token folders are made in (bot ADR
-// 0076): under the accounts folder, whose store skips a name with a dot.
-func claudeTokenDir(cfg daemonConfig) string {
-	return filepath.Join(cfg.claudeAccountsDir, ".workspaces")
+// containerConfig is the container provider's configuration for place. A container workspace gets no
+// Claude login from the daemon (ADR 0077 decision 5).
+func containerConfig(cfg daemonConfig, place string, network bool) containerworkspace.Config {
+	return containerworkspace.Config{Host: cfg.containerHost, Place: place, HelperImage: cfg.helperImage, PublicNetwork: network}
 }
 
 // checkClaudeAccountsDir makes the folder of the further Claude accounts if it is not there, mode 0700,
-// and refuses one that is a link, no folder, or open to another account: the ids in it are digests of
-// tokens, and a token's file must not be reachable by a workspace's account.
+// and refuses one that is a link, no folder, or open to another account: each folder in it holds
+// a login, which no other account may reach.
 func checkClaudeAccountsDir(dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("--claude-accounts-dir: %w", err)

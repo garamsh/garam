@@ -346,3 +346,56 @@ func TestAccountFailed_AHostAskingAboutAFailureThatIsNoAccountsIsToldNotToRun(t 
 	assert.Equal(t, bot.RetryNot, record.Retry)
 	assert.Empty(t, recorder.seen())
 }
+
+// claudePlace is a place that keeps Claude accounts: the PC's own folder as the default and one more
+// folder, with a Bot "kai" on claude-code and its running host.
+func claudePlace(t *testing.T) (*service, *accounts.Store, *switchRecorder, string) {
+	t.Helper()
+	dir := t.TempDir()
+	now := time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)
+	login := filepath.Join(dir, "login")
+	require.NoError(t, os.MkdirAll(login, 0o700))
+	store := accounts.Open("", func() time.Time { return now }).WithClaude(login, filepath.Join(dir, "claude"))
+	second, err := store.Create("Second")
+	require.NoError(t, err)
+
+	recorder := &switchRecorder{}
+	opts := Options{
+		StateDir:        filepath.Join(dir, "state"),
+		DeclarationsDir: filepath.Join(dir, "declarations"),
+		BindingsDir:     filepath.Join(dir, "bindings"),
+		Now:             func() time.Time { return now },
+		Accounts:        store,
+		LoginOwners:     []int{1000},
+	}
+	require.NoError(t, os.MkdirAll(opts.DeclarationsDir, 0o700))
+	require.NoError(t, os.MkdirAll(opts.BindingsDir, 0o700))
+	svc, err := NewService(opts)
+	require.NoError(t, err)
+	s := svc.(*service)
+	s.SetAccountSwitchers([]AccountSwitcher{recorder})
+	_, _, err = s.PutObject(v1alpha1.KindBot, "kai", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot",`+
+		`"metadata":{"name":"kai"},"spec":{"persona":{"role":"Game Lead"},"agent":{"harness":"claude-code"}}}`), Precondition{})
+	require.NoError(t, err)
+	s.SetHost(v1alpha1.HostRunning, "instance-1", "")
+
+	return s, store, recorder, second.ID
+}
+
+func TestAccountFailed_AnExhaustedClaudeFolderEndsTheRunAndTheRetryStartsOnTheNextEnabledFolder(t *testing.T) {
+	s, store, recorder, second := claudePlace(t)
+	first, err := s.EngineAccount("kai")
+	require.NoError(t, err)
+	assert.Equal(t, accounts.DefaultID, first.ID, "the PC's own folder is first")
+
+	failTask(t, s, "kai", "m1", "Claude AI usage limit reached|1760000000")
+
+	list, err := store.List("claude-code")
+	require.NoError(t, err)
+	require.NotEmpty(t, list)
+	assert.Equal(t, accounts.StateResting, list[0].State, "the exhausted folder rests")
+	assert.Equal(t, []string{"kai=" + second}, recorder.seen(), "the provider is asked to end the run and move the workspace to the next folder")
+	got, err := s.EngineAccount("kai")
+	require.NoError(t, err)
+	assert.Equal(t, second, got.ID, "the next start runs on the next enabled folder")
+}

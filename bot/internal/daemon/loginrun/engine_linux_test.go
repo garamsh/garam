@@ -2,8 +2,11 @@ package loginrun
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -11,7 +14,39 @@ import (
 
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
+
+// TestMain lets the test binary be the host sandbox's guest helper, as garam-bot is in a place.
+func TestMain(m *testing.M) {
+	if len(os.Args) > 1 && os.Args[1] == "sandbox-guest" {
+		os.Exit(guest.Main(os.Args[2:], os.Stderr))
+	}
+	os.Exit(m.Run())
+}
+
+// requireHostSandbox skips a test on a host that refuses bubblewrap its namespaces, unless
+// GARAM_BOT_REQUIRE_USERNS says the host must admit them, as CI does.
+func requireHostSandbox(t *testing.T) {
+	t.Helper()
+	if os.Getuid() == 0 {
+		t.Skip("the host sandbox does not run as root")
+	}
+	skip := func(reason string) {
+		if os.Getenv("GARAM_BOT_REQUIRE_USERNS") != "" {
+			t.Fatalf("GARAM_BOT_REQUIRE_USERNS is set but %s", reason)
+		}
+		t.Skip(reason)
+	}
+	bwrap, err := exec.LookPath("bwrap")
+	if err != nil {
+		skip("bubblewrap is not installed")
+		return
+	}
+	if out, err := exec.Command(bwrap, "--unshare-user", "--unshare-net", "--ro-bind", "/", "/", "true").CombinedOutput(); err != nil {
+		skip(fmt.Sprintf("this host refuses bubblewrap its namespaces: %v: %s", err, strings.TrimSpace(string(out))))
+	}
+}
 
 // TestEngine_ASignInInTheHostSandboxSeesItsOwnHomeAndNotTheOwners signs a stand-in codex in through
 // the host sandbox: the run writes its login at the HOME it is given, reaches nothing of the owner's

@@ -14,6 +14,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/pkg/containerworkspace"
 )
 
 func TestWorkspacesOf_RefusesSomeOfTheContainerProvidersFlags(t *testing.T) {
@@ -35,29 +37,17 @@ func TestWorkspacesOf_RefusesSomeOfTheContainerProvidersFlags(t *testing.T) {
 	assert.NoError(t, closeProvider())
 }
 
-func TestWorkspacesOf_TakesALoginFolderAtAPCWithAClaudeCodeImageAlone(t *testing.T) {
-	cfg := daemonConfig{
-		containerHost: "unix:///engine.sock", helperImage: fixtureImage,
-		workspaceImages: map[string]string{"claude-code": fixtureImage}, userLoginDir: "/var/lib/login",
-	}
-	// Without the host sandbox the login is the container provider's.
+func TestWorkspacesOf_TakesAClaudeFolderAtAPCAlone(t *testing.T) {
+	cfg := daemonConfig{userLoginDir: "/var/lib/login", containerHost: "unix:///engine.sock", helperImage: fixtureImage,
+		workspaceImages: map[string]string{"claude-code": fixtureImage}}
 	cfg.sandbox.off = true
 	cfg.options.Logger = slog.New(slog.DiscardHandler)
 	cfg.options.Kind = "mvmdHost"
 	_, _, _, err := workspacesOf(t.Context(), cfg, "place")
 	assert.ErrorContains(t, err, "pc's alone")
 
+	// The control: at a PC the container provider is linked, and it is given no folder.
 	cfg.options.Kind = "pc"
-	other := cfg
-	other.workspaceImages = map[string]string{"codex": fixtureImage}
-	_, _, _, err = workspacesOf(t.Context(), other, "place")
-	assert.ErrorContains(t, err, "needs --workspace-image claude-code=IMAGE")
-	// Without the host sandbox, a login needs the container provider.
-	off := daemonConfig{userLoginDir: "/var/lib/login", options: cfg.options, sandbox: cfg.sandbox}
-	_, _, _, err = workspacesOf(t.Context(), off, "place")
-	assert.ErrorContains(t, err, "--user-login-dir with --no-host-sandbox needs", "a login with no workspaces")
-
-	// The control: at a PC with the image, the provider is linked.
 	provider, closeProvider, _, err := workspacesOf(t.Context(), cfg, "place")
 	require.NoError(t, err)
 	assert.Len(t, provider, 1)
@@ -116,27 +106,10 @@ func TestWorkspacesOf_LinksAProviderWithNoNetworkBesideOneWhoseNetworkIsOn(t *te
 	assert.NoError(t, closeOn())
 }
 
-func TestLoginImageOf_TakesClaudeAccountsWhereTheHostOrAContainerSignsTheLoginIn(t *testing.T) {
-	cfg := daemonConfig{userLoginDir: "/var/lib/login", claudeAccountsDir: "/var/lib/claude-accounts"}
+func TestCheckUserLoginDir_NeedsNothingForTheAccountsFolder(t *testing.T) {
+	cfg := daemonConfig{claudeAccountsDir: "/var/lib/claude-accounts"}
 	cfg.options.Kind = "pc"
-	image, err := loginImageOf(cfg, 0)
-	require.NoError(t, err, "the host sandbox signs the login in at a pc")
-	assert.Empty(t, image)
-
-	cfg.sandbox.off = true
-	cfg.workspaceImages = map[string]string{loginHarness: "registry.example/claude@sha256:abc"}
-	image, err = loginImageOf(cfg, 3)
-	require.NoError(t, err, "a container workspace is given a token folder of its own (bot ADR 0076)")
-	assert.Equal(t, "registry.example/claude@sha256:abc", image)
-
-	cfg = daemonConfig{claudeAccountsDir: "/var/lib/claude-accounts"}
-	cfg.options.Kind = "pc"
-	_, err = loginImageOf(cfg, 0)
-	assert.ErrorContains(t, err, "--claude-accounts-dir needs --user-login-dir", "no login folder")
-}
-
-func TestClaudeTokenDir_IsAFolderOfTheAccountsFolderTheStoreSkips(t *testing.T) {
-	assert.Equal(t, "/var/lib/claude-accounts/.workspaces", claudeTokenDir(daemonConfig{claudeAccountsDir: "/var/lib/claude-accounts"}))
+	assert.NoError(t, checkUserLoginDir(cfg), "--claude-accounts-dir needs no --user-login-dir (bot ADR 0077)")
 }
 
 func TestCheckClaudeAccountsDir_MakesItPrivateAndRefusesOneOthersCanReachOrALink(t *testing.T) {
@@ -157,24 +130,9 @@ func TestCheckClaudeAccountsDir_MakesItPrivateAndRefusesOneOthersCanReachOrALink
 	assert.ErrorContains(t, checkClaudeAccountsDir(link), "not a folder")
 }
 
-func TestContainerConfig_GivesTheAccountsFoldersWhereAContainerSignsTheLoginIn(t *testing.T) {
+func TestContainerConfig_GivesAContainerWorkspaceNoClaudeFolder(t *testing.T) {
 	cfg := daemonConfig{userLoginDir: "/var/lib/login", claudeAccountsDir: "/var/lib/claude-accounts", containerHost: "unix:///x.sock", helperImage: "h"}
 
-	got := containerConfig(cfg, "home", true, "img")
-	assert.Equal(t, "/var/lib/login", got.LoginDir)
-	assert.Equal(t, "/var/lib/claude-accounts", got.ClaudeAccounts)
-	assert.Equal(t, "/var/lib/claude-accounts/.workspaces", got.TokenDir)
-	assert.True(t, got.PublicNetwork)
-
-	cfg.claudeAccountsDir = ""
-	got = containerConfig(cfg, "home", false, "img")
-	assert.Equal(t, "/var/lib/login", got.LoginDir, "control: without accounts the whole login folder is given")
-	assert.Empty(t, got.ClaudeAccounts)
-	assert.Empty(t, got.TokenDir)
-
-	cfg.claudeAccountsDir = "/var/lib/claude-accounts"
-	got = containerConfig(cfg, "home", false, "")
-	assert.Empty(t, got.LoginDir, "the host signs the login in: no container reads it")
-	assert.Empty(t, got.ClaudeAccounts)
-	assert.Empty(t, got.TokenDir)
+	got := containerConfig(cfg, "home", true)
+	assert.Equal(t, containerworkspace.Config{Host: "unix:///x.sock", Place: "home", HelperImage: "h", PublicNetwork: true}, got)
 }

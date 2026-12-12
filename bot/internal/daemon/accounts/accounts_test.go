@@ -210,101 +210,131 @@ func TestRest_RefusesAResetThatIsNotInTheFuture(t *testing.T) {
 	assert.ErrorIs(t, s.Rest("codex", "nope", t0.Add(time.Hour)), ErrNotFound)
 }
 
-const (
-	claudeA = "sk-ant-oat01-Aa1_-Aa1_-Aa1_-Aa1_-Aa1_-Aa1_-Aa1_-Aa1_-"
-	claudeB = "sk-ant-oat01-Bb2_-Bb2_-Bb2_-Bb2_-Bb2_-Bb2_-Bb2_-Bb2_-"
-	claudeC = "sk-ant-oat01-Cc3_-Cc3_-Cc3_-Cc3_-Cc3_-Cc3_-Cc3_-Cc3_-"
-	claudeD = "sk-ant-oat01-Dd4_-Dd4_-Dd4_-Dd4_-Dd4_-Dd4_-Dd4_-Dd4_-"
-)
-
-func claudeFolder(t *testing.T, token string) string {
-	t.Helper()
-	dir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "oauth-token"), []byte(token), 0o600))
-	return dir
-}
-
-// aClaudePlace makes a store that keeps Claude accounts only, the login folder holding the default.
+// aClaudePlace makes a store that keeps Claude accounts, the PC's folder holding the default.
 func aClaudePlace(t *testing.T) (*Store, string) {
 	t.Helper()
 	root := t.TempDir()
-	login := claudeFolder(t, claudeA)
-	return Open("", nil).WithClaude(login, filepath.Join(root, "claude-accounts")), login
+	login := filepath.Join(root, "pc-claude")
+	require.NoError(t, os.Mkdir(login, 0o700))
+
+	return Open("", func() time.Time { return t0 }).WithClaude(login, filepath.Join(root, "claude-accounts")), login
 }
 
-func TestClaudeStore_KeepsTokensAsAccountsByDigestAndTheLoginFolderAsTheDefault(t *testing.T) {
+func TestClaudeStore_KeepsFoldersAsAccountsAndThePCsFolderAsTheDefault(t *testing.T) {
 	s, _ := aClaudePlace(t)
 	list, err := s.List("claude-code")
 	require.NoError(t, err)
-	assert.Equal(t, []string{DefaultID}, ids(list))
+	require.Equal(t, []string{DefaultID}, ids(list))
 
-	a, err := s.Add("claude-code", claudeFolder(t, claudeB), "Work")
+	a, err := s.Create("Work")
 	require.NoError(t, err)
-	assert.Equal(t, KindSubscription, a.Kind)
-	assert.Len(t, a.ID, 12)
-	assert.NotContains(t, a.ID, "sk-ant")
+	b, err := s.Create("")
+	require.NoError(t, err)
+	assert.Regexp(t, `^[0-9a-f]{12}$`, a.ID, "a random id with no dot")
+	assert.Equal(t, "Work", a.Label)
+	assert.Equal(t, "Account "+b.ID[:4], b.Label)
+	info, err := os.Stat(filepath.Join(s.claudeDir, a.ID))
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
+	entries, err := os.ReadDir(filepath.Join(s.claudeDir, a.ID))
+	require.NoError(t, err)
+	assert.Empty(t, entries, "the store writes nothing in the folder the person signs in to")
 
-	_, err = s.Add("claude-code", claudeFolder(t, claudeB), "again")
-	assert.ErrorIs(t, err, ErrDuplicate, "one token is one account")
-	_, err = s.Add("claude-code", claudeFolder(t, claudeA), "default again")
-	assert.ErrorIs(t, err, ErrDuplicate, "the login folder's token is the default")
-	_, err = s.Add("claude-code", claudeFolder(t, "nope"), "")
-	assert.ErrorIs(t, err, ErrInvalid)
-
+	require.NoError(t, s.SetOrder("claude-code", []string{b.ID, DefaultID, a.ID}))
 	list, err = s.List("claude-code")
 	require.NoError(t, err)
-	assert.Equal(t, []string{DefaultID, a.ID}, ids(list))
-	assert.Equal(t, filepath.Join(s.claudeDir, a.ID), filepath.Join(s.Dir("claude-code"), a.ID), "the provider's folder of accounts is the store's")
-	assert.FileExists(t, filepath.Join(s.claudeDir, a.ID, "oauth-token"))
+	assert.Equal(t, []string{b.ID, DefaultID, a.ID}, ids(list), "the order is kept")
 
-	require.NoError(t, s.Rest("claude-code", a.ID, t0.Add(time.Hour)))
+	require.NoError(t, s.Rest("claude-code", b.ID, t0.Add(time.Hour)))
 	c, err := s.Choose("claude-code", nil, false)
 	require.NoError(t, err)
-	assert.Equal(t, DefaultID, c.ID)
+	assert.Equal(t, DefaultID, c.ID, "an account at its limit is passed over for the next in the order")
 	require.NoError(t, s.Expire("claude-code", DefaultID))
 	c, err = s.Choose("claude-code", nil, false)
 	require.NoError(t, err)
-	assert.Empty(t, c.ID, "the default expired and the other rests")
-	require.NotNil(t, c.ResumesAt)
+	assert.Equal(t, a.ID, c.ID)
+	require.NoError(t, s.Rename("claude-code", a.ID, "Home"))
 
 	require.NoError(t, s.Remove("claude-code", a.ID))
 	assert.NoDirExists(t, filepath.Join(s.claudeDir, a.ID))
 	assert.ErrorIs(t, s.Remove("claude-code", DefaultID), ErrDefault)
+	_, err = s.Add("claude-code", t.TempDir(), "")
+	assert.ErrorIs(t, err, ErrInvalid, "a folder is made with Create, never imported")
 }
 
-func TestClaudeStore_ReplaceAccountPutsANewTokenUnderTheNamedIdAndRefusesOnesThePlaceHolds(t *testing.T) {
-	s, _ := aClaudePlace(t)
-	a, err := s.Add("claude-code", claudeFolder(t, claudeB), "Work")
-	require.NoError(t, err)
-	other, err := s.Add("claude-code", claudeFolder(t, claudeC), "Other")
-	require.NoError(t, err)
-	require.NoError(t, s.SetOrder("claude-code", []string{DefaultID, a.ID, other.ID}))
-	require.NoError(t, s.Expire("claude-code", a.ID))
-
-	_, err = s.ReplaceAccount("claude-code", a.ID, claudeFolder(t, claudeA))
-	assert.ErrorIs(t, err, ErrDuplicate, "the default's token is not a second account")
-	_, err = s.ReplaceAccount("claude-code", a.ID, claudeFolder(t, claudeC))
-	assert.ErrorIs(t, err, ErrDuplicate, "another account's token is not a second account")
-	_, err = s.ReplaceAccount("claude-code", DefaultID, claudeFolder(t, claudeD))
-	assert.ErrorIs(t, err, ErrInvalid, "the default is signed in with its own sign-in")
-	_, err = s.ReplaceAccount("claude-code", "nobody", claudeFolder(t, claudeD))
-	assert.ErrorIs(t, err, ErrNotFound)
-
-	got, err := s.ReplaceAccount("claude-code", a.ID, claudeFolder(t, claudeD))
-	require.NoError(t, err)
-	assert.Equal(t, a.ID, got.ID, "the id the person named stays")
-	assert.Equal(t, StateReady, got.State)
-	assert.Equal(t, "Work", got.Label)
+func TestClaudeStore_AccountsFolderAloneKeepsAccountsWithNoDefault(t *testing.T) {
+	s := Open("", nil).WithClaude("", filepath.Join(t.TempDir(), "accounts"))
+	assert.True(t, s.Keeps("claude-code"))
 	list, err := s.List("claude-code")
 	require.NoError(t, err)
-	assert.Equal(t, []string{DefaultID, a.ID, other.ID}, ids(list), "the order is kept")
-	raw, err := os.ReadFile(filepath.Join(s.Dir("claude-code"), a.ID, "oauth-token"))
+	assert.Empty(t, list)
+	a, err := s.Create("")
 	require.NoError(t, err)
-	assert.Equal(t, claudeD, string(raw))
+	list, err = s.List("claude-code")
+	require.NoError(t, err)
+	assert.Equal(t, []string{a.ID}, ids(list))
 
-	assert.False(t, s.Keeps("codex"), "no engines folder, no engine accounts")
-	_, err = s.List("codex")
+	assert.False(t, Open(t.TempDir(), nil).Keeps("claude-code"), "no Claude folder, no Claude accounts")
+	_, err = Open(t.TempDir(), nil).Create("")
 	assert.ErrorIs(t, err, ErrNotFound)
-	assert.False(t, Open(t.TempDir(), nil).Keeps("claude-code"), "no Claude folders, no Claude accounts")
 	assert.True(t, Open(t.TempDir(), nil).Keeps("codex"))
+}
+
+func TestClaudeStore_ReadsNoFileOfTheAccountFolder(t *testing.T) {
+	s, login := aClaudePlace(t)
+	a, err := s.Create("")
+	require.NoError(t, err)
+	for _, dir := range []string{login, filepath.Join(s.claudeDir, a.ID)} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, ".credentials.json"), []byte("{"), 0o000))
+	}
+
+	list, err := s.List("claude-code")
+	require.NoError(t, err)
+	assert.Len(t, list, 2, "an unreadable credential file changes nothing, because none is opened")
+}
+
+func TestRemove_ClaudeDeletesAFolderItMadeAndSetsAsideOneThePersonMade(t *testing.T) {
+	s, _ := aClaudePlace(t)
+	made, err := s.Create("Made")
+	require.NoError(t, err)
+	theirs := filepath.Join(s.claudeDir, "aabbccddeeff")
+	require.NoError(t, os.Mkdir(theirs, 0o700))
+	secret := filepath.Join(theirs, "state")
+	require.NoError(t, os.WriteFile(secret, []byte("the person's sign-in"), 0o600))
+
+	require.NoError(t, s.Remove("claude-code", made.ID))
+	assert.NoDirExists(t, filepath.Join(s.claudeDir, made.ID))
+	require.NoError(t, s.Remove("claude-code", "aabbccddeeff"))
+	list, err := s.List("claude-code")
+	require.NoError(t, err)
+	assert.NotContains(t, ids(list), "aabbccddeeff", "the account is gone from the place")
+	assert.FileExists(t, filepath.Join(theirs+".kept", "state"), "the person's folder is kept, not deleted")
+}
+
+// TestNoDaemonPackageNamesACredentialFile fails if the code of the daemon, the providers or the
+// Claude adapter names a file Claude Code keeps a login in, so none can open one (bot ADR 0077). It
+// is a name check, so it cannot see a path built at run time: TestClaudeStore_ReadsNoFileOfTheAccountFolder is its
+// behavioural twin, which runs the store over a folder that cannot be read.
+func TestNoDaemonPackageNamesACredentialFile(t *testing.T) {
+	roots := []string{"../../../internal/daemon", "../../../internal/claudeadapter", "../../../pkg/hostworkspace", "../../../pkg/containerworkspace", "../../../cmd/garam-bot"}
+	banned := []string{"oauth-token", ".credentials.json", "CLAUDE_CODE_OAUTH_TOKEN", ".claude.json"}
+	checked := 0
+	for _, root := range roots {
+		require.NoError(t, filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return err
+			}
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			checked++
+			for _, name := range banned {
+				assert.NotContains(t, string(raw), name, path)
+			}
+
+			return nil
+		}))
+	}
+	assert.Positive(t, checked)
 }

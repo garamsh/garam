@@ -15,6 +15,7 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // LoginHarness is one harness whose login the place keeps (LOGIN-1): a check of the place's store, the
@@ -150,6 +151,12 @@ func active(session *v1alpha1.LoginSession) bool {
 	return false
 }
 
+// ErrClaudeSignIn is the answer to a sign-in session of Claude: a Claude account is a Claude Code
+// configuration folder the person signs in to with `claude auth login`, which the daemon does not
+// run yet (bot ADR 0077, garamsh/garam#2738). The account's folder is made by the place's operator
+// until then.
+var ErrClaudeSignIn = fmt.Errorf("%w: a Claude sign-in is not available yet, see garamsh/garam#2738", ErrInvalidRequest)
+
 // loginLocked is the login of a harness, or ErrNotFound (LOGIN-1). s.mu is held.
 func (s *service) loginLocked(harness string) (*login, error) {
 	s.ageLoginsLocked()
@@ -234,6 +241,9 @@ func (s *service) StartLogin(ctx context.Context, harness, account string) (v1al
 	l, err := s.loginLocked(harness)
 	if err != nil {
 		s.mu.Unlock()
+		if harness == hostworkspace.ClaudeHarness && errors.Is(err, ErrNotFound) {
+			return v1alpha1.Login{}, ErrClaudeSignIn
+		}
 		return v1alpha1.Login{}, err
 	}
 	signIn, err := s.accountSignInLocked(l, harness, account)

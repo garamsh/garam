@@ -188,6 +188,23 @@ components:
           type: array
           items: { $ref: "#/components/schemas/Service" }
           description: The services the harness reaches with its own client and a token file (SVC-1). Added in release 0.5.0.
+        home: { $ref: "#/components/schemas/Home" }
+    Home:
+      type: object
+      description: "The Bot's definition, which the adapter writes into the Bot's home at every task's start, and the sign that the adapter works in the home: a worktree and a new conversation for each task (HOME-1, HOME-2). With it, instructions and workingDir are absent. Added in release 0.9.0."
+      properties:
+        soul: { type: string, description: "The Bot's identity and way of working, written as SOUL.md at the home's root." }
+        instructions: { type: string, description: "The Bot's instructions, written as INSTRUCTIONS.md at the home's root." }
+        config:
+          type: array
+          items: { $ref: "#/components/schemas/HomeFile" }
+          description: "The harness's own configuration files the definition names, by path relative to its configuration folder: settings.json, CLAUDE.md, or under skills/, agents/ or commands/."
+    HomeFile:
+      type: object
+      required: [path, content]
+      properties:
+        path: { type: string }
+        content: { type: string }
     Bot:
       type: object
       required: [name]

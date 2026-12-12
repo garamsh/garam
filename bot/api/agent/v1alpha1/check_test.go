@@ -133,3 +133,43 @@ func TestReservedEnvironmentName_ENV1(t *testing.T) {
 		assert.NoError(t, v1alpha1.CheckEnvironment(map[string]string{name: "v"}), name)
 	}
 }
+
+func TestCheckSession_HOME1(t *testing.T) {
+	home := func(files ...v1alpha1.HomeFile) v1alpha1.SessionSpec {
+		spec := valid()
+		spec.Home = &v1alpha1.Home{Soul: "I am Mira.", Instructions: "Be brief.", Config: files}
+		return spec
+	}
+	file := func(path string) v1alpha1.HomeFile { return v1alpha1.HomeFile{Path: path, Content: "x"} }
+
+	require.NoError(t, v1alpha1.CheckSession("one", home()), "control: a home with no config")
+	require.NoError(t, v1alpha1.CheckSession("one", home(file("settings.json"), file("CLAUDE.md"), file("skills/tidy/SKILL.md"), file("agents/a.md"), file("commands/c.md"))))
+
+	withDir := home()
+	withDir.WorkingDir = "/workspace"
+	assert.Error(t, v1alpha1.CheckSession("one", withDir), "a home and a working directory")
+	withInstructions := home()
+	withInstructions.Instructions = "again"
+	assert.Error(t, v1alpha1.CheckSession("one", withInstructions), "a home and instructions of the session's own")
+
+	for _, path := range []string{"", "/settings.json", "../settings.json", "skills/../../x", "skills//a", "./settings.json", "other.json", "skills", "settings.json/x", "CLAUDE.md/x", ".claude.json", "commands/"} {
+		assert.Error(t, v1alpha1.CheckSession("one", home(file(path))), "path %q", path)
+	}
+	assert.Error(t, v1alpha1.CheckSession("one", home(file("settings.json"), file("settings.json"))), "a repeated path")
+}
+
+func TestTaskCheckHome_HOME3(t *testing.T) {
+	task := func(id string) v1alpha1.TaskRequest {
+		return v1alpha1.TaskRequest{ID: id, Input: []v1alpha1.Input{{Text: "go"}}}
+	}
+	for _, id := range []string{"t1", "msg-0192", "a.b", "a_b", "x.lockx", "a-b-"} {
+		require.NoError(t, task(id).Check(), id)
+		assert.NoError(t, task(id).CheckHome(), "control: %q", id)
+	}
+	for _, id := range []string{".hidden", "-flag", "a..b", "end.", "task.lock", ".", "..", "-"} {
+		if err := task(id).Check(); err != nil {
+			continue // TASK-1 refuses it already
+		}
+		assert.Error(t, task(id).CheckHome(), id)
+	}
+}

@@ -84,6 +84,10 @@ func exitCode(cmd *exec.Cmd, err error) int32 {
 }
 
 func readFile(w http.ResponseWriter, r *http.Request) {
+	if limit := r.URL.Query().Get("limit"); limit != "" {
+		readBounded(w, r.URL.Query().Get("path"), limit)
+		return
+	}
 	f, err := os.Open(r.URL.Query().Get("path"))
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -100,6 +104,32 @@ func readFile(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	_, _ = io.Copy(w, f)
+}
+
+// readBounded answers the file at path where it is at most limit bytes, and follows no link (READ-1).
+func readBounded(w http.ResponseWriter, path, limit string) {
+	n, err := strconv.ParseInt(limit, 10, 64)
+	if err != nil || n <= 0 {
+		http.Error(w, "limit is not a number above zero", http.StatusBadRequest)
+		return
+	}
+	var content bytes.Buffer
+	err = guestfile.Read(path, n, &content)
+	switch {
+	case err == nil:
+		w.Header().Set("Content-Type", "application/octet-stream")
+		_, _ = w.Write(content.Bytes())
+	case errors.Is(err, fs.ErrNotExist):
+		http.Error(w, err.Error(), StatusFileNotFound)
+	case errors.Is(err, guestfile.ErrLink):
+		http.Error(w, err.Error(), StatusLink)
+	case errors.Is(err, guestfile.ErrTooLarge):
+		http.Error(w, err.Error(), StatusTooLarge)
+	case errors.Is(err, guestfile.ErrUnsupported):
+		http.Error(w, err.Error(), StatusUnsupported)
+	default:
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
 }
 
 func writeFile(w http.ResponseWriter, r *http.Request) {

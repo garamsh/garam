@@ -76,6 +76,11 @@ What this interface does not carry:
   - **No link is followed** to create or to enter a directory (FILE-3), and a component that exists and is no directory is refused, with nothing written.
   - **Nothing is created outside the workspace.** A directory is made only on the path the caller named, inside the workspace's own file system, never on the node or in another workspace (ISO-1).
   - **A directory it creates** is readable and writable by its owner alone (mode 0700), and its owner is the user the implementation writes files as.
+- **READ-1.** An implementation that reports `Capabilities.BoundedRead` (release 0.10.0) also serves `BoundedReader.ReadFileBounded`, the read of a file the caller does not trust the workspace to have left alone: code in the workspace can plant a link where the caller reads and can make a file as large as its volume. A caller asserts for `BoundedReader` after reading the capability, and one that reads with `ReadFile` is bound by FILE-1 as before. The wire client does so itself: it reads the server's capabilities before its first bounded read and answers `ErrUnsupported` where `BoundedRead` is false, since a server of an earlier release ignores the request's `limit` and would read the file whole.
+  - **No link is followed** at any component of the path, the last included, as FILE-3 holds for a write. A path that passes through a link is refused with `ErrInvalid`, and nothing of the file is returned.
+  - **The caller gives the limit,** in bytes, above zero, or the call is `ErrInvalid`. A file longer than the limit is `ErrFileTooLarge`, and nothing of it is returned. An implementation MUST NOT hold more than the limit and a byte over it of the file while it reads, so that a file the workspace grows without end costs the caller no more than the limit.
+  - **What it reads** is a regular file. A path that holds none, a directory or a FIFO among them, is `ErrFileNotFound` (FILE-2), and `CheckPath` refuses what FILE-1 refuses.
+  - **A backend that cannot promise it** reports `BoundedRead` false, and is no `BoundedReader` or answers `ErrUnsupported`. A caller that needs the read does not serve over it.
 - **ISO-1.** A workspace MUST NOT see another workspace's files, whichever caller holds the other.
 - **DIAL-1.** `Dial` opens a connection to one of the spec's `Ports` in the workspace, carried as the implementation reaches its backend. An implementation MUST refuse a port the spec does not name with `ErrInvalid`. Interface 2's adapter listens on such a port, and the caller speaks to it through `Dial`.
 - **`Dial` is not an authentication.** A backend may serve a port to more than its caller: mvm-proxy serves a Machine's services to whoever reaches it (mvmd `docs/architecture/naru/proxy.md`). So the listener behind every port MUST authenticate each connection itself, as interface 2's AUTH-1 does with a token that lives at most an hour.
@@ -133,6 +138,7 @@ How a caller reaches an implementation that it does not link (ADR 0052, release 
   - **Names are not parsed on the way.** A name reaches the implementation as the caller sent it, so NAME-1 refuses it there.
 - **WIRE-5. Data in chunks.** File content, an `Exec`'s `Stdin`, `Stdout` and `Stderr` travel in chunks of at most 1 MiB, and `List` answers one workspace per message, so no message nears gRPC's default bound of 4 MiB.
   - **The whole is what counts.** An implementation acts on the whole: `WriteFile` writes once its last chunk has arrived, and a stream cut before its end writes nothing. An `Exec` runs once its last `Stdin` chunk has arrived.
+  - **A bounded read (release 0.10.0)** is `ReadFile` with `limit`, a field of its request that is above zero (READ-1). A provider that reports no `bounded_read` answers it `unsupported`, and a limit above 2^63-1 is `invalid`. A limit of zero is FILE-1's read.
   - **FILE-1 and EXEC-1 are unchanged.** A caller reads a file and an `Exec`'s output whole, as a linked implementation answers them.
 - **WIRE-6. `Dial`.** `Dial` is a bidirectional stream.
   - **Opening.** The caller's first message names the workspace and the port. The provider answers that the connection is open before any byte flows, or ends the stream with its refusal: DIAL-1's `invalid`, RUN-1's `not-running`.
@@ -150,6 +156,7 @@ How a caller reaches an implementation that it does not link (ADR 0052, release 
     | `ErrDeleting` | `deleting` | `FAILED_PRECONDITION` |
     | `ErrNotRunning` | `not-running` | `FAILED_PRECONDITION` |
     | `ErrFileNotFound` | `file-not-found` | `NOT_FOUND` |
+    | `ErrFileTooLarge` | `file-too-large` | `OUT_OF_RANGE` |
     | `ErrUnsupported` | `unsupported` | `UNIMPLEMENTED` |
 
   - **Deadlines and cancellation are gRPC's.** A call's deadline is its context's, and a call the caller cancels is cancelled at the implementation.
@@ -179,7 +186,7 @@ The naru Machine provider is a client of `machines/v1alpha1` (`garamsh/naru` `li
 | `Start`, `Stop(grace)` | `POST .../start`, `POST .../stop` with `graceSeconds`, `grace` rounded up to whole seconds. Above naru's bound, 240 seconds, the 422 `invalid` is `ErrInvalid` |
 | `Delete` | `DELETE .../machines/{name}`, 202. Its volumes go, its snapshots stay, and the name is held until the volumes are gone |
 | `Exec` | `POST .../machines/{name}/exec`: `command`, `timeoutSeconds`. The Machine API takes no input (naru ADR 0118), so `Capabilities.Stdin` is false and a non-empty `Stdin` is `ErrUnsupported` (EXEC-2). `Timeout` is rounded up to whole seconds, and 0 is naru's bound, 600 seconds; above it the 422 `invalid` is `ErrInvalid`. A command ended at its timeout or by a signal is a result: its `exitCode` is 128 plus the signal |
-| `ReadFile`, `WriteFile` | `GET`, `PUT .../machines/{name}/files?path=`. The Machine API promises nothing about links, so the provider does not hold FILE-3 until naru#455 asks it of the file write |
+| `ReadFile`, `WriteFile` | `GET`, `PUT .../machines/{name}/files?path=`. The Machine API promises nothing about links, so the provider does not hold FILE-3 until naru#455 asks it of the file write, and reports `BoundedRead` false: the Machine API has no bound on a read either |
 | `Dial(port)` | TLS to mvm-proxy with the SNI of the port's service, then plain TCP to the Machine. The first of `spec.Ports` is the Machine's default service, named by the Machine's `address.name`, `m-<id>.<zone>`; another is `m-p<port>--<id>.<zone>` under the same zone (naru ADR 0120) |
 | `Snapshot(name, of)` | `PUT .../snapshots/{name}` with `machine`. Phases map one to one, and `DiskBytes` is the snapshot spec's one volume's `sizeBytes` |
 | `GetSnapshot`, `DeleteSnapshot` | `GET`, `DELETE .../snapshots/{name}` |
@@ -227,6 +234,7 @@ Each mapping is its implementation issue's to build, and this section is what th
 | `Stdin` | true: the `exec` subresource carries stdin | the engine's exec | false: Exec takes no input | true |
 | `Labels` | true: labels of the Pod, the claim and the NetworkPolicy, and the spec the claim records. The provider's own key, `bot.garam.sh/workspace`, which its NetworkPolicy selects by, is refused with `ErrInvalid` | true: labels of the container and both volumes, and the spec the container records. Any key under `bot.garam.sh/` is refused with `ErrInvalid` | true: the whole spec, labels with it, is recorded in the Machine's annotations, and one past mvmd's 16 KiB of them is refused with `ErrInvalid` | true: the spec the workspace's folder records |
 | `Snapshot` | a VolumeSnapshot, where the cluster serves the API | false: `Snapshot` answers `ErrUnsupported` | Snapshot disk | false: `Snapshot` answers `ErrUnsupported` |
+| `BoundedRead` | true: the file helper's `read <path> <limit>`, which opens the path by `openat2` with `RESOLVE_NO_SYMLINKS`, refuses what is no regular file, and exits with a code for a link and one for a file past the limit | true: the same helper | false: mvmd's read follows links and takes no bound, until mvmd asks both of it | true: the guest helper, through the same code |
 | `SocketDirs` | false: the Pod runs on a node, not the caller's host | true: a read-only bind of each directory | false: a Machine runs its own kernel | true: a read-only bind of each directory, whose sockets alone Landlock lets the workspace connect to beside its egress proxy's |
 
 ## Versioning and compatibility
@@ -235,6 +243,7 @@ Each mapping is its implementation issue's to build, and this section is what th
 - **A new version is required** to add a method to `Provider`, remove or rename anything, make a field required, tighten a rule of `Spec.Check`, or change what an operation means, its idempotency or the state it leaves after a failure.
 - **A new requirement of an implementation** that no conforming caller relies on, a tightening, is a release, as FILE-3's write that follows no link is (release 0.4.0). One a caller may rely on, as FILE-4's write that creates the directories of its path (release 0.5.0), is a release too. One a caller must act on is a new version.
 - **The wire's `.proto` file follows the same rules.** A release may add a field whose absence means the earlier behaviour, a field of `Capabilities`, a `reason` (WIRE-7), or an RPC a caller calls only where a `Capabilities` field says the implementation serves it: one of an earlier release answers it `UNIMPLEMENTED` and reports the field false. No field number is reused or retyped, and `buf breaking` against the last release's file holds that. A new version is a new protobuf package, `garam.workspace.v1alpha2` and on, which a provider may serve beside this one on the same socket.
+- **A bounded read** is READ-1's release 0.10.0: an optional interface the caller asserts for, a capability, a sentinel, and a field of the wire's `ReadFile` whose absence is FILE-1's read. Each leaves every implementation that passed the suite before passing it.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **VER-2.** A caller MUST read a phase it does not know as `unknown`, and a snapshot phase it does not know as `SnapshotUnknown`. This is what makes adding a phase a compatible release.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.

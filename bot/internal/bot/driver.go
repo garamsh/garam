@@ -296,6 +296,13 @@ func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec
 		Instructions: bot.Spec.Persona.Instructions,
 		Model:        agent.Model{BaseURL: space.Model.BaseURL, TokenFile: ModelTokenPath, Name: bot.Spec.Agent.Model},
 	}
+	if releaseAtLeast(info.SpecRelease, 0, 9) {
+		// The Bot's home: its instructions are INSTRUCTIONS.md of it, and the session carries none of
+		// its own (HOME-1, ADR 0059 decision 4). Until the declaration's definition files are
+		// carried (garam-bot#1450 item 2), the member holds the instructions alone.
+		spec.Home = &agent.Home{Instructions: bot.Spec.Persona.Instructions}
+		spec.Instructions = ""
+	}
 	if space.Model.Trust != "" && releaseAtLeast(info.SpecRelease, 0, 2) {
 		spec.Model.TrustFile = ModelTrustPath
 	}
@@ -509,6 +516,14 @@ func taskRun(id string, attempt int) string {
 // rejects the message likewise, rather than run the task on another model.
 func (d *Driver) give(ctx context.Context) error {
 	task := agent.TaskRequest{ID: d.run, Input: d.current.Input}
+	if releaseAtLeast(d.release, 0, 9) {
+		// Under a home the identifier is also the task's worktree and branch (HOME-3), so one that
+		// is no safe name is rejected as one TASK-1 does not admit is.
+		if err := task.CheckHome(); err != nil {
+			d.cfg.Logger.Warn("the task identifier is no safe worktree name; message rejected", "task", d.run, "reason", err)
+			return d.finish(ctx, OutcomeRejected)
+		}
+	}
 	if d.cfg.Environments != nil && ValidTaskID(d.current.ID) {
 		env, err := d.cfg.Environments.Environment(ctx, d.current.ID)
 		if err != nil {

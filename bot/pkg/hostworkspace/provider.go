@@ -175,6 +175,7 @@ func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) 
 		Stdin:         true,
 		Labels:        true,
 		Sockets:       true,
+		BoundedRead:   true,
 		Egress:        sandboxed,
 		PublicNetwork: sandboxed && p.cfg.PublicNetwork,
 	}, nil

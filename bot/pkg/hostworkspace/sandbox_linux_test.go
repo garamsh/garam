@@ -2,6 +2,7 @@ package hostworkspace
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -346,5 +347,40 @@ func TestSandbox_SocketDirIsReachedReadOnly(t *testing.T) {
 	entries, err := os.ReadDir(dir)
 	if err != nil || len(entries) != 1 || entries[0].Name() != "tool.sock" {
 		t.Fatalf("the host's socket directory holds %v, %v; want tool.sock alone", entries, err)
+	}
+}
+
+// TestSandbox_BoundedRead holds READ-1 for the host sandbox: a link the
+// workspace plants at the file or at a directory of its path is refused, and a file past the limit
+// is refused with nothing of it returned.
+func TestSandbox_BoundedRead(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, testConfig(t))
+	running(t, p, "bounded", v1alpha1.Spec{})
+	dir := v1alpha1.DataPath
+	if err := p.WriteFile(t.Context(), "bounded", dir+"/real/secret", []byte("ten bytes!")); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := run(t, p, "bounded", "ln", "-s", dir+"/real", dir+"/memory"); code != 0 {
+		t.Fatalf("plant a directory link: exit %d: %s", code, out)
+	}
+	if code, out := run(t, p, "bounded", "ln", "-s", dir+"/real/secret", dir+"/MEMORY.md"); code != 0 {
+		t.Fatalf("plant a file link: exit %d: %s", code, out)
+	}
+
+	got, err := p.ReadFileBounded(t.Context(), "bounded", dir+"/real/secret", 10)
+	if err != nil || string(got) != "ten bytes!" {
+		t.Fatalf("a file at its limit: %q, %v", got, err)
+	}
+	for _, path := range []string{dir + "/MEMORY.md", dir + "/memory/secret"} {
+		if got, err := p.ReadFileBounded(t.Context(), "bounded", path, 10); !errors.Is(err, v1alpha1.ErrInvalid) || len(got) != 0 {
+			t.Errorf("a read through a link at %s: %q, %v, want ErrInvalid", path, got, err)
+		}
+	}
+	if _, err := p.ReadFileBounded(t.Context(), "bounded", dir+"/real/secret", 9); !errors.Is(err, v1alpha1.ErrFileTooLarge) {
+		t.Errorf("a file past its limit: %v, want ErrFileTooLarge", err)
+	}
+	if _, err := p.ReadFileBounded(t.Context(), "bounded", dir+"/absent", 9); !errors.Is(err, v1alpha1.ErrFileNotFound) {
+		t.Errorf("a missing file: %v, want ErrFileNotFound", err)
 	}
 }

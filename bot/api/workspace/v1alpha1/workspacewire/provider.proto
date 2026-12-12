@@ -118,6 +118,8 @@ message CapabilitiesResponse {
   bool host_tools = 6;
   // Release 0.9.0: a spec's socket_dirs are served (SOCK-1).
   bool sockets = 7;
+  // Release 0.10.0: ReadFile with a limit serves READ-1.
+  bool bounded_read = 8;
 }
 
 message CreateRequest {
@@ -187,6 +189,9 @@ message ExecResponse {
 message ReadFileRequest {
   string name = 1;
   string path = 2;
+  // Release 0.10.0: above zero, the read is READ-1's bounded read of at most this many bytes.
+  // Zero is FILE-1's read.
+  uint64 limit = 3;
 }
 
 message ReadFileResponse {

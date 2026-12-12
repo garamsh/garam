@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/agenthome"
 	"github.com/garamsh/garam/bot/internal/agentserver"
 	"github.com/garamsh/garam/bot/internal/harnessproxy"
 )
@@ -198,6 +199,17 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 // runClaude runs one `claude -p` on the task and returns how it ended.
 func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit func(v1alpha1.Event)) outcome {
 	resume, claudeID := s.resumable, s.claude
+	// Under a home each task is a conversation of its own, in the worktree it works in, and a
+	// conversation in another worktree cannot be continued (HOME-2).
+	var home agenthome.Task
+	if s.spec.Home != nil {
+		var err error
+		home, err = agenthome.Prepare(s.cfg.DefaultDir, s.configDir(), s.spec.Home, task.ID)
+		if err != nil {
+			return failed("the home cannot be made ready: " + err.Error())
+		}
+		resume = false
+	}
 	if !resume {
 		// A conversation that never finished a turn has nothing to continue, and the harness
 		// refuses an identifier it has begun.
@@ -214,12 +226,16 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	if model := cmp.Or(task.Model, s.spec.Model.Name); model != "" {
 		args = append(args, "--model", model)
 	}
-	if s.spec.Instructions != "" {
-		args = append(args, "--append-system-prompt", s.spec.Instructions)
-	}
+	instructions := s.spec.Instructions
 	dir := s.spec.WorkingDir
 	if dir == "" {
 		dir = s.cfg.DefaultDir
+	}
+	if s.spec.Home != nil {
+		instructions, dir = home.Prompt, home.Dir
+	}
+	if instructions != "" {
+		args = append(args, "--append-system-prompt", instructions)
 	}
 	cmd := exec.CommandContext(ctx, s.cfg.Command, args...)
 	cmd.Dir = dir
@@ -249,6 +265,18 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	}
 
 	return failed(reason)
+}
+
+// configDir is the harness's configuration folder: the Bot's own where the user's login is used, and
+// the session's otherwise.
+func (s *session) configDir() string {
+	if s.spec.Model.UserLogin {
+		if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" {
+			return dir
+		}
+	}
+
+	return filepath.Join(s.dir, "config")
 }
 
 // harnessEnv is the harness's whole environment: the adapter's own is not passed on, so no
@@ -285,7 +313,7 @@ func (s *session) harnessEnv(taskEnv map[string]string) []string {
 	} else {
 		env = append(env,
 			"HOME="+filepath.Join(s.dir, "home"),
-			"CLAUDE_CONFIG_DIR="+filepath.Join(s.dir, "config"),
+			"CLAUDE_CONFIG_DIR="+s.configDir(),
 			"ANTHROPIC_BASE_URL="+s.model.URL(),
 			"ANTHROPIC_AUTH_TOKEN="+placeholderToken,
 		)

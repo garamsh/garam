@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"net"
 	"slices"
@@ -34,7 +35,24 @@ func (r routed) of(name workspace.Name) workspace.Provider {
 
 // Capabilities are the provider's of the place's network, which a Bot that declares egress reaches.
 func (r routed) Capabilities(ctx context.Context) (workspace.Capabilities, error) {
-	return r.public.Capabilities(ctx)
+	caps, err := r.public.Capabilities(ctx)
+	if err != nil || !caps.BoundedRead {
+		return caps, err
+	}
+	// A bounded read is offered where both providers offer it, since a name's prefix picks one.
+	isolated, err := r.isolated.Capabilities(ctx)
+	caps.BoundedRead = err == nil && isolated.BoundedRead
+	return caps, err
+}
+
+// ReadFileBounded is the bounded read of the provider the name's prefix picks, ErrUnsupported where
+// it has none.
+func (r routed) ReadFileBounded(ctx context.Context, name workspace.Name, path string, limit int64) ([]byte, error) {
+	reader, ok := r.of(name).(workspace.BoundedReader)
+	if !ok {
+		return nil, fmt.Errorf("%w: a bounded read", workspace.ErrUnsupported)
+	}
+	return reader.ReadFileBounded(ctx, name, path, limit)
 }
 
 func (r routed) Create(ctx context.Context, name workspace.Name, spec workspace.Spec) (workspace.Workspace, bool, error) {

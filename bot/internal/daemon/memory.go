@@ -6,10 +6,8 @@ import (
 	"fmt"
 	"path"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
@@ -130,64 +128,37 @@ func (m *memory) homeOf(ctx context.Context, bot string) (workspace.Provider, wo
 	return provider.Provider, name, nil
 }
 
-// read is the file's content, whole, or false where the Bot has not written it.
+// read is the file's content, whole, or false where the Bot has not written it. It reads through
+// interface 3's bounded read, which follows no link at any component of the path and stops at
+// MaxMemoryFile (MEM-3), since the Bot owns the volume and can plant either. A provider without it
+// serves no memory (ErrNotKept). A path that is no regular file reads as no file.
 func read(ctx context.Context, p workspace.Provider, name workspace.Name, file string) (string, bool, error) {
 	at, err := pathOf(file)
 	if err != nil {
 		return "", false, err
 	}
-	size, found, err := sizeOf(ctx, p, name, at)
-	switch {
-	case err != nil:
-		return "", false, err
-	case !found:
-		return "", false, nil
-	case size > v1alpha1.MaxMemoryFile:
-		return "", false, fmt.Errorf("%w: %s is %d bytes, past %d", ErrMemoryTooLarge, file, size, v1alpha1.MaxMemoryFile)
+	caps, err := p.Capabilities(ctx)
+	if err != nil {
+		return "", false, fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
-	data, err := p.ReadFile(ctx, name, at)
+	reader, ok := p.(workspace.BoundedReader)
+	if !ok || !caps.BoundedRead {
+		return "", false, fmt.Errorf("%w: the workspace provider offers no bounded read (interface 3, release 0.10.0)", ErrNotKept)
+	}
+	data, err := reader.ReadFileBounded(ctx, name, at, v1alpha1.MaxMemoryFile)
 	switch {
 	case errors.Is(err, workspace.ErrFileNotFound):
 		return "", false, nil
 	case errors.Is(err, workspace.ErrNotRunning):
 		return "", false, ErrWorkspaceStopped
+	case errors.Is(err, workspace.ErrFileTooLarge):
+		return "", false, fmt.Errorf("%w: %s is past %d bytes", ErrMemoryTooLarge, file, v1alpha1.MaxMemoryFile)
+	case errors.Is(err, workspace.ErrInvalid):
+		return "", false, fmt.Errorf("%w: %s passes through a link, which the daemon does not follow", ErrNotFound, at)
 	case err != nil:
 		return "", false, fmt.Errorf("%w: %v", ErrNotKept, err)
-	case len(data) > v1alpha1.MaxMemoryFile:
-		// The file grew between the size and the read (MEM-3).
-		return "", false, fmt.Errorf("%w: %s is past %d bytes", ErrMemoryTooLarge, file, v1alpha1.MaxMemoryFile)
 	}
 	return string(data), true, nil
-}
-
-// sizeOf is the size in bytes of the file at at, links followed, asked of the workspace itself:
-// interface 3 offers no bounded read, so the daemon sizes the file before ReadFile buffers it
-// (MEM-3). It is false where the Bot has not written the file. Only a regular file has a size that
-// bounds a read, since stat gives 0 for a link to /dev/zero, a /proc file or a FIFO, which ReadFile
-// would read without end, so anything else is refused as no memory file (ErrNotFound).
-func sizeOf(ctx context.Context, p workspace.Provider, name workspace.Name, at string) (int64, bool, error) {
-	// LC_ALL=C makes stat's own words the same in any image, since the absence of the file is read
-	// from its exit status and its message.
-	res, err := p.Exec(ctx, name, workspace.ExecRequest{Command: []string{"env", "LC_ALL=C", "stat", "-L", "-c", "%F|%s", "--", at}, Timeout: 10 * time.Second})
-	switch {
-	case errors.Is(err, workspace.ErrNotRunning):
-		return 0, false, ErrWorkspaceStopped
-	case err != nil:
-		return 0, false, fmt.Errorf("%w: %v", ErrNotKept, err)
-	case res.ExitCode != 0 && strings.Contains(string(res.Stderr), "No such file or directory"):
-		return 0, false, nil
-	case res.ExitCode != 0:
-		return 0, false, fmt.Errorf("%w: the size of %s is unknown: stat exited %d: %s", ErrNotKept, at, res.ExitCode, strings.TrimSpace(string(res.Stderr)))
-	}
-	kind, num, _ := strings.Cut(strings.TrimSpace(string(res.Stdout)), "|")
-	size, err := strconv.ParseInt(num, 10, 64)
-	if err != nil || size < 0 {
-		return 0, false, fmt.Errorf("%w: the size of %s is unknown: stat printed %q", ErrNotKept, at, res.Stdout)
-	}
-	if kind != "regular file" && kind != "regular empty file" {
-		return 0, false, fmt.Errorf("%w: %s is a %s, not a regular file the daemon reads", ErrNotFound, at, kind)
-	}
-	return size, true, nil
 }
 
 func (m *memory) File(ctx context.Context, bot, file string) (v1alpha1.MemoryFile, error) {

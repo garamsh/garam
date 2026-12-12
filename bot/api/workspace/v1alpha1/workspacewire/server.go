@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 
 	"google.golang.org/grpc"
@@ -44,7 +45,7 @@ func (s *server) Capabilities(ctx context.Context, _ *CapabilitiesRequest) (*Cap
 		return nil, toStatus(err)
 	}
 
-	return &CapabilitiesResponse{Snapshot: caps.Snapshot, Egress: caps.Egress, Stdin: caps.Stdin, Labels: caps.Labels, PublicNetwork: caps.PublicNetwork, HostTools: caps.HostTools, Sockets: caps.Sockets}, nil
+	return &CapabilitiesResponse{Snapshot: caps.Snapshot, Egress: caps.Egress, Stdin: caps.Stdin, Labels: caps.Labels, PublicNetwork: caps.PublicNetwork, HostTools: caps.HostTools, Sockets: caps.Sockets, BoundedRead: caps.BoundedRead}, nil
 }
 
 func (s *server) Create(ctx context.Context, r *CreateRequest) (*CreateResponse, error) {
@@ -141,7 +142,18 @@ func (s *server) Exec(stream grpc.BidiStreamingServer[ExecRequest, ExecResponse]
 }
 
 func (s *server) ReadFile(r *ReadFileRequest, stream grpc.ServerStreamingServer[ReadFileResponse]) error {
-	content, err := s.provider.ReadFile(stream.Context(), v1alpha1.Name(r.GetName()), r.GetPath())
+	var content []byte
+	var err error
+	switch bounded, ok := s.provider.(v1alpha1.BoundedReader); {
+	case r.GetLimit() == 0:
+		content, err = s.provider.ReadFile(stream.Context(), v1alpha1.Name(r.GetName()), r.GetPath())
+	case !ok:
+		err = fmt.Errorf("%w: this provider serves no bounded read", v1alpha1.ErrUnsupported)
+	case r.GetLimit() > math.MaxInt64:
+		err = fmt.Errorf("%w: the limit is past %d", v1alpha1.ErrInvalid, int64(math.MaxInt64))
+	default:
+		content, err = bounded.ReadFileBounded(stream.Context(), v1alpha1.Name(r.GetName()), r.GetPath(), int64(r.GetLimit()))
+	}
 	if err != nil {
 		return toStatus(err)
 	}

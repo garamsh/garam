@@ -3,7 +3,6 @@ package daemon
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -12,7 +11,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -28,44 +26,25 @@ import (
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
 )
 
-// statting is the fake provider with the one command the memory routes ask of a workspace: stat -L
-// -c %s, which sizes a file as a workspace image's stat does. It counts the reads that overlap, to
-// show the daemon orders its changes.
+// statting is the fake provider with a bounded read that counts the reads that overlap, to show the
+// daemon orders its changes, and that refuses a path a link is planted at as interface 3's does.
 type statting struct {
 	*workspacefake.Provider
 	// reading is the changes between their read and their write now, and most is its highest.
 	reading, most atomic.Int32
 	// pause holds a read for this long, so overlapping changes would show.
 	pause time.Duration
-	// reads is the files read whole.
+	// reads is the files read.
 	reads atomic.Int32
-	// special is the paths that stat names a FIFO of size 0, as it does for a link to /dev/zero.
-	special map[string]bool
+	// linked is the paths a link is planted at, which a bounded read refuses.
+	linked map[string]bool
 }
 
-func (s *statting) Exec(ctx context.Context, name workspace.Name, req workspace.ExecRequest) (workspace.ExecResult, error) {
-	if len(req.Command) != 8 || req.Command[0] != "env" || req.Command[1] != "LC_ALL=C" || req.Command[2] != "stat" {
-		return s.Provider.Exec(ctx, name, req)
-	}
-	if s.special[req.Command[7]] {
-		return workspace.ExecResult{Stdout: []byte("fifo|0\n")}, nil
-	}
-	data, err := s.Provider.ReadFile(ctx, name, req.Command[7])
-	switch {
-	case errors.Is(err, workspace.ErrFileNotFound):
-		return workspace.ExecResult{ExitCode: 1, Stderr: []byte("stat: can't stat '" + req.Command[7] + "': No such file or directory\n")}, nil
-	case err != nil:
-		return workspace.ExecResult{}, err
-	}
-	kind := "regular file"
-	if len(data) == 0 {
-		kind = "regular empty file"
-	}
-	return workspace.ExecResult{Stdout: []byte(kind + "|" + strconv.Itoa(len(data)) + "\n")}, nil
-}
-
-func (s *statting) ReadFile(ctx context.Context, name workspace.Name, path string) ([]byte, error) {
+func (s *statting) ReadFileBounded(ctx context.Context, name workspace.Name, path string, limit int64) ([]byte, error) {
 	s.reads.Add(1)
+	if s.linked[path] {
+		return nil, fmt.Errorf("%w: %s passes through a link", workspace.ErrInvalid, path)
+	}
 	if s.pause > 0 {
 		n := s.reading.Add(1)
 		for {
@@ -76,7 +55,7 @@ func (s *statting) ReadFile(ctx context.Context, name workspace.Name, path strin
 		}
 		time.Sleep(s.pause)
 	}
-	return s.Provider.ReadFile(ctx, name, path)
+	return s.Provider.ReadFileBounded(ctx, name, path, limit)
 }
 
 func (s *statting) WriteFile(ctx context.Context, name workspace.Name, path string, content []byte) error {
@@ -105,7 +84,7 @@ func memoryOf(t *testing.T) (Memory, *statting, workspace.Name, Service) {
 	held, ok, err := svc.AccessBot("ada")
 	require.NoError(t, err)
 	require.True(t, ok)
-	provider := &statting{Provider: workspacefake.New(workspace.Capabilities{Labels: true})}
+	provider := &statting{Provider: workspacefake.New(workspace.Capabilities{Labels: true, BoundedRead: true})}
 	name := workspaceName(svc.Place().ID, "ada", held.UID, "main", false)
 	_, _, err = provider.Create(t.Context(), name, workspace.Spec{
 		Image:     "registry.example/claude-code@sha256:0000000000000000000000000000000000000000000000000000000000000000",
@@ -161,36 +140,31 @@ func TestMemory_MEM1_RefusesABotWithNoHomeOrNoWorkspaceRunning(t *testing.T) {
 	assert.ErrorIs(t, err, ErrNoHome, "the Bot's workspace is not made yet")
 }
 
-func TestMemory_MEM3_RefusesAFilePastTheBoundBeforeReadingIt(t *testing.T) {
+func TestMemory_MEM3_RefusesAFilePastTheBoundAndReadsOneAtIt(t *testing.T) {
 	memory, provider, name, _ := memoryOf(t)
 	put(t, provider, name, "/workspace/MEMORY.md", strings.Repeat("x", v1alpha1.MaxMemoryFile+1))
-	provider.reads.Store(0)
 	_, err := memory.File(t.Context(), "ada", "MEMORY.md")
 	assert.ErrorIs(t, err, ErrMemoryTooLarge)
 	assert.ErrorIs(t, memory.Change(t.Context(), "ada", v1alpha1.MemoryEdit{File: "MEMORY.md", Line: 1, Was: "x"}), ErrMemoryTooLarge)
-	assert.Zero(t, provider.reads.Load(), "the file is sized first, and a file past the bound is not read")
 
 	put(t, provider, name, "/workspace/MEMORY.md", strings.Repeat("x", v1alpha1.MaxMemoryFile))
 	_, err = memory.File(t.Context(), "ada", "MEMORY.md")
 	assert.NoError(t, err, "a file at the bound is read")
 }
 
-func TestMemory_MEM3_RefusesAFileThatIsNotRegularWithoutReadingIt(t *testing.T) {
+func TestMemory_MEM3_ALinkInThePathIsNotFollowed(t *testing.T) {
 	memory, provider, name, _ := memoryOf(t)
-	// stat gives 0 for a link to /dev/zero, a /proc file or a FIFO, so a size of 0 bounds nothing.
 	put(t, provider, name, "/workspace/MEMORY.md", "- one\n")
-	provider.special = map[string]bool{"/workspace/MEMORY.md": true}
-	provider.reads.Store(0)
+	provider.linked = map[string]bool{"/workspace/MEMORY.md": true}
 	_, err := memory.File(t.Context(), "ada", "MEMORY.md")
 	assert.ErrorIs(t, err, ErrNotFound)
-	assert.ErrorContains(t, err, "not a regular file")
+	assert.ErrorContains(t, err, "link")
 	assert.ErrorIs(t, memory.Change(t.Context(), "ada", v1alpha1.MemoryEdit{File: "MEMORY.md", Line: 1, Was: "- one"}), ErrNotFound)
-	assert.Zero(t, provider.reads.Load(), "a file that is not regular is not read")
 }
 
-func TestMemory_MEM3_ARefusedSizeIsNotGuessedAt(t *testing.T) {
+func TestMemory_MEM3_AProviderWithNoBoundedReadServesNoMemory(t *testing.T) {
 	memory, _, name, svc := memoryOf(t)
-	// A workspace whose image has no stat cannot be sized, so its file is not read.
+	// A provider that offers no bounded read serves no memory: it would follow a planted link.
 	bare := workspacefake.New(workspace.Capabilities{Labels: true})
 	_, _, err := bare.Create(t.Context(), name, workspace.Spec{
 		Image:     "registry.example/claude-code@sha256:0000000000000000000000000000000000000000000000000000000000000000",

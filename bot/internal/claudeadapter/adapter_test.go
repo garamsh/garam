@@ -750,3 +750,50 @@ func TestAdapter_RunsATaskOnItsOwnModelAndTheNextOnTheSessions(t *testing.T) {
 	status, _ := r.do(http.MethodPost, "sessions/s/tasks", v1alpha1.TaskRequest{ID: "bad", Input: ask, Model: "a b"})
 	assert.Equal(t, http.StatusBadRequest, status, "a malformed model is refused")
 }
+
+func TestAdapter_UnderAHomeEachTaskIsANewConversationInItsOwnWorktreeFromItsSoulAndMemory(t *testing.T) {
+	r := newRig(t)
+	root := t.TempDir()
+	adapter := claudeadapter.New(claudeadapter.Config{
+		Command: os.Args[0], DefaultDir: root, Version: "9.9.9", StateDir: r.state, Env: []string{fakeEnv + "=1"},
+		Token: func() ([]byte, error) { return os.ReadFile(filepath.Join(r.files, "adapter")) },
+	})
+	srv := httptest.NewServer(adapter)
+	t.Cleanup(srv.Close)
+	r.url = srv.URL
+	r.spec.WorkingDir = ""
+	r.spec.Home = &v1alpha1.Home{Soul: "I am Mira.", Instructions: "Be brief.", Config: []v1alpha1.HomeFile{{Path: "CLAUDE.md", Content: "rules"}}}
+	require.NoError(t, os.WriteFile(filepath.Join(root, "MEMORY.md"), []byte("- likes tea"), 0o644))
+	r.start("s")
+	seen := func(task string) harnessSeen {
+		var seen harnessSeen
+		require.NoError(t, json.Unmarshal([]byte(said(t, r.run("s", task, askEnv))), &seen))
+
+		return seen
+	}
+
+	first, second := seen("one"), seen("two")
+
+	assert.Equal(t, filepath.Join(root, "tasks", "one"), first.Dir)
+	assert.Equal(t, filepath.Join(root, "tasks", "two"), second.Dir)
+	assert.Empty(t, flagValue(second.Args, "--resume"), "each task is a conversation of its own")
+	assert.NotEqual(t, flagValue(first.Args, "--session-id"), flagValue(second.Args, "--session-id"))
+	prompt := flagValue(first.Args, "--append-system-prompt")
+	assert.Contains(t, prompt, "I am Mira.")
+	assert.Contains(t, prompt, "Be brief.")
+	assert.Contains(t, prompt, "- likes tea")
+	assert.Contains(t, prompt, filepath.Join(root, "memory"))
+	assert.FileExists(t, filepath.Join(root, "SOUL.md"))
+}
+
+func TestAdapter_UnderAHomeRefusesATaskWhoseIdentifierIsNoSafeWorktreeName(t *testing.T) {
+	r := newRig(t)
+	r.spec.WorkingDir = ""
+	r.spec.Home = &v1alpha1.Home{Instructions: "Be brief."}
+	r.start("s")
+
+	status, body := r.do(http.MethodPost, "sessions/s/tasks", v1alpha1.TaskRequest{ID: "a..b", Input: []v1alpha1.Input{{Text: "x"}}})
+
+	assert.Equal(t, http.StatusBadRequest, status, string(body))
+	assert.Contains(t, string(body), "invalid")
+}

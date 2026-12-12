@@ -404,10 +404,10 @@ func TestDriver_OpensTheSessionAndGivesEachMessageAsATaskInTurnRemovingItOnceDon
 	session, opened := p.session()
 	require.True(t, opened)
 	assert.Equal(t, agent.SessionSpec{
-		Bot:          agent.Bot{Name: "mira"},
-		Instructions: "Keep the release notes short.",
-		Model:        agent.Model{BaseURL: "https://gateway.place.test/v1", TokenFile: bot.ModelTokenPath},
-		Tools:        []agent.Tool{{Name: tool, URL: "https://tools.place.test/" + tool, TokenFile: bot.ToolTokenPath(tool)}},
+		Bot:   agent.Bot{Name: "mira"},
+		Home:  &agent.Home{Instructions: "Keep the release notes short."},
+		Model: agent.Model{BaseURL: "https://gateway.place.test/v1", TokenFile: bot.ModelTokenPath},
+		Tools: []agent.Tool{{Name: tool, URL: "https://tools.place.test/" + tool, TokenFile: bot.ToolTokenPath(tool)}},
 	}, session.Spec)
 
 	var order []string
@@ -599,10 +599,10 @@ func TestDriver_WaitsBeforeDiallingAgainAnAdapterThatAnswersNoHTTP(t *testing.T)
 func TestDriver_SeesATaskEndedWhileAnotherWasRefusedBusyAndWaitsOnTheRunningOne(t *testing.T) {
 	p := startAdapter(t)
 	spec := agent.SessionSpec{
-		Bot:          agent.Bot{Name: "mira"},
-		Instructions: "Keep the release notes short.",
-		Model:        agent.Model{BaseURL: "https://gateway.place.test/v1", TokenFile: bot.ModelTokenPath},
-		Tools:        []agent.Tool{{Name: tool, URL: "https://tools.place.test/" + tool, TokenFile: bot.ToolTokenPath(tool)}},
+		Bot:   agent.Bot{Name: "mira"},
+		Home:  &agent.Home{Instructions: "Keep the release notes short."},
+		Model: agent.Model{BaseURL: "https://gateway.place.test/v1", TokenFile: bot.ModelTokenPath},
+		Tools: []agent.Tool{{Name: tool, URL: "https://tools.place.test/" + tool, TokenFile: bot.ToolTokenPath(tool)}},
 	}
 	status, body := p.call(http.MethodPut, "sessions/bot", spec)
 	require.Equal(t, http.StatusCreated, status, string(body))
@@ -706,10 +706,10 @@ func TestDriver_LogsAndReportsNoneOfTheAdaptersMessage(t *testing.T) {
 func TestDriver_RejectsAMessageWhoseTaskTheAdapterRefusesThreeTimesAndGoesOn(t *testing.T) {
 	p := startAdapter(t)
 	spec := agent.SessionSpec{
-		Bot:          agent.Bot{Name: "mira"},
-		Instructions: "Keep the release notes short.",
-		Model:        agent.Model{BaseURL: "https://gateway.place.test/v1", TokenFile: bot.ModelTokenPath},
-		Tools:        []agent.Tool{{Name: tool, URL: "https://tools.place.test/" + tool, TokenFile: bot.ToolTokenPath(tool)}},
+		Bot:   agent.Bot{Name: "mira"},
+		Home:  &agent.Home{Instructions: "Keep the release notes short."},
+		Model: agent.Model{BaseURL: "https://gateway.place.test/v1", TokenFile: bot.ModelTokenPath},
+		Tools: []agent.Tool{{Name: tool, URL: "https://tools.place.test/" + tool, TokenFile: bot.ToolTokenPath(tool)}},
 	}
 	status, body := p.call(http.MethodPut, "sessions/bot", spec)
 	require.Equal(t, http.StatusCreated, status, string(body))
@@ -1098,6 +1098,26 @@ func TestDriver_GivesEachTaskTheBotsWorkerModel(t *testing.T) {
 	}
 }
 
+func TestDriver_SendsTheBotsHomeToAnAdapterOfRelease0_9_0AndItsInstructionsToAnEarlierOne(t *testing.T) {
+	for release, home := range map[string]bool{"0.9.0": true, "1.0.0": true, "0.8.0": false} {
+		t.Run(release, func(t *testing.T) {
+			p := startAdapter(t)
+			p.release.Store(&release)
+			runDriver(t, p, driverBot(agentfake.Harness), t.TempDir(), &sleeps{}, &logs{})
+
+			require.Eventually(t, func() bool { _, ok := p.session(); return ok }, 5*time.Second, time.Millisecond)
+			session, _ := p.session()
+			if home {
+				assert.Equal(t, &agent.Home{Instructions: "Keep the release notes short."}, session.Spec.Home)
+				assert.Empty(t, session.Spec.Instructions, "the instructions are the home's")
+			} else {
+				assert.Nil(t, session.Spec.Home)
+				assert.Equal(t, "Keep the release notes short.", session.Spec.Instructions)
+			}
+		})
+	}
+}
+
 func TestDriver_RejectsAMessageAnAdapterBefore080CannotGiveAWorkerModel(t *testing.T) {
 	p := startAdapter(t)
 	release := "0.7.0"
@@ -1106,4 +1126,18 @@ func TestDriver_RejectsAMessageAnAdapterBefore080CannotGiveAWorkerModel(t *testi
 
 	require.Eventually(t, func() bool { return driver.Status().Rejected == 1 }, 5*time.Second, time.Millisecond)
 	assert.Empty(t, p.tasksGiven(), "the task is never run on another model")
+}
+
+func TestDriver_RejectsAMessageWhoseIdentifierIsNoSafeWorktreeNameWithoutGivingIt(t *testing.T) {
+	p := startAdapter(t)
+	inbox := t.TempDir()
+	writeFile(t, filepath.Join(inbox, "a..b"), "an identifier that holds ..")
+	writeFile(t, filepath.Join(inbox, "b-ok"), "a safe one")
+	driver := runDriver(t, p, driverBot(agentfake.Harness), inbox, &sleeps{}, &logs{})
+
+	require.Eventually(t, func() bool { return driver.Status().Completed == 1 }, 5*time.Second, time.Millisecond)
+	for _, event := range p.events() {
+		assert.NotEqual(t, "a..b", event.Task, "the unsafe task is never given")
+	}
+	assert.FileExists(t, filepath.Join(inbox, ".a..b.rejected"))
 }

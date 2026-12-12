@@ -212,6 +212,12 @@ func (a *Server) postTask(w http.ResponseWriter, r *http.Request, id string) {
 	if s == nil {
 		return
 	}
+	if s.spec.Home != nil {
+		if err := task.CheckHome(); err != nil {
+			refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, err.Error())
+			return
+		}
+	}
 	if earlier, ok := s.tasks[task.ID]; ok {
 		if !earlier.Same(task) {
 			refuse(w, http.StatusConflict, v1alpha1.CodeConflict, "task "+task.ID+" holds another body")

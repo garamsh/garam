@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -48,18 +49,70 @@ func (s *Server) endSessionLocked(l *login, state, message string) {
 // ageLoginsLocked expires a session that waited for its code past its expiresAt (LOGIN-8).
 func (s *Server) ageLoginsLocked() {
 	now := s.now()
-	for _, l := range s.logins {
+	for _, l := range s.slotsLocked() {
 		if l.Session != nil && l.Session.State == v1alpha1.SessionWaitingForCode && !now.Before(*l.Session.ExpiresAt) {
 			s.endSessionLocked(l, v1alpha1.SessionExpired, "no code came within 10 minutes")
 		}
 	}
 }
 
+// slotsLocked are the places a session is kept: each login's, and each Bot's own (LOGIN-11). s.mu is
+// held.
+func (s *Server) slotsLocked() []*login {
+	slots := make([]*login, 0, len(s.logins)+len(s.botSlots))
+	for _, l := range s.logins {
+		slots = append(slots, l)
+	}
+	for _, l := range s.botSlots {
+		slots = append(slots, l)
+	}
+	return slots
+}
+
+// viewLocked is the login as a reader sees it: its own session where one runs, else the running session
+// of a Bot, else the latest session ended, with the session of every Bot listed (LOGIN-11, LOGIN-12). The
+// sessions are copies, so a later change writes none a reader holds. s.mu is held.
+func (s *Server) viewLocked(l *login) v1alpha1.Login {
+	out := l.Login
+	if l.Harness != LoginHarness {
+		return out
+	}
+	if out.Session != nil {
+		own := *out.Session
+		out.Session = &own
+	}
+	for _, bot := range slices.Sorted(maps.Keys(s.botSlots)) {
+		if s.botSlots[bot].Session == nil {
+			continue
+		}
+		next := *s.botSlots[bot].Session
+		out.BotSessions = append(out.BotSessions, next)
+		if active(out.Session) {
+			continue
+		}
+		if active(&next) || out.Session == nil || next.UpdatedAt.After(out.Session.UpdatedAt) {
+			out.Session = &next
+		}
+	}
+	return out
+}
+
+// withSessionLocked is the login as it answers a request about the session of slot l. s.mu is held.
+func (s *Server) withSessionLocked(l *login, slot *login) v1alpha1.Login {
+	out := s.viewLocked(l)
+	out.Session = nil
+	if slot.Session != nil {
+		own := *slot.Session
+		out.Session = &own
+	}
+	return out
+}
+
 func (s *Server) loginsLocked() []v1alpha1.Login {
 	s.ageLoginsLocked()
 	logins := make([]v1alpha1.Login, 0, len(s.logins))
 	for _, l := range s.logins {
-		logins = append(logins, l.Login)
+		logins = append(logins, s.viewLocked(l))
 	}
 	slices.SortFunc(logins, func(a, b v1alpha1.Login) int { return strings.Compare(a.Harness, b.Harness) })
 	return logins
@@ -85,7 +138,7 @@ func (s *Server) getLogin(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if l, ok := s.loginLocked(w, r); ok {
-		answer(w, http.StatusOK, l.Login)
+		answer(w, http.StatusOK, s.viewLocked(l))
 	}
 }
 
@@ -126,24 +179,42 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "the place keeps no accounts for this harness")
 		return
 	}
-	if active(l.Session) {
-		fail(w, http.StatusConflict, v1alpha1.ErrLoginInProgress, "a session of this harness is "+l.Session.State)
+	place, slot := l, l
+	if body.Bot != "" {
+		// A Bot's sign-in has the slot of that Bot, which no other session of the place holds (LOGIN-11).
+		slot = s.botSlotLocked(body.Bot)
+	}
+	if active(slot.Session) {
+		fail(w, http.StatusConflict, v1alpha1.ErrLoginInProgress, "a session of this harness is "+slot.Session.State)
 		return
 	}
 	now := s.now()
-	l.Session = &v1alpha1.LoginSession{ID: newUUID(), State: v1alpha1.SessionStarting, CreatedAt: now, UpdatedAt: now, Bot: body.Bot}
-	address := cmp.Or(l.nextURL, "https://login.example/authorize?state="+randomHex(8))
-	l.nextURL = ""
+	slot.Session = &v1alpha1.LoginSession{ID: newUUID(), State: v1alpha1.SessionStarting, CreatedAt: now, UpdatedAt: now, Bot: body.Bot}
+	address := cmp.Or(place.nextURL, "https://login.example/authorize?state="+randomHex(8))
+	place.nextURL = ""
 	if !httpsURL(address) {
-		s.endSessionLocked(l, v1alpha1.SessionFailed, "the harness's login printed no https address")
-		answer(w, http.StatusCreated, l.Login)
+		s.endSessionLocked(slot, v1alpha1.SessionFailed, "the harness's login printed no https address")
+		answer(w, http.StatusCreated, s.withSessionLocked(place, slot))
 		return
 	}
 	expires := now.Add(v1alpha1.CodeWait)
-	l.code = randomHex(16)
-	l.Session.State, l.Session.URL, l.Session.ExpiresAt = v1alpha1.SessionWaitingForCode, address, &expires
-	s.changed(v1alpha1.ChangeLogin, l.Harness)
-	answer(w, http.StatusCreated, l.Login)
+	slot.code = randomHex(16)
+	slot.Session.State, slot.Session.URL, slot.Session.ExpiresAt = v1alpha1.SessionWaitingForCode, address, &expires
+	s.changed(v1alpha1.ChangeLogin, slot.Harness)
+	answer(w, http.StatusCreated, s.withSessionLocked(place, slot))
+}
+
+// botSlotLocked is the slot of bot's session, made at the first. s.mu is held.
+func (s *Server) botSlotLocked(bot string) *login {
+	if s.botSlots == nil {
+		s.botSlots = map[string]*login{}
+	}
+	slot, ok := s.botSlots[bot]
+	if !ok {
+		slot = &login{Login: v1alpha1.Login{Harness: LoginHarness, State: v1alpha1.LoginUnknown}}
+		s.botSlots[bot] = slot
+	}
+	return slot
 }
 
 // answerCode hands the stand-in harness the code of its current session, once (LOGIN-6). A refused
@@ -160,9 +231,18 @@ func (s *Server) answerCode(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	l, ok := s.loginLocked(w, r)
+	place, ok := s.loginLocked(w, r)
 	if !ok {
 		return
+	}
+	l := place
+	if place.Session == nil || place.Session.ID != body.ID {
+		// The session of a Bot's own slot.
+		for _, slot := range s.botSlots {
+			if slot.Session != nil && slot.Session.ID == body.ID {
+				l = slot
+			}
+		}
 	}
 	if l.Session == nil || l.Session.ID != body.ID || l.Session.State != v1alpha1.SessionWaitingForCode {
 		fail(w, http.StatusConflict, v1alpha1.ErrLoginNotWaiting, "no session of this id waits for a code")
@@ -170,7 +250,7 @@ func (s *Server) answerCode(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.Code != l.code {
 		s.endSessionLocked(l, v1alpha1.SessionFailed, "the harness refused the code")
-		answer(w, http.StatusOK, l.Login)
+		answer(w, http.StatusOK, s.withSessionLocked(place, l))
 		return
 	}
 	now := s.now()
@@ -179,24 +259,39 @@ func (s *Server) answerCode(w http.ResponseWriter, r *http.Request) {
 		l.State, l.Account, l.CheckedAt, l.Message = v1alpha1.LoginLoggedIn, "reference@login.example", &now, ""
 	}
 	s.endSessionLocked(l, v1alpha1.SessionSucceeded, "")
-	answer(w, http.StatusOK, l.Login)
+	answer(w, http.StatusOK, s.withSessionLocked(place, l))
 }
 
-// cancelSession ends a running session as cancelled; an ended one is left as it is (LOGIN-8).
+// cancelSession ends a running session as cancelled; an ended one is left as it is (LOGIN-8). Without a
+// bot query it is the session of the place's own login, and with one it is that Bot's, and no other
+// (LOGIN-11).
 func (s *Server) cancelSession(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	l, ok := s.loginLocked(w, r)
-	switch {
-	case !ok:
-	case l.Session == nil:
-		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "this harness has no session")
-	default:
-		if active(l.Session) {
-			s.endSessionLocked(l, v1alpha1.SessionCancelled, "")
-		}
-		answer(w, http.StatusOK, l.Login)
+	if !ok {
+		return
 	}
+	if bot := r.URL.Query().Get("bot"); bot != "" {
+		slot, found := s.botSlots[bot]
+		if !found || slot.Session == nil {
+			fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "this Bot has no session")
+			return
+		}
+		if active(slot.Session) {
+			s.endSessionLocked(slot, v1alpha1.SessionCancelled, "")
+		}
+		answer(w, http.StatusOK, s.withSessionLocked(l, slot))
+		return
+	}
+	if l.Session == nil {
+		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "this harness has no session")
+		return
+	}
+	if active(l.Session) {
+		s.endSessionLocked(l, v1alpha1.SessionCancelled, "")
+	}
+	answer(w, http.StatusOK, s.viewLocked(l))
 }
 
 // CheckLogin is a check of harness's login finding state, as the harness itself would report it

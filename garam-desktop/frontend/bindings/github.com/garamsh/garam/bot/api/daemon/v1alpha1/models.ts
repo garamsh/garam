@@ -69,6 +69,12 @@ export interface Login {
     "checkedAt"?: string | null;
     "message"?: string;
     "session"?: LoginSession | null;
+
+    /**
+     * BotSessions lists the session of every Bot whose workspace sign-in the place has started, the
+     * running and the latest ended of each, sorted by Bot; absent where none has (LOGIN-12). Since 0.16.0.
+     */
+    "botSessions"?: LoginSession[] | null;
 }
 
 /**

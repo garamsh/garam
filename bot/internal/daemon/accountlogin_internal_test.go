@@ -317,7 +317,7 @@ func TestStartLogin_AClaudeSignInThatDoesNotCompleteRemovesTheFolderItMade(t *te
 	require.NoError(t, err)
 	claudeSession(t, s, v1alpha1.SessionWaitingForCode)
 
-	l, err := s.CancelLogin("claude-code")
+	l, err := s.CancelLogin("claude-code", "")
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.SessionCancelled, l.Session.State)
 	_, statErr := os.Stat(stub.dir)
@@ -335,7 +335,7 @@ func TestStartLogin_AHeldClaudeAccountSignsInAgainInItsFolderAndKeepsItWhenCance
 	require.NoError(t, err)
 	claudeSession(t, s, v1alpha1.SessionWaitingForCode)
 	assert.Equal(t, filepath.Join(store.Dir("claude-code"), made.ID), stub.dir)
-	_, err = s.CancelLogin("claude-code")
+	_, err = s.CancelLogin("claude-code", "")
 	require.NoError(t, err)
 	_, statErr := os.Stat(stub.dir)
 	assert.NoError(t, statErr, "a folder that was held stays")

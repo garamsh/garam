@@ -14,7 +14,7 @@ import (
 // +kubebuilder:printcolumn:name="Placement",type=string,JSONPath=`.spec.placement`
 // +kubebuilder:printcolumn:name="Running",type=string,JSONPath=`.status.conditions[?(@.type=="Running")].status`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
-// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.9.0"
+// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.10.0"
 type Bot struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
@@ -136,6 +136,12 @@ type Agent struct {
 	// +kubebuilder:validation:items:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
 	Accounts []string `json:"accounts,omitempty"`
 
+	// Auth says how the harness reaches its model: subscription, a login of an account the person
+	// signed in, or apiKey, a key the place holds. Absent, the place decides from its own login for
+	// the harness (AUTH-1). Added in release 0.10.0.
+	// +optional
+	Auth AgentAuth `json:"auth,omitempty"`
+
 	// PaidKeys allows the harness to use an account that is a paid API key, where its list names
 	// one or the place's order reaches one. Absent or false, a key is never used (ACCT-2). Added in
 	// release 0.8.0.
@@ -181,6 +187,17 @@ type WorkspaceTemplate struct {
 
 	Lifetime Lifetime `json:"lifetime"`
 }
+
+// AgentAuth is how a bot's harness reaches its model (AUTH-1).
+// +kubebuilder:validation:Enum=subscription;apiKey
+type AgentAuth string
+
+const (
+	// AuthSubscription is a login of an account the person signed in.
+	AuthSubscription AgentAuth = "subscription"
+	// AuthAPIKey is a key the place holds.
+	AuthAPIKey AgentAuth = "apiKey"
+)
 
 // Access is how a bot holds a Workspace it attaches by reference.
 // +kubebuilder:validation:Enum=Exclusive;SharedRead

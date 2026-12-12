@@ -154,10 +154,10 @@ func TestLogins_CancelAndExpire(t *testing.T) {
 	f, _, svc := loginFixture(t)
 	_, err := svc.StartLogin(context.Background(), "claude-code", "")
 	require.NoError(t, err)
-	cancelled, err := svc.CancelLogin("claude-code")
+	cancelled, err := svc.CancelLogin("claude-code", "")
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.SessionCancelled, cancelled.Session.State, "LOGIN-8")
-	again, err := svc.CancelLogin("claude-code")
+	again, err := svc.CancelLogin("claude-code", "")
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.SessionCancelled, again.Session.State, "an ended session is left as it is (LOGIN-8)")
 
@@ -184,7 +184,7 @@ func TestLogins_ACancelOnceTheWriteBeganEndsAsTheWriteDoes(t *testing.T) {
 
 	// The store is being written: a cancel no longer stops the session, and does not report a
 	// cancel the store did not see (LOGIN-8).
-	during, err := svc.CancelLogin("claude-code")
+	during, err := svc.CancelLogin("claude-code", "")
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.SessionVerifying, during.Session.State, "LOGIN-8")
 
@@ -346,7 +346,7 @@ func TestLogins_CancellingADeviceSignInEndsItsRun(t *testing.T) {
 	h, svc := deviceFixture(t)
 	_, err := svc.StartLogin(context.Background(), "codex", "")
 	require.NoError(t, err)
-	l, err := svc.CancelLogin("codex")
+	l, err := svc.CancelLogin("codex", "")
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.SessionCancelled, l.Session.State, "LOGIN-8")
 	select {

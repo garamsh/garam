@@ -134,8 +134,9 @@ type Service interface {
 	StartBotLogin(ctx context.Context, harness, bot string) (v1alpha1.Login, error)
 	// AnswerLoginCode hands a session the code the person pasted, once (LOGIN-6).
 	AnswerLoginCode(ctx context.Context, harness, id, code string) (v1alpha1.Login, error)
-	// CancelLogin ends a running session (LOGIN-8).
-	CancelLogin(harness string) (v1alpha1.Login, error)
+	// CancelLogin ends the running session of the place's own login, or of bot's workspace sign-in where
+	// bot is not empty (LOGIN-8, LOGIN-11).
+	CancelLogin(harness, bot string) (v1alpha1.Login, error)
 	// SetLoginState records a login's state as a verification would (LOGIN-2). The conformance
 	// fixture drives it, since it keeps a stand-in for the harness.
 	SetLoginState(harness, state, account string) error

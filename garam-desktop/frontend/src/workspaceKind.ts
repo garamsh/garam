@@ -68,13 +68,14 @@ export const stubWorkspace: typeof workspaceCore = {
     look: "",
     workspaceKind: kind,
   }),
+  // An unread daemon: the stand-in claims nothing it cannot prove.
   botIsolation: async () => ({
-    state: IsolationState.IsolationAsIs,
+    state: IsolationState.IsolationUnknown,
     isolation: {
       kind: place.WorkspaceKind.KindHostSandbox,
       isolated: false,
-      ownWorkspaceOnly: true,
-      gaps: [place.Gap.GapSharedKernel],
+      ownWorkspaceOnly: false,
+      gaps: [place.Gap.GapSharedKernel, place.Gap.GapUnknown],
     },
   }),
   botMixed: async () => ({ count: 0, mixed: false }),

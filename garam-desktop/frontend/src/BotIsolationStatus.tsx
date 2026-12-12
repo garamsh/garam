@@ -35,19 +35,21 @@ export function BotIsolationStatus({
   const [isolation, setIsolation] = useState<Isolation>();
   const [mixed, setMixed] = useState<Mixed>();
   const [failure, setFailure] = useState<string>();
+  const [mixedFailure, setMixedFailure] = useState<string>();
 
   useEffect(() => {
     let live = true;
     setIsolation(undefined);
     setMixed(undefined);
     setFailure(undefined);
+    setMixedFailure(undefined);
     core.botIsolation(bot).then(
       (one) => live && setIsolation(one),
       (error: unknown) => live && setFailure(message(error)),
     );
     core.botMixed(bot).then(
       (one) => live && setMixed(one),
-      () => {},
+      (error: unknown) => live && setMixedFailure(message(error)),
     );
     return () => {
       live = false;
@@ -74,6 +76,11 @@ export function BotIsolationStatus({
           {t(GAP_WORDS[gap])}
         </span>
       ))}
+      {mixedFailure !== undefined && (
+        <p role="alert" className="text-xs text-danger">
+          {t("isolation.mixedUnreadable", { reason: mixedFailure })}
+        </p>
+      )}
       {mixed?.mixed && (
         <p role="status" className="text-xs text-muted-foreground">
           {t("isolation.mixed", { count: String(mixed.count) })}

@@ -256,4 +256,6 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "isolation.unreadable": "격리 상태를 읽지 못했습니다: {reason}",
   "isolation.mixed":
     "이 봇은 {count}개 조직의 자료를 다뤘습니다. 막는 것은 없습니다. 한 조직에서 알게 된 것이 다른 조직의 일에 나타날 수 있다는 점을 염두에 두세요.",
+  "isolation.mixedUnreadable":
+    "여러 조직의 자료를 다뤘는지 읽지 못했습니다: {reason}",
 };

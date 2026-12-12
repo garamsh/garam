@@ -12,6 +12,11 @@ import (
 type fakeParticipants struct {
 	participant.Service
 	own, fallback participant.WorkspaceKind
+	kinds         []participant.KindStatus
+}
+
+func (f fakeParticipants) WorkspaceKinds(context.Context) ([]participant.KindStatus, error) {
+	return f.kinds, nil
 }
 
 func (f fakeParticipants) Resolve(_ context.Context, id string) (participant.Participant, error) {
@@ -33,16 +38,18 @@ func TestBotStatusIsolation_ReadsTheKindTheBotNamesOrTheDefault(t *testing.T) {
 	cases := []struct {
 		name          string
 		own, fallback participant.WorkspaceKind
+		kinds         []participant.KindStatus
 		want          IsolationState
 	}{
-		{"a microVM is isolated", participant.KindMvmd, participant.KindHostSandbox, IsolationIsolated},
-		{"the default decides where the bot names none", "", participant.KindMvmd, IsolationIsolated},
-		{"a container shares the kernel", participant.KindContainer, participant.KindMvmd, IsolationAsIs},
-		{"a host sandbox of an unread daemon is unknown", participant.KindHostSandbox, participant.KindMvmd, IsolationUnknown},
+		{"a microVM is isolated", participant.KindMvmd, participant.KindHostSandbox, []participant.KindStatus{{Kind: participant.KindMvmd, Ready: true}}, IsolationIsolated},
+		{"the default decides where the bot names none", "", participant.KindMvmd, []participant.KindStatus{{Kind: participant.KindMvmd, Ready: true}}, IsolationIsolated},
+		{"a container shares the kernel", participant.KindContainer, participant.KindMvmd, nil, IsolationAsIs},
+		{"a host sandbox of an unread daemon is unknown", participant.KindHostSandbox, participant.KindMvmd, nil, IsolationUnknown},
+		{"a microVM the PC cannot run is not vouched for", participant.KindMvmd, participant.KindHostSandbox, []participant.KindStatus{{Kind: participant.KindMvmd}}, IsolationUnknown},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			s := NewBotStatusService(place.New(nil), fakeParticipants{own: c.own, fallback: c.fallback}, nil)
+			s := NewBotStatusService(place.New(nil), fakeParticipants{own: c.own, fallback: c.fallback, kinds: c.kinds}, nil)
 			got, err := s.Isolation(context.Background(), "ada")
 			if err != nil {
 				t.Fatal(err)
@@ -60,6 +67,7 @@ func TestBotStatusMixed_CountsDeliveredOrdersOfEachOrganizationOnce(t *testing.T
 		{Organization: "a", State: order.StateDelivered},
 		{Organization: "b", State: order.StateDelivered},
 		{Organization: "c", State: order.StateWithdrawn},
+		{Organization: "", State: order.StateDelivered},
 	}
 	s := NewBotStatusService(nil, nil, fakeOrders{got: orders})
 	got, err := s.Mixed(context.Background(), "ada")

@@ -548,7 +548,7 @@ daemon's socket root, and a microVM is given its own folder. What the
 PC cannot close, the host's shared kernel and the host sandbox's
 developer mode, `place.IsolationOf` derives as the bot's isolation
 value. The bot's screen shows it as "isolated", "on this PC as is" or
-"unknown" with each gap beside it, and tells a bot that has handled
+"unknown" with each gap beside it (a microVM kind the PC does not say it can run reads unknown, not isolated), and tells a bot that has handled
 delivered orders of more than one organization so; neither refuses
 anything, and the PC holds no record of an organization's material
 beyond its orders. The organization's list of registered bots shows it

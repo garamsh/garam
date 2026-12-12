@@ -252,4 +252,6 @@ export const botsEn = {
   "isolation.unreadable": "Couldn’t read its isolation: {reason}",
   "isolation.mixed":
     "This bot has handled material from {count} organizations. Nothing is blocked; keep in mind that what it knows from one can show up in its work for another.",
+  "isolation.mixedUnreadable":
+    "Couldn’t tell whether it has handled several organizations’ material: {reason}",
 } as const;

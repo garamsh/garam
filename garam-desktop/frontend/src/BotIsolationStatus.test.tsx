@@ -85,6 +85,65 @@ test("shows an unknown isolation as unknown", async () => {
   await waitFor(() => screen.getByText(/Unknown: this PC can’t say/));
 });
 
+test("shows a container's gap and the daemon's silence on developer mode", async () => {
+  render(
+    <BotIsolationStatus
+      core={{
+        botIsolation: async () => ({
+          state: IsolationState.IsolationUnknown,
+          isolation: {
+            kind: WorkspaceKind.KindHostSandbox,
+            isolated: false,
+            ownWorkspaceOnly: false,
+            gaps: [Gap.GapSharedKernel, Gap.GapUnknown],
+          },
+        }),
+        botMixed: async () => ({ count: 0, mixed: false }),
+      }}
+      bot="ada"
+    />,
+  );
+  await waitFor(() => screen.getByText(/doesn’t say whether developer mode/));
+});
+
+test("shows a container as on this PC as is", async () => {
+  render(
+    <BotIsolationStatus
+      core={{
+        botIsolation: async () => ({
+          state: IsolationState.IsolationAsIs,
+          isolation: {
+            kind: WorkspaceKind.KindContainer,
+            isolated: false,
+            ownWorkspaceOnly: true,
+            gaps: [Gap.GapSharedKernel],
+          },
+        }),
+        botMixed: async () => ({ count: 0, mixed: false }),
+      }}
+      bot="ada"
+    />,
+  );
+  await waitFor(() => screen.getByText(/On this PC as is/));
+  screen.getByText(/shares this PC’s kernel/);
+});
+
+test("says so where the mix of organizations cannot be read", async () => {
+  render(
+    <BotIsolationStatus
+      core={{
+        botIsolation: async () => isolated,
+        botMixed: async () => {
+          throw new Error("hub down");
+        },
+      }}
+      bot="ada"
+    />,
+  );
+  await waitFor(() => screen.getByRole("alert"));
+  expect(screen.getByRole("alert").textContent).toContain("hub down");
+});
+
 test("says the isolation and the mix of organizations in Korean", async () => {
   localStorage.setItem("garam-desktop:language", "ko");
   render(

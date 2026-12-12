@@ -80,12 +80,31 @@ func (s *BotStatusService) Isolation(ctx context.Context, bot string) (BotIsolat
 	is := place.IsolationOf(place.WorkspaceKind(kind), daemon)
 	state := IsolationAsIs
 	switch {
+	case is.Isolated && !s.runnable(ctx, kind):
+		// A microVM the PC cannot be shown to run is not vouched for.
+		is.Isolated = false
+		state = IsolationUnknown
 	case is.Isolated:
 		state = IsolationIsolated
 	case slices.Contains(is.Gaps, place.GapUnknown):
 		state = IsolationUnknown
 	}
 	return BotIsolation{State: state, Isolation: is}, nil
+}
+
+// runnable is whether the PC says it can run kind now; a PC that does
+// not say is read as not.
+func (s *BotStatusService) runnable(ctx context.Context, kind participant.WorkspaceKind) bool {
+	kinds, err := s.participants.WorkspaceKinds(ctx)
+	if err != nil {
+		return false
+	}
+	for _, k := range kinds {
+		if k.Kind == kind {
+			return k.Ready
+		}
+	}
+	return false
 }
 
 // Mixed answers how many organizations' material the bot has handled:
@@ -98,7 +117,7 @@ func (s *BotStatusService) Mixed(ctx context.Context, bot string) (MixedOrganiza
 	}
 	seen := map[string]bool{}
 	for _, o := range orders {
-		if o.State == order.StateDelivered {
+		if o.State == order.StateDelivered && o.Organization != "" {
 			seen[o.Organization] = true
 		}
 	}

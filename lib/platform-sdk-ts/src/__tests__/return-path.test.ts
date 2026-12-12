@@ -40,9 +40,9 @@ describe("safeReturnPath", () => {
     );
   });
 
-  it("reads vectors for both apps", () => {
+  it("reads vectors for the console", () => {
     expect(new Set(VECTORS.map((vector) => vector.app ?? "console"))).toEqual(
-      new Set(["console", "cowork"]),
+      new Set(["console"]),
     );
   });
 

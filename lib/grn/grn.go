@@ -11,8 +11,8 @@
 //	grn:acme/iam/user/alice
 //	grn:acme/iam/bot/bot-1
 //	grn:root/iam/org/acme
-//	grn:acme/cowork/project/frontend/channel/general
-//	grn:acme/cowork/page/home#section-2
+//	grn:acme/codehub/repo/4821
+//	grn:acme/codehub/repo/4821#refs/heads/main:cmd/main.go
 package grn
 
 import (

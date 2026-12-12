@@ -7,7 +7,7 @@
  *
  * `next` arrives in a URL anyone can write, so only a path on the app
  * the sign-in is for is returned to (ADR-0135): inside `/console` for
- * the console, any path of cowork's for cowork. Anything else — another
+ * the console. Anything else — another
  * origin, a protocol-relative `//host`, a backslash a browser reads as
  * a slash — is dropped, and the caller lands where it would have
  * without one.
@@ -35,7 +35,6 @@ const MAX_RETURN_PATH_BYTES = 2048;
 /** Where a sign-in for each app lands when it carries no return path. */
 export const DEFAULT_RETURN_PATH: Record<HandoffApp, string> = {
   console: "/console",
-  cowork: "/",
 };
 
 /**

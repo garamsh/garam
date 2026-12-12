@@ -19,7 +19,7 @@ export interface paths {
         put?: never;
         /**
          * Start the OAuth flow, landing on a path of one of garam's apps afterwards.
-         * @description The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, an absolute path with no host for cowork, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it. A sign-in for cowork lands on the site's `/handoff` for it.
+         * @description The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
          */
         post: operations["loginWithReturnPath"];
         delete?: never;
@@ -2137,7 +2137,7 @@ export interface components {
         RegistryService: {
             /**
              * @description The service's one name, the `service` segment of its GRNs.
-             * @example cowork
+             * @example codehub
              */
             name: string;
             /** @description The entity types a GRN of this service names, sorted by `name`. */
@@ -2148,12 +2148,12 @@ export interface components {
         RegistryType: {
             /**
              * @description The `type` segment of a GRN of this type.
-             * @example channel
+             * @example repo
              */
             name: string;
             /**
              * @description The qualified entity type the name is written as.
-             * @example Cowork::Channel
+             * @example Codehub::Repo
              */
             entityType: string;
             /** @description The qualified types an entity of this type may be a member of. */
@@ -2162,7 +2162,7 @@ export interface components {
         RegistryAction: {
             /**
              * @description The action as it is written on the wire, `<service>:<type>.<verb>`.
-             * @example cowork:channel.post
+             * @example codehub:repo.write
              */
             name: string;
             /** @description The qualified types that may take the action. */
@@ -2175,21 +2175,21 @@ export interface components {
             grn: string;
             /** @description False where the name's service or type is declared by no manifest. Every property below is absent then. */
             known: boolean;
-            /** @example cowork */
+            /** @example codehub */
             service?: string;
             /**
              * @description The name's last type segment.
-             * @example channel
+             * @example repo
              */
             type?: string;
             /**
              * @description The qualified entity type the name is written as.
-             * @example Cowork::Channel
+             * @example Codehub::Repo
              */
             entityType?: string;
             /**
              * @description The name with its last type and id pair removed. Absent for a name of one pair.
-             * @example grn:acme/cowork/project/frontend
+             * @example grn:acme/codehub/repo/4821
              */
             parent?: string;
             /** @description The place inside the resource, as written after `#`. */
@@ -2311,14 +2311,14 @@ export interface components {
             action: string;
             resource?: components["schemas"]["PermissionResource"];
         };
-        /** @description A resource of the organization, named by its kind and the last segment of its identifier, as the paths under `/orgs/{org}` name it. A `cowork-page`, a `cowork-channel`, a `cowork-task` or a `cowork-artifact` is named as cowork names it (ADR-0127): garam keeps none of them, and answers only what may be done to one. */
+        /** @description A resource of the organization, named by its kind and the last segment of its identifier, as the paths under `/orgs/{org}` name it. */
         PermissionResource: {
             type: components["schemas"]["PermissionResourceType"];
             /** @example eng */
             id: string;
         };
         /** @enum {string} */
-        PermissionResourceType: "group" | "project" | "agent" | "policy" | "installation" | "instance" | "cowork-page" | "cowork-channel" | "cowork-task" | "cowork-artifact";
+        PermissionResourceType: "group" | "project" | "agent" | "policy" | "installation" | "instance";
         PermissionCheckAnswer: {
             results: components["schemas"]["PermissionCheckResult"][];
         };
@@ -2467,7 +2467,7 @@ export interface components {
              * @description The app the sign-in is for; the console where absent.
              * @enum {string}
              */
-            app?: "console" | "cowork";
+            app?: "console";
             /** @description The path on that app to land on once signed in. */
             next?: string;
         };

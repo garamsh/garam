@@ -140,10 +140,14 @@ func (c *Client) Describe(ctx context.Context, name string) (Described, error) {
 	if err := json.Unmarshal(entry.Object, &bot); err != nil || bot.Kind != v1alpha1.KindBot {
 		return Described{}, errors.Join(errors.New("the answer holds no Bot"), err)
 	}
+	settings := settingsOf(bot.Spec)
+	if hosts, ok := declaredEgress(bot); ok {
+		settings.Environment.Internet = hosts
+	}
 	return Described{
 		Name:     bot.Name,
 		Held:     heldOf(entry),
-		Settings: settingsOf(bot.Spec),
+		Settings: settings,
 		Stopped:  entry.Stopped,
 		Stopping: entry.Stopping,
 		object:   bot,
@@ -327,8 +331,18 @@ func (d Described) own() error {
 // left alone. Whatever fails after the stop, ctx ending while the task
 // runs among it, starts the Bot again on the spec it had.
 func (c *Client) UpdateBot(ctx context.Context, name string, s Settings) error {
-	return c.edit(ctx, name, func() error { return c.ensureClass(ctx, s.Environment.Size) },
-		func(spec *declared.BotSpec) { apply(spec, s) })
+	return c.editObject(ctx, name, func() error { return c.ensureClass(ctx, s.Environment.Size) }, nil,
+		func(bot *declared.Bot) {
+			_, narrowedBefore := declaredEgress(*bot)
+			before := egressOf(bot.Spec)
+			apply(&bot.Spec, s)
+			delete(bot.Annotations, AnnotationDeclaredEgress)
+			if narrowedBefore {
+				// An organization governs this Bot: the form writes the
+				// owner's hosts and the Bot stays as narrowed as it was.
+				keepNarrowed(bot, before)
+			}
+		})
 }
 
 // DeclareHub makes the Bot name declare the hub's tools entry, as
@@ -391,6 +405,12 @@ func (c *Client) edit(ctx context.Context, name string, ready func() error, chan
 // the turn, after every change queued before this one has ended, so it
 // does not judge a Bot an earlier change is about to alter.
 func (c *Client) editUnless(ctx context.Context, name string, ready func() error, done func(Described) bool, change func(*declared.BotSpec)) error {
+	return c.editObject(ctx, name, ready, done, func(bot *declared.Bot) { change(&bot.Spec) })
+}
+
+// editObject is editUnless for a change that reads or writes more of
+// the object than its spec.
+func (c *Client) editObject(ctx context.Context, name string, ready func() error, done func(Described) bool, change func(*declared.Bot)) error {
 	if c.guard.isDeleting(name) {
 		return errorx.Wrap(ErrBotBusy, name)
 	}
@@ -513,13 +533,13 @@ func (c *Client) awaitStopped(ctx context.Context, name string) error {
 
 // replaceBot reads the Bot again, since a pending stop changed its
 // revision (ACT-7), and replaces it, changed by change, at that revision.
-func (c *Client) replaceBot(ctx context.Context, name string, change func(*declared.BotSpec)) error {
+func (c *Client) replaceBot(ctx context.Context, name string, change func(*declared.Bot)) error {
 	now, err := c.Describe(ctx, name)
 	if err != nil {
 		return err
 	}
 	bot := now.object
-	change(&bot.Spec)
+	change(&bot)
 	_, err = c.Replace(ctx, OfBot(bot), now.Revision)
 	return err
 }

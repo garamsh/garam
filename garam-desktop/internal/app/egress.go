@@ -1,0 +1,110 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+
+	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// EgressPlace is what narrowing a bot's declared egress asks of the
+// place.
+type EgressPlace interface {
+	Describe(ctx context.Context, name string) (place.Described, error)
+	NarrowEgress(ctx context.Context, name string, denied []string) error
+}
+
+var _ EgressPlace = (*place.Client)(nil)
+
+// EgressNarrower has the place declare, for each registered bot, the
+// hosts its owner declared that its organization does not deny, so the
+// daemon's workspace reaches no more (bot ADR 0083). A personal bot is
+// not asked about.
+type EgressNarrower struct {
+	registered registeredbot.Service
+	decisions  orgpolicy.Service
+	place      EgressPlace
+}
+
+// NewEgressNarrower returns the narrower over the registrations, the
+// organizations' decisions and the place.
+func NewEgressNarrower(registered registeredbot.Service, decisions orgpolicy.Service, p EgressPlace) *EgressNarrower {
+	return &EgressNarrower{registered: registered, decisions: decisions, place: p}
+}
+
+// Narrow reads each active registered bot's declared hosts and has the
+// place declare those the organization allows. A host the organization
+// denies, or has no decision on that stands (it cannot be reached and
+// none was kept), is left out until it is allowed. One bot's failure
+// does not stop the others.
+func (n *EgressNarrower) Narrow(ctx context.Context) error {
+	all, err := n.registered.List(ctx)
+	if err != nil {
+		return err
+	}
+	var failed error
+	for _, r := range all {
+		if r.State != registeredbot.StateActive || r.Bot == "" {
+			continue
+		}
+		if err := n.narrow(ctx, r.Bot); err != nil {
+			failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("narrow the egress of %q", r.Name)))
+		}
+	}
+	return failed
+}
+
+func (n *EgressNarrower) narrow(ctx context.Context, bot string) error {
+	described, err := n.place.Describe(ctx, bot)
+	if errors.Is(err, place.ErrNotFound) {
+		// The place holds no such bot yet.
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	hosts := described.Settings.Environment.Internet
+	// Whatever keeps the decision from being read leaves the bot with no
+	// declared host rather than with the ones it had.
+	denied, err := n.denied(ctx, bot, hosts)
+	if err != nil {
+		slog.Warn("an organization's decision on a registered bot's hosts could not be read; none is declared", "error", err)
+		return n.place.NarrowEgress(ctx, bot, hosts)
+	}
+	return n.place.NarrowEgress(ctx, bot, denied)
+}
+
+// denied answers the hosts the organization denies of hosts.
+func (n *EgressNarrower) denied(ctx context.Context, bot string, hosts []string) ([]string, error) {
+	checks := make([]orgpolicy.Check, len(hosts))
+	for i, h := range hosts {
+		checks[i] = orgpolicy.Check{Action: orgpolicy.SiteReach, Target: h}
+	}
+	view, err := n.decisions.View(ctx, bot, checks)
+	if err != nil {
+		return nil, err
+	}
+	var denied []string
+	for _, o := range view.Organizations {
+		for _, v := range o.Decisions {
+			if !v.Allow {
+				denied = append(denied, v.Target)
+			}
+		}
+	}
+	return denied, nil
+}
+
+// containEgress has bot declare none of the hosts its owner declared.
+func containEgress(ctx context.Context, p EgressPlace, bot string) error {
+	described, err := p.Describe(ctx, bot)
+	if err != nil {
+		return err
+	}
+	return p.NarrowEgress(ctx, bot, described.Settings.Environment.Internet)
+}

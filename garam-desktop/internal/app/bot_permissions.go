@@ -29,8 +29,8 @@ type BotPermissionService struct {
 }
 
 // NewBotPermissionService returns the service over permissions, naming
-// senders by participants and reading what the organizations a bot is
-// shown to decide of the connectors and secrets it is given from
+// senders by participants and reading what the organization a bot is
+// registered with decides of the connectors and secrets it is given from
 // decisions.
 func NewBotPermissionService(
 	permissions permission.Service, participants participant.Service, decisions orgpolicy.Service,
@@ -41,8 +41,8 @@ func NewBotPermissionService(
 	}
 }
 
-// OrganizationDecisions is what the organizations a bot is shown to
-// decide of what it does on this PC, over the PC's own rules (bot ADR
+// OrganizationDecisions is what the organization a bot is registered with
+// decides of what it does on this PC, over the PC's own rules (bot ADR
 // 0080).
 type OrganizationDecisions struct {
 	orgpolicy.View
@@ -51,7 +51,7 @@ type OrganizationDecisions struct {
 	Labels map[string]string `json:"labels"`
 }
 
-// Organizations asks the organizations bot is shown to what they decide
+// Organizations asks the organization bot is registered with what it decides
 // for each connector and secret the bot is given, each host of those
 // secrets, and each of hosts, the sites its declaration reaches. An
 // organization garam.sh cannot reach answers its last decision, with

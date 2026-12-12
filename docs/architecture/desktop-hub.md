@@ -690,8 +690,10 @@ Where the ADR is silent the hub decides (#2438):
   members; an organization that does not list the person answers an
   empty role, which the app takes for a member's, and nothing is
   defaulted.
-- `internal/orgpolicy/` asks each joined organization a bot is shown to
-  (the representative or a registered bot) what its policy decides of
+- `internal/orgpolicy/` asks the organization a bot is registered with
+  (an active registered bot alone; a personal bot is governed by its
+  owner and asked of none, bot ADR 0082) by the name that organization
+  holds it by, what its policy decides of
   the bot's tool calls, hosts and secrets, one batch through the
   platform's `permission-checks` route for a bot (platform ADR-0248),
   and keeps each answer with its time. `permission.Check` puts the
@@ -704,8 +706,16 @@ Where the ADR is silent the hub decides (#2438):
   the account that fetched them and are dropped at sign-out, sign-in
   and leaving. The bot's Permissions tab lists what is
   denied, with the same reason a denied call is reported with, and when
-  it was fetched; a refresh inside the minute asks nothing (bot ADR 0080; a declared egress host
-  is not narrowed at the daemon yet, #2762).
+  it was fetched; a refresh inside the minute asks nothing (bot ADR 0080; each round of the carrier, before the mail is delivered,
+  has the place declare a registered bot's owner-declared hosts less
+  those the organization denies, kept beside the owner's list in the
+  Bot's `garam.sh/declared-egress` annotation; a bot is made declaring
+  none and a decision that cannot be read declares none, bot ADR 0083).
+- `permission.Check` keeps a registered bot's chat, mail and wake to its
+  organization's channel (the participant `org:<org>`): the bot sends
+  to nothing else, is sent to by the owner and that channel alone, and an
+  ended bot sends and is sent nothing; no organization is asked and the
+  deny is not one a grant lifts (bot ADR 0084).
 - garam holds no representative of a joined PC and the organization
   mails none. A bot is offered to an organization one at a time,
   handing over its SOUL alone, and the organization addresses the

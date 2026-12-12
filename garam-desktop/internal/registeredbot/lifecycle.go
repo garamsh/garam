@@ -177,6 +177,11 @@ func (s *service) activate(ctx context.Context, r Registration, remote Remote) e
 		return err
 	}
 	if !r.Credentialed {
+		// Contained before the credential is issued: a bot with none
+		// carries no mail and takes no task from the organization.
+		if err := s.hub.Contain(ctx, r.Bot); err != nil {
+			return err
+		}
 		token, err := s.platform.Issue(ctx, r.Organization, r.Slug)
 		if err != nil {
 			return err

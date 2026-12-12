@@ -29,7 +29,10 @@ afterEach(cleanup);
 type Element = { id: string; version: number; isDeleted: boolean };
 let scene: Element[] = [];
 let report:
-  | ((elements: Element[], state?: { newElement: object | null }) => void)
+  | ((
+      elements: Element[],
+      state?: { newElement: object | null; multiElement?: object | null },
+    ) => void)
   | undefined;
 vi.mock("@excalidraw/excalidraw", () => ({
   Excalidraw: ({
@@ -44,7 +47,7 @@ vi.mock("@excalidraw/excalidraw", () => ({
     excalidrawAPI?: (api: unknown) => void;
     onChange?: (
       elements: Element[],
-      state?: { newElement: object | null },
+      state?: { newElement: object | null; multiElement?: object | null },
     ) => void;
     UIOptions: { tools: { image: boolean } };
   }) => {
@@ -347,4 +350,18 @@ test("a stroke is judged once it is done, not while the pen is down", async () =
 
   report!([el("e1"), big], { newElement: null });
   expect(await screen.findByRole("alert")).toBeTruthy();
+});
+
+test("a line still being drawn is not sent until it is done", async () => {
+  const hub = liveHub(canvas(line("e1")));
+  await open(hubOf(doc(canvas(line("e1")))), hub.link);
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  await waitFor(() =>
+    expect(screen.getByTestId("board").textContent).toBe("e1"),
+  );
+
+  report!([el("e1"), el("e2")], { newElement: null, multiElement: el("e2") });
+  expect(hub.text()).toBe(canvas(line("e1")));
+  report!([el("e1"), el("e2")], { newElement: null, multiElement: null });
+  await waitFor(() => expect(hub.text()).toBe(canvas(line("e1"), line("e2"))));
 });

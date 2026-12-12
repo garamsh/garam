@@ -9,7 +9,7 @@ export function CanvasUnreadable({ content }: { content: string }) {
       <p role="alert" className="text-xs text-danger">
         This canvas can’t be read.
       </p>
-      <pre className="rounded-xl border bg-card p-4 text-sm whitespace-pre-wrap break-words">
+      <pre className="max-h-[32rem] overflow-auto rounded-xl border bg-card p-4 text-sm whitespace-pre-wrap break-words">
         {content}
       </pre>
     </div>

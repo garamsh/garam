@@ -46,6 +46,25 @@ of an org, and the groups of the org a member belongs to
 project is listed by its organization alone. Orgs grow by invitation and
 acceptance, not open signup.
 
+**A personal bot a desktop registers is a record of its own, held by
+its owner's membership**
+([ADR-0251](./adr/0251-a-registered-personal-bot-is-a-record-the-organization-addresses-by-mail-its-owners-desktop-takes.md)).
+`platform/internal/registration` keeps it: not an agent, which an
+operator provisions and ADR-0014 keeps out of the members, and not a
+declaration. A desktop registers by `registerDesktopBots`, which
+replaces its whole set in one organization (one representative, up to
+fifty bots; a bot held keeps its GRN), and ends it by
+`endDesktopRegistration`; only the caller's membership is asked.
+`listRegisteredBots` answers each bot with its owner, on `iam:bot.read`.
+A member mails one with `sendRegisteredBotMail`, and the owner's desktop
+lists, takes and answers that mail over its own session
+(`listDesktopMail`, `takeDesktopMail`, `replyToDesktopMail`), the sender
+reading replies with `listMyBotReplies`. Nothing wakes a registered bot.
+A member who leaves or is removed takes their registrations with them.
+`platform/api/openapi.yaml` §registration is authoritative for the
+routes. The desktop's carrier and the organization's screens, roles and
+groups for a registered bot are not built here (#2501 part 2, #2769).
+
 **Members are changed by four operations and an organization always
 keeps an owner** ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-removal-leave-and-ownership-transfer-and-always-keeps-an-owner.md)).
 `updateOrgMember`, `removeOrgMember`, `leaveOrg` and

@@ -349,6 +349,24 @@ func (e BotAvailabilityStatus) Valid() bool {
 	}
 }
 
+// Defines values for BotMailDirection.
+const (
+	In  BotMailDirection = "in"
+	Out BotMailDirection = "out"
+)
+
+// Valid indicates whether the value is a known member of the BotMailDirection enum.
+func (e BotMailDirection) Valid() bool {
+	switch e {
+	case In:
+		return true
+	case Out:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BotPermissionAction.
 const (
 	SecretUse BotPermissionAction = "secret-use"
@@ -1740,6 +1758,34 @@ type BotAvailability struct {
 // BotAvailabilityStatus `True` where the bot can take a message, `False` where its place says it cannot, `Unknown` where garam cannot tell.
 type BotAvailabilityStatus string
 
+// BotMail defines model for BotMail.
+type BotMail struct {
+	Body string `json:"body"`
+
+	// Bot The registered bot's GRN.
+	Bot       string           `json:"bot"`
+	CreatedAt time.Time        `json:"createdAt"`
+	Direction BotMailDirection `json:"direction"`
+	Id        string           `json:"id"`
+	InReplyTo *string          `json:"inReplyTo,omitempty"`
+
+	// Person The member who wrote it, or who it answers.
+	Person string `json:"person"`
+}
+
+// BotMailDirection defines model for BotMail.Direction.
+type BotMailDirection string
+
+// BotMailBody defines model for BotMailBody.
+type BotMailBody struct {
+	Body string `json:"body"`
+}
+
+// BotMailList defines model for BotMailList.
+type BotMailList struct {
+	Mail []BotMail `json:"mail"`
+}
+
 // BotPermissionAction defines model for BotPermissionAction.
 type BotPermissionAction string
 
@@ -2986,6 +3032,35 @@ type ProjectPatch struct {
 	Roles *ScopedRoles `json:"roles,omitempty"`
 }
 
+// RegisterDesktopBots defines model for RegisterDesktopBots.
+type RegisterDesktopBots struct {
+	Bots []struct {
+		// Id The bot's identifier on the desktop.
+		Id   string `json:"id"`
+		Name string `json:"name"`
+
+		// Representative Whether it is the desktop's one representative bot.
+		Representative bool `json:"representative"`
+	} `json:"bots"`
+}
+
+// RegisteredBot defines model for RegisteredBot.
+type RegisteredBot struct {
+	Grn   string `json:"grn"`
+	Name  string `json:"name"`
+	Owner struct {
+		Grn  string `json:"grn"`
+		Name string `json:"name"`
+	} `json:"owner"`
+	RegisteredAt   time.Time `json:"registeredAt"`
+	Representative bool      `json:"representative"`
+}
+
+// RegisteredBotList defines model for RegisteredBotList.
+type RegisteredBotList struct {
+	Bots []RegisteredBot `json:"bots"`
+}
+
 // Registry defines model for Registry.
 type Registry struct {
 	Services []RegistryService `json:"services"`
@@ -3239,6 +3314,9 @@ type ContractVersion = string
 // DeclarationID defines model for declaration.
 type DeclarationID = string
 
+// Desktop defines model for desktop.
+type Desktop = string
+
 // GroupSlug defines model for group.
 type GroupSlug = string
 
@@ -3256,6 +3334,9 @@ type KeyID = string
 
 // Limit defines model for limit.
 type Limit = int
+
+// Mail defines model for mail.
+type Mail = string
 
 // MemberGrn defines model for member.
 type MemberGrn = string
@@ -3290,6 +3371,9 @@ type ProjectSlug = string
 // Provider defines model for provider.
 type Provider = string
 
+// RegisteredBotSlug defines model for registeredBotSlug.
+type RegisteredBotSlug = string
+
 // ContractError defines model for ContractError.
 type ContractError = Error
 
@@ -3297,6 +3381,12 @@ type ContractError = Error
 type OauthCallbackParams struct {
 	Code  string `form:"code" json:"code"`
 	State string `form:"state" json:"state"`
+}
+
+// ListMyBotRepliesParams defines parameters for ListMyBotReplies.
+type ListMyBotRepliesParams struct {
+	// Before Only replies stored before this time.
+	Before *time.Time `form:"before,omitempty" json:"before,omitempty"`
 }
 
 // ListOrgsParams defines parameters for ListOrgs.
@@ -3511,6 +3601,12 @@ type RegisterPasswordJSONRequestBody = PasswordRegistration
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = UserPatch
 
+// ReplyToDesktopMailJSONRequestBody defines body for ReplyToDesktopMail for application/json ContentType.
+type ReplyToDesktopMailJSONRequestBody = BotMailBody
+
+// RegisterDesktopBotsJSONRequestBody defines body for RegisterDesktopBots for application/json ContentType.
+type RegisterDesktopBotsJSONRequestBody = RegisterDesktopBots
+
 // UpdateMyPreferencesJSONRequestBody defines body for UpdateMyPreferences for application/json ContentType.
 type UpdateMyPreferencesJSONRequestBody = PreferencesPatch
 
@@ -3619,6 +3715,9 @@ type UpdateProjectJSONRequestBody = ProjectPatch
 // AddProjectMemberJSONRequestBody defines body for AddProjectMember for application/json ContentType.
 type AddProjectMemberJSONRequestBody = MemberRef
 
+// SendRegisteredBotMailJSONRequestBody defines body for SendRegisteredBotMail for application/json ContentType.
+type SendRegisteredBotMailJSONRequestBody = BotMailBody
+
 // TransferOrgOwnershipJSONRequestBody defines body for TransferOrgOwnership for application/json ContentType.
 type TransferOrgOwnershipJSONRequestBody = OwnershipTransfer
 
@@ -3678,6 +3777,24 @@ type ServerInterface interface {
 	// UpdateMe Change the signed-in user's nickname.
 	// (PATCH /me)
 	UpdateMe(w http.ResponseWriter, r *http.Request)
+	// ListMyBotReplies List the replies registered bots sent the signed-in person.
+	// (GET /me/bot-replies)
+	ListMyBotReplies(w http.ResponseWriter, r *http.Request, params ListMyBotRepliesParams)
+	// ListDesktopMail List the mail waiting for a desktop's registered bots.
+	// (GET /me/desktops/{desktop}/mail)
+	ListDesktopMail(w http.ResponseWriter, r *http.Request, desktop Desktop)
+	// ReplyToDesktopMail Reply to mail a member sent a registered bot.
+	// (POST /me/desktops/{desktop}/mail/{mail}/replies)
+	ReplyToDesktopMail(w http.ResponseWriter, r *http.Request, desktop Desktop, mail Mail)
+	// TakeDesktopMail Mark mail as taken into the desktop's inbox.
+	// (PUT /me/desktops/{desktop}/mail/{mail}/taken)
+	TakeDesktopMail(w http.ResponseWriter, r *http.Request, desktop Desktop, mail Mail)
+	// EndDesktopRegistration Remove every bot a desktop registered with an organization. Requires membership of it.
+	// (DELETE /me/desktops/{desktop}/organizations/{org}/bots)
+	EndDesktopRegistration(w http.ResponseWriter, r *http.Request, desktop Desktop, org Org)
+	// RegisterDesktopBots Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
+	// (PUT /me/desktops/{desktop}/organizations/{org}/bots)
+	RegisterDesktopBots(w http.ResponseWriter, r *http.Request, desktop Desktop, org Org)
 	// GetMyPreferences Read the signed-in user's preferences.
 	// (GET /me/preferences)
 	GetMyPreferences(w http.ResponseWriter, r *http.Request)
@@ -4002,6 +4119,12 @@ type ServerInterface interface {
 	// RemoveProjectMember Remove a member from a project. Requires the `admin` role.
 	// (DELETE /orgs/{org}/projects/{project}/members/{member})
 	RemoveProjectMember(w http.ResponseWriter, r *http.Request, org Org, projectSlug ProjectSlug, memberGrn MemberGrn)
+	// ListRegisteredBots List the personal bots registered with an organization, each with its owner. Requires the `member` role.
+	// (GET /orgs/{org}/registered-bots)
+	ListRegisteredBots(w http.ResponseWriter, r *http.Request, org Org)
+	// SendRegisteredBotMail Mail a registered bot. Requires the `member` role.
+	// (POST /orgs/{org}/registered-bots/{bot}/mail)
+	SendRegisteredBotMail(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug)
 	// SearchOrg Find an organization's people, agents, teams, policies and projects by name. Requires the `member` role.
 	// (GET /orgs/{org}/search)
 	SearchOrg(w http.ResponseWriter, r *http.Request, org Org, params SearchOrgParams)
@@ -4372,6 +4495,205 @@ func (siw *ServerInterfaceWrapper) UpdateMe(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyBotReplies operation middleware
+func (siw *ServerInterfaceWrapper) ListMyBotReplies(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMyBotRepliesParams
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyBotReplies(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDesktopMail operation middleware
+func (siw *ServerInterfaceWrapper) ListDesktopMail(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "desktop" -------------
+	var desktop Desktop
+
+	err = runtime.BindStyledParameterWithOptions("simple", "desktop", r.PathValue("desktop"), &desktop, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "desktop", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDesktopMail(w, r, desktop)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplyToDesktopMail operation middleware
+func (siw *ServerInterfaceWrapper) ReplyToDesktopMail(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "desktop" -------------
+	var desktop Desktop
+
+	err = runtime.BindStyledParameterWithOptions("simple", "desktop", r.PathValue("desktop"), &desktop, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "desktop", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "mail" -------------
+	var mail Mail
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mail", r.PathValue("mail"), &mail, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mail", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplyToDesktopMail(w, r, desktop, mail)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TakeDesktopMail operation middleware
+func (siw *ServerInterfaceWrapper) TakeDesktopMail(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "desktop" -------------
+	var desktop Desktop
+
+	err = runtime.BindStyledParameterWithOptions("simple", "desktop", r.PathValue("desktop"), &desktop, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "desktop", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "mail" -------------
+	var mail Mail
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mail", r.PathValue("mail"), &mail, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mail", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TakeDesktopMail(w, r, desktop, mail)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EndDesktopRegistration operation middleware
+func (siw *ServerInterfaceWrapper) EndDesktopRegistration(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "desktop" -------------
+	var desktop Desktop
+
+	err = runtime.BindStyledParameterWithOptions("simple", "desktop", r.PathValue("desktop"), &desktop, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "desktop", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndDesktopRegistration(w, r, desktop, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RegisterDesktopBots operation middleware
+func (siw *ServerInterfaceWrapper) RegisterDesktopBots(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "desktop" -------------
+	var desktop Desktop
+
+	err = runtime.BindStyledParameterWithOptions("simple", "desktop", r.PathValue("desktop"), &desktop, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "desktop", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RegisterDesktopBots(w, r, desktop, org)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8530,6 +8852,67 @@ func (siw *ServerInterfaceWrapper) RemoveProjectMember(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListRegisteredBots operation middleware
+func (siw *ServerInterfaceWrapper) ListRegisteredBots(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRegisteredBots(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendRegisteredBotMail operation middleware
+func (siw *ServerInterfaceWrapper) SendRegisteredBotMail(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bot" -------------
+	var registeredBotSlug RegisteredBotSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bot", r.PathValue("bot"), &registeredBotSlug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bot", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendRegisteredBotMail(w, r, org, registeredBotSlug)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SearchOrg operation middleware
 func (siw *ServerInterfaceWrapper) SearchOrg(w http.ResponseWriter, r *http.Request) {
 
@@ -8924,6 +9307,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/installations/{installation}/instances/{instance}/registration-token", wrapper.ReissueInstanceRegistrationToken)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/installations/{installation}/instances/{instance}/keys", wrapper.ListInstanceKeys)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/installations/{installation}/instances/{instance}/keys/{kid}", wrapper.RevokeInstanceKey)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/desktops/{desktop}/organizations/{org}/bots", wrapper.EndDesktopRegistration)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/desktops/{desktop}/organizations/{org}/bots", wrapper.RegisterDesktopBots)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/desktops/{desktop}/mail", wrapper.ListDesktopMail)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/desktops/{desktop}/mail/{mail}/taken", wrapper.TakeDesktopMail)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/desktops/{desktop}/mail/{mail}/replies", wrapper.ReplyToDesktopMail)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/bot-replies", wrapper.ListMyBotReplies)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/registered-bots", wrapper.ListRegisteredBots)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/mail", wrapper.SendRegisteredBotMail)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/bot-usage", wrapper.GetBotUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/bots/{bot}/availability", wrapper.GetBotAvailability)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/bots/{bot}/permission-checks", wrapper.CheckBotPermissions)

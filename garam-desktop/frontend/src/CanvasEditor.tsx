@@ -198,7 +198,7 @@ export function CanvasEditor({
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${found.name.replace(/[\\/:*?"<>|]/g, "_") || "Page"}.png`;
+      link.download = `${found.name.replace(/[\\/:*?"<>|]/g, "_") || t("canvas.page")}.png`;
       link.click();
       URL.revokeObjectURL(url);
     } catch (err) {

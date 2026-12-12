@@ -13,6 +13,7 @@ import { LanguageProvider } from "./i18n";
 import { Inbox } from "./Inbox";
 import { ItemForm, ItemView } from "./ItemView";
 import { MailForm } from "./MailForm";
+import { MailList } from "./MailList";
 import { ProcessFlow, ProcessForm, StateBadge } from "./ProcessFlow";
 import { Products } from "./Products";
 import { productHub, stubHub } from "./stubHub";
@@ -189,4 +190,59 @@ test("an item's state is in Korean", () => {
   korean(<StateBadge state={ItemState.StateDone} />);
 
   expect(screen.getByText("완료")).toBeTruthy();
+});
+
+test("a held mail's conversation is in Korean", async () => {
+  korean(
+    <HeldMail
+      core={core}
+      held={{ id: "h1", sender: "ada", recipient: "bo", body: "hi" } as never}
+      names={names}
+      done={vi.fn()}
+      leave={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "대화" }));
+
+  expect(
+    await screen.findByText("ada와(과) bo은(는) 아직 대화한 적이 없습니다."),
+  ).toBeTruthy();
+});
+
+const mail = (id: string) =>
+  ({
+    id,
+    sender: "ada",
+    recipient: "owner",
+    body: "hi",
+    read: false,
+    sentAt: "2026-12-11T15:30:00Z",
+  }) as never;
+
+test("a mail list is in Korean", () => {
+  korean(<MailList label="메일" mails={[mail("m1")]} names={names} />);
+
+  expect(screen.getByText("읽지 않음")).toBeTruthy();
+});
+
+test("a mail's date shows the 24-hour clock in Korean and English", () => {
+  korean(<MailList label="메일" mails={[mail("m1")]} names={names} />);
+  const korean24 = document.querySelector("time")?.textContent ?? "";
+  cleanup();
+  localStorage.setItem("garam-desktop:language", "en");
+  render(
+    <LanguageProvider
+      core={{ language: async () => "en", setLanguage: async () => "en" }}
+    >
+      <MailList label="Mail" mails={[mail("m1")]} names={names} />
+    </LanguageProvider>,
+  );
+  const english24 = document.querySelector("time")?.textContent ?? "";
+
+  expect(korean24).not.toMatch(/오전|오후/);
+  expect(english24).not.toMatch(/AM|PM/);
+  const at = new Date("2026-12-11T15:30:00Z");
+  const hour = String(at.getHours()).padStart(2, "0");
+  expect(korean24).toContain(`${at.getHours()}시 30분`);
+  expect(english24).toContain(`${hour}:30`);
 });

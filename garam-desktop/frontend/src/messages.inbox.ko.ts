@@ -98,7 +98,7 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "item.woken.told": "다음 담당자에게 알렸습니다",
   "item.woken.held": "보류됨: 승인이 받은 편지함에서 기다립니다",
   "item.woken.denied":
-    "다음 담당자에게 알리지 않았습니다: 깨우기가 거부되었습니다",
+    "다음 담당자에게 알리지 않았습니다: 알림이 거부되었습니다",
   "item.woken.nobody": "아무에게도 알리지 않았습니다",
   "item.finishFailed": "항목을 끝내지 못했습니다: {reason}",
   "item.backTo": "{name}(으)로 돌아가기",

@@ -103,6 +103,7 @@ export const docsEn = {
   "docs.undone": "Undone",
   "docs.undoFailed": "Couldn’t undo the version: {reason}",
   "canvas.unreadable": "This canvas can’t be read.",
+  "canvas.page": "Page",
   "canvas.pages": "Pages",
   "canvas.addPage": "Add page",
   "canvas.exportPng": "Export PNG",

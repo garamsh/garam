@@ -5,7 +5,7 @@ import { CanvasUnreadable } from "./CanvasUnreadable";
 import { DocumentTree } from "./DocumentTree";
 import { Documents } from "./Documents";
 import { Copies, History, Suggestions } from "./DocumentPanels";
-import { CopyWriter, SuggestEditor } from "./DocumentEditor";
+import { CopyWriter, LiveEditor, SuggestEditor } from "./DocumentEditor";
 import { FolderPane } from "./FolderPane";
 import { type HubCore, type HubDocument } from "./hub";
 import { LanguageProvider } from "./i18n";
@@ -145,4 +145,30 @@ test("the suggest and copy forms are in Korean", () => {
   expect(screen.getByRole("button", { name: "사본 저장" })).toBeTruthy();
   expect(screen.getByRole("textbox", { name: "내용" })).toBeTruthy();
   expect(screen.getByRole("textbox", { name: "사본" })).toBeTruthy();
+});
+
+test("a document that cannot be opened is told in Korean", async () => {
+  const link = {
+    join: async () => {
+      throw new Error("offline");
+    },
+    push: async () => {},
+    leave: async () => {},
+    updates: () => () => {},
+  };
+  korean(
+    <LiveEditor
+      core={core}
+      link={link}
+      id="d1"
+      format={"md" as never}
+      suggestions={[]}
+      decide={vi.fn()}
+    />,
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "문서를 열지 못했습니다",
+  );
+  expect(screen.getByRole("button", { name: "다시 참여" })).toBeTruthy();
 });

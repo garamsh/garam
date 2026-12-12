@@ -103,6 +103,7 @@ export const docsKo: Record<keyof typeof docsEn, string> = {
   "docs.undone": "되돌림",
   "docs.undoFailed": "버전을 되돌리지 못했습니다: {reason}",
   "canvas.unreadable": "이 캔버스를 읽을 수 없습니다.",
+  "canvas.page": "페이지",
   "canvas.pages": "페이지",
   "canvas.addPage": "페이지 추가",
   "canvas.exportPng": "PNG로 내보내기",

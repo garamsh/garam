@@ -3,8 +3,8 @@
 // (ADR-0251).
 //
 // A registration is a handshake: the bot's owner asks and an
-// administrator accepts, or an administrator invites a member and the
-// member accepts with a bot. Only the bot's SOUL crosses, and both
+// administrator accepts, or an administrator invites a member, the
+// member answers with a bot's SOUL, and an administrator accepts. Only the bot's SOUL crosses, and both
 // sides can read it before the registration is active. The bot is a
 // principal of its own in the organization, and its owner is a member
 // whose membership holds the registration.
@@ -54,7 +54,7 @@ var (
 	// ErrNotActive refuses mail to a registration that is not active.
 	ErrNotActive = errorx.New(errorx.KindFailedPrecondition, "the registration is not active")
 	// ErrWrongState refuses a step the registration's state does not
-	// allow: approving what is not requested, accepting what is not
+	// allow: approving what is not requested, answering what is not
 	// invited, or changing an ended one.
 	ErrWrongState = errorx.New(errorx.KindFailedPrecondition, "the registration is not in a state that allows this")
 	// ErrSoulChanged refuses an approval of a SOUL that was revised
@@ -190,9 +190,11 @@ type Store interface {
 	// Approve makes the requested bot active, if its SOUL is still the
 	// version the approver read: a later one is ErrSoulChanged.
 	Approve(ctx context.Context, bot grn.GRN, soulVersion int) (Bot, error)
-	// Accept makes the invitation to owner active with offer. A
+	// Answer is the owner's answer to an invitation: it attaches the
+	// offer, SOUL included, and the registration becomes requested, so
+	// an administrator accepts or refuses it with the SOUL in view. A
 	// registration that is not an invitation is ErrWrongState.
-	Accept(ctx context.Context, bot, owner grn.GRN, offer Offer) (Bot, error)
+	Answer(ctx context.Context, bot, owner grn.GRN, offer Offer) (Bot, error)
 	// SetIsolation records how the owner's bot is isolated. An ended
 	// registration is ErrWrongState.
 	SetIsolation(ctx context.Context, bot, owner grn.GRN, isolation Isolation) (Bot, error)

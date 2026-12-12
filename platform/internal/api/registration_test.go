@@ -92,7 +92,7 @@ func (m *memoryRegistrations) Approve(_ context.Context, g grn.GRN, version int)
 	return *b, nil
 }
 
-func (m *memoryRegistrations) Accept(_ context.Context, g, owner grn.GRN, offer registration.Offer) (registration.Bot, error) {
+func (m *memoryRegistrations) Answer(_ context.Context, g, owner grn.GRN, offer registration.Offer) (registration.Bot, error) {
 	b, err := m.owned(g, owner)
 	if err != nil {
 		return registration.Bot{}, err
@@ -101,7 +101,7 @@ func (m *memoryRegistrations) Accept(_ context.Context, g, owner grn.GRN, offer 
 		return registration.Bot{}, registration.ErrWrongState
 	}
 	b.Name, b.RunsOn, b.Isolation, b.Soul, b.SoulVersion = offer.Name, offer.RunsOn, offer.Isolation, offer.Soul, 1
-	b.State, b.DecidedAt = registration.StateActive, time.Unix(1, 0).UTC()
+	b.State = registration.StateRequested
 	return *b, nil
 }
 
@@ -308,9 +308,11 @@ func TestRegistration_AnOwnerRequestsAndAnAdministratorAccepts(t *testing.T) {
 	assert.Equal(t, http.StatusCreated, f.do(t, "POST", f.botPath(bot, "/mail"), `{"body":"hi"}`, f.reader).Code)
 }
 
-// TestRegistration_TheOrganizationInvitesAndTheOwnerAccepts holds the
-// handshake the organization starts.
-func TestRegistration_TheOrganizationInvitesAndTheOwnerAccepts(t *testing.T) {
+// TestRegistration_TheOrganizationInvitesTheOwnerAnswersAndAnAdministratorAccepts
+// holds the handshake the organization starts: the owner answers by
+// attaching the SOUL, the registration is then requested, and it is
+// active only once an administrator accepts it with the SOUL in view.
+func TestRegistration_TheOrganizationInvitesTheOwnerAnswersAndAnAdministratorAccepts(t *testing.T) {
 	f := newRegistrationFixture(t)
 	invite := `{"user":"` + userGRNOf("member-sub").String() + `","name":"Triage"}`
 
@@ -322,20 +324,33 @@ func TestRegistration_TheOrganizationInvitesAndTheOwnerAccepts(t *testing.T) {
 	bot := decodeBody[apigen.RegisteredBot](t, rec)
 	assert.Equal(t, apigen.RegisteredBotStateInvited, bot.State)
 	assert.Equal(t, apigen.RegisteredBotStartedByOrganization, bot.StartedBy)
+	assert.Nil(t, bot.Soul, "an invitation holds no SOUL")
 
 	assert.Equal(t, http.StatusConflict, f.do(t, "POST", f.botPath(bot, "/mail"), `{"body":"hi"}`, f.reader).Code, "an invitation takes no mail")
-	assert.Equal(t, http.StatusNotFound, f.do(t, "POST", f.botPath(bot, "/acceptance"), offerBody, f.reader).Code,
-		"another member cannot accept it")
-	assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", f.botPath(bot, "/acceptance"),
+	assert.Equal(t, http.StatusConflict, f.do(t, "POST", f.botPath(bot, "/approval"), `{"soulVersion":1}`, f.admin).Code,
+		"the organization cannot accept before a SOUL is attached")
+	assert.Equal(t, http.StatusNotFound, f.do(t, "POST", f.botPath(bot, "/answer"), offerBody, f.reader).Code,
+		"another member cannot answer it")
+	assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", f.botPath(bot, "/answer"),
 		`{"name":"T","soul":"","runsOn":"cluster","isolation":"isolated"}`, f.member).Code)
-	rec = f.do(t, "POST", f.botPath(bot, "/acceptance"),
+	rec = f.do(t, "POST", f.botPath(bot, "/answer"),
 		`{"name":"Triage","soul":"Sorts issues.","runsOn":"cluster","isolation":"isolated"}`, f.member)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	got := decodeBody[apigen.RegisteredBot](t, rec)
-	assert.Equal(t, apigen.RegisteredBotStateActive, got.State)
+	assert.Equal(t, apigen.RegisteredBotStateRequested, got.State, "answering does not activate it")
 	assert.Nil(t, got.Notice, "a cluster bot is not opened from a member's PC")
+	assert.Equal(t, http.StatusConflict, f.do(t, "POST", f.botPath(bot, "/mail"), `{"body":"hi"}`, f.reader).Code,
+		"still no mail before the administrator accepts")
+	assert.Equal(t, http.StatusConflict, f.do(t, "POST", f.botPath(bot, "/answer"), offerBody, f.member).Code, "answered once")
+
+	read := decodeBody[apigen.RegisteredBot](t, f.do(t, "GET", f.botPath(bot, ""), "", f.admin))
+	require.NotNil(t, read.Soul, "the administrator reads the SOUL before accepting")
+	assert.Equal(t, "Sorts issues.", *read.Soul)
+	assert.Equal(t, http.StatusForbidden, f.do(t, "POST", f.botPath(bot, "/approval"), `{"soulVersion":1}`, f.member).Code)
+	rec = f.do(t, "POST", f.botPath(bot, "/approval"), `{"soulVersion":1}`, f.admin)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, apigen.RegisteredBotStateActive, decodeBody[apigen.RegisteredBot](t, rec).State)
 	assert.Equal(t, http.StatusCreated, f.do(t, "POST", f.botPath(bot, "/mail"), `{"body":"hi"}`, f.reader).Code)
-	assert.Equal(t, http.StatusConflict, f.do(t, "POST", f.botPath(bot, "/acceptance"), offerBody, f.member).Code, "accepted once")
 }
 
 // TestRegistration_EndingKeepsTheRecordAndItsMail holds that ending sets

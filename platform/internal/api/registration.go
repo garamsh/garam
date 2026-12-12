@@ -284,9 +284,10 @@ func (s *Server) ApproveBotRegistration(w http.ResponseWriter, r *http.Request, 
 	writeJSON(w, http.StatusOK, registeredBotToAPI(approved, true))
 }
 
-// AcceptBotInvitation answers the organization's invitation with the
-// bot the member registers.
-func (s *Server) AcceptBotInvitation(w http.ResponseWriter, r *http.Request, orgSlug apigen.Org, bot apigen.RegisteredBotSlug) {
+// AnswerBotInvitation answers the organization's invitation by
+// attaching the bot's SOUL. The registration is then requested, and an
+// administrator accepts it with the SOUL in view.
+func (s *Server) AnswerBotInvitation(w http.ResponseWriter, r *http.Request, orgSlug apigen.Org, bot apigen.RegisteredBotSlug) {
 	c, err := s.registrationCall(r, orgSlug)
 	if err != nil {
 		writeError(w, err)
@@ -307,12 +308,12 @@ func (s *Server) AcceptBotInvitation(w http.ResponseWriter, r *http.Request, org
 		writeError(w, err)
 		return
 	}
-	accepted, err := s.registrations.Accept(r.Context(), b.GRN, c.user.GRN, offer)
+	answered, err := s.registrations.Answer(r.Context(), b.GRN, c.user.GRN, offer)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, registeredBotToAPI(accepted, true))
+	writeJSON(w, http.StatusOK, registeredBotToAPI(answered, true))
 }
 
 // EndBotRegistration ends a registration, which the organization keeps

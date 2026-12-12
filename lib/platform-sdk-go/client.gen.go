@@ -3838,8 +3838,8 @@ type AddProjectMemberJSONRequestBody = MemberRef
 // RequestBotRegistrationJSONRequestBody defines body for RequestBotRegistration for application/json ContentType.
 type RequestBotRegistrationJSONRequestBody = BotOffer
 
-// AcceptBotInvitationJSONRequestBody defines body for AcceptBotInvitation for application/json ContentType.
-type AcceptBotInvitationJSONRequestBody = BotOffer
+// AnswerBotInvitationJSONRequestBody defines body for AnswerBotInvitation for application/json ContentType.
+type AnswerBotInvitationJSONRequestBody = BotOffer
 
 // ApproveBotRegistrationJSONRequestBody defines body for ApproveBotRegistration for application/json ContentType.
 type ApproveBotRegistrationJSONRequestBody = BotApproval
@@ -4552,7 +4552,7 @@ type ClientInterface interface {
 
 	// InviteBotRegistrationWithBody Invite a member to register a personal bot. Requires `iam:bot.register`.
 	//
-	// The organization names a member and the name it asks for. The registration waits as `invited` until that member accepts it with `acceptBotInvitation`, handing over the SOUL.
+	// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4561,7 +4561,7 @@ type ClientInterface interface {
 
 	// InviteBotRegistration Invite a member to register a personal bot. Requires `iam:bot.register`.
 	//
-	// The organization names a member and the name it asks for. The registration waits as `invited` until that member accepts it with `acceptBotInvitation`, handing over the SOUL.
+	// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5476,23 +5476,23 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/registered-bots/{bot} (the `GetBotRegistration` operationId).
 	GetBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AcceptBotInvitationWithBody Accept the organization's invitation with a bot. Requires being its owner.
+	// AnswerBotInvitationWithBody Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
 	//
-	// Makes an `invited` registration `active` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation.
+	// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
 	//
 	// Takes any type of body and a specified content type.
 	//
-	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/acceptance (the `AcceptBotInvitation` operationId).
-	AcceptBotInvitationWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
+	AnswerBotInvitationWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AcceptBotInvitation Accept the organization's invitation with a bot. Requires being its owner.
+	// AnswerBotInvitation Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
 	//
-	// Makes an `invited` registration `active` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation.
+	// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
 	//
 	// Takes a body of the `application/json` content type.
 	//
-	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/acceptance (the `AcceptBotInvitation` operationId).
-	AcceptBotInvitation(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body AcceptBotInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
+	AnswerBotInvitation(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body AnswerBotInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ApproveBotRegistrationWithBody Accept a member's offer. Requires `iam:bot.register`.
 	//
@@ -7001,7 +7001,7 @@ func (c *Client) ListBotRegistrations(ctx context.Context, org Org, reqEditors .
 
 // InviteBotRegistrationWithBody Invite a member to register a personal bot. Requires `iam:bot.register`.
 //
-// The organization names a member and the name it asks for. The registration waits as `invited` until that member accepts it with `acceptBotInvitation`, handing over the SOUL.
+// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7020,7 +7020,7 @@ func (c *Client) InviteBotRegistrationWithBody(ctx context.Context, org Org, con
 
 // InviteBotRegistration Invite a member to register a personal bot. Requires `iam:bot.register`.
 //
-// The organization names a member and the name it asks for. The registration waits as `invited` until that member accepts it with `acceptBotInvitation`, handing over the SOUL.
+// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9045,15 +9045,15 @@ func (c *Client) GetBotRegistration(ctx context.Context, org Org, registeredBotS
 	return c.Client.Do(req)
 }
 
-// AcceptBotInvitationWithBody Accept the organization's invitation with a bot. Requires being its owner.
+// AnswerBotInvitationWithBody Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
 //
-// Makes an `invited` registration `active` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation.
+// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
 //
 // Takes any type of body and a specified content type.
 //
-// Corresponds with POST /orgs/{org}/registered-bots/{bot}/acceptance (the `AcceptBotInvitation` operationId).
-func (c *Client) AcceptBotInvitationWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAcceptBotInvitationRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
+func (c *Client) AnswerBotInvitationWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerBotInvitationRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9064,15 +9064,15 @@ func (c *Client) AcceptBotInvitationWithBody(ctx context.Context, org Org, regis
 	return c.Client.Do(req)
 }
 
-// AcceptBotInvitation Accept the organization's invitation with a bot. Requires being its owner.
+// AnswerBotInvitation Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
 //
-// Makes an `invited` registration `active` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation.
+// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
 //
 // Takes a body of the `application/json` content type.
 //
-// Corresponds with POST /orgs/{org}/registered-bots/{bot}/acceptance (the `AcceptBotInvitation` operationId).
-func (c *Client) AcceptBotInvitation(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body AcceptBotInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAcceptBotInvitationRequest(c.Server, org, registeredBotSlug, body)
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
+func (c *Client) AnswerBotInvitation(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body AnswerBotInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerBotInvitationRequest(c.Server, org, registeredBotSlug, body)
 	if err != nil {
 		return nil, err
 	}
@@ -15888,19 +15888,19 @@ func NewGetBotRegistrationRequest(server string, org Org, registeredBotSlug Regi
 	return req, nil
 }
 
-// NewAcceptBotInvitationRequest calls the generic AcceptBotInvitation builder with application/json body
-func NewAcceptBotInvitationRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body AcceptBotInvitationJSONRequestBody) (*http.Request, error) {
+// NewAnswerBotInvitationRequest calls the generic AnswerBotInvitation builder with application/json body
+func NewAnswerBotInvitationRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body AnswerBotInvitationJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := runtime.JSONMarshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewAcceptBotInvitationRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+	return NewAnswerBotInvitationRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
 }
 
-// NewAcceptBotInvitationRequestWithBody constructs an http.Request for the AcceptBotInvitation method, with any body, and a specified content type
-func NewAcceptBotInvitationRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+// NewAnswerBotInvitationRequestWithBody constructs an http.Request for the AnswerBotInvitation method, with any body, and a specified content type
+func NewAnswerBotInvitationRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -15922,7 +15922,7 @@ func NewAcceptBotInvitationRequestWithBody(server string, org Org, registeredBot
 		return nil, err
 	}
 
-	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/acceptance"
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/answer"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -17158,7 +17158,7 @@ type ClientWithResponsesInterface interface {
 
 	// InviteBotRegistrationWithBodyWithResponse Invite a member to register a personal bot. Requires `iam:bot.register`.
 	//
-	// The organization names a member and the name it asks for. The registration waits as `invited` until that member accepts it with `acceptBotInvitation`, handing over the SOUL.
+	// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17167,7 +17167,7 @@ type ClientWithResponsesInterface interface {
 
 	// InviteBotRegistrationWithResponse Invite a member to register a personal bot. Requires `iam:bot.register`.
 	//
-	// The organization names a member and the name it asks for. The registration waits as `invited` until that member accepts it with `acceptBotInvitation`, handing over the SOUL.
+	// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18190,23 +18190,23 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/registered-bots/{bot} (the `GetBotRegistration` operationId).
 	GetBotRegistrationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*GetBotRegistrationResponse, error)
 
-	// AcceptBotInvitationWithBodyWithResponse Accept the organization's invitation with a bot. Requires being its owner.
+	// AnswerBotInvitationWithBodyWithResponse Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
 	//
-	// Makes an `invited` registration `active` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation.
+	// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/acceptance (the `AcceptBotInvitation` operationId).
-	AcceptBotInvitationWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptBotInvitationResponse, error)
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
+	AnswerBotInvitationWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerBotInvitationResponse, error)
 
-	// AcceptBotInvitationWithResponse Accept the organization's invitation with a bot. Requires being its owner.
+	// AnswerBotInvitationWithResponse Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
 	//
-	// Makes an `invited` registration `active` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation.
+	// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/acceptance (the `AcceptBotInvitation` operationId).
-	AcceptBotInvitationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body AcceptBotInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptBotInvitationResponse, error)
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
+	AnswerBotInvitationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body AnswerBotInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerBotInvitationResponse, error)
 
 	// ApproveBotRegistrationWithBodyWithResponse Accept a member's offer. Requires `iam:bot.register`.
 	//
@@ -27653,7 +27653,7 @@ func (r GetBotRegistrationResponse) ContentType() string {
 	return ""
 }
 
-type AcceptBotInvitationResponse struct {
+type AnswerBotInvitationResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
@@ -27673,47 +27673,47 @@ type AcceptBotInvitationResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r AcceptBotInvitationResponse) GetJSON200() *RegisteredBot {
+func (r AnswerBotInvitationResponse) GetJSON200() *RegisteredBot {
 	return r.JSON200
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r AcceptBotInvitationResponse) GetJSON400() *Error {
+func (r AnswerBotInvitationResponse) GetJSON400() *Error {
 	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r AcceptBotInvitationResponse) GetJSON401() *Error {
+func (r AnswerBotInvitationResponse) GetJSON401() *Error {
 	return r.JSON401
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r AcceptBotInvitationResponse) GetJSON403() *Error {
+func (r AnswerBotInvitationResponse) GetJSON403() *Error {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r AcceptBotInvitationResponse) GetJSON404() *Error {
+func (r AnswerBotInvitationResponse) GetJSON404() *Error {
 	return r.JSON404
 }
 
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r AcceptBotInvitationResponse) GetJSON409() *Error {
+func (r AnswerBotInvitationResponse) GetJSON409() *Error {
 	return r.JSON409
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r AcceptBotInvitationResponse) GetJSON503() *Error {
+func (r AnswerBotInvitationResponse) GetJSON503() *Error {
 	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
-func (r AcceptBotInvitationResponse) GetBody() []byte {
+func (r AnswerBotInvitationResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r AcceptBotInvitationResponse) Status() string {
+func (r AnswerBotInvitationResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -27721,7 +27721,7 @@ func (r AcceptBotInvitationResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r AcceptBotInvitationResponse) StatusCode() int {
+func (r AnswerBotInvitationResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -27729,7 +27729,7 @@ func (r AcceptBotInvitationResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r AcceptBotInvitationResponse) ContentType() string {
+func (r AnswerBotInvitationResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -29524,7 +29524,7 @@ func (c *ClientWithResponses) ListBotRegistrationsWithResponse(ctx context.Conte
 
 // InviteBotRegistrationWithBodyWithResponse Invite a member to register a personal bot. Requires `iam:bot.register`.
 //
-// The organization names a member and the name it asks for. The registration waits as `invited` until that member accepts it with `acceptBotInvitation`, handing over the SOUL.
+// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -29539,7 +29539,7 @@ func (c *ClientWithResponses) InviteBotRegistrationWithBodyWithResponse(ctx cont
 
 // InviteBotRegistrationWithResponse Invite a member to register a personal bot. Requires `iam:bot.register`.
 //
-// The organization names a member and the name it asks for. The registration waits as `invited` until that member accepts it with `acceptBotInvitation`, handing over the SOUL.
+// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -31228,34 +31228,34 @@ func (c *ClientWithResponses) GetBotRegistrationWithResponse(ctx context.Context
 	return ParseGetBotRegistrationResponse(rsp)
 }
 
-// AcceptBotInvitationWithBodyWithResponse Accept the organization's invitation with a bot. Requires being its owner.
+// AnswerBotInvitationWithBodyWithResponse Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
 //
-// Makes an `invited` registration `active` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation.
+// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
-// Corresponds with POST /orgs/{org}/registered-bots/{bot}/acceptance (the `AcceptBotInvitation` operationId).
-func (c *ClientWithResponses) AcceptBotInvitationWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptBotInvitationResponse, error) {
-	rsp, err := c.AcceptBotInvitationWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
+func (c *ClientWithResponses) AnswerBotInvitationWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerBotInvitationResponse, error) {
+	rsp, err := c.AnswerBotInvitationWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseAcceptBotInvitationResponse(rsp)
+	return ParseAnswerBotInvitationResponse(rsp)
 }
 
-// AcceptBotInvitationWithResponse Accept the organization's invitation with a bot. Requires being its owner.
+// AnswerBotInvitationWithResponse Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
 //
-// Makes an `invited` registration `active` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation.
+// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Corresponds with POST /orgs/{org}/registered-bots/{bot}/acceptance (the `AcceptBotInvitation` operationId).
-func (c *ClientWithResponses) AcceptBotInvitationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body AcceptBotInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptBotInvitationResponse, error) {
-	rsp, err := c.AcceptBotInvitation(ctx, org, registeredBotSlug, body, reqEditors...)
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
+func (c *ClientWithResponses) AnswerBotInvitationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body AnswerBotInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerBotInvitationResponse, error) {
+	rsp, err := c.AnswerBotInvitation(ctx, org, registeredBotSlug, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseAcceptBotInvitationResponse(rsp)
+	return ParseAnswerBotInvitationResponse(rsp)
 }
 
 // ApproveBotRegistrationWithBodyWithResponse Accept a member's offer. Requires `iam:bot.register`.
@@ -39010,15 +39010,15 @@ func ParseGetBotRegistrationResponse(rsp *http.Response) (*GetBotRegistrationRes
 	return response, nil
 }
 
-// ParseAcceptBotInvitationResponse parses an HTTP response from a AcceptBotInvitationWithResponse call
-func ParseAcceptBotInvitationResponse(rsp *http.Response) (*AcceptBotInvitationResponse, error) {
+// ParseAnswerBotInvitationResponse parses an HTTP response from a AnswerBotInvitationWithResponse call
+func ParseAnswerBotInvitationResponse(rsp *http.Response) (*AnswerBotInvitationResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &AcceptBotInvitationResponse{
+	response := &AnswerBotInvitationResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

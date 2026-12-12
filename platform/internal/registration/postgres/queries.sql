@@ -41,9 +41,9 @@ UPDATE registered_bots SET state = 'active', decided_at = now()
 WHERE grn = @grn AND state = 'requested' AND soul_version = @soul_version
 RETURNING grn;
 
--- name: AcceptRegisteredBotInvitation :one
+-- name: AnswerRegisteredBotInvitation :one
 UPDATE registered_bots
-SET state = 'active', decided_at = now(), name = @name, runs_on = @runs_on, isolation = @isolation,
+SET state = 'requested', name = @name, runs_on = @runs_on, isolation = @isolation,
     soul = @soul, soul_version = 1
 WHERE grn = @grn AND owner_grn = @owner_grn AND state = 'invited'
 RETURNING grn;

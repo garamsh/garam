@@ -3837,8 +3837,8 @@ type AddProjectMemberJSONRequestBody = MemberRef
 // RequestBotRegistrationJSONRequestBody defines body for RequestBotRegistration for application/json ContentType.
 type RequestBotRegistrationJSONRequestBody = BotOffer
 
-// AcceptBotInvitationJSONRequestBody defines body for AcceptBotInvitation for application/json ContentType.
-type AcceptBotInvitationJSONRequestBody = BotOffer
+// AnswerBotInvitationJSONRequestBody defines body for AnswerBotInvitation for application/json ContentType.
+type AnswerBotInvitationJSONRequestBody = BotOffer
 
 // ApproveBotRegistrationJSONRequestBody defines body for ApproveBotRegistration for application/json ContentType.
 type ApproveBotRegistrationJSONRequestBody = BotApproval
@@ -4271,9 +4271,9 @@ type ServerInterface interface {
 	// GetBotRegistration Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
 	// (GET /orgs/{org}/registered-bots/{bot})
 	GetBotRegistration(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug)
-	// AcceptBotInvitation Accept the organization's invitation with a bot. Requires being its owner.
-	// (POST /orgs/{org}/registered-bots/{bot}/acceptance)
-	AcceptBotInvitation(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug)
+	// AnswerBotInvitation Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
+	// (POST /orgs/{org}/registered-bots/{bot}/answer)
+	AnswerBotInvitation(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug)
 	// ApproveBotRegistration Accept a member's offer. Requires `iam:bot.register`.
 	// (POST /orgs/{org}/registered-bots/{bot}/approval)
 	ApproveBotRegistration(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug)
@@ -9127,8 +9127,8 @@ func (siw *ServerInterfaceWrapper) GetBotRegistration(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
-// AcceptBotInvitation operation middleware
-func (siw *ServerInterfaceWrapper) AcceptBotInvitation(w http.ResponseWriter, r *http.Request) {
+// AnswerBotInvitation operation middleware
+func (siw *ServerInterfaceWrapper) AnswerBotInvitation(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -9152,7 +9152,7 @@ func (siw *ServerInterfaceWrapper) AcceptBotInvitation(w http.ResponseWriter, r 
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AcceptBotInvitation(w, r, org, registeredBotSlug)
+		siw.Handler.AnswerBotInvitation(w, r, org, registeredBotSlug)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9705,7 +9705,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}", wrapper.GetBotRegistration)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/soul", wrapper.ReviseBotSoul)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/approval", wrapper.ApproveBotRegistration)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/acceptance", wrapper.AcceptBotInvitation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/answer", wrapper.AnswerBotInvitation)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/isolation", wrapper.SetBotIsolation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/mail", wrapper.SendRegisteredBotMail)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/bot-usage", wrapper.GetBotUsage)

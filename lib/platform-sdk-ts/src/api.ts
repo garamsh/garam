@@ -1433,7 +1433,7 @@ export interface paths {
         put?: never;
         /**
          * Invite a member to register a personal bot. Requires `iam:bot.register`.
-         * @description The organization names a member and the name it asks for. The registration waits as `invited` until that member accepts it with `acceptBotInvitation`, handing over the SOUL.
+         * @description The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
          */
         post: operations["inviteBotRegistration"];
         delete?: never;
@@ -1506,7 +1506,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/acceptance": {
+    "/orgs/{org}/registered-bots/{bot}/answer": {
         parameters: {
             query?: never;
             header?: never;
@@ -1516,10 +1516,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Accept the organization's invitation with a bot. Requires being its owner.
-         * @description Makes an `invited` registration `active` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation.
+         * Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
+         * @description Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
          */
-        post: operations["acceptBotInvitation"];
+        post: operations["answerBotInvitation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6704,7 +6704,7 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    acceptBotInvitation: {
+    answerBotInvitation: {
         parameters: {
             query?: never;
             header?: never;

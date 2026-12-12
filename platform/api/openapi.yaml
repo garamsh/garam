@@ -3068,8 +3068,9 @@ paths:
       summary: Invite a member to register a personal bot. Requires `iam:bot.register`.
       description: >-
         The organization names a member and the name it asks for. The
-        registration waits as `invited` until that member accepts it with
-        `acceptBotInvitation`, handing over the SOUL.
+        registration waits as `invited` until that member answers it with
+        `answerBotInvitation`, attaching the SOUL. An administrator then
+        accepts or ends it with the SOUL in view.
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -3219,14 +3220,17 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
-  /orgs/{org}/registered-bots/{bot}/acceptance:
+  /orgs/{org}/registered-bots/{bot}/answer:
     post:
-      operationId: acceptBotInvitation
+      operationId: answerBotInvitation
       tags: [registration]
-      summary: Accept the organization's invitation with a bot. Requires being its owner.
+      summary: Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
       description: >-
-        Makes an `invited` registration `active` with the offer the owner
-        sends: the name, the SOUL, where the bot runs and its isolation.
+        Makes an `invited` registration `requested` with the offer the
+        owner sends: the name, the SOUL, where the bot runs and its
+        isolation. It is not active until an administrator accepts it
+        with `approveBotRegistration`, naming the SOUL version read, so
+        the organization reads the SOUL before it is handed over.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'

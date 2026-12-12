@@ -59,8 +59,8 @@ version. There is no representative and no desktop in it.
 The owner requests (`requestBotRegistration`, `reviseBotSoul`) and an
 administrator accepts (`approveBotRegistration`, naming the SOUL
 version read), or the organization invites a member
-(`inviteBotRegistration`) and the owner accepts
-(`acceptBotInvitation`). Accepting, inviting and listing every
+(`inviteBotRegistration`), the owner answers with the SOUL
+(`answerBotInvitation`) and an administrator accepts it. Accepting, inviting and listing every
 registration ask `iam:bot.register`; reading the active ones
 (`listRegisteredBots`) stays `iam:bot.read`, and an owner reads their
 own registrations and SOUL (`listBotRegistrations`,

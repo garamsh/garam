@@ -136,7 +136,9 @@ func TestRegistrationStore_TheHandshakeHoldsAgainstTheSchema(t *testing.T) {
 }
 
 // TestRegistrationStore_AnInvitationWaitsForItsOwner holds the other
-// direction of the handshake.
+// direction of the handshake: the owner answers by attaching the SOUL,
+// and the registration is active only when an administrator accepts
+// it with the SOUL in view.
 func TestRegistrationStore_AnInvitationWaitsForItsOwner(t *testing.T) {
 	ctx := context.Background()
 	w := newRegistrationWorld(t, "reginv")
@@ -151,16 +153,23 @@ func TestRegistrationStore_AnInvitationWaitsForItsOwner(t *testing.T) {
 	assert.Equal(t, registration.StartedByOrganization, b.StartedBy)
 	assert.Zero(t, b.SoulVersion, "an invitation holds no SOUL")
 	_, err = w.store.Approve(ctx, b.GRN, 1)
-	assert.ErrorIs(t, err, registration.ErrWrongState, "the organization cannot accept for the owner")
-	_, err = w.store.Accept(ctx, b.GRN, w.sender, offer)
-	assert.ErrorIs(t, err, registration.ErrBotNotFound, "another member cannot accept it")
-	got, err := w.store.Accept(ctx, b.GRN, w.owner, offer)
+	assert.ErrorIs(t, err, registration.ErrWrongState, "the organization cannot accept before a SOUL is attached")
+	_, err = w.store.Answer(ctx, b.GRN, w.sender, offer)
+	assert.ErrorIs(t, err, registration.ErrBotNotFound, "another member cannot answer it")
+	got, err := w.store.Answer(ctx, b.GRN, w.owner, offer)
 	require.NoError(t, err)
-	assert.Equal(t, registration.StateActive, got.State)
+	assert.Equal(t, registration.StateRequested, got.State)
+	assert.True(t, got.DecidedAt.IsZero(), "nothing is decided yet")
 	assert.Equal(t, "Reads pull requests.", got.Soul)
 	assert.Equal(t, 1, got.SoulVersion)
-	_, err = w.store.Accept(ctx, b.GRN, w.owner, offer)
-	assert.ErrorIs(t, err, registration.ErrWrongState)
+	_, err = w.store.Answer(ctx, b.GRN, w.owner, offer)
+	assert.ErrorIs(t, err, registration.ErrWrongState, "answered once")
+	_, err = w.store.Send(ctx, b.GRN, w.sender, "too early")
+	assert.ErrorIs(t, err, registration.ErrNotActive)
+	active, err := w.store.Approve(ctx, b.GRN, 1)
+	require.NoError(t, err)
+	assert.Equal(t, registration.StateActive, active.State)
+	assert.False(t, active.DecidedAt.IsZero())
 }
 
 // TestRegistrationStore_HoldsItsLimits holds what keeps one member from

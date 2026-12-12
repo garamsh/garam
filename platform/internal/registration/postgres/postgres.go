@@ -118,13 +118,13 @@ func (s *Store) Approve(ctx context.Context, bot grn.GRN, soulVersion int) (regi
 	return s.read(ctx, bot)
 }
 
-func (s *Store) Accept(ctx context.Context, bot, owner grn.GRN, offer registration.Offer) (registration.Bot, error) {
-	_, err := s.q.AcceptRegisteredBotInvitation(ctx, db.AcceptRegisteredBotInvitationParams{
+func (s *Store) Answer(ctx context.Context, bot, owner grn.GRN, offer registration.Offer) (registration.Bot, error) {
+	_, err := s.q.AnswerRegisteredBotInvitation(ctx, db.AnswerRegisteredBotInvitationParams{
 		Name: offer.Name, RunsOn: text(string(offer.RunsOn)), Isolation: text(string(offer.Isolation)),
 		Soul: text(offer.Soul), Grn: bot.String(), OwnerGrn: owner.String(),
 	})
 	if err != nil {
-		return registration.Bot{}, s.refused(ctx, err, bot, &owner, "accept invitation")
+		return registration.Bot{}, s.refused(ctx, err, bot, &owner, "answer invitation")
 	}
 	return s.read(ctx, bot)
 }

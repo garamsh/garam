@@ -11,15 +11,15 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const acceptRegisteredBotInvitation = `-- name: AcceptRegisteredBotInvitation :one
+const answerRegisteredBotInvitation = `-- name: AnswerRegisteredBotInvitation :one
 UPDATE registered_bots
-SET state = 'active', decided_at = now(), name = $1, runs_on = $2, isolation = $3,
+SET state = 'requested', name = $1, runs_on = $2, isolation = $3,
     soul = $4, soul_version = 1
 WHERE grn = $5 AND owner_grn = $6 AND state = 'invited'
 RETURNING grn
 `
 
-type AcceptRegisteredBotInvitationParams struct {
+type AnswerRegisteredBotInvitationParams struct {
 	Name      string
 	RunsOn    pgtype.Text
 	Isolation pgtype.Text
@@ -28,8 +28,8 @@ type AcceptRegisteredBotInvitationParams struct {
 	OwnerGrn  string
 }
 
-func (q *Queries) AcceptRegisteredBotInvitation(ctx context.Context, arg AcceptRegisteredBotInvitationParams) (string, error) {
-	row := q.db.QueryRow(ctx, acceptRegisteredBotInvitation,
+func (q *Queries) AnswerRegisteredBotInvitation(ctx context.Context, arg AnswerRegisteredBotInvitationParams) (string, error) {
+	row := q.db.QueryRow(ctx, answerRegisteredBotInvitation,
 		arg.Name,
 		arg.RunsOn,
 		arg.Isolation,

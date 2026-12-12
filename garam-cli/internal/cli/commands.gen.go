@@ -754,8 +754,8 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "acceptBotInvitation", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/acceptance",
-		Words: []string{"registered-bots", "acceptance"}, Verb: "accept", Short: "Accept the organization's invitation with a bot. Requires being its owner.",
+		ID: "answerBotInvitation", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/answer",
+		Words: []string{"registered-bots"}, Verb: "answer", Short: "Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
@@ -766,7 +766,7 @@ var apiOperations = []apiOperation{
 		BodyType: "application/json",
 		Columns:  []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "endedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewAcceptBotInvitationRequestWithBody(server, path[0], path[1], contentType, body)
+			return sdk.NewAnswerBotInvitationRequestWithBody(server, path[0], path[1], contentType, body)
 		},
 	},
 	{

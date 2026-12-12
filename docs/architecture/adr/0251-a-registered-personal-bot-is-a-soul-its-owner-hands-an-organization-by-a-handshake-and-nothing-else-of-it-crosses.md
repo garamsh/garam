@@ -71,9 +71,10 @@ in the open pull requests.
      Refusing is `endBotRegistration`.
    - The organization **invites**: `inviteBotRegistration` names a
      member and a name and records it as `invited`, started by the
-     organization, with no SOUL. The owner **accepts** with
-     `acceptBotInvitation`, sending the bot's name, SOUL, place and
-     isolation, and it is `active` at once.
+     organization, with no SOUL. The owner **answers** with
+     `answerBotInvitation`, attaching the bot's name, SOUL, place and
+     isolation, and it becomes `requested`, as if the owner had asked;
+     an administrator then accepts or refuses it as above.
    - Either side **ends** it: the owner or an administrator calls
      `endBotRegistration`.
 4. **Accepting is its own action, `iam:bot.register`.** It is held by
@@ -85,12 +86,12 @@ in the open pull requests.
 5. **Only the SOUL crosses, and both sides read it first.** The
    owner and the organization's administrators read the SOUL of a
    `requested` registration before it is accepted; no other member
-   does, and to them the registration is not found. An invitation
-   holds no SOUL, so there the organization reads it only once the
-   owner accepts and it is active; the administrator who invited may
-   end it at once. That is the one place the order is not "both see it
-   first", and it is chosen because an invitation names a member, not a
-   bot: the bot does not yet exist for either side to read.
+   does, and to them the registration is not found. This holds for an
+   invitation too: an invitation holds no SOUL, since it names a member
+   and not a bot, so the owner's answer attaches it and moves the
+   registration to `requested`, and it becomes `active` only when an
+   administrator accepts the version they read. Nothing is handed over
+   that the organization has not been able to read first.
 6. **Where it runs is recorded and shown before acceptance.**
    `runsOn` is `member_pc` or `cluster`, set by the owner with the
    offer and returned by every list. For a bot on a member's PC the
@@ -157,13 +158,11 @@ in the open pull requests.
   that nothing reads yet; the unread mail is bounded by decision 8.
 - An organization that is deleted takes its registrations and their
   mail by the same cascade as its members.
-- The organization of an invitation sees its SOUL after it is
-  active (decision 5).
 
 ## Signs the decision was wrong
 
-- Organizations need to read the SOUL of an invitation before the
-  bot is active, which asks that an invitation carry a draft.
+- Organizations need to invite with a draft SOUL of their own, which
+  an invitation does not carry.
 - A registered bot needs the agent queue's guarantees, such as a
   lease or a signed sender the bot verifies alone.
 - The organization needs to give a registered bot a policy as it does

@@ -25,10 +25,10 @@ func (s *AccountService) Notifications(ctx context.Context) (account.Notificatio
 	return s.gate.Get(ctx)
 }
 
-// SetNotifications keeps which desktop notifications the person wants
-// raised with their account and answers what it kept.
-func (s *AccountService) SetNotifications(ctx context.Context, n account.Notifications) (account.Notifications, error) {
-	return s.gate.Set(ctx, n)
+// SetNotification turns one kind of desktop notification on or off with
+// the person's account and answers all three as it kept them.
+func (s *AccountService) SetNotification(ctx context.Context, kind account.NotificationKind, on bool) (account.Notifications, error) {
+	return s.gate.Set(ctx, kind, on)
 }
 
 // SignedIn reports whether the app holds a live session.
@@ -41,11 +41,23 @@ func (s *AccountService) StartSignIn(ctx context.Context) (account.SignIn, error
 
 // FinishSignIn waits for the person to approve the sign-in.
 func (s *AccountService) FinishSignIn(ctx context.Context) error {
-	return s.client.FinishSignIn(ctx)
+	if err := s.client.FinishSignIn(ctx); err != nil {
+		return err
+	}
+	// Whoever signed in before, their settings are not this person's.
+	s.gate.Reset()
+	_ = s.gate.Refresh(ctx)
+	return nil
 }
 
 // SignOut revokes the session.
-func (s *AccountService) SignOut(ctx context.Context) error { return s.client.SignOut(ctx) }
+func (s *AccountService) SignOut(ctx context.Context) error {
+	err := s.client.SignOut(ctx)
+	// The session is gone or going; the settings are not the next
+	// person's.
+	s.gate.Reset()
+	return err
+}
 
 // Me reads who is signed in.
 func (s *AccountService) Me(ctx context.Context) (account.Person, error) {

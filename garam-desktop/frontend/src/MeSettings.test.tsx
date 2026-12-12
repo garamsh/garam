@@ -166,7 +166,12 @@ test("an empty name cannot be saved", () => {
 });
 
 test("the notifications show what the account keeps and keep each change", async () => {
-  const setNotifications = vi.fn(async (kinds: Kinds) => kinds);
+  const setNotification = vi.fn(async (kind: keyof Kinds, on: boolean) => ({
+    chats: true,
+    handOffs: false,
+    faults: true,
+    [kind]: on,
+  }));
   render(
     <Notifications
       core={{
@@ -175,7 +180,7 @@ test("the notifications show what the account keeps and keep each change", async
           handOffs: false,
           faults: true,
         }),
-        setNotifications,
+        setNotification,
       }}
     />,
   );
@@ -193,11 +198,36 @@ test("the notifications show what the account keeps and keep each change", async
   fireEvent.click(handOffs);
 
   await waitFor(() => expect(handOffs.checked).toBe(true));
-  expect(setNotifications).toHaveBeenCalledWith({
-    chats: true,
-    handOffs: true,
-    faults: true,
-  });
+  expect(setNotification).toHaveBeenCalledWith("handOffs", true);
+  expect(setNotification).toHaveBeenCalledTimes(1);
+});
+
+test("the notifications take no second change while one is on its way", async () => {
+  let answer: (kinds: Kinds) => void = () => {};
+  const setNotification = vi.fn(
+    () => new Promise<Kinds>((resolve) => (answer = resolve)),
+  );
+  render(
+    <Notifications
+      core={{
+        notifications: async () => ({
+          chats: true,
+          handOffs: true,
+          faults: true,
+        }),
+        setNotification,
+      }}
+    />,
+  );
+  const chats = await screen.findByRole("checkbox", { name: /Chats/ });
+  await waitFor(() => expect(chats.matches(":disabled")).toBe(false));
+
+  fireEvent.click(chats);
+  fireEvent.click(screen.getByRole("checkbox", { name: /Hand-offs/ }));
+
+  expect(setNotification).toHaveBeenCalledTimes(1);
+  answer({ chats: false, handOffs: true, faults: true });
+  await waitFor(() => expect(chats.matches(":disabled")).toBe(false));
 });
 
 test("the notifications say so, and stay as they were, when the change is refused", async () => {
@@ -209,7 +239,7 @@ test("the notifications say so, and stay as they were, when the change is refuse
           handOffs: true,
           faults: true,
         }),
-        setNotifications: async () => {
+        setNotification: async () => {
           throw new Error("offline");
         },
       }}
@@ -233,7 +263,12 @@ test("the notifications say so when the account cannot be read", async () => {
         notifications: async () => {
           throw new Error("not signed in");
         },
-        setNotifications: async (kinds) => kinds,
+        setNotification: async (kind, on) => ({
+          chats: true,
+          handOffs: true,
+          faults: true,
+          [kind]: on,
+        }),
       }}
     />,
   );

@@ -46,7 +46,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	gate := app.NewNotifyGate(signedIn.Notifications, signedIn.SetNotifications)
+	gate := app.NewNotifyGate(signedIn.Notifications, signedIn.SetNotification)
 	var window *application.WebviewWindow
 	var wails *application.App
 	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, titles: app.ItemTitles(hub.Products), open: func(event string, data any) {

@@ -41,8 +41,12 @@ export const accountCore = {
   rename: async (name: string) => await AccountService.Rename(name),
   // Which desktop notifications are raised, as the account keeps it.
   notifications: async () => await AccountService.Notifications(),
-  setNotifications: async (kinds: account.Notifications) =>
-    await AccountService.SetNotifications(kinds),
+  // Turns one kind on or off and answers all three as kept.
+  setNotification: async (kind: keyof account.Notifications, on: boolean) =>
+    await AccountService.SetNotification(
+      kind as account.NotificationKind,
+      on,
+    ),
   // The address of garam in a browser.
   web: async () => await AccountService.Web(),
   orgs: async () => await RegistrationService.Orgs(),

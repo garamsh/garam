@@ -111,7 +111,12 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Notifications map[string]bool `json:"notifications"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
-		f.notifications = body.Notifications
+		if f.notifications == nil {
+			f.notifications = map[string]bool{"chats": true, "handOffs": true, "faults": true}
+		}
+		for kind, on := range body.Notifications {
+			f.notifications[kind] = on
+		}
 		send(w, map[string]any{"notifications": f.notifications})
 	case path == "/me/preferences":
 		on := map[string]bool{"chats": true, "handOffs": true, "faults": true}
@@ -500,13 +505,15 @@ func TestNotifications_AreKeptWithTheAccountAndReadBack(t *testing.T) {
 
 	before, err := c.Notifications(t.Context())
 	require.NoError(t, err)
-	kept, err := c.SetNotifications(t.Context(), account.Notifications{Chats: false, HandOffs: true, Faults: false})
+	_, err = c.SetNotification(t.Context(), account.KindChats, false)
+	require.NoError(t, err)
+	kept, err := c.SetNotification(t.Context(), account.KindFaults, false)
 	require.NoError(t, err)
 	after, err := c.Notifications(t.Context())
 	require.NoError(t, err)
 
 	assert.Equal(t, account.Notifications{Chats: true, HandOffs: true, Faults: true}, before, "every kind is on until chosen")
-	assert.Equal(t, account.Notifications{Chats: false, HandOffs: true, Faults: false}, kept)
+	assert.Equal(t, account.Notifications{Chats: false, HandOffs: true, Faults: false}, kept, "the second change keeps the first")
 	assert.Equal(t, kept, after)
 }
 
@@ -515,9 +522,17 @@ func TestNotifications_AnswerARefusalAndKeepNothing(t *testing.T) {
 	c, _ := signedIn(t, f)
 	f.refuse = http.StatusForbidden
 
-	_, err := c.SetNotifications(t.Context(), account.Notifications{})
+	_, err := c.SetNotification(t.Context(), account.KindChats, false)
 
 	require.Error(t, err)
 	assert.Equal(t, errorx.KindPermissionDenied, errorx.KindOf(err))
 	assert.Nil(t, f.notifications)
+}
+
+func TestSetNotification_RefusesAKindThatDoesNotExist(t *testing.T) {
+	c, _ := signedIn(t, newFake())
+
+	_, err := c.SetNotification(t.Context(), "weather", true)
+
+	assert.Equal(t, errorx.KindInvalidArgument, errorx.KindOf(err))
 }

@@ -28,12 +28,19 @@ type kept struct {
 
 func (k *kept) read(context.Context) (account.Notifications, error) { return k.value, k.err }
 
-func (k *kept) save(_ context.Context, n account.Notifications) (account.Notifications, error) {
+func (k *kept) save(_ context.Context, kind account.NotificationKind, on bool) (account.Notifications, error) {
 	if k.err != nil {
 		return account.Notifications{}, k.err
 	}
-	k.value = n
-	return n, nil
+	switch kind {
+	case account.KindChats:
+		k.value.Chats = on
+	case account.KindHandOffs:
+		k.value.HandOffs = on
+	case account.KindFaults:
+		k.value.Faults = on
+	}
+	return k.value, nil
 }
 
 func gateOver(k *kept) *app.NotifyGate { return app.NewNotifyGate(k.read, k.save) }
@@ -59,10 +66,10 @@ func TestNotifyGate_RaisesOnlyWhatTheAccountSays(t *testing.T) {
 }
 
 func TestNotifyGate_HonoursASettingFromTheMomentItIsKept(t *testing.T) {
-	k := &kept{}
+	k := &kept{value: account.Notifications{HandOffs: true}}
 	g := gateOver(k)
 
-	got, err := g.Set(t.Context(), account.Notifications{HandOffs: true})
+	got, err := g.Set(t.Context(), account.KindChats, false)
 
 	require.NoError(t, err)
 	assert.Equal(t, account.Notifications{HandOffs: true}, got)
@@ -77,7 +84,7 @@ func TestNotifyGate_KeepsWhatItHeldWhenTheAccountRefuses(t *testing.T) {
 	require.NoError(t, g.Refresh(t.Context()))
 	k.err = errors.New("down")
 
-	_, err := g.Set(t.Context(), account.Notifications{})
+	_, err := g.Set(t.Context(), account.KindChats, false)
 
 	require.Error(t, err)
 	assert.True(t, g.Allows(chat), "a setting that was not kept is not honoured")
@@ -118,4 +125,26 @@ func TestNotifyGate_DoesNotReportAPersonWhoIsNotSignedIn(t *testing.T) {
 	}
 
 	g.Run(ctx, sleep, func(err error) { t.Error(err) })
+}
+
+func TestNotifyGate_ForgetsAPersonWhoSignedOut(t *testing.T) {
+	k := &kept{value: account.Notifications{}}
+	g := gateOver(k)
+	require.NoError(t, g.Refresh(t.Context()))
+	require.False(t, g.Allows(chat))
+
+	g.Reset()
+
+	assert.True(t, g.Allows(chat), "the next person starts with every kind raised")
+}
+
+func TestNotifyGate_ForgetsWhatTheSessionNoLongerReaches(t *testing.T) {
+	k := &kept{value: account.Notifications{}}
+	g := gateOver(k)
+	require.NoError(t, g.Refresh(t.Context()))
+	k.err = errorx.New(errorx.KindUnauthenticated, "session ended")
+
+	assert.Error(t, g.Refresh(t.Context()))
+
+	assert.True(t, g.Allows(chat))
 }

@@ -68,11 +68,11 @@ export function Rename(name: string): $CancellablePromise<string> {
 }
 
 /**
- * SetNotifications keeps which desktop notifications the person wants
- * raised with their account and answers what it kept.
+ * SetNotification turns one kind of desktop notification on or off with
+ * the person's account and answers all three as it kept them.
  */
-export function SetNotifications(n: account$0.Notifications): $CancellablePromise<account$0.Notifications> {
-    return $Call.ByID(2939494994, n);
+export function SetNotification(kind: account$0.NotificationKind, on: boolean): $CancellablePromise<account$0.Notifications> {
+    return $Call.ByID(373395413, kind, on);
 }
 
 /**

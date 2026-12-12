@@ -179,7 +179,10 @@ elsewhere is honoured here, and at once when the person saves one in
 Settings › Notifications (`app.NotifyGate`). The notifiers still read
 and claim what they find, so a kind turned off is dropped, not held
 back until it is turned on. Until the account has answered, as when the
-app starts offline or signed out, every kind is raised.
+app starts offline or signed out, every kind is raised. Signing out, or a session that has ended, forgets the
+settings, so the next person does not inherit them. A change sends the
+one kind that changed, so it does not undo another made at the same
+time.
 
 ## The two paths
 

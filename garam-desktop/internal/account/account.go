@@ -147,16 +147,37 @@ func (c *Client) Notifications(ctx context.Context) (Notifications, error) {
 	return notificationsOf(resp.JSON200.Notifications), nil
 }
 
-// SetNotifications keeps which notifications the signed-in person wants
-// with their account and answers what the platform kept.
-func (c *Client) SetNotifications(ctx context.Context, n Notifications) (Notifications, error) {
+// NotificationKind names one of the notifications.
+type NotificationKind string
+
+// The kinds of notification.
+const (
+	KindChats    NotificationKind = "chats"
+	KindHandOffs NotificationKind = "handOffs"
+	KindFaults   NotificationKind = "faults"
+)
+
+// SetNotification turns one kind of notification on or off for the
+// signed-in person and answers all three as the platform kept them. It
+// sends that kind alone, so a change made at the same time to another
+// kind, here or on another computer, is not undone.
+func (c *Client) SetNotification(ctx context.Context, kind NotificationKind, on bool) (Notifications, error) {
+	patch := platformsdk.NotificationsPatch{}
+	switch kind {
+	case KindChats:
+		patch.Chats = &on
+	case KindHandOffs:
+		patch.HandOffs = &on
+	case KindFaults:
+		patch.Faults = &on
+	default:
+		return Notifications{}, errorx.New(errorx.KindInvalidArgument, "no such notification: "+string(kind))
+	}
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return Notifications{}, err
 	}
-	resp, err := api.UpdateMyPreferencesWithResponse(ctx, platformsdk.PreferencesPatch{
-		Notifications: &platformsdk.NotificationsPatch{Chats: &n.Chats, HandOffs: &n.HandOffs, Faults: &n.Faults},
-	})
+	resp, err := api.UpdateMyPreferencesWithResponse(ctx, platformsdk.PreferencesPatch{Notifications: &patch})
 	if err != nil {
 		return Notifications{}, errorx.Wrap(err, "change the notification settings", errorx.KindUnavailable)
 	}

@@ -2111,6 +2111,14 @@ ADRs:
   the bot and its memory; the app shows the owner beside each
   registered bot; garam's own registered-bot model stays #2501's;
   amends 0225 in wording; accepted, built in part (#2765)
+- [0250](./adr/0250-a-person-has-a-default-cluster-instance-of-their-own-in-a-namespace-user-id-under-the-same-plan-table.md)
+  — a person has a default-cluster instance of their own, written on
+  their first placement and owned through `user_grn`; their bots run in
+  the namespace `user-<id>` that the one `grn.NamespaceOf` gives, under
+  the plan table's personal plan (tentative, settings only), placed
+  through `/me/default-cluster/declarations`; amends 0246 and 0247
+  where they say only organizations hold one; accepted, built in part
+  (#2766; own cluster #2771, desktop #2772)
 - [0251](./adr/0251-a-registered-personal-bot-is-a-record-the-organization-addresses-by-mail-its-owners-desktop-takes.md)
   — a registered personal bot is a record of its own, held by its
   owner's membership, that a desktop registers by replacing its set and

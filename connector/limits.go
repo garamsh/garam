@@ -40,13 +40,31 @@ type Limits struct {
 	Plans map[string]Plan `json:"plans"`
 	// Organizations names the plan of an organization, by its GRN.
 	Organizations map[string]string `json:"organizations,omitempty"`
+	// PersonalPlan names the plan a person's own bots hold, from the
+	// one plan table the organizations use (ADR-0250). Empty is the
+	// DefaultPlan.
+	PersonalPlan string `json:"personalPlan,omitempty"`
+	// People names the plan of a person, by their GRN, where it is not
+	// PersonalPlan.
+	People map[string]string `json:"people,omitempty"`
 }
 
-// PlanOf answers the plan the organization holds.
-func (l Limits) PlanOf(org string) Plan {
+// PlanOf answers the plan the organization or the person owner names
+// holds.
+func (l Limits) PlanOf(owner string) Plan {
 	name := l.DefaultPlan
-	// ParseLimits keys Organizations by the canonical form alone.
-	if canonical, err := grn.CanonicalOrganization(org); err == nil {
+	// ParseLimits keys Organizations and People by the canonical form
+	// alone.
+	switch canonical, err := grn.CanonicalOwner(owner); {
+	case err != nil:
+	case grn.IsPerson(canonical):
+		if l.PersonalPlan != "" {
+			name = l.PersonalPlan
+		}
+		if held, ok := l.People[canonical]; ok {
+			name = held
+		}
+	default:
 		if held, ok := l.Organizations[canonical]; ok {
 			name = held
 		}
@@ -83,6 +101,28 @@ func ParseLimits(content io.Reader) (Limits, error) {
 	}
 	if err := check(limits.DefaultPlan); err != nil {
 		return Limits{}, err
+	}
+	if limits.PersonalPlan != "" {
+		if err := check(limits.PersonalPlan); err != nil {
+			return Limits{}, err
+		}
+	}
+	people := make(map[string]string, len(limits.People))
+	for person, name := range limits.People {
+		if err := check(name); err != nil {
+			return Limits{}, errorx.Wrap(err, "person "+person)
+		}
+		canonical, err := grn.CanonicalOwner(person)
+		if err != nil || !grn.IsPerson(canonical) {
+			return Limits{}, invalid("limits: " + person + " names no person")
+		}
+		if _, dup := people[canonical]; dup {
+			return Limits{}, invalid("limits: more than one key names the person " + canonical)
+		}
+		people[canonical] = name
+	}
+	if limits.People != nil {
+		limits.People = people
 	}
 	// Each organization is keyed in its canonical form, whichever form
 	// the file wrote, and two keys of one organization are refused.

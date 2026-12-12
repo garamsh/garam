@@ -3601,6 +3601,12 @@ type RegisterPasswordJSONRequestBody = PasswordRegistration
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = UserPatch
 
+// CreateMyDeclarationJSONRequestBody defines body for CreateMyDeclaration for application/json ContentType.
+type CreateMyDeclarationJSONRequestBody = DeclarationWrite
+
+// PutMyDeclarationJSONRequestBody defines body for PutMyDeclaration for application/json ContentType.
+type PutMyDeclarationJSONRequestBody = DeclarationWrite
+
 // ReplyToDesktopMailJSONRequestBody defines body for ReplyToDesktopMail for application/json ContentType.
 type ReplyToDesktopMailJSONRequestBody = BotMailBody
 
@@ -3780,6 +3786,21 @@ type ServerInterface interface {
 	// ListMyBotReplies List the replies registered bots sent the signed-in person.
 	// (GET /me/bot-replies)
 	ListMyBotReplies(w http.ResponseWriter, r *http.Request, params ListMyBotRepliesParams)
+	// ListMyDeclarations List the declarations the signed-in person placed on their own default-cluster instance.
+	// (GET /me/default-cluster/declarations)
+	ListMyDeclarations(w http.ResponseWriter, r *http.Request)
+	// CreateMyDeclaration Place a new declaration on the signed-in person's own default-cluster instance.
+	// (POST /me/default-cluster/declarations)
+	CreateMyDeclaration(w http.ResponseWriter, r *http.Request)
+	// DeleteMyDeclaration Tombstone a declaration the signed-in person placed.
+	// (DELETE /me/default-cluster/declarations/{declaration})
+	DeleteMyDeclaration(w http.ResponseWriter, r *http.Request, declarationID DeclarationID)
+	// GetMyDeclaration Read one live declaration the signed-in person placed.
+	// (GET /me/default-cluster/declarations/{declaration})
+	GetMyDeclaration(w http.ResponseWriter, r *http.Request, declarationID DeclarationID)
+	// PutMyDeclaration Place a declaration on the signed-in person's own instance under the identifier named, or its next generation.
+	// (PUT /me/default-cluster/declarations/{declaration})
+	PutMyDeclaration(w http.ResponseWriter, r *http.Request, declarationID DeclarationID)
 	// ListDesktopMail List the mail waiting for a desktop's registered bots.
 	// (GET /me/desktops/{desktop}/mail)
 	ListDesktopMail(w http.ResponseWriter, r *http.Request, desktop Desktop)
@@ -4528,6 +4549,112 @@ func (siw *ServerInterfaceWrapper) ListMyBotReplies(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMyBotReplies(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyDeclarations operation middleware
+func (siw *ServerInterfaceWrapper) ListMyDeclarations(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyDeclarations(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMyDeclaration operation middleware
+func (siw *ServerInterfaceWrapper) CreateMyDeclaration(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMyDeclaration(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMyDeclaration operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMyDeclaration(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "declaration" -------------
+	var declarationID DeclarationID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "declaration", r.PathValue("declaration"), &declarationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "declaration", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMyDeclaration(w, r, declarationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyDeclaration operation middleware
+func (siw *ServerInterfaceWrapper) GetMyDeclaration(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "declaration" -------------
+	var declarationID DeclarationID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "declaration", r.PathValue("declaration"), &declarationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "declaration", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyDeclaration(w, r, declarationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutMyDeclaration operation middleware
+func (siw *ServerInterfaceWrapper) PutMyDeclaration(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "declaration" -------------
+	var declarationID DeclarationID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "declaration", r.PathValue("declaration"), &declarationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "declaration", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutMyDeclaration(w, r, declarationID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9324,6 +9451,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/installations/{installation}/instances/{instance}/declarations/{declaration}", wrapper.DeleteInstanceDeclaration)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/installations/{installation}/instances/{instance}/declarations/{declaration}", wrapper.GetInstanceDeclaration)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/installations/{installation}/instances/{instance}/declarations/{declaration}", wrapper.PutInstanceDeclaration)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/default-cluster/declarations", wrapper.ListMyDeclarations)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/default-cluster/declarations", wrapper.CreateMyDeclaration)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/default-cluster/declarations/{declaration}", wrapper.DeleteMyDeclaration)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/default-cluster/declarations/{declaration}", wrapper.GetMyDeclaration)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/default-cluster/declarations/{declaration}", wrapper.PutMyDeclaration)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/operators", wrapper.ListOperators)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/operators", wrapper.RegisterOperator)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/operators/{operator}", wrapper.DeleteOperator)

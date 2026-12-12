@@ -83,6 +83,24 @@ func TestContained_EachOrganizationAppliesOnlyInItsNamespaceAndReportsOnlyItsObj
 	}
 }
 
+func TestContained_APersonAppliesOnlyInTheirOwnNamespaceUnderThePersonalPlan(t *testing.T) {
+	kube := clustertest.New()
+	applier := defaultcluster.NewContained(kube, limits(t))
+	ada := defaultcluster.Instance{GRN: "grn:user-ada/iam/instance/1", Org: "grn:root/iam/user/ada"}
+
+	assert.Equal(t, declaration.Applied,
+		apply(t, applier, ada, "id", object(t, "Bot", "user-ada", "bot", nil)).Result)
+	assert.Equal(t, 1, kube.Count("user-ada", "Bot"))
+	refused := apply(t, applier, ada, "id2", object(t, "Bot", "user-ada", "second", nil))
+	assert.Equal(t, declaration.Refused, refused.Result, "the free plan admits one bot")
+	conflict := apply(t, applier, ada, "id3", object(t, "Bot", "org-a", "other", nil))
+	assert.Equal(t, declaration.Conflict, conflict.Result)
+	assert.Contains(t, conflict.Message, `"user-ada"`)
+	seen, err := applier.Observe(t.Context(), ada)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"user-ada"}, seen.Namespaces)
+}
+
 func TestContained_NeitherOrganizationTouchesTheOthersNamespace(t *testing.T) {
 	kube := clustertest.New()
 	applier := defaultcluster.NewContained(kube, limits(t))

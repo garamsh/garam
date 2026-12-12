@@ -1,7 +1,7 @@
 import { Button } from "@garam/design/ui/button";
 import { useState } from "react";
 
-import { useFormat } from "./i18n";
+import { useFormat, useT } from "./i18n";
 import type { Mail } from "./hub";
 import { Markdown } from "./Markdown";
 import type { Names } from "./names";
@@ -23,6 +23,7 @@ export function MailList({
   actions?: (mail: Mail) => React.ReactNode;
 }) {
   const format = useFormat();
+  const t = useT();
   const [open, setOpen] = useState<string>();
   return (
     <ul aria-label={label} className="divide-y rounded-xl border bg-card">
@@ -46,7 +47,7 @@ export function MailList({
               </span>
               {!mail.read && (
                 <span className="text-xs font-semibold text-primary">
-                  Unread
+                  {t("mail.unread")}
                 </span>
               )}
               <time
@@ -78,11 +79,12 @@ export function MailList({
 
 // What a reply button turns into: the form that answers the mail.
 export function Reply({ children }: { children: React.ReactNode }) {
+  const t = useT();
   const [replying, setReplying] = useState(false);
   if (replying) return <div className="w-full">{children}</div>;
   return (
     <Button variant="outline" size="sm" onClick={() => setReplying(true)}>
-      Reply
+      {t("mail.reply")}
     </Button>
   );
 }

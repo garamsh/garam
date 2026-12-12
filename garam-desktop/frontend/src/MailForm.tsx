@@ -2,6 +2,7 @@ import { Button } from "@garam/design/ui/button";
 import { Textarea } from "@garam/design/ui/textarea";
 import { useState } from "react";
 
+import { useT } from "./i18n";
 import { message } from "./message";
 
 // A mail being written. The draft stays until the core has taken it.
@@ -12,6 +13,7 @@ export function MailForm({
   label: string;
   send: (body: string) => Promise<void>;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
@@ -29,7 +31,7 @@ export function MailForm({
         setSent(true);
       },
       (error) => {
-        setFailure(`Couldn’t send the mail: ${message(error)}`);
+        setFailure(t("mail.sendFailed", { reason: message(error) }));
         setSending(false);
       },
     );
@@ -54,11 +56,11 @@ export function MailForm({
       <div className="flex items-center gap-3">
         {sent && (
           <span role="status" className="text-xs text-muted-foreground">
-            Mail sent
+            {t("mail.sent")}
           </span>
         )}
         <Button type="submit" disabled={sending || !draft.trim()}>
-          Send mail
+          {t("mail.send")}
         </Button>
       </div>
     </form>

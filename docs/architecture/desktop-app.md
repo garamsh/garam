@@ -184,6 +184,23 @@ settings, so the next person does not inherit them. A change sends the
 one kind that changed, so it does not undo another made at the same
 time.
 
+## Language
+
+The page's words are English in `frontend/src/messages.en.ts` and
+Korean in `messages.ko.ts`, a record of every English word, so a word
+missing from Korean fails the type check. `i18n.tsx` holds the choice
+(`en`, `ko` or `system`) and gives a component its words through
+`useT()`; with no provider the words are English. The choice is kept
+with the account (`preferences.language`, [users.md](./users.md)) and
+this PC keeps a copy in `localStorage`, which the first screen uses
+before the account has answered and which stands where it cannot be
+reached; signing out forgets the copy, so the next account does not
+start in this one's language. `system` is Korean where the computer's language is Korean and
+English otherwise. The shell (sidebar, menu, account menu, Settings'
+list) and the Settings sections Notifications and Look and language are
+translated; the other screens, and the words the Go core writes (a
+notification's text, an error), are still English.
+
 ## The two paths
 
 - **The PC's own place:** `garam-desktop/internal/place/`, built: the

@@ -2106,7 +2106,13 @@ export interface components {
         };
         Preferences: {
             notifications: components["schemas"]["Notifications"];
+            language: components["schemas"]["Language"];
         };
+        /**
+         * @description The language of the apps' words: English, Korean, or the one the computer uses.
+         * @enum {string}
+         */
+        Language: "system" | "en" | "ko";
         /** @description Which desktop notifications are raised. */
         Notifications: {
             /** @description A bot writes to the person or replies. */
@@ -2118,6 +2124,7 @@ export interface components {
         };
         PreferencesPatch: {
             notifications?: components["schemas"]["NotificationsPatch"];
+            language?: components["schemas"]["Language"];
         };
         NotificationsPatch: {
             chats?: boolean;

@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 
 import type { Notifications as Kinds } from "./account";
+import { useT } from "./i18n";
 import { message } from "./message";
+import type { Word } from "./messages.en";
 import type { Core } from "./place";
 
-const CHOICES: [keyof Kinds, string, string][] = [
-  ["chats", "Chats", "A bot writes to you or replies."],
-  ["handOffs", "Hand-offs", "An item is handed to you."],
-  ["faults", "Bot problems", "A bot stops responding or fails to start."],
+const CHOICES: [keyof Kinds, Word, Word][] = [
+  ["chats", "notifications.chats", "notifications.chatsHint"],
+  ["handOffs", "notifications.handOffs", "notifications.handOffsHint"],
+  ["faults", "notifications.faults", "notifications.faultsHint"],
 ];
 
 // Which desktop notifications are raised. They are kept with the
@@ -17,6 +19,7 @@ export function Notifications({
 }: {
   core: Pick<Core, "notifications" | "setNotification">;
 }) {
+  const t = useT();
   const [kinds, setKinds] = useState<Kinds>();
   const [failure, setFailure] = useState<string>();
   // A change is on its way; another waits for its answer.
@@ -27,12 +30,12 @@ export function Notifications({
       (read) => current && setKinds(read),
       (error) =>
         current &&
-        setFailure(`Couldn’t read the notification settings: ${message(error)}`),
+        setFailure(t("notifications.readFailed", { reason: message(error) })),
     );
     return () => {
       current = false;
     };
-  }, [core]);
+  }, [core, t]);
   const choose = (kind: keyof Kinds, on: boolean) => {
     if (!kinds || saving) return;
     setFailure(undefined);
@@ -45,16 +48,18 @@ export function Notifications({
         setSaving(false);
       },
       (error) => {
-        setFailure(`Couldn’t change the notifications: ${message(error)}`);
+        setFailure(t("notifications.changeFailed", { reason: message(error) }));
         setSaving(false);
       },
     );
   };
   return (
-    <section aria-label="Notifications" className="flex flex-col gap-4 pt-2">
-      <h1 className="text-2xl font-bold tracking-tight">Notifications</h1>
+    <section aria-label={t("settings.notifications")} className="flex flex-col gap-4 pt-2">
+      <h1 className="text-2xl font-bold tracking-tight">
+        {t("settings.notifications")}
+      </h1>
       <fieldset className="flex flex-col gap-3 text-sm" disabled={!kinds || saving}>
-        <legend className="mb-1 text-sm font-semibold">Tell me when</legend>
+        <legend className="mb-1 text-sm font-semibold">{t("notifications.tellMe")}</legend>
         {CHOICES.map(([kind, label, hint]) => (
           <label key={kind} className="flex items-start gap-2">
             <input
@@ -64,14 +69,16 @@ export function Notifications({
               className="mt-0.5 accent-primary"
             />
             <span className="flex flex-col">
-              {label}
-              <span className="text-xs text-muted-foreground">{hint}</span>
+              {t(label)}
+              <span className="text-xs text-muted-foreground">
+                {t(hint)}
+              </span>
             </span>
           </label>
         ))}
       </fieldset>
       <p className="text-xs text-muted-foreground">
-        Kept with your account, so it follows you to any computer.
+        {t("notifications.kept")}
       </p>
       {failure && (
         <p role="alert" className="text-xs text-danger">

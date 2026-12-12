@@ -3,6 +3,8 @@ import { cn } from "@garam/design/lib/utils";
 import { PanelLeftOpenIcon } from "lucide-react";
 import { useEffect } from "react";
 
+import { useT } from "./i18n";
+
 // The app's frame: the sidebar at the left and the screen beside it.
 export function Shell({
   sidebar,
@@ -18,6 +20,7 @@ export function Shell({
   wide?: boolean;
   children: React.ReactNode;
 }) {
+  const t = useT();
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "b")
@@ -36,8 +39,8 @@ export function Shell({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Show sidebar"
-            title="Show sidebar (Ctrl+B)"
+            aria-label={t("shell.show")}
+            title={t("shell.showTitle")}
             onClick={() => setClosed(false)}
           >
             <PanelLeftOpenIcon aria-hidden />

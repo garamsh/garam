@@ -7,6 +7,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./App";
+import { LanguageProvider } from "./i18n";
 import { core } from "./place";
 import { followSystemTheme } from "./theme";
 
@@ -14,6 +15,8 @@ followSystemTheme();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App core={core} />
+    <LanguageProvider core={core}>
+      <App core={core} />
+    </LanguageProvider>
   </StrictMode>,
 );

@@ -15,15 +15,17 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { useT } from "./i18n";
+import type { Word } from "./messages.en";
 import { WaitingCount } from "./Products";
 import { MENU, type MenuId, moved, type SidebarPrefs } from "./sidebarPrefs";
 
-export const MENU_ITEMS: Record<MenuId, { label: string; Icon: LucideIcon }> = {
-  chat: { label: "Chat", Icon: MessageSquareIcon },
-  documents: { label: "Documents", Icon: FileTextIcon },
-  bots: { label: "Bots", Icon: BotIcon },
-  inbox: { label: "Inbox", Icon: InboxIcon },
-  store: { label: "Store", Icon: StoreIcon },
+export const MENU_ITEMS: Record<MenuId, { word: Word; Icon: LucideIcon }> = {
+  chat: { word: "menu.chat", Icon: MessageSquareIcon },
+  documents: { word: "menu.documents", Icon: FileTextIcon },
+  bots: { word: "menu.bots", Icon: BotIcon },
+  inbox: { word: "menu.inbox", Icon: InboxIcon },
+  store: { word: "menu.store", Icon: StoreIcon },
 };
 
 // The Store is an organization's, so with none chosen the menu has no
@@ -91,6 +93,7 @@ export function SidebarMenu({
   // How many items wait in the Store.
   waiting: number;
 }) {
+  const t = useT();
   const [editing, setEditing] = useState(false);
   const order = prefs.order.filter(inMenu(hasStore));
   // A hidden Store is back while something waits in it, so the count is
@@ -111,11 +114,12 @@ export function SidebarMenu({
     );
   return (
     <div className="flex flex-col gap-0.5">
-      <div role="group" aria-label="Menu" className="flex flex-col gap-0.5">
+      <div role="group" aria-label={t("menu.group")} className="flex flex-col gap-0.5">
         {listed.map((id) => (
           <SidebarEntry
             key={id}
-            {...MENU_ITEMS[id]}
+            label={t(MENU_ITEMS[id].word)}
+            Icon={MENU_ITEMS[id].Icon}
             current={current === id}
             compact={compact}
             onClick={() => go(id)}
@@ -130,8 +134,7 @@ export function SidebarMenu({
           onClick={() => setEditing(true)}
           className="self-start rounded-md px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
         >
-          Edit menu
-          {hidden > 0 && ` · ${hidden} hidden`}
+          {hidden > 0 ? t("menu.editHidden", { count: hidden }) : t("menu.edit")}
         </button>
       )}
     </div>
@@ -149,6 +152,7 @@ function EditMenu({
   change: (to: Partial<SidebarPrefs>) => void;
   done: () => void;
 }) {
+  const t = useT();
   const [dragged, setDragged] = useState<MenuId>();
   const shown = order.filter(inMenu(hasStore));
   const off = shown.filter((id) => hidden.includes(id)).length;
@@ -160,9 +164,10 @@ function EditMenu({
 
   return (
     <div className="flex flex-col gap-0.5">
-      <ul aria-label="Menu items" className="flex flex-col gap-0.5">
+      <ul aria-label={t("menu.items")} className="flex flex-col gap-0.5">
         {shown.map((id, at) => {
-          const { label, Icon } = MENU_ITEMS[id];
+          const { Icon } = MENU_ITEMS[id];
+          const label = t(MENU_ITEMS[id].word);
           const out = hidden.includes(id);
           return (
             <li
@@ -197,7 +202,7 @@ function EditMenu({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={`Move ${label} up`}
+                aria-label={t("menu.moveUp", { label })}
                 disabled={at === 0}
                 onClick={() => move(id, at - 1)}
               >
@@ -206,7 +211,7 @@ function EditMenu({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={`Move ${label} down`}
+                aria-label={t("menu.moveDown", { label })}
                 disabled={at === shown.length - 1}
                 onClick={() => move(id, at + 1)}
               >
@@ -215,7 +220,7 @@ function EditMenu({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={out ? `Show ${label}` : `Hide ${label}`}
+                aria-label={t(out ? "menu.show" : "menu.hide", { label })}
                 onClick={() =>
                   change({
                     hidden: out
@@ -232,18 +237,18 @@ function EditMenu({
       </ul>
       <div className="flex items-center gap-1 px-1 pt-1">
         <Button size="xs" onClick={done}>
-          Done
+          {t("menu.done")}
         </Button>
         <Button
           size="xs"
           variant="ghost"
           onClick={() => change({ order: [...MENU], hidden: [] })}
         >
-          Reset
+          {t("menu.reset")}
         </Button>
         {off > 0 && (
           <span className="ml-auto text-xs text-muted-foreground">
-            {off} hidden
+            {t("menu.hidden", { count: off })}
           </span>
         )}
       </div>

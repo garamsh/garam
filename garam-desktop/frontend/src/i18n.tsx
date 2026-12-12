@@ -1,0 +1,163 @@
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+import { en, type Word } from "./messages.en";
+import { ko } from "./messages.ko";
+
+// What the person chose: a language of the app's words, or the one the
+// computer uses.
+export type Language = "system" | "en" | "ko";
+
+// A language the app's words are written in.
+export type Spoken = Exclude<Language, "system">;
+
+const WORDS: Record<Spoken, Record<Word, string>> = { en, ko };
+
+const STORAGE_KEY = "garam-desktop:language";
+
+// parseLanguage reads what was stored or the core answered; anything
+// else is the system's.
+export function parseLanguage(value: unknown): Language {
+  return value === "en" || value === "ko" ? value : "system";
+}
+
+// storedLanguage is the choice last kept on this PC, which the first
+// screen uses before the account has answered.
+export function storedLanguage(): Language {
+  try {
+    return parseLanguage(window.localStorage.getItem(STORAGE_KEY));
+  } catch {
+    return "system";
+  }
+}
+
+function keepLanguage(language: Language) {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, language);
+  } catch {
+    // The choice still applies until the app closes.
+  }
+}
+
+// spoken is the language the words are in: the chosen one, or Korean
+// where the computer's language is Korean and English otherwise.
+export function spoken(language: Language, system: string): Spoken {
+  if (language !== "system") return language;
+  return system.toLowerCase().startsWith("ko") ? "ko" : "en";
+}
+
+// translate is the word in the language, with each {name} in it filled
+// from values.
+export function translate(
+  language: Spoken,
+  word: Word,
+  values?: Record<string, string | number>,
+): string {
+  const text = WORDS[language][word];
+  return values
+    ? text.replace(/\{(\w+)\}/g, (whole, name: string) =>
+        name in values ? String(values[name]) : whole,
+      )
+    : text;
+}
+
+// What the page asks of the core about the language.
+export type LanguageCore = {
+  language: () => Promise<string>;
+  setLanguage: (language: Language) => Promise<string>;
+};
+
+type Value = {
+  // What the person chose.
+  language: Language;
+  // The language the words are in.
+  spoken: Spoken;
+  // Keeps the choice with the account and puts it on the page.
+  choose: (language: Language) => Promise<void>;
+  // Reads the choice from the account again, as after signing in.
+  refresh: () => void;
+  // Forgets the choice and this PC's copy of it, as after signing out,
+  // so the next account does not start in this one's language.
+  forget: () => void;
+};
+
+const Context = createContext<Value>({
+  language: "system",
+  spoken: "en",
+  choose: async () => {},
+  refresh: () => {},
+  forget: () => {},
+});
+
+// LanguageProvider holds the language of the app's words. It starts from
+// what this PC last kept and takes what the account says once it can
+// be read, so the choice follows the person to any computer. The copy
+// is the account's, so it is forgotten when the account signs out.
+export function LanguageProvider({
+  core,
+  children,
+}: {
+  core: LanguageCore;
+  children: ReactNode;
+}) {
+  const [language, setLanguage] = useState(storedLanguage);
+  const [system] = useState(() => window.navigator.language);
+  const refresh = useCallback(() => {
+    core.language().then(
+      (kept) => {
+        const chosen = parseLanguage(kept);
+        keepLanguage(chosen);
+        setLanguage(chosen);
+      },
+      () => {
+        // Not signed in or not reachable: this PC's last choice stands.
+      },
+    );
+  }, [core]);
+  useEffect(refresh, [refresh]);
+  const forget = useCallback(() => {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // A copy that stays is read over by the next account's choice.
+    }
+    setLanguage("system");
+  }, []);
+  const choose = useCallback(
+    async (chosen: Language) => {
+      const kept = parseLanguage(await core.setLanguage(chosen));
+      keepLanguage(kept);
+      setLanguage(kept);
+    },
+    [core],
+  );
+  const words = spoken(language, system);
+  useEffect(() => {
+    document.documentElement.lang = words;
+  }, [words]);
+  const value = useMemo(
+    () => ({ language, spoken: words, choose, refresh, forget }),
+    [language, words, choose, refresh, forget],
+  );
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+
+// useLanguage is the person's choice and how to change it.
+export const useLanguage = () => useContext(Context);
+
+// useT is the app's word in the person's language: t("menu.chat").
+export function useT() {
+  const { spoken: words } = useContext(Context);
+  return useCallback(
+    (word: Word, values?: Record<string, string | number>) =>
+      translate(words, word, values),
+    [words],
+  );
+}

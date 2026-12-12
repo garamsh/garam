@@ -40,6 +40,8 @@ type fake struct {
 	// notifications is what the person chose, nil while they chose
 	// nothing.
 	notifications map[string]bool
+	// language is what the person chose, empty while they chose nothing.
+	language string
 	// unlisted leaves the person out of an organization's members.
 	unlisted bool
 }
@@ -109,6 +111,7 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/me/preferences" && r.Method == http.MethodPatch:
 		var body struct {
 			Notifications map[string]bool `json:"notifications"`
+			Language      string          `json:"language"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		if f.notifications == nil {
@@ -117,13 +120,12 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		for kind, on := range body.Notifications {
 			f.notifications[kind] = on
 		}
-		send(w, map[string]any{"notifications": f.notifications})
-	case path == "/me/preferences":
-		on := map[string]bool{"chats": true, "handOffs": true, "faults": true}
-		if f.notifications != nil {
-			on = f.notifications
+		if body.Language != "" {
+			f.language = body.Language
 		}
-		send(w, map[string]any{"notifications": on})
+		send(w, f.preferences())
+	case path == "/me/preferences":
+		send(w, f.preferences())
 	case path == "/me":
 		name := "sam"
 		if f.nickname != "" {
@@ -201,6 +203,20 @@ func declaration(id, kind, namespace, name string) map[string]any {
 
 // signedIn is a client of f that has finished the device sign-in, and
 // the credentials file it kept.
+// preferences is the person's, with every notification on and the
+// system's language until they chose.
+func (f *fake) preferences() map[string]any {
+	on := map[string]bool{"chats": true, "handOffs": true, "faults": true}
+	if f.notifications != nil {
+		on = f.notifications
+	}
+	language := "system"
+	if f.language != "" {
+		language = f.language
+	}
+	return map[string]any{"notifications": on, "language": language}
+}
+
 func signedIn(t *testing.T, f *fake) (*account.Client, string) {
 	t.Helper()
 	srv := httptest.NewServer(f)
@@ -535,4 +551,32 @@ func TestSetNotification_RefusesAKindThatDoesNotExist(t *testing.T) {
 	_, err := c.SetNotification(t.Context(), "weather", true)
 
 	assert.Equal(t, errorx.KindInvalidArgument, errorx.KindOf(err))
+}
+
+func TestLanguage_IsKeptWithTheAccountAndReadBack(t *testing.T) {
+	c, _ := signedIn(t, newFake())
+
+	before, err := c.Language(t.Context())
+	require.NoError(t, err)
+	kept, err := c.SetLanguage(t.Context(), "ko")
+	require.NoError(t, err)
+	after, err := c.Language(t.Context())
+	require.NoError(t, err)
+
+	assert.Equal(t, account.Language("system"), before, "the system's until chosen")
+	assert.Equal(t, account.Language("ko"), kept)
+	assert.Equal(t, kept, after)
+}
+
+func TestLanguage_AnswersARefusalAndKeepsNothing(t *testing.T) {
+	f := newFake()
+	c, _ := signedIn(t, f)
+	f.refuse = http.StatusBadRequest
+
+	got, err := c.SetLanguage(t.Context(), "fr")
+
+	require.Error(t, err)
+	assert.Equal(t, errorx.KindInvalidArgument, errorx.KindOf(err))
+	assert.Empty(t, got)
+	assert.Empty(t, f.language)
 }

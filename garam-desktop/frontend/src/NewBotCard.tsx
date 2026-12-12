@@ -89,7 +89,7 @@ export function NewBotCard({
         workspaceKind: WorkspaceKind.$zero,
       })
       .then(created, (error) => {
-        setFailure(`Couldn’t create the bot: ${message(error)}`);
+        setFailure(t("newBot.failed", { reason: message(error) }));
         setBusy(false);
       });
   };
@@ -97,11 +97,11 @@ export function NewBotCard({
   return (
     <div className="flex flex-col gap-4 pt-2">
       <h1 className="text-2xl font-bold tracking-tight">
-        {first ? "Make your personal assistant" : "New bot"}
+        {first ? t("newBot.title") : t("newBot.titleNew")}
       </h1>
       <form id={form} onSubmit={submit} />
       <label className="flex flex-col gap-1.5 text-sm font-medium">
-        Name
+        {t("newBot.name")}
         <Input
           form={form}
           autoFocus
@@ -111,23 +111,23 @@ export function NewBotCard({
         />
       </label>
       <label className="flex flex-col gap-1.5 text-sm font-medium">
-        What is it for?
+        {t("newBot.purpose")}
         <Input
           form={form}
           value={purpose}
           maxLength={PURPOSE_MAX}
           onChange={(event) => setPurpose(event.target.value)}
-          placeholder="Keeps my week in order"
+          placeholder={t("newBot.purposeHint")}
           className="font-normal"
         />
       </label>
       <label className="flex flex-col gap-1.5 text-sm font-medium">
-        Anything else? (optional)
+        {t("newBot.note")}
         <Textarea
           form={form}
           value={note}
           onChange={(event) => setNote(event.target.value)}
-          placeholder="Answer in Korean. Ask before you send anything."
+          placeholder={t("newBot.noteHint")}
           className="min-h-20 font-normal"
         />
       </label>
@@ -142,14 +142,14 @@ export function NewBotCard({
         aria-expanded={more}
         onClick={() => setMore(!more)}
       >
-        More settings
+        {t("newBot.more")}
         <Chevron aria-hidden />
       </Button>
       {more && (
         <div className="flex flex-col gap-4 rounded-xl border bg-card px-4 py-3">
           {engines.length > 1 && (
             <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Engine
+              {t("newBot.engine")}
               <select
                 value={engine?.id}
                 onChange={(event) => {
@@ -170,13 +170,15 @@ export function NewBotCard({
           )}
           {models.length > 0 && (
             <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Model
+              {t("newBot.model")}
               <select
                 value={model}
                 onChange={(event) => setModel(event.target.value)}
                 className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
               >
-                <option value="">{engine.name}’s own</option>
+                <option value="">
+                  {t("newBot.modelOwn", { engine: engine?.name ?? "" })}
+                </option>
                 {models.map((each) => (
                   <option key={each.id} value={each.id}>
                     {each.name}
@@ -203,7 +205,7 @@ export function NewBotCard({
             </label>
           )}
           <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Other sites it may reach
+            {t("newBot.sites")}
             <Textarea
               form={form}
               value={sites}
@@ -220,7 +222,7 @@ export function NewBotCard({
               onChange={(event) => setKeepsFiles(event.target.checked)}
               className="size-4 accent-primary"
             />
-            Keep its files and memory between tasks
+            {t("newBot.keepFiles")}
           </label>
         </div>
       )}
@@ -237,11 +239,15 @@ export function NewBotCard({
             onClick={cancel}
             disabled={busy}
           >
-            Cancel
+            {t("newBot.cancel")}
           </Button>
         )}
         <Button type="submit" form={form} disabled={busy || !ready}>
-          {busy ? "Creating…" : first ? "Create assistant" : "Create bot"}
+          {busy
+            ? t("newBot.creating")
+            : first
+              ? t("newBot.createFirst")
+              : t("newBot.create")}
         </Button>
       </div>
     </div>

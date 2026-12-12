@@ -25,6 +25,8 @@ export enum Kind {
     $zero = "",
 
     /**
+     * The kinds of a secret.
+     *
      * KindModel is a model provider's API key, which an mvmd bot uses
      * through the LLM gateway and so never holds.
      */

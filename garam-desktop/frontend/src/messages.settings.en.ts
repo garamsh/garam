@@ -43,7 +43,7 @@ export const settingsEn = {
   "secrets.editOptions": "Edit models and limits",
   "secrets.optionsFailed": "Couldn’t change the models and limits: {reason}",
   "secrets.limitsNote":
-    "These limits are your own, for your own bot. They are not part of a plan.",
+    "These limits are your own, for your own bot, and no part of a plan. The LLM gateway applies them to a bot on mvmd; in normal mode they are not applied.",
   "secrets.place": "Where it lives",
   "place.outside": "Kept outside the bot",
   "place.inside": "Inside the isolated bot",

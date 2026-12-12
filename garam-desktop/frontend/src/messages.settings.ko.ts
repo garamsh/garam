@@ -43,7 +43,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.editOptions": "모델·한도 편집",
   "secrets.optionsFailed": "모델과 한도를 바꾸지 못했습니다: {reason}",
   "secrets.limitsNote":
-    "이 한도는 내 봇에 직접 거는 것이며 요금제와는 관계가 없습니다.",
+    "이 한도는 내 봇에 직접 거는 것이며 요금제와는 관계가 없습니다. mvmd 위의 봇에는 LLM 게이트웨이가 적용하고, 일반 모드에서는 적용되지 않습니다.",
   "secrets.place": "값이 있는 곳",
   "place.outside": "봇 밖에 보관",
   "place.inside": "격리된 봇 안",

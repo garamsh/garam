@@ -284,6 +284,8 @@ test("keeps a secret the locked keyring did not remove", async () => {
   );
 });
 
+const LABELS = /Kept outside the bot|Inside the isolated bot|On this PC as is/;
+
 const CLAUDE_KEY: Secret = {
   id: "claude",
   name: "Claude key",
@@ -296,6 +298,8 @@ const CLAUDE_KEY: Secret = {
 };
 
 test("chooses where a secret lives from its kind and whether the bot is on mvmd", () => {
+  expect(placeOf(SecretKind.KindModel, undefined)).toBeUndefined();
+  expect(loginPlaceOf(undefined)).toBeUndefined();
   expect(placeOf(SecretKind.KindModel, true)).toBe("outside");
   expect(placeOf(SecretKind.KindHTTP, true)).toBe("outside");
   expect(placeOf(SecretKind.KindOther, true)).toBe("inside");
@@ -491,6 +495,9 @@ test("changes a model key's models and limits and keeps its value", async () => 
     within(card).getByRole("list", { name: "Allowed models" }).textContent,
   ).toBe("claude-sonnet-5-5");
   expect(within(card).getByText("30 requests per minute")).toBeTruthy();
+  expect(
+    within(card).getByText(/in normal mode they are not applied/),
+  ).toBeTruthy();
   expect(within(card).queryByRole("button", { name: "Edit sites" })).toBeNull();
   press(card, "Edit models and limits");
   const form = within(card).getByRole("form", {
@@ -508,4 +515,43 @@ test("changes a model key's models and limits and keeps its value", async () => 
     allowedModels: [],
     limits: { requestsPerMinute: 30, tokensPerDay: 5000 },
   });
+});
+
+test("shows no label until the PC's default is known", async () => {
+  let answer: (kind: WorkspaceKind) => void = () => {};
+  const core = {
+    ...stubHub,
+    ...stubWorkspace,
+    workspaceDefault: () => new Promise<WorkspaceKind>((r) => (answer = r)),
+    participants: async () => PEOPLE,
+    secrets: async () => [CLAUDE_KEY],
+  };
+  render(<Secrets core={core} />);
+
+  const card = await screen.findByRole("article", { name: "Claude key" });
+  await within(card).findByText("Ada");
+  expect(within(card).queryByRole("button", { name: LABELS })).toBeNull();
+
+  answer(WorkspaceKind.KindMvmd);
+  await within(card).findByRole("button", { name: "Kept outside the bot" });
+});
+
+test("shows no label where the PC's default cannot be read", async () => {
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        workspaceDefault: async () => {
+          throw new Error("no answer");
+        },
+        participants: async () => PEOPLE,
+        secrets: async () => [CLAUDE_KEY],
+      }}
+    />,
+  );
+
+  const card = await screen.findByRole("article", { name: "Claude key" });
+  await within(card).findByText("Ada");
+  expect(within(card).queryByRole("button", { name: LABELS })).toBeNull();
 });

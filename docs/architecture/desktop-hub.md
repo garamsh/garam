@@ -315,7 +315,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   kind (a model key, an http secret or another, ADR-0247), the sites
   the value may be sent to and the value; a model key also keeps its
   provider, which fixes its one site, the models it allows and the
-  owner's own limits for their bot, none of them a plan limit. Its
+  owner's own limits for their bot, none of them a plan limit; the
+  LLM gateway applies them to a bot on mvmd (#2715), and the screen says
+  they are not applied in normal mode. Its
   SQLite code is in
   `sqlite/` and its keyring in `keyring/`. `hub.db` keeps the name and
   the sites, the Secret Service keyring the value under `secret/` and

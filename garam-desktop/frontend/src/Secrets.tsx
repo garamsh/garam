@@ -82,10 +82,13 @@ export function Secrets({
   useEffect(() => {
     core.workspaceDefault().then(setFallback, () => {});
   }, [core]);
-  // Whether the bot works in an mvmd microVM.
-  const onMvmd = (bot: string) =>
-    (participants?.find((p) => p.id === bot)?.workspaceKind || fallback) ===
-    WorkspaceKind.KindMvmd;
+  // Whether the bot works in an mvmd microVM; unknown until the PC's
+  // default is known, which a bot of no kind of its own follows.
+  const onMvmd = (bot: string) => {
+    const own = participants?.find((p) => p.id === bot)?.workspaceKind;
+    const kind = own || fallback;
+    return kind === undefined ? undefined : kind === WorkspaceKind.KindMvmd;
+  };
 
   return (
     <section aria-label={t("secrets.title")} className="flex flex-col gap-3">
@@ -380,7 +383,7 @@ function SecretCard({
   core: HubCore;
   secret: Secret;
   names: (id: string) => string;
-  onMvmd: (bot: string) => boolean;
+  onMvmd: (bot: string) => boolean | undefined;
   changed: () => void;
 }) {
   const t = useT();
@@ -518,6 +521,12 @@ function SecretCard({
                 </li>
               )}
             </ul>
+          )}
+          {(secret.limits.requestsPerMinute > 0 ||
+            secret.limits.tokensPerDay > 0) && (
+            <p className="text-xs text-muted-foreground">
+              {t("secrets.limitsNote")}
+            </p>
           )}
         </>
       )}
@@ -667,7 +676,7 @@ function ClaudeLogins({
   onMvmd,
 }: {
   bots: Participant[];
-  onMvmd: (bot: string) => boolean;
+  onMvmd: (bot: string) => boolean | undefined;
 }) {
   const t = useT();
   if (bots.length === 0) return null;

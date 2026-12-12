@@ -13,15 +13,19 @@ export type Place = "outside" | "inside" | "pc";
 // secret are kept outside the bot, which holds a stand-in; any other
 // secret is inside the isolated bot; without mvmd every one is on this
 // PC as it is.
-export const placeOf = (kind: Secret["kind"], onMvmd: boolean): Place => {
+export const placeOf = (
+  kind: Secret["kind"],
+  onMvmd: boolean | undefined,
+): Place | undefined => {
+  if (onMvmd === undefined) return undefined;
   if (!onMvmd) return "pc";
   return kind === SecretKind.KindOther ? "inside" : "outside";
 };
 
 // The place of a bot's Claude login. It is signed in inside the bot on
 // mvmd, and a PC's own folder otherwise.
-export const loginPlaceOf = (onMvmd: boolean): Place =>
-  onMvmd ? "inside" : "pc";
+export const loginPlaceOf = (onMvmd: boolean | undefined): Place | undefined =>
+  onMvmd === undefined ? undefined : onMvmd ? "inside" : "pc";
 
 const LABELS: Record<Place, Word> = {
   outside: "place.outside",
@@ -36,9 +40,11 @@ const ABOUT: Record<Place, Word> = {
 };
 
 // The short label of a place. Pressing it explains the difference.
-export function PlaceLabel({ place }: { place: Place }) {
+// It shows nothing until the place is known, rather than a wrong one.
+export function PlaceLabel({ place }: { place: Place | undefined }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  if (place === undefined) return null;
   return (
     <span className="flex flex-col gap-1">
       <span className="flex flex-wrap items-center gap-2">

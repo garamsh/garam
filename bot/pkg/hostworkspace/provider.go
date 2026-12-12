@@ -73,10 +73,8 @@ type Provider struct {
 
 	// mu guards live and every record's file: a call reads and writes a workspace's record and its
 	// processes while it holds mu, and waits for a process with mu released.
-	mu sync.Mutex
-	// loginMu orders the write-backs of the logins' stores.
-	loginMu sync.Mutex
-	live    map[v1alpha1.Name]*process
+	mu   sync.Mutex
+	live map[v1alpha1.Name]*process
 }
 
 var _ v1alpha1.Provider = (*Provider)(nil)

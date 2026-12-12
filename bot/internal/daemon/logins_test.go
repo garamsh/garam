@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -238,4 +239,120 @@ func availableOf(t *testing.T, e v1alpha1.Entry) (status, reason, message string
 		}
 	}
 	return "", "", "", false
+}
+
+// deviceHarness is a harness whose sign-in is a device sign-in (LOGIN-10): the person types a code
+// at the address, and the run ends by itself.
+type deviceHarness struct {
+	name string
+	run  *deviceSignIn
+}
+
+func (h *deviceHarness) Harness() string { return h.name }
+func (h *deviceHarness) Check(context.Context) (daemon.LoginFinding, error) {
+	return daemon.LoginFinding{Token: daemon.TokenNone}, nil
+}
+
+func (h *deviceHarness) Verify(context.Context) (daemon.LoginFinding, error) {
+	return daemon.LoginFinding{Token: daemon.TokenNone}, nil
+}
+
+func (h *deviceHarness) SignIn(context.Context) (daemon.LoginSignIn, error) {
+	h.run = &deviceSignIn{authorised: make(chan error, 1), ended: make(chan struct{})}
+	return h.run, nil
+}
+
+type deviceSignIn struct {
+	authorised chan error
+	ended      chan struct{}
+}
+
+func (s *deviceSignIn) URL() string      { return "https://auth.example/device" }
+func (s *deviceSignIn) UserCode() string { return "WXYZ-12345" }
+func (s *deviceSignIn) Code(string) (string, error) {
+	return "", errors.New("a device sign-in takes no code")
+}
+
+func (s *deviceSignIn) End() bool {
+	select {
+	case <-s.ended:
+	default:
+		close(s.ended)
+	}
+	return true
+}
+
+func (s *deviceSignIn) Wait(verifying func()) (string, error) {
+	select {
+	case err := <-s.authorised:
+		if err != nil {
+			return "", err
+		}
+		verifying()
+		return "digest-of-the-device-login", nil
+	case <-s.ended:
+		return "", errors.New("the sign-in ended")
+	}
+}
+
+func deviceFixture(t *testing.T) (*deviceHarness, daemon.Service) {
+	t.Helper()
+	f := newFixture(t)
+	h := &deviceHarness{name: "codex"}
+	f.opts.LoginHarnesses = []daemon.LoginHarness{h}
+	f.opts.LoginOwners = []int{1000}
+	return h, f.start(t)
+}
+
+func eventually(t *testing.T, svc daemon.Service, state string) v1alpha1.Login {
+	t.Helper()
+	var l v1alpha1.Login
+	require.Eventually(t, func() bool {
+		l = mustLogin(t, svc, "codex")
+		return l.Session != nil && l.Session.State == state
+	}, 5*time.Second, 10*time.Millisecond)
+	return l
+}
+
+func TestLogins_ADeviceSignInShowsItsCodeAndEndsByItself(t *testing.T) {
+	h, svc := deviceFixture(t)
+	l, err := svc.StartLogin(context.Background(), "codex")
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.SessionWaitingForCode, l.Session.State, "LOGIN-10")
+	assert.Equal(t, "WXYZ-12345", l.Session.UserCode, "LOGIN-10")
+	assert.Equal(t, "https://auth.example/device", l.Session.URL, "LOGIN-5")
+
+	_, err = svc.AnswerLoginCode(context.Background(), "codex", l.Session.ID, "WXYZ-12345")
+	assert.ErrorIs(t, err, daemon.ErrLoginNotWaiting, "LOGIN-10: a device session takes no code")
+
+	h.run.authorised <- nil
+	l = eventually(t, svc, v1alpha1.SessionSucceeded)
+	assert.Empty(t, l.Session.UserCode, "LOGIN-3")
+	assert.Empty(t, l.Session.URL, "LOGIN-3")
+	assert.Equal(t, v1alpha1.LoginLoggedIn, l.State, "LOGIN-4")
+}
+
+func TestLogins_ADeviceSignInThatFailsLeavesTheLogin(t *testing.T) {
+	h, svc := deviceFixture(t)
+	_, err := svc.StartLogin(context.Background(), "codex")
+	require.NoError(t, err)
+	h.run.authorised <- errors.New("the provider refused the login")
+	l := eventually(t, svc, v1alpha1.SessionFailed)
+	assert.Equal(t, "the provider refused the login", l.Session.Message)
+	assert.NotEqual(t, v1alpha1.LoginLoggedIn, l.State)
+}
+
+func TestLogins_CancellingADeviceSignInEndsItsRun(t *testing.T) {
+	h, svc := deviceFixture(t)
+	_, err := svc.StartLogin(context.Background(), "codex")
+	require.NoError(t, err)
+	l, err := svc.CancelLogin("codex")
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.SessionCancelled, l.Session.State, "LOGIN-8")
+	select {
+	case <-h.run.ended:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the run was not ended")
+	}
+	assert.Equal(t, v1alpha1.SessionCancelled, mustLogin(t, svc, "codex").Session.State, "a late end does not rewrite the session")
 }

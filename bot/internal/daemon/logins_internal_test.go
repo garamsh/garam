@@ -269,3 +269,24 @@ func TestLoginChecks_ASubscriptionBotsFailedTaskHasTheLoginVerifiedAgain(t *test
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.LoginExpired, l.State)
 }
+
+// TestEndSessionLocked_LeavesASessionAReaderHoldsAsItWas holds that a session handed to a reader is
+// never written to: the daemon ends a session from another goroutine while the HTTP handler encodes
+// the one it was given, so each transition makes a new value.
+func TestEndSessionLocked_LeavesASessionAReaderHoldsAsItWas(t *testing.T) {
+	s := &service{opts: Options{Now: func() time.Time { return time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC) }}, changes: map[changeKey]changeMark{}, wake: make(chan struct{}, 1)}
+	expires := s.clock().Add(time.Minute)
+	l := &login{}
+	l.Harness = "codex"
+	l.Session = &v1alpha1.LoginSession{ID: "s1", State: v1alpha1.SessionWaitingForCode, URL: "https://auth.example", UserCode: "ABCD-1234", ExpiresAt: &expires}
+	held := l.Login.Session
+
+	s.endSessionLocked(l, v1alpha1.SessionExpired, "gone")
+
+	assert.Equal(t, v1alpha1.SessionWaitingForCode, held.State)
+	assert.Equal(t, "ABCD-1234", held.UserCode)
+	assert.Equal(t, "https://auth.example", held.URL)
+	require.NotNil(t, held.ExpiresAt)
+	assert.Equal(t, v1alpha1.SessionExpired, l.Session.State)
+	assert.Empty(t, l.Session.UserCode)
+}

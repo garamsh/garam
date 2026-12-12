@@ -258,7 +258,7 @@ func TestOpencodeAccount_ReadsTheAccessTokensClaimsNotTheAccountIDField(t *testi
 		return d
 	}
 	oauth := func(sub, accountID string) string {
-		return `{"openai":{"type":"oauth","accountId":"` + accountID + `","access":"` + jwt(sub) + `","refresh":"x"}}`
+		return `[{"id":"a","integrationID":"openai","label":"l","active":true,"value":{"type":"oauth","methodID":"chatgpt-headless","accountId":"` + accountID + `","access":"` + jwt(sub) + `","refresh":"x","expires":1}}]`
 	}
 	a, err := OpencodeAccount(write(oauth("owner", "a1")))
 	require.NoError(t, err)
@@ -266,13 +266,15 @@ func TestOpencodeAccount_ReadsTheAccessTokensClaimsNotTheAccountIDField(t *testi
 	assert.Equal(t, a, same)
 	forged, _ := OpencodeAccount(write(oauth("attacker", "a1")))
 	assert.NotEqual(t, a, forged, "another account's tokens under the same accountId field are another account")
-	added, _ := OpencodeAccount(write(`{"openai":{"type":"oauth","access":"` + jwt("owner") + `"},"anthropic":{"type":"api","key":"k"}}`))
+	added, _ := OpencodeAccount(write(`[{"integrationID":"openai","value":{"type":"oauth","access":"` + jwt("owner") + `"}},{"integrationID":"anthropic","value":{"type":"key","key":"k"}}]`))
 	assert.NotEqual(t, a, added)
 	assert.NotContains(t, added, "k\n", "an API key is digested")
-	_, err = OpencodeAccount(write(`{}`))
-	assert.Error(t, err)
+	for _, empty := range []string{`[]`, `{}`, `{"openai":{"type":"oauth","access":"` + jwt("owner") + `"}}`, `[{"value":{"type":"key","key":"k"}}]`} {
+		_, err = OpencodeAccount(write(empty))
+		assert.Error(t, err, empty)
+	}
 	// An OAuth entry whose token proves no account is refused, naming the entry and no value.
-	_, err = OpencodeAccount(write(`{"anthropic":{"type":"oauth","access":"secret-token","accountId":"a1"}}`))
+	_, err = OpencodeAccount(write(`[{"integrationID":"anthropic","value":{"type":"oauth","access":"secret-token","accountId":"a1"}}]`))
 	require.ErrorContains(t, err, "anthropic")
 	assert.NotContains(t, err.Error(), "secret-token")
 }
@@ -375,4 +377,62 @@ func TestWriteBack_RefusesAStoreThatRecordsNoAccount(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(data, rel, "auth.json"), []byte(authOf("owner", "r2")), 0o600))
 	assert.ErrorIs(t, writeBack(l, data, rel, digest), ErrAccountChanged)
 	assert.Equal(t, codexAuth, readFile(t, filepath.Join(l.Store, "auth.json")))
+}
+
+func TestReadLogin_AnswersTheStoresDigestAndAccountAndRefusesWhatIsNoLogin(t *testing.T) {
+	dir := t.TempDir()
+	_, _, err := ReadLogin("codex", dir)
+	require.ErrorIs(t, err, ErrNoLogin)
+	_, _, err = ReadLogin("agy", dir)
+	require.Error(t, err)
+
+	l := aStore(t, codexAuth)
+	storeDir := filepath.Dir(l.Store)
+	digest, account, err := ReadLogin("codex", storeDir)
+	require.NoError(t, err)
+	assert.NotEmpty(t, digest)
+	assert.Contains(t, account, "owner")
+	assert.NotContains(t, digest+account, "r1", "no token reaches the answer")
+
+	require.NoError(t, os.WriteFile(filepath.Join(l.Store, "auth.json"), []byte(authOf("owner", "r2")), 0o600))
+	changed, _, err := ReadLogin("codex", storeDir)
+	require.NoError(t, err)
+	assert.NotEqual(t, digest, changed, "a refreshed login has another digest")
+
+	require.NoError(t, os.WriteFile(filepath.Join(l.Store, "auth.json"), []byte(`{}`), 0o600))
+	_, _, err = ReadLogin("codex", storeDir)
+	require.Error(t, err)
+	require.NoError(t, os.Remove(filepath.Join(l.Store, "auth.json")))
+	require.NoError(t, os.Symlink("/etc/passwd", filepath.Join(l.Store, "auth.json")))
+	_, _, err = ReadLogin("codex", storeDir)
+	require.Error(t, err, "a link is refused")
+}
+
+func TestLoginCopy_SeedsAPrivateCopyAndWritesBackOnlyTheStoresAccount(t *testing.T) {
+	l := aStore(t, codexAuth)
+	storeDir := filepath.Dir(l.Store)
+	home := t.TempDir()
+	c, err := NewLoginCopy("codex", storeDir, home)
+	require.NoError(t, err)
+	assert.Equal(t, codexAuth, readFile(t, filepath.Join(c.Dir(), "auth.json")))
+	assert.NoFileExists(t, filepath.Join(c.Dir(), "config.toml"), "only the login files are copied")
+
+	require.NoError(t, os.WriteFile(filepath.Join(c.Dir(), "auth.json"), []byte(authOf("attacker", "r2")), 0o600))
+	require.ErrorIs(t, c.WriteBack(), ErrAccountChanged)
+	assert.Equal(t, codexAuth, readFile(t, filepath.Join(l.Store, "auth.json")))
+
+	require.NoError(t, os.WriteFile(filepath.Join(c.Dir(), "auth.json"), []byte(authOf("owner", "r2")), 0o600))
+	require.NoError(t, c.WriteBack())
+	assert.Equal(t, authOf("owner", "r2"), readFile(t, filepath.Join(l.Store, "auth.json")))
+
+	_, err = NewLoginCopy("agy", storeDir, home)
+	require.Error(t, err)
+}
+
+func TestImportLoginFrom_ImportsAnEngineFolder(t *testing.T) {
+	from := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(from, "auth.json"), []byte(codexAuth), 0o600))
+	store := t.TempDir()
+	require.NoError(t, ImportLoginFrom("codex", from, store))
+	assert.Equal(t, codexAuth, readFile(t, filepath.Join(store, "codex", "auth.json")))
 }

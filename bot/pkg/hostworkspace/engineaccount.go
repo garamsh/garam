@@ -102,40 +102,46 @@ func CodexAccount(dir string) (string, error) {
 	return who, nil
 }
 
-// OpencodeAccount is who opencode's data folder is signed in as: each provider its auth.json holds,
-// with, for an OAuth entry, the claims of its access token (as CodexAccount reads them) and, for an
-// API key, a digest of the key, which is not the key. The entry's accountId field is not read.
-// An OAuth entry whose access token is not a JWT with a subject names nobody, and the folder is
-// refused, since its account could not be told from another's.
+// OpencodeAccount is who the opencode login in dir's auth.json is signed in as. The file is the
+// output of `opencode auth export`, an array of credentials, each with the integration it is for
+// and a value: for an OAuth value, the claims of its access token (as CodexAccount reads them) and,
+// for a key, a digest of the key, which is not the key. No other field is read. A value that is
+// neither, or an OAuth value whose access token is not a JWT with a subject, names nobody, and the
+// folder is refused, since its account could not be told from another's (bot ADR 0068).
 func OpencodeAccount(dir string) (string, error) {
 	raw, err := readAuth(dir)
 	if err != nil {
 		return "", err
 	}
-	var auth map[string]struct {
-		Type   string `json:"type"`
-		Access string `json:"access"`
-		Key    string `json:"key"`
+	var auth []struct {
+		IntegrationID string `json:"integrationID"`
+		Value         struct {
+			Type   string `json:"type"`
+			Access string `json:"access"`
+			Key    string `json:"key"`
+		} `json:"value"`
 	}
 	if err := json.Unmarshal(raw, &auth); err != nil || len(auth) == 0 {
-		return "", errors.New("auth.json holds no signed-in provider")
+		return "", errors.New("auth.json holds no signed-in integration")
 	}
 	parts := make([]string, 0, len(auth))
-	for provider, a := range auth {
+	for _, a := range auth {
 		var who string
 		switch {
-		case a.Type == "api" && a.Key != "":
-			sum := sha256.Sum256([]byte(a.Key))
+		case a.IntegrationID == "":
+			return "", errors.New("an entry of auth.json names no integration")
+		case a.Value.Type == "key" && a.Value.Key != "":
+			sum := sha256.Sum256([]byte(a.Value.Key))
 			who = hex.EncodeToString(sum[:8])
-		case a.Type == "oauth":
+		case a.Value.Type == "oauth":
 			var err error
-			if who, err = subjectOf(a.Access); err != nil {
-				return "", fmt.Errorf("the %s entry of auth.json has no account its access token proves: %w", provider, err)
+			if who, err = subjectOf(a.Value.Access); err != nil {
+				return "", fmt.Errorf("the %s entry of auth.json has no account its access token proves: %w", a.IntegrationID, err)
 			}
 		default:
-			return "", fmt.Errorf("the %s entry of auth.json is of a kind with no account to prove", provider)
+			return "", fmt.Errorf("the %s entry of auth.json is of a kind with no account to prove", a.IntegrationID)
 		}
-		parts = append(parts, fmt.Sprintf("%s/%s/%s", provider, a.Type, who))
+		parts = append(parts, fmt.Sprintf("%s/%s/%s", a.IntegrationID, a.Value.Type, who))
 	}
 	sort.Strings(parts)
 
@@ -144,7 +150,8 @@ func OpencodeAccount(dir string) (string, error) {
 
 // EnginePath is where each engine whose login location is known keeps it, relative to HOME: the
 // folder, its login files and who it is signed in as. Antigravity is not in it: its credential
-// folder is not documented (ADR 0064), so its login is not copied.
+// folder is not documented (ADR 0064), so its login is not copied. opencode's login is the file its
+// `auth export` prints, kept as auth.json (bot ADR 0068).
 var EnginePath = map[string]struct {
 	Path    string
 	Files   []string

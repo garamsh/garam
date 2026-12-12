@@ -289,8 +289,19 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 			return daemon.Options{}, err
 		}
 		opts.LoginHarnesses = []daemon.LoginHarness{runner}
-		opts.LoginChecks = true
 	}
+	// The host sandbox's engines are signed in with the engine's own device login, into the folder
+	// --engine-login-dir names (ADR 0068).
+	if sandbox && cfg.sandbox.engineLoginDir != "" {
+		for _, h := range engineLoginHarnesses {
+			runner, err := engineLoginRunner(cfg, h)
+			if err != nil {
+				return daemon.Options{}, err
+			}
+			opts.LoginHarnesses = append(opts.LoginHarnesses, runner)
+		}
+	}
+	opts.LoginChecks = len(opts.LoginHarnesses) > 0
 	return opts, nil
 }
 

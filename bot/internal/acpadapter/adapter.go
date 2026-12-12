@@ -225,7 +225,13 @@ func (s *session) startAgent(ctx context.Context, taskEnv map[string]string) (*a
 	for _, name := range slices.Sorted(maps.Keys(taskEnv)) {
 		env = append(env, name+"="+taskEnv[name])
 	}
-	a, err := spawn(s.cfg.Profile.Command, s.workingDir(), append(env, s.env...), s.handle)
+	full := append(env, s.env...)
+	if s.spec.Model.UserLogin && s.cfg.Profile.Prepare != nil {
+		if err := s.cfg.Profile.Prepare(full); err != nil {
+			return nil, err
+		}
+	}
+	a, err := spawn(s.cfg.Profile.Command, s.workingDir(), full, s.handle)
 	if err != nil {
 		return nil, err
 	}

@@ -63,6 +63,12 @@ type Service interface {
 	// has one. An organization's rules bind a bot only through it (bot
 	// ADR 0082).
 	Active(ctx context.Context, bot string) (Registration, bool, error)
+	// Acting answers the organization an active registered bot acts in
+	// and the credential it presents there, which the platform checks
+	// the bot's own permissions against (ADR-0275). A bot with no
+	// active registration is ErrNotRegistered, one whose credential
+	// this PC does not hold ErrNoCredential.
+	Acting(ctx context.Context, bot string) (Acting, error)
 	// Trace tells the organization of e, with the bot's credential.
 	botaccess.Tracer
 }
@@ -114,6 +120,24 @@ func (s *service) Active(ctx context.Context, bot string) (Registration, bool, e
 		return Registration{}, false, err
 	}
 	return r, true, nil
+}
+
+func (s *service) Acting(ctx context.Context, bot string) (Acting, error) {
+	r, ok, err := s.Active(ctx, bot)
+	if err != nil {
+		return Acting{}, err
+	}
+	if !ok {
+		return Acting{}, ErrNotRegistered
+	}
+	if !r.Credentialed {
+		return Acting{}, ErrNoCredential
+	}
+	token, err := s.credentials.Get(ctx, r.ID)
+	if err != nil {
+		return Acting{}, err
+	}
+	return Acting{Organization: r.Organization, Slug: r.Slug, Token: token}, nil
 }
 
 // kept makes the registration of remote, which this PC keeps under

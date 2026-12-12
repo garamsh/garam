@@ -2,12 +2,14 @@ package app
 
 import (
 	"context"
+	"errors"
 	"slices"
 
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/material"
-	"github.com/garamsh/garam/garam-desktop/internal/order"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 )
 
 // IsolationState is how a bot's isolation reads on its status. It is
@@ -48,16 +50,16 @@ type MixedOrganizations struct {
 type BotStatusService struct {
 	client       *place.Client
 	participants participant.Service
-	orders       order.Service
+	board        bottool.Board
 	material     material.Service
 }
 
 // NewBotStatusService returns the service over the place, the hub's
-// participants, its orders and the organization of what it handled.
+// participants, the board its orders are read from and the organization of what it handled.
 func NewBotStatusService(
-	client *place.Client, participants participant.Service, orders order.Service, handled material.Service,
+	client *place.Client, participants participant.Service, board bottool.Board, handled material.Service,
 ) *BotStatusService {
-	return &BotStatusService{client: client, participants: participants, orders: orders, material: handled}
+	return &BotStatusService{client: client, participants: participants, board: board, material: handled}
 }
 
 // Isolation answers the isolation of the bot's workspace: the kind it
@@ -115,14 +117,16 @@ func (s *BotStatusService) runnable(ctx context.Context, kind participant.Worksp
 // those whose products it ordered from and got a result back, and
 // those of the mail, chat messages and documents it handled.
 func (s *BotStatusService) Mixed(ctx context.Context, bot string) (MixedOrganizations, error) {
-	orders, err := s.orders.Orders(ctx, bot)
-	if err != nil {
+	orders, err := s.board.Orders(ctx, bot)
+	if err != nil && !errors.Is(err, registeredbot.ErrNotRegistered) && !errors.Is(err, registeredbot.ErrNoCredential) {
+		// A bot that is none of an organization's, or holds no
+		// credential, placed none there.
 		return MixedOrganizations{}, err
 	}
 	seen := map[string]bool{}
 	for _, o := range orders {
-		if o.State == order.StateDelivered && o.Organization != "" {
-			seen[o.Organization] = true
+		if o.State == "delivered" && o.Maker != "" {
+			seen[o.Maker] = true
 		}
 	}
 	handled, err := s.material.Organizations(ctx, bot)

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
@@ -47,6 +48,30 @@ type orgServer struct {
 }
 
 var _ registeredbot.Platform = (*orgServer)(nil)
+
+// Board is the platform's products as the bots act on them: each call
+// notes the credential and the organization the bot presented
+// (ADR-0275).
+func (o *orgServer) Board(acting account.Acting) bottool.Board {
+	return orgBoard{org: o, acting: acting}
+}
+
+type orgBoard struct {
+	bottool.Board
+	org    *orgServer
+	acting account.Acting
+}
+
+func (b orgBoard) Products(ctx context.Context, bot string) ([]bottool.Product, error) {
+	a, err := b.acting.Acting(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	b.org.mu.Lock()
+	defer b.org.mu.Unlock()
+	b.org.bearers = append(b.org.bearers, "products:"+a.Organization+":"+a.Token)
+	return []bottool.Product{{ID: "launch", Name: "Launch", Manager: "grn:acme/iam/user/ada", Organization: a.Organization}}, nil
+}
 
 func (o *orgServer) Identity(context.Context) (string, error) { return "grn:/iam/user/ada", nil }
 
@@ -548,7 +573,7 @@ func bots(all []participant.Participant) []participant.Participant {
 	return kept
 }
 
-func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsConnectorsProductsOrOrders(t *testing.T) {
+func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsOrConnectorsAndTheBoardAsItself(t *testing.T) {
 	s, org, _, _ := beginRegistered(t)
 	ctx := t.Context()
 	helper, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "Helper", SOUL: "You help."})
@@ -573,9 +598,14 @@ func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsConnectorsProducts
 
 	s.chat(t, bot, "Read the private document.")
 	task = s.wake(t, bot)
-	assert.ElementsMatch(t, []string{bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail}, s.listed(t, bot),
-		"the daemon advertises the registered bot the messaging tools alone")
+	assert.ElementsMatch(t, []string{
+		bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail,
+		bottool.ListProducts, bottool.ReadProduct, bottool.ListItems, bottool.ReadItem,
+		bottool.CreateItem, bottool.ChangeItem, bottool.HandOnItem, bottool.FinishItem,
+		bottool.PlaceOrder, bottool.ListOrders, bottool.ReadOrder,
+	}, s.listed(t, bot), "the daemon advertises the registered bot the messaging tools and the board's alone")
 	assert.Contains(t, s.listed(t, helper.ID), bottool.ListDocuments, "and the personal bot all")
+	assert.NotContains(t, s.listed(t, helper.ID), bottool.ListProducts, "but none of the board's, which it has no credential for")
 	for name, arguments := range map[string]map[string]string{
 		bottool.ListDocuments:   {},
 		bottool.ReadDocument:    {"id": doc.ID},
@@ -584,8 +614,6 @@ func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsConnectorsProducts
 		bottool.SendWithSecret:  {"secret": stored.ID, "url": "https://example.com/"},
 		bottool.ListConnectors:  {},
 		bottool.AskForConnector: {"connector": "any"},
-		bottool.ListProducts:    {},
-		bottool.ListOrders:      {},
 	} {
 		data, err := json.Marshal(arguments)
 		require.NoError(t, err)
@@ -594,6 +622,15 @@ func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsConnectorsProducts
 		assert.NotNil(t, result.RPCError, "%s is not in the bot's list, so the daemon refuses it", name)
 		assert.Nil(t, result.Result, name)
 	}
+	products := s.call(t, bot, bottool.ListProducts, map[string]string{})
+	require.False(t, products.IsError, text(t, products))
+	assert.Contains(t, text(t, products), `"id":"launch"`)
+	org.mu.Lock()
+	assert.Contains(t, org.bearers, "products:acme:"+org.token, "the board was asked as the bot, with its own credential")
+	org.mu.Unlock()
+	refused, err := s.daemon.CallTool(ctx, helper.ID, bottool.Entry, bottool.ListProducts, []byte(`{}`))
+	require.NoError(t, err)
+	assert.NotNil(t, refused.RPCError, "a personal bot has no credential to reach the board with")
 	s.end(t, bot, task.id, "")
 }
 

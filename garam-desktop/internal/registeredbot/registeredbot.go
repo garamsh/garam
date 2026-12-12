@@ -100,6 +100,19 @@ var (
 	ErrSOUL = errorx.NewWithCode(errorx.KindInvalidArgument, "registeredbot.soul", "offer a name and a SOUL", nil)
 )
 
+// Acting is what an active registered bot presents to the platform: the
+// organization it acts in and its own credential.
+type Acting struct {
+	Organization string
+	Slug         string
+	Token        string
+}
+
+// ErrNotRegistered is a bot with no active registration, which has no
+// organization to act in.
+var ErrNotRegistered = errorx.NewWithCode(errorx.KindFailedPrecondition, "registeredbot.not_registered",
+	"that bot is not registered with an organization", nil)
+
 // ErrNoCredential is a registered bot whose credential this PC does not
 // hold: it was never collected, or the keyring lost it.
 var ErrNoCredential = errorx.NewWithCode(errorx.KindFailedPrecondition, "registeredbot.no_credential",

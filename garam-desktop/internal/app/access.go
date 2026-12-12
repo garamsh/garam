@@ -88,15 +88,3 @@ func (g Gated) Send(ctx context.Context, d message.Draft) (message.Message, erro
 	}
 	return g.Service.Send(ctx, d)
 }
-
-// Wake implements message.Service: a wake is a chat to the next owner.
-func (g Gated) Wake(ctx context.Context, w message.Wake) (message.Woken, error) {
-	actor := w.Actor
-	if actor == "" {
-		actor = participant.OwnerID
-	}
-	if err := g.Opens.open(ctx, actor, w.To, botaccess.TargetChat); err != nil {
-		return "", err
-	}
-	return g.Service.Wake(ctx, w)
-}

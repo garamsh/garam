@@ -9,6 +9,8 @@ import { message } from "./message";
 import type { Word } from "./messages.en";
 import type { Core } from "./place";
 import type { Board, MakerProduct, Order, OrderDetail } from "./shop";
+import { OrderFiles } from "./OrderFiles";
+import { readUpload, STORE_KINDS } from "./shopFiles";
 import { useStateWord } from "./StoreOrders";
 
 export type OProductsCore = Pick<
@@ -18,6 +20,9 @@ export type OProductsCore = Pick<
   | "finishProductItem"
   | "receivedOrders"
   | "receivedOrder"
+  | "receivedOrderFile"
+  | "addOrderResult"
+  | "removeOrderResult"
   | "sayToOrderer"
   | "promoteProduct"
   | "publishProduct"
@@ -276,7 +281,12 @@ function Orders({
 }: {
   core: Pick<
     OProductsCore,
-    "receivedOrders" | "receivedOrder" | "sayToOrderer"
+    | "receivedOrders"
+    | "receivedOrder"
+    | "sayToOrderer"
+    | "receivedOrderFile"
+    | "addOrderResult"
+    | "removeOrderResult"
   >;
   org: string;
   id: string;
@@ -339,6 +349,9 @@ function Orders({
                   </span>
                 </span>
                 <Badge variant="secondary">{stateWord(order.state)}</Badge>
+                {order.state === "open" && order.turn === "maker" && (
+                  <Badge>{t("maker.order.turn.maker")}</Badge>
+                )}
               </button>
             </li>
           ))}
@@ -356,7 +369,14 @@ function ReceivedOrder({
   id,
   back,
 }: {
-  core: Pick<OProductsCore, "receivedOrder" | "sayToOrderer">;
+  core: Pick<
+    OProductsCore,
+    | "receivedOrder"
+    | "sayToOrderer"
+    | "receivedOrderFile"
+    | "addOrderResult"
+    | "removeOrderResult"
+  >;
   org: string;
   id: string;
   back: () => void;
@@ -367,6 +387,8 @@ function ReceivedOrder({
   const [failure, setFailure] = useState<string>();
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
+  const [chosen, setChosen] = useState<File[]>([]);
+  const [picker, setPicker] = useState(0);
   const read = useCallback(
     () =>
       core.receivedOrder(org, id).then(
@@ -403,13 +425,38 @@ function ReceivedOrder({
       },
     );
   };
+  // Hands each file chosen over, one by one, and reads the order again.
+  const handOver = () => {
+    setBusy(true);
+    setFailure(undefined);
+    (async () => {
+      for (const file of chosen)
+        await core.addOrderResult(org, id, await readUpload(file));
+      setChosen([]);
+      setPicker((was) => was + 1);
+      await read();
+    })().then(
+      () => setBusy(false),
+      (error) => {
+        setFailure(t("maker.actFailed", { reason: message(error) }));
+        setBusy(false);
+      },
+    );
+  };
+  const takeBack = async (file: string) => {
+    await core.removeOrderResult(org, id, file);
+    await read();
+  };
   if (!detail)
     return failure ? (
       <p role="alert" className="text-xs text-danger">
         {failure}
       </p>
     ) : null;
-  const { order, steps, messages } = detail;
+  const { order, steps, messages, files } = detail;
+  const attached = files.filter((file) => file.role === "attachment");
+  const results = files.filter((file) => file.role === "result");
+  const readFile = (file: string) => core.receivedOrderFile(org, id, file);
   const when = (at: string) => new Date(at).toLocaleString();
   return (
     <div className="flex flex-col gap-4">
@@ -422,6 +469,9 @@ function ReceivedOrder({
         <h3 className="text-lg font-semibold">{order.title}</h3>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <Badge variant="secondary">{stateWord(order.state)}</Badge>
+          {order.state === "open" && (
+            <Badge>{t(`maker.order.turn.${order.turn}` as Word)}</Badge>
+          )}
           <span>{t("maker.from", { name: last(order.placedBy) })}</span>
           <span>{when(order.placedAt)}</span>
         </div>
@@ -433,6 +483,12 @@ function ReceivedOrder({
       )}
       {order.request && (
         <p className="text-sm whitespace-pre-wrap">{order.request}</p>
+      )}
+      {attached.length > 0 && (
+        <section className="flex flex-col gap-1">
+          <h4 className="text-sm font-semibold">{t("maker.order.attached")}</h4>
+          <OrderFiles files={attached} read={readFile} />
+        </section>
       )}
       {steps.length > 0 && (
         <ol className="flex flex-col gap-1 text-sm">
@@ -447,6 +503,39 @@ function ReceivedOrder({
       {order.result && (
         <p className="text-sm whitespace-pre-wrap">{order.result}</p>
       )}
+      <section className="flex flex-col gap-2">
+        <h4 className="text-sm font-semibold">
+          {t("maker.order.resultFiles")}
+        </h4>
+        <OrderFiles
+          files={results}
+          read={readFile}
+          remove={takeBack}
+          removeLabel={(name) => t("maker.order.removeResult", { name })}
+        />
+        {order.state !== "withdrawn" && (
+          <div className="flex items-center gap-2">
+            <Input
+              key={picker}
+              type="file"
+              multiple
+              aria-label={t("maker.order.addResult")}
+              onChange={(event) =>
+                setChosen(Array.from(event.target.files ?? []))
+              }
+            />
+            <Button
+              size="sm"
+              disabled={busy || chosen.length === 0}
+              onClick={handOver}
+            >
+              {busy
+                ? t("maker.order.addingResult")
+                : t("maker.order.addResultSend")}
+            </Button>
+          </div>
+        )}
+      </section>
       <ul className="flex flex-col gap-2">
         {messages.map((one) => (
           <li key={one.id} className="rounded-md border p-3 text-sm">
@@ -501,6 +590,8 @@ function About({
   const [introduction, setIntroduction] = useState(
     product.promotion.introduction,
   );
+  const [kind, setKind] = useState(product.promotion.kind);
+  const [hours, setHours] = useState(String(product.promotion.durationHours));
   const [saved, setSaved] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -533,6 +624,8 @@ function About({
                 summary: summary.trim(),
                 introduction,
                 hasImage: product.promotion.hasImage,
+                kind,
+                durationHours: Number(hours) || 0,
               }),
             true,
           );
@@ -552,6 +645,30 @@ function About({
             maxLength={300}
             value={summary}
             onChange={(event) => setSummary(event.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          <span>{t("maker.about.kind")}</span>
+          <select
+            value={kind}
+            onChange={(event) => setKind(event.target.value)}
+            className="h-8 rounded-lg border bg-background px-2 text-sm"
+          >
+            {STORE_KINDS.map((one) => (
+              <option key={one} value={one}>
+                {t(`shop.kind.${one}` as Word)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          <span>{t("maker.about.duration")}</span>
+          <Input
+            type="number"
+            min={0}
+            max={8760}
+            value={hours}
+            onChange={(event) => setHours(event.target.value)}
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">

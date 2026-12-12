@@ -27,6 +27,8 @@ const product = (over: Partial<MakerProduct> = {}): MakerProduct => ({
     summary: "A mug",
     introduction: "By hand.",
     hasImage: false,
+    kind: "other",
+    durationHours: 0,
   },
   published: false,
   processes: 2,
@@ -78,6 +80,7 @@ const order: Order = {
   request: "Blue, please.",
   state: "open",
   result: "",
+  turn: "maker",
   placedAt: "2026-12-13T00:00:00Z",
   deliveredAt: null,
 };
@@ -85,6 +88,7 @@ const order: Order = {
 const detail: OrderDetail = {
   order,
   steps: [],
+  files: [],
   messages: [
     {
       id: "m-1",
@@ -179,6 +183,64 @@ test("lists the received orders and writes to the orderer", async () => {
   );
 });
 
+test("hands a result file over, reads the order again and takes a file back", async () => {
+  const handed = vi.fn(
+    async (_org: string, _order: string, up: { name: string }) => ({
+      id: "f-9",
+      name: up.name,
+      mediaType: "image/png",
+      size: 3,
+      role: "result",
+      createdAt: "2026-12-13T02:00:00Z",
+    }),
+  );
+  const taken = vi.fn(async () => {});
+  const withResult = {
+    ...detail,
+    files: [
+      {
+        id: "f-1",
+        name: "brief.txt",
+        mediaType: "text/plain",
+        size: 5,
+        role: "attachment",
+        createdAt: "2026-12-13T00:30:00Z",
+      },
+      {
+        id: "f-8",
+        name: "mug.png",
+        mediaType: "image/png",
+        size: 3,
+        role: "result",
+        createdAt: "2026-12-13T01:30:00Z",
+      },
+    ],
+  };
+  show({
+    receivedOrders: async () => [order],
+    receivedOrder: async () => withResult,
+    addOrderResult: handed,
+    removeOrderResult: taken,
+  });
+
+  fireEvent.click(await screen.findByRole("tab", { name: "Orders" }));
+  fireEvent.click(await screen.findByText("Two mugs"));
+  expect(await screen.findByText("Your turn")).toBeTruthy();
+  expect(screen.getByText("Documents attached")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Hand a file over"), {
+    target: { files: [new File(["abc"], "new.png", { type: "image/png" })] },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Hand over" }));
+  await waitFor(() =>
+    expect(handed).toHaveBeenCalledWith("acme", "o-1", {
+      name: "new.png",
+      data: btoa("abc"),
+    }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Take back mug.png" }));
+  await waitFor(() => expect(taken).toHaveBeenCalledWith("acme", "o-1", "f-8"));
+});
+
 test("says when no order was received", async () => {
   show();
 
@@ -205,6 +267,8 @@ test("saves what the Store shows and switches it on", async () => {
       summary: "A better mug",
       introduction: "By hand.",
       hasImage: false,
+      kind: "other",
+      durationHours: 0,
     }),
   );
   expect(await screen.findByText("Saved.")).toBeTruthy();

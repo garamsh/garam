@@ -24,9 +24,6 @@ import * as permission$0 from "../permission/models.js";
 import * as place$0 from "../place/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as product$0 from "../product/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as secret$0 from "../secret/models.js";
 
 /**
@@ -363,22 +360,6 @@ export enum IsolationState {
 };
 
 /**
- * ItemDetail is an item with its moves, the first first.
- */
-export interface ItemDetail {
-    "id": string;
-    "product": string;
-    "process": string;
-    "parent": string;
-    "title": string;
-    "content": string;
-    "state": product$0.State;
-    "subItems": string[] | null;
-    "changedAt": string;
-    "moves": product$0.Move[] | null;
-}
-
-/**
  * Listing is the place's Bots, or why there is no list of them.
  */
 export interface Listing {
@@ -702,32 +683,6 @@ export interface Placed {
      * NotHosted names what stayed on this PC, from place.NotHosted*.
      */
     "notHosted": string[] | null;
-}
-
-/**
- * ProductDetail is a product with its processes, in the order they
- * were added.
- */
-export interface ProductDetail {
-    "id": string;
-    "name": string;
-    "manager": string;
-
-    /**
-     * Organization is the joined organization's identifier, as
-     * organization.Joined names it. A product kept before products had
-     * one and not yet adopted has none and is shown to nobody.
-     */
-    "organization": string;
-    "promotion": product$0.Promotion;
-
-    /**
-     * Published says whether the Store shows the product to those who
-     * order. Only a product with a promotion and a process is
-     * published.
-     */
-    "published": boolean;
-    "processes": product$0.Process[] | null;
 }
 
 /**

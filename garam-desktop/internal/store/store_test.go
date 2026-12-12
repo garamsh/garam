@@ -86,11 +86,6 @@ func TestOpen_BringsADatabaseAtVersion10UpToProducts(t *testing.T) {
 	assert.Equal(t, len(files), version)
 	require.NoError(t, db.QueryRow("SELECT count(*) FROM participants").Scan(&owners))
 	assert.Equal(t, 1, owners)
-	for _, table := range []string{"products", "processes", "process_next", "items", "moves"} {
-		var rows int
-		require.NoError(t, db.QueryRow("SELECT count(*) FROM "+table).Scan(&rows), table)
-		assert.Zero(t, rows, table)
-	}
 }
 
 func TestOpen_RecordsAsToldTheChatsKeptBeforeVersion13(t *testing.T) {
@@ -372,85 +367,42 @@ func TestOpen_LeavesAnOrganizationOnlyTheBotsARegistrationBacks(t *testing.T) {
 	assert.False(t, representative.Valid, "the stored representative is cleared")
 }
 
-func TestOpen_GivesTheProductsKeptBeforeOrganizationsTheCurrentOneOrTheFirstJoined(t *testing.T) {
-	for name, c := range map[string]struct {
-		current string
-		want    string
-	}{
-		"the current organization": {current: "beta", want: "beta"},
-		"the first joined":         {current: "", want: "acme"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "hub.db")
-			db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
-			require.NoError(t, err)
-			files, err := filepath.Glob("migrations/*.sql")
-			require.NoError(t, err)
-			before := slices.Index(files, filepath.Join("migrations", "0025_product_organizations.sql"))
-			require.Positive(t, before)
-			for _, file := range files[:before] {
-				statements, err := os.ReadFile(file)
-				require.NoError(t, err)
-				_, err = db.Exec(string(statements))
-				require.NoError(t, err, file)
-			}
-			_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
-			require.NoError(t, err)
-			_, err = db.Exec(`INSERT INTO participants (id, kind, name, role, soul) VALUES
-				('owner', 'person', 'Ada', '', '')`)
-			require.NoError(t, err)
-			_, err = db.Exec(`INSERT INTO organizations (id, name, joined_at) VALUES ('acme', 'Acme', 1), ('beta', 'Beta', 2)`)
-			require.NoError(t, err)
-			if c.current != "" {
-				_, err = db.Exec("UPDATE current_organization SET organization = ?", c.current)
-				require.NoError(t, err)
-			}
-			_, err = db.Exec("INSERT INTO products (id, name, manager) VALUES ('launch', 'Launch', 'owner')")
-			require.NoError(t, err)
-			require.NoError(t, db.Close())
-
-			db, err = store.Open(t.Context(), path)
-			require.NoError(t, err)
-			t.Cleanup(func() { _ = db.Close() })
-
-			var organization, title string
-			var published bool
-			require.NoError(t, db.QueryRow(
-				"SELECT organization, promotion_title, published FROM products WHERE id = 'launch'",
-			).Scan(&organization, &title, &published))
-			assert.Equal(t, c.want, organization)
-			assert.Empty(t, title)
-			assert.False(t, published)
-		})
-	}
-}
-
-func TestOpen_KeepsOrdersAcrossARestartAndRefusesAnOrdererThatIsNobody(t *testing.T) {
+func TestOpen_DropsTheProductsAndOrdersTheHubKeptBeforeTheStoreMovedToThePlatform(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "hub.db")
-	db, err := store.Open(t.Context(), path)
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	before := slices.Index(files, filepath.Join("migrations", "0043_retire_hub_products.sql"))
+	require.Positive(t, before)
+	for _, file := range files[:before] {
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		_, err = db.Exec(string(statements))
+		require.NoError(t, err, file)
+	}
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
 	require.NoError(t, err)
 	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role) VALUES ('owner', 'person', 'Ada', '')`)
 	require.NoError(t, err)
-	_, err = db.Exec(`INSERT INTO orders (id, product, organization, orderer, title, request, item, placed_at)
-		VALUES ('o1', 'launch', 'acme', 'owner', 'Kit', 'Three pages.', 'i1', 1)`)
+	_, err = db.Exec("INSERT INTO products (id, name, manager) VALUES ('launch', 'Launch', 'owner')")
 	require.NoError(t, err)
-	_, err = db.Exec(`INSERT INTO orders (id, product, organization, orderer, title, request, item, placed_at)
-		VALUES ('o2', 'launch', 'acme', 'nobody', 'Kit', 'x', 'i2', 1)`)
-	require.Error(t, err, "an orderer is a participant")
-	_, err = db.Exec(`INSERT INTO orders (id, product, organization, orderer, title, request, item, placed_at)
-		VALUES ('o3', 'launch', 'acme', 'owner', 'Kit', 'x', 'i1', 1)`)
-	require.Error(t, err, "an item runs one order")
 	require.NoError(t, db.Close())
 
 	db, err = store.Open(t.Context(), path)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 
-	var request string
-	var result sql.NullString
-	require.NoError(t, db.QueryRow("SELECT request, result FROM orders WHERE id = 'o1'").Scan(&request, &result))
-	assert.Equal(t, "Three pages.", request)
-	assert.False(t, result.Valid, "an order has no result until it is delivered")
+	for _, table := range []string{"products", "processes", "process_next", "items", "moves", "orders"} {
+		var kept int
+		require.NoError(t, db.QueryRow("SELECT count(*) FROM sqlite_master WHERE name = ?", table).Scan(&kept), table)
+		assert.Zero(t, kept, table)
+	}
+	var owners int
+	require.NoError(t, db.QueryRow("SELECT count(*) FROM participants").Scan(&owners))
+	assert.Equal(t, 1, owners, "what is not the store's is kept")
+	_, err = db.Exec("SELECT item FROM messages")
+	require.Error(t, err, "a message no longer names an item")
 }
 
 func TestOpen_DiscardsTheGiveTimeOfATaskAndKeepsItWithNoStart(t *testing.T) {

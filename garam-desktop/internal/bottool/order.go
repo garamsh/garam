@@ -3,17 +3,14 @@ package bottool
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"time"
-
-	"github.com/garamsh/garam/garam-desktop/internal/order"
 )
 
 var orderTools = [...]Tool{
 	{
 		Name: PlaceOrder,
 		Description: "Order from a published product of the Store (list_products says which are published). " +
-			"The order becomes an item at the product's first process, whose owner is woken for it, and runs " +
+			"The order becomes an item at the product's first process, whose owner is told, and runs " +
 			"along the product's processes; read_order shows how far it went and, once done, the result. " +
 			itemLimits,
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
@@ -44,11 +41,21 @@ type ordered struct {
 	Product  string    `json:"product"`
 	Title    string    `json:"title"`
 	State    string    `json:"state"`
+	Turn     string    `json:"turn"`
 	PlacedAt time.Time `json:"placedAt"`
 }
 
-func orderedOf(o order.Order) ordered {
-	return ordered{ID: o.ID, Product: o.Product, Title: o.Title, State: string(o.State), PlacedAt: o.PlacedAt}
+func orderedOf(o Order) ordered {
+	return ordered{ID: o.ID, Product: o.Product, Title: o.Title, State: o.State, Turn: o.Turn, PlacedAt: o.PlacedAt}
+}
+
+// readOrdered is an order as a bot reads it in full: its request, the
+// processes it went through and the result once delivered.
+type readOrdered struct {
+	ordered
+	Request string   `json:"request"`
+	Result  string   `json:"result,omitempty"`
+	Steps   []string `json:"steps"`
 }
 
 type placeOrderArguments struct {
@@ -62,9 +69,9 @@ func (s *service) placeOrder(ctx context.Context, c Call) (any, error) {
 	if err := arguments(c, &a); err != nil {
 		return nil, err
 	}
-	o, err := s.orders.Place(ctx, c.Bot, a.Product, order.Draft{Title: a.Title, Request: a.Request})
+	o, err := s.board.Place(ctx, c.Bot, a.Product, OrderDraft{Title: a.Title, Request: a.Request})
 	if err != nil {
-		return nil, fmt.Errorf("place the order: %w", err)
+		return nil, err
 	}
 	return orderedOf(o), nil
 }
@@ -73,7 +80,7 @@ func (s *service) listOrders(ctx context.Context, c Call) (any, error) {
 	if err := arguments(c, &struct{}{}); err != nil {
 		return nil, err
 	}
-	all, err := s.orders.Orders(ctx, c.Bot)
+	all, err := s.board.Orders(ctx, c.Bot)
 	if err != nil {
 		return nil, err
 	}
@@ -89,5 +96,13 @@ func (s *service) readOrder(ctx context.Context, c Call) (any, error) {
 	if err := arguments(c, &a); err != nil {
 		return nil, err
 	}
-	return s.orders.Order(ctx, c.Bot, a.ID)
+	d, err := s.board.Order(ctx, c.Bot, a.ID)
+	if err != nil {
+		return nil, err
+	}
+	read := readOrdered{ordered: orderedOf(d.Order), Request: d.Order.Request, Result: d.Order.Result, Steps: []string{}}
+	for _, st := range d.Steps {
+		read.Steps = append(read.Steps, st.Process)
+	}
+	return read, nil
 }

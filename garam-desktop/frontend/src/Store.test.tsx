@@ -45,6 +45,10 @@ const mug: StoreProduct = {
   summary: "A mug for your desk",
   introduction: "Thrown and glazed by hand.",
   hasImage: false,
+  kind: "other",
+  durationHours: 0,
+  chain: [],
+  maker: null,
   createdAt: "2026-12-13T00:00:00Z",
 };
 
@@ -60,6 +64,7 @@ const order = (over: Partial<Order> = {}): Order => ({
   request: "Blue, please.",
   state: "delivered",
   result: "Shipped to you.",
+  turn: "none",
   placedAt: "2026-12-13T00:00:00Z",
   deliveredAt: "2026-12-14T00:00:00Z",
   ...over,
@@ -68,6 +73,7 @@ const order = (over: Partial<Order> = {}): Order => ({
 const detail = (over: Partial<Order> = {}): OrderDetail => ({
   order: order(over),
   steps: [{ process: "Design", at: "2026-12-13T05:00:00Z" }],
+  files: [],
   messages: [
     {
       id: "m-1",
@@ -103,7 +109,7 @@ test("shows each published product as a card and searches", async () => {
   );
 
   await waitFor(() =>
-    expect(core.storeProducts).toHaveBeenLastCalledWith("mug"),
+    expect(core.storeProducts).toHaveBeenLastCalledWith("mug", ""),
   );
 });
 
@@ -155,6 +161,7 @@ test("orders as an organization the person may order for", async () => {
       request: "",
       for: "organization",
       subject: "acme",
+      files: [],
     }),
   );
   expect(await screen.findByRole("heading", { name: "Two mugs" })).toBeTruthy();
@@ -177,6 +184,7 @@ test("orders in the person's own name without a subject", async () => {
       request: "",
       for: "me",
       subject: "",
+      files: [],
     }),
   );
 });
@@ -314,4 +322,68 @@ test("the Store is in Korean", async () => {
   expect(await screen.findByRole("heading", { name: "스토어" })).toBeTruthy();
   expect(await screen.findByText("Acme 제작")).toBeTruthy();
   expect(await screen.findByText("아직 주문이 없습니다.")).toBeTruthy();
+});
+
+test("asks the Store for the kind a chip names", async () => {
+  const user = userEvent.setup();
+  const core = show({ storeProducts: vi.fn(async () => [mug]) });
+  await screen.findByRole("button", { name: /Hand-made mug/ });
+
+  await user.click(screen.getByRole("radio", { name: "Design" }));
+
+  await waitFor(() =>
+    expect(core.storeProducts).toHaveBeenLastCalledWith("", "design"),
+  );
+});
+
+test("shows how a product is made, how long it takes and who makes it", async () => {
+  const user = userEvent.setup();
+  show({
+    storeProduct: async () => ({
+      ...mug,
+      durationHours: 48,
+      chain: [
+        { id: "a", name: "Sketch", next: ["b"] },
+        { id: "b", name: "Glaze", next: [] },
+      ],
+      maker: { products: 3, people: 4, bots: 2 },
+    }),
+  });
+
+  await user.click(
+    await screen.findByRole("button", { name: /Hand-made mug/ }),
+  );
+
+  expect(await screen.findByText("How it’s made")).toBeTruthy();
+  expect(screen.getByText("Sketch")).toBeTruthy();
+  expect(screen.getByText(/Glaze/)).toBeTruthy();
+  expect(screen.getByText("Usually 2 days")).toBeTruthy();
+  expect(screen.getByText("3 products · 4 people · 2 bots")).toBeTruthy();
+});
+
+test("sends the documents attached to an order", async () => {
+  const user = userEvent.setup();
+  const placed = vi.fn(async () => order({ state: "open" }));
+  show({ placeStoreOrder: placed, myOrder: async () => detail() });
+
+  await user.click(
+    await screen.findByRole("button", { name: /Hand-made mug/ }),
+  );
+  await user.type(await screen.findByLabelText("Title"), "One mug");
+  fireEvent.change(screen.getByLabelText(/Attach documents/), {
+    target: {
+      files: [new File(["hello"], "brief.txt", { type: "text/plain" })],
+    },
+  });
+  await user.click(screen.getByRole("button", { name: "Send order" }));
+
+  await waitFor(() =>
+    expect(placed).toHaveBeenCalledWith("p-1", {
+      title: "One mug",
+      request: "",
+      for: "me",
+      subject: "",
+      files: [{ name: "brief.txt", data: btoa("hello") }],
+    }),
+  );
 });

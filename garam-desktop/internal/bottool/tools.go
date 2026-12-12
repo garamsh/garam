@@ -112,7 +112,7 @@ var tools = append([]Tool{
 			`"connector":{"type":"string","description":"The connector's id, from list_connectors"}},` +
 			`"required":["connector"],"additionalProperties":false}`),
 	},
-}, slices.Concat(secretTools[:], documentTools[:], productTools[:], orderTools[:])...)
+}, slices.Concat(secretTools[:], documentTools[:])...)
 
 func (s *service) Call(ctx context.Context, c Call) Answer {
 	answer := s.call(ctx, c)
@@ -126,14 +126,27 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 	return answer
 }
 
-// messaging is the tools a restricted bot is served: those that reach
-// its own chat and mail.
+// messaging is the tools a restricted bot is served besides the board's:
+// those that reach its own chat and mail.
 var messaging = []string{SendChat, SendMail, ListInbox, ReadMail}
 
-// messagingTools answers the tools a restricted bot is served. It is not
-// served ListParticipants: the names and roles are the owner's.
-func messagingTools() []Tool {
-	return slices.DeleteFunc(slices.Clone(tools), func(t Tool) bool { return !slices.Contains(messaging, t.Name) })
+// boardTools is the tools over the organization's products and the
+// Store's orders, which only a bot registered with an organization is
+// served: it presents its own credential to the platform, which decides
+// what it may (ADR-0275). A bot of the owner's has none to present.
+var boardTools = slices.Concat(productTools[:], orderTools[:])
+
+// isBoardTool says whether name is one of boardTools.
+func isBoardTool(name string) bool {
+	return slices.ContainsFunc(boardTools, func(t Tool) bool { return t.Name == name })
+}
+
+// restrictedTools answers the tools a restricted bot is served: the
+// messaging tools and the board's. It is not served ListParticipants:
+// the names and roles are the owner's.
+func restrictedTools() []Tool {
+	list := slices.DeleteFunc(slices.Clone(tools), func(t Tool) bool { return !slices.Contains(messaging, t.Name) })
+	return append(list, boardTools...)
 }
 
 // isRestricted says whether bot is served the messaging tools alone. A
@@ -159,8 +172,11 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		if err != nil {
 			return failed(fmt.Sprintf("the hub could not tell what %q is served: %v", c.Bot, err))
 		}
-		if limited {
+		switch {
+		case limited && !isBoardTool(c.Name):
 			return failed(fmt.Sprintf("the hub does not serve %q to a bot registered with an organization", c.Name))
+		case !limited && isBoardTool(c.Name):
+			return failed(fmt.Sprintf("the hub serves %q only to a bot registered with an organization", c.Name))
 		}
 	}
 	switch c.Name {

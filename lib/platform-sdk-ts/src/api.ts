@@ -3172,6 +3172,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/store/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a document to attach to an order. Requires a signed-in person.
+         * @description The body is the file's bytes, at most 8 MiB (413 above it); its media type is read from the name's extension, which is one of a document, a sheet, a slide deck, text, data, an image or an archive (415 for any other). The file waits as the person's until an order is placed with its identifier, and is removed after an hour if none is. A person has at most 10 waiting files.
+         */
+        post: operations["uploadOrderFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/orders/{order}/files/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a file of an order the caller placed. Requires a signed-in person.
+         * @description An attached document or a result file; the file is sent as an attachment with its own media type.
+         */
+        get: operations["getMyOrderFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/product-orders/{order}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand over a result file of an order. Requires `iam:product.work`.
+         * @description The body is the file's bytes, at most 8 MiB (413 above it), and its name ends in an extension a file of an order may have (415 for any other). An order holds at most 20 result files; a withdrawn order takes none.
+         */
+        post: operations["addOrderResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/product-orders/{order}/files/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a file of an order the organization received. Requires `iam:product.read`. */
+        get: operations["getReceivedOrderFile"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove a result file of an order. Requires `iam:product.work`.
+         * @description An attached document is the orderer's record and is not removed.
+         */
+        delete: operations["removeOrderResult"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/product-orders/{order}": {
         parameters: {
             query?: never;
@@ -4982,8 +5063,19 @@ export interface components {
             introduction: string;
             /** @description A data: URL of a PNG, JPEG, WebP or GIF, empty for none. */
             image?: string;
+            kind?: components["schemas"]["ProductKind"];
+            /** @description Hours the product usually takes; 0 or left out for none stated. */
+            durationHours?: number;
         };
+        /**
+         * @description What the Store files a product under.
+         * @enum {string}
+         */
+        ProductKind: "code" | "docs" | "design" | "ops" | "other";
         ProductPromotionView: {
+            kind: components["schemas"]["ProductKind"];
+            /** @description How many hours the product usually takes; 0 where its maker states none. */
+            durationHours: number;
             title: string;
             summary: string;
             introduction: string;
@@ -5228,7 +5320,28 @@ export interface components {
             processes: components["schemas"]["ProductProcess"][];
             items: components["schemas"]["ProductItem"][];
         };
+        /** @description One process of how a product is made and the ones after it. */
+        StoreChainLink: {
+            id: string;
+            name: string;
+            next: string[];
+        };
+        /** @description What the Store says of the organization that makes a product. */
+        StoreMaker: {
+            /** @description Its published products. */
+            products: number;
+            /** @description Its members. */
+            people: number;
+            /** @description Its active registered bots. */
+            bots: number;
+        };
         StoreProduct: {
+            kind: components["schemas"]["ProductKind"];
+            /** @description Hours the product usually takes; 0 where none is stated. */
+            durationHours: number;
+            /** @description How the product is made, its processes in the order they were added. Left out of the listing. */
+            chain?: components["schemas"]["StoreChainLink"][];
+            maker?: components["schemas"]["StoreMaker"];
             id: string;
             /** @description The maker organization's identifier. */
             org: string;
@@ -5252,8 +5365,25 @@ export interface components {
             for: "me" | "organization" | "bot";
             /** @description The organization's identifier or the bot's GRN the order is placed for; left out for `me`. */
             subject?: string;
+            /** @description The identifiers of files uploaded to attach as documents. */
+            files?: string[];
+        };
+        OrderFile: {
+            id: string;
+            /** @enum {string} */
+            role: "attachment" | "result";
+            name: string;
+            mediaType: string;
+            size: number;
+            /** Format: date-time */
+            createdAt: string;
         };
         Order: {
+            /**
+             * @description Whose move the order waits for: the orderer's once the maker spoke last, the maker's otherwise while it is open, and nobody's once it is delivered or withdrawn.
+             * @enum {string}
+             */
+            turn: "orderer" | "maker" | "none";
             id: string;
             /** @description The product ordered; left out once its maker removed it. */
             product?: string;
@@ -5299,6 +5429,8 @@ export interface components {
             at: string;
         };
         OrderDetail: {
+            /** @description The documents attached and the result files handed over. */
+            files: components["schemas"]["OrderFile"][];
             order: components["schemas"]["Order"];
             steps: components["schemas"]["OrderStep"][];
             messages: components["schemas"]["OrderMessage"][];
@@ -5353,6 +5485,10 @@ export interface components {
         product: string;
         /** @description An order's identifier. */
         order: string;
+        /** @description A file of an order, by identifier. */
+        orderFile: string;
+        /** @description The file's name, without a path. */
+        fileName: string;
         /** @description A product process's identifier. */
         productProcess: string;
         /** @description A product item's identifier. */
@@ -11552,6 +11688,8 @@ export interface operations {
             query?: {
                 /** @description Words the title, short intro or organization name holds. */
                 q?: string;
+                /** @description Only the products of this kind. */
+                kind?: components["schemas"]["ProductKind"];
             };
             header?: never;
             path?: never;
@@ -11825,6 +11963,167 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    uploadOrderFile: {
+        parameters: {
+            query: {
+                /** @description The file's name, without a path. */
+                name: components["parameters"]["fileName"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The file. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFile"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getMyOrderFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An order's identifier. */
+                order: components["parameters"]["order"];
+                /** @description A file of an order, by identifier. */
+                file: components["parameters"]["orderFile"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file's bytes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    addOrderResult: {
+        parameters: {
+            query: {
+                /** @description The file's name, without a path. */
+                name: components["parameters"]["fileName"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An order's identifier. */
+                order: components["parameters"]["order"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The file. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFile"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getReceivedOrderFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An order's identifier. */
+                order: components["parameters"]["order"];
+                /** @description A file of an order, by identifier. */
+                file: components["parameters"]["orderFile"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file's bytes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    removeOrderResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An order's identifier. */
+                order: components["parameters"]["order"];
+                /** @description A file of an order, by identifier. */
+                file: components["parameters"]["orderFile"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file is removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

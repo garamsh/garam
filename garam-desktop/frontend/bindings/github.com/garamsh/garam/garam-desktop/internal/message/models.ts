@@ -41,12 +41,6 @@ export interface Entry {
     "state": State;
 
     /**
-     * Item is the item a hand-off's wake is about, empty for any other
-     * message. A hand-off is chat: it wakes a bot or notifies a person.
-     */
-    "item"?: string;
-
-    /**
      * Files lists what the message carries: name, type and size of each
      * attached file, in the order they were attached. Their bytes are
      * read through MessageService.MessageFile.
@@ -188,12 +182,6 @@ export interface Mail {
     "state": State;
 
     /**
-     * Item is the item a hand-off's wake is about, empty for any other
-     * message. A hand-off is chat: it wakes a bot or notifies a person.
-     */
-    "item"?: string;
-
-    /**
      * Files lists what the message carries: name, type and size of each
      * attached file, in the order they were attached. Their bytes are
      * read through MessageService.MessageFile.
@@ -227,12 +215,6 @@ export interface Message {
     "repliedTo": string;
     "sentAt": string;
     "state": State;
-
-    /**
-     * Item is the item a hand-off's wake is about, empty for any other
-     * message. A hand-off is chat: it wakes a bot or notifies a person.
-     */
-    "item"?: string;
 
     /**
      * Files lists what the message carries: name, type and size of each

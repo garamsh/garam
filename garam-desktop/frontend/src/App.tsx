@@ -31,7 +31,7 @@ import { NewBotCard } from "./NewBotCard";
 import type { AccessTrouble, Bot, Core, Listing, OpenedChat } from "./place";
 import { NotAdmitted, ServiceDown, Unsupported } from "./PlaceState";
 import { OProducts } from "./OProducts";
-import { Products, useWaitingCount } from "./Products";
+import { useWaitingCount } from "./waiting";
 import { Settings, type SettingsSection } from "./Settings";
 import { Shell } from "./Shell";
 import { ChatDock } from "./ChatDock";
@@ -102,7 +102,7 @@ export function App({ core }: { core: Core }) {
   const [offering, setOffering] = useState(false);
   const [adminSection, setAdminSection] = useState<AdminSection>("overview");
   // The item a clicked notification opened, a new object each click.
-  const [openedItem, setOpenedItem] = useState<{ item: string }>();
+  const [wantsProducts, setWantsProducts] = useState(false);
   // The chat a clicked notification opened, a new object each click.
   const [openedChat, setOpenedChat] = useState<OpenedChat>();
   // The document a star opened, a new object each click.
@@ -154,7 +154,6 @@ export function App({ core }: { core: Core }) {
         ? `user:${person.name}`
         : undefined;
   const stars = useStoredStars(user && `${user}:stars`);
-  const waiting = useWaitingCount(core);
   // The organizations this PC joined and the one it works in, as the
   // core keeps them; absent until the core answers.
   const [overview, setOverview] = useState<Overview>();
@@ -177,6 +176,7 @@ export function App({ core }: { core: Core }) {
   // The space shown: the person's own, or the organization's id.
   const space = org?.id ?? YOU;
   const orgId = org?.id;
+  const waiting = useWaitingCount(core, orgId);
   // What the screens of the organization's space show of it: the names
   // of the organizations joined, and the bots it chats with.
   const orgNames = useMemo(
@@ -420,26 +420,27 @@ export function App({ core }: { core: Core }) {
   const { onOpenItem } = core;
   useEffect(
     () =>
-      onOpenItem((item) => {
+      onOpenItem(() => {
         setSigningIn(false);
         setView("store");
-        setOpenedItem({ item });
+        setWantsProducts(true);
       }),
     [onOpenItem],
   );
-  // This PC only has no Store, so an opened item goes to the first
-  // organization joined.
+  // A notified item opens the organization's Products, where its work
+  // board and received orders are (ADR-0275). This PC only has none, so
+  // it goes to the first organization joined.
   useEffect(() => {
-    if (openedItem && overview && !overview.current && overview.joined?.[0])
+    if (wantsProducts && overview && !overview.current && overview.joined?.[0])
       void core
         .chooseOrganization(overview.joined[0].id)
         .then(readOrganizations, readOrganizations);
-  }, [openedItem, overview, core, readOrganizations]);
+  }, [wantsProducts, overview, core, readOrganizations]);
 
   // Leaving for another screen forgets what a click had opened.
   const go = (to: View) => {
     setSigningIn(false);
-    setOpenedItem(undefined);
+    setWantsProducts(false);
     setOpenedChat(undefined);
     setOpenedDocument(undefined);
     setInStore(false);
@@ -904,11 +905,7 @@ export function App({ core }: { core: Core }) {
             ) : shown === "store" && inStore ? (
               <Store core={core} />
             ) : shown === "store" && org ? (
-              openedItem ? (
-                <Products core={core} org={org.id} opened={openedItem} />
-              ) : (
-                <OProducts core={core} org={org.id} />
-              )
+              <OProducts core={core} org={org.id} />
             ) : shown === "settings" ? (
               <Settings
                 core={core}

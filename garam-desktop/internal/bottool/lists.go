@@ -35,7 +35,7 @@ type Lists struct {
 	// connectors holds the tools of each connector listed, named as a
 	// bot calls them.
 	connectors map[string][]Tool
-	// limited is the bots served the messaging tools alone.
+	// limited is the bots served the messaging and board tools alone.
 	limited  map[string]bool
 	unlisted error
 }
@@ -50,7 +50,7 @@ func (l Lists) Given() Given {
 // could not be listed adds none.
 func (l Lists) For(bot string) []Tool {
 	if l.limited[bot] {
-		return messagingTools()
+		return restrictedTools()
 	}
 	list := append([]Tool(nil), tools...)
 	for _, id := range l.given[bot] {

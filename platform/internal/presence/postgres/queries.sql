@@ -13,7 +13,12 @@ WHERE b.org_grn = @org_grn AND b.grn = @who AND b.state = 'active';
 INSERT INTO org_presence (org_grn, participant_grn, status, seen_at)
 VALUES (@org_grn, @who, @status, @seen_at)
 ON CONFLICT (org_grn, participant_grn)
-DO UPDATE SET status = EXCLUDED.status, seen_at = EXCLUDED.seen_at;
+DO UPDATE SET status = EXCLUDED.status, seen_at = EXCLUDED.seen_at
+-- A write the floor refuses changes nothing: a report of the same status
+-- needs the last one to be older than @same_before, and a change of
+-- status older than @changed_before (ADR-0278 decision 1).
+WHERE (org_presence.status = EXCLUDED.status AND org_presence.seen_at <= @same_before)
+   OR (org_presence.status <> EXCLUDED.status AND org_presence.seen_at <= @changed_before);
 
 -- name: ListPresence :many
 -- Only a participant the organization still has: a member who left, an

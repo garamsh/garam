@@ -8,6 +8,7 @@ import {
   type RegistrationState,
 } from "@/features/orgs/actions";
 import type { WorkItem, WorkState } from "@/features/orgs";
+import { Time } from "@/components/time";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useTranslator } from "@/lib/messages/locale-context";
 import { Button } from "@garam/design/ui/button";
@@ -74,6 +75,9 @@ export function WorkItems({
                     {item.context}
                   </span>
                 )}
+              </span>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                <Time value={item.updatedAt} />
               </span>
               {movable.includes(item.id) && <MoveItem org={org} item={item} />}
             </li>

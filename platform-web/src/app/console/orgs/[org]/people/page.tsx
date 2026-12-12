@@ -148,6 +148,16 @@ export default async function PeoplePage({ params, searchParams }: Params) {
           }
         />
       )}
+      {presence.status !== "ok" && (
+        <Banner
+          tone={presence.status === "forbidden" ? "info" : "warn"}
+          title={
+            presence.status === "forbidden"
+              ? t("people.presenceRefused")
+              : t("people.presenceUnreachable")
+          }
+        />
+      )}
       {shown.length === 0 ? (
         <p className="text-muted-foreground">{t("people.empty")}</p>
       ) : (

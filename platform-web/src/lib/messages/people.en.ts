@@ -19,6 +19,8 @@ export const peopleEn = {
   "people.presence.away": "Away",
   "people.presence.offline": "Offline",
   "people.presenceRefused": "You can't see who is online.",
+  "people.presenceUnreachable":
+    "garam didn't answer, so who is online isn't shown. Try again in a moment.",
   "people.work.title": "Working on",
   "people.work.empty": "Nothing has been given yet.",
   "people.work.state.working": "Working",
@@ -36,5 +38,4 @@ export const peopleEn = {
     "That couldn't be saved. Check the text and try again.",
   "people.work.unreachable": "garam didn't answer. Try again in a moment.",
   "people.work.partRefused": "You can't view what this person was given.",
-  "people.message": "Message",
 } as const;

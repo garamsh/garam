@@ -21,7 +21,10 @@ describe("the caller's own presence", () => {
     report.mockReset();
     show(false);
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    window.localStorage.clear();
+  });
 
   const mount = (org = "acme") =>
     render(
@@ -48,6 +51,28 @@ describe("the caller's own presence", () => {
     expect(screen.getByRole("img", { name: "Away" })).toBeInTheDocument();
     act(() => show(false));
     expect(report).toHaveBeenLastCalledWith("acme", "online");
+  });
+
+  it("does not write away over another tab that is visible", () => {
+    window.localStorage.setItem(
+      "garam.presence.visible.another-tab",
+      String(Date.now()),
+    );
+    mount();
+    report.mockClear();
+    act(() => show(true));
+    expect(report).not.toHaveBeenCalled();
+    expect(screen.getByRole("img", { name: "Away" })).toBeInTheDocument();
+  });
+
+  it("writes away once the other tab has been silent for a beat and a half", () => {
+    window.localStorage.setItem(
+      "garam.presence.visible.another-tab",
+      String(Date.now() - 70_000),
+    );
+    mount();
+    act(() => show(true));
+    expect(report).toHaveBeenLastCalledWith("acme", "away");
   });
 
   it("stops reporting when it is unmounted", () => {

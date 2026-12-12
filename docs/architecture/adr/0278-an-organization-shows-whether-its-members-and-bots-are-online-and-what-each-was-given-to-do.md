@@ -26,7 +26,12 @@ chat already treats them
    status (`online`, `away` or `offline`) and when it was reported. The
    status that holds is read against the clock, so a report older than
    90 seconds is `offline` and nobody writes that down. A participant
-   who never reported is not listed, and is offline.
+   who never reported is not listed, and is offline. The server bounds
+   how fast a participant's row is written: a report of the same status
+   less than 10 seconds after the last write, or a change of status less
+   than 2 seconds after it, is accepted and changes nothing, so a client
+   with many tabs or a loop cannot make the store write faster than
+   that.
 2. **A member reports for themselves, or for an active registered bot
    they own.** A bot has no session of its own in the browser, and its
    owner's desktop is what runs it (ADR-0251), so the owner reports for
@@ -67,13 +72,17 @@ chat already treats them
    caller's own dot beside their account, and the open organization
    reports the caller online while its tab is visible and away while it
    is hidden, every 45 seconds, with nothing said when the tab closes:
-   the report ages into offline. People shows a dot on each person and
+   the report ages into offline. A hidden tab says nothing while another
+   tab of the same browser has said online within a beat and a half, so
+   several tabs do not write away over one another's online. People shows a dot on each person and
    bot. A person's page shows their dot and a "Working on" section: their
    items, the open ones first, a way to give work, and, where the caller
    may move an item, the states it can move to. The header's role
    marker gives way to the dot, and the role stays among the facts.
 10. **A read that was refused or never answered is said,** and is never
-    drawn as everyone offline or as nothing given.
+    drawn as everyone offline or as nothing given. People says a
+    refused or unanswered presence read in a banner above the list, and
+    a person's page in place of the dot in its header.
 11. **Every word is from the catalogue** (ADR-0256), in English and
     Korean: `people.presence.*` and `people.work.*`.
 
@@ -85,6 +94,14 @@ chat already treats them
 - **Bot pages do not show "Working on".** People links bots to their own
   page, which is the Bots screen's to extend (#2853); the API already
   reads and gives a bot's work.
+- **Two departures from the mockup.** The mockup gives work from a
+  header button and makes "Working on" the page's main content; here
+  the form to give work is always open under the list, and "Working on"
+  sits in the Overview tab above the facts, because the person page's
+  tabs and header are the shell's (ADR-0271) and a header action
+  without a dialog primitive would be a second pattern.
+- **Agents have no report route.** Only members and registered bots
+  report; an agent shows offline, which #2853 names.
 - **The mockup's "Message" and "Mail" buttons and a red dot are not
   drawn.** Message and Mail belong to the chat and mail screens; the
   status set the platform keeps has no state the red dot would mean.

@@ -153,7 +153,7 @@ export default async function PersonPage({ params }: Params) {
   }
   const role = { tone: "neutral" as const, label: roleLabel(t, member.role) };
   const me = session.status === "signed-in" ? session.user.grn : null;
-  const mayMoveWork = may.get("update") !== "denied";
+  const mayMoveWork = may.get("update") === "allowed";
   const movable =
     work.status === "ok" && mayMoveWork
       ? work.data
@@ -178,7 +178,13 @@ export default async function PersonPage({ params }: Params) {
               status={presenceStatus}
               label={t(`people.presence.${presenceStatus}`)}
             />
-          ) : undefined
+          ) : (
+            <span className="text-muted-foreground text-xs">
+              {presence.status === "forbidden"
+                ? t("people.presenceRefused")
+                : t("people.presenceUnreachable")}
+            </span>
+          )
         }
         actions={changeRole || undefined}
         dangerZone={danger.length > 0 ? danger : undefined}
@@ -197,7 +203,7 @@ export default async function PersonPage({ params }: Params) {
                     org={org}
                     assignee={member.userGrn}
                     items={work.data}
-                    mayGive={may.get("give") !== "denied"}
+                    mayGive={may.get("give") === "allowed"}
                     movable={movable}
                   />
                 ) : (

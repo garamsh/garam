@@ -255,21 +255,30 @@ INSERT INTO org_presence (org_grn, participant_grn, status, seen_at)
 VALUES ($1, $2, $3, $4)
 ON CONFLICT (org_grn, participant_grn)
 DO UPDATE SET status = EXCLUDED.status, seen_at = EXCLUDED.seen_at
+WHERE (org_presence.status = EXCLUDED.status AND org_presence.seen_at <= $5)
+   OR (org_presence.status <> EXCLUDED.status AND org_presence.seen_at <= $6)
 `
 
 type ReportPresenceParams struct {
-	OrgGrn string
-	Who    string
-	Status string
-	SeenAt pgtype.Timestamptz
+	OrgGrn        string
+	Who           string
+	Status        string
+	SeenAt        pgtype.Timestamptz
+	SameBefore    pgtype.Timestamptz
+	ChangedBefore pgtype.Timestamptz
 }
 
+// A write the floor refuses changes nothing: a report of the same status
+// needs the last one to be older than @same_before, and a change of
+// status older than @changed_before (ADR-0278 decision 1).
 func (q *Queries) ReportPresence(ctx context.Context, arg ReportPresenceParams) error {
 	_, err := q.db.Exec(ctx, reportPresence,
 		arg.OrgGrn,
 		arg.Who,
 		arg.Status,
 		arg.SeenAt,
+		arg.SameBefore,
+		arg.ChangedBefore,
 	)
 	return err
 }

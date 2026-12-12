@@ -54,6 +54,8 @@ func (s *Store) BotOwner(ctx context.Context, org grn.GRN, who string) (string, 
 func (s *Store) Report(ctx context.Context, org grn.GRN, who string, st presence.Status, now time.Time) error {
 	err := s.q.ReportPresence(ctx, db.ReportPresenceParams{
 		OrgGrn: org.String(), Who: who, Status: string(st), SeenAt: pgtype.Timestamptz{Time: now, Valid: true},
+		SameBefore:    pgtype.Timestamptz{Time: now.Add(-presence.MinGap), Valid: true},
+		ChangedBefore: pgtype.Timestamptz{Time: now.Add(-presence.MinChangeGap), Valid: true},
 	})
 	if err != nil {
 		return pgxerr.Classify(err, "report presence", nil, nil)

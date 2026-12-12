@@ -22,6 +22,8 @@ export const peopleKo: Record<keyof typeof peopleEn, string> = {
   "people.presence.away": "자리 비움",
   "people.presence.offline": "오프라인",
   "people.presenceRefused": "누가 접속 중인지 볼 수 없어요.",
+  "people.presenceUnreachable":
+    "garam이 응답하지 않아 접속 상태를 보여 드릴 수 없어요. 잠시 후 다시 시도해 주세요.",
   "people.work.title": "하는 일",
   "people.work.empty": "아직 맡은 일이 없어요.",
   "people.work.state.working": "진행 중",
@@ -40,5 +42,4 @@ export const peopleKo: Record<keyof typeof peopleEn, string> = {
   "people.work.unreachable":
     "garam이 응답하지 않았어요. 잠시 후 다시 시도해 주세요.",
   "people.work.partRefused": "이 사람이 맡은 일을 볼 수 없어요.",
-  "people.message": "메시지",
 };

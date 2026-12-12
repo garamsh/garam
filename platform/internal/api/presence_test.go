@@ -26,6 +26,7 @@ type memoryPresence struct {
 	botOwners    map[grn.GRN]map[string]string
 	entries      map[grn.GRN]map[string]presence.Entry
 	items        map[grn.GRN][]presence.Item
+	refused      int // reports the write floor turned away
 }
 
 func (m *memoryPresence) Participant(_ context.Context, o grn.GRN, who string) (bool, error) {
@@ -40,6 +41,16 @@ func (m *memoryPresence) BotOwner(_ context.Context, o grn.GRN, who string) (str
 func (m *memoryPresence) Report(_ context.Context, o grn.GRN, who string, s presence.Status, now time.Time) error {
 	if m.entries[o] == nil {
 		m.entries[o] = map[string]presence.Entry{}
+	}
+	if old, ok := m.entries[o][who]; ok {
+		gap := presence.MinGap
+		if old.Status != s {
+			gap = presence.MinChangeGap
+		}
+		if now.Sub(old.SeenAt) < gap {
+			m.refused++
+			return nil
+		}
 	}
 	m.entries[o][who] = presence.Entry{Who: who, Status: s, SeenAt: now}
 	return nil
@@ -252,6 +263,22 @@ func TestWork_OnlyTheAssigneeTheGiverOrTheBotsOwnerMovesAnItem(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, move("w-99", f.member))
 }
 
+func TestWork_AGiverOrAssigneeStillMovesAnItemWhoseAssigneeHasLeft(t *testing.T) {
+	f := newPresenceFixture(t)
+	member := userGRNOf("member-sub").String()
+	rec := f.do(t, "POST", f.path("/work-items"), `{"assignee":"`+member+`","title":"t"}`, f.admin)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	id := decodeBody[apigen.WorkItem](t, rec).Id
+
+	delete(f.store.participants[orgGRNOf(f.slug)], member)
+
+	move := func(who *http.Cookie) int {
+		return f.do(t, "PATCH", f.path("/work-items/"+id), `{"state":"done"}`, who).Code
+	}
+	assert.Equal(t, http.StatusOK, move(f.admin), "the giver moves it after the assignee left (ADR-0278 decision 6)")
+	assert.Equal(t, http.StatusNotFound, move(f.reader), "and nobody else does")
+}
+
 func TestWork_OnlyAMemberWithTheActionReadsGivesAndMoves(t *testing.T) {
 	f := newPresenceFixture(t)
 	delete(f.allowed, permission{userGRNOf("reader-sub"), org.ActionWorkGive})
@@ -291,4 +318,29 @@ func TestPresenceAndWork_AnotherOrganizationReadsAndWritesNothingOfThisOne(t *te
 	assert.Equal(t, http.StatusNotFound, f.do(t, "PUT", own+"/presence", `{"status":"online","who":"`+f.bot+`"}`, other).Code, "nor our bot to report for")
 	assert.Len(t, f.store.items[orgGRNOf(f.slug)], 1)
 	assert.Equal(t, presence.Working, f.store.items[orgGRNOf(f.slug)][0].State)
+}
+
+func TestPresence_AReportComingSoonerThanTheFloorChangesNothing(t *testing.T) {
+	f := newPresenceFixture(t)
+	member := userGRNOf("member-sub").String()
+	org := orgGRNOf(f.slug)
+
+	assert.Equal(t, http.StatusNoContent, f.do(t, "PUT", f.path("/presence"), `{"status":"online"}`, f.member).Code)
+	first := f.store.entries[org][member].SeenAt
+
+	// The same status again at once is accepted and writes nothing.
+	assert.Equal(t, http.StatusNoContent, f.do(t, "PUT", f.path("/presence"), `{"status":"online"}`, f.member).Code)
+	assert.Equal(t, 1, f.store.refused)
+	assert.Equal(t, first, f.store.entries[org][member].SeenAt)
+
+	// A change of status inside the change floor is turned away too.
+	assert.Equal(t, http.StatusNoContent, f.do(t, "PUT", f.path("/presence"), `{"status":"away"}`, f.member).Code)
+	assert.Equal(t, 2, f.store.refused)
+	assert.Equal(t, apigen.Online, f.statuses(t, f.admin, f.path("/presence"))[member])
+
+	// Once the last write is older than the floor a report lands again.
+	f.store.entries[org][member] = presence.Entry{Who: member, Status: presence.Online, SeenAt: time.Now().Add(-presence.MinGap - time.Second)}
+	assert.Equal(t, http.StatusNoContent, f.do(t, "PUT", f.path("/presence"), `{"status":"online"}`, f.member).Code)
+	assert.True(t, f.store.entries[org][member].SeenAt.After(first.Add(-time.Second)))
+	assert.Equal(t, 2, f.store.refused)
 }

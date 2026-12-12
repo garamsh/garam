@@ -91,6 +91,7 @@ describe("a person's Working on", () => {
     expect(within(section).getByText("garam 0.1 release notes")).toBeVisible();
     expect(within(section).getByText("Docs · editing now")).toBeVisible();
     expect(within(section).getByText("Waiting")).toBeVisible();
+    expect(section.querySelectorAll("li time")).toHaveLength(2);
   });
 
   it("says when nothing was given", async () => {
@@ -115,6 +116,22 @@ describe("a person's Working on", () => {
       screen.getByText("You can't view what this person was given."),
     ).toBeVisible();
     expect(screen.queryByText("Nothing has been given yet.")).toBeNull();
+  });
+
+  it("says a refused presence read in the header, not as offline", async () => {
+    language.value = "en";
+    answerWork([]);
+    server.use(
+      http.get(`${API_URL}/orgs/acme/presence`, () =>
+        HttpResponse.json(
+          { kind: "permission_denied", message: "no" },
+          { status: 403 },
+        ),
+      ),
+    );
+    await render();
+    expect(screen.getByText("You can't see who is online.")).toBeVisible();
+    expect(screen.queryByText("Offline")).toBeNull();
   });
 
   it("offers giving work only to a caller who may give it", async () => {

@@ -59,6 +59,29 @@ func TestPresenceStore_ReportsAndWorkHoldAgainstTheSchema(t *testing.T) {
 	assert.Equal(t, presence.Away, got[ada].Status, "the last report")
 	assert.True(t, got[ada].SeenAt.Equal(t0.Add(time.Minute)))
 	assert.Contains(t, got, bot)
+
+	// The write floor: sooner than MinGap the same status, or sooner than
+	// MinChangeGap a change, leaves the stored report as it was.
+	require.NoError(t, store.Report(ctx, w.org, bot, presence.Online, t0.Add(presence.MinGap-time.Second)))
+	require.NoError(t, store.Report(ctx, w.org, bot, presence.Away, t0.Add(presence.MinChangeGap-time.Second)))
+	entries, err = store.Entries(ctx, w.org)
+	require.NoError(t, err)
+	for _, e := range entries {
+		if e.Who == bot {
+			assert.Equal(t, presence.Online, e.Status)
+			assert.True(t, e.SeenAt.Equal(t0), "a report under the floor writes nothing")
+		}
+	}
+	require.NoError(t, store.Report(ctx, w.org, bot, presence.Away, t0.Add(presence.MinChangeGap)))
+	entries, err = store.Entries(ctx, w.org)
+	require.NoError(t, err)
+	for _, e := range entries {
+		if e.Who == bot {
+			assert.Equal(t, presence.Away, e.Status, "a change past the change floor lands")
+		}
+	}
+	require.NoError(t, store.Report(ctx, w.org, bot, presence.Online, t0.Add(time.Minute)))
+
 	entries, err = store.Entries(ctx, other)
 	require.NoError(t, err)
 	assert.Empty(t, entries, "another organization lists none of ours")

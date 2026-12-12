@@ -214,6 +214,21 @@ describe("the People directory", () => {
     await render();
     expect(screen.queryByText("Offline")).toBeNull();
     expect(screen.queryByText("Online")).toBeNull();
+    expect(screen.getByText("You can't see who is online.")).toBeVisible();
+  });
+
+  it("says an unanswered presence read, never everyone offline", async () => {
+    language.value = "en";
+    server.use(
+      http.get(`${API_URL}/orgs/acme/presence`, () => HttpResponse.error()),
+    );
+    await render();
+    expect(screen.queryByText("Offline")).toBeNull();
+    expect(
+      screen.getByText(
+        "garam didn't answer, so who is online isn't shown. Try again in a moment.",
+      ),
+    ).toBeVisible();
   });
 
   it("words the dots in Korean", async () => {

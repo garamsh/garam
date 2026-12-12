@@ -23,6 +23,13 @@ const (
 	// TTL is how long a report holds: a participant whose last report is
 	// older is offline. A client reports about every half of it.
 	TTL = 90 * time.Second
+	// MinGap is the least time between two writes of the same status for
+	// one participant, and MinChangeGap between two changes of status: a
+	// report that comes sooner is accepted and changes nothing, so a
+	// client, however many tabs it has open, cannot make the store write
+	// faster than this (ADR-0278).
+	MinGap       = 10 * time.Second
+	MinChangeGap = 2 * time.Second
 	// MaxTitle and MaxContext bound a work item's two lines.
 	MaxTitle   = 200
 	MaxContext = 200
@@ -126,7 +133,9 @@ type Store interface {
 	// BotOwner answers the member who owns the active registered bot who
 	// of the organization, and false when who is not one.
 	BotOwner(ctx context.Context, org grn.GRN, who string) (string, bool, error)
-	// Report keeps who's status as seen at now.
+	// Report keeps who's status as seen at now, unless a write of the
+	// same status is under MinGap old or a change of status under
+	// MinChangeGap.
 	Report(ctx context.Context, org grn.GRN, who string, s Status, now time.Time) error
 	// Entries answers the last report of every participant of the
 	// organization who has reported; one who left is not among them.

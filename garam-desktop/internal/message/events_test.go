@@ -50,10 +50,14 @@ func TestEvents_ShowAnotherBotsAnswerIntoTheChain(t *testing.T) {
 	_, err = h.act(t, asked, message.KindChat, "mira", "done it", "")
 	require.NoError(t, err)
 
-	got := h.events(t, "mira", "")
+	var got []message.Event
+	for _, e := range h.events(t, "mira", "") {
+		if e.Kind == message.EventAnswer {
+			got = append(got, e)
+		}
+	}
 
 	require.Len(t, got, 1)
-	assert.Equal(t, message.EventAnswer, got[0].Kind)
 	assert.Equal(t, "noor", got[0].Sender)
 	assert.Equal(t, "done it", got[0].Body)
 	assert.Equal(t, start.ID, got[0].Task)
@@ -98,4 +102,22 @@ func TestEvents_AnswerTheNewestOnly(t *testing.T) {
 	require.Len(t, got, message.MaxEvents)
 	assert.Equal(t, "answer 003", got[0].Body)
 	assert.Equal(t, fmt.Sprintf("answer %03d", message.MaxEvents+2), got[len(got)-1].Body)
+}
+
+func TestEvents_ShowTheWorkerStartingTheTask(t *testing.T) {
+	h := team(t)
+	start, err := h.ask(t, "mira", "start")
+	require.NoError(t, err)
+	assert.Empty(t, h.events(t, "mira", ""), "a task nobody has taken up has no start")
+
+	h.deliver(t)
+	got := h.events(t, "mira", "")
+
+	require.Len(t, got, 1)
+	assert.Equal(t, message.EventWorkerStart, got[0].Kind)
+	assert.Equal(t, "mira", got[0].Sender)
+	assert.Equal(t, start.ID, got[0].Task)
+	assert.False(t, got[0].At.IsZero())
+	assert.Empty(t, h.events(t, "mira", "other"), "another thread has none of them")
+	assert.Empty(t, h.events(t, "noor", ""), "another bot's conversation has none of them")
 }

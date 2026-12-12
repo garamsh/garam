@@ -433,6 +433,15 @@ test("lists the tools the bot used and the answers of other bots", async () => {
       core={hubOf({
         conversationEvents: async () => [
           {
+            id: "e0",
+            kind: EventKind.EventWorkerStart,
+            sender: "ada",
+            task: "1",
+            tool: "",
+            body: "",
+            at: "2026-12-12T09:59:00Z",
+          },
+          {
             id: "e1",
             kind: EventKind.EventToolUse,
             sender: "ada",
@@ -458,12 +467,13 @@ test("lists the tools the bot used and the answers of other bots", async () => {
 
   const list = await screen.findByRole("list", { name: "Activity" });
 
+  expect(list.textContent).toContain("Ada started working");
   expect(list.textContent).toContain("Ada used send_chat");
   expect(list.textContent).toContain("bo: Done it");
   expect(screen.getByRole("heading", { name: "Activity" })).toBeDefined();
-  expect(list.querySelectorAll("time")).toHaveLength(2);
+  expect(list.querySelectorAll("time")).toHaveLength(3);
   expect(list.querySelector("time")?.getAttribute("datetime")).toBe(
-    "2026-12-12T10:00:00Z",
+    "2026-12-12T09:59:00Z",
   );
 });
 

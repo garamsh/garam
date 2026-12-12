@@ -67,15 +67,16 @@ export interface Entry {
 
 /**
  * Event is one thing that happened in a conversation: a tool a bot
- * used in a task, or another bot's answer to the bot.
+ * used in a task, a worker starting a task, or another bot's answer to
+ * the bot.
  */
 export interface Event {
     "id": string;
     "kind": EventKind;
 
     /**
-     * Sender is the bot that used the tool, or the other bot that
-     * answered.
+     * Sender is the bot that used the tool or started the task, or the
+     * other bot that answered.
      */
     "sender": string;
 
@@ -118,6 +119,12 @@ export enum EventKind {
      * what the task made it ask, in the wake chain the task started.
      */
     EventAnswer = "answer",
+
+    /**
+     * EventWorkerStart is the bot's worker starting the task a message
+     * gave it: the hub gave the task to the bot's daemon.
+     */
+    EventWorkerStart = "workerStart",
 };
 
 /**

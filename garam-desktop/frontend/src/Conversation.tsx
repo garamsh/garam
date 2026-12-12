@@ -251,7 +251,9 @@ export function Conversation({
                 </time>{" "}
                 {event.kind === EventKind.EventToolUse
                   ? `${names(event.sender)} used ${event.tool}`
-                  : `${names(event.sender)}: ${event.body}`}
+                  : event.kind === EventKind.EventWorkerStart
+                    ? `${names(event.sender)} started working`
+                    : `${names(event.sender)}: ${event.body}`}
               </li>
             ))}
           </ul>

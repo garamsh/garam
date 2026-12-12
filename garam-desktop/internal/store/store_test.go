@@ -232,7 +232,7 @@ func TestOpen_KeepsWhatReferToADocumentWhenItsFormatCheckGainsCanvas(t *testing.
 	}
 	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", len(files)-1))
 	require.NoError(t, err)
-	_, err = db.Exec(`INSERT INTO participants VALUES ('owner', 'person', 'Ada', '', '', '', '')`)
+	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role, soul) VALUES ('owner', 'person', 'Ada', '', '')`)
 	require.NoError(t, err)
 	_, err = db.Exec(`INSERT INTO documents (id, title, description, format, content, author, editor, created_at, changed_at)
 		VALUES ('d1', 'Plan', '', 'md', '# Plan', 'owner', 'owner', 1, 1)`)

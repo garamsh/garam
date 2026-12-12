@@ -61,7 +61,7 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		// A given identifier is one an earlier run gave and did not
 		// record.
 		case err == nil, errors.Is(err, ErrGiven):
-			return nil, s.repository.Given(ctx, id)
+			return nil, s.repository.Given(ctx, id, s.now().UTC())
 		case errors.Is(err, ErrGone), errors.Is(err, ErrRefused):
 			return nil, s.fail(ctx, id, err)
 		}

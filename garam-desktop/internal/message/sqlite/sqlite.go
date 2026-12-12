@@ -141,8 +141,8 @@ func (r *Repository) tasks(ctx context.Context, where string, args ...any) (all 
 }
 
 // Given implements message.Repository.
-func (r *Repository) Given(ctx context.Context, id string) error {
-	if _, err := r.db.ExecContext(ctx, "UPDATE tasks SET state = 'given' WHERE message = ? AND state = 'pending'", id); err != nil {
+func (r *Repository) Given(ctx context.Context, id string, at time.Time) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE tasks SET state = 'given', given_at = ? WHERE message = ? AND state = 'pending'", at.UnixMilli(), id); err != nil {
 		return fmt.Errorf("record the given task: %w", err)
 	}
 	return nil

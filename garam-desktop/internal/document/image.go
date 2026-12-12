@@ -47,16 +47,16 @@ type Image struct {
 // checkImage says why i is not an image a canvas keeps.
 func checkImage(i Image) error {
 	if !imageID.MatchString(i.ID) {
-		return errorx.Wrap(ErrImage, "the id is 1 to 64 letters, digits, - or _")
+		return errorx.WrapWithCode(ErrImage, "document.image_id", "the id is 1 to 64 letters, digits, - or _", nil)
 	}
 	if !slices.Contains(ImageMimes, i.Mime) {
-		return errorx.Wrap(ErrImage, fmt.Sprintf("%q is not one of %v", i.Mime, ImageMimes))
+		return errorx.WrapWithCode(ErrImage, "document.image_mime", fmt.Sprintf("%q is not one of %v", i.Mime, ImageMimes), nil)
 	}
 	if len(i.Data) == 0 || len(i.Data) > MaxImageBytes {
-		return errorx.Wrap(ErrImage, fmt.Sprintf("it is %d bytes", len(i.Data)))
+		return errorx.WrapWithCode(ErrImage, "document.image_size", fmt.Sprintf("it is %d bytes", len(i.Data)), map[string]string{"mib": strconv.Itoa(MaxImageBytes >> 20)})
 	}
 	if sniffed := http.DetectContentType(i.Data); sniffed != i.Mime {
-		return errorx.Wrap(ErrImage, fmt.Sprintf("the bytes are %s, not %s", sniffed, i.Mime))
+		return errorx.WrapWithCode(ErrImage, "document.image_mismatch", fmt.Sprintf("the bytes are %s, not %s", sniffed, i.Mime), nil)
 	}
 	return nil
 }
@@ -79,7 +79,7 @@ func (s *service) PutImage(ctx context.Context, editor, id string, i Image) erro
 		return err
 	}
 	if d.Format != FormatCanvas {
-		return errorx.Wrap(ErrImage, "the document is not a canvas")
+		return errorx.WrapWithCode(ErrImage, "document.image_not_canvas", "the document is not a canvas", nil)
 	}
 	named := map[string]bool{}
 	if pages, err := ParseCanvas(d.Content); err == nil {

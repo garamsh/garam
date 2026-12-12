@@ -160,7 +160,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.document.too_large": "문서 내용은 {kib} KiB 이하여야 합니다.",
   "error.document.encoding":
     "문서는 UTF-8 텍스트여야 하며, 탭과 줄바꿈 외의 제어 문자는 넣을 수 없습니다.",
-  "error.document.author": "문서는 참여자만 쓸 수 있습니다.",
+  "error.document.author":
+    "이 PC의 참여자만 문서를 쓸 수 있습니다. 참여자로 로그인한 뒤 다시 시도하세요.",
   "error.document.unknown": "그런 문서가 없습니다.",
   "error.document.suggest_only":
     "이 문서에는 변경을 제안만 할 수 있습니다. 변경을 제안하거나 초안 사본을 쓰세요.",
@@ -173,20 +174,21 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.document.folder_not_empty":
     "폴더는 문서와 폴더가 모두 비어 있어야 지울 수 있습니다.",
   "error.document.folder_loop": "폴더를 자기 안으로 옮길 수 없습니다.",
-  "error.document.level": "권한 수준은 편집 또는 제안입니다.",
+  "error.document.level": "권한 수준으로 편집 또는 제안을 고르세요.",
   "error.document.unknown_version": "문서에 그런 버전이 없습니다.",
   "error.document.first_version":
     "첫 버전은 문서를 만든 버전입니다. 대신 문서를 지우세요.",
   "error.document.unknown_suggestion": "그런 제안이 없습니다.",
   "error.document.unknown_copy": "그런 초안 사본이 없습니다.",
-  "error.document.decided": "더 이상 열려 있지 않습니다.",
-  "error.document.not_author": "작성자만 바꿀 수 있습니다.",
-  "error.document.old":
-    "그 버전에 정확히 한 번 나오는 텍스트나 그 안의 범위를 지정하세요.",
+  "error.document.decided":
+    "이 제안이나 초안 사본은 더 이상 열려 있지 않습니다. 문서를 다시 불러와 어떻게 되었는지 확인하세요.",
+  "error.document.not_author": "이 초안 사본은 작성자만 바꿀 수 있습니다.",
+  "error.document.old": "바꿀 텍스트는 문서에 정확히 한 번 나와야 합니다.",
   "error.document.note": "메모는 {max}자 이하의 텍스트여야 합니다.",
   "error.document.unknown_session":
-    "편집 세션이 끝났습니다. 문서를 다시 여세요.",
-  "error.document.resync": "이 편집이 거부되어 편집기가 문서를 다시 엽니다.",
+    "편집 세션이 끝났습니다. 계속 편집하려면 문서를 다시 여세요.",
+  "error.document.resync":
+    "마지막 편집이 받아들여지지 않았습니다. 문서가 다시 열리니 변경한 내용을 확인하세요.",
   "error.document.image":
     "캔버스의 이미지는 {mib} MiB 이하의 png, jpeg, gif 또는 webp여야 합니다.",
   "error.document.stale":
@@ -205,7 +207,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "제품은 UTF-8 텍스트여야 하며, 탭과 줄바꿈 외의 제어 문자는 넣을 수 없습니다.",
   "error.product.manager": "제품에는 담당자(참여자 또는 그룹)가 필요합니다.",
   "error.product.owner": "프로세스에는 소유자(참여자 또는 그룹)가 필요합니다.",
-  "error.product.actor": "제품은 참여자만 바꿀 수 있습니다.",
+  "error.product.actor":
+    "제품은 그룹이 아닌 참여자만 바꿀 수 있습니다. 참여자로 로그인한 뒤 다시 시도하세요.",
   "error.product.not_allowed":
     "소유자, 제품 담당자 또는 프로세스 소유자만 바꿀 수 있습니다.",
   "error.product.next":
@@ -234,4 +237,16 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.product.unknown_item": "그런 항목이 없습니다.",
   "error.registration.token_not_delivered":
     "장소 {name}을(를) 만들었지만 토큰이 데몬에 전달되지 않았습니다.",
+  "error.document.canvas_line":
+    "이 캔버스의 {line}번째 줄은 보관할 수 있는 페이지나 요소가 아닙니다.",
+  "error.document.image_id":
+    "이미지 id는 영문자, 숫자, -, _로 1~64자여야 합니다.",
+  "error.document.image_mime": "이미지는 png, jpeg, gif 또는 webp여야 합니다.",
+  "error.document.image_size":
+    "이미지는 비어 있지 않아야 하고 {mib} MiB 이하여야 합니다.",
+  "error.document.image_mismatch":
+    "이미지 내용이 표시된 형식과 다릅니다. 파일을 다시 고르세요.",
+  "error.document.image_not_canvas": "이미지는 캔버스에만 넣을 수 있습니다.",
+  "error.registration.host_name":
+    "이 PC의 이름을 읽을 수 없습니다. 장소의 이름을 직접 정해 주세요.",
 };

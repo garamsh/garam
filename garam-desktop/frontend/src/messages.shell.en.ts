@@ -162,7 +162,8 @@ export const shellEn = {
   "error.document.too_large": "A document’s content is at most {kib} KiB.",
   "error.document.encoding":
     "A document is text in UTF-8, with no control character but a tab or a line break.",
-  "error.document.author": "A document is written by a participant.",
+  "error.document.author":
+    "Only a participant of this PC can write a document. Sign in as one, then try again.",
   "error.document.unknown": "There is no such document.",
   "error.document.suggest_only":
     "You may only suggest changes to this document. Suggest the change or write a draft copy.",
@@ -176,21 +177,23 @@ export const shellEn = {
   "error.document.folder_not_empty":
     "A folder is removed once it holds no document and no folder.",
   "error.document.folder_loop": "A folder cannot be inside itself.",
-  "error.document.level": "A level is edit or suggest.",
+  "error.document.level": "Choose Edit or Suggest as the level.",
   "error.document.unknown_version": "The document has no such version.",
   "error.document.first_version":
     "The first version created the document. Remove the document instead.",
   "error.document.unknown_suggestion": "There is no such suggestion.",
   "error.document.unknown_copy": "There is no such draft copy.",
-  "error.document.decided": "It is no longer open.",
-  "error.document.not_author": "Only its author changes it.",
+  "error.document.decided":
+    "This suggestion or draft copy is no longer open. Reload the document to see what became of it.",
+  "error.document.not_author":
+    "Only the author of this draft copy can change it.",
   "error.document.old":
-    "Name text that stands exactly once in that version, or a span inside it.",
+    "The text to replace must appear exactly once in the document.",
   "error.document.note": "A note is text of at most {max} characters.",
   "error.document.unknown_session":
-    "This editing session has ended. Open the document again.",
+    "Your editing session has ended. Open the document again to keep editing.",
   "error.document.resync":
-    "This edit was refused, so the editor opens the document again.",
+    "Your last edit was not accepted. The document reopens, so check your changes.",
   "error.document.image":
     "An image of a canvas is a png, jpeg, gif or webp of at most {mib} MiB.",
   "error.document.stale":
@@ -211,7 +214,8 @@ export const shellEn = {
   "error.product.manager":
     "A product needs a manager: a participant or a group.",
   "error.product.owner": "A process needs an owner: a participant or a group.",
-  "error.product.actor": "A product is changed by a participant.",
+  "error.product.actor":
+    "Only a participant can change a product, not a group. Sign in as a participant, then try again.",
   "error.product.not_allowed":
     "Only the owner, the product’s manager or the process’s owner may change it.",
   "error.product.next":
@@ -241,4 +245,15 @@ export const shellEn = {
   "error.product.unknown_item": "There is no such item.",
   "error.registration.token_not_delivered":
     "The place {name} was created, but its token did not reach the daemon.",
+  "error.document.canvas_line":
+    "Line {line} of this canvas is not a page or an element that can be kept.",
+  "error.document.image_id":
+    "An image’s id is 1 to 64 letters, digits, - or _.",
+  "error.document.image_mime": "An image is a png, jpeg, gif or webp.",
+  "error.document.image_size": "An image is not empty and at most {mib} MiB.",
+  "error.document.image_mismatch":
+    "The image’s bytes are not the type it says. Choose the file again.",
+  "error.document.image_not_canvas": "Only a canvas holds images.",
+  "error.registration.host_name":
+    "This PC’s name can’t be read. Give the place a name.",
 } as const;

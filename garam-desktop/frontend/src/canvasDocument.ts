@@ -52,7 +52,9 @@ export function encodeCanvas(canvas: readonly CanvasPage[]): string {
 }
 
 // decodeCanvas reads the pages of a canvas's content. It throws for a
-// line that is not what encodeCanvas writes.
+// line that is not what encodeCanvas writes. Its only caller, canvasOf,
+// swallows what it throws and shows the text as it is, so no person reads
+// these messages and they are not worded.
 export function decodeCanvas(content: string): CanvasPage[] {
   // The hub measures the text it is given, not what encodeCanvas would
   // write of it.
@@ -109,7 +111,7 @@ export function decodeCanvas(content: string): CanvasPage[] {
       elements: p.elements.map((e) => ({ ...e, isDeleted: false })),
     })),
   );
-  if (refused) throw new Error(refused.word);
+  if (refused) throw new Error("the canvas is over a limit the hub keeps");
   return canvas;
 }
 

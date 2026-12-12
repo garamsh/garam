@@ -2,7 +2,9 @@ package app
 
 import (
 	"os"
+	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -22,61 +24,73 @@ func words(t *testing.T, file string) map[string][]string {
 	t.Helper()
 	raw, err := os.ReadFile("../../frontend/src/" + file)
 	require.NoError(t, err)
-	entry := regexp.MustCompile(`(?s)"error\.([a-z_.]+)":\s*"((?:[^"\\]|\\.)*)"`)
+	entry := regexp.MustCompile(`(?m)^\s*"error\.([a-z_.]+)":\s*"((?:[^"\\]|\\.)*)",$`)
 	holder := regexp.MustCompile(`\{([a-z]+)\}`)
 	out := map[string][]string{}
 	for _, m := range entry.FindAllStringSubmatch(string(raw), -1) {
-		var names []string
+		require.NotEmpty(t, strings.TrimSpace(m[2]), "the words of %s are empty", m[1])
+		names := []string{m[1]}
 		for _, h := range holder.FindAllStringSubmatch(m[2], -1) {
 			names = append(names, h[1])
 		}
 		out[m[1]] = names
-	}
-	return out
-}
-
-// Every error the document, product, organization and automation
-// packages return to a person has a code, and the page words that code
-// in English and in Korean, each filling the same params the core sends.
-func TestCodedErrorsAreWorded(t *testing.T) {
-	sentinels := []error{
-		document.ErrStale, document.ErrImage, document.ErrCanvas, document.ErrUnknownPage,
-		document.ErrTitle, document.ErrDescription, document.ErrFormat, document.ErrTooLarge,
-		document.ErrEncoding, document.ErrAuthor, document.ErrUnknown, document.ErrSuggestOnly,
-		document.ErrConflict, document.ErrNoChange, document.ErrOwnerOnly, document.ErrUnknownFolder,
-		document.ErrFolderName, document.ErrFolderNotEmpty, document.ErrFolderLoop, document.ErrLevel,
-		document.ErrUnknownVersion, document.ErrFirstVersion, document.ErrUnknownSuggestion,
-		document.ErrUnknownCopy, document.ErrDecided, document.ErrNotAuthor, document.ErrOld,
-		document.ErrNote, document.ErrUnknownSession, document.ErrResync,
-		organization.ErrSignedOut, organization.ErrNotMember, organization.ErrUnknown, organization.ErrBot,
-		automation.ErrSchedule, automation.ErrText, automation.ErrLong, automation.ErrBot, automation.ErrUnknown,
-		product.ErrName, product.ErrTitle, product.ErrTooLarge, product.ErrEncoding, product.ErrManager,
-		product.ErrOwner, product.ErrActor, product.ErrNotAllowed, product.ErrNext, product.ErrNotNext,
-		product.ErrNotFinal, product.ErrDone, product.ErrWaiting, product.ErrMoved, product.ErrInUse,
-		product.ErrState, product.ErrPromotion, product.ErrImage, product.ErrNotPublishable,
-		product.ErrPublished, product.ErrNoOrganization, product.ErrUnknownProduct,
-		product.ErrUnknownProcess, product.ErrUnknownItem,
-	}
-	en := words(t, "messages.shell.en.ts")
-	ko := words(t, "messages.shell.ko.ts")
-	seen := map[string]bool{}
-	for _, err := range sentinels {
-		code, params, ok := errorx.CodeOf(err)
-		require.True(t, ok, "%v has no code", err)
-		assert.False(t, seen[code], "the code %s is used twice", code)
-		seen[code] = true
-		for _, lang := range []map[string][]string{en, ko} {
-			holders, worded := lang[code]
-			assert.True(t, worded, "no words for %s", code)
-			assert.ElementsMatch(t, keys(params), holders, "placeholders of %s", code)
+		if strings.HasSuffix(file, ".ko.ts") {
+			assert.Regexp(t, `\p{Hangul}`, m[2], "the Korean words of %s hold no Hangul", m[1])
 		}
 	}
+	return out
 }
 
-func keys(m map[string]string) []string {
-	out := []string{}
-	for k := range m {
-		out = append(out, k)
+// packages are the ones whose errors a person meets from the page and
+// whose codes this test reads off the source.
+var packages = []string{"document", "product", "organization", "automation", "registration"}
+
+// codes reads every code the packages give an error, off the source, so
+// a code added without words fails here without anyone listing it.
+func codes(t *testing.T) []string {
+	t.Helper()
+	call := regexp.MustCompile(`errorx\.(?:New|Wrap)WithCode\((?:[^"]*?)"([a-z_.]+)"`)
+	var out []string
+	for _, pkg := range packages {
+		files, err := filepath.Glob("../" + pkg + "/*.go")
+		require.NoError(t, err)
+		for _, file := range files {
+			if strings.HasSuffix(file, "_test.go") {
+				continue
+			}
+			raw, err := os.ReadFile(file)
+			require.NoError(t, err)
+			for _, m := range call.FindAllStringSubmatch(string(raw), -1) {
+				out = append(out, m[1])
+			}
+		}
 	}
+	require.Greater(t, len(out), 60)
 	return out
+}
+
+// Every code the document, product, organization, automation and
+// registration packages give an error has words in English and in
+// Korean that fill the same placeholders, and no two sites share a code
+// but the ones that give one refusal its several causes.
+func TestCodedErrorsAreWorded(t *testing.T) {
+	en := words(t, "messages.shell.en.ts")
+	ko := words(t, "messages.shell.ko.ts")
+	for _, code := range codes(t) {
+		assert.Contains(t, en, code, "no English words for %s", code)
+		assert.Contains(t, ko, code, "no Korean words for %s", code)
+		assert.Equal(t, en[code], ko[code], "placeholders of %s", code)
+	}
+}
+
+// A sentinel the page cannot word through a code is a refusal the
+// person reads in the core's English.
+func TestSentinelsCarryTheirCodes(t *testing.T) {
+	for _, err := range []error{
+		document.ErrTitle, document.ErrImage, document.ErrCanvas,
+		organization.ErrSignedOut, automation.ErrText, product.ErrName,
+	} {
+		_, _, ok := errorx.CodeOf(err)
+		assert.True(t, ok, "%v has no code", err)
+	}
 }

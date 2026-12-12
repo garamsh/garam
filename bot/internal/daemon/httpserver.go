@@ -568,7 +568,16 @@ func (h *handler) startLogin(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, fmt.Errorf("%w: the body is not a session start", ErrInvalidRequest))
 		return
 	}
-	l, err := h.svc.StartLogin(r.Context(), r.PathValue("harness"), body.Account)
+	var l v1alpha1.Login
+	var err error
+	switch {
+	case body.Bot != "" && body.Account != "":
+		err = fmt.Errorf("%w: a session signs in a Bot's workspace or an account, not both", ErrInvalidRequest)
+	case body.Bot != "":
+		l, err = h.svc.StartBotLogin(r.Context(), r.PathValue("harness"), body.Bot)
+	default:
+		l, err = h.svc.StartLogin(r.Context(), r.PathValue("harness"), body.Account)
+	}
 	if err != nil {
 		h.fail(w, r, err)
 		return

@@ -443,6 +443,12 @@ export enum LoginState {
     LoginNotWaiting = "notWaiting",
 
     /**
+     * LoginNotReady is a Bot whose workspace does not run yet, so there
+     * is nothing to sign in.
+     */
+    LoginNotReady = "notReady",
+
+    /**
      * LoginInvalid is a request the daemon will never admit, such as a
      * code on two lines.
      */

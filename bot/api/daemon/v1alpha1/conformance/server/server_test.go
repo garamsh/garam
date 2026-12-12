@@ -131,6 +131,7 @@ func TestServer(t *testing.T) {
 	t.Run("server/logins/never-answers-the-code", since040(loginsNeverAnswerTheCode))
 	t.Run("server/logins/answers-an-https-url-alone", since040(loginsAnswerHTTPSAlone))
 	t.Run("server/logins/a-restart-drops-the-session-and-keeps-the-login", since040(loginsRestartDropsTheSession))
+	t.Run("server/logins/refuses-a-bot-session-it-cannot-sign-in", since0150(loginsRefuseABotSession))
 	t.Run("server/logins/are-the-place-owners-alone", since040(loginsAreTheOwnersAlone))
 	t.Run("server/objects/report-each-bots-auth-kind", since040(objectsReportTheAuthKind))
 }
@@ -1198,6 +1199,27 @@ func activityRestart(t *testing.T) {
 	assert.False(t, entry.Stopping, "STOP-10")
 	assert.Nil(t, entry.Activity.Current, "ACT-6")
 	assert.Empty(t, entry.Activity.Finished, "ACT-6")
+}
+
+// since0150 skips a test of the login session that names a Bot, release 0.15.0's, against a daemon
+// that serves an earlier one, and runs it with the first harness the place keeps a login for.
+func since0150(test func(t *testing.T, harness string)) func(*testing.T) {
+	return func(t *testing.T) {
+		var versions v1alpha1.Versions
+		do(t, socket, http.MethodGet, v1alpha1.VersionsPath, nil).unmarshal(t, &versions)
+		for _, v := range versions.Versions {
+			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, 15) {
+				t.Skipf("the daemon serves %s %s, before 0.15.0", v.Version, v.SpecRelease)
+			}
+		}
+		logins := loginList(t)
+		if len(logins) == 0 {
+			t.Skip("the place keeps no login")
+		}
+		harness := logins[0].Harness
+		t.Cleanup(func() { api(t, http.MethodDelete, "/logins/"+harness+"/session", nil) })
+		test(t, harness)
+	}
 }
 
 // sinceDeveloperMode skips a test of the place's developer mode, release 0.14.0's, against a daemon

@@ -7,6 +7,7 @@ export const stubLogin: Pick<
   | "startLogin"
   | "answerLogin"
   | "cancelLogin"
+  | "startBotLogin"
   | "accountLogin"
   | "startAccountLogin"
   | "answerAccountLogin"
@@ -28,6 +29,7 @@ export const stubLogin: Pick<
   startLogin: () => new Promise(() => {}),
   answerLogin: () => new Promise(() => {}),
   cancelLogin: () => new Promise(() => {}),
+  startBotLogin: () => new Promise(() => {}),
   accountLogin: () => new Promise(() => {}),
   startAccountLogin: () => new Promise(() => {}),
   answerAccountLogin: () => new Promise(() => {}),

@@ -95,6 +95,12 @@ export interface LoginSession {
      * login (ACCT-5). Since 0.11.0.
      */
     "account"?: string;
+
+    /**
+     * Bot is the Bot whose own workspace the session signs in, as the start named it; absent for the
+     * place's own sign-in (LOGIN-11). Since 0.15.0.
+     */
+    "bot"?: string;
 }
 
 /**

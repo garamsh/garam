@@ -110,6 +110,17 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "the body is not a session start")
 		return
 	}
+	if body.Bot != "" {
+		// The stand-in signs a Bot's workspace in with the same code flow (LOGIN-11).
+		switch {
+		case body.Account != "" || l.Harness != LoginHarness:
+			fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "a Bot's workspace is signed in by claude-code alone, and with no account")
+			return
+		case s.objects[v1alpha1.KindBot+"/"+body.Bot] == nil:
+			fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "the place holds no such Bot")
+			return
+		}
+	}
 	if body.Account != "" && body.Account != defaultAccount {
 		// The stand-in login's harness keeps no accounts (ACCT-5).
 		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "the place keeps no accounts for this harness")
@@ -120,7 +131,7 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.now()
-	l.Session = &v1alpha1.LoginSession{ID: newUUID(), State: v1alpha1.SessionStarting, CreatedAt: now, UpdatedAt: now}
+	l.Session = &v1alpha1.LoginSession{ID: newUUID(), State: v1alpha1.SessionStarting, CreatedAt: now, UpdatedAt: now, Bot: body.Bot}
 	address := cmp.Or(l.nextURL, "https://login.example/authorize?state="+randomHex(8))
 	l.nextURL = ""
 	if !httpsURL(address) {
@@ -163,7 +174,10 @@ func (s *Server) answerCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.now()
-	l.State, l.Account, l.CheckedAt, l.Message = v1alpha1.LoginLoggedIn, "reference@login.example", &now, ""
+	if l.Session.Bot == "" {
+		// A Bot's workspace carries its own login: the place's is not changed (LOGIN-11).
+		l.State, l.Account, l.CheckedAt, l.Message = v1alpha1.LoginLoggedIn, "reference@login.example", &now, ""
+	}
 	s.endSessionLocked(l, v1alpha1.SessionSucceeded, "")
 	answer(w, http.StatusOK, l.Login)
 }

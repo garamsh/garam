@@ -323,6 +323,11 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	}
 	defer func() { _ = closeProvider() }()
 	svc.SetAccountSwitchers(switchersOf(workspaces))
+	// A Bot of a container or mvmd provider signs Claude Code in inside its workspace (LOGIN-11); the
+	// host sandbox's Bots use the place's own login and have no such sign-in.
+	if inBot := slices.DeleteFunc(slices.Clone(workspaces), func(p daemon.WorkspaceProvider) bool { return p.Name == hostProvider }); len(inBot) > 0 {
+		svc.SetWorkspaceSigner(daemon.NewWorkspaceSigner(svc, inBot))
+	}
 	if unlinked != "" {
 		// The place names the host sandbox as its default, so it says why it does not answer.
 		svc.SetProvider(v1alpha1.Provider{Name: hostProvider, Message: unlinked})

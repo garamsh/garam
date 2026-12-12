@@ -20,6 +20,10 @@ const loginsSince = "0.4.0"
 // account in, or an expired one again (ACCT-5).
 const accountLoginsSince = "0.11.0"
 
+// botLoginsSince is the release whose sessions sign in a Bot's own
+// workspace (LOGIN-11).
+const botLoginsSince = "0.15.0"
+
 // ClaudeCode is the harness whose login the owner signs in to Claude.
 const ClaudeCode = "claude-code"
 
@@ -74,6 +78,21 @@ func (c *Client) StartAccountLogin(ctx context.Context, harness, account string)
 		return Login{}, errorx.Wrap(err, "write the sign-in's request", errorx.KindInternal)
 	}
 	return c.login(ctx, accountLoginsSince, http.MethodPost, loginPath(harness)+"/session", http.StatusCreated, body)
+}
+
+// StartBotLogin starts a session that signs in the workspace of bot, a
+// Bot of harness (LOGIN-11), and answers the login with its session
+// waiting for a code, with the address to open. A daemon older than
+// botLoginsSince is ErrUnsupported, which matters since an older one
+// would start the place's own sign-in instead. A Bot with no workspace
+// yet is ErrNoHome, and one whose workspace does not run is
+// ErrWorkspaceStopped.
+func (c *Client) StartBotLogin(ctx context.Context, harness, bot string) (Login, error) {
+	body, err := json.Marshal(v1alpha1.LoginSessionStart{Bot: bot})
+	if err != nil {
+		return Login{}, errorx.Wrap(err, "write the sign-in's request", errorx.KindInternal)
+	}
+	return c.login(ctx, botLoginsSince, http.MethodPost, loginPath(harness)+"/session", http.StatusCreated, body)
 }
 
 // AnswerLogin hands the session id the code the person pasted and

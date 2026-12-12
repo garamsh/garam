@@ -30,7 +30,7 @@ func (s *service) State(owner bool) v1alpha1.State {
 	if owner {
 		s.ageLoginsLocked()
 		for _, name := range slices.Sorted(maps.Keys(s.logins)) {
-			logins = append(logins, s.logins[name].Login)
+			logins = append(logins, s.viewLocked(s.logins[name]))
 		}
 	}
 	return v1alpha1.State{
@@ -61,7 +61,7 @@ func (s *service) valueLocked(k changeKey) (any, bool) {
 		if !ok {
 			return nil, false
 		}
-		return l.Login, true
+		return s.viewLocked(l), true
 	default:
 		reg, ok := s.registrations[k.key]
 		if !ok {

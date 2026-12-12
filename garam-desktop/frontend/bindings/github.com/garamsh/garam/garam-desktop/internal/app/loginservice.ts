@@ -77,3 +77,12 @@ export function Start(): $CancellablePromise<$models.LoginAnswer> {
 export function StartAccountLogin(harness: string, account: string): $CancellablePromise<$models.LoginAnswer> {
     return $Call.ByID(3177899572, harness, account);
 }
+
+/**
+ * StartBot starts a sign-in of the workspace of bot, which Claude Code
+ * runs in, and answers the address to open (LOGIN-11). The code goes
+ * through Answer, as the place's own sign-in's does.
+ */
+export function StartBot(bot: string): $CancellablePromise<$models.LoginAnswer> {
+    return $Call.ByID(3703159661, bot);
+}

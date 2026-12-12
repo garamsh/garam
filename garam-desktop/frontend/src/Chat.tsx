@@ -54,6 +54,8 @@ export function Chat({
     new Map(),
   );
   const [threadFailure, setThreadFailure] = useState<string>();
+  // The bots whose thread list could not be read, with why.
+  const [unread, setUnread] = useState<ReadonlyMap<string, string>>(new Map());
   const [createFailure, setCreateFailure] = useState<string>();
   // The message of the open chat a click asked to show.
   const [shown, setShown] = useState<OpenedChat>();
@@ -135,6 +137,15 @@ export function Chat({
     );
     const failed = results.find((one) => one.status === "rejected");
     setThreadFailure(failed && message(failed.reason));
+    setUnread(
+      new Map(
+        results.flatMap((one, index) =>
+          one.status === "rejected"
+            ? [[bots[index].id, message(one.reason)] as const]
+            : [],
+        ),
+      ),
+    );
   }, [core, bots]);
   useEffect(() => {
     void readThreads();
@@ -240,6 +251,19 @@ export function Chat({
           names={nameOf(all)}
           back={() => setReading(false)}
         />
+      );
+    }
+    // A topic whose list could not be read is not the default
+    // conversation, so nothing is read from or sent to that.
+    const unreadTopic =
+      open && threadId !== DEFAULT_THREAD && !topic
+        ? unread.get(open.id)
+        : undefined;
+    if (open && unreadTopic !== undefined) {
+      return (
+        <p role="alert" className="text-xs text-danger">
+          Couldn’t read this topic: {unreadTopic}
+        </p>
       );
     }
     if (open) {

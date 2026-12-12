@@ -1,3 +1,5 @@
+import { botsKo } from "./messages.bots.ko";
+import { chatKo } from "./messages.chat.ko";
 import type { Word } from "./messages.en";
 import { settingsKo } from "./messages.settings.ko";
 
@@ -52,7 +54,8 @@ export const ko: Record<Word, string> = {
   "settings.profile": "프로필",
   "settings.ai": "AI 계정",
   "aiAccounts.resting": "쉬는 중, {time}에 다시 사용",
-  "aiAccounts.expired": "만료됨: 엔진의 자체 프로그램으로 로그인한 뒤 garam-bot engine-login import를 실행하세요",
+  "aiAccounts.expired":
+    "만료됨: 엔진의 자체 프로그램으로 로그인한 뒤 garam-bot engine-login import를 실행하세요",
   "aiAccounts.ready": "사용 가능",
   "aiAccounts.subscription": "구독",
   "aiAccounts.apiKey": "API 키",
@@ -264,6 +267,9 @@ export const ko: Record<Word, string> = {
   "members.cancel": "취소",
   "members.readFailed": "구성원을 읽지 못했습니다: {reason}",
   "members.changeFailed": "구성원을 바꾸지 못했습니다: {reason}",
-  "error.internal": "앱에 내부 오류가 발생했습니다. 앱을 다시 시작한 뒤 다시 시도하세요.",
   ...settingsKo,
+  "error.internal":
+    "앱에 내부 오류가 발생했습니다. 앱을 다시 시작한 뒤 다시 시도하세요.",
+  ...chatKo,
+  ...botsKo,
 };

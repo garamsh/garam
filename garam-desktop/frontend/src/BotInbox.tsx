@@ -7,6 +7,7 @@ import { MailForm } from "./MailForm";
 import { MailList } from "./MailList";
 import { HubAvatar } from "./HubAvatar";
 import type { Names } from "./names";
+import { useT } from "./i18n";
 import { usePolled } from "./usePolled";
 
 // A bot's mail, and the owner's mail to it. Opening one marks nothing:
@@ -22,33 +23,39 @@ export function BotInbox({
   names: Names;
   back: () => void;
 }) {
+  const t = useT();
   const read = useCallback(() => core.inbox(bot.id), [core, bot.id]);
   const { data: mails, failure, refresh } = usePolled(read);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" aria-label="Back" onClick={back}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t("bot.back")}
+          onClick={back}
+        >
           <ArrowLeftIcon aria-hidden />
         </Button>
         <HubAvatar id={bot.id} size={36} />
         <h1 className="min-w-0 truncate text-2xl font-bold tracking-tight">
-          {bot.name}’s inbox
+          {t("botInbox.title", { name: bot.name })}
         </h1>
       </div>
       <MailForm
-        label={`Mail to ${bot.name}`}
+        label={t("botInbox.mailTo", { name: bot.name })}
         send={(body) => core.sendMail(bot.id, body, "").then(refresh)}
       />
       {failure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read the inbox: {failure}
+          {t("botInbox.readFailed", { reason: failure })}
         </p>
       )}
       {mails?.length === 0 && (
-        <p className="text-sm text-muted-foreground">No mail yet.</p>
+        <p className="text-sm text-muted-foreground">{t("botInbox.none")}</p>
       )}
       {mails && mails.length > 0 && (
-        <MailList label="Mail" mails={mails} names={names} />
+        <MailList label={t("botInbox.mail")} mails={mails} names={names} />
       )}
     </div>
   );

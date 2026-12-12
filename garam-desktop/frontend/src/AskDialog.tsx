@@ -7,6 +7,7 @@ import {
 } from "@garam/design/ui/alert-dialog";
 import { Button } from "@garam/design/ui/button";
 
+import { useT } from "./i18n";
 import type { Bot } from "./place";
 import { age } from "./state";
 
@@ -36,6 +37,7 @@ export function AskDialog({
   close: () => void;
   children?: React.ReactNode;
 }) {
+  const t = useT();
   return (
     <AlertDialog open onOpenChange={(open) => !open && !working && close()}>
       <AlertDialogContent className="gap-3 p-6 data-[size=default]:max-w-lg data-[size=default]:sm:max-w-lg">
@@ -43,14 +45,12 @@ export function AskDialog({
           {title}
         </AlertDialogTitle>
         <AlertDialogDescription>
-          {current
-            ? "It is in the middle of a task right now."
-            : "It reports no task right now."}
+          {current ? t("ask.busy") : t("ask.idle")}
         </AlertDialogDescription>
         {current && (
           <div className="rounded-lg bg-muted px-3.5 py-3">
             <p className="text-xs text-muted-foreground">
-              Doing now · {age(current.startedAt, now)}
+              {t("ask.doing", { age: age(current.startedAt, now, t) })}
             </p>
             <p className="text-sm font-semibold">{current.summary}</p>
           </div>
@@ -62,7 +62,9 @@ export function AskDialog({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <AlertDialogCancel disabled={working}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={working}>
+            {t("ask.cancel")}
+          </AlertDialogCancel>
           <Button onClick={confirm} disabled={working}>
             {action}
           </Button>

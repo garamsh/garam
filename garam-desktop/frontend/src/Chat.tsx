@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import { BotConversations } from "./BotConversations";
+import { useT } from "./i18n";
 import { BotInbox } from "./BotInbox";
 import { ChatList } from "./ChatList";
 import { Conversation } from "./Conversation";
@@ -43,6 +44,7 @@ export function Chat({
   // Asks for the card a bot is made with.
   newBot: () => void;
 }) {
+  const t = useT();
   // Absent until the core answers.
   const [all, setAll] = useState<Participant[]>();
   const [failure, setFailure] = useState<string>();
@@ -95,7 +97,7 @@ export function Chat({
         const read = await core.readBot(bot.id);
         return [
           bot.id,
-          read.settings.environment.runtime || "This PC",
+          read.settings.environment.runtime || t("settings.thisPc"),
         ] as const;
       }),
     ).then((results) => {
@@ -113,7 +115,7 @@ export function Chat({
     return () => {
       current = false;
     };
-  }, [core, bots]);
+  }, [core, bots, t]);
   useEffect(() => {
     core.engines().then(
       (list) => {
@@ -207,7 +209,7 @@ export function Chat({
   // Opens a topic with the bot, named New topic until it is renamed.
   const create = (bot: Participant) => {
     setCreateFailure(undefined);
-    core.createThread(bot.id, "New topic").then(
+    core.createThread(bot.id, t("chat.newTopic")).then(
       (made) => {
         void readThreads().then(() => {
           setMailing(false);
@@ -217,7 +219,7 @@ export function Chat({
       },
       (error) =>
         setCreateFailure(
-          `Couldn’t start a topic with ${bot.name}: ${message(error)}`,
+          t("chat.topicFailed", { bot: bot.name, reason: message(error, t) }),
         ),
     );
   };
@@ -262,7 +264,7 @@ export function Chat({
     if (open && unreadTopic !== undefined) {
       return (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read this topic: {unreadTopic}
+          {t("chat.topicUnread", { reason: unreadTopic })}
         </p>
       );
     }
@@ -300,7 +302,7 @@ export function Chat({
     if (bots?.length === 0) {
       return (
         <div className="flex items-start">
-          <Button onClick={newBot}>New bot</Button>
+          <Button onClick={newBot}>{t("chat.newBot")}</Button>
         </div>
       );
     }
@@ -325,19 +327,20 @@ export function Chat({
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         {missing && (
           <p role="alert" className="text-xs text-danger">
-            {missing} is no longer here. Choose another bot from the list.
+            {t("chat.missing", { name: missing })}
           </p>
         )}
         {[
-          whereFailure && `where the bots run: ${whereFailure}`,
-          enginesFailure && `which engines there are: ${enginesFailure}`,
-          listing.failure && `which bots are working: ${listing.failure}`,
-          threadFailure && `the topics: ${threadFailure}`,
+          whereFailure && t("chat.whereFailed", { reason: whereFailure }),
+          enginesFailure && t("chat.enginesFailed", { reason: enginesFailure }),
+          listing.failure &&
+            t("chat.workingFailed", { reason: listing.failure }),
+          threadFailure && t("chat.topicsFailed", { reason: threadFailure }),
         ]
           .filter((line) => line)
           .map((line) => (
             <p key={line} role="alert" className="text-xs text-danger">
-              Couldn’t read {line}
+              {line}
             </p>
           ))}
         {createFailure && (
@@ -348,10 +351,10 @@ export function Chat({
         {failure && (
           <div className="flex flex-col items-start gap-2">
             <p role="alert" className="text-xs text-danger">
-              Couldn’t read who is here: {failure}
+              {t("chat.hereFailed", { reason: failure })}
             </p>
             <Button variant="outline" onClick={read}>
-              Try again
+              {t("chat.tryAgain")}
             </Button>
           </div>
         )}

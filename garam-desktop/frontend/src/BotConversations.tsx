@@ -6,6 +6,7 @@ import type { HubCore, Participant } from "./hub";
 import { HubAvatar } from "./HubAvatar";
 import type { Names } from "./names";
 import { Transcript } from "./Transcript";
+import { useT } from "./i18n";
 import { usePolled } from "./usePolled";
 
 // A bot's chats with other bots, latest first, and the one opened. The
@@ -24,6 +25,7 @@ export function BotConversations({
   names: Names;
   back: () => void;
 }) {
+  const t = useT();
   const read = useCallback(() => core.conversations(bot.id), [core, bot.id]);
   const { data, failure } = usePolled(read);
   const [open, setOpen] = useState<string>();
@@ -43,21 +45,21 @@ export function BotConversations({
   return (
     <div className="flex flex-col gap-4">
       <Heading id={bot.id} back={back}>
-        {bot.name} with other bots
+        {t("botConversations.title", { name: bot.name })}
       </Heading>
       {failure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read the conversations: {failure}
+          {t("botConversations.readFailed", { reason: failure })}
         </p>
       )}
       {withBots?.length === 0 && (
         <p className="text-sm text-muted-foreground">
-          {bot.name} hasn’t chatted with another bot yet.
+          {t("botConversations.none", { name: bot.name })}
         </p>
       )}
       {withBots && withBots.length > 0 && (
         <ul
-          aria-label="Conversations"
+          aria-label={t("botConversations.list")}
           className="divide-y rounded-xl border bg-card"
         >
           {withBots.map((one) => (
@@ -102,6 +104,7 @@ function BotConversation({
   names: Names;
   back: () => void;
 }) {
+  const t = useT();
   const read = useCallback(
     () => core.conversationBetween(bot.id, other),
     [core, bot.id, other],
@@ -110,14 +113,14 @@ function BotConversation({
   return (
     <div className="flex flex-col gap-4">
       <Heading id={bot.id} back={back}>
-        {bot.name} and {names(other)}
+        {t("botConversations.between", { name: bot.name, other: names(other) })}
       </Heading>
       <p className="text-xs text-muted-foreground">
-        Only {bot.name} and {names(other)} write here.
+        {t("botConversations.only", { name: bot.name, other: names(other) })}
       </p>
       {failure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read the conversation: {failure}
+          {t("botConversations.readOneFailed", { reason: failure })}
         </p>
       )}
       {entries && <Transcript entries={entries} left={other} names={names} />}
@@ -135,9 +138,15 @@ function Heading({
   back: () => void;
   children: React.ReactNode;
 }) {
+  const t = useT();
   return (
     <div className="flex items-center gap-2">
-      <Button variant="ghost" size="icon" aria-label="Back" onClick={back}>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t("bot.back")}
+        onClick={back}
+      >
         <ArrowLeftIcon aria-hidden />
       </Button>
       <HubAvatar id={id} size={36} />

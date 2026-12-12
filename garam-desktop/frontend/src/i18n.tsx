@@ -162,7 +162,8 @@ export function useT() {
   );
 }
 
-// useFormat writes dates and times the way the person's language does.
+// useFormat writes dates and times the way the person's language does,
+// with the clock on 24 hours in every language.
 export function useFormat() {
   const { spoken: words } = useContext(Context);
   return useMemo(
@@ -174,11 +175,15 @@ export function useFormat() {
       dateTime: (
         at: string | number | Date,
         options?: Intl.DateTimeFormatOptions,
-      ) => new Date(at).toLocaleString(words, options),
+      ) => new Date(at).toLocaleString(words, { hourCycle: "h23", ...options }),
       time: (
         at: string | number | Date,
         options?: Intl.DateTimeFormatOptions,
-      ) => new Date(at).toLocaleTimeString(words, options),
+      ) =>
+        new Date(at).toLocaleTimeString(words, {
+          hourCycle: "h23",
+          ...options,
+        }),
     }),
     [words],
   );

@@ -1,19 +1,15 @@
-import { usePolled } from "./usePolled";
 import { useCallback } from "react";
+import { useFormat, useT } from "./i18n";
+import type { Word } from "./messages.en";
+import { usePolled } from "./usePolled";
 import type { BotUsage as Usage } from "./organization";
 
 // What each notice the organization was told reads as.
-const NOTICES: Record<string, string> = {
-  warning: "Warning",
-  limit: "Limit reached",
-  stopped: "Bots stopped",
+const NOTICES: Record<string, Word> = {
+  warning: "usage.warning",
+  limit: "usage.limit",
+  stopped: "usage.stopped",
 };
-
-const day = (at: string) =>
-  new Date(at).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
 
 // The organization's bot-hours of the month against its limit, with
 // what the organization was told. The bar turns at the warning and at
@@ -25,12 +21,14 @@ export function BotUsage({
   core: { botUsage: (org: string) => Promise<Usage> };
   org: string;
 }) {
+  const t = useT();
+  const { date } = useFormat();
   const read = useCallback(() => core.botUsage(org), [core, org]);
   const { data: usage, failure } = usePolled(read);
   if (failure)
     return (
       <p role="alert" className="text-xs text-danger">
-        Couldn’t read the bot usage: {failure}
+        {t("usage.readFailed", { reason: failure })}
       </p>
     );
   if (!usage) return null;
@@ -42,16 +40,16 @@ export function BotUsage({
         ? "bg-warn"
         : "bg-foreground";
   return (
-    <section aria-label="Bot usage" className="flex flex-col gap-1.5">
+    <section aria-label={t("usage.title")} className="flex flex-col gap-1.5">
       <p className="flex items-baseline gap-2 text-sm">
-        <span className="font-medium">Bot usage</span>
+        <span className="font-medium">{t("usage.title")}</span>
         <span className="text-muted-foreground">
-          {usage.hours} of {usage.limit} hours this month
+          {t("usage.hours", { used: usage.hours, limit: usage.limit })}
         </span>
       </p>
       <div
         role="progressbar"
-        aria-label="Bot hours used"
+        aria-label={t("usage.used")}
         aria-valuemin={0}
         aria-valuemax={usage.limit}
         aria-valuenow={Math.min(usage.hours, usage.limit)}
@@ -64,19 +62,23 @@ export function BotUsage({
       </div>
       {usage.state === "limit" && (
         <p role="status" className="text-xs text-danger">
-          The limit is used up; the bots stay stopped until next month.
+          {t("usage.usedUp")}
         </p>
       )}
       {usage.state === "warning" && (
         <p role="status" className="text-xs text-warn">
-          Close to the limit.
+          {t("usage.close")}
         </p>
       )}
       {(usage.notices ?? []).length > 0 && (
-        <ul aria-label="Notices" className="text-xs text-muted-foreground">
+        <ul
+          aria-label={t("usage.notices")}
+          className="text-xs text-muted-foreground"
+        >
           {(usage.notices ?? []).map((notice) => (
             <li key={`${notice.kind}-${notice.at}`}>
-              {NOTICES[notice.kind] ?? notice.kind} · {day(notice.at)}
+              {NOTICES[notice.kind] ? t(NOTICES[notice.kind]) : notice.kind} ·{" "}
+              {date(notice.at, { month: "short", day: "numeric" })}
             </li>
           ))}
         </ul>

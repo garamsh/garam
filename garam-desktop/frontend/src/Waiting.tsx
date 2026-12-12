@@ -2,7 +2,9 @@ import { Button } from "@garam/design/ui/button";
 import { useState } from "react";
 
 import type { HubCore } from "./hub";
+import { useT } from "./i18n";
 import { message } from "./message";
+import type { Word } from "./messages.en";
 import type { Names } from "./names";
 import { usePolled } from "./usePolled";
 
@@ -12,6 +14,7 @@ const TOOL_CALL = "tool.call";
 
 // What waits for the owner: the grant requests.
 export function Waiting({ core, names }: { core: HubCore; names: Names }) {
+  const t = useT();
   const requests = usePolled(core.grantRequests);
   const connectors = usePolled(core.connectors).data;
   const connectorName = (id: string) =>
@@ -21,11 +24,11 @@ export function Waiting({ core, names }: { core: HubCore; names: Names }) {
   // Kept here, as what failed may be gone from the next read.
   const [failure, setFailure] = useState<string>();
 
-  const answer = (what: string, call: () => Promise<void>) => {
+  const answer = (what: Word, call: () => Promise<void>) => {
     setBusy(true);
     setFailure(undefined);
     call()
-      .catch((error) => setFailure(`Couldn’t ${what}: ${message(error)}`))
+      .catch((error) => setFailure(t(what, { reason: message(error, t) })))
       .finally(() => {
         setBusy(false);
         requests.refresh();
@@ -34,10 +37,10 @@ export function Waiting({ core, names }: { core: HubCore; names: Names }) {
 
   const waiting = requests.data?.length ?? 0;
   return (
-    <section aria-label="Waiting for you" className="flex flex-col gap-3">
+    <section aria-label={t("waiting.title")} className="flex flex-col gap-3">
       {requests.failure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read what waits for you: {requests.failure}
+          {t("waiting.readFailed", { reason: requests.failure })}
         </p>
       )}
       {failure && (
@@ -46,25 +49,30 @@ export function Waiting({ core, names }: { core: HubCore; names: Names }) {
         </p>
       )}
       {waiting > 0 && (
-        <h2 className="text-sm font-semibold">Waiting for you</h2>
+        <h2 className="text-sm font-semibold">{t("waiting.title")}</h2>
       )}
       {requests.data?.map((request) => {
         const who = names(request.principal);
         return (
           <article
             key={request.id}
-            aria-label={`Grant request from ${who}`}
+            aria-label={t("waiting.requestFrom", { name: who })}
             className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3"
           >
             {request.action === TOOL_CALL ? (
               <p className="text-sm break-words">
-                <strong>{who}</strong> asks to use the connector{" "}
-                <strong>{connectorName(request.resource)}</strong>
+                {t("waiting.useConnector", {
+                  name: who,
+                  connector: connectorName(request.resource),
+                })}
               </p>
             ) : (
               <p className="text-sm break-words">
-                <strong>{who}</strong> asks for <code>{request.action}</code> on{" "}
-                <strong>{names(request.resource)}</strong>
+                {t("waiting.asksFor", {
+                  name: who,
+                  action: request.action,
+                  resource: names(request.resource),
+                })}
               </p>
             )}
             <div className="flex justify-end gap-2">
@@ -73,23 +81,23 @@ export function Waiting({ core, names }: { core: HubCore; names: Names }) {
                 size="sm"
                 disabled={busy}
                 onClick={() =>
-                  answer("refuse the request", () =>
+                  answer("waiting.refuseFailed", () =>
                     core.refuseGrantRequest(request.id),
                   )
                 }
               >
-                Refuse
+                {t("waiting.refuse")}
               </Button>
               <Button
                 size="sm"
                 disabled={busy}
                 onClick={() =>
-                  answer("grant the request", () =>
+                  answer("waiting.grantFailed", () =>
                     core.approveGrantRequest(request.id),
                   )
                 }
               >
-                Grant
+                {t("waiting.grant")}
               </Button>
             </div>
           </article>

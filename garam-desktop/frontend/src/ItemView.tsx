@@ -10,6 +10,7 @@ import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
 import { useCallback, useState } from "react";
 
+import { useFormat } from "./i18n";
 import type { HubCore, Item, Move, Process, Woken } from "./hub";
 import { message } from "./message";
 import type { Names } from "./names";
@@ -253,6 +254,7 @@ function Moves({
   names: Names;
   processName: (id: string) => string;
 }) {
+  const format = useFormat();
   if (moves.length === 0)
     return <p className="text-sm text-muted-foreground">No move yet.</p>;
   return (
@@ -268,9 +270,7 @@ function Moves({
             </span>
             <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
               <span>by {names(move.by)}</span>
-              <time dateTime={move.at}>
-                · {new Date(move.at).toLocaleString()}
-              </time>
+              <time dateTime={move.at}>· {format.dateTime(move.at)}</time>
             </span>
             <span
               className={

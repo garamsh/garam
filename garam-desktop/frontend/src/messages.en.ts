@@ -1,4 +1,6 @@
 import { settingsEn } from "./messages.settings.en";
+import { botsEn } from "./messages.bots.en";
+import { chatEn } from "./messages.chat.en";
 
 // The app's words in English, the language every other is written from.
 // A key is where the word is used; {name} is filled in by the caller.
@@ -249,22 +251,27 @@ export const en = {
   "members.admin": "Admin",
   "members.member": "Member",
   "members.roleTitle": "Change the role of {name}",
-  "members.roleAsk": "Make {name} {role}? What they may do in the organization changes at once.",
+  "members.roleAsk":
+    "Make {name} {role}? What they may do in the organization changes at once.",
   "members.roleConfirm": "Change role",
   "members.you": "You",
   "members.since": "Since {date}",
   "members.noName": "No name on record",
   "members.remove": "Remove {name}",
-  "members.removeAsk": "Remove {name} from the organization? They lose their place in every team and project here at once. Their other organizations stay as they are.",
+  "members.removeAsk":
+    "Remove {name} from the organization? They lose their place in every team and project here at once. Their other organizations stay as they are.",
   "members.removeConfirm": "Remove member",
   "members.transfer": "Hand over ownership to {name}",
-  "members.transferAsk": "Hand your ownership to {name}? They become an owner and you take the role they hold now. Other owners stay as they are.",
+  "members.transferAsk":
+    "Hand your ownership to {name}? They become an owner and you take the role they hold now. Other owners stay as they are.",
   "members.transferConfirm": "Hand over ownership",
   "members.cancel": "Cancel",
   "members.readFailed": "Couldn’t read the members: {reason}",
   "members.changeFailed": "Couldn’t change the members: {reason}",
   "error.internal": "The app hit an internal error. Restart it and try again.",
   ...settingsEn,
+  ...chatEn,
+  ...botsEn,
 } as const;
 
 // A word of the app.

@@ -9,6 +9,7 @@ import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { useFormat } from "./i18n";
 import { CopyWriter, LiveEditor, SuggestEditor } from "./DocumentEditor";
 import { CanvasRead } from "./CanvasUnreadable";
 import { emptyCanvas, encodeCanvas } from "./canvasDocument";
@@ -239,6 +240,7 @@ function About({
   document: DocumentSummary;
   names: Names;
 }) {
+  const format = useFormat();
   return (
     <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
       <span>by {names(document.author)}</span>
@@ -246,7 +248,7 @@ function About({
         <span>· changed by {names(document.editor)}</span>
       )}
       <time dateTime={document.changedAt}>
-        · {new Date(document.changedAt).toLocaleString()}
+        · {format.dateTime(document.changedAt)}
       </time>
     </span>
   );

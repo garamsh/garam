@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { AskDialog } from "./AskDialog";
+import { useT } from "./i18n";
 import { message } from "./message";
 import { type Bot, type StopAnswer, StopMode } from "./place";
 import type { Undoable } from "./Toast";
@@ -21,6 +22,7 @@ export function PauseDialog({
   // The choice the dialog opens on.
   initial?: StopMode;
 }) {
+  const t = useT();
   const [mode, setMode] = useState<StopMode>(initial);
   const [working, setWorking] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -40,13 +42,13 @@ export function PauseDialog({
         paused({
           name: bot.name,
           says: waits
-            ? `${bot.name} will pause after this task`
-            : `${bot.name} is paused`,
+            ? t("pause.willPause", { name: bot.name })
+            : t("pause.isPaused", { name: bot.name }),
         });
         close();
       },
       (error: unknown) => {
-        setFailure(message(error));
+        setFailure(message(error, t));
         setWorking(false);
       },
     );
@@ -55,38 +57,36 @@ export function PauseDialog({
     <AskDialog
       bot={bot}
       now={now}
-      title={`Pause ${bot.name}?`}
-      action={mode === "now" ? "Pause now" : "Pause after this task"}
+      title={t("pause.title", { name: bot.name })}
+      action={mode === "now" ? t("pause.now") : t("pause.afterTask")}
       working={working}
       failure={failure}
       confirm={confirm}
       close={close}
     >
       <fieldset disabled={working} className="flex flex-col gap-2">
-        <legend className="sr-only">When to pause</legend>
+        <legend className="sr-only">{t("pause.when")}</legend>
         <Choice
-          label="After this task"
-          detail="Finishes the task, then takes no new work."
+          label={t("pause.afterLabel")}
+          detail={t("pause.afterDetail")}
           checked={mode === "after-current"}
           disabled={tooOld}
           choose={() => setMode(StopMode.StopAfterCurrent)}
         />
         {tooOld && (
           <p role="alert" className="px-3 text-xs text-muted-foreground">
-            Nothing was paused: the garam bot service on this PC is too old to
-            pause after a task. You can pause now instead.
+            {t("pause.tooOld")}
           </p>
         )}
         <Choice
-          label="Now"
-          detail="Stops mid-task. Work not yet saved or posted is lost."
+          label={t("pause.nowLabel")}
+          detail={t("pause.nowDetail")}
           checked={mode === "now"}
           choose={() => setMode(StopMode.StopNow)}
         />
       </fieldset>
       <p className="text-xs text-muted-foreground">
-        Messages sent to {bot.name} while paused wait in its inbox. You can
-        start it again any time.
+        {t("pause.note", { name: bot.name })}
       </p>
     </AskDialog>
   );

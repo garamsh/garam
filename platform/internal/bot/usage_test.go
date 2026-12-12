@@ -65,31 +65,12 @@ func (u *usageStore) RevokeMeteredBotTokens(_ context.Context, org grn.GRN) erro
 
 func (u *usageStore) Usage(context.Context, grn.GRN, int) (bot.Usage, error) { return bot.Usage{}, nil }
 
-// placedDeclarations answers a live Bot declaration for the identifiers
-// it holds.
-type placedDeclarations struct {
-	bot.DeclarationStore
-	ids map[string]bool
-}
-
-func (p *placedDeclarations) GetDeclaration(_ context.Context, _ grn.GRN, id string) (bot.Declaration, error) {
-	if !p.ids[id] {
-		return bot.Declaration{}, bot.ErrDeclarationNotFound
-	}
-	object, err := bot.ParseDeclaredObject([]byte(naming("https://x")))
-	if err != nil {
-		return bot.Declaration{}, err
-	}
-	return bot.Declaration{ID: id, Object: object}, nil
-}
-
 // newMeteredService is newBotService counting bot-hours on usage under
 // policy.
 func newMeteredService(usage *usageStore, policy bot.UsagePolicy) (bot.Service, *botTokens) {
 	store := &botTokens{placed: map[string]bool{"decl-a": true}}
 	hosts := &hosting{hosts: map[grn.GRN]bool{selfInstallation: true}}
-	decls := &placedDeclarations{ids: map[string]bool{"decl-a": true}}
-	svc := bot.NewService(store, decls, nil, store, bot.Config{
+	svc := bot.NewService(store, nil, nil, store, bot.Config{
 		TokenEndpoint: operator.NewTokenEndpoint(tokenURL, ""), Decisions: hosts, Usage: usage, UsagePolicy: policy,
 	})
 	return svc, store
@@ -134,7 +115,7 @@ func TestMintBotToken_RefusesTheHourPastTheLimitAndRevokesTheOrganizationsTokens
 
 	require.ErrorIs(t, err, bot.ErrUsageLimitReached)
 	assert.Nil(t, token)
-	assert.Len(t, store.recorded, 5, "no token is kept for a refused hour")
+	assert.Len(t, store.recorded, 6, "the token is kept before the hour is counted, and revoked with the organization's")
 	assert.Equal(t, []string{grn.Org(self.Organization).String()}, usage.revoked, "only the organization's tokens")
 	assert.Contains(t, usage.notices[grn.Org(self.Organization).String()], bot.NoticeStopped)
 	assert.Equal(t, 5, usage.hours[grn.Org(self.Organization).String()], "a refusal counts no hour")
@@ -154,6 +135,14 @@ func TestMintBotToken_CountsNothingOffTheDefaultClusterOrWithoutAPolicyOrForABot
 		_, err := svc.MintBotToken(t.Context(), exchange())
 		require.NoError(t, err)
 		assert.Empty(t, usage.hours)
+	})
+	t.Run("a token that cannot be kept", func(t *testing.T) {
+		usage := newUsageStore(self)
+		svc, store := newMeteredService(usage, fiveHours)
+		store.actorGone = true
+		_, err := svc.MintBotToken(t.Context(), exchange())
+		require.Error(t, err)
+		assert.Empty(t, usage.hours, "a write that fails spends no hour")
 	})
 	t.Run("a bot no declaration places", func(t *testing.T) {
 		usage := newUsageStore(self)

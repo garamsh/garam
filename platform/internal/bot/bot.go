@@ -165,9 +165,6 @@ func (s *service) MintBotToken(ctx context.Context, exchange BotExchange) (*BotT
 	if err := exchange.SpendProof(ctx); err != nil {
 		return nil, err
 	}
-	if err := s.meterPlacedBot(ctx, place, bot); err != nil {
-		return nil, err
-	}
 	value, err := app.NewSecret(BotTokenPrefix)
 	if err != nil {
 		return nil, err
@@ -178,6 +175,13 @@ func (s *service) MintBotToken(ctx context.Context, exchange BotExchange) (*BotT
 		return nil, ErrActorTokenRefused
 	}
 	if err != nil {
+		return nil, err
+	}
+	// The hour is counted once the token is kept, so that a write that
+	// fails spends none (ADR-0237 decision 1). The value is not handed
+	// out until it is counted, and a refusal revokes the token with the
+	// rest of the organization's.
+	if err := s.meter(ctx, place); err != nil {
 		return nil, err
 	}
 	return &BotToken{Value: value, Bot: bot, Place: place, Scope: []string{},

@@ -33,7 +33,9 @@ Drafted for #2484. The coordinator reserved 0237 and platform migration
    is the one place where garam sees a bot run and can refuse it.
    An exchange that fails before the bot is placed (a refused proof, no
    live `Bot` declaration, an installation that does not host bots)
-   counts nothing. An instance is metered when `instances.metered` is
+   counts nothing: the token is kept first and the hour counted after
+   it, so a write that fails spends none, and the value is handed out
+   only once it is counted. An instance is metered when `instances.metered` is
    true; every other instance counts nothing, so only the default
    cluster is limited.
 2. **A month is the calendar month in UTC.** `bot_usage` keeps one row
@@ -44,9 +46,12 @@ Drafted for #2484. The coordinator reserved 0237 and platform migration
 3. **The limit is configuration, with an organization's own over it.**
    The deployment sets `GARAM_BOT_USAGE_DEFAULT_HOURS` and
    `GARAM_BOT_USAGE_WARN_PERCENT`; the chart's `botUsage.defaultHours`
-   and `botUsage.warnPercent` carry them to both processes. Neither
-   has a value in code, both unset means nothing is metered, and the
-   binary refuses one without the other. A row of `bot_usage_limits`
+   and `botUsage.warnPercent` carry them to both processes. The binary
+   has no value in code, both unset means nothing is metered, and it
+   refuses one without the other. The chart does not leave them empty:
+   it sets 100 bot-hours a calendar month and a warning at 80%, which
+   is one bot running about four days, a conservative free allowance
+   that a deployment changes in `values.yaml`. A row of `bot_usage_limits`
    replaces the default for one organization. The deployment writes
    it with `garam bot-usage limit <org> <hours|clear>`, and puts an
    instance on the default cluster with `garam bot-usage meter

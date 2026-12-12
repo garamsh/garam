@@ -2,7 +2,6 @@ package bot
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -111,26 +110,6 @@ type UsageStore interface {
 	// Usage reads the organization's month: its count, its limit and the
 	// notices kept.
 	Usage(ctx context.Context, organization grn.GRN, defaultHours int) (Usage, error)
-}
-
-// meterPlacedBot meters the exchange for the bot placed on instance,
-// once a live Bot declaration is found to place it, so that an
-// identifier no declaration names burns no hour of the organization.
-func (s *service) meterPlacedBot(ctx context.Context, instance, bot grn.GRN) error {
-	if s.cfg.Usage == nil || !s.cfg.UsagePolicy.Valid() {
-		return nil
-	}
-	declaration, err := s.declarations.GetDeclaration(ctx, instance, bot.Identifier)
-	if errors.Is(err, ErrDeclarationNotFound) {
-		return ErrBotNotPlaced
-	}
-	if err != nil {
-		return err
-	}
-	if declaration.Object.Kind() != BotKind {
-		return ErrBotNotPlaced
-	}
-	return s.meter(ctx, instance)
 }
 
 // meter counts the hour a token exchange for a bot on instance asks

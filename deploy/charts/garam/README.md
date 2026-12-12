@@ -333,13 +333,14 @@ lifetime has passed, so a quarter of it is the margin its propagation
 into the agent's Pod has to fit in; a deployment whose propagation
 does not fit raises the lifetime rather than refreshing later.
 
-`botUsage.defaultHours` and `botUsage.warnPercent` are unset, and
-then nothing is metered. Set, they are what each organization may use
-of the default bot cluster a month, in bot-hours, and the share of it
-at which the organization is told (ADR-0237); the chart refuses one
-without the other and the binary refuses a limit that is not a
-positive whole number or a share outside 1 to 99. An organization's
-own limit, when one is recorded, replaces the default.
+`botUsage.defaultHours` defaults to `100` bot-hours a calendar month
+and `botUsage.warnPercent` to `80`: what each organization may use of
+the default bot cluster, and the share of it at which the organization
+is told (ADR-0237). The chart refuses a limit with no share and the
+binary refuses a limit that is not a positive whole number or a share
+outside 1 to 99; emptying `defaultHours` meters nothing. An
+organization's own limit, set with `garam bot-usage limit`, replaces
+the default.
 
 `machine.instanceRegistrationLimit` defaults to the binary's own `10`
 and bounds the registrations an app's instances, a connected

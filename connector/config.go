@@ -18,6 +18,15 @@ const (
 	EnvCAFile    = "GARAM_CONNECTOR_SERVER_CA_FILE"
 	EnvStateDir  = "GARAM_CONNECTOR_STATE_DIR"
 	EnvListen    = "GARAM_CONNECTOR_LISTEN"
+	// EnvOperator names the operator the deployment registered as the
+	// default cluster's.
+	EnvOperator = "GARAM_CONNECTOR_OPERATOR"
+	// EnvOperatorKeyFile is the file holding that operator's key.
+	EnvOperatorKeyFile = "GARAM_CONNECTOR_OPERATOR_KEY_FILE"
+	// EnvOperatorTokenURL is where the operator exchanges its client
+	// assertion; it defaults to the server's /oauth/token.
+	EnvOperatorTokenURL = "GARAM_CONNECTOR_OPERATOR_TOKEN_URL"
+
 	// envSystemdStateDir is set by systemd's StateDirectory=.
 	envSystemdStateDir = "STATE_DIRECTORY"
 )
@@ -80,25 +89,93 @@ func LoadHost(getenv func(string) string) (HostConfig, error) {
 			" must be a loopback IP address and a port")
 	}
 	cfg.Listen = address
-	server, err := url.Parse(cfg.ServerURL)
-	if err != nil || server.Scheme != "https" || server.Host == "" ||
-		server.User != nil || strings.HasSuffix(cfg.ServerURL, "/") ||
-		server.RawQuery != "" || server.Fragment != "" {
-		return HostConfig{}, invalid(EnvServerURL +
-			" must be an https URL with no trailing slash")
-	}
-	if !filepath.IsAbs(cfg.StateDir) {
-		return HostConfig{}, invalid(EnvStateDir + " must be an absolute path")
-	}
-	// The shipped root is the default CA for the default machine
-	// endpoint alone; GARAM_CONNECTOR_SERVER_CA_FILE overrides it, and
-	// another deployment trusts the system's roots or names its own.
-	if cfg.CAFile == "" && cfg.ServerURL == defaultServerURL {
-		cfg.CAFile = defaultServerCAFile
+	cfg.ServerURL, cfg.CAFile, cfg.StateDir, err = checkServer(
+		cfg.ServerURL, cfg.CAFile, cfg.StateDir)
+	if err != nil {
+		return HostConfig{}, err
 	}
 	return cfg, nil
 }
 
+// checkServer validates the server URL, the root file and the state
+// directory both modes are configured with, and fills in the default
+// root for the default endpoint.
+func checkServer(serverURL, caFile, stateDir string) (string, string, string, error) {
+	server, err := url.Parse(serverURL)
+	if err != nil || server.Scheme != "https" || server.Host == "" ||
+		server.User != nil || strings.HasSuffix(serverURL, "/") ||
+		server.RawQuery != "" || server.Fragment != "" {
+		return "", "", "", invalid(EnvServerURL +
+			" must be an https URL with no trailing slash")
+	}
+	if !filepath.IsAbs(stateDir) {
+		return "", "", "", invalid(EnvStateDir + " must be an absolute path")
+	}
+	// The shipped root is the default CA for the default machine
+	// endpoint alone; GARAM_CONNECTOR_SERVER_CA_FILE overrides it, and
+	// another deployment trusts the system's roots or names its own.
+	if caFile == "" && serverURL == defaultServerURL {
+		caFile = defaultServerCAFile
+	}
+	return serverURL, caFile, stateDir, nil
+}
+
 func invalid(message string) error {
 	return errorx.New(errorx.KindInvalidArgument, "config: "+message)
+}
+
+// DefaultConfig is what the default cluster's connector is configured
+// with.
+type DefaultConfig struct {
+	// ServerURL is garam's machine endpoint.
+	ServerURL string
+	// CAFile is the root garam's certificate chains to, empty for the
+	// system's.
+	CAFile string
+	// StateDir holds the connector's state.
+	StateDir string
+	// Operator is the GRN of the operator the deployment registered as
+	// the default cluster's.
+	Operator string
+	// OperatorKeyFile holds the operator's private key, PEM.
+	OperatorKeyFile string
+	// OperatorTokenURL is the endpoint the operator's client assertion
+	// is exchanged at.
+	OperatorTokenURL string
+}
+
+// LoadDefault reads the default cluster connector's configuration from
+// the environment getenv answers.
+func LoadDefault(getenv func(string) string) (DefaultConfig, error) {
+	stateDir := getenv(EnvStateDir)
+	if stateDir == "" {
+		stateDir = getenv(envSystemdStateDir)
+	}
+	var cfg DefaultConfig
+	var err error
+	cfg.ServerURL, cfg.CAFile, cfg.StateDir, err = checkServer(
+		getenv(EnvServerURL), getenv(EnvCAFile), stateDir)
+	if err != nil {
+		return DefaultConfig{}, err
+	}
+	cfg.Operator = getenv(EnvOperator)
+	if cfg.Operator == "" {
+		return DefaultConfig{}, invalid(EnvOperator +
+			" must name the default cluster's operator")
+	}
+	cfg.OperatorKeyFile = getenv(EnvOperatorKeyFile)
+	if !filepath.IsAbs(cfg.OperatorKeyFile) {
+		return DefaultConfig{}, invalid(EnvOperatorKeyFile +
+			" must be an absolute path")
+	}
+	cfg.OperatorTokenURL = getenv(EnvOperatorTokenURL)
+	if cfg.OperatorTokenURL == "" {
+		cfg.OperatorTokenURL = cfg.ServerURL + "/oauth/token"
+	}
+	if token, err := url.Parse(cfg.OperatorTokenURL); err != nil ||
+		token.Scheme != "https" || token.Host == "" {
+		return DefaultConfig{}, invalid(EnvOperatorTokenURL +
+			" must be an https URL")
+	}
+	return cfg, nil
 }

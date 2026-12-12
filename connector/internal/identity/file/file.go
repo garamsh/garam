@@ -93,24 +93,41 @@ func (s *Store) Close() error { return s.lock.Close() }
 // Load answers the stored State. It refuses a file another account may
 // read or write: its key can no longer be taken as the connector's own.
 func (s *Store) Load(context.Context) (identity.State, error) {
-	path := filepath.Join(s.dir, stateName)
+	data, found, err := s.ReadFile(stateName)
+	if err != nil || !found {
+		return identity.State{}, err
+	}
+	return Unmarshal(data)
+}
+
+// ReadFile answers the contents of the named file in the directory, and
+// false where it does not exist. It refuses a file another account may
+// read or write.
+func (s *Store) ReadFile(name string) ([]byte, bool, error) {
+	path := filepath.Join(s.dir, name)
 	info, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return identity.State{}, nil
+		return nil, false, nil
 	}
 	if err != nil {
-		return identity.State{}, wrap(err, "stat the identity file")
+		return nil, false, wrap(err, "stat the state file")
 	}
 	if info.Mode().Perm()&0o077 != 0 {
-		return identity.State{}, errorx.New(errorx.KindFailedPrecondition,
-			"identity file "+path+" is open to other accounts; want 0600")
+		return nil, false, errorx.New(errorx.KindFailedPrecondition,
+			"state file "+path+" is open to other accounts; want 0600")
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return identity.State{}, wrap(err, "read the identity file")
+		return nil, false, wrap(err, "read the state file")
 	}
+	return data, true, nil
+}
+
+// Unmarshal reads a State Marshal wrote.
+func Unmarshal(data []byte) (identity.State, error) {
+	var err error
 	var read stored
-	if err := json.Unmarshal(data, &read); err != nil {
+	if err = json.Unmarshal(data, &read); err != nil {
 		// The decoder's error can quote the file, which holds keys.
 		return identity.State{}, corrupt()
 	}
@@ -142,7 +159,16 @@ func (s *Store) Load(context.Context) (identity.State, error) {
 // Save writes the State beside the file and renames it over. Once
 // renamed the State is stored: a failure to sync the directory is
 // logged, and a power loss may then bring the earlier file back.
-func (s *Store) Save(_ context.Context, state identity.State) (err error) {
+func (s *Store) Save(_ context.Context, state identity.State) error {
+	data, err := Marshal(state)
+	if err != nil {
+		return err
+	}
+	return s.WriteFile(stateName, data)
+}
+
+// Marshal encodes a State, its keys included.
+func Marshal(state identity.State) (data []byte, err error) {
 	out := stored{Presented: state.Presented,
 		Claim: storedClaim(state.Claim)}
 	if b := state.Binding; b != nil {
@@ -150,20 +176,26 @@ func (s *Store) Save(_ context.Context, state identity.State) (err error) {
 			ClientID: b.Record.ClientID, TokenURL: b.Record.TokenURL,
 			KeySince: b.KeySince, Refused: b.SuccessorRefused}
 		if out.Binding.Key, err = encodeKey(b.Key); err != nil {
-			return err
+			return nil, err
 		}
 		if b.Successor != nil {
 			if out.Binding.Successor, err = encodeKey(b.Successor); err != nil {
-				return err
+				return nil, err
 			}
 		}
 	}
-	data, err := json.Marshal(out)
+	data, err = json.Marshal(out)
 	if err != nil {
-		return wrap(err, "encode the identity")
+		return nil, wrap(err, "encode the identity")
 	}
+	return data, nil
+}
+
+// WriteFile writes data beside the named file and renames it over, so
+// a reader sees the old file or the new and never a part.
+func (s *Store) WriteFile(name string, data []byte) (err error) {
 	// CreateTemp makes the file 0600.
-	temp, err := os.CreateTemp(s.dir, stateName+".*")
+	temp, err := os.CreateTemp(s.dir, name+".*")
 	if err != nil {
 		return wrap(err, "create the identity file")
 	}
@@ -177,7 +209,7 @@ func (s *Store) Save(_ context.Context, state identity.State) (err error) {
 	if err = errors.Join(err, temp.Sync(), temp.Close()); err != nil {
 		return wrap(err, "write the identity file")
 	}
-	if err := os.Rename(temp.Name(), filepath.Join(s.dir, stateName)); err != nil {
+	if err := os.Rename(temp.Name(), filepath.Join(s.dir, name)); err != nil {
 		return wrap(err, "replace the identity file")
 	}
 	renamed = true

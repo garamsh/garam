@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/garamsh/garam/garam-desktop/internal/material"
 	"github.com/garamsh/garam/garam-desktop/internal/order"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
@@ -48,12 +49,15 @@ type BotStatusService struct {
 	client       *place.Client
 	participants participant.Service
 	orders       order.Service
+	material     material.Service
 }
 
 // NewBotStatusService returns the service over the place, the hub's
-// participants and its orders.
-func NewBotStatusService(client *place.Client, participants participant.Service, orders order.Service) *BotStatusService {
-	return &BotStatusService{client: client, participants: participants, orders: orders}
+// participants, its orders and the organization of what it handled.
+func NewBotStatusService(
+	client *place.Client, participants participant.Service, orders order.Service, handled material.Service,
+) *BotStatusService {
+	return &BotStatusService{client: client, participants: participants, orders: orders, material: handled}
 }
 
 // Isolation answers the isolation of the bot's workspace: the kind it
@@ -108,8 +112,8 @@ func (s *BotStatusService) runnable(ctx context.Context, kind participant.Worksp
 }
 
 // Mixed answers how many organizations' material the bot has handled:
-// those whose products it ordered from and got a result back. The PC
-// holds no other record of where material came from.
+// those whose products it ordered from and got a result back, and
+// those of the mail, chat messages and documents it handled.
 func (s *BotStatusService) Mixed(ctx context.Context, bot string) (MixedOrganizations, error) {
 	orders, err := s.orders.Orders(ctx, bot)
 	if err != nil {
@@ -120,6 +124,13 @@ func (s *BotStatusService) Mixed(ctx context.Context, bot string) (MixedOrganiza
 		if o.State == order.StateDelivered && o.Organization != "" {
 			seen[o.Organization] = true
 		}
+	}
+	handled, err := s.material.Organizations(ctx, bot)
+	if err != nil {
+		return MixedOrganizations{}, err
+	}
+	for _, org := range handled {
+		seen[org] = true
 	}
 	return MixedOrganizations{Count: len(seen), Mixed: len(seen) > 1}, nil
 }

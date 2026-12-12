@@ -21,6 +21,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	documentgoja "github.com/garamsh/garam/garam-desktop/internal/document/goja"
 	documentsqlite "github.com/garamsh/garam/garam-desktop/internal/document/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/material"
+	materialsqlite "github.com/garamsh/garam/garam-desktop/internal/material/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
@@ -65,6 +67,9 @@ type Hub struct {
 	// Registered are the bots this PC runs for organizations
 	// (ADR-0258).
 	Registered registeredbot.Service
+	// Material is the organization of what each bot handled
+	// (ADR-0262).
+	Material material.Service
 	// Access is the PC's rule table for who opens whose bot, and the
 	// record of each open (ADR-0258).
 	Access botaccess.Service
@@ -135,7 +140,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if err := participants.EnsureOwner(ctx, name); err != nil {
 		return Hub{}, err
 	}
-	kept := messagesqlite.New(db)
+	recorder := &lateMaterial{}
+	kept := recordedMessages{Repository: messagesqlite.New(db), material: recorder}
 	account := parts.Account
 	if account == nil {
 		account = AccountOrganizations{}
@@ -189,6 +195,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		return Hub{}, err
 	}
 	documents := document.NewService(documentsqlite.New(db), participants, engine, parts.Now)
+	handled := material.NewService(materialsqlite.New(db),
+		materialPrincipals{participants: participants, registered: registered}, documentAuthors{documents: documents}, parts.Now)
+	recorder.material = handled
 	connected := connectors.NewService(connectorsqlite.New(db), parts.Keyring, permissions, messages,
 		connectormcp.New(), oauth.New(), connectors.GitHub)
 	secrets = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
@@ -205,13 +214,14 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Messages:      gated,
 		Registered:    registered,
 		Access:        access,
+		Material:      handled,
 		Automations:   automation.NewService(automationsqlite.New(db), participants, messages, parts.Now),
 		Documents:     documents,
 		Products:      products,
 		Connectors:    connected,
 		Secrets:       secrets,
-		Tools: bottooldaemon.New(bottool.NewService(gated, participants, documents, products, orders, connected, secrets,
-			registeredBots{registered}.Registered),
+		Tools: bottooldaemon.New(recordedTools{material: recorder, Service: bottool.NewService(gated, participants, documents, products, orders, connected, secrets,
+			registeredBots{registered}.Registered)},
 			participants, parts.Daemon, parts.Sleep),
 	}, nil
 }

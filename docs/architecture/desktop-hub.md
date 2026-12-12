@@ -691,8 +691,12 @@ Where the ADR is silent the hub decides (#2438):
   denied, with the same reason a denied call is reported with, and when
   it was fetched; a refresh inside the minute asks nothing (bot ADR 0080; a declared egress host
   is not narrowed at the daemon yet, #2762).
-- garam does not yet know a joined PC's representative, so the
-  organization cannot mail it (#2501); the folders a PC shares with an
+- garam holds no representative of a joined PC and the organization
+  mails none. A bot is offered to an organization one at a time,
+  handing over its SOUL alone, and the organization addresses the
+  registered bot by its own GRN, never the owner's inbox (platform
+  [ADR 0251](./adr/0251-a-registered-personal-bot-is-a-soul-its-owner-hands-an-organization-by-a-handshake-and-nothing-else-of-it-crosses.md);
+  the desktop's side is #2776); the folders a PC shares with an
   organization wait for document folders (#2503).
 
 ## Open questions

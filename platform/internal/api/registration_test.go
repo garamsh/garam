@@ -19,56 +19,129 @@ import (
 )
 
 // memoryRegistrations holds what the Postgres store holds, in the same
-// terms, so the routes are held against the store's contract.
+// terms, so the routes are held against the store's contract. The
+// store's own tests hold the contract against Postgres.
 type memoryRegistrations struct {
 	bots []registration.Bot
 	mail []registration.Mail
-	took map[string]bool
 }
 
-func (m *memoryRegistrations) Replace(_ context.Context, o, owner grn.GRN, desktop string, entries []registration.Entry) ([]registration.Bot, error) {
-	var kept, out []registration.Bot
-	for _, b := range m.bots {
-		if b.Organization != o || b.Owner != owner || b.Desktop != desktop {
-			kept = append(kept, b)
+func (m *memoryRegistrations) find(g grn.GRN) *registration.Bot {
+	for i := range m.bots {
+		if m.bots[i].GRN == g {
+			return &m.bots[i]
 		}
 	}
-	for _, e := range entries {
-		var held *registration.Bot
-		for i := range m.bots {
-			if b := &m.bots[i]; b.Organization == o && b.Owner == owner && b.Desktop == desktop && b.LocalID == e.LocalID {
-				held = b
-			}
-		}
-		b := registration.Bot{
-			GRN: registration.NewBotGRN(o, "reg-"+strconv.Itoa(len(m.bots)+len(out)+1)), Organization: o, Owner: owner,
-			OwnerName: "Owner", Desktop: desktop, LocalID: e.LocalID, RegisteredAt: time.Unix(0, 0).UTC(),
-		}
-		if held != nil {
-			b = *held
-		}
-		b.Name, b.Kind = e.Name, e.Kind
-		out = append(out, b)
-	}
-	m.bots = append(kept, out...)
-	return out, nil
-}
-
-func (m *memoryRegistrations) End(_ context.Context, o, owner grn.GRN, desktop string) error {
-	var kept []registration.Bot
-	for _, b := range m.bots {
-		if b.Organization != o || b.Owner != owner || b.Desktop != desktop {
-			kept = append(kept, b)
-		}
-	}
-	m.bots = kept
 	return nil
 }
 
-func (m *memoryRegistrations) ListByOrg(_ context.Context, o grn.GRN) ([]registration.Bot, error) {
+// owned is the registration of owner, or nothing: another member's is
+// not found.
+func (m *memoryRegistrations) owned(g, owner grn.GRN) (*registration.Bot, error) {
+	b := m.find(g)
+	if b == nil || b.Owner != owner {
+		return nil, registration.ErrBotNotFound
+	}
+	return b, nil
+}
+
+func (m *memoryRegistrations) add(o, owner grn.GRN, b registration.Bot) registration.Bot {
+	b.GRN = registration.NewBotGRN(o, "reg-"+strconv.Itoa(len(m.bots)+1))
+	b.Organization, b.Owner, b.OwnerName = o, owner, "Owner"
+	b.CreatedAt = time.Unix(0, 0).UTC()
+	m.bots = append(m.bots, b)
+	return b
+}
+
+func (m *memoryRegistrations) Request(_ context.Context, o, owner grn.GRN, offer registration.Offer) (registration.Bot, error) {
+	return m.add(o, owner, registration.Bot{
+		Name: offer.Name, State: registration.StateRequested, StartedBy: registration.StartedByOwner,
+		RunsOn: offer.RunsOn, Isolation: offer.Isolation, Soul: offer.Soul, SoulVersion: 1,
+	}), nil
+}
+
+func (m *memoryRegistrations) Invite(_ context.Context, o, owner grn.GRN, name string) (registration.Bot, error) {
+	return m.add(o, owner, registration.Bot{
+		Name: name, State: registration.StateInvited, StartedBy: registration.StartedByOrganization,
+	}), nil
+}
+
+func (m *memoryRegistrations) ReviseSoul(_ context.Context, g, owner grn.GRN, soul string) (registration.Bot, error) {
+	b, err := m.owned(g, owner)
+	if err != nil {
+		return registration.Bot{}, err
+	}
+	if b.State != registration.StateRequested {
+		return registration.Bot{}, registration.ErrWrongState
+	}
+	b.Soul, b.SoulVersion = soul, b.SoulVersion+1
+	return *b, nil
+}
+
+func (m *memoryRegistrations) Approve(_ context.Context, g grn.GRN, version int) (registration.Bot, error) {
+	b := m.find(g)
+	switch {
+	case b == nil:
+		return registration.Bot{}, registration.ErrBotNotFound
+	case b.State != registration.StateRequested:
+		return registration.Bot{}, registration.ErrWrongState
+	case b.SoulVersion != version:
+		return registration.Bot{}, registration.ErrSoulChanged
+	}
+	b.State, b.DecidedAt = registration.StateActive, time.Unix(1, 0).UTC()
+	return *b, nil
+}
+
+func (m *memoryRegistrations) Accept(_ context.Context, g, owner grn.GRN, offer registration.Offer) (registration.Bot, error) {
+	b, err := m.owned(g, owner)
+	if err != nil {
+		return registration.Bot{}, err
+	}
+	if b.State != registration.StateInvited {
+		return registration.Bot{}, registration.ErrWrongState
+	}
+	b.Name, b.RunsOn, b.Isolation, b.Soul, b.SoulVersion = offer.Name, offer.RunsOn, offer.Isolation, offer.Soul, 1
+	b.State, b.DecidedAt = registration.StateActive, time.Unix(1, 0).UTC()
+	return *b, nil
+}
+
+func (m *memoryRegistrations) SetIsolation(_ context.Context, g, owner grn.GRN, i registration.Isolation) (registration.Bot, error) {
+	b, err := m.owned(g, owner)
+	if err != nil {
+		return registration.Bot{}, err
+	}
+	if b.State != registration.StateRequested && b.State != registration.StateActive {
+		return registration.Bot{}, registration.ErrWrongState
+	}
+	b.Isolation = i
+	return *b, nil
+}
+
+func (m *memoryRegistrations) End(_ context.Context, g grn.GRN) error {
+	b := m.find(g)
+	if b == nil {
+		return registration.ErrBotNotFound
+	}
+	if b.State != registration.StateEnded {
+		b.State, b.EndedAt = registration.StateEnded, time.Unix(2, 0).UTC()
+	}
+	return nil
+}
+
+func (m *memoryRegistrations) ListActive(_ context.Context, o grn.GRN) ([]registration.Bot, error) {
 	var out []registration.Bot
 	for _, b := range m.bots {
-		if b.Organization == o {
+		if b.Organization == o && b.State == registration.StateActive {
+			out = append(out, b)
+		}
+	}
+	return out, nil
+}
+
+func (m *memoryRegistrations) ListAll(_ context.Context, o grn.GRN, owner *grn.GRN) ([]registration.Bot, error) {
+	var out []registration.Bot
+	for _, b := range m.bots {
+		if b.Organization == o && (owner == nil || b.Owner == *owner) {
 			out = append(out, b)
 		}
 	}
@@ -76,69 +149,36 @@ func (m *memoryRegistrations) ListByOrg(_ context.Context, o grn.GRN) ([]registr
 }
 
 func (m *memoryRegistrations) Get(_ context.Context, g grn.GRN) (*registration.Bot, error) {
-	for _, b := range m.bots {
-		if b.GRN == g {
-			return &b, nil
-		}
+	if b := m.find(g); b != nil {
+		c := *b
+		return &c, nil
 	}
 	return nil, registration.ErrBotNotFound
 }
 
-func (m *memoryRegistrations) Send(_ context.Context, bot, person grn.GRN, body string) (registration.Mail, error) {
-	if _, err := m.Get(context.Background(), bot); err != nil {
-		return registration.Mail{}, err
+func (m *memoryRegistrations) Send(_ context.Context, g, person grn.GRN, body string) (registration.Mail, error) {
+	b := m.find(g)
+	if b == nil {
+		return registration.Mail{}, registration.ErrBotNotFound
+	}
+	if b.State != registration.StateActive {
+		return registration.Mail{}, registration.ErrNotActive
 	}
 	mail := registration.Mail{
-		ID: "m" + strconv.Itoa(len(m.mail)+1), Bot: bot, Person: person, Direction: registration.DirectionIn,
+		ID: "m" + strconv.Itoa(len(m.mail)+1), Bot: g, Person: person, Direction: registration.DirectionIn,
 		Body: body, CreatedAt: time.Unix(0, 0).UTC(),
 	}
 	m.mail = append(m.mail, mail)
 	return mail, nil
 }
 
-func (m *memoryRegistrations) owns(owner grn.GRN, desktop string, bot grn.GRN) bool {
-	for _, b := range m.bots {
-		if b.GRN == bot && b.Owner == owner && b.Desktop == desktop {
-			return true
-		}
-	}
-	return false
+func (m *memoryRegistrations) Waiting(context.Context, grn.GRN, int) ([]registration.Mail, error) {
+	return nil, nil
 }
 
-func (m *memoryRegistrations) Waiting(_ context.Context, owner grn.GRN, desktop string, _ int) ([]registration.Mail, error) {
-	var out []registration.Mail
-	for _, x := range m.mail {
-		if x.Direction == registration.DirectionIn && !m.took[x.ID] && m.owns(owner, desktop, x.Bot) {
-			out = append(out, x)
-		}
-	}
-	return out, nil
-}
+func (m *memoryRegistrations) Take(context.Context, grn.GRN, string) error { return nil }
 
-func (m *memoryRegistrations) Take(_ context.Context, owner grn.GRN, desktop, id string) error {
-	for _, x := range m.mail {
-		if x.ID == id && x.Direction == registration.DirectionIn && m.owns(owner, desktop, x.Bot) {
-			if m.took == nil {
-				m.took = map[string]bool{}
-			}
-			m.took[id] = true
-			return nil
-		}
-	}
-	return registration.ErrMailNotFound
-}
-
-func (m *memoryRegistrations) Reply(_ context.Context, owner grn.GRN, desktop, id, body string) (registration.Mail, error) {
-	for _, x := range m.mail {
-		if x.ID == id && x.Direction == registration.DirectionIn && m.owns(owner, desktop, x.Bot) {
-			r := registration.Mail{
-				ID: "m" + strconv.Itoa(len(m.mail)+1), Bot: x.Bot, Person: x.Person, Direction: registration.DirectionOut,
-				Body: body, InReplyTo: id, CreatedAt: time.Unix(0, 0).UTC(),
-			}
-			m.mail = append(m.mail, r)
-			return r, nil
-		}
-	}
+func (m *memoryRegistrations) Reply(context.Context, grn.GRN, string, string) (registration.Mail, error) {
 	return registration.Mail{}, registration.ErrMailNotFound
 }
 
@@ -152,199 +192,268 @@ func (m *memoryRegistrations) Replies(_ context.Context, person grn.GRN, _ time.
 	return out, nil
 }
 
-const desktopBotsBody = `{"bots":[{"id":"assistant","name":"Assistant","representative":true},{"id":"reviewer","name":"Reviewer","representative":false}]}`
-
-// TestRegistration_AMemberMailsARegisteredBotAndItsDesktopAnswers holds
-// #2501's three points at the routes: a member of the organization
-// mails the representative and the mail waits for its owner's desktop,
-// the desktop's reply reaches the sender, and ending the registration
-// removes the bots from the organization.
-func TestRegistration_AMemberMailsARegisteredBotAndItsDesktopAnswers(t *testing.T) {
-	f := newFixture(t)
-	store := &memoryRegistrations{}
-	f.server.WithRegistrations(store)
-	owner := f.sessionCookieFor(t, "owner-sub", "Owner")
-	slug := createOrg(t, f, owner, "acme")
-	f.permit(permission{userGRNOf("owner-sub"), org.ActionBotRead})
-	og := grn.Org(slug)
-
-	rec := f.do(t, "PUT", "/me/desktops/pc-1/organizations/"+slug+"/bots", desktopBotsBody, owner)
-	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-	bots := decodeBody[apigen.RegisteredBotList](t, rec).Bots
-	require.Len(t, bots, 2)
-	assert.True(t, bots[0].Representative)
-	assert.False(t, bots[1].Representative)
-	assert.Equal(t, "Owner", bots[0].Owner.Name, "the organization sees whose bot it is")
-	representative := bots[0].Grn
-	botSlug := representative[len("grn:"+slug+"/iam/bot/"):]
-
-	rec = f.do(t, "GET", "/orgs/"+slug+"/registered-bots", "", owner)
-	require.Equal(t, http.StatusOK, rec.Code)
-	assert.Len(t, decodeBody[apigen.RegisteredBotList](t, rec).Bots, 2)
-
-	rec = f.do(t, "POST", "/orgs/"+slug+"/registered-bots/"+botSlug+"/mail", `{"body":"Please review #12"}`, owner)
-	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
-	sent := decodeBody[apigen.BotMail](t, rec)
-	assert.Equal(t, representative, sent.Bot)
-
-	other := f.sessionCookieFor(t, "other-sub", "Other")
-	rec = f.do(t, "GET", "/me/desktops/pc-1/mail", "", other)
-	require.Equal(t, http.StatusOK, rec.Code)
-	assert.Empty(t, decodeBody[apigen.BotMailList](t, rec).Mail, "another person's desktop is not told")
-
-	rec = f.do(t, "GET", "/me/desktops/pc-1/mail", "", owner)
-	require.Equal(t, http.StatusOK, rec.Code)
-	waiting := decodeBody[apigen.BotMailList](t, rec).Mail
-	require.Len(t, waiting, 1)
-	assert.Equal(t, "Please review #12", waiting[0].Body)
-
-	assert.Equal(t, http.StatusNotFound, f.do(t, "POST", "/me/desktops/pc-1/mail/"+sent.Id+"/replies", `{"body":"x"}`, other).Code,
-		"a person who does not hold the mail cannot answer it")
-	rec = f.do(t, "POST", "/me/desktops/pc-1/mail/"+sent.Id+"/replies", `{"body":"On it"}`, owner)
-	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
-	assert.Equal(t, http.StatusNoContent, f.do(t, "PUT", "/me/desktops/pc-1/mail/"+sent.Id+"/taken", "", owner).Code)
-	rec = f.do(t, "GET", "/me/desktops/pc-1/mail", "", owner)
-	assert.Empty(t, decodeBody[apigen.BotMailList](t, rec).Mail, "taken mail is not listed again")
-
-	rec = f.do(t, "GET", "/me/bot-replies", "", owner)
-	require.Equal(t, http.StatusOK, rec.Code)
-	replies := decodeBody[apigen.BotMailList](t, rec).Mail
-	require.Len(t, replies, 1)
-	assert.Equal(t, "On it", replies[0].Body)
-	assert.Equal(t, sent.Id, *replies[0].InReplyTo)
-
-	rec = f.do(t, "PUT", "/me/desktops/pc-1/organizations/"+slug+"/bots",
-		`{"bots":[{"id":"assistant","name":"Assistant","representative":true}]}`, owner)
-	require.Equal(t, http.StatusOK, rec.Code)
-	assert.Len(t, decodeBody[apigen.RegisteredBotList](t, rec).Bots, 1, "unregistering a bot removes it")
-	assert.Equal(t, representative, decodeBody[apigen.RegisteredBotList](t, rec).Bots[0].Grn, "the bot kept keeps its GRN")
-
-	assert.Equal(t, http.StatusNoContent, f.do(t, "DELETE", "/me/desktops/pc-1/organizations/"+slug+"/bots", "", owner).Code)
-	assert.Empty(t, mustList(t, store, og), "leaving removes the desktop from the organization")
+// registrationFixture is an organization with an administrator who may
+// register bots, a member who owns one, and another member.
+type registrationFixture struct {
+	*fixture
+	store          *memoryRegistrations
+	allowed        map[permission]bool
+	slug           string
+	admin, member  *http.Cookie
+	reader, nobody *http.Cookie
 }
 
-func mustList(t *testing.T, s registration.Store, o grn.GRN) []registration.Bot {
+func newRegistrationFixture(t *testing.T) *registrationFixture {
 	t.Helper()
-	bots, err := s.ListByOrg(context.Background(), o)
-	require.NoError(t, err)
-	return bots
-}
-
-// TestRegistration_RefusesWhatItShould holds the refusals: a set with
-// no representative, a person outside the organization, mail to a bot
-// of another organization or with no text, and a server with no store.
-func TestRegistration_RefusesWhatItShould(t *testing.T) {
-	f := newFixture(t)
-	owner := f.sessionCookieFor(t, "owner-sub", "Owner")
-	slug := createOrg(t, f, owner, "acme")
-	path := "/me/desktops/pc-1/organizations/" + slug + "/bots"
-
-	assert.Equal(t, http.StatusServiceUnavailable, f.do(t, "PUT", path, desktopBotsBody, owner).Code, "no store configured")
-
-	f.server.WithRegistrations(&memoryRegistrations{})
-	f.permit(permission{userGRNOf("owner-sub"), org.ActionBotRead})
-	assert.Equal(t, http.StatusBadRequest, f.do(t, "PUT", path,
-		`{"bots":[{"id":"a","name":"A","representative":false}]}`, owner).Code, "no representative")
-	assert.Equal(t, http.StatusBadRequest, f.do(t, "PUT", path, `{"bots":[]}`, owner).Code, "leaving is DELETE")
-
-	outsider := f.sessionCookieFor(t, "outsider-sub", "Outsider")
-	assert.Equal(t, http.StatusForbidden, f.do(t, "PUT", path, desktopBotsBody, outsider).Code, "only a member registers")
-	assert.Equal(t, http.StatusForbidden, f.do(t, "GET", "/orgs/"+slug+"/registered-bots", "", outsider).Code)
-
-	require.Equal(t, http.StatusOK, f.do(t, "PUT", path, desktopBotsBody, owner).Code)
-	assert.Equal(t, http.StatusNotFound, f.do(t, "POST", "/orgs/"+slug+"/registered-bots/reg-nope/mail", `{"body":"hi"}`, owner).Code)
-	bots := decodeBody[apigen.RegisteredBotList](t, f.do(t, "GET", "/orgs/"+slug+"/registered-bots", "", owner)).Bots
-	botSlug := bots[0].Grn[len("grn:"+slug+"/iam/bot/"):]
-	assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", "/orgs/"+slug+"/registered-bots/"+botSlug+"/mail", `{"body":"  "}`, owner).Code)
-	assert.Equal(t, http.StatusNotFound, f.do(t, "PUT", "/me/desktops/pc-1/mail/none/taken", "", owner).Code)
-}
-
-func slugOf(org, bot string) string { return bot[len("grn:"+org+"/iam/bot/"):] }
-
-// TestRegistration_MailStaysInsideTheOrganizationAndItsPolicy holds the
-// isolation of sending: a bot of another organization is not reached
-// through this one's path, a person outside the organization or whom
-// its policy denies iam:bot.read is refused, mail to a bot whose
-// registration ended is not stored, and a person who does not own the
-// mail cannot take or answer it.
-func TestRegistration_MailStaysInsideTheOrganizationAndItsPolicy(t *testing.T) {
 	f := newFixture(t)
 	store := &memoryRegistrations{}
 	f.server.WithRegistrations(store)
-	owner := f.sessionCookieFor(t, "owner-sub", "Owner")
-	acme := createOrg(t, f, owner, "acme")
-	other := createOrg(t, f, owner, "other")
-	allowed := map[grn.GRN]bool{userGRNOf("owner-sub"): true}
+	admin := f.sessionCookieFor(t, "admin-sub", "Admin")
+	slug := createOrg(t, f, admin, "acme")
+	for _, sub := range []string{"member-sub", "reader-sub"} {
+		require.NoError(t, f.orgs.AddMember(testCtx(t), org.NewMembership(orgGRNOf(slug), userGRNOf(sub), org.RoleMember)))
+	}
+	allowed := map[permission]bool{
+		{userGRNOf("admin-sub"), org.ActionBotRead}: true, {userGRNOf("admin-sub"), org.ActionBotRegister}: true,
+		{userGRNOf("member-sub"), org.ActionBotRead}: true, {userGRNOf("reader-sub"), org.ActionBotRead}: true,
+	}
 	f.answers(func(q policydecision.Question) (bool, error) {
-		return allowed[q.Subject] && q.Action == org.ActionBotRead, nil
+		return allowed[permission{q.Subject, q.Action}], nil
 	})
-
-	rec := f.do(t, "PUT", "/me/desktops/pc-1/organizations/"+acme+"/bots", desktopBotsBody, owner)
-	require.Equal(t, http.StatusOK, rec.Code)
-	bot := decodeBody[apigen.RegisteredBotList](t, rec).Bots[0].Grn
-	botSlug := slugOf(acme, bot)
-
-	assert.Equal(t, http.StatusNotFound,
-		f.do(t, "POST", "/orgs/"+other+"/registered-bots/"+botSlug+"/mail", `{"body":"hi"}`, owner).Code,
-		"a bot of acme is not mailed through another organization")
-	assert.Empty(t, store.mail, "nothing was stored")
-
-	outsider := f.sessionCookieFor(t, "outsider-sub", "Outsider")
-	allowed[userGRNOf("outsider-sub")] = true
-	assert.Equal(t, http.StatusForbidden,
-		f.do(t, "POST", "/orgs/"+acme+"/registered-bots/"+botSlug+"/mail", `{"body":"hi"}`, outsider).Code,
-		"a person outside the organization, whatever the policy says")
-
-	allowed[userGRNOf("owner-sub")] = false
-	assert.Equal(t, http.StatusForbidden,
-		f.do(t, "POST", "/orgs/"+acme+"/registered-bots/"+botSlug+"/mail", `{"body":"hi"}`, owner).Code,
-		"a member the policy denies iam:bot.read")
-	assert.Empty(t, store.mail)
-	allowed[userGRNOf("owner-sub")] = true
-
-	rec = f.do(t, "POST", "/orgs/"+acme+"/registered-bots/"+botSlug+"/mail", `{"body":"hi"}`, owner)
-	require.Equal(t, http.StatusCreated, rec.Code)
-	id := decodeBody[apigen.BotMail](t, rec).Id
-	stranger := f.sessionCookieFor(t, "stranger-sub", "Stranger")
-	assert.Equal(t, http.StatusNotFound, f.do(t, "PUT", "/me/desktops/pc-1/mail/"+id+"/taken", "", stranger).Code,
-		"a person who does not own the mail cannot take it")
-	assert.Equal(t, http.StatusNotFound, f.do(t, "PUT", "/me/desktops/pc-2/mail/"+id+"/taken", "", owner).Code,
-		"another desktop of the owner cannot take it")
-
-	require.Equal(t, http.StatusNoContent, f.do(t, "DELETE", "/me/desktops/pc-1/organizations/"+acme+"/bots", "", owner).Code)
-	assert.Equal(t, http.StatusNotFound,
-		f.do(t, "POST", "/orgs/"+acme+"/registered-bots/"+botSlug+"/mail", `{"body":"again"}`, owner).Code,
-		"mail to a bot whose registration ended is refused")
-	assert.Len(t, store.mail, 1, "and not stored")
+	return &registrationFixture{
+		fixture: f, store: store, allowed: allowed, slug: slug, admin: admin,
+		member: f.sessionCookieFor(t, "member-sub", "Member"),
+		reader: f.sessionCookieFor(t, "reader-sub", "Reader"),
+		nobody: f.sessionCookieFor(t, "nobody-sub", "Nobody"),
+	}
 }
 
-// TestRegistration_HoldsItsBounds holds what a request may carry: more
-// bots than an organization holds from one desktop, an id twice, a NUL
-// character, and mail past the length a message holds.
+func (f *registrationFixture) path(rest string) string { return "/orgs/" + f.slug + rest }
+
+func (f *registrationFixture) botPath(b apigen.RegisteredBot, rest string) string {
+	return f.path("/registered-bots/" + b.Grn[len("grn:"+f.slug+"/iam/bot/"):] + rest)
+}
+
+const offerBody = `{"name":"Reviewer","soul":"Reads pull requests.","runsOn":"member_pc","isolation":"on_this_pc"}`
+
+func (f *registrationFixture) request(t *testing.T, body string) apigen.RegisteredBot {
+	t.Helper()
+	rec := f.do(t, "POST", f.path("/registered-bots"), body, f.member)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	return decodeBody[apigen.RegisteredBot](t, rec)
+}
+
+// TestRegistration_AnOwnerRequestsAndAnAdministratorAccepts holds the
+// handshake the owner starts: the offer waits, both sides read the SOUL
+// before acceptance, only an administrator accepts, what is accepted is
+// the version that was read, and mail is refused until it is active.
+func TestRegistration_AnOwnerRequestsAndAnAdministratorAccepts(t *testing.T) {
+	f := newRegistrationFixture(t)
+
+	bot := f.request(t, offerBody)
+	assert.Equal(t, apigen.RegisteredBotStateRequested, bot.State)
+	assert.Equal(t, apigen.RegisteredBotStartedByOwner, bot.StartedBy)
+	require.NotNil(t, bot.Soul)
+	assert.Equal(t, "Reads pull requests.", *bot.Soul)
+	require.NotNil(t, bot.Notice, "the organization is told a member's PC runs it")
+	assert.Contains(t, *bot.Notice, "runs on a member PC")
+
+	assert.Empty(t, decodeBody[apigen.RegisteredBotList](t, f.do(t, "GET", f.path("/registered-bots"), "", f.reader)).Bots,
+		"a registration that is not active is not listed to members")
+	assert.Equal(t, http.StatusConflict, f.do(t, "POST", f.botPath(bot, "/mail"), `{"body":"hi"}`, f.reader).Code,
+		"mail to a registration that is not active is refused")
+
+	for name, cookie := range map[string]*http.Cookie{"owner": f.member, "administrator": f.admin} {
+		rec := f.do(t, "GET", f.botPath(bot, ""), "", cookie)
+		require.Equal(t, http.StatusOK, rec.Code, name)
+		got := decodeBody[apigen.RegisteredBot](t, rec)
+		require.NotNil(t, got.Soul, name)
+		assert.Equal(t, "Reads pull requests.", *got.Soul, "the %s reads the SOUL before acceptance", name)
+	}
+	assert.Equal(t, http.StatusNotFound, f.do(t, "GET", f.botPath(bot, ""), "", f.reader).Code, "another member does not")
+
+	mine := decodeBody[apigen.RegisteredBotList](t, f.do(t, "GET", f.path("/bot-registrations"), "", f.member)).Bots
+	assert.Len(t, mine, 1)
+	assert.Empty(t, decodeBody[apigen.RegisteredBotList](t, f.do(t, "GET", f.path("/bot-registrations"), "", f.reader)).Bots,
+		"a member reads only their own registrations")
+	assert.Len(t, decodeBody[apigen.RegisteredBotList](t, f.do(t, "GET", f.path("/bot-registrations"), "", f.admin)).Bots, 1,
+		"an administrator reads them all")
+	assert.Nil(t, mine[0].Soul, "a list carries no SOUL")
+
+	revised := f.do(t, "PUT", f.botPath(bot, "/soul"), `{"soul":"Reads and answers."}`, f.member)
+	require.Equal(t, http.StatusOK, revised.Code, revised.Body.String())
+	require.NotNil(t, decodeBody[apigen.RegisteredBot](t, revised).SoulVersion)
+	assert.Equal(t, 2, *decodeBody[apigen.RegisteredBot](t, revised).SoulVersion)
+	assert.Equal(t, http.StatusNotFound, f.do(t, "PUT", f.botPath(bot, "/soul"), `{"soul":"x"}`, f.reader).Code)
+
+	assert.Equal(t, http.StatusForbidden, f.do(t, "POST", f.botPath(bot, "/approval"), `{"soulVersion":2}`, f.member).Code,
+		"the owner cannot accept their own offer")
+	assert.Equal(t, http.StatusConflict, f.do(t, "POST", f.botPath(bot, "/approval"), `{"soulVersion":1}`, f.admin).Code,
+		"an administrator who read the earlier SOUL does not accept the later one")
+	rec := f.do(t, "POST", f.botPath(bot, "/approval"), `{"soulVersion":2}`, f.admin)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, apigen.RegisteredBotStateActive, decodeBody[apigen.RegisteredBot](t, rec).State)
+	assert.Equal(t, http.StatusConflict, f.do(t, "PUT", f.botPath(bot, "/soul"), `{"soul":"x"}`, f.member).Code,
+		"the SOUL is not revised once accepted")
+	assert.Equal(t, http.StatusConflict, f.do(t, "POST", f.botPath(bot, "/approval"), `{"soulVersion":2}`, f.admin).Code, "nor accepted twice")
+
+	listed := decodeBody[apigen.RegisteredBotList](t, f.do(t, "GET", f.path("/registered-bots"), "", f.reader)).Bots
+	require.Len(t, listed, 1)
+	require.NotNil(t, listed[0].RunsOn)
+	assert.Equal(t, apigen.BotRunsOnMemberPc, *listed[0].RunsOn)
+	require.NotNil(t, listed[0].Isolation)
+	assert.Equal(t, apigen.OnThisPc, *listed[0].Isolation)
+	assert.Equal(t, "Owner", listed[0].Owner.Name, "the organization sees whose bot it is")
+	assert.Nil(t, listed[0].Soul)
+	assert.Equal(t, http.StatusCreated, f.do(t, "POST", f.botPath(bot, "/mail"), `{"body":"hi"}`, f.reader).Code)
+}
+
+// TestRegistration_TheOrganizationInvitesAndTheOwnerAccepts holds the
+// handshake the organization starts.
+func TestRegistration_TheOrganizationInvitesAndTheOwnerAccepts(t *testing.T) {
+	f := newRegistrationFixture(t)
+	invite := `{"user":"` + userGRNOf("member-sub").String() + `","name":"Triage"}`
+
+	assert.Equal(t, http.StatusForbidden, f.do(t, "POST", f.path("/bot-registrations"), invite, f.member).Code,
+		"only an administrator invites")
+	assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", f.path("/bot-registrations"), `{"user":"nope","name":"T"}`, f.admin).Code)
+	rec := f.do(t, "POST", f.path("/bot-registrations"), invite, f.admin)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	bot := decodeBody[apigen.RegisteredBot](t, rec)
+	assert.Equal(t, apigen.RegisteredBotStateInvited, bot.State)
+	assert.Equal(t, apigen.RegisteredBotStartedByOrganization, bot.StartedBy)
+
+	assert.Equal(t, http.StatusConflict, f.do(t, "POST", f.botPath(bot, "/mail"), `{"body":"hi"}`, f.reader).Code, "an invitation takes no mail")
+	assert.Equal(t, http.StatusNotFound, f.do(t, "POST", f.botPath(bot, "/acceptance"), offerBody, f.reader).Code,
+		"another member cannot accept it")
+	assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", f.botPath(bot, "/acceptance"),
+		`{"name":"T","soul":"","runsOn":"cluster","isolation":"isolated"}`, f.member).Code)
+	rec = f.do(t, "POST", f.botPath(bot, "/acceptance"),
+		`{"name":"Triage","soul":"Sorts issues.","runsOn":"cluster","isolation":"isolated"}`, f.member)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	got := decodeBody[apigen.RegisteredBot](t, rec)
+	assert.Equal(t, apigen.RegisteredBotStateActive, got.State)
+	assert.Nil(t, got.Notice, "a cluster bot is not opened from a member's PC")
+	assert.Equal(t, http.StatusCreated, f.do(t, "POST", f.botPath(bot, "/mail"), `{"body":"hi"}`, f.reader).Code)
+	assert.Equal(t, http.StatusConflict, f.do(t, "POST", f.botPath(bot, "/acceptance"), offerBody, f.member).Code, "accepted once")
+}
+
+// TestRegistration_EndingKeepsTheRecordAndItsMail holds that ending sets
+// a state and deletes nothing, that the owner or an administrator ends
+// it and nobody else, and that an ended registration takes no mail.
+func TestRegistration_EndingKeepsTheRecordAndItsMail(t *testing.T) {
+	f := newRegistrationFixture(t)
+	bot := f.request(t, offerBody)
+	require.Equal(t, http.StatusOK, f.do(t, "POST", f.botPath(bot, "/approval"), `{"soulVersion":1}`, f.admin).Code)
+	require.Equal(t, http.StatusCreated, f.do(t, "POST", f.botPath(bot, "/mail"), `{"body":"hi"}`, f.reader).Code)
+
+	assert.Equal(t, http.StatusNotFound, f.do(t, "DELETE", f.botPath(bot, ""), "", f.reader).Code, "another member cannot end it")
+	assert.Equal(t, http.StatusNoContent, f.do(t, "DELETE", f.botPath(bot, ""), "", f.member).Code)
+	assert.Equal(t, http.StatusNoContent, f.do(t, "DELETE", f.botPath(bot, ""), "", f.admin).Code, "ending twice changes nothing")
+
+	all := decodeBody[apigen.RegisteredBotList](t, f.do(t, "GET", f.path("/bot-registrations"), "", f.admin)).Bots
+	require.Len(t, all, 1, "the record stays")
+	assert.Equal(t, apigen.RegisteredBotStateEnded, all[0].State)
+	assert.NotNil(t, all[0].EndedAt)
+	assert.Len(t, f.store.mail, 1, "and so does its mail")
+	assert.Empty(t, decodeBody[apigen.RegisteredBotList](t, f.do(t, "GET", f.path("/registered-bots"), "", f.reader)).Bots)
+	assert.Equal(t, http.StatusConflict, f.do(t, "POST", f.botPath(bot, "/mail"), `{"body":"again"}`, f.reader).Code)
+	assert.Len(t, f.store.mail, 1)
+}
+
+// TestRegistration_IsolationIsShownAndNeverRefuses holds that the
+// owner's desktop sets it and nothing is refused for it.
+func TestRegistration_IsolationIsShownAndNeverRefuses(t *testing.T) {
+	f := newRegistrationFixture(t)
+	bot := f.request(t, offerBody)
+
+	rec := f.do(t, "PUT", f.botPath(bot, "/isolation"), `{"isolation":"isolated"}`, f.member)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.NotNil(t, decodeBody[apigen.RegisteredBot](t, rec).Isolation)
+	assert.Equal(t, apigen.Isolated, *decodeBody[apigen.RegisteredBot](t, rec).Isolation)
+	assert.Equal(t, http.StatusNotFound, f.do(t, "PUT", f.botPath(bot, "/isolation"), `{"isolation":"isolated"}`, f.reader).Code)
+	assert.Equal(t, http.StatusBadRequest, f.do(t, "PUT", f.botPath(bot, "/isolation"), `{"isolation":"strong"}`, f.member).Code)
+
+	require.Equal(t, http.StatusOK, f.do(t, "PUT", f.botPath(bot, "/isolation"), `{"isolation":"on_this_pc"}`, f.member).Code)
+	require.Equal(t, http.StatusOK, f.do(t, "POST", f.botPath(bot, "/approval"), `{"soulVersion":1}`, f.admin).Code,
+		"a bot on this PC as is is accepted")
+}
+
+// TestRegistration_StaysInsideTheOrganizationAndItsPolicy holds the
+// isolation of the routes: a person outside the organization is
+// refused whatever the policy says, a bot of one organization is not
+// reached through another, and a member the policy denies is refused.
+func TestRegistration_StaysInsideTheOrganizationAndItsPolicy(t *testing.T) {
+	f := newRegistrationFixture(t)
+	bot := f.request(t, offerBody)
+	require.Equal(t, http.StatusOK, f.do(t, "POST", f.botPath(bot, "/approval"), `{"soulVersion":1}`, f.admin).Code)
+	other := createOrg(t, f.fixture, f.admin, "other")
+	slug := bot.Grn[len("grn:"+f.slug+"/iam/bot/"):]
+
+	assert.Equal(t, http.StatusNotFound, f.do(t, "POST", "/orgs/"+other+"/registered-bots/"+slug+"/mail", `{"body":"hi"}`, f.admin).Code)
+	assert.Equal(t, http.StatusNotFound, f.do(t, "POST", "/orgs/"+other+"/registered-bots/"+slug+"/approval", `{"soulVersion":1}`, f.admin).Code)
+	assert.Equal(t, http.StatusNotFound, f.do(t, "GET", "/orgs/"+other+"/registered-bots/"+slug, "", f.admin).Code)
+	assert.Empty(t, f.store.mail)
+
+	for _, c := range []struct{ method, path, body string }{
+		{"POST", f.path("/registered-bots"), offerBody},
+		{"GET", f.path("/registered-bots"), ""},
+		{"GET", f.path("/bot-registrations"), ""},
+		{"POST", f.botPath(bot, "/mail"), `{"body":"hi"}`},
+		{"DELETE", f.botPath(bot, ""), ""},
+	} {
+		assert.Equal(t, http.StatusForbidden, f.do(t, c.method, c.path, c.body, f.nobody).Code, "%s %s", c.method, c.path)
+	}
+
+	delete(f.allowed, permission{userGRNOf("admin-sub"), org.ActionBotRegister})
+	assert.Equal(t, http.StatusForbidden, f.do(t, "POST", f.path("/bot-registrations"),
+		`{"user":"`+userGRNOf("member-sub").String()+`","name":"T"}`, f.admin).Code, "an administrator the policy denies iam:bot.register")
+	delete(f.allowed, permission{userGRNOf("reader-sub"), org.ActionBotRead})
+	assert.Equal(t, http.StatusForbidden, f.do(t, "POST", f.botPath(bot, "/mail"), `{"body":"hi"}`, f.reader).Code,
+		"a member the policy denies iam:bot.read")
+}
+
+// TestRegistration_HoldsItsBounds holds what a request may carry.
 func TestRegistration_HoldsItsBounds(t *testing.T) {
+	f := newRegistrationFixture(t)
+	post := func(body string) int { return f.do(t, "POST", f.path("/registered-bots"), body, f.member).Code }
+	offer := func(name, soul, runsOn string) string {
+		return `{"name":"` + name + `","soul":"` + soul + `","runsOn":"` + runsOn + `","isolation":"isolated"}`
+	}
+
+	assert.Equal(t, http.StatusBadRequest, post(offer(" ", "s", "cluster")), "a blank name")
+	assert.Equal(t, http.StatusBadRequest, post(offer(`a\u0000`, "s", "cluster")), "a NUL character in a name")
+	assert.Equal(t, http.StatusBadRequest, post(offer("n", "", "cluster")), "no SOUL")
+	assert.Equal(t, http.StatusBadRequest, post(offer("n", strings.Repeat("s", registration.MaxSoul+1), "cluster")), "a SOUL of 65537 characters")
+	assert.Equal(t, http.StatusBadRequest, post(offer("n", "s", "cloud")), "an unknown place")
+	assert.Equal(t, http.StatusBadRequest, post(`{"name":"n","soul":"s","runsOn":"cluster","isolation":"strong"}`), "an unknown isolation")
+	assert.Equal(t, http.StatusCreated, post(offer("n", strings.Repeat("s", registration.MaxSoul), "cluster")), "a SOUL of 65536 characters")
+
+	bot := f.request(t, offerBody)
+	require.Equal(t, http.StatusOK, f.do(t, "POST", f.botPath(bot, "/approval"), `{"soulVersion":1}`, f.admin).Code)
+	assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", f.botPath(bot, "/mail"),
+		`{"body":"`+strings.Repeat("a", registration.MaxBody+1)+`"}`, f.reader).Code, "a body of 65537 characters")
+	assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", f.botPath(bot, "/mail"), `{"body":"a\u0000b"}`, f.reader).Code)
+	assert.Equal(t, http.StatusCreated, f.do(t, "POST", f.botPath(bot, "/mail"),
+		`{"body":"`+strings.Repeat("a", registration.MaxBody)+`"}`, f.reader).Code, "a body of 65536 characters")
+}
+
+// TestRegistration_NoStoreIsUnavailable and the routes that went with
+// the owner as the bot: nothing lets the owner's session take or answer
+// a registered bot's mail.
+func TestRegistration_NoStoreIsUnavailableAndOwnerMailRoutesAreGone(t *testing.T) {
 	f := newFixture(t)
-	f.server.WithRegistrations(&memoryRegistrations{})
 	owner := f.sessionCookieFor(t, "owner-sub", "Owner")
 	slug := createOrg(t, f, owner, "acme")
-	f.permit(permission{userGRNOf("owner-sub"), org.ActionBotRead})
-	path := "/me/desktops/pc-1/organizations/" + slug + "/bots"
+	assert.Equal(t, http.StatusServiceUnavailable, f.do(t, "POST", "/orgs/"+slug+"/registered-bots", offerBody, owner).Code)
 
-	bots := `{"id":"r","name":"R","representative":true}`
-	for i := 0; i < registration.MaxBots; i++ {
-		bots += `,{"id":"b` + strconv.Itoa(i) + `","name":"B","representative":false}`
+	for _, c := range []struct{ method, path string }{
+		{"GET", "/me/desktops/pc-1/mail"},
+		{"PUT", "/me/desktops/pc-1/mail/m1/taken"},
+		{"POST", "/me/desktops/pc-1/mail/m1/replies"},
+		{"PUT", "/me/desktops/pc-1/organizations/" + slug + "/bots"},
+	} {
+		code := f.do(t, c.method, c.path, `{}`, owner).Code
+		assert.Contains(t, []int{http.StatusNotFound, http.StatusMethodNotAllowed}, code, "%s %s", c.method, c.path)
 	}
-	assert.Equal(t, http.StatusBadRequest, f.do(t, "PUT", path, `{"bots":[`+bots+`]}`, owner).Code, "51 bots")
-	assert.Equal(t, http.StatusBadRequest, f.do(t, "PUT", path,
-		`{"bots":[{"id":"r","name":"R","representative":true},{"id":"r","name":"R2","representative":false}]}`, owner).Code, "an id twice")
-	assert.Equal(t, http.StatusBadRequest, f.do(t, "PUT", path,
-		`{"bots":[{"id":"r","name":"R\u0000","representative":true}]}`, owner).Code, "a NUL character in a name")
-
-	require.Equal(t, http.StatusOK, f.do(t, "PUT", path, desktopBotsBody, owner).Code)
-	list := decodeBody[apigen.RegisteredBotList](t, f.do(t, "GET", "/orgs/"+slug+"/registered-bots", "", owner))
-	mailPath := "/orgs/" + slug + "/registered-bots/" + slugOf(slug, list.Bots[0].Grn) + "/mail"
-	assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", mailPath,
-		`{"body":"`+strings.Repeat("a", registration.MaxBody+1)+`"}`, owner).Code, "a body of 65537 characters")
-	assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", mailPath, `{"body":"a\u0000b"}`, owner).Code, "a NUL character in mail")
-	assert.Equal(t, http.StatusCreated, f.do(t, "POST", mailPath,
-		`{"body":"`+strings.Repeat("a", registration.MaxBody)+`"}`, owner).Code, "a body of 65536 characters")
 }

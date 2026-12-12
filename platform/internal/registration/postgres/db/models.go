@@ -3,3 +3,23 @@
 //   sqlc v1.31.1
 
 package db
+
+import (
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type RegisteredBot struct {
+	Grn         string
+	OrgGrn      string
+	OwnerGrn    string
+	Name        string
+	State       string
+	StartedBy   string
+	RunsOn      pgtype.Text
+	Isolation   pgtype.Text
+	Soul        pgtype.Text
+	SoulVersion pgtype.Int4
+	CreatedAt   pgtype.Timestamptz
+	DecidedAt   pgtype.Timestamptz
+	EndedAt     pgtype.Timestamptz
+}

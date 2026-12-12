@@ -1,12 +1,13 @@
-// Package registration owns the personal bots a desktop registers with
-// an organization and the mail between the organization's members and
-// them (ADR-0251).
+// Package registration owns the personal bots registered with an
+// organization and the mail the organization's members send them
+// (ADR-0251).
 //
-// A registered bot is a member the organization can address, not an
-// agent garam wakes: its owner's desktop opens the connection and takes
-// the mail from here, so garam never dials a desktop (#2465). The owner
-// is a member of the organization, and the registration goes with that
-// membership.
+// A registration is a handshake: the bot's owner asks and an
+// administrator accepts, or an administrator invites a member and the
+// member accepts with a bot. Only the bot's SOUL crosses, and both
+// sides can read it before the registration is active. The bot is a
+// principal of its own in the organization, and its owner is a member
+// whose membership holds the registration.
 package registration
 
 import (
@@ -23,73 +24,134 @@ import (
 // bot of the organization carries (ADR-0203): `grn:<org>/iam/bot/<id>`.
 const ServiceType = "bot"
 
-// Bounds on what a desktop sends and a member writes.
+// Bounds on what an owner sends and a member writes.
 const (
-	MaxBots     = 50
-	MaxIDLength = 128
-	MaxName     = 128
-	MaxBody     = 65536
-	// MaxMail bounds one read of waiting mail, so a desktop that was
-	// away takes it in pages.
+	MaxName = 128
+	MaxSoul = 65536
+	MaxBody = 65536
+	// MaxMail bounds one read of waiting mail, so a bot that was away
+	// takes it in pages.
 	MaxMail = 100
-	// MaxDesktops is how many desktops one member registers bots from in
-	// one organization, MaxListed how many registered bots one listing
-	// of an organization answers, and MaxWaiting how much mail a bot
-	// holds before its desktop takes it.
-	MaxDesktops = 10
-	MaxListed   = 1000
-	MaxWaiting  = 1000
+	// MaxOpen is how many registrations a member holds that are not
+	// ended in one organization, and MaxRecords how many of any state,
+	// so a member's ended ones do not pile up without end.
+	MaxOpen    = 50
+	MaxRecords = 200
+	// MaxListed is how many registrations one listing of an
+	// organization answers, and MaxWaiting how much mail a bot holds
+	// before it takes it.
+	MaxListed  = 1000
+	MaxWaiting = 1000
 )
 
 // Sentinel errors.
 var (
 	ErrBotNotFound  = errorx.New(errorx.KindNotFound, "registered bot not found")
 	ErrMailNotFound = errorx.New(errorx.KindNotFound, "mail not found")
-	// ErrTooManyDesktops refuses a member's eleventh desktop in one
-	// organization.
-	ErrTooManyDesktops = errorx.New(errorx.KindResourceExhausted, "a member registers bots from at most 10 desktops in one organization")
-	// ErrMailboxFull refuses mail to a bot whose desktop has not taken
-	// what it holds.
-	ErrMailboxFull = errorx.New(errorx.KindResourceExhausted, "the bot holds as much mail as it may before its desktop takes it")
+	// ErrMemberNotFound refuses an invitation to a person the
+	// organization does not hold as a member.
+	ErrMemberNotFound = errorx.New(errorx.KindNotFound, "member not found")
+	// ErrNotActive refuses mail to a registration that is not active.
+	ErrNotActive = errorx.New(errorx.KindFailedPrecondition, "the registration is not active")
+	// ErrWrongState refuses a step the registration's state does not
+	// allow: approving what is not requested, accepting what is not
+	// invited, or changing an ended one.
+	ErrWrongState = errorx.New(errorx.KindFailedPrecondition, "the registration is not in a state that allows this")
+	// ErrSoulChanged refuses an approval of a SOUL that was revised
+	// after the approver read it.
+	ErrSoulChanged = errorx.New(errorx.KindAborted, "the SOUL was revised; read it again")
+	// ErrTooManyRegistrations refuses a member's registration past the
+	// bounds above.
+	ErrTooManyRegistrations = errorx.New(errorx.KindResourceExhausted, "the member holds as many registrations as one organization allows")
+	// ErrMailboxFull refuses mail to a bot that holds as much as it
+	// may before it takes some.
+	ErrMailboxFull = errorx.New(errorx.KindResourceExhausted, "the bot holds as much mail as it may before it takes some")
 	// ErrAnswered refuses a second reply to one piece of mail.
 	ErrAnswered = errorx.New(errorx.KindAlreadyExists, "the mail is answered already")
 )
 
-// Kind is why a bot is among the organization's members.
-type Kind string
+// State is how far a registration has come.
+type State string
 
 const (
-	// KindRepresentative is the one bot that stands for the desktop: all
-	// mail to the desktop is addressed to it (ADR-0225 decision 3).
-	KindRepresentative Kind = "representative"
-	// KindRegistered is a personal bot its owner registered
-	// (ADR-0249).
-	KindRegistered Kind = "registered"
+	// StateRequested is an owner's request an administrator has not
+	// answered.
+	StateRequested State = "requested"
+	// StateInvited is an administrator's invitation its member has not
+	// answered with a bot.
+	StateInvited State = "invited"
+	// StateActive is a bot the organization may mail.
+	StateActive State = "active"
+	// StateEnded is a registration that was refused, withdrawn,
+	// declined or ended. Its record and its mail stay with the
+	// organization.
+	StateEnded State = "ended"
 )
 
-// Bot is a personal bot registered with an organization. Every field
-// is persisted and the type holds no invariant over them, so it is a
-// data carrier (ADR-0069).
+// Starter is who began a registration.
+type Starter string
+
+const (
+	StartedByOwner        Starter = "owner"
+	StartedByOrganization Starter = "organization"
+)
+
+// RunsOn is where a registered bot runs, which tells the organization
+// who can open it.
+type RunsOn string
+
+const (
+	// RunsOnMemberPC is a bot on its owner's PC, which the PC's owner
+	// and their personal bots can open.
+	RunsOnMemberPC RunsOn = "member_pc"
+	// RunsOnCluster is a bot on a cluster, which only the
+	// organization's administrators can enter.
+	RunsOnCluster RunsOn = "cluster"
+)
+
+// Isolation is how well a registered bot is kept apart from what else
+// runs where it does. It is shown to the organization and refuses
+// nothing.
+type Isolation string
+
+const (
+	IsolationIsolated Isolation = "isolated"
+	IsolationOnThisPC Isolation = "on_this_pc"
+)
+
+// Bot is a personal bot registered, or being registered, with an
+// organization. Every field is persisted and the type holds no
+// invariant over them, so it is a data carrier (ADR-0069).
 type Bot struct {
 	GRN          grn.GRN
 	Organization grn.GRN
 	Owner        grn.GRN
 	// OwnerName is the owner's name, which the organization's screens
 	// show beside the bot.
-	OwnerName    string
-	Desktop      string
-	LocalID      string
-	Kind         Kind
-	Name         string
-	RegisteredAt time.Time
+	OwnerName string
+	Name      string
+	State     State
+	StartedBy Starter
+	// RunsOn, Isolation, Soul and SoulVersion are empty or zero for an
+	// invitation, which has no bot yet.
+	RunsOn      RunsOn
+	Isolation   Isolation
+	Soul        string
+	SoulVersion int
+	CreatedAt   time.Time
+	// DecidedAt and EndedAt are the zero time until the registration
+	// is active and until it ends.
+	DecidedAt time.Time
+	EndedAt   time.Time
 }
 
-// Entry is one bot as a desktop describes it: its identifier on that
-// desktop, its name and why it is registered.
-type Entry struct {
-	LocalID string
-	Name    string
-	Kind    Kind
+// Offer is what an owner puts forward: a bot's name, SOUL, where it
+// runs and how it is isolated.
+type Offer struct {
+	Name      string
+	Soul      string
+	RunsOn    RunsOn
+	Isolation Isolation
 }
 
 // Direction is which way a piece of mail went.
@@ -98,7 +160,7 @@ type Direction string
 const (
 	// DirectionIn is mail a member sent a registered bot.
 	DirectionIn Direction = "in"
-	// DirectionOut is a reply a bot's desktop sent back to a member.
+	// DirectionOut is a reply a registered bot sent back to a member.
 	DirectionOut Direction = "out"
 )
 
@@ -115,27 +177,45 @@ type Mail struct {
 
 // Store keeps the registrations and their mail.
 type Store interface {
-	// Replace makes entries the whole registration of the desktop's bots
-	// in org by owner: a bot already held keeps its GRN, one new is
-	// given one, and one not named is removed with its mail. A member's
-	// eleventh desktop in an organization is ErrTooManyDesktops. It
-	// answers the bots as held after.
-	Replace(ctx context.Context, org, owner grn.GRN, desktop string, entries []Entry) ([]Bot, error)
-	// End removes every registration the desktop holds in org.
-	End(ctx context.Context, org, owner grn.GRN, desktop string) error
-	// ListByOrg answers at most MaxListed bots, oldest first.
-	ListByOrg(ctx context.Context, org grn.GRN) ([]Bot, error)
+	// Request records the owner's offer as requested. The owner must be
+	// a member of org. Past the bounds it is ErrTooManyRegistrations.
+	Request(ctx context.Context, org, owner grn.GRN, offer Offer) (Bot, error)
+	// Invite records an invitation of owner, a member of org, to
+	// register a bot called name. A person who is no member is
+	// ErrMemberNotFound.
+	Invite(ctx context.Context, org, owner grn.GRN, name string) (Bot, error)
+	// ReviseSoul replaces the SOUL of owner's requested bot and raises
+	// its version. A bot that is not requested is ErrWrongState.
+	ReviseSoul(ctx context.Context, bot, owner grn.GRN, soul string) (Bot, error)
+	// Approve makes the requested bot active, if its SOUL is still the
+	// version the approver read: a later one is ErrSoulChanged.
+	Approve(ctx context.Context, bot grn.GRN, soulVersion int) (Bot, error)
+	// Accept makes the invitation to owner active with offer. A
+	// registration that is not an invitation is ErrWrongState.
+	Accept(ctx context.Context, bot, owner grn.GRN, offer Offer) (Bot, error)
+	// SetIsolation records how the owner's bot is isolated. An ended
+	// registration is ErrWrongState.
+	SetIsolation(ctx context.Context, bot, owner grn.GRN, isolation Isolation) (Bot, error)
+	// End ends the registration, whatever its state; ending one that is
+	// ended changes nothing. The record and its mail stay.
+	End(ctx context.Context, bot grn.GRN) error
+	// ListActive answers at most MaxListed active bots, oldest first.
+	ListActive(ctx context.Context, org grn.GRN) ([]Bot, error)
+	// ListAll answers at most MaxListed registrations of any state,
+	// newest first; with owner set, only that member's.
+	ListAll(ctx context.Context, org grn.GRN, owner *grn.GRN) ([]Bot, error)
 	Get(ctx context.Context, bot grn.GRN) (*Bot, error)
-	// Send stores mail from person to bot, or refuses it with
-	// ErrMailboxFull.
+	// Send stores mail from person to an active bot, or refuses it with
+	// ErrNotActive or ErrMailboxFull.
 	Send(ctx context.Context, bot, person grn.GRN, body string) (Mail, error)
-	// Waiting answers the mail the desktop has not taken, oldest first.
-	Waiting(ctx context.Context, owner grn.GRN, desktop string, max int) ([]Mail, error)
-	// Take marks mail taken, once; taking it again changes nothing.
-	Take(ctx context.Context, owner grn.GRN, desktop, id string) error
-	// Reply stores the desktop's answer to mail it holds, once: a second
-	// is ErrAnswered.
-	Reply(ctx context.Context, owner grn.GRN, desktop, id, body string) (Mail, error)
+	// Waiting answers the mail the bot has not taken, oldest first.
+	Waiting(ctx context.Context, bot grn.GRN, max int) ([]Mail, error)
+	// Take marks the bot's mail taken, once; taking it again changes
+	// nothing.
+	Take(ctx context.Context, bot grn.GRN, id string) error
+	// Reply stores the bot's answer to mail it holds, once: a second is
+	// ErrAnswered.
+	Reply(ctx context.Context, bot grn.GRN, id, body string) (Mail, error)
 	// Replies answers the replies sent to person that were stored before
 	// the time given, newest first, so a caller reaches older ones by
 	// asking again before the oldest it holds.
@@ -147,56 +227,50 @@ func NewBotGRN(org grn.GRN, identifier string) grn.GRN {
 	return grn.New(org.Identifier, ServiceType, identifier)
 }
 
-// ValidateEntries refuses a set no organization could hold: too many
-// bots, a bot with no name or identifier, an identifier twice, a kind
-// unknown, or other than one representative.
-func ValidateEntries(entries []Entry) error {
-	if len(entries) == 0 {
-		return errorx.New(errorx.KindInvalidArgument, "registration names no bot: leaving removes the registration")
-	}
-	if len(entries) > MaxBots {
-		return errorx.New(errorx.KindInvalidArgument, "registration names too many bots")
-	}
-	seen := make(map[string]bool, len(entries))
-	representatives := 0
-	for _, e := range entries {
-		switch {
-		case strings.ContainsRune(e.LocalID+e.Name, 0):
-			return errorx.New(errorx.KindInvalidArgument, "a bot's id and name hold no NUL character")
-		case e.LocalID == "" || utf8.RuneCountInString(e.LocalID) > MaxIDLength:
-			return errorx.New(errorx.KindInvalidArgument, "a bot's id is 1 to 128 characters")
-		case strings.TrimSpace(e.Name) == "" || utf8.RuneCountInString(e.Name) > MaxName:
-			return errorx.New(errorx.KindInvalidArgument, "a bot's name is 1 to 128 characters")
-		case seen[e.LocalID]:
-			return errorx.New(errorx.KindInvalidArgument, "a bot is named twice")
-		}
-		seen[e.LocalID] = true
-		switch e.Kind {
-		case KindRepresentative:
-			representatives++
-		case KindRegistered:
-		default:
-			return errorx.New(errorx.KindInvalidArgument, "a bot is the representative or registered")
-		}
-	}
-	if representatives != 1 {
-		return errorx.New(errorx.KindInvalidArgument, "a desktop registers exactly one representative")
+// ValidateName refuses a name that is empty, long or holds a NUL.
+func ValidateName(name string) error {
+	if strings.TrimSpace(name) == "" || utf8.RuneCountInString(name) > MaxName || strings.ContainsRune(name, 0) {
+		return errorx.New(errorx.KindInvalidArgument, "a bot's name is 1 to 128 characters and holds no NUL character")
 	}
 	return nil
+}
+
+// ValidateSoul refuses a SOUL that is empty, long or holds a NUL.
+func ValidateSoul(soul string) error {
+	if strings.TrimSpace(soul) == "" || utf8.RuneCountInString(soul) > MaxSoul || strings.ContainsRune(soul, 0) {
+		return errorx.New(errorx.KindInvalidArgument, "a SOUL is 1 to 65536 characters and holds no NUL character")
+	}
+	return nil
+}
+
+// ValidateIsolation refuses a value that is neither isolated nor on
+// this PC. It is the only thing about isolation that is refused.
+func ValidateIsolation(i Isolation) error {
+	if i != IsolationIsolated && i != IsolationOnThisPC {
+		return errorx.New(errorx.KindInvalidArgument, "isolation is isolated or on_this_pc")
+	}
+	return nil
+}
+
+// ValidateOffer refuses an offer with no name, no SOUL, a place that
+// is not a member's PC or a cluster, or an isolation unknown.
+func ValidateOffer(o Offer) error {
+	if err := ValidateName(o.Name); err != nil {
+		return err
+	}
+	if err := ValidateSoul(o.Soul); err != nil {
+		return err
+	}
+	if o.RunsOn != RunsOnMemberPC && o.RunsOn != RunsOnCluster {
+		return errorx.New(errorx.KindInvalidArgument, "a bot runs on a member_pc or a cluster")
+	}
+	return ValidateIsolation(o.Isolation)
 }
 
 // ValidateBody refuses mail with no text or more than a message holds.
 func ValidateBody(body string) error {
 	if strings.TrimSpace(body) == "" || utf8.RuneCountInString(body) > MaxBody || strings.ContainsRune(body, 0) {
 		return errorx.New(errorx.KindInvalidArgument, "mail is 1 to 65536 characters and holds no NUL character")
-	}
-	return nil
-}
-
-// ValidateDesktop refuses a desktop identifier that is empty or long.
-func ValidateDesktop(desktop string) error {
-	if desktop == "" || utf8.RuneCountInString(desktop) > MaxIDLength || strings.ContainsRune(desktop, 0) {
-		return errorx.New(errorx.KindInvalidArgument, "a desktop's id is 1 to 128 characters")
 	}
 	return nil
 }

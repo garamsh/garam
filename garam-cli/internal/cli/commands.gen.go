@@ -648,59 +648,6 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "registerDesktopBots", Method: "PUT", Path: "/me/desktops/{desktop}/organizations/{org}/bots",
-		Words: []string{"me", "desktops", "organizations", "bots"}, Verb: "register", Short: "Register a desktop's representative bot and personal bots with an organization. Requires membership of it.",
-		Args: []string{"desktop"}, FromOrg: true,
-		Fields: []apiField{
-			{Name: "bots", In: "body", Kind: "json", Required: true, Help: ""},
-		},
-		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "representative", "owner.grn", "owner.name", "registeredAt"},
-		Rows:     "bots",
-		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewRegisterDesktopBotsRequestWithBody(server, path[0], path[1], contentType, body)
-		},
-	},
-	{
-		ID: "endDesktopRegistration", Method: "DELETE", Path: "/me/desktops/{desktop}/organizations/{org}/bots",
-		Words: []string{"me", "desktops", "organizations", "bots"}, Verb: "end", Short: "Remove every bot a desktop registered with an organization. Requires membership of it.",
-		Args: []string{"desktop"}, FromOrg: true,
-		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewEndDesktopRegistrationRequest(server, path[0], path[1])
-		},
-	},
-	{
-		ID: "listDesktopMail", Method: "GET", Path: "/me/desktops/{desktop}/mail",
-		Words: []string{"me", "desktops", "mail"}, Verb: "list", Short: "List the mail waiting for a desktop's registered bots.",
-		Args: []string{"desktop"}, FromOrg: false,
-		Columns: []string{"id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
-		Rows:    "mail",
-		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewListDesktopMailRequest(server, path[0])
-		},
-	},
-	{
-		ID: "takeDesktopMail", Method: "PUT", Path: "/me/desktops/{desktop}/mail/{mail}/taken",
-		Words: []string{"me", "desktops", "mail", "taken"}, Verb: "take", Short: "Mark mail as taken into the desktop's inbox.",
-		Args: []string{"desktop", "mail"}, FromOrg: false,
-		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewTakeDesktopMailRequest(server, path[0], path[1])
-		},
-	},
-	{
-		ID: "replyToDesktopMail", Method: "POST", Path: "/me/desktops/{desktop}/mail/{mail}/replies",
-		Words: []string{"me", "desktops", "mail", "replies"}, Verb: "reply", Short: "Reply to mail a member sent a registered bot.",
-		Args: []string{"desktop", "mail"}, FromOrg: false,
-		Fields: []apiField{
-			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
-		},
-		BodyType: "application/json",
-		Columns:  []string{"id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
-		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewReplyToDesktopMailRequestWithBody(server, path[0], path[1], contentType, body)
-		},
-	},
-	{
 		ID: "listMyBotReplies", Method: "GET", Path: "/me/bot-replies",
 		Words: []string{"me", "bot-replies"}, Verb: "list", Short: "List the replies registered bots sent the signed-in person.",
 		Args: []string(nil), FromOrg: false,
@@ -715,12 +662,124 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "listRegisteredBots", Method: "GET", Path: "/orgs/{org}/registered-bots",
-		Words: []string{"registered-bots"}, Verb: "list", Short: "List the personal bots registered with an organization, each with its owner. Requires the `member` role.",
+		Words: []string{"registered-bots"}, Verb: "list", Short: "List the personal bots registered with an organization. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"grn", "name", "representative", "owner.grn", "owner.name", "registeredAt"},
+		Columns: []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "endedAt"},
 		Rows:    "bots",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListRegisteredBotsRequest(server, path[0])
+		},
+	},
+	{
+		ID: "requestBotRegistration", Method: "POST", Path: "/orgs/{org}/registered-bots",
+		Words: []string{"registered-bots"}, Verb: "request", Short: "Offer a personal bot to an organization. Requires membership of it.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "soul", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "runsOn", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "isolation", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewRequestBotRegistrationRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "listBotRegistrations", Method: "GET", Path: "/orgs/{org}/bot-registrations",
+		Words: []string{"bot-registrations"}, Verb: "list", Short: "List an organization's bot registrations in every state. Requires membership of it.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "endedAt"},
+		Rows:    "bots",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListBotRegistrationsRequest(server, path[0])
+		},
+	},
+	{
+		ID: "inviteBotRegistration", Method: "POST", Path: "/orgs/{org}/bot-registrations",
+		Words: []string{"bot-registrations"}, Verb: "invite", Short: "Invite a member to register a personal bot. Requires `iam:bot.register`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "user", In: "body", Kind: "string", Required: true, Help: "The invited member's GRN."},
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewInviteBotRegistrationRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "getBotRegistration", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}",
+		Words: []string{"registered-bots"}, Verb: "get", Short: "Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.",
+		Args: []string{"bot"}, FromOrg: true,
+		Columns: []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetBotRegistrationRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "endBotRegistration", Method: "DELETE", Path: "/orgs/{org}/registered-bots/{bot}",
+		Words: []string{"registered-bots"}, Verb: "end", Short: "End a registration. Requires being its owner or holding `iam:bot.register`.",
+		Args: []string{"bot"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewEndBotRegistrationRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "reviseBotSoul", Method: "PUT", Path: "/orgs/{org}/registered-bots/{bot}/soul",
+		Words: []string{"registered-bots", "soul"}, Verb: "revise", Short: "Replace the SOUL of a requested registration. Requires being its owner.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "soul", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewReviseBotSoulRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "approveBotRegistration", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/approval",
+		Words: []string{"registered-bots", "approval"}, Verb: "approve", Short: "Accept a member's offer. Requires `iam:bot.register`.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "soulVersion", In: "body", Kind: "integer", Required: true, Help: "The SOUL version the administrator read."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewApproveBotRegistrationRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "acceptBotInvitation", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/acceptance",
+		Words: []string{"registered-bots", "acceptance"}, Verb: "accept", Short: "Accept the organization's invitation with a bot. Requires being its owner.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "soul", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "runsOn", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "isolation", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewAcceptBotInvitationRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "setBotIsolation", Method: "PUT", Path: "/orgs/{org}/registered-bots/{bot}/isolation",
+		Words: []string{"registered-bots", "isolation"}, Verb: "set", Short: "Set the isolation a registered bot runs with. Requires being its owner.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "isolation", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSetBotIsolationRequestWithBody(server, path[0], path[1], contentType, body)
 		},
 	},
 	{

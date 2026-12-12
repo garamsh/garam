@@ -9,33 +9,40 @@ import (
 	"github.com/garamsh/garam/platform/internal/registration"
 )
 
-func TestValidateEntries(t *testing.T) {
-	rep := registration.Entry{LocalID: "a", Name: "Assistant", Kind: registration.KindRepresentative}
-	reg := registration.Entry{LocalID: "b", Name: "Reviewer", Kind: registration.KindRegistered}
-	many := make([]registration.Entry, registration.MaxBots+1)
-	for i := range many {
-		many[i] = registration.Entry{LocalID: strings.Repeat("x", i+1), Name: "n", Kind: registration.KindRegistered}
+func TestValidateOffer(t *testing.T) {
+	ok := registration.Offer{
+		Name: "Reviewer", Soul: "Reads pull requests.",
+		RunsOn: registration.RunsOnMemberPC, Isolation: registration.IsolationOnThisPC,
+	}
+	with := func(change func(*registration.Offer)) registration.Offer {
+		o := ok
+		change(&o)
+		return o
 	}
 	tests := []struct {
-		name    string
-		entries []registration.Entry
-		ok      bool
+		name  string
+		offer registration.Offer
+		valid bool
 	}{
-		{"representative alone", []registration.Entry{rep}, true},
-		{"representative and registered", []registration.Entry{rep, reg}, true},
-		{"none", nil, false},
-		{"no representative", []registration.Entry{reg}, false},
-		{"two representatives", []registration.Entry{rep, {LocalID: "c", Name: "n", Kind: registration.KindRepresentative}}, false},
-		{"an id twice", []registration.Entry{rep, {LocalID: "a", Name: "n", Kind: registration.KindRegistered}}, false},
-		{"a blank name", []registration.Entry{{LocalID: "a", Name: " ", Kind: registration.KindRepresentative}}, false},
-		{"an unknown kind", []registration.Entry{rep, {LocalID: "z", Name: "n", Kind: "published"}}, false},
-		{"too many", many, false},
+		{"a bot on a member's PC", ok, true},
+		{"a bot on a cluster, isolated", with(func(o *registration.Offer) {
+			o.RunsOn, o.Isolation = registration.RunsOnCluster, registration.IsolationIsolated
+		}), true},
+		{"a blank name", with(func(o *registration.Offer) { o.Name = " " }), false},
+		{"a name with a NUL", with(func(o *registration.Offer) { o.Name = "a\x00b" }), false},
+		{"a long name", with(func(o *registration.Offer) { o.Name = strings.Repeat("n", registration.MaxName+1) }), false},
+		{"no SOUL", with(func(o *registration.Offer) { o.Soul = "" }), false},
+		{"a SOUL with a NUL", with(func(o *registration.Offer) { o.Soul = "a\x00" }), false},
+		{"the longest SOUL", with(func(o *registration.Offer) { o.Soul = strings.Repeat("s", registration.MaxSoul) }), true},
+		{"a SOUL too long", with(func(o *registration.Offer) { o.Soul = strings.Repeat("s", registration.MaxSoul+1) }), false},
+		{"an unknown place", with(func(o *registration.Offer) { o.RunsOn = "cloud" }), false},
+		{"an unknown isolation", with(func(o *registration.Offer) { o.Isolation = "strong" }), false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			err := registration.ValidateEntries(tc.entries)
-			if tc.ok != (err == nil) {
-				t.Fatalf("err = %v, want ok=%v", err, tc.ok)
+			err := registration.ValidateOffer(tc.offer)
+			if tc.valid != (err == nil) {
+				t.Fatalf("err = %v, want valid=%v", err, tc.valid)
 			}
 			if err != nil && !errorx.IsKind(err, errorx.KindInvalidArgument) {
 				t.Fatalf("kind = %v, want invalid argument", err)

@@ -11,84 +11,122 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const countOtherDesktops = `-- name: CountOtherDesktops :one
-SELECT count(DISTINCT desktop)::int FROM registered_bots
-WHERE org_grn = $1 AND owner_grn = $2 AND desktop <> $3
+const acceptRegisteredBotInvitation = `-- name: AcceptRegisteredBotInvitation :one
+UPDATE registered_bots
+SET state = 'active', decided_at = now(), name = $1, runs_on = $2, isolation = $3,
+    soul = $4, soul_version = 1
+WHERE grn = $5 AND owner_grn = $6 AND state = 'invited'
+RETURNING grn
 `
 
-type CountOtherDesktopsParams struct {
-	OrgGrn   string
-	OwnerGrn string
-	Desktop  string
+type AcceptRegisteredBotInvitationParams struct {
+	Name      string
+	RunsOn    pgtype.Text
+	Isolation pgtype.Text
+	Soul      pgtype.Text
+	Grn       string
+	OwnerGrn  string
 }
 
-func (q *Queries) CountOtherDesktops(ctx context.Context, arg CountOtherDesktopsParams) (int32, error) {
-	row := q.db.QueryRow(ctx, countOtherDesktops, arg.OrgGrn, arg.OwnerGrn, arg.Desktop)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
-const deleteRegisteredBotsExcept = `-- name: DeleteRegisteredBotsExcept :exec
-DELETE FROM registered_bots
-WHERE org_grn = $1 AND owner_grn = $2 AND desktop = $3
-  AND NOT (local_id = ANY ($4::text[]))
-`
-
-type DeleteRegisteredBotsExceptParams struct {
-	OrgGrn   string
-	OwnerGrn string
-	Desktop  string
-	Keep     []string
-}
-
-func (q *Queries) DeleteRegisteredBotsExcept(ctx context.Context, arg DeleteRegisteredBotsExceptParams) error {
-	_, err := q.db.Exec(ctx, deleteRegisteredBotsExcept,
-		arg.OrgGrn,
+func (q *Queries) AcceptRegisteredBotInvitation(ctx context.Context, arg AcceptRegisteredBotInvitationParams) (string, error) {
+	row := q.db.QueryRow(ctx, acceptRegisteredBotInvitation,
+		arg.Name,
+		arg.RunsOn,
+		arg.Isolation,
+		arg.Soul,
+		arg.Grn,
 		arg.OwnerGrn,
-		arg.Desktop,
-		arg.Keep,
 	)
+	var grn string
+	err := row.Scan(&grn)
+	return grn, err
+}
+
+const approveRegisteredBot = `-- name: ApproveRegisteredBot :one
+UPDATE registered_bots SET state = 'active', decided_at = now()
+WHERE grn = $1 AND state = 'requested' AND soul_version = $2
+RETURNING grn
+`
+
+type ApproveRegisteredBotParams struct {
+	Grn         string
+	SoulVersion pgtype.Int4
+}
+
+func (q *Queries) ApproveRegisteredBot(ctx context.Context, arg ApproveRegisteredBotParams) (string, error) {
+	row := q.db.QueryRow(ctx, approveRegisteredBot, arg.Grn, arg.SoulVersion)
+	var grn string
+	err := row.Scan(&grn)
+	return grn, err
+}
+
+const countRegistrations = `-- name: CountRegistrations :one
+SELECT (count(*) FILTER (WHERE state <> 'ended'))::int AS open, count(*)::int AS total
+FROM registered_bots
+WHERE org_grn = $1 AND owner_grn = $2
+`
+
+type CountRegistrationsParams struct {
+	OrgGrn   string
+	OwnerGrn string
+}
+
+type CountRegistrationsRow struct {
+	Open  int32
+	Total int32
+}
+
+func (q *Queries) CountRegistrations(ctx context.Context, arg CountRegistrationsParams) (CountRegistrationsRow, error) {
+	row := q.db.QueryRow(ctx, countRegistrations, arg.OrgGrn, arg.OwnerGrn)
+	var i CountRegistrationsRow
+	err := row.Scan(&i.Open, &i.Total)
+	return i, err
+}
+
+const endRegisteredBot = `-- name: EndRegisteredBot :exec
+UPDATE registered_bots SET state = 'ended', ended_at = now()
+WHERE grn = $1 AND state <> 'ended'
+`
+
+func (q *Queries) EndRegisteredBot(ctx context.Context, grn string) error {
+	_, err := q.db.Exec(ctx, endRegisteredBot, grn)
 	return err
 }
 
 const getRegisteredBot = `-- name: GetRegisteredBot :one
-SELECT b.grn, b.org_grn, b.owner_grn, u.nickname AS owner_name, b.desktop, b.local_id,
-       b.kind, b.name, b.registered_at
+SELECT b.grn, b.org_grn, b.owner_grn, b.name, b.state, b.started_by, b.runs_on, b.isolation, b.soul, b.soul_version, b.created_at, b.decided_at, b.ended_at, u.nickname AS owner_name
 FROM registered_bots b JOIN users u ON u.grn = b.owner_grn
 WHERE b.grn = $1
 `
 
 type GetRegisteredBotRow struct {
-	Grn          string
-	OrgGrn       string
-	OwnerGrn     string
-	OwnerName    string
-	Desktop      string
-	LocalID      string
-	Kind         string
-	Name         string
-	RegisteredAt pgtype.Timestamptz
+	RegisteredBot RegisteredBot
+	OwnerName     string
 }
 
 func (q *Queries) GetRegisteredBot(ctx context.Context, grn string) (GetRegisteredBotRow, error) {
 	row := q.db.QueryRow(ctx, getRegisteredBot, grn)
 	var i GetRegisteredBotRow
 	err := row.Scan(
-		&i.Grn,
-		&i.OrgGrn,
-		&i.OwnerGrn,
+		&i.RegisteredBot.Grn,
+		&i.RegisteredBot.OrgGrn,
+		&i.RegisteredBot.OwnerGrn,
+		&i.RegisteredBot.Name,
+		&i.RegisteredBot.State,
+		&i.RegisteredBot.StartedBy,
+		&i.RegisteredBot.RunsOn,
+		&i.RegisteredBot.Isolation,
+		&i.RegisteredBot.Soul,
+		&i.RegisteredBot.SoulVersion,
+		&i.RegisteredBot.CreatedAt,
+		&i.RegisteredBot.DecidedAt,
+		&i.RegisteredBot.EndedAt,
 		&i.OwnerName,
-		&i.Desktop,
-		&i.LocalID,
-		&i.Kind,
-		&i.Name,
-		&i.RegisteredAt,
 	)
 	return i, err
 }
 
-const holdMembership = `-- name: HoldMembership :exec
+const holdMembership = `-- name: HoldMembership :one
 SELECT 1 FROM org_members WHERE org_grn = $1 AND user_grn = $2 FOR UPDATE
 `
 
@@ -97,9 +135,99 @@ type HoldMembershipParams struct {
 	UserGrn string
 }
 
-func (q *Queries) HoldMembership(ctx context.Context, arg HoldMembershipParams) error {
-	_, err := q.db.Exec(ctx, holdMembership, arg.OrgGrn, arg.UserGrn)
+func (q *Queries) HoldMembership(ctx context.Context, arg HoldMembershipParams) (int32, error) {
+	row := q.db.QueryRow(ctx, holdMembership, arg.OrgGrn, arg.UserGrn)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const insertRegisteredBot = `-- name: InsertRegisteredBot :exec
+INSERT INTO registered_bots (grn, org_grn, owner_grn, name, state, started_by, runs_on, isolation, soul, soul_version)
+VALUES ($1, $2, $3, $4, $5, $6,
+        $7, $8, $9, $10)
+`
+
+type InsertRegisteredBotParams struct {
+	Grn         string
+	OrgGrn      string
+	OwnerGrn    string
+	Name        string
+	State       string
+	StartedBy   string
+	RunsOn      pgtype.Text
+	Isolation   pgtype.Text
+	Soul        pgtype.Text
+	SoulVersion pgtype.Int4
+}
+
+func (q *Queries) InsertRegisteredBot(ctx context.Context, arg InsertRegisteredBotParams) error {
+	_, err := q.db.Exec(ctx, insertRegisteredBot,
+		arg.Grn,
+		arg.OrgGrn,
+		arg.OwnerGrn,
+		arg.Name,
+		arg.State,
+		arg.StartedBy,
+		arg.RunsOn,
+		arg.Isolation,
+		arg.Soul,
+		arg.SoulVersion,
+	)
 	return err
+}
+
+const listActiveRegisteredBots = `-- name: ListActiveRegisteredBots :many
+SELECT b.grn, b.org_grn, b.owner_grn, b.name, b.state, b.started_by, b.runs_on, b.isolation, b.soul, b.soul_version, b.created_at, b.decided_at, b.ended_at, u.nickname AS owner_name
+FROM registered_bots b JOIN users u ON u.grn = b.owner_grn
+WHERE b.org_grn = $1 AND b.state = 'active'
+ORDER BY b.created_at, b.grn
+LIMIT $2
+`
+
+type ListActiveRegisteredBotsParams struct {
+	OrgGrn string
+	Max    int32
+}
+
+type ListActiveRegisteredBotsRow struct {
+	RegisteredBot RegisteredBot
+	OwnerName     string
+}
+
+func (q *Queries) ListActiveRegisteredBots(ctx context.Context, arg ListActiveRegisteredBotsParams) ([]ListActiveRegisteredBotsRow, error) {
+	rows, err := q.db.Query(ctx, listActiveRegisteredBots, arg.OrgGrn, arg.Max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActiveRegisteredBotsRow
+	for rows.Next() {
+		var i ListActiveRegisteredBotsRow
+		if err := rows.Scan(
+			&i.RegisteredBot.Grn,
+			&i.RegisteredBot.OrgGrn,
+			&i.RegisteredBot.OwnerGrn,
+			&i.RegisteredBot.Name,
+			&i.RegisteredBot.State,
+			&i.RegisteredBot.StartedBy,
+			&i.RegisteredBot.RunsOn,
+			&i.RegisteredBot.Isolation,
+			&i.RegisteredBot.Soul,
+			&i.RegisteredBot.SoulVersion,
+			&i.RegisteredBot.CreatedAt,
+			&i.RegisteredBot.DecidedAt,
+			&i.RegisteredBot.EndedAt,
+			&i.OwnerName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listRegisteredBotReplies = `-- name: ListRegisteredBotReplies :many
@@ -154,135 +282,77 @@ func (q *Queries) ListRegisteredBotReplies(ctx context.Context, arg ListRegister
 	return items, nil
 }
 
-const listRegisteredBotsOfDesktop = `-- name: ListRegisteredBotsOfDesktop :many
-SELECT b.grn, b.org_grn, b.owner_grn, u.nickname AS owner_name, b.desktop, b.local_id,
-       b.kind, b.name, b.registered_at
-FROM registered_bots b JOIN users u ON u.grn = b.owner_grn
-WHERE b.org_grn = $1 AND b.owner_grn = $2 AND b.desktop = $3
-ORDER BY b.registered_at, b.grn
-`
-
-type ListRegisteredBotsOfDesktopParams struct {
-	OrgGrn   string
-	OwnerGrn string
-	Desktop  string
-}
-
-type ListRegisteredBotsOfDesktopRow struct {
-	Grn          string
-	OrgGrn       string
-	OwnerGrn     string
-	OwnerName    string
-	Desktop      string
-	LocalID      string
-	Kind         string
-	Name         string
-	RegisteredAt pgtype.Timestamptz
-}
-
-func (q *Queries) ListRegisteredBotsOfDesktop(ctx context.Context, arg ListRegisteredBotsOfDesktopParams) ([]ListRegisteredBotsOfDesktopRow, error) {
-	rows, err := q.db.Query(ctx, listRegisteredBotsOfDesktop, arg.OrgGrn, arg.OwnerGrn, arg.Desktop)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListRegisteredBotsOfDesktopRow
-	for rows.Next() {
-		var i ListRegisteredBotsOfDesktopRow
-		if err := rows.Scan(
-			&i.Grn,
-			&i.OrgGrn,
-			&i.OwnerGrn,
-			&i.OwnerName,
-			&i.Desktop,
-			&i.LocalID,
-			&i.Kind,
-			&i.Name,
-			&i.RegisteredAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listRegisteredBotsOfOrg = `-- name: ListRegisteredBotsOfOrg :many
-SELECT b.grn, b.org_grn, b.owner_grn, u.nickname AS owner_name, b.desktop, b.local_id,
-       b.kind, b.name, b.registered_at
+const listRegisteredBots = `-- name: ListRegisteredBots :many
+SELECT b.grn, b.org_grn, b.owner_grn, b.name, b.state, b.started_by, b.runs_on, b.isolation, b.soul, b.soul_version, b.created_at, b.decided_at, b.ended_at, u.nickname AS owner_name
 FROM registered_bots b JOIN users u ON u.grn = b.owner_grn
 WHERE b.org_grn = $1
-ORDER BY b.registered_at, b.grn
-LIMIT $2
-`
-
-type ListRegisteredBotsOfOrgParams struct {
-	OrgGrn string
-	Max    int32
-}
-
-type ListRegisteredBotsOfOrgRow struct {
-	Grn          string
-	OrgGrn       string
-	OwnerGrn     string
-	OwnerName    string
-	Desktop      string
-	LocalID      string
-	Kind         string
-	Name         string
-	RegisteredAt pgtype.Timestamptz
-}
-
-func (q *Queries) ListRegisteredBotsOfOrg(ctx context.Context, arg ListRegisteredBotsOfOrgParams) ([]ListRegisteredBotsOfOrgRow, error) {
-	rows, err := q.db.Query(ctx, listRegisteredBotsOfOrg, arg.OrgGrn, arg.Max)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListRegisteredBotsOfOrgRow
-	for rows.Next() {
-		var i ListRegisteredBotsOfOrgRow
-		if err := rows.Scan(
-			&i.Grn,
-			&i.OrgGrn,
-			&i.OwnerGrn,
-			&i.OwnerName,
-			&i.Desktop,
-			&i.LocalID,
-			&i.Kind,
-			&i.Name,
-			&i.RegisteredAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listWaitingMailOfDesktop = `-- name: ListWaitingMailOfDesktop :many
-SELECT m.id, m.bot_grn, m.person_grn, m.direction, m.body, m.in_reply_to, m.created_at
-FROM registered_bot_mail m JOIN registered_bots b ON b.grn = m.bot_grn
-JOIN org_members s ON s.org_grn = b.org_grn AND s.user_grn = m.person_grn
-WHERE b.owner_grn = $1 AND b.desktop = $2
-  AND m.direction = 'in' AND m.taken_at IS NULL
-ORDER BY m.created_at, m.id
+  AND ($2::text IS NULL OR b.owner_grn = $2::text)
+ORDER BY b.created_at DESC, b.grn
 LIMIT $3
 `
 
-type ListWaitingMailOfDesktopParams struct {
-	OwnerGrn string
-	Desktop  string
+type ListRegisteredBotsParams struct {
+	OrgGrn   string
+	OwnerGrn pgtype.Text
 	Max      int32
 }
 
-type ListWaitingMailOfDesktopRow struct {
+type ListRegisteredBotsRow struct {
+	RegisteredBot RegisteredBot
+	OwnerName     string
+}
+
+func (q *Queries) ListRegisteredBots(ctx context.Context, arg ListRegisteredBotsParams) ([]ListRegisteredBotsRow, error) {
+	rows, err := q.db.Query(ctx, listRegisteredBots, arg.OrgGrn, arg.OwnerGrn, arg.Max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRegisteredBotsRow
+	for rows.Next() {
+		var i ListRegisteredBotsRow
+		if err := rows.Scan(
+			&i.RegisteredBot.Grn,
+			&i.RegisteredBot.OrgGrn,
+			&i.RegisteredBot.OwnerGrn,
+			&i.RegisteredBot.Name,
+			&i.RegisteredBot.State,
+			&i.RegisteredBot.StartedBy,
+			&i.RegisteredBot.RunsOn,
+			&i.RegisteredBot.Isolation,
+			&i.RegisteredBot.Soul,
+			&i.RegisteredBot.SoulVersion,
+			&i.RegisteredBot.CreatedAt,
+			&i.RegisteredBot.DecidedAt,
+			&i.RegisteredBot.EndedAt,
+			&i.OwnerName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWaitingMailOfBot = `-- name: ListWaitingMailOfBot :many
+SELECT m.id, m.bot_grn, m.person_grn, m.direction, m.body, m.in_reply_to, m.created_at
+FROM registered_bot_mail m JOIN registered_bots b ON b.grn = m.bot_grn
+JOIN org_members s ON s.org_grn = b.org_grn AND s.user_grn = m.person_grn
+WHERE m.bot_grn = $1 AND b.state = 'active'
+  AND m.direction = 'in' AND m.taken_at IS NULL
+ORDER BY m.created_at, m.id
+LIMIT $2
+`
+
+type ListWaitingMailOfBotParams struct {
+	BotGrn string
+	Max    int32
+}
+
+type ListWaitingMailOfBotRow struct {
 	ID        string
 	BotGrn    string
 	PersonGrn string
@@ -292,15 +362,15 @@ type ListWaitingMailOfDesktopRow struct {
 	CreatedAt pgtype.Timestamptz
 }
 
-func (q *Queries) ListWaitingMailOfDesktop(ctx context.Context, arg ListWaitingMailOfDesktopParams) ([]ListWaitingMailOfDesktopRow, error) {
-	rows, err := q.db.Query(ctx, listWaitingMailOfDesktop, arg.OwnerGrn, arg.Desktop, arg.Max)
+func (q *Queries) ListWaitingMailOfBot(ctx context.Context, arg ListWaitingMailOfBotParams) ([]ListWaitingMailOfBotRow, error) {
+	rows, err := q.db.Query(ctx, listWaitingMailOfBot, arg.BotGrn, arg.Max)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListWaitingMailOfDesktopRow
+	var items []ListWaitingMailOfBotRow
 	for rows.Next() {
-		var i ListWaitingMailOfDesktopRow
+		var i ListWaitingMailOfBotRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.BotGrn,
@@ -325,16 +395,14 @@ INSERT INTO registered_bot_mail (bot_grn, person_grn, direction, body, in_reply_
 SELECT m.bot_grn, m.person_grn, 'out', $1, m.id
 FROM registered_bot_mail m JOIN registered_bots b ON b.grn = m.bot_grn
 JOIN org_members s ON s.org_grn = b.org_grn AND s.user_grn = m.person_grn
-WHERE m.id = $2 AND m.direction = 'in'
-  AND b.owner_grn = $3 AND b.desktop = $4
+WHERE m.id = $2 AND m.direction = 'in' AND m.bot_grn = $3 AND b.state = 'active'
 RETURNING id, bot_grn, person_grn, direction, body, in_reply_to, created_at
 `
 
 type ReplyRegisteredBotMailParams struct {
-	Body     string
-	ID       string
-	OwnerGrn string
-	Desktop  string
+	Body   string
+	ID     string
+	BotGrn string
 }
 
 type ReplyRegisteredBotMailRow struct {
@@ -348,12 +416,7 @@ type ReplyRegisteredBotMailRow struct {
 }
 
 func (q *Queries) ReplyRegisteredBotMail(ctx context.Context, arg ReplyRegisteredBotMailParams) (ReplyRegisteredBotMailRow, error) {
-	row := q.db.QueryRow(ctx, replyRegisteredBotMail,
-		arg.Body,
-		arg.ID,
-		arg.OwnerGrn,
-		arg.Desktop,
-	)
+	row := q.db.QueryRow(ctx, replyRegisteredBotMail, arg.Body, arg.ID, arg.BotGrn)
 	var i ReplyRegisteredBotMailRow
 	err := row.Scan(
 		&i.ID,
@@ -367,11 +430,30 @@ func (q *Queries) ReplyRegisteredBotMail(ctx context.Context, arg ReplyRegistere
 	return i, err
 }
 
+const reviseRegisteredBotSoul = `-- name: ReviseRegisteredBotSoul :one
+UPDATE registered_bots SET soul = $1, soul_version = soul_version + 1
+WHERE grn = $2 AND owner_grn = $3 AND state = 'requested'
+RETURNING grn
+`
+
+type ReviseRegisteredBotSoulParams struct {
+	Soul     pgtype.Text
+	Grn      string
+	OwnerGrn string
+}
+
+func (q *Queries) ReviseRegisteredBotSoul(ctx context.Context, arg ReviseRegisteredBotSoulParams) (string, error) {
+	row := q.db.QueryRow(ctx, reviseRegisteredBotSoul, arg.Soul, arg.Grn, arg.OwnerGrn)
+	var grn string
+	err := row.Scan(&grn)
+	return grn, err
+}
+
 const sendRegisteredBotMail = `-- name: SendRegisteredBotMail :one
 INSERT INTO registered_bot_mail (bot_grn, person_grn, direction, body)
 SELECT b.grn, $1::text, 'in', $2::text
 FROM registered_bots b
-WHERE b.grn = $3
+WHERE b.grn = $3 AND b.state = 'active'
   AND (SELECT count(*) FROM registered_bot_mail w
        WHERE w.bot_grn = b.grn AND w.direction = 'in' AND w.taken_at IS NULL) < $4::bigint
 RETURNING id, bot_grn, person_grn, direction, body, in_reply_to, created_at
@@ -414,56 +496,41 @@ func (q *Queries) SendRegisteredBotMail(ctx context.Context, arg SendRegisteredB
 	return i, err
 }
 
+const setRegisteredBotIsolation = `-- name: SetRegisteredBotIsolation :one
+UPDATE registered_bots SET isolation = $1
+WHERE grn = $2 AND owner_grn = $3 AND state IN ('requested', 'active')
+RETURNING grn
+`
+
+type SetRegisteredBotIsolationParams struct {
+	Isolation pgtype.Text
+	Grn       string
+	OwnerGrn  string
+}
+
+func (q *Queries) SetRegisteredBotIsolation(ctx context.Context, arg SetRegisteredBotIsolationParams) (string, error) {
+	row := q.db.QueryRow(ctx, setRegisteredBotIsolation, arg.Isolation, arg.Grn, arg.OwnerGrn)
+	var grn string
+	err := row.Scan(&grn)
+	return grn, err
+}
+
 const takeRegisteredBotMail = `-- name: TakeRegisteredBotMail :one
 UPDATE registered_bot_mail m SET taken_at = COALESCE(m.taken_at, now())
 FROM registered_bots b
 WHERE m.id = $1 AND m.direction = 'in' AND b.grn = m.bot_grn
-  AND b.owner_grn = $2 AND b.desktop = $3
+  AND m.bot_grn = $2 AND b.state = 'active'
 RETURNING m.id
 `
 
 type TakeRegisteredBotMailParams struct {
-	ID       string
-	OwnerGrn string
-	Desktop  string
+	ID     string
+	BotGrn string
 }
 
 func (q *Queries) TakeRegisteredBotMail(ctx context.Context, arg TakeRegisteredBotMailParams) (string, error) {
-	row := q.db.QueryRow(ctx, takeRegisteredBotMail, arg.ID, arg.OwnerGrn, arg.Desktop)
+	row := q.db.QueryRow(ctx, takeRegisteredBotMail, arg.ID, arg.BotGrn)
 	var id string
 	err := row.Scan(&id)
 	return id, err
-}
-
-const upsertRegisteredBot = `-- name: UpsertRegisteredBot :one
-INSERT INTO registered_bots (grn, org_grn, owner_grn, desktop, local_id, kind, name)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-ON CONFLICT (org_grn, owner_grn, desktop, local_id)
-DO UPDATE SET kind = EXCLUDED.kind, name = EXCLUDED.name
-RETURNING grn
-`
-
-type UpsertRegisteredBotParams struct {
-	Grn      string
-	OrgGrn   string
-	OwnerGrn string
-	Desktop  string
-	LocalID  string
-	Kind     string
-	Name     string
-}
-
-func (q *Queries) UpsertRegisteredBot(ctx context.Context, arg UpsertRegisteredBotParams) (string, error) {
-	row := q.db.QueryRow(ctx, upsertRegisteredBot,
-		arg.Grn,
-		arg.OrgGrn,
-		arg.OwnerGrn,
-		arg.Desktop,
-		arg.LocalID,
-		arg.Kind,
-		arg.Name,
-	)
-	var grn string
-	err := row.Scan(&grn)
-	return grn, err
 }

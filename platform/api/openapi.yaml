@@ -80,8 +80,9 @@ tags:
       message (ADR-0197).
   - name: registration
     description: >-
-      The personal bots a desktop registers with an organization and the
-      mail between the organization's members and them (ADR-0251).
+      The personal bots a member registers with an organization by their
+      SOUL, the handshake that accepts them and the mail the organization's
+      members send them (ADR-0251).
   - name: agent
     description: >-
       The agents an organization holds. Nothing on this listener
@@ -2940,146 +2941,6 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
-  /me/desktops/{desktop}/organizations/{org}/bots:
-    put:
-      operationId: registerDesktopBots
-      tags: [registration]
-      summary: Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
-      description: >-
-        Makes the request the whole of what the signed-in member's
-        desktop has registered in the organization (ADR-0251): a bot
-        the desktop already registered keeps its GRN, a new one is
-        given one, and one the request leaves out is removed from the
-        organization with its mail. Exactly one entry is the
-        representative, to which the organization's mail for the
-        desktop is addressed. Only the member's own membership is
-        asked; the organization decides nothing here.
-      parameters:
-        - $ref: '#/components/parameters/desktop'
-        - $ref: '#/components/parameters/org'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RegisterDesktopBots'
-      responses:
-        '200':
-          description: The desktop's registered bots, as held.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RegisteredBotList'
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-        '503':
-          $ref: '#/components/responses/Error'
-    delete:
-      operationId: endDesktopRegistration
-      tags: [registration]
-      summary: Remove every bot a desktop registered with an organization. Requires membership of it.
-      description: >-
-        What the desktop does when it leaves the organization, and what
-        its owner does to end a registration from garam.sh: the
-        desktop's bots leave the organization's members and their mail
-        goes. The bots and their memory stay on the desktop. Ending
-        what is not held changes nothing.
-      parameters:
-        - $ref: '#/components/parameters/desktop'
-        - $ref: '#/components/parameters/org'
-      responses:
-        '204':
-          description: Nothing of the desktop is registered in the organization.
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-        '503':
-          $ref: '#/components/responses/Error'
-  /me/desktops/{desktop}/mail:
-    get:
-      operationId: listDesktopMail
-      tags: [registration]
-      summary: List the mail waiting for a desktop's registered bots.
-      description: >-
-        The mail members sent the signed-in person's registered bots on
-        this desktop that it has not taken, oldest first, at most 100.
-        The desktop opens this connection itself (#2465): garam never
-        dials it.
-      parameters:
-        - $ref: '#/components/parameters/desktop'
-      responses:
-        '200':
-          description: The waiting mail.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BotMailList'
-        '401':
-          $ref: '#/components/responses/Error'
-        '503':
-          $ref: '#/components/responses/Error'
-  /me/desktops/{desktop}/mail/{mail}/taken:
-    put:
-      operationId: takeDesktopMail
-      tags: [registration]
-      summary: Mark mail as taken into the desktop's inbox.
-      description: >-
-        Once taken, mail is no longer listed. Taking it again changes
-        nothing. Mail the desktop does not hold is 404.
-      parameters:
-        - $ref: '#/components/parameters/desktop'
-        - $ref: '#/components/parameters/mail'
-      responses:
-        '204':
-          description: The mail is taken.
-        '401':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-        '503':
-          $ref: '#/components/responses/Error'
-  /me/desktops/{desktop}/mail/{mail}/replies:
-    post:
-      operationId: replyToDesktopMail
-      tags: [registration]
-      summary: Reply to mail a member sent a registered bot.
-      description: >-
-        Stores the reply for the member who wrote the mail, who reads
-        it with `listMyBotReplies`. Mail the desktop does not hold is
-        404.
-      parameters:
-        - $ref: '#/components/parameters/desktop'
-        - $ref: '#/components/parameters/mail'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/BotMailBody'
-      responses:
-        '201':
-          description: The reply.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BotMail'
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-        '503':
-          $ref: '#/components/responses/Error'
   /me/bot-replies:
     get:
       operationId: listMyBotReplies
@@ -3112,16 +2973,18 @@ paths:
     get:
       operationId: listRegisteredBots
       tags: [registration]
-      summary: List the personal bots registered with an organization, each with its owner. Requires the `member` role.
+      summary: List the personal bots registered with an organization. Requires the `member` role.
       description: >-
-        Every registered personal bot of the organization with the
-        person whose bot it is (ADR-0249), the oldest 1000. Authorized
-        as `iam:bot.read` on the organization.
+        The active registrations of the organization, each with its owner,
+        where it runs (`runsOn`), its isolation and, for a bot on a member's
+        PC, a `notice` that says so: the PC's owner and their personal bot
+        can open it (ADR-0251). The SOUL is not listed. The oldest 1000.
+        Authorized as `iam:bot.read` on the organization.
       parameters:
         - $ref: '#/components/parameters/org'
       responses:
         '200':
-          description: The registered bots.
+          description: The active registered bots.
           content:
             application/json:
               schema:
@@ -3134,15 +2997,311 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+    post:
+      operationId: requestBotRegistration
+      tags: [registration]
+      summary: Offer a personal bot to an organization. Requires membership of it.
+      description: >-
+        The signed-in member asks the organization to take a personal bot
+        by its SOUL alone: the name, the SOUL text, where the bot runs and
+        its isolation. Nothing else of the bot is sent. The registration
+        waits as `requested` until an administrator holding
+        `iam:bot.register` approves or ends it. At most 50 open and 200
+        registrations a member holds in one organization.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotOffer'
+      responses:
+        '201':
+          description: The registration, as `requested`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisteredBot'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/bot-registrations:
+    get:
+      operationId: listBotRegistrations
+      tags: [registration]
+      summary: List an organization's bot registrations in every state. Requires membership of it.
+      description: >-
+        A holder of `iam:bot.register` reads every registration of the
+        organization, ended ones too, which the organization keeps with
+        their mail. Any other member reads only their own. The SOUL is not
+        listed: `getBotRegistration` answers it.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The registrations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisteredBotList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: inviteBotRegistration
+      tags: [registration]
+      summary: Invite a member to register a personal bot. Requires `iam:bot.register`.
+      description: >-
+        The organization names a member and the name it asks for. The
+        registration waits as `invited` until that member accepts it with
+        `acceptBotInvitation`, handing over the SOUL.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotInvitation'
+      responses:
+        '201':
+          description: The registration, as `invited`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisteredBot'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/registered-bots/{bot}:
+    get:
+      operationId: getBotRegistration
+      tags: [registration]
+      summary: Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
+      description: >-
+        The registration with the SOUL text and its version, which the owner
+        and the organization's administrators read before acceptance. Any
+        other caller finds nothing: 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      responses:
+        '200':
+          description: The registration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisteredBot'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: endBotRegistration
+      tags: [registration]
+      summary: End a registration. Requires being its owner or holding `iam:bot.register`.
+      description: >-
+        Sets the state to `ended` and keeps the record and its mail with the
+        organization. Ending an ended registration changes nothing. The bot
+        itself stays where it runs.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      responses:
+        '204':
+          description: The registration is ended.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/registered-bots/{bot}/soul:
+    put:
+      operationId: reviseBotSoul
+      tags: [registration]
+      summary: Replace the SOUL of a requested registration. Requires being its owner.
+      description: >-
+        Only while the registration is `requested`. The SOUL's version
+        rises, so an approval of an earlier version is refused.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotSoul'
+      responses:
+        '200':
+          description: The registration with the new SOUL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisteredBot'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/registered-bots/{bot}/approval:
+    post:
+      operationId: approveBotRegistration
+      tags: [registration]
+      summary: Accept a member's offer. Requires `iam:bot.register`.
+      description: >-
+        Makes a `requested` registration `active`. The body names the SOUL
+        version the administrator read: if the owner revised it since, the
+        approval is refused with 409, so what is accepted is what was read.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotApproval'
+      responses:
+        '200':
+          description: The active registration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisteredBot'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/registered-bots/{bot}/acceptance:
+    post:
+      operationId: acceptBotInvitation
+      tags: [registration]
+      summary: Accept the organization's invitation with a bot. Requires being its owner.
+      description: >-
+        Makes an `invited` registration `active` with the offer the owner
+        sends: the name, the SOUL, where the bot runs and its isolation.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotOffer'
+      responses:
+        '200':
+          description: The active registration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisteredBot'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/registered-bots/{bot}/isolation:
+    put:
+      operationId: setBotIsolation
+      tags: [registration]
+      summary: Set the isolation a registered bot runs with. Requires being its owner.
+      description: >-
+        The desktop reports how the bot is isolated, `isolated` or
+        `on_this_pc`. It is shown, never enforced: nothing refuses a bot
+        for it. Allowed while the registration is `requested` or `active`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotIsolationBody'
+      responses:
+        '200':
+          description: The registration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisteredBot'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /orgs/{org}/registered-bots/{bot}/mail:
     post:
       operationId: sendRegisteredBotMail
       tags: [registration]
       summary: Mail a registered bot. Requires the `member` role.
       description: >-
-        Stores mail for the bot, which its owner's desktop takes into
-        its inbox. The organization cannot wake, create or change the
-        bot by it (#2465). Authorized as `iam:bot.read` on the
+        Stores mail for an `active` registered bot. A registration in any
+        other state refuses it with 409. The organization cannot wake,
+        create or change the bot by it, and the owner cannot read this
+        mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the
         organization.
       parameters:
         - $ref: '#/components/parameters/org'
@@ -3167,6 +3326,10 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -4722,22 +4885,6 @@ components:
       in: path
       required: true
       description: Authentication provider name (`google`, `apple`).
-      schema:
-        type: string
-    desktop:
-      name: desktop
-      in: path
-      required: true
-      description: The desktop's identifier, 1 to 128 characters, as it chose it.
-      schema:
-        type: string
-        minLength: 1
-        maxLength: 128
-    mail:
-      name: mail
-      in: path
-      required: true
-      description: A piece of mail's identifier.
       schema:
         type: string
     registeredBotSlug:
@@ -7155,40 +7302,92 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Declaration'
-    RegisterDesktopBots:
+    BotOffer:
       type: object
-      required: [bots]
+      description: >-
+        What a registration hands over, the bot's SOUL and where and how
+        it runs, and nothing else of the bot.
+      required: [name, soul, runsOn, isolation]
       properties:
-        bots:
-          type: array
-          minItems: 1
-          maxItems: 50
-          items:
-            type: object
-            required: [id, name, representative]
-            properties:
-              id:
-                type: string
-                minLength: 1
-                maxLength: 128
-                description: The bot's identifier on the desktop.
-              name:
-                type: string
-                minLength: 1
-                maxLength: 128
-              representative:
-                type: boolean
-                description: Whether it is the desktop's one representative bot.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        soul:
+          type: string
+          minLength: 1
+          maxLength: 65536
+        runsOn:
+          $ref: '#/components/schemas/BotRunsOn'
+        isolation:
+          $ref: '#/components/schemas/BotIsolation'
+    BotInvitation:
+      type: object
+      required: [user, name]
+      properties:
+        user:
+          type: string
+          description: The invited member's GRN.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+    BotSoul:
+      type: object
+      required: [soul]
+      properties:
+        soul:
+          type: string
+          minLength: 1
+          maxLength: 65536
+    BotApproval:
+      type: object
+      required: [soulVersion]
+      properties:
+        soulVersion:
+          type: integer
+          minimum: 1
+          description: The SOUL version the administrator read.
+    BotRunsOn:
+      type: string
+      enum: [member_pc, cluster]
+    BotIsolation:
+      type: string
+      enum: [isolated, on_this_pc]
+    BotIsolationBody:
+      type: object
+      required: [isolation]
+      properties:
+        isolation:
+          $ref: '#/components/schemas/BotIsolation'
     RegisteredBot:
       type: object
-      required: [grn, name, representative, owner, registeredAt]
+      required: [grn, name, state, startedBy, owner, createdAt]
       properties:
         grn:
           type: string
         name:
           type: string
-        representative:
-          type: boolean
+        state:
+          type: string
+          enum: [requested, invited, active, ended]
+        startedBy:
+          type: string
+          enum: [owner, organization]
+        runsOn:
+          $ref: '#/components/schemas/BotRunsOn'
+        isolation:
+          $ref: '#/components/schemas/BotIsolation'
+        notice:
+          type: string
+          description: >-
+            For a bot on a member's PC: that the PC's owner and their
+            personal bot can open it.
+        soul:
+          type: string
+          description: The SOUL text. Only `getBotRegistration` answers it.
+        soulVersion:
+          type: integer
         owner:
           type: object
           required: [grn, name]
@@ -7197,7 +7396,13 @@ components:
               type: string
             name:
               type: string
-        registeredAt:
+        createdAt:
+          type: string
+          format: date-time
+        decidedAt:
+          type: string
+          format: date-time
+        endedAt:
           type: string
           format: date-time
     RegisteredBotList:

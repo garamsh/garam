@@ -1374,90 +1374,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/desktops/{desktop}/organizations/{org}/bots": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Register a desktop's representative bot and personal bots with an organization. Requires membership of it.
-         * @description Makes the request the whole of what the signed-in member's desktop has registered in the organization (ADR-0251): a bot the desktop already registered keeps its GRN, a new one is given one, and one the request leaves out is removed from the organization with its mail. Exactly one entry is the representative, to which the organization's mail for the desktop is addressed. Only the member's own membership is asked; the organization decides nothing here.
-         */
-        put: operations["registerDesktopBots"];
-        post?: never;
-        /**
-         * Remove every bot a desktop registered with an organization. Requires membership of it.
-         * @description What the desktop does when it leaves the organization, and what its owner does to end a registration from garam.sh: the desktop's bots leave the organization's members and their mail goes. The bots and their memory stay on the desktop. Ending what is not held changes nothing.
-         */
-        delete: operations["endDesktopRegistration"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/me/desktops/{desktop}/mail": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the mail waiting for a desktop's registered bots.
-         * @description The mail members sent the signed-in person's registered bots on this desktop that it has not taken, oldest first, at most 100. The desktop opens this connection itself (#2465): garam never dials it.
-         */
-        get: operations["listDesktopMail"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/me/desktops/{desktop}/mail/{mail}/taken": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Mark mail as taken into the desktop's inbox.
-         * @description Once taken, mail is no longer listed. Taking it again changes nothing. Mail the desktop does not hold is 404.
-         */
-        put: operations["takeDesktopMail"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/me/desktops/{desktop}/mail/{mail}/replies": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reply to mail a member sent a registered bot.
-         * @description Stores the reply for the member who wrote the mail, who reads it with `listMyBotReplies`. Mail the desktop does not hold is 404.
-         */
-        post: operations["replyToDesktopMail"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/me/bot-replies": {
         parameters: {
             query?: never;
@@ -1486,11 +1402,143 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the personal bots registered with an organization, each with its owner. Requires the `member` role.
-         * @description Every registered personal bot of the organization with the person whose bot it is (ADR-0249), the oldest 1000. Authorized as `iam:bot.read` on the organization.
+         * List the personal bots registered with an organization. Requires the `member` role.
+         * @description The active registrations of the organization, each with its owner, where it runs (`runsOn`), its isolation and, for a bot on a member's PC, a `notice` that says so: the PC's owner and their personal bot can open it (ADR-0251). The SOUL is not listed. The oldest 1000. Authorized as `iam:bot.read` on the organization.
          */
         get: operations["listRegisteredBots"];
         put?: never;
+        /**
+         * Offer a personal bot to an organization. Requires membership of it.
+         * @description The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text, where the bot runs and its isolation. Nothing else of the bot is sent. The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
+         */
+        post: operations["requestBotRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/bot-registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List an organization's bot registrations in every state. Requires membership of it.
+         * @description A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
+         */
+        get: operations["listBotRegistrations"];
+        put?: never;
+        /**
+         * Invite a member to register a personal bot. Requires `iam:bot.register`.
+         * @description The organization names a member and the name it asks for. The registration waits as `invited` until that member accepts it with `acceptBotInvitation`, handing over the SOUL.
+         */
+        post: operations["inviteBotRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
+         * @description The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Any other caller finds nothing: 404.
+         */
+        get: operations["getBotRegistration"];
+        put?: never;
+        post?: never;
+        /**
+         * End a registration. Requires being its owner or holding `iam:bot.register`.
+         * @description Sets the state to `ended` and keeps the record and its mail with the organization. Ending an ended registration changes nothing. The bot itself stays where it runs.
+         */
+        delete: operations["endBotRegistration"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}/soul": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the SOUL of a requested registration. Requires being its owner.
+         * @description Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
+         */
+        put: operations["reviseBotSoul"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a member's offer. Requires `iam:bot.register`.
+         * @description Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read.
+         */
+        post: operations["approveBotRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}/acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept the organization's invitation with a bot. Requires being its owner.
+         * @description Makes an `invited` registration `active` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation.
+         */
+        post: operations["acceptBotInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}/isolation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the isolation a registered bot runs with. Requires being its owner.
+         * @description The desktop reports how the bot is isolated, `isolated` or `on_this_pc`. It is shown, never enforced: nothing refuses a bot for it. Allowed while the registration is `requested` or `active`.
+         */
+        put: operations["setBotIsolation"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1509,7 +1557,7 @@ export interface paths {
         put?: never;
         /**
          * Mail a registered bot. Requires the `member` role.
-         * @description Stores mail for the bot, which its owner's desktop takes into its inbox. The organization cannot wake, create or change the bot by it (#2465). Authorized as `iam:bot.read` on the organization.
+         * @description Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
          */
         post: operations["sendRegisteredBotMail"];
         delete?: never;
@@ -3375,25 +3423,56 @@ export interface components {
         DeclarationList: {
             declarations: components["schemas"]["Declaration"][];
         };
-        RegisterDesktopBots: {
-            bots: {
-                /** @description The bot's identifier on the desktop. */
-                id: string;
-                name: string;
-                /** @description Whether it is the desktop's one representative bot. */
-                representative: boolean;
-            }[];
+        /** @description What a registration hands over, the bot's SOUL and where and how it runs, and nothing else of the bot. */
+        BotOffer: {
+            name: string;
+            soul: string;
+            runsOn: components["schemas"]["BotRunsOn"];
+            isolation: components["schemas"]["BotIsolation"];
+        };
+        BotInvitation: {
+            /** @description The invited member's GRN. */
+            user: string;
+            name: string;
+        };
+        BotSoul: {
+            soul: string;
+        };
+        BotApproval: {
+            /** @description The SOUL version the administrator read. */
+            soulVersion: number;
+        };
+        /** @enum {string} */
+        BotRunsOn: "member_pc" | "cluster";
+        /** @enum {string} */
+        BotIsolation: "isolated" | "on_this_pc";
+        BotIsolationBody: {
+            isolation: components["schemas"]["BotIsolation"];
         };
         RegisteredBot: {
             grn: string;
             name: string;
-            representative: boolean;
+            /** @enum {string} */
+            state: "requested" | "invited" | "active" | "ended";
+            /** @enum {string} */
+            startedBy: "owner" | "organization";
+            runsOn?: components["schemas"]["BotRunsOn"];
+            isolation?: components["schemas"]["BotIsolation"];
+            /** @description For a bot on a member's PC: that the PC's owner and their personal bot can open it. */
+            notice?: string;
+            /** @description The SOUL text. Only `getBotRegistration` answers it. */
+            soul?: string;
+            soulVersion?: number;
             owner: {
                 grn: string;
                 name: string;
             };
             /** Format: date-time */
-            registeredAt: string;
+            createdAt: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            /** Format: date-time */
+            endedAt?: string;
         };
         RegisteredBotList: {
             bots: components["schemas"]["RegisteredBot"][];
@@ -3677,10 +3756,6 @@ export interface components {
         contractVersion: string;
         /** @description Authentication provider name (`google`, `apple`). */
         provider: string;
-        /** @description The desktop's identifier, 1 to 128 characters, as it chose it. */
-        desktop: string;
-        /** @description A piece of mail's identifier. */
-        mail: string;
         /** @description A registered bot's identifier (the last GRN segment). */
         registeredBotSlug: string;
         /** @description Organization identifier (the last GRN segment). */
@@ -6358,151 +6433,6 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
-    registerDesktopBots: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The desktop's identifier, 1 to 128 characters, as it chose it. */
-                desktop: components["parameters"]["desktop"];
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RegisterDesktopBots"];
-            };
-        };
-        responses: {
-            /** @description The desktop's registered bots, as held. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RegisteredBotList"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    endDesktopRegistration: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The desktop's identifier, 1 to 128 characters, as it chose it. */
-                desktop: components["parameters"]["desktop"];
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Nothing of the desktop is registered in the organization. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    listDesktopMail: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The desktop's identifier, 1 to 128 characters, as it chose it. */
-                desktop: components["parameters"]["desktop"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The waiting mail. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BotMailList"];
-                };
-            };
-            401: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    takeDesktopMail: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The desktop's identifier, 1 to 128 characters, as it chose it. */
-                desktop: components["parameters"]["desktop"];
-                /** @description A piece of mail's identifier. */
-                mail: components["parameters"]["mail"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The mail is taken. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    replyToDesktopMail: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The desktop's identifier, 1 to 128 characters, as it chose it. */
-                desktop: components["parameters"]["desktop"];
-                /** @description A piece of mail's identifier. */
-                mail: components["parameters"]["mail"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BotMailBody"];
-            };
-        };
-        responses: {
-            /** @description The reply. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BotMail"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
     listMyBotReplies: {
         parameters: {
             query?: {
@@ -6540,7 +6470,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The registered bots. */
+            /** @description The active registered bots. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -6552,6 +6482,295 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    requestBotRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotOffer"];
+            };
+        };
+        responses: {
+            /** @description The registration, as `requested`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredBot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotRegistrations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registrations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredBotList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    inviteBotRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotInvitation"];
+            };
+        };
+        responses: {
+            /** @description The registration, as `invited`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredBot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getBotRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredBot"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    endBotRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registration is ended. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    reviseBotSoul: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotSoul"];
+            };
+        };
+        responses: {
+            /** @description The registration with the new SOUL. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredBot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    approveBotRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotApproval"];
+            };
+        };
+        responses: {
+            /** @description The active registration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredBot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    acceptBotInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotOffer"];
+            };
+        };
+        responses: {
+            /** @description The active registration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredBot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setBotIsolation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotIsolationBody"];
+            };
+        };
+        responses: {
+            /** @description The registration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredBot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -6586,6 +6805,8 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

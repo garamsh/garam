@@ -21,7 +21,7 @@ import (
 	"github.com/garamsh/garam/platform/internal/registration/postgres/db"
 )
 
-// Store keeps registered bots and their mail.
+// Store keeps registrations and their mail.
 type Store struct {
 	pool *pgxpool.Pool
 	q    *db.Queries
@@ -32,59 +32,144 @@ var _ registration.Store = (*Store)(nil)
 // New constructs a Postgres-backed store.
 func New(pool *pgxpool.Pool) *Store { return &Store{pool: pool, q: db.New(pool)} }
 
-func (s *Store) Replace(ctx context.Context, org, owner grn.GRN, desktop string, entries []registration.Entry) ([]registration.Bot, error) {
+func (s *Store) Request(ctx context.Context, org, owner grn.GRN, offer registration.Offer) (registration.Bot, error) {
+	return s.insert(ctx, org, owner, registration.StateRequested, registration.StartedByOwner, offer, registration.ErrMemberNotFound)
+}
+
+func (s *Store) Invite(ctx context.Context, org, owner grn.GRN, name string) (registration.Bot, error) {
+	return s.insert(ctx, org, owner, registration.StateInvited, registration.StartedByOrganization,
+		registration.Offer{Name: name}, registration.ErrMemberNotFound)
+}
+
+// insert writes a registration of owner, a member of org, within the
+// member's bounds. The member's row is held first, so two registrations
+// of one member are counted one after the other.
+func (s *Store) insert(
+	ctx context.Context, org, owner grn.GRN, state registration.State, by registration.Starter,
+	offer registration.Offer, noMember error,
+) (registration.Bot, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return nil, errorx.Wrap(err, "begin", errorx.KindUnavailable)
+		return registration.Bot{}, errorx.Wrap(err, "begin", errorx.KindUnavailable)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := s.q.WithTx(tx)
-	// The count and the writes run in one transaction, and the owner's
-	// membership row is held first so two registrations of one member
-	// count one after the other.
-	if err := q.HoldMembership(ctx, db.HoldMembershipParams{OrgGrn: org.String(), UserGrn: owner.String()}); err != nil {
-		return nil, pgxerr.Classify(err, "hold membership", registration.ErrBotNotFound, nil)
+	if _, err := q.HoldMembership(ctx, db.HoldMembershipParams{OrgGrn: org.String(), UserGrn: owner.String()}); err != nil {
+		return registration.Bot{}, pgxerr.Classify(err, "hold membership", noMember, nil)
 	}
-	others, err := q.CountOtherDesktops(ctx, db.CountOtherDesktopsParams{OrgGrn: org.String(), OwnerGrn: owner.String(), Desktop: desktop})
+	held, err := q.CountRegistrations(ctx, db.CountRegistrationsParams{OrgGrn: org.String(), OwnerGrn: owner.String()})
 	if err != nil {
-		return nil, pgxerr.Classify(err, "count desktops", nil, nil)
+		return registration.Bot{}, pgxerr.Classify(err, "count registrations", nil, nil)
 	}
-	if int(others) >= registration.MaxDesktops {
-		return nil, registration.ErrTooManyDesktops
+	if int(held.Open) >= registration.MaxOpen || int(held.Total) >= registration.MaxRecords {
+		return registration.Bot{}, registration.ErrTooManyRegistrations
 	}
-	keep := make([]string, 0, len(entries))
-	for _, e := range entries {
-		id, err := newIdentifier()
-		if err != nil {
-			return nil, err
-		}
-		_, err = q.UpsertRegisteredBot(ctx, db.UpsertRegisteredBotParams{
-			Grn: registration.NewBotGRN(org, id).String(), OrgGrn: org.String(), OwnerGrn: owner.String(),
-			Desktop: desktop, LocalID: e.LocalID, Kind: string(e.Kind), Name: e.Name,
-		})
-		if err != nil {
-			return nil, pgxerr.Classify(err, "register bot", nil, nil)
-		}
-		keep = append(keep, e.LocalID)
-	}
-	err = q.DeleteRegisteredBotsExcept(ctx, db.DeleteRegisteredBotsExceptParams{
-		OrgGrn: org.String(), OwnerGrn: owner.String(), Desktop: desktop, Keep: keep,
-	})
+	id, err := newIdentifier()
 	if err != nil {
-		return nil, pgxerr.Classify(err, "remove registrations", nil, nil)
+		return registration.Bot{}, err
 	}
-	rows, err := q.ListRegisteredBotsOfDesktop(ctx, db.ListRegisteredBotsOfDesktopParams{
-		OrgGrn: org.String(), OwnerGrn: owner.String(), Desktop: desktop,
-	})
-	if err != nil {
-		return nil, pgxerr.Classify(err, "list registrations", nil, nil)
+	bot := registration.NewBotGRN(org, id)
+	params := db.InsertRegisteredBotParams{
+		Grn: bot.String(), OrgGrn: org.String(), OwnerGrn: owner.String(), Name: offer.Name,
+		State: string(state), StartedBy: string(by),
+	}
+	if state != registration.StateInvited {
+		params.RunsOn = pgtype.Text{String: string(offer.RunsOn), Valid: true}
+		params.Isolation = pgtype.Text{String: string(offer.Isolation), Valid: true}
+		params.Soul = pgtype.Text{String: offer.Soul, Valid: true}
+		params.SoulVersion = pgtype.Int4{Int32: 1, Valid: true}
+	}
+	if err := q.InsertRegisteredBot(ctx, params); err != nil {
+		return registration.Bot{}, pgxerr.Classify(err, "register bot", nil, nil)
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return nil, errorx.Wrap(err, "commit", errorx.KindUnavailable)
+		return registration.Bot{}, errorx.Wrap(err, "commit", errorx.KindUnavailable)
+	}
+	return s.read(ctx, bot)
+}
+
+func (s *Store) ReviseSoul(ctx context.Context, bot, owner grn.GRN, soul string) (registration.Bot, error) {
+	_, err := s.q.ReviseRegisteredBotSoul(ctx, db.ReviseRegisteredBotSoulParams{
+		Soul: text(soul), Grn: bot.String(), OwnerGrn: owner.String(),
+	})
+	if err != nil {
+		return registration.Bot{}, s.refused(ctx, err, bot, &owner, "revise the SOUL")
+	}
+	return s.read(ctx, bot)
+}
+
+func (s *Store) Approve(ctx context.Context, bot grn.GRN, soulVersion int) (registration.Bot, error) {
+	_, err := s.q.ApproveRegisteredBot(ctx, db.ApproveRegisteredBotParams{Grn: bot.String(), SoulVersion: pgtype.Int4{Int32: int32(soulVersion), Valid: true}})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			// The update selects the row and the version, so no row is
+			// no bot, a bot not requested, or a SOUL revised since.
+			held, err := s.Get(ctx, bot)
+			if err != nil {
+				return registration.Bot{}, err
+			}
+			if held.State != registration.StateRequested {
+				return registration.Bot{}, registration.ErrWrongState
+			}
+			return registration.Bot{}, registration.ErrSoulChanged
+		}
+		return registration.Bot{}, pgxerr.Classify(err, "approve registration", nil, nil)
+	}
+	return s.read(ctx, bot)
+}
+
+func (s *Store) Accept(ctx context.Context, bot, owner grn.GRN, offer registration.Offer) (registration.Bot, error) {
+	_, err := s.q.AcceptRegisteredBotInvitation(ctx, db.AcceptRegisteredBotInvitationParams{
+		Name: offer.Name, RunsOn: text(string(offer.RunsOn)), Isolation: text(string(offer.Isolation)),
+		Soul: text(offer.Soul), Grn: bot.String(), OwnerGrn: owner.String(),
+	})
+	if err != nil {
+		return registration.Bot{}, s.refused(ctx, err, bot, &owner, "accept invitation")
+	}
+	return s.read(ctx, bot)
+}
+
+func (s *Store) SetIsolation(ctx context.Context, bot, owner grn.GRN, isolation registration.Isolation) (registration.Bot, error) {
+	_, err := s.q.SetRegisteredBotIsolation(ctx, db.SetRegisteredBotIsolationParams{
+		Isolation: text(string(isolation)), Grn: bot.String(), OwnerGrn: owner.String(),
+	})
+	if err != nil {
+		return registration.Bot{}, s.refused(ctx, err, bot, &owner, "set isolation")
+	}
+	return s.read(ctx, bot)
+}
+
+// refused tells why a transition of one owner's registration changed no
+// row: no such registration of that owner, or one in another state.
+// Another owner's registration is not found, never refused with a
+// reason.
+func (s *Store) refused(ctx context.Context, err error, bot grn.GRN, owner *grn.GRN, op string) error {
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return pgxerr.Classify(err, op, nil, nil)
+	}
+	held, err := s.Get(ctx, bot)
+	if err != nil {
+		return err
+	}
+	if owner != nil && held.Owner != *owner {
+		return registration.ErrBotNotFound
+	}
+	return registration.ErrWrongState
+}
+
+func (s *Store) End(ctx context.Context, bot grn.GRN) error {
+	err := s.q.EndRegisteredBot(ctx, bot.String())
+	return pgxerr.Classify(err, "end registration", nil, nil)
+}
+
+func (s *Store) ListActive(ctx context.Context, org grn.GRN) ([]registration.Bot, error) {
+	rows, err := s.q.ListActiveRegisteredBots(ctx, db.ListActiveRegisteredBotsParams{OrgGrn: org.String(), Max: registration.MaxListed})
+	if err != nil {
+		return nil, pgxerr.Classify(err, "list registered bots", nil, nil)
 	}
 	out := make([]registration.Bot, 0, len(rows))
 	for _, r := range rows {
-		b, err := bot(r.Grn, r.OrgGrn, r.OwnerGrn, r.OwnerName, r.Desktop, r.LocalID, r.Kind, r.Name, r.RegisteredAt)
+		b, err := bot(r.RegisteredBot, r.OwnerName)
 		if err != nil {
 			return nil, err
 		}
@@ -93,21 +178,18 @@ func (s *Store) Replace(ctx context.Context, org, owner grn.GRN, desktop string,
 	return out, nil
 }
 
-func (s *Store) End(ctx context.Context, org, owner grn.GRN, desktop string) error {
-	err := s.q.DeleteRegisteredBotsExcept(ctx, db.DeleteRegisteredBotsExceptParams{
-		OrgGrn: org.String(), OwnerGrn: owner.String(), Desktop: desktop, Keep: []string{},
-	})
-	return pgxerr.Classify(err, "end registration", nil, nil)
-}
-
-func (s *Store) ListByOrg(ctx context.Context, org grn.GRN) ([]registration.Bot, error) {
-	rows, err := s.q.ListRegisteredBotsOfOrg(ctx, db.ListRegisteredBotsOfOrgParams{OrgGrn: org.String(), Max: registration.MaxListed})
+func (s *Store) ListAll(ctx context.Context, org grn.GRN, owner *grn.GRN) ([]registration.Bot, error) {
+	params := db.ListRegisteredBotsParams{OrgGrn: org.String(), Max: registration.MaxListed}
+	if owner != nil {
+		params.OwnerGrn = text(owner.String())
+	}
+	rows, err := s.q.ListRegisteredBots(ctx, params)
 	if err != nil {
-		return nil, pgxerr.Classify(err, "list registered bots", nil, nil)
+		return nil, pgxerr.Classify(err, "list registrations", nil, nil)
 	}
 	out := make([]registration.Bot, 0, len(rows))
 	for _, r := range rows {
-		b, err := bot(r.Grn, r.OrgGrn, r.OwnerGrn, r.OwnerName, r.Desktop, r.LocalID, r.Kind, r.Name, r.RegisteredAt)
+		b, err := bot(r.RegisteredBot, r.OwnerName)
 		if err != nil {
 			return nil, err
 		}
@@ -117,12 +199,19 @@ func (s *Store) ListByOrg(ctx context.Context, org grn.GRN) ([]registration.Bot,
 }
 
 func (s *Store) Get(ctx context.Context, g grn.GRN) (*registration.Bot, error) {
+	b, err := s.read(ctx, g)
+	if err != nil {
+		return nil, err
+	}
+	return &b, nil
+}
+
+func (s *Store) read(ctx context.Context, g grn.GRN) (registration.Bot, error) {
 	r, err := s.q.GetRegisteredBot(ctx, g.String())
 	if err != nil {
-		return nil, pgxerr.Classify(err, "get registered bot", registration.ErrBotNotFound, nil)
+		return registration.Bot{}, pgxerr.Classify(err, "get registered bot", registration.ErrBotNotFound, nil)
 	}
-	b, err := bot(r.Grn, r.OrgGrn, r.OwnerGrn, r.OwnerName, r.Desktop, r.LocalID, r.Kind, r.Name, r.RegisteredAt)
-	return &b, err
+	return bot(r.RegisteredBot, r.OwnerName)
 }
 
 func (s *Store) Send(ctx context.Context, botGRN, person grn.GRN, body string) (registration.Mail, error) {
@@ -130,10 +219,15 @@ func (s *Store) Send(ctx context.Context, botGRN, person grn.GRN, body string) (
 		BotGrn: botGRN.String(), PersonGrn: person.String(), Body: body, MaxWaiting: registration.MaxWaiting,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		// The insert selects from the bot, so no row is either no bot
-		// or a full mailbox; the bot is read to tell them apart.
-		if _, err := s.q.GetRegisteredBot(ctx, botGRN.String()); err != nil {
-			return registration.Mail{}, pgxerr.Classify(err, "get registered bot", registration.ErrBotNotFound, nil)
+		// The insert selects from the active bot, so no row is no bot,
+		// a bot not active, or a full mailbox; the bot is read to tell
+		// them apart.
+		held, err := s.read(ctx, botGRN)
+		if err != nil {
+			return registration.Mail{}, err
+		}
+		if held.State != registration.StateActive {
+			return registration.Mail{}, registration.ErrNotActive
 		}
 		return registration.Mail{}, registration.ErrMailboxFull
 	}
@@ -143,10 +237,8 @@ func (s *Store) Send(ctx context.Context, botGRN, person grn.GRN, body string) (
 	return mail(r.ID, r.BotGrn, r.PersonGrn, r.Direction, r.Body, r.InReplyTo, r.CreatedAt)
 }
 
-func (s *Store) Waiting(ctx context.Context, owner grn.GRN, desktop string, max int) ([]registration.Mail, error) {
-	rows, err := s.q.ListWaitingMailOfDesktop(ctx, db.ListWaitingMailOfDesktopParams{
-		OwnerGrn: owner.String(), Desktop: desktop, Max: int32(max),
-	})
+func (s *Store) Waiting(ctx context.Context, botGRN grn.GRN, max int) ([]registration.Mail, error) {
+	rows, err := s.q.ListWaitingMailOfBot(ctx, db.ListWaitingMailOfBotParams{BotGrn: botGRN.String(), Max: int32(max)})
 	if err != nil {
 		return nil, pgxerr.Classify(err, "list waiting mail", nil, nil)
 	}
@@ -161,17 +253,15 @@ func (s *Store) Waiting(ctx context.Context, owner grn.GRN, desktop string, max 
 	return out, nil
 }
 
-func (s *Store) Take(ctx context.Context, owner grn.GRN, desktop, id string) error {
-	_, err := s.q.TakeRegisteredBotMail(ctx, db.TakeRegisteredBotMailParams{ID: id, OwnerGrn: owner.String(), Desktop: desktop})
-	return notFound(err, "take mail")
+func (s *Store) Take(ctx context.Context, botGRN grn.GRN, id string) error {
+	_, err := s.q.TakeRegisteredBotMail(ctx, db.TakeRegisteredBotMailParams{ID: id, BotGrn: botGRN.String()})
+	return pgxerr.Classify(err, "take mail", registration.ErrMailNotFound, nil)
 }
 
-func (s *Store) Reply(ctx context.Context, owner grn.GRN, desktop, id, body string) (registration.Mail, error) {
-	r, err := s.q.ReplyRegisteredBotMail(ctx, db.ReplyRegisteredBotMailParams{
-		ID: id, OwnerGrn: owner.String(), Desktop: desktop, Body: body,
-	})
+func (s *Store) Reply(ctx context.Context, botGRN grn.GRN, id, body string) (registration.Mail, error) {
+	r, err := s.q.ReplyRegisteredBotMail(ctx, db.ReplyRegisteredBotMailParams{ID: id, BotGrn: botGRN.String(), Body: body})
 	if err != nil {
-		return registration.Mail{}, pgxerr.Classify(notFoundOnly(err), "reply to mail", registration.ErrMailNotFound, registration.ErrAnswered)
+		return registration.Mail{}, pgxerr.Classify(err, "reply to mail", registration.ErrMailNotFound, registration.ErrAnswered)
 	}
 	return mail(r.ID, r.BotGrn, r.PersonGrn, r.Direction, r.Body, r.InReplyTo, r.CreatedAt)
 }
@@ -194,18 +284,8 @@ func (s *Store) Replies(ctx context.Context, person grn.GRN, before time.Time, m
 	return out, nil
 }
 
-// notFoundOnly leaves err for pgxerr.Classify, which reads a missing row as
-// the not found it is given.
-func notFoundOnly(err error) error { return err }
-
-// notFound answers mail the owner's desktop does not hold as missing,
-// so a desktop learns nothing about mail of another's.
-func notFound(err error, op string) error {
-	if errors.Is(err, pgx.ErrNoRows) {
-		return registration.ErrMailNotFound
-	}
-	return pgxerr.Classify(err, op, nil, nil)
-}
+// text is a present text column.
+func text(v string) pgtype.Text { return pgtype.Text{String: v, Valid: true} }
 
 // newIdentifier draws the identifier of a bot garam registers.
 func newIdentifier() (string, error) {
@@ -218,16 +298,19 @@ func newIdentifier() (string, error) {
 
 // bot reads a stored row, whose GRNs the database's constraints
 // admitted, so a failure to parse is the database's fault.
-func bot(g, org, owner, ownerName, desktop, local, kind, name string, at pgtype.Timestamptz) (registration.Bot, error) {
-	bg, err1 := grn.Parse(g)
-	og, err2 := grn.Parse(org)
-	ug, err3 := grn.Parse(owner)
+func bot(r db.RegisteredBot, ownerName string) (registration.Bot, error) {
+	bg, err1 := grn.Parse(r.Grn)
+	og, err2 := grn.Parse(r.OrgGrn)
+	ug, err3 := grn.Parse(r.OwnerGrn)
 	if err := errors.Join(err1, err2, err3); err != nil {
 		return registration.Bot{}, errorx.Wrap(err, "stored registered bot", errorx.KindInternal)
 	}
 	return registration.Bot{
-		GRN: bg, Organization: og, Owner: ug, OwnerName: ownerName, Desktop: desktop, LocalID: local,
-		Kind: registration.Kind(kind), Name: name, RegisteredAt: at.Time.UTC(),
+		GRN: bg, Organization: og, Owner: ug, OwnerName: ownerName, Name: r.Name,
+		State: registration.State(r.State), StartedBy: registration.Starter(r.StartedBy),
+		RunsOn: registration.RunsOn(r.RunsOn.String), Isolation: registration.Isolation(r.Isolation.String),
+		Soul: r.Soul.String, SoulVersion: int(r.SoulVersion.Int32),
+		CreatedAt: r.CreatedAt.Time.UTC(), DecidedAt: r.DecidedAt.Time.UTC(), EndedAt: r.EndedAt.Time.UTC(),
 	}, nil
 }
 

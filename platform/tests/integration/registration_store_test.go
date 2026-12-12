@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/grn"
 	"github.com/garamsh/garam/platform/internal/org"
 	orgpg "github.com/garamsh/garam/platform/internal/org/postgres"
 	"github.com/garamsh/garam/platform/internal/registration"
@@ -18,141 +18,201 @@ import (
 	userpg "github.com/garamsh/garam/platform/internal/user/postgres"
 )
 
-// TestRegistrationStore_RegistersMailsAndEnds holds #2501 against the
-// schema: a replaced set keeps the GRN of a bot held and drops the
-// others with their mail, mail goes to the owner's desktop alone, a
-// reply reaches the sender, and a person who leaves the organization
-// takes the registrations with them.
-func TestRegistrationStore_RegistersMailsAndEnds(t *testing.T) {
+// registrationWorld is an organization with the owner of a bot, a
+// member who writes to it and one who does not.
+type registrationWorld struct {
+	users         *userpg.Store
+	orgs          *orgpg.Store
+	store         registration.Store
+	org           grn.GRN
+	owner, sender grn.GRN
+}
+
+func newRegistrationWorld(t *testing.T, name string) registrationWorld {
+	t.Helper()
 	ctx := context.Background()
 	p := pool(t)
-	users, orgs, store := userpg.New(p), orgpg.New(p), registrationpg.New(p)
-
-	owner, sender, org1 := grnOf("user", "reg-owner"), grnOf("user", "reg-sender"), grnOf("org", "regorg")
-	require.NoError(t, users.Create(ctx, user.New(owner, "Ada")))
-	require.NoError(t, users.Create(ctx, user.New(sender, "Bob")))
-	require.NoError(t, orgs.CreateOrg(ctx, org.NewOrganization(org1, "regorg")))
-	require.NoError(t, orgs.AddMember(ctx, org.NewMembership(org1, owner, org.RoleMember)))
-	require.NoError(t, orgs.AddMember(ctx, org.NewMembership(org1, sender, org.RoleMember)))
-
-	rep := registration.Entry{LocalID: "assistant", Name: "Assistant", Kind: registration.KindRepresentative}
-	rev := registration.Entry{LocalID: "reviewer", Name: "Reviewer", Kind: registration.KindRegistered}
-	bots, err := store.Replace(ctx, org1, owner, "pc-1", []registration.Entry{rep, rev})
-	require.NoError(t, err)
-	require.Len(t, bots, 2)
-	assert.Equal(t, "Ada", bots[0].OwnerName)
-
-	again, err := store.Replace(ctx, org1, owner, "pc-1", []registration.Entry{{LocalID: "assistant", Name: "Renamed", Kind: registration.KindRepresentative}})
-	require.NoError(t, err)
-	require.Len(t, again, 1)
-	var kept registration.Bot
-	for _, b := range bots {
-		if b.LocalID == "assistant" {
-			kept = b
-		}
+	users, orgs := userpg.New(p), orgpg.New(p)
+	w := registrationWorld{
+		users: users, orgs: orgs, store: registrationpg.New(p), org: grnOf("org", name),
+		owner: grnOf("user", name+"-owner"), sender: grnOf("user", name+"-sender"),
 	}
-	assert.Equal(t, kept.GRN, again[0].GRN, "a bot held keeps its GRN")
-	assert.Equal(t, "Renamed", again[0].Name)
+	require.NoError(t, users.Create(ctx, user.New(w.owner, "Ada")))
+	require.NoError(t, users.Create(ctx, user.New(w.sender, "Bob")))
+	require.NoError(t, orgs.CreateOrg(ctx, org.NewOrganization(w.org, name)))
+	require.NoError(t, orgs.AddMember(ctx, org.NewMembership(w.org, w.owner, org.RoleMember)))
+	require.NoError(t, orgs.AddMember(ctx, org.NewMembership(w.org, w.sender, org.RoleMember)))
+	return w
+}
 
-	m, err := store.Send(ctx, kept.GRN, sender, "hello")
+var offer = registration.Offer{
+	Name: "Reviewer", Soul: "Reads pull requests.",
+	RunsOn: registration.RunsOnMemberPC, Isolation: registration.IsolationOnThisPC,
+}
+
+// TestRegistrationStore_TheHandshakeHoldsAgainstTheSchema holds #2501
+// against the schema: an offer waits until it is accepted for the SOUL
+// that was read, an invitation waits for its owner, mail reaches only
+// an active registration, ending keeps the record and its mail, and
+// a person who leaves the organization takes the registrations with
+// them.
+func TestRegistrationStore_TheHandshakeHoldsAgainstTheSchema(t *testing.T) {
+	ctx := context.Background()
+	w := newRegistrationWorld(t, "reghand")
+
+	b, err := w.store.Request(ctx, w.org, w.owner, offer)
 	require.NoError(t, err)
-	waiting, err := store.Waiting(ctx, owner, "pc-1", registration.MaxMail)
+	assert.Equal(t, registration.StateRequested, b.State)
+	assert.Equal(t, registration.StartedByOwner, b.StartedBy)
+	assert.Equal(t, 1, b.SoulVersion)
+	assert.Equal(t, "Ada", b.OwnerName)
+	assert.Equal(t, "Reads pull requests.", b.Soul)
+
+	_, err = w.store.Send(ctx, b.GRN, w.sender, "too early")
+	assert.ErrorIs(t, err, registration.ErrNotActive)
+	_, err = w.store.ReviseSoul(ctx, b.GRN, w.sender, "not mine")
+	assert.ErrorIs(t, err, registration.ErrBotNotFound, "another member's registration is not found")
+	revised, err := w.store.ReviseSoul(ctx, b.GRN, w.owner, "Reads and answers.")
+	require.NoError(t, err)
+	assert.Equal(t, 2, revised.SoulVersion)
+	_, err = w.store.Approve(ctx, b.GRN, 1)
+	assert.ErrorIs(t, err, registration.ErrSoulChanged, "the version that was read is what is accepted")
+	active, err := w.store.Approve(ctx, b.GRN, 2)
+	require.NoError(t, err)
+	assert.Equal(t, registration.StateActive, active.State)
+	assert.False(t, active.DecidedAt.IsZero())
+	_, err = w.store.Approve(ctx, b.GRN, 2)
+	assert.ErrorIs(t, err, registration.ErrWrongState, "accepted once")
+	_, err = w.store.ReviseSoul(ctx, b.GRN, w.owner, "late")
+	assert.ErrorIs(t, err, registration.ErrWrongState)
+
+	iso, err := w.store.SetIsolation(ctx, b.GRN, w.owner, registration.IsolationIsolated)
+	require.NoError(t, err)
+	assert.Equal(t, registration.IsolationIsolated, iso.Isolation)
+
+	m, err := w.store.Send(ctx, b.GRN, w.sender, "hello")
+	require.NoError(t, err)
+	waiting, err := w.store.Waiting(ctx, b.GRN, registration.MaxMail)
 	require.NoError(t, err)
 	require.Len(t, waiting, 1)
-	other, err := store.Waiting(ctx, owner, "pc-2", registration.MaxMail)
-	require.NoError(t, err)
-	assert.Empty(t, other, "another desktop is not given the mail")
-	_, err = store.Reply(ctx, sender, "pc-1", m.ID, "mine?")
-	assert.True(t, errorx.IsKind(err, errorx.KindNotFound), "only the owner's desktop answers")
-
-	reply, err := store.Reply(ctx, owner, "pc-1", m.ID, "hi back")
+	reply, err := w.store.Reply(ctx, b.GRN, m.ID, "hi back")
 	require.NoError(t, err)
 	assert.Equal(t, m.ID, reply.InReplyTo)
-	replies, err := store.Replies(ctx, sender, time.Now().Add(time.Minute), registration.MaxMail)
+	replies, err := w.store.Replies(ctx, w.sender, time.Now().Add(time.Minute), registration.MaxMail)
 	require.NoError(t, err)
 	require.Len(t, replies, 1)
-	require.NoError(t, store.Take(ctx, owner, "pc-1", m.ID))
-	require.NoError(t, store.Take(ctx, owner, "pc-1", m.ID), "taking twice changes nothing")
-	waiting, err = store.Waiting(ctx, owner, "pc-1", registration.MaxMail)
-	require.NoError(t, err)
-	assert.Empty(t, waiting)
+	require.NoError(t, w.store.Take(ctx, b.GRN, m.ID))
+	require.NoError(t, w.store.Take(ctx, b.GRN, m.ID), "taking twice changes nothing")
 
-	_, err = store.Send(ctx, registration.NewBotGRN(org1, "reg-missing"), sender, "x")
-	assert.True(t, errorx.IsKind(err, errorx.KindNotFound))
-
-	require.NoError(t, orgs.RemoveMember(ctx, org1, owner, org.RoleMember))
-	listed, err := store.ListByOrg(ctx, org1)
+	listed, err := w.store.ListActive(ctx, w.org)
 	require.NoError(t, err)
-	assert.Empty(t, listed, "leaving the organization takes the registrations")
-	require.NoError(t, store.End(ctx, org1, owner, "pc-1"), "ending what is not held changes nothing")
+	require.Len(t, listed, 1)
+	assert.Equal(t, registration.RunsOnMemberPC, listed[0].RunsOn)
+
+	require.NoError(t, w.store.End(ctx, b.GRN))
+	require.NoError(t, w.store.End(ctx, b.GRN), "ending twice changes nothing")
+	kept, err := w.store.Get(ctx, b.GRN)
+	require.NoError(t, err, "the record stays")
+	assert.Equal(t, registration.StateEnded, kept.State)
+	assert.False(t, kept.EndedAt.IsZero())
+	listed, err = w.store.ListActive(ctx, w.org)
+	require.NoError(t, err)
+	assert.Empty(t, listed)
+	_, err = w.store.Send(ctx, b.GRN, w.sender, "after the end")
+	assert.ErrorIs(t, err, registration.ErrNotActive)
+	replies, err = w.store.Replies(ctx, w.sender, time.Now().Add(time.Minute), registration.MaxMail)
+	require.NoError(t, err)
+	assert.Len(t, replies, 1, "the mail stays with the organization")
+	_, err = w.store.Send(ctx, registration.NewBotGRN(w.org, "reg-missing"), w.sender, "x")
+	assert.ErrorIs(t, err, registration.ErrBotNotFound)
+
+	all, err := w.store.ListAll(ctx, w.org, nil)
+	require.NoError(t, err)
+	assert.Len(t, all, 1)
+	require.NoError(t, w.orgs.RemoveMember(ctx, w.org, w.owner, org.RoleMember))
+	all, err = w.store.ListAll(ctx, w.org, nil)
+	require.NoError(t, err)
+	assert.Empty(t, all, "leaving the organization takes the registrations")
+}
+
+// TestRegistrationStore_AnInvitationWaitsForItsOwner holds the other
+// direction of the handshake.
+func TestRegistrationStore_AnInvitationWaitsForItsOwner(t *testing.T) {
+	ctx := context.Background()
+	w := newRegistrationWorld(t, "reginv")
+	outsider := grnOf("user", "reginv-outsider")
+	require.NoError(t, w.users.Create(ctx, user.New(outsider, "Eve")))
+	_, err := w.store.Invite(ctx, w.org, outsider, "Triage")
+	assert.ErrorIs(t, err, registration.ErrMemberNotFound, "only a member is invited")
+
+	b, err := w.store.Invite(ctx, w.org, w.owner, "Triage")
+	require.NoError(t, err)
+	assert.Equal(t, registration.StateInvited, b.State)
+	assert.Equal(t, registration.StartedByOrganization, b.StartedBy)
+	assert.Zero(t, b.SoulVersion, "an invitation holds no SOUL")
+	_, err = w.store.Approve(ctx, b.GRN, 1)
+	assert.ErrorIs(t, err, registration.ErrWrongState, "the organization cannot accept for the owner")
+	_, err = w.store.Accept(ctx, b.GRN, w.sender, offer)
+	assert.ErrorIs(t, err, registration.ErrBotNotFound, "another member cannot accept it")
+	got, err := w.store.Accept(ctx, b.GRN, w.owner, offer)
+	require.NoError(t, err)
+	assert.Equal(t, registration.StateActive, got.State)
+	assert.Equal(t, "Reads pull requests.", got.Soul)
+	assert.Equal(t, 1, got.SoulVersion)
+	_, err = w.store.Accept(ctx, b.GRN, w.owner, offer)
+	assert.ErrorIs(t, err, registration.ErrWrongState)
 }
 
 // TestRegistrationStore_HoldsItsLimits holds what keeps one member from
-// filling the tables: a member's eleventh desktop, a mailbox past what
-// a desktop may leave untaken, a second reply to one piece of mail,
-// mail after the registration ended, mail of a sender who left, and
-// replies read in pages.
+// filling the tables: more registrations than a member may hold open or
+// in all, a mailbox past what a bot may leave untaken, a second reply
+// to one piece of mail, and replies read in pages.
 func TestRegistrationStore_HoldsItsLimits(t *testing.T) {
 	ctx := context.Background()
-	p := pool(t)
-	users, orgs, store := userpg.New(p), orgpg.New(p), registrationpg.New(p)
-	owner, sender, o := grnOf("user", "lim-owner"), grnOf("user", "lim-sender"), grnOf("org", "limorg")
-	require.NoError(t, users.Create(ctx, user.New(owner, "Ada")))
-	require.NoError(t, users.Create(ctx, user.New(sender, "Bob")))
-	require.NoError(t, orgs.CreateOrg(ctx, org.NewOrganization(o, "limorg")))
-	require.NoError(t, orgs.AddMember(ctx, org.NewMembership(o, owner, org.RoleMember)))
-	require.NoError(t, orgs.AddMember(ctx, org.NewMembership(o, sender, org.RoleMember)))
-	rep := []registration.Entry{{LocalID: "a", Name: "A", Kind: registration.KindRepresentative}}
+	w := newRegistrationWorld(t, "reglim")
 
-	for i := 0; i < registration.MaxDesktops; i++ {
-		_, err := store.Replace(ctx, o, owner, "pc-"+strconv.Itoa(i), rep)
-		require.NoError(t, err)
-	}
-	_, err := store.Replace(ctx, o, owner, "pc-extra", rep)
-	assert.ErrorIs(t, err, registration.ErrTooManyDesktops)
-	_, err = store.Replace(ctx, o, owner, "pc-0", rep)
-	assert.NoError(t, err, "a desktop held may register again at the limit")
-	for i := 1; i < registration.MaxDesktops; i++ {
-		require.NoError(t, store.End(ctx, o, owner, "pc-"+strconv.Itoa(i)))
-	}
-
-	bots, err := store.Replace(ctx, o, owner, "pc-0", rep)
-	require.NoError(t, err)
-	bot := bots[0].GRN
-	var first registration.Mail
-	for i := 0; i < registration.MaxWaiting; i++ {
-		m, err := store.Send(ctx, bot, sender, "m"+strconv.Itoa(i))
+	var first registration.Bot
+	for i := 0; i < registration.MaxOpen; i++ {
+		b, err := w.store.Request(ctx, w.org, w.owner, offer)
 		require.NoError(t, err)
 		if i == 0 {
-			first = m
+			first = b
 		}
 	}
-	_, err = store.Send(ctx, bot, sender, "one too many")
+	_, err := w.store.Request(ctx, w.org, w.owner, offer)
+	assert.ErrorIs(t, err, registration.ErrTooManyRegistrations)
+	_, err = w.store.Invite(ctx, w.org, w.owner, "Triage")
+	assert.ErrorIs(t, err, registration.ErrTooManyRegistrations, "an invitation counts too")
+	require.NoError(t, w.store.End(ctx, first.GRN))
+	_, err = w.store.Request(ctx, w.org, w.owner, offer)
+	assert.NoError(t, err, "ending makes room among the open ones")
+
+	mailer, err := w.store.Request(ctx, w.org, w.sender, offer)
+	require.NoError(t, err)
+	_, err = w.store.Approve(ctx, mailer.GRN, 1)
+	require.NoError(t, err)
+	var firstMail registration.Mail
+	for i := 0; i < registration.MaxWaiting; i++ {
+		m, err := w.store.Send(ctx, mailer.GRN, w.owner, "m"+strconv.Itoa(i))
+		require.NoError(t, err)
+		if i == 0 {
+			firstMail = m
+		}
+	}
+	_, err = w.store.Send(ctx, mailer.GRN, w.owner, "one too many")
 	assert.ErrorIs(t, err, registration.ErrMailboxFull)
-	require.NoError(t, store.Take(ctx, owner, "pc-0", first.ID))
-	_, err = store.Send(ctx, bot, sender, "room again")
+	require.NoError(t, w.store.Take(ctx, mailer.GRN, firstMail.ID))
+	_, err = w.store.Send(ctx, mailer.GRN, w.owner, "room again")
 	assert.NoError(t, err, "taking mail makes room")
 
-	_, err = store.Reply(ctx, owner, "pc-0", first.ID, "one")
+	_, err = w.store.Reply(ctx, mailer.GRN, firstMail.ID, "one")
 	require.NoError(t, err)
-	_, err = store.Reply(ctx, owner, "pc-0", first.ID, "two")
+	_, err = w.store.Reply(ctx, mailer.GRN, firstMail.ID, "two")
 	assert.ErrorIs(t, err, registration.ErrAnswered, "mail is answered once")
-
-	newest, err := store.Replies(ctx, sender, time.Now().Add(time.Minute), 1)
+	newest, err := w.store.Replies(ctx, w.owner, time.Now().Add(time.Minute), 1)
 	require.NoError(t, err)
 	require.Len(t, newest, 1)
-	older, err := store.Replies(ctx, sender, newest[0].CreatedAt, registration.MaxMail)
+	older, err := w.store.Replies(ctx, w.owner, newest[0].CreatedAt, registration.MaxMail)
 	require.NoError(t, err)
 	assert.Empty(t, older, "a page before the oldest reply holds none")
-
-	require.NoError(t, orgs.RemoveMember(ctx, o, sender, org.RoleMember))
-	waiting, err := store.Waiting(ctx, owner, "pc-0", registration.MaxMail)
-	require.NoError(t, err)
-	assert.Empty(t, waiting, "mail of a sender who left is not delivered")
-	_, err = store.Reply(ctx, owner, "pc-0", first.ID, "late")
-	assert.True(t, errorx.IsKind(err, errorx.KindNotFound) || errorx.IsKind(err, errorx.KindAlreadyExists))
-
-	require.NoError(t, store.End(ctx, o, owner, "pc-0"))
-	_, err = store.Send(ctx, bot, owner, "after the end")
-	assert.ErrorIs(t, err, registration.ErrBotNotFound, "mail to a bot whose registration ended")
 }

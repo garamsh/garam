@@ -97,11 +97,12 @@ deployment with no service address fails at start rather than
 deciding some other way.
 
 **Mail to a registered personal bot is not in this queue**
-([ADR-0251](./adr/0251-a-registered-personal-bot-is-a-record-the-organization-addresses-by-mail-its-owners-desktop-takes.md)).
+([ADR-0251](./adr/0251-a-registered-personal-bot-is-a-soul-its-owner-hands-an-organization-by-a-handshake-and-nothing-else-of-it-crosses.md)).
 No agent process claims it, so the execution fence and the per-claim
-signature have no one to bind: its owner's desktop reads it under the
-owner's session, and [organizations.md](./organizations.md) states the
-routes.
+signature have no one to bind. It is stored for an active registration
+only, and nothing reads it yet: the bot's own credential is #2775, and
+the owner's session does not read it. [organizations.md](./organizations.md)
+states the routes.
 
 The queue is a table and never a connection, so any garam instance can
 hand any recipient's message to a reader and no process holds anything

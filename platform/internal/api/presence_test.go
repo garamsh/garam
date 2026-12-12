@@ -344,3 +344,29 @@ func TestPresence_AReportComingSoonerThanTheFloorChangesNothing(t *testing.T) {
 	assert.True(t, f.store.entries[org][member].SeenAt.After(first.Add(-time.Second)))
 	assert.Equal(t, 2, f.store.refused)
 }
+
+func TestPresence_ARegisteredBotReportsForItselfWithItsOwnCredential(t *testing.T) {
+	f := newPresenceFixture(t)
+	bot, token := f.activeBot(t)
+	o := orgGRNOf(f.slug)
+	f.store.participants[o][bot.Grn] = true
+	f.store.botOwners[o][bot.Grn] = userGRNOf("member-sub").String()
+	path := f.botPath(bot, "/presence")
+
+	assert.Equal(t, http.StatusNoContent, f.bearerDo(t, "PUT", path, `{"status":"online"}`, token).Code)
+	assert.Equal(t, apigen.Online, f.statuses(t, f.admin, f.path("/presence"))[bot.Grn])
+
+	assert.Equal(t, http.StatusBadRequest, f.bearerDo(t, "PUT", path, `{"status":"busy"}`, token).Code)
+	assert.Equal(t, http.StatusUnauthorized, f.do(t, "PUT", path, `{"status":"away"}`, f.member).Code,
+		"the owner's session does not report as the bot")
+	assert.Equal(t, http.StatusUnauthorized, f.do(t, "PUT", path, `{"status":"away"}`, f.admin).Code)
+
+	// The write floor holds for a bot as for a member.
+	assert.Equal(t, http.StatusNoContent, f.bearerDo(t, "PUT", path, `{"status":"online"}`, token).Code)
+	assert.Equal(t, 1, f.store.refused)
+
+	// A registration that is no longer active is not found, whatever
+	// the credential still says.
+	delete(f.store.botOwners[o], bot.Grn)
+	assert.Equal(t, http.StatusNotFound, f.bearerDo(t, "PUT", path, `{"status":"online"}`, token).Code)
+}

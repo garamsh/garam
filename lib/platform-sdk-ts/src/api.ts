@@ -1748,6 +1748,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/registered-bots/{bot}/presence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Report that a registered bot is online, away or offline. Presents the bot's credential.
+         * @description The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+         */
+        put: operations["reportRegisteredBotPresence"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/registered-bots/{bot}/access": {
         parameters: {
             query?: never;
@@ -4833,6 +4853,9 @@ export interface components {
             status: components["schemas"]["PresenceStatus"];
             /** @description The GRN of an active registered bot the caller owns; absent for the caller. */
             who?: string;
+        };
+        BotPresenceReport: {
+            status: components["schemas"]["PresenceStatus"];
         };
         /** @enum {string} */
         WorkState: "working" | "waiting" | "done";
@@ -8476,6 +8499,37 @@ export interface operations {
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    reportRegisteredBotPresence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotPresenceReport"];
+            };
+        };
+        responses: {
+            /** @description Recorded, or turned away by the write floor. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

@@ -2311,6 +2311,11 @@ type BotPermissionCheckResult struct {
 // BotPermissionCheckResultDecision defines model for BotPermissionCheckResult.Decision.
 type BotPermissionCheckResultDecision string
 
+// BotPresenceReport defines model for BotPresenceReport.
+type BotPresenceReport struct {
+	Status PresenceStatus `json:"status"`
+}
+
 // BotRunsOn defines model for BotRunsOn.
 type BotRunsOn string
 
@@ -4739,6 +4744,9 @@ type SendRegisteredBotMailJSONRequestBody = BotMailBody
 // ReplyRegisteredBotMailJSONRequestBody defines body for ReplyRegisteredBotMail for application/json ContentType.
 type ReplyRegisteredBotMailJSONRequestBody = BotMailBody
 
+// ReportRegisteredBotPresenceJSONRequestBody defines body for ReportRegisteredBotPresence for application/json ContentType.
+type ReportRegisteredBotPresenceJSONRequestBody = BotPresenceReport
+
 // SetBotRunsOnJSONRequestBody defines body for SetBotRunsOn for application/json ContentType.
 type SetBotRunsOnJSONRequestBody = BotRunsOnBody
 
@@ -6996,6 +7004,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
 	TakeRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportRegisteredBotPresenceWithBody Report that a registered bot is online, away or offline. Presents the bot's credential.
+	//
+	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
+	ReportRegisteredBotPresenceWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportRegisteredBotPresence Report that a registered bot is online, away or offline. Presents the bot's credential.
+	//
+	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
+	ReportRegisteredBotPresence(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReportRegisteredBotPresenceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetBotRunsOnWithBody Set where a registered bot runs. Requires being its owner.
 	//
@@ -12029,6 +12055,44 @@ func (c *Client) ReplyRegisteredBotMail(ctx context.Context, org Org, registered
 // Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
 func (c *Client) TakeRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewTakeRegisteredBotMailRequest(c.Server, org, registeredBotSlug, registeredBotMailId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportRegisteredBotPresenceWithBody Report that a registered bot is online, away or offline. Presents the bot's credential.
+//
+// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
+func (c *Client) ReportRegisteredBotPresenceWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportRegisteredBotPresenceRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportRegisteredBotPresence Report that a registered bot is online, away or offline. Presents the bot's credential.
+//
+// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
+func (c *Client) ReportRegisteredBotPresence(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReportRegisteredBotPresenceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportRegisteredBotPresenceRequest(c.Server, org, registeredBotSlug, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21619,6 +21683,60 @@ func NewTakeRegisteredBotMailRequest(server string, org Org, registeredBotSlug R
 	return req, nil
 }
 
+// NewReportRegisteredBotPresenceRequest calls the generic ReportRegisteredBotPresence builder with application/json body
+func NewReportRegisteredBotPresenceRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body ReportRegisteredBotPresenceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReportRegisteredBotPresenceRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewReportRegisteredBotPresenceRequestWithBody constructs an http.Request for the ReportRegisteredBotPresence method, with any body, and a specified content type
+func NewReportRegisteredBotPresenceRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/presence"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewSetBotRunsOnRequest calls the generic SetBotRunsOn builder with application/json body
 func NewSetBotRunsOnRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body SetBotRunsOnJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -24952,6 +25070,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
 	TakeRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*TakeRegisteredBotMailResponse, error)
+
+	// ReportRegisteredBotPresenceWithBodyWithResponse Report that a registered bot is online, away or offline. Presents the bot's credential.
+	//
+	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
+	ReportRegisteredBotPresenceWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportRegisteredBotPresenceResponse, error)
+
+	// ReportRegisteredBotPresenceWithResponse Report that a registered bot is online, away or offline. Presents the bot's credential.
+	//
+	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
+	ReportRegisteredBotPresenceWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReportRegisteredBotPresenceJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportRegisteredBotPresenceResponse, error)
 
 	// SetBotRunsOnWithBodyWithResponse Set where a registered bot runs. Requires being its owner.
 	//
@@ -38465,6 +38601,68 @@ func (r TakeRegisteredBotMailResponse) ContentType() string {
 	return ""
 }
 
+type ReportRegisteredBotPresenceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReportRegisteredBotPresenceResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReportRegisteredBotPresenceResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReportRegisteredBotPresenceResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReportRegisteredBotPresenceResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReportRegisteredBotPresenceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReportRegisteredBotPresenceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReportRegisteredBotPresenceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReportRegisteredBotPresenceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SetBotRunsOnResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -43749,6 +43947,36 @@ func (c *ClientWithResponses) TakeRegisteredBotMailWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseTakeRegisteredBotMailResponse(rsp)
+}
+
+// ReportRegisteredBotPresenceWithBodyWithResponse Report that a registered bot is online, away or offline. Presents the bot's credential.
+//
+// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
+func (c *ClientWithResponses) ReportRegisteredBotPresenceWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportRegisteredBotPresenceResponse, error) {
+	rsp, err := c.ReportRegisteredBotPresenceWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportRegisteredBotPresenceResponse(rsp)
+}
+
+// ReportRegisteredBotPresenceWithResponse Report that a registered bot is online, away or offline. Presents the bot's credential.
+//
+// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
+func (c *ClientWithResponses) ReportRegisteredBotPresenceWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReportRegisteredBotPresenceJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportRegisteredBotPresenceResponse, error) {
+	rsp, err := c.ReportRegisteredBotPresence(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportRegisteredBotPresenceResponse(rsp)
 }
 
 // SetBotRunsOnWithBodyWithResponse Set where a registered bot runs. Requires being its owner.
@@ -54832,6 +55060,56 @@ func ParseTakeRegisteredBotMailResponse(rsp *http.Response) (*TakeRegisteredBotM
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReportRegisteredBotPresenceResponse parses an HTTP response from a ReportRegisteredBotPresenceWithResponse call
+func ParseReportRegisteredBotPresenceResponse(rsp *http.Response) (*ReportRegisteredBotPresenceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReportRegisteredBotPresenceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Error

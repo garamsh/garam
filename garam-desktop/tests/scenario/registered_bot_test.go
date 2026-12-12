@@ -35,6 +35,8 @@ type orgServer struct {
 	taken   []string
 	replies map[string]string
 	traced  []botaccess.Entry
+	// present is each status the bot told the organization, in order.
+	present []string
 	// bearers is each call made as the bot, with the credential it
 	// presented.
 	bearers []string
@@ -136,6 +138,14 @@ func (o *orgServer) Access(_ context.Context, _, _, token string, e botaccess.En
 	defer o.mu.Unlock()
 	o.as(token)
 	o.traced = append(o.traced, e)
+	return nil
+}
+
+func (o *orgServer) Present(_ context.Context, _, _, token, status string) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.as(token)
+	o.present = append(o.present, status)
 	return nil
 }
 
@@ -325,6 +335,27 @@ func TestRegisteredBot_TheCarrierDeliversMailToItsInboxWithItsOwnCredentialAndCa
 	assert.Equal(t, map[string]string{"m1": "Launch is on track."}, org.replies)
 	require.NoError(t, s.hub.Registered.Deliver(ctx))
 	assert.Len(t, org.replies, 1)
+}
+
+func TestRegisteredBot_ARunningBotTellsItsOrganizationItIsHereWithItsOwnCredential(t *testing.T) {
+	s, org, _, _ := beginRegistered(t)
+	ctx := t.Context()
+	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+
+	require.NoError(t, s.hub.Registered.Present(ctx))
+	assert.Empty(t, org.present, "a registration not yet accepted has no credential and says nothing")
+
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	require.NoError(t, s.hub.Registered.Present(ctx))
+	assert.Equal(t, []string{"online"}, org.present)
+	assert.Equal(t, org.token, org.bearers[len(org.bearers)-1], "as the bot, with its own credential")
+
+	org.state = registeredbot.StateEnded
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	require.NoError(t, s.hub.Registered.Present(ctx))
+	assert.Len(t, org.present, 1, "an ended registration says nothing more")
 }
 
 func TestRegisteredBot_EndingRemovesTheBotFromThisPCAndItOpensNothing(t *testing.T) {

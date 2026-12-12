@@ -911,6 +911,18 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "reportRegisteredBotPresence", Method: "PUT", Path: "/orgs/{org}/registered-bots/{bot}/presence",
+		Words: []string{"registered-bots", "presence"}, Verb: "report", Short: "Report that a registered bot is online, away or offline. Presents the bot's credential.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "status", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewReportRegisteredBotPresenceRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
 		ID: "listRegisteredBotAccess", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}/access",
 		Words: []string{"registered-bots", "access"}, Verb: "list", Short: "Read who opened a registered bot's mailbox or chat. Requires the `admin` role.",
 		Args: []string{"bot"}, FromOrg: true,

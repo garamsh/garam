@@ -47,6 +47,13 @@ type Service interface {
 	// registered bot's inbox, and the bot's replies back, with the bot's
 	// own credential. A registration that fails does not stop the others.
 	Deliver(ctx context.Context) error
+	// Present is the heartbeat: it says to each organization that each
+	// active registered bot is online while this PC runs it, with the
+	// bot's own credential, so the organization's People shows the bot's
+	// dot (ADR-0279). Nothing says offline when the PC closes: a report
+	// holds 90 seconds and ages out. A registration that fails does not
+	// stop the others.
+	Present(ctx context.Context) error
 	// Standing answers the organization bot is registered with and the
 	// state of that registration, and whether the bot is one at all. An
 	// ended registration is a standing: its bot is none of the owner's

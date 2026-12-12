@@ -15,7 +15,8 @@ import (
 type Instance struct {
 	// GRN is the instance's GRN.
 	GRN string
-	// Org is the GRN of the organization the instance belongs to.
+	// Org is the GRN of the owner the instance belongs to: the
+	// organization's, or for a person's own instance the person's.
 	Org string
 }
 

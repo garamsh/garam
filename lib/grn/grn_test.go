@@ -358,22 +358,46 @@ func TestOrgPattern_ScopesToTheOrganizationByPrefix(t *testing.T) {
 
 func TestNamespaceOf(t *testing.T) {
 	for owner, want := range map[string]string{
-		"grn:acme-1":               "org-acme-1",
-		grn.Org("acme-1").String(): "org-acme-1",
-		"grn:root/iam/org/a":       "org-a",
+		"grn:acme-1":                "org-acme-1",
+		grn.Org("acme-1").String():  "org-acme-1",
+		"grn:root/iam/org/a":        "org-a",
+		"grn:root/iam/user/ada":     "user-ada",
+		"grn:root/iam/user/local-1": "user-local-1",
 	} {
 		name, err := grn.NamespaceOf(owner)
 		require.NoError(t, err, owner)
 		assert.Equal(t, want, name, owner)
 	}
 	for _, owner := range []string{"", "acme", "grn:", "grn:Acme", "grn:-a",
-		"grn:acme/iam/instance/1", "grn:root/iam/user/alice",
+		"grn:acme/iam/instance/1", "grn:acme/iam/user/alice",
+		"grn:root/iam/user/ada-", "grn:root/iam/user/ada/b",
+		"grn:root/iam/user/" + strings.Repeat("a", 60),
 		"grn:a#x", "grn:root/iam/org/a/b", "grn:a\n", "grn:root/iam/org/a\n",
 		"grn:root/iam/org/-a", "grn:root/iam/org/a#x",
 		"grn:" + strings.Repeat("a", 80), grn.Org(strings.Repeat("a", 80)).String()} {
 		_, err := grn.NamespaceOf(owner)
 		assert.Error(t, err, owner)
 	}
+}
+
+func TestOwner(t *testing.T) {
+	assert.True(t, grn.IsPerson("grn:root/iam/user/ada"))
+	assert.False(t, grn.IsPerson("grn:root/iam/org/ada"))
+	assert.False(t, grn.IsPerson("grn:ada"))
+	segment, err := grn.OwnerSegment("grn:root/iam/user/ada")
+	require.NoError(t, err)
+	assert.Equal(t, "user-ada", segment)
+	segment, err = grn.OwnerSegment("grn:acme")
+	require.NoError(t, err)
+	assert.Equal(t, "acme", segment)
+	canonical, err := grn.CanonicalOwner("grn:root/iam/user/ada")
+	require.NoError(t, err)
+	assert.Equal(t, "grn:root/iam/user/ada", canonical)
+	canonical, err = grn.CanonicalOwner("grn:acme")
+	require.NoError(t, err)
+	assert.Equal(t, "grn:root/iam/org/acme", canonical)
+	_, err = grn.CanonicalOwner("grn:acme/iam/user/ada")
+	assert.Error(t, err)
 }
 
 func TestCanonicalOrganization(t *testing.T) {

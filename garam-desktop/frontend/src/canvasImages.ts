@@ -1,7 +1,7 @@
 import type { BinaryFileData, DataURL } from "@excalidraw/excalidraw/types";
 
 import type { HubCore } from "./hub";
-import { message } from "./message";
+import type { Word } from "./messages.en";
 
 // What the hub keeps an image of a canvas within (ADR-0238).
 export const MAX_IMAGE_BYTES = 2 << 20;
@@ -11,6 +11,17 @@ export const IMAGE_MIMES = [
   "image/gif",
   "image/webp",
 ];
+
+// An image the page refuses before it reaches the hub: the word that says
+// why, which the editor words in the person's language with t.
+export class ImageRefused extends Error {
+  constructor(
+    readonly word: Word,
+    readonly values?: Record<string, string>,
+  ) {
+    super(word);
+  }
+}
 
 // A canvas's images, kept by the hub: read when the canvas opens, put
 // when one is added.
@@ -25,7 +36,7 @@ const DATA_URL = /^data:([^;,]+);base64,(.*)$/s;
 // type.
 function split(file: BinaryFileData) {
   const match = DATA_URL.exec(file.dataURL);
-  if (!match) throw new Error("This image can’t be read.");
+  if (!match) throw new ImageRefused("canvas.image.unreadable");
   const [, mime, data] = match;
   const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
   return { mime, data, size: (data.length / 4) * 3 - padding };
@@ -44,20 +55,16 @@ export function canvasImagesOf(core: HubCore, id: string): CanvasImages {
     put: async (file) => {
       const { mime, data, size } = split(file);
       if (!IMAGE_MIMES.includes(mime) || size > MAX_IMAGE_BYTES)
-        throw new Error(
-          `An image is a png, jpeg, gif or webp of at most ${MAX_IMAGE_BYTES >> 20} MiB.`,
-        );
-      try {
-        await core.putCanvasImage(id, {
-          document: id,
-          id: file.id,
-          mime,
-          data,
-          createdAt: new Date(file.created).toISOString(),
+        throw new ImageRefused("canvas.image.refused", {
+          mib: `${MAX_IMAGE_BYTES >> 20}`,
         });
-      } catch (err) {
-        throw new Error(message(err));
-      }
+      await core.putCanvasImage(id, {
+        document: id,
+        id: file.id,
+        mime,
+        data,
+        createdAt: new Date(file.created).toISOString(),
+      });
     },
   };
 }

@@ -15,7 +15,7 @@ import {
   MAX_CANVAS_PAGES,
   newPage,
 } from "./canvasDocument";
-import type { CanvasImages } from "./canvasImages";
+import { type CanvasImages, ImageRefused } from "./canvasImages";
 import { useLanguage, useT } from "./i18n";
 import { message } from "./message";
 
@@ -51,6 +51,11 @@ export function CanvasEditor({
   images?: CanvasImages;
 }) {
   const t = useT();
+
+  // What a failed read or put of images, or of the document, says in the
+  // person's language.
+  const refusal = (err: unknown) =>
+    err instanceof ImageRefused ? t(err.word, err.values) : message(err, t);
   const { spoken } = useLanguage();
   const [current, setCurrent] = useState(pages[0].id);
   const [dark, setDark] = useState(darkNow);
@@ -116,7 +121,7 @@ export function CanvasEditor({
         files.forEach((f) => held.current.add(f.id));
         if (files.length > 0) api.addFiles(files);
       },
-      (err) => current && setProblem(message(err)),
+      (err) => current && setProblem(refusal(err)),
     );
     return () => {
       current = false;
@@ -130,7 +135,7 @@ export function CanvasEditor({
 
   const send = (next: CanvasPage[]) => {
     const refused = canvasProblem(next);
-    setProblem(refused);
+    setProblem(refused && t(refused.word, refused.values));
     if (refused) return revert();
     change?.(next);
   };
@@ -154,7 +159,7 @@ export function CanvasEditor({
         send(next);
       })
       .catch((err) => {
-        setProblem(message(err));
+        setProblem(refusal(err));
         revert();
       })
       .finally(() => {
@@ -202,7 +207,7 @@ export function CanvasEditor({
       link.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setProblem(message(err));
+      setProblem(refusal(err));
     }
   };
 

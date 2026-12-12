@@ -146,4 +146,107 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.connector.keyring_refused": "Secret Service 키링이 거부했습니다.",
   "error.connector.credential_in_url":
     "서버 주소에 사용자, 비밀번호, 쿼리 또는 프래그먼트가 들어 있습니다. 비밀 값은 토큰으로 주세요.",
+  "error.automation.schedule":
+    "일정은 N분 또는 N시간마다, 매일 정해진 시각에, 또는 매주 정해진 요일과 시각에 실행하도록 정해야 합니다.",
+  "error.automation.text": "자동화에는 보낼 내용이 필요합니다.",
+  "error.automation.long": "내용이 봇에게 보낼 수 있는 메시지보다 깁니다.",
+  "error.automation.bot": "자동화는 봇 하나에 대한 것입니다. 봇을 고르세요.",
+  "error.automation.unknown": "그런 자동화가 없습니다.",
+  "error.document.canvas": "이 캔버스를 요소가 있는 페이지로 읽을 수 없습니다.",
+  "error.document.unknown_page": "캔버스에 그런 페이지가 없습니다.",
+  "error.document.title": "문서에는 {max}자 이하의 제목이 필요합니다.",
+  "error.document.description": "문서 설명은 {max}자 이하여야 합니다.",
+  "error.document.format": "문서 형식은 md, html, txt 또는 canvas입니다.",
+  "error.document.too_large": "문서 내용은 {kib} KiB 이하여야 합니다.",
+  "error.document.encoding":
+    "문서는 UTF-8 텍스트여야 하며, 탭과 줄바꿈 외의 제어 문자는 넣을 수 없습니다.",
+  "error.document.author":
+    "이 PC의 참여자만 문서를 쓸 수 있습니다. 참여자로 로그인한 뒤 다시 시도하세요.",
+  "error.document.unknown": "그런 문서가 없습니다.",
+  "error.document.suggest_only":
+    "이 문서에는 변경을 제안만 할 수 있습니다. 변경을 제안하거나 초안 사본을 쓰세요.",
+  "error.document.conflict":
+    "시작한 버전 이후 쓰려던 자리의 문서가 바뀌었습니다. 최신 버전을 읽고 그 위에 다시 쓰세요.",
+  "error.document.no_change": "바뀌는 내용이 없습니다.",
+  "error.document.owner_only": "소유자만 할 수 있습니다.",
+  "error.document.unknown_folder": "그런 폴더가 없습니다.",
+  "error.document.folder_name": "폴더에는 {max}자 이하의 이름이 필요합니다.",
+  "error.document.folder_not_empty":
+    "폴더는 문서와 폴더가 모두 비어 있어야 지울 수 있습니다.",
+  "error.document.folder_loop": "폴더를 자기 안으로 옮길 수 없습니다.",
+  "error.document.level": "권한 수준으로 편집 또는 제안을 고르세요.",
+  "error.document.unknown_version": "문서에 그런 버전이 없습니다.",
+  "error.document.first_version":
+    "첫 버전은 문서를 만든 버전입니다. 대신 문서를 지우세요.",
+  "error.document.unknown_suggestion": "그런 제안이 없습니다.",
+  "error.document.unknown_copy": "그런 초안 사본이 없습니다.",
+  "error.document.decided":
+    "이 제안이나 초안 사본은 더 이상 열려 있지 않습니다. 문서를 다시 불러와 어떻게 되었는지 확인하세요.",
+  "error.document.not_author": "이 초안 사본은 작성자만 바꿀 수 있습니다.",
+  "error.document.old": "바꿀 텍스트는 문서에 정확히 한 번 나와야 합니다.",
+  "error.document.note": "메모는 {max}자 이하의 텍스트여야 합니다.",
+  "error.document.unknown_session":
+    "편집 세션이 끝났습니다. 계속 편집하려면 문서를 다시 여세요.",
+  "error.document.resync":
+    "마지막 편집이 받아들여지지 않았습니다. 문서가 다시 열리니 변경한 내용을 확인하세요.",
+  "error.document.image":
+    "캔버스의 이미지는 {mib} MiB 이하의 png, jpeg, gif 또는 webp여야 합니다.",
+  "error.document.stale":
+    "다른 프로세스에서 문서가 바뀌었습니다. 다시 읽으세요.",
+  "error.organization.join_signed_out":
+    "조직에 참여하려면 garam.sh에 로그인하세요.",
+  "error.organization.not_member":
+    "로그인한 계정은 그 조직에 속해 있지 않습니다. 먼저 garam.sh에서 참여하세요.",
+  "error.organization.unknown": "이 PC는 그 조직에 참여하지 않았습니다.",
+  "error.organization.bot": "이 PC의 봇만 조직에 등록할 수 있습니다.",
+  "error.product.name":
+    "제품이나 프로세스에는 {max}자 이하의 이름이 필요합니다.",
+  "error.product.title": "항목에는 {max}자 이하의 제목이 필요합니다.",
+  "error.product.too_large": "항목 내용은 {kib} KiB 이하여야 합니다.",
+  "error.product.encoding":
+    "제품은 UTF-8 텍스트여야 하며, 탭과 줄바꿈 외의 제어 문자는 넣을 수 없습니다.",
+  "error.product.manager": "제품에는 담당자(참여자 또는 그룹)가 필요합니다.",
+  "error.product.owner": "프로세스에는 소유자(참여자 또는 그룹)가 필요합니다.",
+  "error.product.actor":
+    "제품은 그룹이 아닌 참여자만 바꿀 수 있습니다. 참여자로 로그인한 뒤 다시 시도하세요.",
+  "error.product.not_allowed":
+    "소유자, 제품 담당자 또는 프로세스 소유자만 바꿀 수 있습니다.",
+  "error.product.next":
+    "프로세스의 다음 프로세스는 같은 제품의 다른 프로세스여야 합니다.",
+  "error.product.not_next":
+    "항목은 해당 프로세스의 다음 프로세스 중 하나 이상으로 넘길 수 있습니다.",
+  "error.product.not_final":
+    "항목은 마지막 프로세스에서만 끝낼 수 있습니다. 대신 다음으로 넘기세요.",
+  "error.product.done": "항목이 완료되어 더 이상 바꿀 수 없습니다.",
+  "error.product.waiting": "하위 항목이 끝날 때까지 이 항목은 기다립니다.",
+  "error.product.moved": "그동안 항목이 이동했습니다. 다시 읽으세요.",
+  "error.product.in_use":
+    "프로세스는 항목이 없고 다른 프로세스가 다음으로 지정하지 않을 때만 지울 수 있습니다.",
+  "error.product.state": "항목의 상태는 열림, 대기 또는 완료입니다.",
+  "error.product.promotion":
+    "홍보에는 {title}자 이하의 제목, {intro}자 이하의 짧은 소개, {kib} KiB 이하의 소개글이 있어야 합니다.",
+  "error.product.image":
+    "표지 이미지는 {kib} KiB 이하의 PNG, JPEG, WebP 또는 GIF data: URL이어야 합니다.",
+  "error.product.not_publishable":
+    "제품을 게시하려면 홍보 제목, 짧은 소개, 프로세스가 하나 이상 필요합니다.",
+  "error.product.published":
+    "마지막 프로세스를 지우기 전에 제품 게시를 취소하세요.",
+  "error.product.no_organization": "제품을 만들 조직을 고르세요.",
+  "error.product.unknown_product": "그런 제품이 없습니다.",
+  "error.product.unknown_process": "그런 프로세스가 없습니다.",
+  "error.product.unknown_item": "그런 항목이 없습니다.",
+  "error.registration.token_not_delivered":
+    "장소 {name}을(를) 만들었지만 토큰이 데몬에 전달되지 않았습니다.",
+  "error.document.canvas_line":
+    "이 캔버스의 {line}번째 줄은 보관할 수 있는 페이지나 요소가 아닙니다.",
+  "error.document.image_id":
+    "이미지 id는 영문자, 숫자, -, _로 1~64자여야 합니다.",
+  "error.document.image_mime": "이미지는 png, jpeg, gif 또는 webp여야 합니다.",
+  "error.document.image_size":
+    "이미지는 비어 있지 않아야 하고 {mib} MiB 이하여야 합니다.",
+  "error.document.image_mismatch":
+    "이미지 내용이 표시된 형식과 다릅니다. 파일을 다시 고르세요.",
+  "error.document.image_not_canvas": "이미지는 캔버스에만 넣을 수 있습니다.",
+  "error.registration.host_name":
+    "이 PC의 이름을 읽을 수 없습니다. 장소의 이름을 직접 정해 주세요.",
 };

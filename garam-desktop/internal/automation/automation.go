@@ -38,15 +38,15 @@ type Draft struct {
 
 var (
 	// ErrSchedule is a schedule of none of the shapes Schedule has.
-	ErrSchedule = errorx.New(errorx.KindInvalidArgument,
-		"a schedule is every N minutes or hours, daily at a time, or weekly on days at a time")
+	ErrSchedule = errorx.NewWithCode(errorx.KindInvalidArgument, "automation.schedule",
+		"a schedule is every N minutes or hours, daily at a time, or weekly on days at a time", nil)
 	// ErrText is an automation with nothing to say.
-	ErrText = errorx.New(errorx.KindInvalidArgument, "an automation needs a text")
+	ErrText = errorx.NewWithCode(errorx.KindInvalidArgument, "automation.text", "an automation needs a text", nil)
 	// ErrLong is a text longer than a message to a bot takes, which
 	// would fail at every firing.
-	ErrLong = errorx.New(errorx.KindInvalidArgument, "the text is longer than a message to a bot takes")
+	ErrLong = errorx.NewWithCode(errorx.KindInvalidArgument, "automation.long", "the text is longer than a message to a bot takes", nil)
 	// ErrBot is an automation for no bot.
-	ErrBot = errorx.New(errorx.KindInvalidArgument, "an automation is for a bot")
+	ErrBot = errorx.NewWithCode(errorx.KindInvalidArgument, "automation.bot", "an automation is for a bot", nil)
 	// ErrUnknown is an automation the hub does not hold.
-	ErrUnknown = errorx.New(errorx.KindNotFound, "no such automation")
+	ErrUnknown = errorx.NewWithCode(errorx.KindNotFound, "automation.unknown", "no such automation", nil)
 )

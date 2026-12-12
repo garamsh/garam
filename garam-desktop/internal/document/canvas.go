@@ -44,11 +44,11 @@ const (
 
 // ErrCanvas is canvas content the hub cannot read as pages of elements;
 // the error that wraps it says which line and why.
-var ErrCanvas = errorx.New(errorx.KindInvalidArgument,
-	fmt.Sprintf("a canvas is the line %q, then pages: a %q line with {\"id\",\"name\"}, and its elements, one JSON object a line", CanvasSignature, canvasPage))
+var ErrCanvas = errorx.NewWithCode(errorx.KindInvalidArgument, "document.canvas",
+	fmt.Sprintf("a canvas is the line %q, then pages: a %q line with {\"id\",\"name\"}, and its elements, one JSON object a line", CanvasSignature, canvasPage), nil)
 
 // ErrUnknownPage is a page a canvas does not have.
-var ErrUnknownPage = errorx.New(errorx.KindNotFound, "the canvas has no such page")
+var ErrUnknownPage = errorx.NewWithCode(errorx.KindNotFound, "document.unknown_page", "the canvas has no such page", nil)
 
 // CanvasPage is one page of a canvas.
 type CanvasPage struct {
@@ -97,7 +97,7 @@ func ParseCanvas(content string) ([]CanvasPage, error) {
 	}
 	lines := strings.Split(content, "\n")
 	if lines[0] != CanvasSignature {
-		return nil, errorx.Wrap(ErrCanvas, "line 1 is not the signature")
+		return nil, canvasLine(1, "line 1 is not the signature")
 	}
 	var pages []CanvasPage
 	ids := map[string]bool{}
@@ -107,17 +107,17 @@ func ParseCanvas(content string) ([]CanvasPage, error) {
 		switch {
 		case strings.HasPrefix(line, canvasPage):
 			if len(pages) == MaxCanvasPages {
-				return nil, errorx.Wrap(ErrCanvas, fmt.Sprintf("line %d: a canvas has at most %d pages", n, MaxCanvasPages))
+				return nil, canvasLine(n, fmt.Sprintf("line %d: a canvas has at most %d pages", n, MaxCanvasPages))
 			}
 			var p CanvasPage
 			if err := json.Unmarshal([]byte(line[len(canvasPage):]), &p); err != nil {
-				return nil, errorx.Wrap(ErrCanvas, fmt.Sprintf("line %d: the page is not JSON with an id and a name", n))
+				return nil, canvasLine(n, fmt.Sprintf("line %d: the page is not JSON with an id and a name", n))
 			}
 			if p.ID == "" || ids[p.ID] {
-				return nil, errorx.Wrap(ErrCanvas, fmt.Sprintf("line %d: a page needs an id no other has", n))
+				return nil, canvasLine(n, fmt.Sprintf("line %d: a page needs an id no other has", n))
 			}
 			if utf8.RuneCountInString(p.Name) > MaxPageNameRunes {
-				return nil, errorx.Wrap(ErrCanvas, fmt.Sprintf("line %d: a page's name is at most %d characters", n, MaxPageNameRunes))
+				return nil, canvasLine(n, fmt.Sprintf("line %d: a page's name is at most %d characters", n, MaxPageNameRunes))
 			}
 			ids[p.ID] = true
 			p.Elements = []CanvasElement{}
@@ -125,23 +125,23 @@ func ParseCanvas(content string) ([]CanvasPage, error) {
 			elements = map[string]bool{}
 		case line == "":
 			if i != len(lines)-2 {
-				return nil, errorx.Wrap(ErrCanvas, fmt.Sprintf("line %d is empty", n))
+				return nil, canvasLine(n, fmt.Sprintf("line %d is empty", n))
 			}
 		default:
 			if len(pages) == 0 {
-				return nil, errorx.Wrap(ErrCanvas, fmt.Sprintf("line %d: an element comes before any page", n))
+				return nil, canvasLine(n, fmt.Sprintf("line %d: an element comes before any page", n))
 			}
 			e, err := parseElement(line)
 			if err != nil {
-				return nil, errorx.Wrap(ErrCanvas, fmt.Sprintf("line %d: %s", n, err))
+				return nil, canvasLine(n, fmt.Sprintf("line %d: %s", n, err))
 			}
 			if elements[e.ID] {
-				return nil, errorx.Wrap(ErrCanvas, fmt.Sprintf("line %d: the element id %q stands twice on the page", n, e.ID))
+				return nil, canvasLine(n, fmt.Sprintf("line %d: the element id %q stands twice on the page", n, e.ID))
 			}
 			elements[e.ID] = true
 			p := &pages[len(pages)-1]
 			if len(p.Elements) == MaxPageElements {
-				return nil, errorx.Wrap(ErrCanvas, fmt.Sprintf("line %d: a page has at most %d elements", n, MaxPageElements))
+				return nil, canvasLine(n, fmt.Sprintf("line %d: a page has at most %d elements", n, MaxPageElements))
 			}
 			p.Elements = append(p.Elements, e)
 		}
@@ -390,4 +390,11 @@ func imageSet(images []Image) map[string]Image {
 		set[i.ID] = i
 	}
 	return set
+}
+
+// canvasLine is ErrCanvas for the line n of the content, which the page
+// words with the number so the person finds it.
+func canvasLine(n int, why string) error {
+	return errorx.WrapWithCode(ErrCanvas, "document.canvas_line", why,
+		map[string]string{"line": strconv.Itoa(n)})
 }

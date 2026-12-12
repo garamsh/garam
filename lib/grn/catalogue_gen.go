@@ -59,6 +59,8 @@ var generatedActions = []ActionInfo{
 	{Name: "iam:bot.site-reach", Principals: []string{"Iam::Bot"}, Resources: []string{"Iam::Bot"}},
 	{Name: "iam:bot.tool-call", Principals: []string{"Iam::Bot"}, Resources: []string{"Iam::Bot"}},
 	{Name: "iam:bot.watch", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Iam::Bot"}},
+	{Name: "iam:chat.post", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
+	{Name: "iam:chat.read", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:consent.grant", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:consent.read", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:consent.withdraw", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org"}},

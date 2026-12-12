@@ -159,6 +159,13 @@ export {
   type BotCreationRequest,
 } from "./api/bot-requests";
 export {
+  lookupChatMessages,
+  lookupChats,
+  type ChatList,
+  type ChatMessage,
+  type Conversation,
+} from "./api/chat";
+export {
   lookupProductBoard,
   lookupProductOrder,
   lookupProductOrders,

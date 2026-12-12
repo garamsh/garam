@@ -1473,6 +1473,55 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listChats", Method: "GET", Path: "/orgs/{org}/chat",
+		Words: []string{"chat"}, Verb: "list", Short: "List the caller's conversations. Requires `iam:chat.read`.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"with", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "unread"},
+		Rows:    "conversations",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListChatsRequest(server, path[0])
+		},
+	},
+	{
+		ID: "listChatMessages", Method: "GET", Path: "/orgs/{org}/chat/messages",
+		Words: []string{"chat", "messages"}, Verb: "list", Short: "Read one conversation. Requires `iam:chat.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "with", In: "query", Kind: "string", Required: true, Help: "The GRN of the other member or bot, or of the group."},
+		},
+		Columns: []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "sentAt"},
+		Rows:    "messages",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListChatMessagesRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "postChatMessage", Method: "POST", Path: "/orgs/{org}/chat/messages",
+		Words: []string{"chat", "messages"}, Verb: "post", Short: "Say something to a member, a bot or a group. Requires `iam:chat.post`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "to", In: "body", Kind: "string", Required: true, Help: "The GRN of a member or bot of the organization, or of a group."},
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "repliedTo", In: "body", Kind: "string", Required: false, Help: "The identifier of the message this one answers, in the same conversation."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "sentAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPostChatMessageRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "readChat", Method: "POST", Path: "/orgs/{org}/chat/read",
+		Words: []string{"chat"}, Verb: "read", Short: "Mark a conversation read. Requires `iam:chat.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "with", In: "query", Kind: "string", Required: true, Help: "The GRN of the other member or bot, or of the group."},
+		},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewReadChatRequest(server, path[0], nil)
+		},
+	},
+	{
 		ID: "listProducts", Method: "GET", Path: "/orgs/{org}/products",
 		Words: []string{"products"}, Verb: "list", Short: "List the organization's products. Requires `iam:product.read`.",
 		Args: []string(nil), FromOrg: true,

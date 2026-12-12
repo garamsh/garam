@@ -2,7 +2,9 @@ import { useEffect, useId, useState } from "react";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { AskDialog } from "./AskDialog";
+import { useT } from "./i18n";
 import { message } from "./message";
+import type { Word } from "./messages.en";
 import {
   type Bot,
   type BotSettings,
@@ -15,10 +17,10 @@ import {
 const OWN = "cluster";
 
 // What an engine of the catalog still lacks before a bot can run on it.
-function lack(engine: Engine, signedIn: boolean) {
-  if (!engine.installed) return "not installed";
+function lack(engine: Engine, signedIn: boolean): Word | "" {
+  if (!engine.installed) return "engine.notInstalled";
   if (engine.signIn.kind === SignInKind.SignInPlace && !signedIn) {
-    return "not signed in";
+    return "engine.notSignedIn";
   }
   return "";
 }
@@ -38,6 +40,7 @@ export function EngineSetting({
   // The Bot was changed: the list is read again.
   changed: () => void;
 }) {
+  const t = useT();
   const { name } = bot;
   const [declared, setDeclared] = useState<BotSettings>();
   const [loginEngine, setLoginEngine] = useState<string>();
@@ -52,7 +55,7 @@ export function EngineSetting({
 
   useEffect(() => {
     core.readBot(name).then(setDeclared, (error: unknown) => {
-      setUnread(`Couldn’t read the engine: ${message(error)}`);
+      setUnread(message(error));
     });
     // Without the catalog the bot's own engine still shows.
     core.engines().then(setCatalog, () => setCatalog([]));
@@ -81,7 +84,7 @@ export function EngineSetting({
       setPicked(undefined);
       changed();
     } catch (error) {
-      setFailure(`Couldn’t change the engine: ${message(error)}`);
+      setFailure(t("engine.changeFailed", { reason: message(error) }));
     } finally {
       setSaving(false);
     }
@@ -120,12 +123,10 @@ export function EngineSetting({
             <div className="flex flex-1 items-center justify-between gap-3">
               <div className="flex flex-col">
                 <label htmlFor={id} className="font-semibold">
-                  Engine
+                  {t("engine.label")}
                 </label>
                 <span id={hint} className="text-xs text-muted-foreground">
-                  {bot.stopping
-                    ? "The bot is pausing, so it can’t be changed now. Start it again first, or wait until it has paused."
-                    : "Changing it waits for the bot’s current task, then restarts the bot."}
+                  {bot.stopping ? t("engine.pausing") : t("engine.waits")}
                 </span>
               </div>
               <select
@@ -148,7 +149,10 @@ export function EngineSetting({
                       disabled={!engine.installed && engine.id !== current}
                     >
                       {missing && engine.id !== current
-                        ? `${engine.name} (${missing})`
+                        ? t("engine.option", {
+                            engine: engine.name,
+                            lack: t(missing),
+                          })
                         : engine.name}
                     </option>
                   );
@@ -157,7 +161,7 @@ export function EngineSetting({
             </div>
           ) : (
             <dl className="flex flex-1 justify-between gap-3">
-              <dt className="font-semibold">Engine</dt>
+              <dt className="font-semibold">{t("engine.label")}</dt>
               <dd>{nameOf(current)}</dd>
             </dl>
           )}
@@ -165,15 +169,15 @@ export function EngineSetting({
       )}
       {unread && (
         <p role="alert" className="text-xs text-danger">
-          {unread}
+          {t("engine.unreadable", { reason: unread })}
         </p>
       )}
       {picked && (
         <AskDialog
           bot={bot}
           now={now}
-          title={`Change ${name} to ${nameOf(picked)}?`}
-          action={saving ? "Changing…" : "Change engine"}
+          title={t("model.askTitle", { name, model: nameOf(picked) })}
+          action={saving ? t("model.changing") : t("engine.change")}
           working={saving}
           failure={failure}
           confirm={() => void save(picked)}
@@ -181,18 +185,19 @@ export function EngineSetting({
         >
           <p className="text-sm">
             {bot.activity.current
-              ? "Changing the engine waits for this task to end, then restarts the bot."
-              : "Changing the engine restarts the bot."}
+              ? t("engine.askWaits")
+              : t("engine.askRestarts")}
           </p>
           {signIn?.kind === SignInKind.SignInPlace &&
             loginEngine !== picked && (
               <p className="text-xs text-muted-foreground">
-                Sign in to {target?.name} first, from a bot’s screen.
+                {t("engine.signInFirst", { engine: target?.name ?? "" })}
               </p>
             )}
           {signIn?.kind === SignInKind.SignInCommand && (
             <p className="text-xs text-muted-foreground">
-              Sign in first with <code>{signIn.command}</code> on this PC.
+              {t("engine.signInWith")} <code>{signIn.command}</code>
+              {t("engine.onThisPc")}
             </p>
           )}
         </AskDialog>

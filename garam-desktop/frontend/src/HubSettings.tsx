@@ -3,13 +3,15 @@ import { Input } from "@garam/design/ui/input";
 import { useCallback, useEffect, useState } from "react";
 
 import type { HubCore, Settings } from "./hub";
+import { useT } from "./i18n";
 import { message } from "./message";
+import type { Word } from "./messages.en";
 
 const LIMITS = [
-  ["mailsPerHour", "Mails a sender may send in an hour"],
-  ["wakeDepth", "Deepest wake of a chain"],
-  ["wakes", "Wakes a chain may hold"],
-] as const;
+  ["mailsPerHour", "hub.mailsPerHour"],
+  ["wakeDepth", "hub.wakeDepth"],
+  ["wakes", "hub.wakes"],
+] as const satisfies readonly (readonly [string, Word])[];
 
 type Draft = { botToBot: boolean } & Record<(typeof LIMITS)[number][0], string>;
 
@@ -22,6 +24,7 @@ const draftOf = (settings: Settings): Draft => ({
 
 // The owner's settings: the bot-to-bot switch and the limits.
 export function HubSettings({ core }: { core: HubCore }) {
+  const t = useT();
   // Absent until the core answers.
   const [draft, setDraft] = useState<Draft>();
   const [readFailure, setReadFailure] = useState<string>();
@@ -60,21 +63,21 @@ export function HubSettings({ core }: { core: HubCore }) {
       })
       .then(
         () => setSaved(true),
-        (error) => setFailure(`Couldn’t save the settings: ${message(error)}`),
+        (error) => setFailure(t("hub.saveFailed", { reason: message(error) })),
       )
       .finally(() => setSaving(false));
   };
 
   return (
     <form onSubmit={save} className="flex flex-col gap-4 pt-2">
-      <h1 className="text-2xl font-bold tracking-tight">Bot-to-bot limits</h1>
+      <h1 className="text-2xl font-bold tracking-tight">{t("hub.title")}</h1>
       {readFailure && (
         <div className="flex flex-col items-start gap-2">
           <p role="alert" className="text-xs text-danger">
-            Couldn’t read the settings: {readFailure}
+            {t("hub.unreadable", { reason: readFailure })}
           </p>
           <Button type="button" variant="outline" onClick={read}>
-            Try again
+            {t("hub.tryAgain")}
           </Button>
         </div>
       )}
@@ -88,14 +91,14 @@ export function HubSettings({ core }: { core: HubCore }) {
               onChange={(event) => change({ botToBot: event.target.checked })}
               className="size-4 accent-primary"
             />
-            Bots may message each other
+            {t("hub.allow")}
           </label>
           {LIMITS.map(([key, label]) => (
             <label
               key={key}
               className="flex flex-col gap-1.5 text-sm font-medium"
             >
-              {label}
+              {t(label)}
               <Input
                 type="number"
                 min={0}
@@ -114,11 +117,11 @@ export function HubSettings({ core }: { core: HubCore }) {
           <div className="flex items-center justify-end gap-3">
             {saved && (
               <span role="status" className="text-xs text-muted-foreground">
-                Saved
+                {t("hub.saved")}
               </span>
             )}
             <Button type="submit" disabled={!whole}>
-              Save
+              {t("hub.save")}
             </Button>
           </div>
         </fieldset>

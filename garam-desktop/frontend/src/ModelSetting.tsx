@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from "react";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { AskDialog } from "./AskDialog";
+import { useT } from "./i18n";
 import { message } from "./message";
 import type { Bot, BotSettings, Core, Engine } from "./place";
 
@@ -24,6 +25,7 @@ export function ModelSetting({
   // The Bot was changed: the list is read again.
   changed: () => void;
 }) {
+  const t = useT();
   const { name } = bot;
   const [declared, setDeclared] = useState<BotSettings>();
   const [catalog, setCatalog] = useState<Engine[]>([]);
@@ -38,7 +40,7 @@ export function ModelSetting({
 
   useEffect(() => {
     core.readBot(name).then(setDeclared, (error: unknown) => {
-      setUnread(`Couldn’t read the model: ${message(error)}`);
+      setUnread(message(error));
     });
     core.engines().then(setCatalog, () => setCatalog([]));
   }, [core, name]);
@@ -60,7 +62,7 @@ export function ModelSetting({
       setPicked(undefined);
       changed();
     } catch (error) {
-      setFailure(`Couldn’t change the model: ${message(error)}`);
+      setFailure(t("model.changeFailed", { reason: message(error) }));
     } finally {
       setSaving(false);
     }
@@ -75,7 +77,7 @@ export function ModelSetting({
     declared?.owner === OWN && declared.origin !== Origin.OriginFile;
   const nameOf = (model: string) =>
     model === ""
-      ? `${engine?.name ?? "The engine"}’s own`
+      ? t("model.engineOwn", { engine: engine?.name ?? t("model.theEngine") })
       : (models.find((each) => each.id === model)?.name ?? model);
   // A model the bot names that the catalog lacks still shows.
   const offered = models.some((each) => each.id === current)
@@ -92,10 +94,10 @@ export function ModelSetting({
             <div className="flex flex-1 items-center justify-between gap-3">
               <div className="flex flex-col">
                 <label htmlFor={id} className="font-semibold">
-                  Model
+                  {t("model.label")}
                 </label>
                 <span id={hint} className="text-xs text-muted-foreground">
-                  Changing it restarts the bot.
+                  {t("model.restarts")}
                 </span>
               </div>
               <select
@@ -118,7 +120,7 @@ export function ModelSetting({
             </div>
           ) : (
             <dl className="flex flex-1 justify-between gap-3">
-              <dt className="font-semibold">Model</dt>
+              <dt className="font-semibold">{t("model.label")}</dt>
               <dd>{nameOf(current)}</dd>
             </dl>
           )}
@@ -126,21 +128,21 @@ export function ModelSetting({
       )}
       {unread && (
         <p role="alert" className="text-xs text-danger">
-          {unread}
+          {t("model.unreadable", { reason: unread })}
         </p>
       )}
       {picked !== undefined && (
         <AskDialog
           bot={bot}
           now={now}
-          title={`Change ${name} to ${nameOf(picked)}?`}
-          action={saving ? "Changing…" : "Change model"}
+          title={t("model.askTitle", { name, model: nameOf(picked) })}
+          action={saving ? t("model.changing") : t("model.change")}
           working={saving}
           failure={failure}
           confirm={() => void save(picked)}
           close={() => setPicked(undefined)}
         >
-          <p className="text-sm">Changing the model restarts the bot.</p>
+          <p className="text-sm">{t("model.askBody")}</p>
         </AskDialog>
       )}
     </>

@@ -7,11 +7,12 @@ import { translator, type MessageKey } from "@/lib/messages";
  * What a dialog says when garam's answer never arrived (#1631), in the
  * language the page was drawn in: the document's `lang`, which the root
  * layout sets from the request. The write may have landed before a proxy
- * gave up, so the sentence claims neither. Called where a call failed,
- * which is in the browser.
+ * gave up, so the sentence claims neither. Browser only: it answers
+ * English where there is no document.
  */
 export function unsentCopy(key: MessageKey = "shared.unsent"): string {
-  const lang = document.documentElement.lang;
+  const lang =
+    typeof document === "undefined" ? "" : document.documentElement.lang;
   return translator(isLocale(lang) ? lang : "en")(key);
 }
 

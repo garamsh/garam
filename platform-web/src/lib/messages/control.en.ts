@@ -5,6 +5,8 @@ export const controlEn = {
     "The control service is unavailable, so its controls are disabled. Groups, members and agents are unaffected.",
   "control.refused":
     "The control service refused this request. Try again; if it keeps refusing, ask an administrator to check the operator on its page.",
+  "control.unanswered":
+    "{name}'s control service did not answer, so what it reports of the operators it serves was not checked.",
   "control.unreadable":
     "The control service answered outside the agreed contract.",
   "control.kind.invalid_api_key_ref":

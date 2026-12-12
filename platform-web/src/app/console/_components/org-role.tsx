@@ -12,13 +12,6 @@ export function roleLabel(t: Translate, role: OrgRole): string {
   return t(`shared.role.${role}`);
 }
 
-/** How the switcher names each role. */
-export const ROLE_LABEL: Record<OrgRole, string> = {
-  owner: "Owner",
-  admin: "Admin",
-  member: "Member",
-};
-
 /**
  * The caller's role in the organization the pathname is inside, once
  * that organization's layout has reported it.

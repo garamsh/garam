@@ -9,9 +9,9 @@ import {
   MAPPED_CONTROL_KINDS,
   controlFailureCopy,
 } from "@/lib/control-refusal-copy";
+import type { ControlOperation } from "@/lib/operation-authority";
 
 const T = translator("en");
-import type { ControlOperation } from "@/lib/operation-authority";
 
 function refused(
   status: number,

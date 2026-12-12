@@ -69,8 +69,8 @@ function servicesOf(source: ReportsSource | null): ReportService[] {
 }
 
 /** What a person reads where a service did not answer the read. */
-function unansweredReason(service: ReportService): string {
-  return `${service.operator.name}'s control service did not answer, so what it reports of the operators it serves was not checked.`;
+function unansweredReason(service: ReportService, t: Translate): string {
+  return t("control.unanswered", { name: service.operator.name });
 }
 
 /** Why one service's read went unchecked, or null where it answered. */
@@ -82,7 +82,7 @@ function noticeOf(
   return {
     reason:
       read.status === "unavailable"
-        ? unansweredReason(service)
+        ? unansweredReason(service, t)
         : controlFailureCopy(read, "iam:operator.read", t),
     fix: NO_FIX,
   };

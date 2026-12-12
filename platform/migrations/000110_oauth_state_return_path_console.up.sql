@@ -1,8 +1,8 @@
 -- Cowork was removed (#2655), so the destination held with a login's
 -- state is a console path and nothing else: `loginDestination` writes
--- no handoff, and `safeDestination` reads none. The check holds the
--- shape and the bound where nothing else writes it, and no longer
--- admits the cowork handoff 000065 added.
+-- no handoff, and `safeDestination` reads none. This narrows the check
+-- 000065 widened for the cowork handoff; the check holds the shape and
+-- the bound where nothing else writes it.
 -- A row holding a cowork destination fails the narrower check, so it
 -- goes first; a login's state lives ten minutes.
 DELETE FROM oauth_states WHERE return_path LIKE '/handoff?app=cowork&next=%';

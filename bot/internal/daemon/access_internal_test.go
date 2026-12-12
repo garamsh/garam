@@ -86,6 +86,14 @@ func (p *onePlace) EgressRules(name string) ([]workspace.EgressRule, []string, e
 	return nil, nil, nil
 }
 
+func (p *onePlace) EngineAccount(name string) (EngineAccount, error) {
+	if p.Service != nil {
+		return p.Service.EngineAccount(name)
+	}
+
+	return EngineAccount{}, nil
+}
+
 func (p *onePlace) SetEgressRemade(name string) {
 	if p.Service != nil {
 		p.Service.SetEgressRemade(name)

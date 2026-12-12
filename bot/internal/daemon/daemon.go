@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"net/netip"
 	"time"
+
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 )
 
 // Options configure a Service.
@@ -46,6 +48,9 @@ type Options struct {
 	LoginHarnesses []LoginHarness
 	// LoginOwners are the uids the place names as its login's (T-5). Empty, no peer reaches a login.
 	LoginOwners []int
+	// Accounts holds the accounts of the engines whose login the place keeps, in the engines' login
+	// folder (bot ADR 0070). Nil, an engine has the one login it always had and no account is chosen.
+	Accounts *accounts.Store
 	// LoginChecks verifies each login at the daemon's start, checks its store every CheckEvery and
 	// verifies it again as LOGIN-2 says. The conformance fixture leaves it off and drives the state
 	// itself, since it keeps a stand-in for the harness.

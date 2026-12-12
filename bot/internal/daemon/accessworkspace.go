@@ -18,6 +18,7 @@ import (
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // The labels of a Bot's attachment's workspace, where the provider keeps labels.
@@ -121,6 +122,17 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 		// that picks its adapter by harness reads the label of the others alone.
 		if c.bot.Harness != "claude-code" {
 			spec.Labels[labelHarness] = c.bot.Harness
+		}
+		// The engine account the workspace's login is seeded from (bot ADR 0070). A Bot whose accounts
+		// all rest or were refused has no workspace until one resumes.
+		account, err := c.place.EngineAccount(c.name)
+		switch {
+		case errors.Is(err, ErrAuthExhausted):
+			return waiting(account.Message)
+		case err != nil:
+			return err
+		case account.ID != "":
+			spec.Labels[hostworkspace.LabelAccount] = account.ID
 		}
 	}
 	if s.tools != nil && caps.Sockets {

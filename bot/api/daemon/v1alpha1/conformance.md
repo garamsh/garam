@@ -106,9 +106,13 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/logins/answers-an-https-url-alone` | LOGIN-5: `http`, `file`, an `https` URL with no host, one past 4096 bytes |
 | `server/logins/a-restart-drops-the-session-and-keeps-the-login` | LOGIN-9 |
 | `server/logins/are-the-place-owners-alone` | T-5: the place names its login uids, a peer that is not one of them is refused, and its state and its watch carry no login |
+| `server/accounts/lists-the-accounts-in-the-places-order` | ACCT-1: the members, `default`, no credential, a harness with none refused |
+| `server/accounts/sets-the-order-of-each-account-once` | ACCT-2: a taken order, one that leaves out, repeats or invents an account, and that a refusal changes none |
+| `server/accounts/renames-an-account` | ACCT-3: a label, an empty one, a line break, one too long, an account that is none |
+| `server/accounts/refuses-to-remove-what-stays` | ACCT-4's refusals: `default`, an account that is none |
 | `server/objects/report-each-bots-auth-kind` | OBJ-9 |
 
-The `server/activity/` tests and the `server/stop/` tests of release 0.2.0 skip against a daemon whose discovery names 0.1. The `server/logins/` tests skip against a daemon whose discovery names a release before 0.4, or whose place keeps no login, and run on the first login it lists.
+The `server/activity/` tests and the `server/stop/` tests of release 0.2.0 skip against a daemon whose discovery names 0.1. The `server/accounts/` tests skip against a daemon whose discovery names a release before 0.10, or whose place keeps no accounts of `codex`. The `server/logins/` tests skip against a daemon whose discovery names a release before 0.4, or whose place keeps no login, and run on the first login it lists.
 
 Every test that refuses carries its control, the same call that is answered, in the same test.
 
@@ -121,6 +125,7 @@ What the suite does not hold, and why:
 - REG-3's hour and REG-6's 24 hours are not waited out.
 - WATCH-6 is held only as far as the tests wait. WATCH-7's 429 past the daemon's bound is not held: the bound is the daemon's own, and a daemon with none passes.
 - LOGIN-2's verifications and store checks and when they run, the 60 seconds LOGIN-4 and LOGIN-6 hold an answer, LOGIN-7's disk and log, and LOGIN-8's 10 minutes, are not waited out or seen at a socket. LOGIN-10's device sign-in is held by the daemon's own tests (`internal/daemon/logins_test.go`), not by this suite: its fixture signs in the one way LOGIN-6 describes. LOGIN-4's and LOGIN-8's store left as it was, LOGIN-4's one whole token, LOGIN-8's cancel once the write has begun, and DMN-8, bind the daemon's harness runs, which its own tests hold.
+- ACCT-4's removal of an account that is held changes the accounts the tests after it read, so it is held by the daemon's own tests (`internal/daemon/accountsvc_internal_test.go`). The daemon's choice of account, its rest at a usage limit and its expiry at a refusal need an engine that fails, and are held there too.
 - CRED-4 binds the server that verifies a credential, not the daemon. VER-3 to VER-5 bind the client.
 - CALL-7's end with the harness's request is held for a call no poll has taken, the one state a test reads without changing it: a taken call shows only to its answer, which would answer it if it were still open.
 

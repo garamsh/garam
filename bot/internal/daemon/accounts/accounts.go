@@ -1,0 +1,455 @@
+// Package accounts keeps a place's AI accounts for each engine: the logins the owner registered, in
+// the daemon's own folder, their order, and which of them rest or have expired (bot ADR 0070). A
+// secret stays in files of the daemon's account, mode 0600, and no answer of this package carries
+// one.
+package accounts
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
+)
+
+// DefaultID names the engine's own login store as an account: the login the owner signed in or
+// imported first, which every engine of the place has.
+const DefaultID = "default"
+
+// Kind is how an account pays for the model.
+type Kind string
+
+// The kinds of account.
+const (
+	// KindSubscription is a signed-in subscription.
+	KindSubscription Kind = "subscription"
+	// KindAPIKey is a paid API key, which a Bot uses only where its owner allowed it.
+	KindAPIKey Kind = "apiKey"
+)
+
+// State is whether an account can be used now.
+type State string
+
+// The states of an account.
+const (
+	// StateReady is usable.
+	StateReady State = "ready"
+	// StateResting reached its usage limit and is usable again at RestUntil.
+	StateResting State = "resting"
+	// StateExpired was refused by its provider and needs a new sign-in.
+	StateExpired State = "expired"
+)
+
+// Errors of the store.
+var (
+	// ErrNotFound is an account the harness does not have.
+	ErrNotFound = errors.New("accounts: no such account")
+	// ErrDefault is a change the default account does not take.
+	ErrDefault = errors.New("accounts: the default account is the engine's own login and cannot be removed here")
+	// ErrDuplicate is a login of an account the place already holds.
+	ErrDuplicate = errors.New("accounts: the place already holds this account")
+	// ErrInvalid is a value the store refuses.
+	ErrInvalid = errors.New("accounts: invalid value")
+)
+
+// maxLabel is the longest label of an account.
+const maxLabel = 64
+
+// Account is one account as the API shows it. It carries no credential.
+type Account struct {
+	ID        string     `json:"id"`
+	Label     string     `json:"label"`
+	Kind      Kind       `json:"kind"`
+	State     State      `json:"state"`
+	RestUntil *time.Time `json:"restUntil,omitempty"`
+}
+
+type meta struct {
+	Label     string     `json:"label"`
+	State     State      `json:"state"`
+	RestUntil *time.Time `json:"restUntil,omitempty"`
+}
+
+// Store is a place's accounts. engines is the folder of the engines' own login stores
+// (--engine-login-dir), whose `<harness>` folder is each engine's default account, and the accounts
+// of an engine are in `<engines>/accounts/<harness>/`.
+type Store struct {
+	engines string
+	now     func() time.Time
+	mu      sync.Mutex
+}
+
+// Open returns the store of the engines' login folder. now is the clock; nil, time.Now.
+func Open(engines string, now func() time.Time) *Store {
+	if now == nil {
+		now = time.Now
+	}
+
+	return &Store{engines: engines, now: now}
+}
+
+// Dir is the folder the accounts of the harness are in, which the provider seeds a workspace from.
+func (s *Store) Dir(harness string) string { return filepath.Join(s.engines, "accounts", harness) }
+
+func (s *Store) known(harness string) error {
+	if _, ok := hostworkspace.EnginePath[harness]; !ok {
+		return fmt.Errorf("%w: %q has no accounts", ErrNotFound, harness)
+	}
+
+	return nil
+}
+
+// idOf names an account by a digest of the account the login proves, so one account is one folder
+// whatever number of times it is added.
+func idOf(account string) string {
+	sum := sha256.Sum256([]byte(account))
+
+	return hex.EncodeToString(sum[:6])
+}
+
+// kindOf is the kind of the account a login proves: an opencode API key names itself `key`.
+func kindOf(account string) Kind {
+	if strings.Contains(account, "/key/") {
+		return KindAPIKey
+	}
+
+	return KindSubscription
+}
+
+func (s *Store) metaPath(harness, id string) string { return filepath.Join(s.Dir(harness), id+".json") }
+
+func (s *Store) readMeta(harness, id string) meta {
+	var m meta
+	if raw, err := os.ReadFile(s.metaPath(harness, id)); err == nil {
+		_ = json.Unmarshal(raw, &m)
+	}
+	if m.State == "" {
+		m.State = StateReady
+	}
+
+	return m
+}
+
+func (s *Store) writeMeta(harness, id string, m meta) error {
+	raw, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(s.Dir(harness), 0o700); err != nil {
+		return err
+	}
+	tmp := s.metaPath(harness, id) + ".tmp"
+	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
+		return err
+	}
+
+	return os.Rename(tmp, s.metaPath(harness, id))
+}
+
+func (s *Store) orderPath(harness string) string { return filepath.Join(s.Dir(harness), "order") }
+
+func (s *Store) readOrder(harness string) []string {
+	raw, err := os.ReadFile(s.orderPath(harness))
+	if err != nil {
+		return nil
+	}
+	var ids []string
+	if json.Unmarshal(raw, &ids) != nil {
+		return nil
+	}
+
+	return ids
+}
+
+// listLocked is every account of the harness in the place's order. A resting account whose time has
+// passed is ready. s.mu is held.
+func (s *Store) listLocked(harness string) ([]Account, error) {
+	if err := s.known(harness); err != nil {
+		return nil, err
+	}
+	var all []Account
+	if _, account, err := hostworkspace.ReadLogin(harness, s.engines); err == nil {
+		all = append(all, s.build(harness, DefaultID, "This PC's login", kindOf(account)))
+	}
+	entries, err := os.ReadDir(s.Dir(harness))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	for _, e := range entries {
+		if !e.IsDir() || strings.Contains(e.Name(), ".") {
+			continue
+		}
+		account, err := hostworkspace.AccountOf(harness, filepath.Join(s.Dir(harness), e.Name()))
+		if err != nil {
+			continue
+		}
+		m := s.readMeta(harness, e.Name())
+		label := m.Label
+		if label == "" {
+			label = "Account " + e.Name()[:4]
+		}
+		all = append(all, s.build(harness, e.Name(), label, kindOf(account)))
+	}
+	order := s.readOrder(harness)
+	rank := func(a Account) int {
+		if i := slices.Index(order, a.ID); i >= 0 {
+			return i
+		}
+
+		return len(order)
+	}
+	slices.SortStableFunc(all, func(a, b Account) int { return rank(a) - rank(b) })
+
+	return all, nil
+}
+
+func (s *Store) build(harness, id, label string, kind Kind) Account {
+	m := s.readMeta(harness, id)
+	if id == DefaultID {
+		m.Label = label
+	}
+	a := Account{ID: id, Label: label, Kind: kind, State: m.State, RestUntil: m.RestUntil}
+	if a.State == StateResting && m.RestUntil != nil && !m.RestUntil.After(s.now()) {
+		a.State, a.RestUntil = StateReady, nil
+	}
+
+	return a
+}
+
+// List answers the harness's accounts in the place's order.
+func (s *Store) List(harness string) ([]Account, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.listLocked(harness)
+}
+
+// Add registers the account the login files in from hold, under label, and answers it. The files
+// are read as an import reads them (links and unprovable logins are refused). An account the place
+// already holds is refused, whatever its state: a login that stopped working is replaced with
+// Replace.
+func (s *Store) Add(harness, from, label string) (Account, error) {
+	return s.add(harness, from, label, false)
+}
+
+// Replace is Add for an account the place holds: it replaces the account's login and makes it ready.
+func (s *Store) Replace(harness, from string) (Account, error) { return s.add(harness, from, "", true) }
+
+func (s *Store) add(harness, from, label string, replace bool) (Account, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.known(harness); err != nil {
+		return Account{}, err
+	}
+	if len(label) > maxLabel || strings.ContainsAny(label, "\r\n\x00") {
+		return Account{}, fmt.Errorf("%w: a label of at most %d characters on one line", ErrInvalid, maxLabel)
+	}
+	account, err := hostworkspace.AccountOf(harness, from)
+	if err != nil {
+		return Account{}, fmt.Errorf("%w: the folder holds no login of the engine's: %v", ErrInvalid, err)
+	}
+	id := idOf(account)
+	if _, held, err := hostworkspace.ReadLogin(harness, s.engines); err == nil && held == account {
+		id = DefaultID
+	}
+	_, statErr := os.Lstat(filepath.Join(s.Dir(harness), id))
+	switch {
+	case id == DefaultID && !replace:
+		return Account{}, ErrDuplicate
+	case statErr == nil && !replace:
+		return Account{}, ErrDuplicate
+	case id == DefaultID:
+		if err := hostworkspace.ImportLoginFrom(harness, from, s.engines); err != nil {
+			return Account{}, err
+		}
+	default:
+		if err := hostworkspace.ImportAccount(harness, from, s.Dir(harness), id); err != nil {
+			return Account{}, err
+		}
+	}
+	m := s.readMeta(harness, id)
+	if label != "" {
+		m.Label = label
+	}
+	m.State, m.RestUntil = StateReady, nil
+	if id != DefaultID {
+		if err := s.writeMeta(harness, id, m); err != nil {
+			return Account{}, err
+		}
+	}
+	list, err := s.listLocked(harness)
+	if err != nil {
+		return Account{}, err
+	}
+	for _, a := range list {
+		if a.ID == id {
+			return a, nil
+		}
+	}
+
+	return Account{}, ErrNotFound
+}
+
+// SetOrder puts the accounts in the order of ids, which must name every account of the harness once.
+func (s *Store) SetOrder(harness string, ids []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list, err := s.listLocked(harness)
+	if err != nil {
+		return err
+	}
+	have := make([]string, 0, len(list))
+	for _, a := range list {
+		have = append(have, a.ID)
+	}
+	want := slices.Clone(ids)
+	slices.Sort(want)
+	slices.Sort(have)
+	if !slices.Equal(want, have) {
+		return fmt.Errorf("%w: the order names each of the harness's accounts once", ErrInvalid)
+	}
+	raw, err := json.Marshal(ids)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(s.Dir(harness), 0o700); err != nil {
+		return err
+	}
+
+	return os.WriteFile(s.orderPath(harness), raw, 0o600)
+}
+
+// Remove deletes an account and its login. The default account stays: it is the engine's own login.
+func (s *Store) Remove(harness, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.known(harness); err != nil {
+		return err
+	}
+	if id == DefaultID {
+		return ErrDefault
+	}
+	if id == "" || id != filepath.Base(id) || strings.Contains(id, ".") {
+		return ErrNotFound
+	}
+	if _, err := os.Lstat(filepath.Join(s.Dir(harness), id)); err != nil {
+		return ErrNotFound
+	}
+	if err := os.RemoveAll(filepath.Join(s.Dir(harness), id)); err != nil {
+		return err
+	}
+	_ = os.Remove(s.metaPath(harness, id))
+	if order := s.readOrder(harness); slices.Contains(order, id) {
+		raw, _ := json.Marshal(slices.DeleteFunc(order, func(o string) bool { return o == id }))
+		return os.WriteFile(s.orderPath(harness), raw, 0o600)
+	}
+
+	return nil
+}
+
+// Rename changes an account's label.
+func (s *Store) Rename(harness, id, label string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if label == "" || len(label) > maxLabel || strings.ContainsAny(label, "\r\n\x00") {
+		return fmt.Errorf("%w: a label of 1 to %d characters on one line", ErrInvalid, maxLabel)
+	}
+	list, err := s.listLocked(harness)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(list, func(a Account) bool { return a.ID == id }) {
+		return ErrNotFound
+	}
+	if id == DefaultID {
+		return ErrDefault
+	}
+	m := s.readMeta(harness, id)
+	m.Label = label
+
+	return s.writeMeta(harness, id, m)
+}
+
+// mark records the state of an account.
+func (s *Store) mark(harness, id string, state State, until *time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list, err := s.listLocked(harness)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(list, func(a Account) bool { return a.ID == id }) {
+		return ErrNotFound
+	}
+	m := s.readMeta(harness, id)
+	m.State, m.RestUntil = state, until
+
+	return s.writeMeta(harness, id, m)
+}
+
+// Rest records that the account reached its usage limit and is usable again at until.
+func (s *Store) Rest(harness, id string, until time.Time) error {
+	if !until.After(s.now()) {
+		return fmt.Errorf("%w: a limit's reset is in the future", ErrInvalid)
+	}
+
+	return s.mark(harness, id, StateResting, &until)
+}
+
+// Expire records that the account's provider refused its login.
+func (s *Store) Expire(harness, id string) error { return s.mark(harness, id, StateExpired, nil) }
+
+// Choice is the account a Bot uses now, or why it has none.
+type Choice struct {
+	// ID is the account to use, "" where none is usable.
+	ID string
+	// ResumesAt is when the first resting account is usable again, where none is usable now and one
+	// rests.
+	ResumesAt *time.Time
+}
+
+// Choose answers the account a Bot uses: the first account that is ready in the order of the Bot's
+// own list, or in the place's order where the list is empty. An account of a kind apiKey is used only
+// where paidKeys is true. A listed account that does not exist is skipped.
+func (s *Store) Choose(harness string, wanted []string, paidKeys bool) (Choice, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list, err := s.listLocked(harness)
+	if err != nil {
+		return Choice{}, err
+	}
+	byID := map[string]Account{}
+	for _, a := range list {
+		byID[a.ID] = a
+	}
+	ordered := list
+	if len(wanted) > 0 {
+		ordered = nil
+		for _, id := range wanted {
+			if a, ok := byID[id]; ok {
+				ordered = append(ordered, a)
+			}
+		}
+	}
+	var out Choice
+	for _, a := range ordered {
+		switch {
+		case a.Kind == KindAPIKey && !paidKeys, a.State == StateExpired:
+		case a.State == StateReady:
+			return Choice{ID: a.ID}, nil
+		case a.State == StateResting && (out.ResumesAt == nil || a.RestUntil.Before(*out.ResumesAt)):
+			out.ResumesAt = a.RestUntil
+		}
+	}
+
+	return out, nil
+}

@@ -49,6 +49,11 @@ type EngineLogin struct {
 	// Harness is the engine, whose refresh token the daemon alone holds: a workspace's copy carries
 	// none (bot ADR 0069). It names a harness the daemon knows how to renew a login of.
 	Harness string
+	// Accounts is the folder that holds one folder for each further account of the engine, each laid
+	// out as Store is (login files and the `.account` record), the daemon's own and never bound into
+	// a workspace (bot ADR 0070). Empty, the engine has no accounts beside Store. A workspace is seeded
+	// from the account its LabelAccount label names.
+	Accounts string
 	// Path is the folder the engine reads its login in, relative to the workspace's HOME, such as
 	// ".codex".
 	Path string
@@ -347,21 +352,26 @@ func loginOf(harness, storeDir string) (*EngineLogin, error) {
 // folder the engine's account reader finds no provable account in. The store it replaces is
 // replaced whole.
 func ImportLogin(harness, from, storeDir string) error {
+	if !filepath.IsAbs(storeDir) || filepath.Clean(storeDir) != storeDir {
+		return fmt.Errorf("hostworkspace: login folder %q is not a clean absolute path", storeDir)
+	}
+
+	return importTo(harness, from, filepath.Join(storeDir, harness))
+}
+
+// importTo is ImportLogin into the store folder itself.
+func importTo(harness, from, store string) error {
 	where, ok := EnginePath[harness]
 	if !ok {
 		return fmt.Errorf("hostworkspace: %q is not an engine whose login location is known", harness)
-	}
-	if !filepath.IsAbs(storeDir) || filepath.Clean(storeDir) != storeDir {
-		return fmt.Errorf("hostworkspace: login folder %q is not a clean absolute path", storeDir)
 	}
 	files, err := loginFiles(from, where.Files)
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(storeDir, 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(store), 0o700); err != nil {
 		return err
 	}
-	store := filepath.Join(storeDir, harness)
 	staged := store + ".import"
 	if err := os.RemoveAll(staged); err != nil {
 		return err
@@ -448,4 +458,34 @@ func ImportLoginFrom(harness, from, storeDir string) error {
 	defer storeMu.Unlock()
 
 	return ImportLogin(harness, from, storeDir)
+}
+
+// ImportAccount makes one account of the harness, the folder id of accountsDir, from the login files
+// in from, under the stores' lock and the checks of ImportLogin (bot ADR 0070). The id is a base
+// name.
+func ImportAccount(harness, from, accountsDir, id string) error {
+	if !filepath.IsAbs(accountsDir) || filepath.Clean(accountsDir) != accountsDir {
+		return fmt.Errorf("hostworkspace: accounts folder %q is not a clean absolute path", accountsDir)
+	}
+	if id == "" || id != filepath.Base(id) || strings.HasPrefix(id, ".") {
+		return fmt.Errorf("hostworkspace: account %q is not a base name", id)
+	}
+	storeMu.Lock()
+	defer storeMu.Unlock()
+
+	return importTo(harness, from, filepath.Join(accountsDir, id))
+}
+
+// AccountOf is whose login the folder of login files holds, as the import would record it: the
+// account reader's answer for the engine, and an error where the folder holds none it can prove.
+func AccountOf(harness, dir string) (string, error) {
+	where, ok := EnginePath[harness]
+	if !ok {
+		return "", fmt.Errorf("hostworkspace: %q is not an engine whose login location is known", harness)
+	}
+	if _, err := loginFiles(dir, where.Files); err != nil {
+		return "", err
+	}
+
+	return where.Account(dir)
 }

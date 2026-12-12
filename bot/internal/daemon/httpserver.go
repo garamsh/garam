@@ -80,6 +80,11 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 		http.MethodPost: h.ownerOnly(owners, h.startLogin), http.MethodDelete: h.ownerOnly(owners, h.cancelLogin),
 	})
 	route(p+"/logins/{harness}/session/code", map[string]http.HandlerFunc{http.MethodPost: h.ownerOnly(owners, h.answerLoginCode)})
+	route(p+"/accounts/{harness}", map[string]http.HandlerFunc{http.MethodGet: h.ownerOnly(owners, h.listAccounts)})
+	route(p+"/accounts/{harness}/order", map[string]http.HandlerFunc{http.MethodPut: h.ownerOnly(owners, h.putAccountOrder)})
+	route(p+"/accounts/{harness}/{id}", map[string]http.HandlerFunc{
+		http.MethodPut: h.ownerOnly(owners, h.putAccountLabel), http.MethodDelete: h.ownerOnly(owners, h.deleteAccount),
+	})
 	route(p+"/credentials/jwks", map[string]http.HandlerFunc{http.MethodGet: h.jwks})
 	route(p+"/state", map[string]http.HandlerFunc{http.MethodGet: h.state})
 	route(p+"/changes", map[string]http.HandlerFunc{http.MethodGet: h.changes})
@@ -554,6 +559,53 @@ func (h *handler) answerLoginCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer(w, http.StatusOK, l)
+}
+
+// listAccounts lists the harness's engine accounts (ACCT-1).
+func (h *handler) listAccounts(w http.ResponseWriter, r *http.Request) {
+	list, err := h.svc.Accounts(r.PathValue("harness"))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	answer(w, http.StatusOK, v1alpha1.List[v1alpha1.Account]{Items: list})
+}
+
+// putAccountOrder sets the order the place tries the harness's accounts in (ACCT-2).
+func (h *handler) putAccountOrder(w http.ResponseWriter, r *http.Request) {
+	var body v1alpha1.AccountOrder
+	if err := decode(r, &body); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if err := h.svc.SetAccountOrder(r.PathValue("harness"), body.Order); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	h.listAccounts(w, r)
+}
+
+// putAccountLabel renames an account (ACCT-3).
+func (h *handler) putAccountLabel(w http.ResponseWriter, r *http.Request) {
+	var body v1alpha1.AccountLabel
+	if err := decode(r, &body); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if err := h.svc.SetAccountLabel(r.PathValue("harness"), r.PathValue("id"), body.Label); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	h.listAccounts(w, r)
+}
+
+// deleteAccount removes an account (ACCT-4).
+func (h *handler) deleteAccount(w http.ResponseWriter, r *http.Request) {
+	if err := h.svc.RemoveAccount(r.PathValue("harness"), r.PathValue("id")); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // cancelLogin ends a running session (LOGIN-8).

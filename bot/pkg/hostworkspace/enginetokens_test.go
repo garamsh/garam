@@ -301,7 +301,7 @@ func TestProvider_RenewalReachesTheCopyOfARunningWorkspaceAndStopsAtItsEnd(t *te
 	data := t.TempDir()
 
 	// Starting renews the store first, so the copy holds the renewed access token.
-	require.NoError(t, p.seedWorkspace(context.Background(), "w1", l, data))
+	require.NoError(t, p.seedWorkspace(context.Background(), "w1", nil, l, data))
 	copyPath := filepath.Join(data, rel, "auth.json")
 	assert.Contains(t, readFile(t, copyPath), "access-2")
 	assert.NotContains(t, readFile(t, copyPath), "refresh-")
@@ -442,4 +442,70 @@ func TestRenewCodex_ReadsAnOpaqueTokensEndFromLastRefresh(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, changed)
 	assert.Zero(t, iss.calls.Load(), "a login refreshed an hour ago is not asked about again")
+}
+
+// anAccount adds a second account folder to l, laid out as its store is, and answers its id.
+func anAccount(t *testing.T, l *EngineLogin, sub string, exp time.Time) string {
+	t.Helper()
+	l.Accounts = filepath.Join(t.TempDir(), "accounts")
+	dir := filepath.Join(l.Accounts, "acc2")
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "auth.json"), []byte(codexLogin(sub, "refresh-acc2", exp)), 0o600))
+	account, err := CodexAccount(dir)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, accountFile), []byte(account), 0o600))
+	return "acc2"
+}
+
+func TestSeedWorkspace_UsesTheAccountChosenForItAndNoOther(t *testing.T) {
+	l := aStore(t, codexLogin("owner", "refresh-1", late()))
+	l.Harness = "codex"
+	id := anAccount(t, l, "second", late())
+	p := &Provider{log: slog.New(slog.DiscardHandler), copies: map[v1alpha1.Name]liveCopy{}}
+
+	d1, d2 := t.TempDir(), t.TempDir()
+	require.NoError(t, p.seedWorkspace(context.Background(), "w1", nil, l, d1))
+	require.NoError(t, p.seedWorkspace(context.Background(), "w2", map[string]string{LabelAccount: id}, l, d2))
+	assert.Contains(t, readFile(t, filepath.Join(d1, rel, "auth.json")), idTokenOf("owner", late()))
+	assert.Contains(t, readFile(t, filepath.Join(d2, rel, "auth.json")), idTokenOf("second", late()))
+	assert.NotContains(t, readFile(t, filepath.Join(d2, rel, "auth.json")), "refresh-acc2")
+
+	for name, bad := range map[string]string{"a path": "../x", "a missing account": "nope", "a dot": ".."} {
+		assert.Error(t, p.seedWorkspace(context.Background(), "w3", map[string]string{LabelAccount: bad}, l, t.TempDir()), name)
+	}
+}
+
+func TestRenewAll_RenewsTheAccountsToo(t *testing.T) {
+	l := aStore(t, codexLogin("owner", "refresh-1", late()))
+	l.Harness = "codex"
+	id := anAccount(t, l, "second", soon())
+	iss := newIssuer(t, 200, map[string]any{"id_token": idTokenOf("second", late()), "access_token": "access-acc2", "refresh_token": "refresh-new"})
+	old := defaultRefresher
+	defaultRefresher = iss.refresher()
+	t.Cleanup(func() { defaultRefresher = old })
+	p := &Provider{log: slog.New(slog.DiscardHandler), copies: map[v1alpha1.Name]liveCopy{}, cfg: Config{Engines: map[string]Engine{"codex": {Login: l}}}}
+
+	p.renewAll(context.Background())
+	assert.Contains(t, readFile(t, filepath.Join(l.Accounts, id, "auth.json")), "refresh-new")
+	assert.Equal(t, int32(1), iss.calls.Load(), "the store's own login lasts and is not renewed")
+}
+
+func TestSwitchAccount_ReseedsTheRunningWorkspacesOfTheBotAndNoOtherBotsAndRenewalFollows(t *testing.T) {
+	l := aStore(t, codexLogin("owner", "refresh-1", late()))
+	l.Harness = "codex"
+	id := anAccount(t, l, "second", late())
+	p := &Provider{log: slog.New(slog.DiscardHandler), copies: map[v1alpha1.Name]liveCopy{}}
+	mine, other := t.TempDir(), t.TempDir()
+	require.NoError(t, p.seedWorkspace(context.Background(), "w1", map[string]string{labelBotName: "bot-a"}, l, mine))
+	require.NoError(t, p.seedWorkspace(context.Background(), "w2", map[string]string{labelBotName: "bot-b"}, l, other))
+
+	n, err := p.SwitchAccount(context.Background(), "bot-a", id)
+	require.NoError(t, err)
+	assert.Equal(t, 1, n)
+	assert.Contains(t, readFile(t, filepath.Join(mine, rel, "auth.json")), idTokenOf("second", late()))
+	assert.Contains(t, readFile(t, filepath.Join(other, rel, "auth.json")), idTokenOf("owner", late()), "another Bot's workspace keeps its account")
+	assert.Equal(t, filepath.Join(l.Accounts, id), p.copies["w1"].login.Store, "a renewal now follows the new account")
+
+	_, err = p.SwitchAccount(context.Background(), "bot-a", "nope")
+	assert.Error(t, err)
 }

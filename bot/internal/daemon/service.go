@@ -134,6 +134,15 @@ type Service interface {
 	// LoginOwners are the uids the place names as its login's (T-5).
 	LoginOwners() []int
 
+	// Accounts lists the harness's engine accounts in the place's order (ACCT-1).
+	Accounts(harness string) ([]v1alpha1.Account, error)
+	// SetAccountOrder sets the place's order of the harness's accounts (ACCT-2).
+	SetAccountOrder(harness string, ids []string) error
+	// SetAccountLabel renames an account (ACCT-3).
+	SetAccountLabel(harness, id, label string) error
+	// RemoveAccount removes an account (ACCT-4).
+	RemoveAccount(harness, id string) error
+
 	// JWKS is the keys the place's credentials are signed with (CRED-1).
 	JWKS() jose.JSONWebKeySet
 	// Credential issues a place credential of one audience to the host child's instance (CRED-2).
@@ -157,11 +166,17 @@ type Service interface {
 	// the addresses the place's rule allows (NET-1), and answers the hosts that did not resolve. It
 	// is what acquire writes into the spec.
 	EgressRules(name string) ([]workspace.EgressRule, []string, error)
+	// EngineAccount chooses the engine account the Bot's workspace is seeded from, and answers
+	// ErrAuthExhausted where none is usable (bot ADR 0070).
+	EngineAccount(name string) (EngineAccount, error)
 	// SetEgressRemade records that the Bot's workspace was remade to change its egress, so its
 	// EgressNarrowed condition says so.
 	SetEgressRemade(name string)
 	// WorkspaceClass is the spec of the place's WorkspaceClass name.
 	WorkspaceClass(name string) (declaration.WorkspaceClassSpec, bool)
+	// SetAccountSwitchers records the providers that seed a running workspace from another engine
+	// account.
+	SetAccountSwitchers(switchers []AccountSwitcher)
 	// SetProvider records a workspace provider the daemon links, and whether it answers (PLACE-1).
 	SetProvider(provider v1alpha1.Provider)
 	// SetHost records the host child's state and, while one runs, its instance (PLACE-1).
@@ -224,6 +239,13 @@ type service struct {
 	// environments holds each Bot's messages' variables, in memory alone and never in the state
 	// directory, a log or an answer of interface 12 (MSG-9).
 	environments map[string]map[string]map[string]string
+	// using is the engine account each Bot's workspace was last given (bot ADR 0070).
+	using map[string]string
+	// ranOn is the account of the Bot's task in hand, by Bot: the one the Bot used when the task
+	// started, which a failure of that task is charged to (bot ADR 0070).
+	ranOn map[string]taskAccount
+	// switchers are the providers whose running workspaces move to the next account.
+	switchers []AccountSwitcher
 }
 
 // changeKey is one resource of the watch feed.
@@ -281,6 +303,8 @@ func NewService(opts Options) (Service, error) {
 		reports:       map[string]report{},
 		activity:      map[string]*activity{},
 		environments:  map[string]map[string]map[string]string{},
+		using:         map[string]string{},
+		ranOn:         map[string]taskAccount{},
 		workspaces:    map[string]v1alpha1.Workspace{},
 		botUIDs:       map[string]string{},
 		egress:        map[string]egressEntry{},
@@ -374,6 +398,7 @@ func (s *service) Run(ctx context.Context) {
 			s.purgeChangesLocked()
 			s.ageLocked()
 			s.ageLoginsLocked()
+			s.refreshAccountBotsLocked()
 			s.mu.Unlock()
 		}
 	}

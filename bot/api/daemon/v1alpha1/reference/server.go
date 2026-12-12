@@ -83,6 +83,8 @@ type Server struct {
 	bindings      map[string]v1alpha1.Binding
 	registrations map[string]*registration
 	logins        map[string]*login
+	// accounts are the accounts of AccountHarness, in the place's order (ACCT-1).
+	accounts []v1alpha1.Account
 	// messages holds each Bot's messages by identifier, nil where taken, which a restart keeps (MSG-6).
 	messages map[string]map[string]*v1alpha1.Message
 	// homes holds the memory files of the Bots the fixture gave a home, by Bot and then file.
@@ -133,6 +135,7 @@ func New(opts Options) *Server {
 		workspaces: map[string]v1alpha1.Workspace{},
 		bindings:   map[string]v1alpha1.Binding{},
 		logins:     map[string]*login{},
+		accounts:   seedAccounts(),
 		messages:   map[string]map[string]*v1alpha1.Message{},
 		homes:      map[string]map[string]string{},
 		fifos:      map[string]bool{},
@@ -239,6 +242,9 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 	route(p+"/logins/{harness}", map[string]http.HandlerFunc{http.MethodGet: ownerOnly(owners, s.getLogin)})
 	route(p+"/logins/{harness}/session", map[string]http.HandlerFunc{http.MethodPost: ownerOnly(owners, s.startSession), http.MethodDelete: ownerOnly(owners, s.cancelSession)})
 	route(p+"/logins/{harness}/session/code", map[string]http.HandlerFunc{http.MethodPost: ownerOnly(owners, s.answerCode)})
+	route(p+"/accounts/{harness}", map[string]http.HandlerFunc{http.MethodGet: ownerOnly(owners, s.listAccounts)})
+	route(p+"/accounts/{harness}/order", map[string]http.HandlerFunc{http.MethodPut: ownerOnly(owners, s.putAccountOrder)})
+	route(p+"/accounts/{harness}/{id}", map[string]http.HandlerFunc{http.MethodPut: ownerOnly(owners, s.putAccountLabel), http.MethodDelete: ownerOnly(owners, s.deleteAccount)})
 	route(p+"/credentials/jwks", map[string]http.HandlerFunc{http.MethodGet: s.jwks})
 	route(p+"/state", map[string]http.HandlerFunc{http.MethodGet: func(w http.ResponseWriter, r *http.Request) { s.state(w, r, owners) }})
 	route(p+"/changes", map[string]http.HandlerFunc{http.MethodGet: func(w http.ResponseWriter, r *http.Request) { s.watch(w, r, owners) }})

@@ -1,0 +1,122 @@
+package reference
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+)
+
+// AccountHarness is the one harness the reference place keeps engine accounts for (ACCT-1).
+const AccountHarness = "codex"
+
+// defaultAccount is the account every engine has, the engine's own login, which stays (ACCT-4).
+const defaultAccount = "default"
+
+// seedAccounts gives the reference place the default account and one more of AccountHarness, in
+// that order.
+func seedAccounts() []v1alpha1.Account {
+	return []v1alpha1.Account{
+		{ID: defaultAccount, Label: "Owner", Kind: "subscription", State: "ready"},
+		{ID: "second", Label: "Second", Kind: "subscription", State: "ready"},
+	}
+}
+
+// accountsLocked is the accounts of the request's harness, or false after answering 404 (ACCT-1).
+func (s *Server) accountsLocked(w http.ResponseWriter, r *http.Request) bool {
+	if r.PathValue("harness") != AccountHarness {
+		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "the place keeps no accounts for this harness")
+		return false
+	}
+	return true
+}
+
+func (s *Server) answerAccounts(w http.ResponseWriter) {
+	answer(w, http.StatusOK, v1alpha1.List[v1alpha1.Account]{Items: slices.Clone(s.accounts)})
+}
+
+func (s *Server) listAccounts(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.accountsLocked(w, r) {
+		s.answerAccounts(w)
+	}
+}
+
+// putAccountOrder sets the order, which names every account once (ACCT-2).
+func (s *Server) putAccountOrder(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.accountsLocked(w, r) {
+		return
+	}
+	var body v1alpha1.AccountOrder
+	if err := decode(r, &body); err != nil {
+		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "the body is not an order")
+		return
+	}
+	held := make([]string, 0, len(s.accounts))
+	for _, a := range s.accounts {
+		held = append(held, a.ID)
+	}
+	sorted := slices.Sorted(slices.Values(body.Order))
+	if !slices.Equal(sorted, slices.Sorted(slices.Values(held))) || len(slices.Compact(sorted)) != len(sorted) {
+		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "the order names each account once")
+		return
+	}
+	byID := map[string]v1alpha1.Account{}
+	for _, a := range s.accounts {
+		byID[a.ID] = a
+	}
+	ordered := make([]v1alpha1.Account, 0, len(body.Order))
+	for _, id := range body.Order {
+		ordered = append(ordered, byID[id])
+	}
+	s.accounts = ordered
+	s.changed(v1alpha1.ChangeLogin, AccountHarness)
+	s.answerAccounts(w)
+}
+
+// putAccountLabel renames an account (ACCT-3).
+func (s *Server) putAccountLabel(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.accountsLocked(w, r) {
+		return
+	}
+	var body v1alpha1.AccountLabel
+	if err := decode(r, &body); err != nil || body.Label == "" || len(body.Label) > 128 || strings.ContainsAny(body.Label, "\r\n\x00") {
+		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "a label is one line of at most 128 characters")
+		return
+	}
+	i := slices.IndexFunc(s.accounts, func(a v1alpha1.Account) bool { return a.ID == r.PathValue("id") })
+	if i < 0 {
+		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "the place holds no such account")
+		return
+	}
+	s.accounts[i].Label = body.Label
+	s.changed(v1alpha1.ChangeLogin, AccountHarness)
+	s.answerAccounts(w)
+}
+
+// deleteAccount removes an account, and refuses the default one (ACCT-4).
+func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.accountsLocked(w, r) {
+		return
+	}
+	id := r.PathValue("id")
+	i := slices.IndexFunc(s.accounts, func(a v1alpha1.Account) bool { return a.ID == id })
+	switch {
+	case i < 0:
+		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "the place holds no such account")
+	case id == defaultAccount:
+		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "the engine's own login stays")
+	default:
+		s.accounts = slices.Delete(s.accounts, i, i+1)
+		s.changed(v1alpha1.ChangeLogin, AccountHarness)
+		w.WriteHeader(http.StatusNoContent)
+	}
+}

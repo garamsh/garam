@@ -167,6 +167,29 @@ type LoginSession struct {
 	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
 }
 
+// Account is one account of an engine at the place: a login the engine runs on, a subscription or a
+// paid API key (ACCT-1). No member carries a credential (LOGIN-7). Since 0.10.0.
+type Account struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	// Kind is subscription or apiKey.
+	Kind string `json:"kind"`
+	// State is ready, resting (it reached its usage limit) or expired (its provider refused it).
+	State string `json:"state"`
+	// RestUntil is when a resting account is usable again.
+	RestUntil *time.Time `json:"restUntil,omitempty"`
+}
+
+// AccountOrder is the body that sets the place's order of an engine's accounts (ACCT-2). Since 0.10.0.
+type AccountOrder struct {
+	Order []string `json:"order"`
+}
+
+// AccountLabel is the body that renames an account (ACCT-3). Since 0.10.0.
+type AccountLabel struct {
+	Label string `json:"label"`
+}
+
 // LoginCode is the body that answers a session with the code the person pasted (LOGIN-6).
 type LoginCode struct {
 	ID   string `json:"id"`

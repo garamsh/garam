@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { BotCluster } from "./BotCluster";
 import { BotConnectors } from "./BotConnectors";
 import { BotConversations } from "./BotConversations";
 import { BotInbox } from "./BotInbox";
@@ -11,6 +12,7 @@ import { BotUsage } from "./BotUsage";
 import { LooksContext } from "./HubAvatar";
 import { LanguageProvider, useFormat } from "./i18n";
 import { MailList } from "./MailList";
+import { stubCore } from "./stubCore";
 
 afterEach(() => {
   cleanup();
@@ -185,4 +187,15 @@ test("times are on 24 hours in Korean and in English", () => {
     </LanguageProvider>,
   );
   expect(screen.getByText("21:05")).toBeTruthy();
+});
+
+test("a bot's place is worded in Korean", async () => {
+  korean(<BotCluster core={stubCore()} bot="mira" />);
+
+  expect(
+    await screen.findByText("이 PC에 있습니다. 그대로 실행됩니다."),
+  ).toBeDefined();
+  expect(
+    await screen.findByRole("button", { name: "기본 클러스터에 올리기" }),
+  ).toBeDefined();
 });

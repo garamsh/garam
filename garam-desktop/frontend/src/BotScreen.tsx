@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 
 import { Automations } from "./Automations";
 import { BotConnectors } from "./BotConnectors";
+import { BotCluster } from "./BotCluster";
 import { BotOrganizations } from "./BotOrganizations";
 import { BotPermissions } from "./BotPermissions";
 import { BotInstructions } from "./BotInstructions";
@@ -151,6 +152,7 @@ export function BotScreen({
               <TabsTrigger value="permissions">
                 {t("botPermissions.title")}
               </TabsTrigger>
+              <TabsTrigger value="cluster">{t("botCluster.title")}</TabsTrigger>
               <TabsTrigger value="organizations">
                 {t("botOrganizations.title")}
               </TabsTrigger>
@@ -206,6 +208,9 @@ export function BotScreen({
             </TabsContent>
             <TabsContent value="permissions">
               <BotPermissions core={core} bot={bot} changed={changed} />
+            </TabsContent>
+            <TabsContent value="cluster">
+              <BotCluster core={core} bot={name} />
             </TabsContent>
             <TabsContent value="organizations">
               <BotOrganizations core={core} bot={name} />

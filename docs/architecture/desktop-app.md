@@ -20,6 +20,7 @@ Each section below says which of its parts exist.
 - Registering the PC
 - Signing the bots in to Claude
 - Where a bot works
+- Where a bot lives
 - What it holds and what it must not
 - The releases it requires
 - Packaging
@@ -447,6 +448,29 @@ choices. The app sets that choice per bot and for the PC.
 - Running with no sandbox is a developer-mode setting and is not a
   kind.
 
+## Where a bot lives
+
+A bot lives on this PC, and a signed-in person may also place it on
+their own instance of the default cluster
+([ADR-0252](./adr/0252-the-desktop-places-a-personal-bot-on-the-default-cluster-through-the-me-route-and-says-what-a-cluster-cannot-host.md)).
+
+- The bot's screen has a tab, Where it lives. It says the bot is on this
+  PC as it is, and, once placed, on the default cluster, isolated.
+- Placing writes a Bot object in the namespace `user-<id>` that the
+  platform names the person with, through
+  `/me/default-cluster/declarations`, and sending the settings again
+  writes its next generation. Taking the bot off deletes the
+  declaration. The bot of this PC is never changed by either.
+- The object carries the persona, the agent and the hosts the bot may
+  reach. The hub's tools, other tools served from the PC, secrets,
+  services, harness accounts and the home workspace stay on this PC, and
+  the screen says which of them stayed after each placement.
+- The core keeps no record of placements: the list the platform answers
+  is where a bot is said to live. A placement whose bot is no longer on
+  this PC is listed under the bots, with a button that takes it off. A
+  placement settles the bot's name to one declaration, and a take-off
+  deletes every declaration of it.
+
 ## What it holds and what it must not
 
 - It holds the person's session, in
@@ -599,6 +623,9 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0252](./adr/0252-the-desktop-places-a-personal-bot-on-the-default-cluster-through-the-me-route-and-says-what-a-cluster-cannot-host.md)
+  — the desktop places a personal bot on the default cluster through the
+  `/me` route and says what a cluster cannot host
 - [ADR-0211](./adr/0211-the-desktop-app-requires-interface-12-0-1-or-later-and-0-2-to-stop-a-bot-after-its-task.md)
   — the releases of interface 12 the app requires
 - [ADR-0202](./adr/0202-the-desktop-app-is-a-wails-application-in-garam-desktop-with-a-go-core-and-two-clients-that-never-meet.md)

@@ -73,6 +73,7 @@ func main() {
 			application.NewService(app.NewMemoryService(local)),
 			application.NewService(app.NewAccountService(signedIn, gate, speech, hub.Decisions)),
 			application.NewService(app.NewRegistrationService(registration.New(signedIn, local))),
+			application.NewService(app.NewClusterService(local, signedIn)),
 			application.NewService(app.NewParticipantService(hub.Participants)),
 			application.NewService(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
 			application.NewService(app.NewMessageService(hub.Messages)),

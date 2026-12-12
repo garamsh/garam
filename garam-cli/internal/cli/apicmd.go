@@ -20,7 +20,7 @@ import (
 
 // apiOperation is one API operation the CLI serves as a command, as
 // cligen derives it from the specification of the service it calls:
-// the platform's browser API (ADR-0122) or cowork's (ADR-0133).
+// the platform's browser API (ADR-0122).
 type apiOperation struct {
 	ID     string
 	Method string
@@ -176,7 +176,7 @@ func newAPICommand(op apiOperation, flags *userFlags, server apiServer) *cobra.C
 			values[f.Name] = cmd.Flags().String(f.flagName(), "", help)
 		}
 	}
-	// A body property named body, as a cowork message's is, takes the
+	// A body property named body takes the
 	// flag; its command sends the body by its properties alone.
 	if op.BodyType != "" && cmd.Flags().Lookup("body") == nil {
 		cmd.Flags().StringVar(&body, "body", "", "the whole request body as JSON, or @file, in place of the flags")

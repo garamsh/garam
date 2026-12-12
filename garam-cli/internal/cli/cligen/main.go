@@ -1,6 +1,6 @@
 // Command cligen derives the garam CLI's API commands from the
-// specifications of the services it calls: the platform's browser API
-// (ADR-0122) and cowork's (ADR-0133). For each it reads the
+// specification of the service it calls: the platform's browser API
+// (ADR-0122). It reads the
 // specification and the CLI's file placing its operations, places
 // every operation, and writes a table the CLI builds its commands
 // from, with one request per operation built by the SDK generated
@@ -30,7 +30,6 @@ import (
 // check-gen's paths from.
 const (
 	platformOutPath = "internal/cli/commands.gen.go"
-	coworkOutPath   = "internal/cli/cowork.gen.go"
 )
 
 // target is one service's specification and what cligen writes from
@@ -50,10 +49,6 @@ var targets = []target{
 	{
 		specPath: "../platform/api/openapi.yaml", configPath: "internal/cli/commands.yaml", outPath: platformOutPath,
 		sdk: "github.com/garamsh/garam/lib/platform-sdk-go", table: "apiOperations",
-	},
-	{
-		specPath: "../cowork/api/openapi.yaml", configPath: "internal/cli/cowork.yaml", outPath: coworkOutPath,
-		sdk: "github.com/garamsh/garam/lib/cowork-sdk-go", table: "coworkOperations", noun: "cowork",
 	},
 }
 

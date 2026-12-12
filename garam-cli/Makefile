@@ -1,7 +1,7 @@
 # garam-cli — the one client CLI, the `garam` a person signs in with,
 # carrying every service's client commands (ADR-0120, ADR-0133). Its
 # verbs are every module's (#1661); `make -C garam-cli ci` is its gate.
-# Its suites run in the platform's and cowork's, which build this
+# Its suites run in the platform's, which builds this
 # binary.
 
 include ../tooling/make/go.mk
@@ -30,7 +30,7 @@ build:
 	$(go-build)
 
 # gen regenerates the commands cligen derives from the platform's
-# browser API (ADR-0122) and cowork's API (ADR-0133).
+# browser API (ADR-0122).
 gen:
 	go run ./internal/cli/cligen
 

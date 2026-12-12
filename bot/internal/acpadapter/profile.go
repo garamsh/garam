@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -28,6 +29,10 @@ type Profile struct {
 	// the key it gives the agent is placeholderKey, which the proxy replaces. Nil, the agent cannot
 	// be pointed at a base URL, and a session through the gateway is refused (MODEL-1).
 	Gateway func(home, base, model string) ([]string, error)
+	// Prepare makes the agent read the user's login the daemon seeded in the agent's home, before the
+	// agent starts, with the environment the agent is given. Nil, the agent reads the login where the
+	// daemon wrote it. Its error carries no part of a credential.
+	Prepare func(env []string) error
 }
 
 // placeholderKey is what the agent is given as its API key through the gateway. The proxy replaces
@@ -78,6 +83,7 @@ var codex = Profile{
 var opencode = Profile{
 	Harness: "opencode",
 	Command: []string{"opencode", "acp"},
+	Prepare: prepareOpencodeLogin,
 	Env:     []string{"OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_MODELS_FETCH=1", "OPENCODE_DISABLE_LSP_DOWNLOAD=1"},
 	Gateway: func(home, base, model string) ([]string, error) {
 		provider, _, ok := strings.Cut(model, "/")
@@ -108,4 +114,62 @@ var opencode = Profile{
 var antigravity = Profile{
 	Harness: "antigravity",
 	Command: []string{"agy", "acp", "--process-per-session"},
+}
+
+// opencodeLogin is the file of the user's opencode login the daemon seeds, below the agent's home
+// (bot ADR 0068): the output of `opencode auth export`.
+const opencodeLogin = ".local/share/opencode/auth.json"
+
+// prepareOpencodeLogin has opencode hold the login the daemon seeded. opencode keeps its credentials
+// in a database of its own and skips an `auth import` entry it already holds, so each seeded
+// credential is removed first, and the seeded file is imported: a login the daemon refreshed since
+// the last start replaces the old one. Only opencode's own export and import commands are used.
+func prepareOpencodeLogin(env []string) error {
+	home, path := "", ""
+	for _, kv := range env {
+		if v, ok := strings.CutPrefix(kv, "HOME="); ok {
+			home = v
+		}
+		if v, ok := strings.CutPrefix(kv, "PATH="); ok {
+			path = v
+		}
+	}
+	file := filepath.Join(home, opencodeLogin)
+	raw, err := os.ReadFile(file) //nolint:gosec // the daemon seeds the file in the agent's own home
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return errors.New("the seeded opencode login cannot be read")
+	}
+	var entries []struct {
+		ID            string `json:"id"`
+		IntegrationID string `json:"integrationID"`
+	}
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		return errors.New("the seeded opencode login is not an export of opencode's")
+	}
+	// The agent is looked up on the PATH it is given, which is not the adapter's own.
+	program := "opencode"
+	for _, dir := range filepath.SplitList(path) {
+		if info, err := os.Stat(filepath.Join(dir, program)); err == nil && !info.IsDir() {
+			program = filepath.Join(dir, program)
+			break
+		}
+	}
+	run := func(args ...string) error {
+		cmd := exec.Command(program, append(args, "--standalone")...)
+		cmd.Env = env
+		cmd.Dir = home
+		return cmd.Run()
+	}
+	for _, e := range entries {
+		// A credential the agent does not hold yet is no failure.
+		_ = run("auth", "logout", e.IntegrationID, e.ID)
+	}
+	if err := run("auth", "import", file); err != nil {
+		return errors.New("opencode did not take the seeded login")
+	}
+
+	return nil
 }

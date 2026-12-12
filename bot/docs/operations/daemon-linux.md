@@ -114,7 +114,7 @@ A Bot reaches the tools the owner's app serves it, the hub's among them, with or
 
 ## Codex and opencode
 
-A Bot on Codex or opencode runs at the PC on your own account for it ([ADR 0064](../architecture/adr/0064-a-host-sandbox-workspace-of-codex-opencode-or-antigravity-runs-the-acp-adapter-on-a-private-copy-of-the-owners-engine-login.md)). Sign in with the engine's own command in your own account (`codex login`, `opencode auth login`, `agy`), then copy the login to the folder the daemon keeps:
+A Bot on Codex or opencode runs at the PC on your own account for it ([ADR 0064](../architecture/adr/0064-a-host-sandbox-workspace-of-codex-opencode-or-antigravity-runs-the-acp-adapter-on-a-private-copy-of-the-owners-engine-login.md)). With `--engine-login-dir` set, the app signs Codex and opencode (OpenAI) in through the daemon: it shows an address and a one-time code, you type the code in your browser, and the daemon keeps the login the engine makes once the provider has answered it with the engine's own call ([ADR 0068](../architecture/adr/0068-the-daemon-runs-codexs-and-opencodes-own-device-sign-in-and-keeps-the-login-they-make-in-the-engine-login-store.md)). The folder must be the daemon account's (`install -d -o garam-bot -g garam-bot -m 0700 /var/lib/garam-bot/engines`), and `codex` and `opencode` must be where its account reads them. The daemon's sign-in runs the host sandbox, so a PC whose host sandbox is off has no sign-in from the app. To use a login you made yourself instead, sign in with the engine's own command in your own account (`codex login`, `opencode auth login`), then copy it to the folder the daemon keeps (opencode's import runs `opencode auth export` for you; opencode 1.x is not supported):
 
 ```sh
 garam-bot engine-login import codex --dir "$HOME/.garam-engines"
@@ -124,7 +124,7 @@ sudo chown -R garam-bot:garam-bot /var/lib/garam-bot/engines
 rm -r "$HOME/.garam-engines"
 ```
 
-The import reads your own folder (`--from` names another than the engine's default) and the daemon's account cannot, so you run it and hand the copy over. Add `--engine-login-dir=/var/lib/garam-bot/engines` to `DAEMON_EXTRA_FLAGS` and restart the daemon. Each workspace then starts with a private copy of its own engine's `auth.json` alone, the engine refreshes it there, and the daemon keeps a refreshed copy only when it is still the same account and no other workspace refreshed the login first. A Bot on Antigravity runs the adapter but has no login of yours until garam#2574. The engine's program (`codex-acp`, `opencode`, `agy`) must be where the daemon's account reads it, as `claude` is.
+The import reads your own folder (`--from` names another than the engine's default) and the daemon's account cannot, so you run it and hand the copy over. Add `--engine-login-dir=/var/lib/garam-bot/engines` to `DAEMON_EXTRA_FLAGS` and restart the daemon. Each workspace then starts with a private copy of its own engine's `auth.json` alone, the engine refreshes it there, and the daemon keeps a refreshed copy only when it is still the same account and no other workspace refreshed the login first. A Bot on Antigravity runs the adapter but has no login of yours until garam#2574; the app cannot sign it in (garam#2635). The engine's program (`codex-acp`, `opencode`, `agy`) must be where the daemon's account reads it, as `claude` is.
 
 ## Log in once
 

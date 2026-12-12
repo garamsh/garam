@@ -10,8 +10,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 )
+
+// storeMu orders every change of a login's store and every read of it that must not see one half
+// made: a workspace's seed and write-back, an import, and the daemon's own sign-in and verification
+// of an engine's login. One daemon owns its stores, so one lock is enough.
+var storeMu sync.Mutex
 
 // HarnessLabel is the label a spec names its harness in where the harness is not claude-code. A
 // spec without it is claude-code's, so a workspace made before the engines keeps its spec.
@@ -351,4 +357,85 @@ func ImportLogin(harness, from, storeDir string) error {
 	}
 
 	return swapStore(store, staged)
+}
+
+// ErrNoLogin is what ReadLogin answers for a store that holds no login.
+var ErrNoLogin = errors.New("hostworkspace: the store holds no login")
+
+// ReadLogin reads the place's login for harness from its store folder under storeDir and answers a
+// digest of the login files and whose account they are signed in as. It answers ErrNoLogin where the
+// store holds none, and another error where it holds files that are no provable login of the engine.
+// It reads the login files alone, refusing a link, and prints nothing of them.
+func ReadLogin(harness, storeDir string) (digest, account string, err error) {
+	where, ok := EnginePath[harness]
+	if !ok {
+		return "", "", fmt.Errorf("hostworkspace: %q is not an engine whose login location is known", harness)
+	}
+	storeMu.Lock()
+	defer storeMu.Unlock()
+	store := filepath.Join(storeDir, harness)
+	recoverStore(store)
+	if _, err := os.Lstat(store); errors.Is(err, fs.ErrNotExist) {
+		return "", "", ErrNoLogin
+	}
+	files, err := loginFiles(store, where.Files)
+	if err != nil {
+		return "", "", err
+	}
+	account, err = where.Account(store)
+	if err != nil {
+		return "", "", err
+	}
+
+	return digestOf(files, where.Files), account, nil
+}
+
+// LoginCopy is one private copy of the place's login for an engine, in a home folder of its own: the
+// engine's login files at the engine's path below home, seeded from the store and written back to it
+// under the rules of ADR 0064 decision 4. The daemon's own runs of an engine, its sign-in and its
+// verification, work on a copy as a workspace does, so no run holds the store itself.
+type LoginCopy struct {
+	login  *EngineLogin
+	home   string
+	seeded string
+}
+
+// NewLoginCopy seeds a copy of harness's login from storeDir into home, which is a folder the caller
+// made.
+func NewLoginCopy(harness, storeDir, home string) (*LoginCopy, error) {
+	where, ok := EnginePath[harness]
+	if !ok {
+		return nil, fmt.Errorf("hostworkspace: %q is not an engine whose login location is known", harness)
+	}
+	login := &EngineLogin{Store: filepath.Join(storeDir, harness), Path: where.Path, Files: where.Files, Account: where.Account}
+	if err := login.valid(); err != nil {
+		return nil, err
+	}
+	storeMu.Lock()
+	defer storeMu.Unlock()
+	seeded, err := seedLogin(login, home, login.Path)
+	if err != nil {
+		return nil, err
+	}
+
+	return &LoginCopy{login: login, home: home, seeded: seeded}, nil
+}
+
+// Dir is the folder of the copy's login files.
+func (c *LoginCopy) Dir() string { return filepath.Join(c.home, c.login.Path) }
+
+// WriteBack writes the copy's login back to the store where ADR 0064 decision 4 allows it.
+func (c *LoginCopy) WriteBack() error {
+	storeMu.Lock()
+	defer storeMu.Unlock()
+
+	return writeBack(c.login, c.home, c.login.Path, c.seeded)
+}
+
+// ImportLoginFrom is ImportLogin under the stores' lock, for the daemon's own sign-in.
+func ImportLoginFrom(harness, from, storeDir string) error {
+	storeMu.Lock()
+	defer storeMu.Unlock()
+
+	return ImportLogin(harness, from, storeDir)
 }

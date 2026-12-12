@@ -49,6 +49,20 @@ type LoginSignIn interface {
 	End() bool
 }
 
+// LoginDeviceSignIn is a sign-in whose person types a code the harness shows at its address, and
+// that ends by itself once they do (LOGIN-10): no code comes back to the daemon, so POST
+// .../session/code is not for it.
+type LoginDeviceSignIn interface {
+	LoginSignIn
+	// UserCode is the code the person types at URL.
+	UserCode() string
+	// Wait blocks until the person has authorised or the run ends. It calls verifying once the
+	// harness holds the login and the daemon verifies it with the harness's authenticated call, and
+	// then writes the verified login to the place's store and answers its digest, as Code does. An
+	// error leaves the store as it was; its text is display text (LOGIN-7).
+	Wait(verifying func()) (digest string, err error)
+}
+
 // LoginToken is what the place's store holds (LOGIN-2).
 type LoginToken int
 
@@ -170,7 +184,7 @@ func (s *service) endSessionLocked(l *login, state, message string) {
 		return
 	}
 	l.Session.State, l.Session.Message, l.Session.UpdatedAt = state, message, s.clock()
-	l.Session.URL, l.Session.ExpiresAt = "", nil
+	l.Session.URL, l.Session.UserCode, l.Session.ExpiresAt = "", "", nil
 	// A session that ends is followed by a check (LOGIN-2): the login is due at the next tick.
 	l.CheckedAt = nil
 	s.changed(v1alpha1.ChangeLogin, l.Harness)
@@ -242,6 +256,10 @@ func (s *service) StartLogin(ctx context.Context, harness string) (v1alpha1.Logi
 		l.run = run
 		l.Session.State, l.Session.URL, l.Session.ExpiresAt = v1alpha1.SessionWaitingForCode, address, &expires
 		l.Session.UpdatedAt = s.clock()
+		if device, ok := run.(LoginDeviceSignIn); ok {
+			l.Session.UserCode = device.UserCode()
+			go s.awaitDevice(l, session, device)
+		}
 		s.changed(v1alpha1.ChangeLogin, harness)
 	}()
 	select {
@@ -251,6 +269,36 @@ func (s *service) StartLogin(ctx context.Context, harness string) (v1alpha1.Logi
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return l.Login, nil
+}
+
+// awaitDevice follows a device sign-in to its end (LOGIN-10): the person types the code at the
+// address, the harness holds the login, and the daemon verifies and writes it as a code's session
+// does (LOGIN-4).
+func (s *service) awaitDevice(l *login, session *v1alpha1.LoginSession, device LoginDeviceSignIn) {
+	digest, err := device.Wait(func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if l.Session == session && session.State == v1alpha1.SessionWaitingForCode {
+			session.State, session.UpdatedAt = v1alpha1.SessionVerifying, s.clock()
+			session.ExpiresAt = nil
+			s.changed(v1alpha1.ChangeLogin, l.Harness)
+		}
+	})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err == nil {
+		s.verifiedLocked(l, digest, s.clock())
+		s.refreshLoginBotsLocked(l.Harness)
+	}
+	if l.Session != session || !active(session) {
+		// The session was cancelled or expired while the harness ran.
+		return
+	}
+	if err != nil {
+		s.endSessionLocked(l, v1alpha1.SessionFailed, err.Error())
+		return
+	}
+	s.endSessionLocked(l, v1alpha1.SessionSucceeded, "")
 }
 
 // AnswerLoginCode hands a session the code the person pasted, once (LOGIN-6). It holds the answer up
@@ -270,6 +318,10 @@ func (s *service) AnswerLoginCode(ctx context.Context, harness, id, code string)
 		return v1alpha1.Login{}, fmt.Errorf("%w: no session of this id waits for a code", ErrLoginNotWaiting)
 	}
 	run := l.run
+	if _, device := run.(LoginDeviceSignIn); device {
+		s.mu.Unlock()
+		return v1alpha1.Login{}, fmt.Errorf("%w: this sign-in takes no code, the person types the one shown at the address", ErrLoginNotWaiting)
+	}
 	l.Session.State, l.Session.UpdatedAt = v1alpha1.SessionVerifying, s.clock()
 	s.changed(v1alpha1.ChangeLogin, harness)
 	s.mu.Unlock()

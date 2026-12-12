@@ -155,9 +155,12 @@ type Login struct {
 
 // LoginSession is one sign-in to a harness, the latest of its login (LOGIN-3).
 type LoginSession struct {
-	ID        string     `json:"id"`
-	State     string     `json:"state"`
-	URL       string     `json:"url,omitempty"`
+	ID    string `json:"id"`
+	State string `json:"state"`
+	URL   string `json:"url,omitempty"`
+	// UserCode is the code the person types at URL, present only while waitingForCode of a harness
+	// whose login is a device sign-in (LOGIN-10). Since 0.9.0.
+	UserCode  string     `json:"userCode,omitempty"`
 	Message   string     `json:"message,omitempty"`
 	CreatedAt time.Time  `json:"createdAt"`
 	UpdatedAt time.Time  `json:"updatedAt"`

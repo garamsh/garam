@@ -33,10 +33,10 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, err
 	}
 	var seeded string
 	if e := p.engine(spec); e != nil && e.Login != nil {
-		p.loginMu.Lock()
+		storeMu.Lock()
 		var err error
 		seeded, err = seedLogin(e.Login, l.data, filepath.Join(".home", e.Login.Path))
-		p.loginMu.Unlock()
+		storeMu.Unlock()
 		if err != nil {
 			return nil, err
 		}
@@ -159,8 +159,8 @@ func (p *Provider) saveLogin(name v1alpha1.Name, spec v1alpha1.Spec, dataDir, se
 	if e == nil || e.Login == nil {
 		return
 	}
-	p.loginMu.Lock()
-	defer p.loginMu.Unlock()
+	storeMu.Lock()
+	defer storeMu.Unlock()
 	if err := writeBack(e.Login, dataDir, filepath.Join(".home", e.Login.Path), seeded); err != nil {
 		p.log.Warn("the workspace's engine login was not written back to the store, the store is as it was", "workspace", name, "error", err)
 	}

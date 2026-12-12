@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { HandoffApp } from "@garam/platform-sdk-ts/handoff";
 
@@ -20,7 +20,22 @@ export function PasswordSignInReveal({
   returnPath?: string | null;
 }) {
   const [open, setOpen] = useState(false);
-  if (open) return <PasswordSignInForm app={app} returnPath={returnPath} />;
+  const formBox = useRef<HTMLDivElement>(null);
+  // The link unmounts as the form mounts, which would drop keyboard and
+  // screen-reader focus to the page; the username field takes it.
+  useEffect(() => {
+    if (open)
+      formBox.current
+        ?.querySelector<HTMLInputElement>('input[name="username"]')
+        ?.focus();
+  }, [open]);
+  if (open) {
+    return (
+      <div ref={formBox} className="w-full">
+        <PasswordSignInForm app={app} returnPath={returnPath} />
+      </div>
+    );
+  }
   return (
     <button
       type="button"

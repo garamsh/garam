@@ -42,7 +42,7 @@ describe("password sign-in reveal", () => {
       screen.getByRole("button", { name: "Sign in with password" }),
     );
 
-    expect(screen.getByLabelText("Username")).toBeInTheDocument();
+    expect(screen.getByLabelText("Username")).toHaveFocus();
     expect(screen.getByLabelText("Password")).toHaveAttribute(
       "type",
       "password",

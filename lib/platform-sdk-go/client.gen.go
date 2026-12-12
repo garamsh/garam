@@ -329,6 +329,81 @@ func (e AuditRecordKind) Valid() bool {
 	}
 }
 
+// Defines values for BotAccessActor.
+const (
+	BotAccessActorOwner       BotAccessActor = "owner"
+	BotAccessActorPersonalBot BotAccessActor = "personal_bot"
+)
+
+// Valid indicates whether the value is a known member of the BotAccessActor enum.
+func (e BotAccessActor) Valid() bool {
+	switch e {
+	case BotAccessActorOwner:
+		return true
+	case BotAccessActorPersonalBot:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotAccessTarget.
+const (
+	BotAccessTargetChat       BotAccessTarget = "chat"
+	BotAccessTargetCredential BotAccessTarget = "credential"
+	BotAccessTargetMailbox    BotAccessTarget = "mailbox"
+)
+
+// Valid indicates whether the value is a known member of the BotAccessTarget enum.
+func (e BotAccessTarget) Valid() bool {
+	switch e {
+	case BotAccessTargetChat:
+		return true
+	case BotAccessTargetCredential:
+		return true
+	case BotAccessTargetMailbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotAccessBodyActor.
+const (
+	BotAccessBodyActorOwner       BotAccessBodyActor = "owner"
+	BotAccessBodyActorPersonalBot BotAccessBodyActor = "personal_bot"
+)
+
+// Valid indicates whether the value is a known member of the BotAccessBodyActor enum.
+func (e BotAccessBodyActor) Valid() bool {
+	switch e {
+	case BotAccessBodyActorOwner:
+		return true
+	case BotAccessBodyActorPersonalBot:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotAccessBodyTarget.
+const (
+	BotAccessBodyTargetChat    BotAccessBodyTarget = "chat"
+	BotAccessBodyTargetMailbox BotAccessBodyTarget = "mailbox"
+)
+
+// Valid indicates whether the value is a known member of the BotAccessBodyTarget enum.
+func (e BotAccessBodyTarget) Valid() bool {
+	switch e {
+	case BotAccessBodyTargetChat:
+		return true
+	case BotAccessBodyTargetMailbox:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BotAvailabilityStatus.
 const (
 	BotAvailabilityStatusFalse   BotAvailabilityStatus = "False"
@@ -344,6 +419,42 @@ func (e BotAvailabilityStatus) Valid() bool {
 	case BotAvailabilityStatusTrue:
 		return true
 	case BotAvailabilityStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotIsolation.
+const (
+	Isolated BotIsolation = "isolated"
+	OnThisPc BotIsolation = "on_this_pc"
+)
+
+// Valid indicates whether the value is a known member of the BotIsolation enum.
+func (e BotIsolation) Valid() bool {
+	switch e {
+	case Isolated:
+		return true
+	case OnThisPc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotMailDirection.
+const (
+	In  BotMailDirection = "in"
+	Out BotMailDirection = "out"
+)
+
+// Valid indicates whether the value is a known member of the BotMailDirection enum.
+func (e BotMailDirection) Valid() bool {
+	switch e {
+	case In:
+		return true
+	case Out:
 		return true
 	default:
 		return false
@@ -383,6 +494,24 @@ func (e BotPermissionCheckResultDecision) Valid() bool {
 	case Allow:
 		return true
 	case Deny:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotRunsOn.
+const (
+	BotRunsOnCluster  BotRunsOn = "cluster"
+	BotRunsOnMemberPc BotRunsOn = "member_pc"
+)
+
+// Valid indicates whether the value is a known member of the BotRunsOn enum.
+func (e BotRunsOn) Valid() bool {
+	switch e {
+	case BotRunsOnCluster:
+		return true
+	case BotRunsOnMemberPc:
 		return true
 	default:
 		return false
@@ -1144,16 +1273,58 @@ func (e PermissionResourceType) Valid() bool {
 
 // Defines values for PolicyStatus.
 const (
-	Active PolicyStatus = "active"
-	Draft  PolicyStatus = "draft"
+	PolicyStatusActive PolicyStatus = "active"
+	PolicyStatusDraft  PolicyStatus = "draft"
 )
 
 // Valid indicates whether the value is a known member of the PolicyStatus enum.
 func (e PolicyStatus) Valid() bool {
 	switch e {
-	case Active:
+	case PolicyStatusActive:
 		return true
-	case Draft:
+	case PolicyStatusDraft:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RegisteredBotStartedBy.
+const (
+	RegisteredBotStartedByOrganization RegisteredBotStartedBy = "organization"
+	RegisteredBotStartedByOwner        RegisteredBotStartedBy = "owner"
+)
+
+// Valid indicates whether the value is a known member of the RegisteredBotStartedBy enum.
+func (e RegisteredBotStartedBy) Valid() bool {
+	switch e {
+	case RegisteredBotStartedByOrganization:
+		return true
+	case RegisteredBotStartedByOwner:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RegisteredBotState.
+const (
+	RegisteredBotStateActive    RegisteredBotState = "active"
+	RegisteredBotStateEnded     RegisteredBotState = "ended"
+	RegisteredBotStateInvited   RegisteredBotState = "invited"
+	RegisteredBotStateRequested RegisteredBotState = "requested"
+)
+
+// Valid indicates whether the value is a known member of the RegisteredBotState enum.
+func (e RegisteredBotState) Valid() bool {
+	switch e {
+	case RegisteredBotStateActive:
+		return true
+	case RegisteredBotStateEnded:
+		return true
+	case RegisteredBotStateInvited:
+		return true
+	case RegisteredBotStateRequested:
 		return true
 	default:
 		return false
@@ -1204,16 +1375,16 @@ func (e ReportedObjectKind) Valid() bool {
 
 // Defines values for ReportedObjectOwner.
 const (
-	Cluster ReportedObjectOwner = "cluster"
-	Garam   ReportedObjectOwner = "garam"
+	ReportedObjectOwnerCluster ReportedObjectOwner = "cluster"
+	ReportedObjectOwnerGaram   ReportedObjectOwner = "garam"
 )
 
 // Valid indicates whether the value is a known member of the ReportedObjectOwner enum.
 func (e ReportedObjectOwner) Valid() bool {
 	switch e {
-	case Cluster:
+	case ReportedObjectOwnerCluster:
 		return true
-	case Garam:
+	case ReportedObjectOwnerGaram:
 		return true
 	default:
 		return false
@@ -1705,6 +1876,48 @@ type AuditRecordPage struct {
 	Records       []AuditRecord `json:"records"`
 }
 
+// BotAccess defines model for BotAccess.
+type BotAccess struct {
+	Actor      BotAccessActor  `json:"actor"`
+	Bot        string          `json:"bot"`
+	Id         string          `json:"id"`
+	OpenedAt   time.Time       `json:"openedAt"`
+	RecordedAt time.Time       `json:"recordedAt"`
+	Target     BotAccessTarget `json:"target"`
+}
+
+// BotAccessActor defines model for BotAccess.Actor.
+type BotAccessActor string
+
+// BotAccessTarget defines model for BotAccess.Target.
+type BotAccessTarget string
+
+// BotAccessBody defines model for BotAccessBody.
+type BotAccessBody struct {
+	Actor BotAccessBodyActor `json:"actor"`
+
+	// OpenedAt When the desktop opened it. It may not be later than now.
+	OpenedAt time.Time           `json:"openedAt"`
+	Target   BotAccessBodyTarget `json:"target"`
+}
+
+// BotAccessBodyActor defines model for BotAccessBody.Actor.
+type BotAccessBodyActor string
+
+// BotAccessBodyTarget defines model for BotAccessBody.Target.
+type BotAccessBodyTarget string
+
+// BotAccessList defines model for BotAccessList.
+type BotAccessList struct {
+	Entries []BotAccess `json:"entries"`
+}
+
+// BotApproval defines model for BotApproval.
+type BotApproval struct {
+	// SoulVersion The SOUL version the administrator read.
+	SoulVersion int `json:"soulVersion"`
+}
+
 // BotAvailability Whether a bot can take a message, as garam judges it from what its place reported and by garam's own clock (ADR-0197).
 type BotAvailability struct {
 	// Bot The bot's GRN.
@@ -1741,6 +1954,58 @@ type BotAvailability struct {
 // BotAvailabilityStatus `True` where the bot can take a message, `False` where its place says it cannot, `Unknown` where garam cannot tell.
 type BotAvailabilityStatus string
 
+// BotInvitation defines model for BotInvitation.
+type BotInvitation struct {
+	Name string `json:"name"`
+
+	// User The invited member's GRN.
+	User string `json:"user"`
+}
+
+// BotIsolation defines model for BotIsolation.
+type BotIsolation string
+
+// BotIsolationBody defines model for BotIsolationBody.
+type BotIsolationBody struct {
+	Isolation BotIsolation `json:"isolation"`
+}
+
+// BotMail defines model for BotMail.
+type BotMail struct {
+	Body string `json:"body"`
+
+	// Bot The registered bot's GRN.
+	Bot       string           `json:"bot"`
+	CreatedAt time.Time        `json:"createdAt"`
+	Direction BotMailDirection `json:"direction"`
+	Id        string           `json:"id"`
+	InReplyTo *string          `json:"inReplyTo,omitempty"`
+
+	// Person The member who wrote it, or who it answers.
+	Person string `json:"person"`
+}
+
+// BotMailDirection defines model for BotMail.Direction.
+type BotMailDirection string
+
+// BotMailBody defines model for BotMailBody.
+type BotMailBody struct {
+	Body string `json:"body"`
+}
+
+// BotMailList defines model for BotMailList.
+type BotMailList struct {
+	Mail []BotMail `json:"mail"`
+}
+
+// BotOffer What a registration hands over, the bot's SOUL and where and how it runs, and nothing else of the bot.
+type BotOffer struct {
+	Isolation BotIsolation `json:"isolation"`
+	Name      string       `json:"name"`
+	RunsOn    BotRunsOn    `json:"runsOn"`
+	Soul      string       `json:"soul"`
+}
+
 // BotPermissionAction defines model for BotPermissionAction.
 type BotPermissionAction string
 
@@ -1773,6 +2038,19 @@ type BotPermissionCheckResult struct {
 
 // BotPermissionCheckResultDecision defines model for BotPermissionCheckResult.Decision.
 type BotPermissionCheckResultDecision string
+
+// BotRunsOn defines model for BotRunsOn.
+type BotRunsOn string
+
+// BotRunsOnBody defines model for BotRunsOnBody.
+type BotRunsOnBody struct {
+	RunsOn BotRunsOn `json:"runsOn"`
+}
+
+// BotSoul defines model for BotSoul.
+type BotSoul struct {
+	Soul string `json:"soul"`
+}
 
 // BotUsage An organization's month of the default bot cluster (ADR-0237).
 type BotUsage struct {
@@ -3005,6 +3283,56 @@ type ProjectPatch struct {
 	Roles *ScopedRoles `json:"roles,omitempty"`
 }
 
+// RegisteredBot defines model for RegisteredBot.
+type RegisteredBot struct {
+	CreatedAt time.Time     `json:"createdAt"`
+	DecidedAt *time.Time    `json:"decidedAt,omitempty"`
+	EndedAt   *time.Time    `json:"endedAt,omitempty"`
+	Grn       string        `json:"grn"`
+	Isolation *BotIsolation `json:"isolation,omitempty"`
+	Name      string        `json:"name"`
+
+	// Notice For a bot on a member's PC: that the PC's owner and their personal bot can open it.
+	Notice *string `json:"notice,omitempty"`
+	Owner  struct {
+		Grn  string `json:"grn"`
+		Name string `json:"name"`
+	} `json:"owner"`
+
+	// PlaceChangedAt When where the bot runs or its isolation last changed while active.
+	PlaceChangedAt *time.Time `json:"placeChangedAt,omitempty"`
+	RunsOn         *BotRunsOn `json:"runsOn,omitempty"`
+
+	// Soul The SOUL text. Only `getBotRegistration` answers it.
+	Soul        *string                `json:"soul,omitempty"`
+	SoulVersion *int                   `json:"soulVersion,omitempty"`
+	StartedBy   RegisteredBotStartedBy `json:"startedBy"`
+	State       RegisteredBotState     `json:"state"`
+
+	// TraceFullAt When the bot's access record first refused an entry for being full, so the organization sees it is full and not quiet.
+	TraceFullAt *time.Time `json:"traceFullAt,omitempty"`
+}
+
+// RegisteredBotStartedBy defines model for RegisteredBot.StartedBy.
+type RegisteredBotStartedBy string
+
+// RegisteredBotState defines model for RegisteredBot.State.
+type RegisteredBotState string
+
+// RegisteredBotCredential defines model for RegisteredBotCredential.
+type RegisteredBotCredential struct {
+	// Bot The registered bot's GRN.
+	Bot string `json:"bot"`
+
+	// Token The credential, presented as `Authorization: Bearer <token>` on the bot's mail and access routes. Answered once.
+	Token string `json:"token"`
+}
+
+// RegisteredBotList defines model for RegisteredBotList.
+type RegisteredBotList struct {
+	Bots []RegisteredBot `json:"bots"`
+}
+
 // Registry defines model for Registry.
 type Registry struct {
 	Services []RegistryService `json:"services"`
@@ -3309,6 +3637,12 @@ type ProjectSlug = string
 // Provider defines model for provider.
 type Provider = string
 
+// RegisteredBotMailId defines model for registeredBotMailId.
+type RegisteredBotMailId = string
+
+// RegisteredBotSlug defines model for registeredBotSlug.
+type RegisteredBotSlug = string
+
 // ContractError defines model for ContractError.
 type ContractError = Error
 
@@ -3316,6 +3650,12 @@ type ContractError = Error
 type OauthCallbackParams struct {
 	Code  string `form:"code" json:"code"`
 	State string `form:"state" json:"state"`
+}
+
+// ListMyBotRepliesParams defines parameters for ListMyBotReplies.
+type ListMyBotRepliesParams struct {
+	// Before Only replies stored before this time.
+	Before *time.Time `form:"before,omitempty" json:"before,omitempty"`
 }
 
 // ListOrgsParams defines parameters for ListOrgs.
@@ -3478,6 +3818,12 @@ type ListProjectsParams struct {
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// ListRegisteredBotAccessParams defines parameters for ListRegisteredBotAccess.
+type ListRegisteredBotAccessParams struct {
+	// Before Only entries opened before this time.
+	Before *time.Time `form:"before,omitempty" json:"before,omitempty"`
+}
+
 // SearchOrgParams defines parameters for SearchOrg.
 type SearchOrgParams struct {
 	// Q What to find, 1 to 100 characters once trimmed.
@@ -3575,6 +3921,9 @@ type UpdateAppJSONRequestBody = AppChange
 // AddAppKeyJSONRequestBody defines body for AddAppKey for application/json ContentType.
 type AddAppKeyJSONRequestBody = AppKeyCreation
 
+// InviteBotRegistrationJSONRequestBody defines body for InviteBotRegistration for application/json ContentType.
+type InviteBotRegistrationJSONRequestBody = BotInvitation
+
 // CheckBotPermissionsJSONRequestBody defines body for CheckBotPermissions for application/json ContentType.
 type CheckBotPermissionsJSONRequestBody = BotPermissionCheckRequest
 
@@ -3655,6 +4004,33 @@ type UpdateProjectJSONRequestBody = ProjectPatch
 
 // AddProjectMemberJSONRequestBody defines body for AddProjectMember for application/json ContentType.
 type AddProjectMemberJSONRequestBody = MemberRef
+
+// RequestBotRegistrationJSONRequestBody defines body for RequestBotRegistration for application/json ContentType.
+type RequestBotRegistrationJSONRequestBody = BotOffer
+
+// RecordRegisteredBotAccessJSONRequestBody defines body for RecordRegisteredBotAccess for application/json ContentType.
+type RecordRegisteredBotAccessJSONRequestBody = BotAccessBody
+
+// AnswerBotInvitationJSONRequestBody defines body for AnswerBotInvitation for application/json ContentType.
+type AnswerBotInvitationJSONRequestBody = BotOffer
+
+// ApproveBotRegistrationJSONRequestBody defines body for ApproveBotRegistration for application/json ContentType.
+type ApproveBotRegistrationJSONRequestBody = BotApproval
+
+// SetBotIsolationJSONRequestBody defines body for SetBotIsolation for application/json ContentType.
+type SetBotIsolationJSONRequestBody = BotIsolationBody
+
+// SendRegisteredBotMailJSONRequestBody defines body for SendRegisteredBotMail for application/json ContentType.
+type SendRegisteredBotMailJSONRequestBody = BotMailBody
+
+// ReplyRegisteredBotMailJSONRequestBody defines body for ReplyRegisteredBotMail for application/json ContentType.
+type ReplyRegisteredBotMailJSONRequestBody = BotMailBody
+
+// SetBotRunsOnJSONRequestBody defines body for SetBotRunsOn for application/json ContentType.
+type SetBotRunsOnJSONRequestBody = BotRunsOnBody
+
+// ReviseBotSoulJSONRequestBody defines body for ReviseBotSoul for application/json ContentType.
+type ReviseBotSoulJSONRequestBody = BotSoul
 
 // TransferOrgOwnershipJSONRequestBody defines body for TransferOrgOwnership for application/json ContentType.
 type TransferOrgOwnershipJSONRequestBody = OwnershipTransfer
@@ -3974,6 +4350,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /me (the `UpdateMe` operationId).
 	UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyBotReplies List the replies registered bots sent the signed-in person.
+	//
+	// Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
+	//
+	// Corresponds with GET /me/bot-replies (the `ListMyBotReplies` operationId).
+	ListMyBotReplies(ctx context.Context, params *ListMyBotRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMyDeclarations List the declarations the signed-in person placed on their own default-cluster instance.
 	//
@@ -4480,6 +4863,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecords(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBotRegistrations List an organization's bot registrations in every state. Requires membership of it.
+	//
+	// A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
+	//
+	// Corresponds with GET /orgs/{org}/bot-registrations (the `ListBotRegistrations` operationId).
+	ListBotRegistrations(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InviteBotRegistrationWithBody Invite a member to register a personal bot. Requires `iam:bot.register`.
+	//
+	// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/bot-registrations (the `InviteBotRegistration` operationId).
+	InviteBotRegistrationWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InviteBotRegistration Invite a member to register a personal bot. Requires `iam:bot.register`.
+	//
+	// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/bot-registrations (the `InviteBotRegistration` operationId).
+	InviteBotRegistration(ctx context.Context, org Org, body InviteBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBotUsage Read the organization's use of the default bot cluster this month. Requires the `member` role.
 	//
@@ -5350,6 +5758,217 @@ type ClientInterface interface {
 	// Corresponds with DELETE /orgs/{org}/projects/{project}/members/{member} (the `RemoveProjectMember` operationId).
 	RemoveProjectMember(ctx context.Context, org Org, projectSlug ProjectSlug, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListRegisteredBots List the personal bots registered with an organization. Requires the `member` role.
+	//
+	// The active registrations of the organization, each with its owner, where it runs (`runsOn`), its isolation and, for a bot on a member's PC, a `notice` that says so: the PC's owner and their personal bot can open it (ADR-0251). The SOUL is not listed. The oldest 1000. Authorized as `iam:bot.read` on the organization.
+	//
+	// Corresponds with GET /orgs/{org}/registered-bots (the `ListRegisteredBots` operationId).
+	ListRegisteredBots(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RequestBotRegistrationWithBody Offer a personal bot to an organization. Requires membership of it.
+	//
+	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text, where the bot runs and its isolation. Nothing else of the bot is sent. The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots (the `RequestBotRegistration` operationId).
+	RequestBotRegistrationWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RequestBotRegistration Offer a personal bot to an organization. Requires membership of it.
+	//
+	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text, where the bot runs and its isolation. Nothing else of the bot is sent. The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots (the `RequestBotRegistration` operationId).
+	RequestBotRegistration(ctx context.Context, org Org, body RequestBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EndBotRegistration End a registration. Requires being its owner or holding `iam:bot.register`.
+	//
+	// Sets the state to `ended` and keeps the record and its mail with the organization. Ending an ended registration changes nothing. The bot itself stays where it runs.
+	//
+	// Corresponds with DELETE /orgs/{org}/registered-bots/{bot} (the `EndBotRegistration` operationId).
+	EndBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetBotRegistration Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
+	//
+	// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Any other caller finds nothing: 404.
+	//
+	// Corresponds with GET /orgs/{org}/registered-bots/{bot} (the `GetBotRegistration` operationId).
+	GetBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListRegisteredBotAccess Read who opened a registered bot's mailbox or chat. Requires the `admin` role.
+	//
+	// Newest first, at most 100; a caller reaches older entries by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, so the administrators who accepted the bot read it and its owner does not. Entries stay after the registration ends.
+	//
+	// Corresponds with GET /orgs/{org}/registered-bots/{bot}/access (the `ListRegisteredBotAccess` operationId).
+	ListRegisteredBotAccess(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotAccessParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RecordRegisteredBotAccessWithBody Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
+	//
+	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/access (the `RecordRegisteredBotAccess` operationId).
+	RecordRegisteredBotAccessWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RecordRegisteredBotAccess Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
+	//
+	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/access (the `RecordRegisteredBotAccess` operationId).
+	RecordRegisteredBotAccess(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RecordRegisteredBotAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnswerBotInvitationWithBody Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
+	//
+	// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
+	AnswerBotInvitationWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnswerBotInvitation Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
+	//
+	// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
+	AnswerBotInvitation(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body AnswerBotInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApproveBotRegistrationWithBody Accept a member's offer. Requires `iam:bot.register`.
+	//
+	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
+	ApproveBotRegistrationWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApproveBotRegistration Accept a member's offer. Requires `iam:bot.register`.
+	//
+	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
+	ApproveBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ApproveBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// IssueRegisteredBotCredential Issue the credential a registered bot acts with. Requires the registration's owner.
+	//
+	// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/credential (the `IssueRegisteredBotCredential` operationId).
+	IssueRegisteredBotCredential(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetBotIsolationWithBody Set the isolation a registered bot runs with. Requires being its owner.
+	//
+	// The desktop reports how the bot is isolated, `isolated` or `on_this_pc`. It is shown, never enforced: nothing refuses a bot for it. Allowed while the registration is `requested` or `active`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/isolation (the `SetBotIsolation` operationId).
+	SetBotIsolationWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetBotIsolation Set the isolation a registered bot runs with. Requires being its owner.
+	//
+	// The desktop reports how the bot is isolated, `isolated` or `on_this_pc`. It is shown, never enforced: nothing refuses a bot for it. Allowed while the registration is `requested` or `active`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/isolation (the `SetBotIsolation` operationId).
+	SetBotIsolation(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotIsolationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListRegisteredBotMail Read the mail waiting for the registered bot. Presents the bot's credential.
+	//
+	// The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+	//
+	// Corresponds with GET /orgs/{org}/registered-bots/{bot}/mail (the `ListRegisteredBotMail` operationId).
+	ListRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendRegisteredBotMailWithBody Mail a registered bot. Requires the `member` role.
+	//
+	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
+	SendRegisteredBotMailWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendRegisteredBotMail Mail a registered bot. Requires the `member` role.
+	//
+	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
+	SendRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SendRegisteredBotMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplyRegisteredBotMailWithBody Answer mail as the registered bot. Presents the bot's credential.
+	//
+	// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail/{mail}/reply (the `ReplyRegisteredBotMail` operationId).
+	ReplyRegisteredBotMailWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplyRegisteredBotMail Answer mail as the registered bot. Presents the bot's credential.
+	//
+	// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail/{mail}/reply (the `ReplyRegisteredBotMail` operationId).
+	ReplyRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, body ReplyRegisteredBotMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TakeRegisteredBotMail Mark mail the registered bot read as taken. Presents the bot's credential.
+	//
+	// Taking mail twice changes nothing. Mail of another bot, or a reply, is not found.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
+	TakeRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetBotRunsOnWithBody Set where a registered bot runs. Requires being its owner.
+	//
+	// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
+	SetBotRunsOnWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetBotRunsOn Set where a registered bot runs. Requires being its owner.
+	//
+	// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
+	SetBotRunsOn(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotRunsOnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReviseBotSoulWithBody Replace the SOUL of a requested registration. Requires being its owner.
+	//
+	// Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/soul (the `ReviseBotSoul` operationId).
+	ReviseBotSoulWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReviseBotSoul Replace the SOUL of a requested registration. Requires being its owner.
+	//
+	// Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/soul (the `ReviseBotSoul` operationId).
+	ReviseBotSoul(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReviseBotSoulJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SearchOrg Find an organization's people, agents, teams, policies and projects by name. Requires the `member` role.
 	//
 	// Answers, for each kind the caller may list, the objects of that kind whose name or identifier holds `q`, case aside. `q` matches as typed: `%` and `_` match only themselves.
@@ -5915,6 +6534,23 @@ func (c *Client) UpdateMeWithBody(ctx context.Context, contentType string, body 
 // Corresponds with PATCH /me (the `UpdateMe` operationId).
 func (c *Client) UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateMeRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyBotReplies List the replies registered bots sent the signed-in person.
+//
+// Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
+//
+// Corresponds with GET /me/bot-replies (the `ListMyBotReplies` operationId).
+func (c *Client) ListMyBotReplies(ctx context.Context, params *ListMyBotRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyBotRepliesRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -7061,6 +7697,61 @@ func (c *Client) DeleteAppKey(ctx context.Context, org Org, appSlug AppSlug, kid
 // Corresponds with GET /orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 func (c *Client) ListAuditRecords(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListAuditRecordsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBotRegistrations List an organization's bot registrations in every state. Requires membership of it.
+//
+// A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
+//
+// Corresponds with GET /orgs/{org}/bot-registrations (the `ListBotRegistrations` operationId).
+func (c *Client) ListBotRegistrations(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBotRegistrationsRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InviteBotRegistrationWithBody Invite a member to register a personal bot. Requires `iam:bot.register`.
+//
+// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/bot-registrations (the `InviteBotRegistration` operationId).
+func (c *Client) InviteBotRegistrationWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInviteBotRegistrationRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InviteBotRegistration Invite a member to register a personal bot. Requires `iam:bot.register`.
+//
+// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/bot-registrations (the `InviteBotRegistration` operationId).
+func (c *Client) InviteBotRegistration(ctx context.Context, org Org, body InviteBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInviteBotRegistrationRequest(c.Server, org, body)
 	if err != nil {
 		return nil, err
 	}
@@ -8990,6 +9681,467 @@ func (c *Client) RemoveProjectMember(ctx context.Context, org Org, projectSlug P
 	return c.Client.Do(req)
 }
 
+// ListRegisteredBots List the personal bots registered with an organization. Requires the `member` role.
+//
+// The active registrations of the organization, each with its owner, where it runs (`runsOn`), its isolation and, for a bot on a member's PC, a `notice` that says so: the PC's owner and their personal bot can open it (ADR-0251). The SOUL is not listed. The oldest 1000. Authorized as `iam:bot.read` on the organization.
+//
+// Corresponds with GET /orgs/{org}/registered-bots (the `ListRegisteredBots` operationId).
+func (c *Client) ListRegisteredBots(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRegisteredBotsRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RequestBotRegistrationWithBody Offer a personal bot to an organization. Requires membership of it.
+//
+// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text, where the bot runs and its isolation. Nothing else of the bot is sent. The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots (the `RequestBotRegistration` operationId).
+func (c *Client) RequestBotRegistrationWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRequestBotRegistrationRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RequestBotRegistration Offer a personal bot to an organization. Requires membership of it.
+//
+// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text, where the bot runs and its isolation. Nothing else of the bot is sent. The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots (the `RequestBotRegistration` operationId).
+func (c *Client) RequestBotRegistration(ctx context.Context, org Org, body RequestBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRequestBotRegistrationRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EndBotRegistration End a registration. Requires being its owner or holding `iam:bot.register`.
+//
+// Sets the state to `ended` and keeps the record and its mail with the organization. Ending an ended registration changes nothing. The bot itself stays where it runs.
+//
+// Corresponds with DELETE /orgs/{org}/registered-bots/{bot} (the `EndBotRegistration` operationId).
+func (c *Client) EndBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEndBotRegistrationRequest(c.Server, org, registeredBotSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBotRegistration Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
+//
+// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Any other caller finds nothing: 404.
+//
+// Corresponds with GET /orgs/{org}/registered-bots/{bot} (the `GetBotRegistration` operationId).
+func (c *Client) GetBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBotRegistrationRequest(c.Server, org, registeredBotSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListRegisteredBotAccess Read who opened a registered bot's mailbox or chat. Requires the `admin` role.
+//
+// Newest first, at most 100; a caller reaches older entries by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, so the administrators who accepted the bot read it and its owner does not. Entries stay after the registration ends.
+//
+// Corresponds with GET /orgs/{org}/registered-bots/{bot}/access (the `ListRegisteredBotAccess` operationId).
+func (c *Client) ListRegisteredBotAccess(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotAccessParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRegisteredBotAccessRequest(c.Server, org, registeredBotSlug, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RecordRegisteredBotAccessWithBody Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
+//
+// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/access (the `RecordRegisteredBotAccess` operationId).
+func (c *Client) RecordRegisteredBotAccessWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRecordRegisteredBotAccessRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RecordRegisteredBotAccess Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
+//
+// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/access (the `RecordRegisteredBotAccess` operationId).
+func (c *Client) RecordRegisteredBotAccess(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RecordRegisteredBotAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRecordRegisteredBotAccessRequest(c.Server, org, registeredBotSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnswerBotInvitationWithBody Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
+//
+// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
+func (c *Client) AnswerBotInvitationWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerBotInvitationRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnswerBotInvitation Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
+//
+// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
+func (c *Client) AnswerBotInvitation(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body AnswerBotInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerBotInvitationRequest(c.Server, org, registeredBotSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApproveBotRegistrationWithBody Accept a member's offer. Requires `iam:bot.register`.
+//
+// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
+func (c *Client) ApproveBotRegistrationWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApproveBotRegistrationRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApproveBotRegistration Accept a member's offer. Requires `iam:bot.register`.
+//
+// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
+func (c *Client) ApproveBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ApproveBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApproveBotRegistrationRequest(c.Server, org, registeredBotSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// IssueRegisteredBotCredential Issue the credential a registered bot acts with. Requires the registration's owner.
+//
+// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/credential (the `IssueRegisteredBotCredential` operationId).
+func (c *Client) IssueRegisteredBotCredential(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewIssueRegisteredBotCredentialRequest(c.Server, org, registeredBotSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetBotIsolationWithBody Set the isolation a registered bot runs with. Requires being its owner.
+//
+// The desktop reports how the bot is isolated, `isolated` or `on_this_pc`. It is shown, never enforced: nothing refuses a bot for it. Allowed while the registration is `requested` or `active`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/isolation (the `SetBotIsolation` operationId).
+func (c *Client) SetBotIsolationWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetBotIsolationRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetBotIsolation Set the isolation a registered bot runs with. Requires being its owner.
+//
+// The desktop reports how the bot is isolated, `isolated` or `on_this_pc`. It is shown, never enforced: nothing refuses a bot for it. Allowed while the registration is `requested` or `active`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/isolation (the `SetBotIsolation` operationId).
+func (c *Client) SetBotIsolation(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotIsolationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetBotIsolationRequest(c.Server, org, registeredBotSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListRegisteredBotMail Read the mail waiting for the registered bot. Presents the bot's credential.
+//
+// The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+//
+// Corresponds with GET /orgs/{org}/registered-bots/{bot}/mail (the `ListRegisteredBotMail` operationId).
+func (c *Client) ListRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRegisteredBotMailRequest(c.Server, org, registeredBotSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendRegisteredBotMailWithBody Mail a registered bot. Requires the `member` role.
+//
+// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
+func (c *Client) SendRegisteredBotMailWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendRegisteredBotMailRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendRegisteredBotMail Mail a registered bot. Requires the `member` role.
+//
+// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
+func (c *Client) SendRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SendRegisteredBotMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendRegisteredBotMailRequest(c.Server, org, registeredBotSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplyRegisteredBotMailWithBody Answer mail as the registered bot. Presents the bot's credential.
+//
+// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail/{mail}/reply (the `ReplyRegisteredBotMail` operationId).
+func (c *Client) ReplyRegisteredBotMailWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplyRegisteredBotMailRequestWithBody(c.Server, org, registeredBotSlug, registeredBotMailId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplyRegisteredBotMail Answer mail as the registered bot. Presents the bot's credential.
+//
+// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail/{mail}/reply (the `ReplyRegisteredBotMail` operationId).
+func (c *Client) ReplyRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, body ReplyRegisteredBotMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplyRegisteredBotMailRequest(c.Server, org, registeredBotSlug, registeredBotMailId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TakeRegisteredBotMail Mark mail the registered bot read as taken. Presents the bot's credential.
+//
+// Taking mail twice changes nothing. Mail of another bot, or a reply, is not found.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
+func (c *Client) TakeRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTakeRegisteredBotMailRequest(c.Server, org, registeredBotSlug, registeredBotMailId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetBotRunsOnWithBody Set where a registered bot runs. Requires being its owner.
+//
+// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
+func (c *Client) SetBotRunsOnWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetBotRunsOnRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetBotRunsOn Set where a registered bot runs. Requires being its owner.
+//
+// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
+func (c *Client) SetBotRunsOn(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotRunsOnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetBotRunsOnRequest(c.Server, org, registeredBotSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReviseBotSoulWithBody Replace the SOUL of a requested registration. Requires being its owner.
+//
+// Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/soul (the `ReviseBotSoul` operationId).
+func (c *Client) ReviseBotSoulWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReviseBotSoulRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReviseBotSoul Replace the SOUL of a requested registration. Requires being its owner.
+//
+// Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/soul (the `ReviseBotSoul` operationId).
+func (c *Client) ReviseBotSoul(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReviseBotSoulJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReviseBotSoulRequest(c.Server, org, registeredBotSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // SearchOrg Find an organization's people, agents, teams, policies and projects by name. Requires the `member` role.
 //
 // Answers, for each kind the caller may list, the objects of that kind whose name or identifier holds `q`, case aside. `q` matches as typed: `%` and `_` match only themselves.
@@ -9787,6 +10939,60 @@ func NewUpdateMeRequestWithBody(server string, contentType string, body io.Reade
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListMyBotRepliesRequest constructs an http.Request for the ListMyBotReplies method
+func NewListMyBotRepliesRequest(server string, params *ListMyBotRepliesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/bot-replies"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -11961,6 +13167,87 @@ func NewListAuditRecordsRequest(server string, org Org, params *ListAuditRecords
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewListBotRegistrationsRequest constructs an http.Request for the ListBotRegistrations method
+func NewListBotRegistrationsRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/bot-registrations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewInviteBotRegistrationRequest calls the generic InviteBotRegistration builder with application/json body
+func NewInviteBotRegistrationRequest(server string, org Org, body InviteBotRegistrationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewInviteBotRegistrationRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewInviteBotRegistrationRequestWithBody constructs an http.Request for the InviteBotRegistration method, with any body, and a specified content type
+func NewInviteBotRegistrationRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/bot-registrations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -15936,6 +17223,806 @@ func NewRemoveProjectMemberRequest(server string, org Org, projectSlug ProjectSl
 	return req, nil
 }
 
+// NewListRegisteredBotsRequest constructs an http.Request for the ListRegisteredBots method
+func NewListRegisteredBotsRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRequestBotRegistrationRequest calls the generic RequestBotRegistration builder with application/json body
+func NewRequestBotRegistrationRequest(server string, org Org, body RequestBotRegistrationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRequestBotRegistrationRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewRequestBotRegistrationRequestWithBody constructs an http.Request for the RequestBotRegistration method, with any body, and a specified content type
+func NewRequestBotRegistrationRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewEndBotRegistrationRequest constructs an http.Request for the EndBotRegistration method
+func NewEndBotRegistrationRequest(server string, org Org, registeredBotSlug RegisteredBotSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetBotRegistrationRequest constructs an http.Request for the GetBotRegistration method
+func NewGetBotRegistrationRequest(server string, org Org, registeredBotSlug RegisteredBotSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListRegisteredBotAccessRequest constructs an http.Request for the ListRegisteredBotAccess method
+func NewListRegisteredBotAccessRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotAccessParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/access"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRecordRegisteredBotAccessRequest calls the generic RecordRegisteredBotAccess builder with application/json body
+func NewRecordRegisteredBotAccessRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body RecordRegisteredBotAccessJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRecordRegisteredBotAccessRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewRecordRegisteredBotAccessRequestWithBody constructs an http.Request for the RecordRegisteredBotAccess method, with any body, and a specified content type
+func NewRecordRegisteredBotAccessRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/access"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewAnswerBotInvitationRequest calls the generic AnswerBotInvitation builder with application/json body
+func NewAnswerBotInvitationRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body AnswerBotInvitationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAnswerBotInvitationRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewAnswerBotInvitationRequestWithBody constructs an http.Request for the AnswerBotInvitation method, with any body, and a specified content type
+func NewAnswerBotInvitationRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/answer"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewApproveBotRegistrationRequest calls the generic ApproveBotRegistration builder with application/json body
+func NewApproveBotRegistrationRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body ApproveBotRegistrationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApproveBotRegistrationRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewApproveBotRegistrationRequestWithBody constructs an http.Request for the ApproveBotRegistration method, with any body, and a specified content type
+func NewApproveBotRegistrationRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/approval"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewIssueRegisteredBotCredentialRequest constructs an http.Request for the IssueRegisteredBotCredential method
+func NewIssueRegisteredBotCredentialRequest(server string, org Org, registeredBotSlug RegisteredBotSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/credential"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetBotIsolationRequest calls the generic SetBotIsolation builder with application/json body
+func NewSetBotIsolationRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body SetBotIsolationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetBotIsolationRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewSetBotIsolationRequestWithBody constructs an http.Request for the SetBotIsolation method, with any body, and a specified content type
+func NewSetBotIsolationRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/isolation"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListRegisteredBotMailRequest constructs an http.Request for the ListRegisteredBotMail method
+func NewListRegisteredBotMailRequest(server string, org Org, registeredBotSlug RegisteredBotSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/mail"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSendRegisteredBotMailRequest calls the generic SendRegisteredBotMail builder with application/json body
+func NewSendRegisteredBotMailRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body SendRegisteredBotMailJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSendRegisteredBotMailRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewSendRegisteredBotMailRequestWithBody constructs an http.Request for the SendRegisteredBotMail method, with any body, and a specified content type
+func NewSendRegisteredBotMailRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/mail"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReplyRegisteredBotMailRequest calls the generic ReplyRegisteredBotMail builder with application/json body
+func NewReplyRegisteredBotMailRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, body ReplyRegisteredBotMailJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplyRegisteredBotMailRequestWithBody(server, org, registeredBotSlug, registeredBotMailId, "application/json", bodyReader)
+}
+
+// NewReplyRegisteredBotMailRequestWithBody constructs an http.Request for the ReplyRegisteredBotMail method, with any body, and a specified content type
+func NewReplyRegisteredBotMailRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "mail", registeredBotMailId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/mail/" + pathParam2 + "/reply"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewTakeRegisteredBotMailRequest constructs an http.Request for the TakeRegisteredBotMail method
+func NewTakeRegisteredBotMailRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "mail", registeredBotMailId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/mail/" + pathParam2 + "/taking"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetBotRunsOnRequest calls the generic SetBotRunsOn builder with application/json body
+func NewSetBotRunsOnRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body SetBotRunsOnJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetBotRunsOnRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewSetBotRunsOnRequestWithBody constructs an http.Request for the SetBotRunsOn method, with any body, and a specified content type
+func NewSetBotRunsOnRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/runs-on"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReviseBotSoulRequest calls the generic ReviseBotSoul builder with application/json body
+func NewReviseBotSoulRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body ReviseBotSoulJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReviseBotSoulRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewReviseBotSoulRequestWithBody constructs an http.Request for the ReviseBotSoul method, with any body, and a specified content type
+func NewReviseBotSoulRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/soul"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewSearchOrgRequest constructs an http.Request for the SearchOrg method
 func NewSearchOrgRequest(server string, org Org, params *SearchOrgParams) (*http.Request, error) {
 	var err error
@@ -16503,6 +18590,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /me (the `UpdateMe` operationId).
 	UpdateMeWithResponse(ctx context.Context, body UpdateMeJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMeResponse, error)
+
+	// ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
+	//
+	// Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/bot-replies (the `ListMyBotReplies` operationId).
+	ListMyBotRepliesWithResponse(ctx context.Context, params *ListMyBotRepliesParams, reqEditors ...RequestEditorFn) (*ListMyBotRepliesResponse, error)
 
 	// ListMyDeclarationsWithResponse List the declarations the signed-in person placed on their own default-cluster instance.
 	//
@@ -17077,6 +19173,33 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecordsWithResponse(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*ListAuditRecordsResponse, error)
+
+	// ListBotRegistrationsWithResponse List an organization's bot registrations in every state. Requires membership of it.
+	//
+	// A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/bot-registrations (the `ListBotRegistrations` operationId).
+	ListBotRegistrationsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListBotRegistrationsResponse, error)
+
+	// InviteBotRegistrationWithBodyWithResponse Invite a member to register a personal bot. Requires `iam:bot.register`.
+	//
+	// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/bot-registrations (the `InviteBotRegistration` operationId).
+	InviteBotRegistrationWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InviteBotRegistrationResponse, error)
+
+	// InviteBotRegistrationWithResponse Invite a member to register a personal bot. Requires `iam:bot.register`.
+	//
+	// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/bot-registrations (the `InviteBotRegistration` operationId).
+	InviteBotRegistrationWithResponse(ctx context.Context, org Org, body InviteBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*InviteBotRegistrationResponse, error)
 
 	// GetBotUsageWithResponse Read the organization's use of the default bot cluster this month. Requires the `member` role.
 	//
@@ -18048,6 +20171,231 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /orgs/{org}/projects/{project}/members/{member} (the `RemoveProjectMember` operationId).
 	RemoveProjectMemberWithResponse(ctx context.Context, org Org, projectSlug ProjectSlug, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*RemoveProjectMemberResponse, error)
+
+	// ListRegisteredBotsWithResponse List the personal bots registered with an organization. Requires the `member` role.
+	//
+	// The active registrations of the organization, each with its owner, where it runs (`runsOn`), its isolation and, for a bot on a member's PC, a `notice` that says so: the PC's owner and their personal bot can open it (ADR-0251). The SOUL is not listed. The oldest 1000. Authorized as `iam:bot.read` on the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/registered-bots (the `ListRegisteredBots` operationId).
+	ListRegisteredBotsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListRegisteredBotsResponse, error)
+
+	// RequestBotRegistrationWithBodyWithResponse Offer a personal bot to an organization. Requires membership of it.
+	//
+	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text, where the bot runs and its isolation. Nothing else of the bot is sent. The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots (the `RequestBotRegistration` operationId).
+	RequestBotRegistrationWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestBotRegistrationResponse, error)
+
+	// RequestBotRegistrationWithResponse Offer a personal bot to an organization. Requires membership of it.
+	//
+	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text, where the bot runs and its isolation. Nothing else of the bot is sent. The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots (the `RequestBotRegistration` operationId).
+	RequestBotRegistrationWithResponse(ctx context.Context, org Org, body RequestBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*RequestBotRegistrationResponse, error)
+
+	// EndBotRegistrationWithResponse End a registration. Requires being its owner or holding `iam:bot.register`.
+	//
+	// Sets the state to `ended` and keeps the record and its mail with the organization. Ending an ended registration changes nothing. The bot itself stays where it runs.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /orgs/{org}/registered-bots/{bot} (the `EndBotRegistration` operationId).
+	EndBotRegistrationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*EndBotRegistrationResponse, error)
+
+	// GetBotRegistrationWithResponse Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
+	//
+	// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Any other caller finds nothing: 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/registered-bots/{bot} (the `GetBotRegistration` operationId).
+	GetBotRegistrationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*GetBotRegistrationResponse, error)
+
+	// ListRegisteredBotAccessWithResponse Read who opened a registered bot's mailbox or chat. Requires the `admin` role.
+	//
+	// Newest first, at most 100; a caller reaches older entries by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, so the administrators who accepted the bot read it and its owner does not. Entries stay after the registration ends.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/registered-bots/{bot}/access (the `ListRegisteredBotAccess` operationId).
+	ListRegisteredBotAccessWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotAccessParams, reqEditors ...RequestEditorFn) (*ListRegisteredBotAccessResponse, error)
+
+	// RecordRegisteredBotAccessWithBodyWithResponse Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
+	//
+	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/access (the `RecordRegisteredBotAccess` operationId).
+	RecordRegisteredBotAccessWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RecordRegisteredBotAccessResponse, error)
+
+	// RecordRegisteredBotAccessWithResponse Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
+	//
+	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/access (the `RecordRegisteredBotAccess` operationId).
+	RecordRegisteredBotAccessWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RecordRegisteredBotAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*RecordRegisteredBotAccessResponse, error)
+
+	// AnswerBotInvitationWithBodyWithResponse Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
+	//
+	// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
+	AnswerBotInvitationWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerBotInvitationResponse, error)
+
+	// AnswerBotInvitationWithResponse Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
+	//
+	// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
+	AnswerBotInvitationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body AnswerBotInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerBotInvitationResponse, error)
+
+	// ApproveBotRegistrationWithBodyWithResponse Accept a member's offer. Requires `iam:bot.register`.
+	//
+	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
+	ApproveBotRegistrationWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveBotRegistrationResponse, error)
+
+	// ApproveBotRegistrationWithResponse Accept a member's offer. Requires `iam:bot.register`.
+	//
+	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
+	ApproveBotRegistrationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ApproveBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveBotRegistrationResponse, error)
+
+	// IssueRegisteredBotCredentialWithResponse Issue the credential a registered bot acts with. Requires the registration's owner.
+	//
+	// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/credential (the `IssueRegisteredBotCredential` operationId).
+	IssueRegisteredBotCredentialWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*IssueRegisteredBotCredentialResponse, error)
+
+	// SetBotIsolationWithBodyWithResponse Set the isolation a registered bot runs with. Requires being its owner.
+	//
+	// The desktop reports how the bot is isolated, `isolated` or `on_this_pc`. It is shown, never enforced: nothing refuses a bot for it. Allowed while the registration is `requested` or `active`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/isolation (the `SetBotIsolation` operationId).
+	SetBotIsolationWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetBotIsolationResponse, error)
+
+	// SetBotIsolationWithResponse Set the isolation a registered bot runs with. Requires being its owner.
+	//
+	// The desktop reports how the bot is isolated, `isolated` or `on_this_pc`. It is shown, never enforced: nothing refuses a bot for it. Allowed while the registration is `requested` or `active`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/isolation (the `SetBotIsolation` operationId).
+	SetBotIsolationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotIsolationJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBotIsolationResponse, error)
+
+	// ListRegisteredBotMailWithResponse Read the mail waiting for the registered bot. Presents the bot's credential.
+	//
+	// The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/registered-bots/{bot}/mail (the `ListRegisteredBotMail` operationId).
+	ListRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*ListRegisteredBotMailResponse, error)
+
+	// SendRegisteredBotMailWithBodyWithResponse Mail a registered bot. Requires the `member` role.
+	//
+	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
+	SendRegisteredBotMailWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendRegisteredBotMailResponse, error)
+
+	// SendRegisteredBotMailWithResponse Mail a registered bot. Requires the `member` role.
+	//
+	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
+	SendRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SendRegisteredBotMailJSONRequestBody, reqEditors ...RequestEditorFn) (*SendRegisteredBotMailResponse, error)
+
+	// ReplyRegisteredBotMailWithBodyWithResponse Answer mail as the registered bot. Presents the bot's credential.
+	//
+	// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail/{mail}/reply (the `ReplyRegisteredBotMail` operationId).
+	ReplyRegisteredBotMailWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplyRegisteredBotMailResponse, error)
+
+	// ReplyRegisteredBotMailWithResponse Answer mail as the registered bot. Presents the bot's credential.
+	//
+	// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail/{mail}/reply (the `ReplyRegisteredBotMail` operationId).
+	ReplyRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, body ReplyRegisteredBotMailJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplyRegisteredBotMailResponse, error)
+
+	// TakeRegisteredBotMailWithResponse Mark mail the registered bot read as taken. Presents the bot's credential.
+	//
+	// Taking mail twice changes nothing. Mail of another bot, or a reply, is not found.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
+	TakeRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*TakeRegisteredBotMailResponse, error)
+
+	// SetBotRunsOnWithBodyWithResponse Set where a registered bot runs. Requires being its owner.
+	//
+	// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
+	SetBotRunsOnWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetBotRunsOnResponse, error)
+
+	// SetBotRunsOnWithResponse Set where a registered bot runs. Requires being its owner.
+	//
+	// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
+	SetBotRunsOnWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotRunsOnJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBotRunsOnResponse, error)
+
+	// ReviseBotSoulWithBodyWithResponse Replace the SOUL of a requested registration. Requires being its owner.
+	//
+	// Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/soul (the `ReviseBotSoul` operationId).
+	ReviseBotSoulWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReviseBotSoulResponse, error)
+
+	// ReviseBotSoulWithResponse Replace the SOUL of a requested registration. Requires being its owner.
+	//
+	// Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/soul (the `ReviseBotSoul` operationId).
+	ReviseBotSoulWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReviseBotSoulJSONRequestBody, reqEditors ...RequestEditorFn) (*ReviseBotSoulResponse, error)
 
 	// SearchOrgWithResponse Find an organization's people, agents, teams, policies and projects by name. Requires the `member` role.
 	//
@@ -19080,6 +21428,61 @@ func (r UpdateMeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateMeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyBotRepliesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotMailList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyBotRepliesResponse) GetJSON200() *BotMailList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMyBotRepliesResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListMyBotRepliesResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyBotRepliesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyBotRepliesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyBotRepliesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyBotRepliesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -22251,6 +24654,158 @@ func (r ListAuditRecordsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListAuditRecordsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListBotRegistrationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RegisteredBotList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBotRegistrationsResponse) GetJSON200() *RegisteredBotList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListBotRegistrationsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListBotRegistrationsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListBotRegistrationsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListBotRegistrationsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBotRegistrationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBotRegistrationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBotRegistrationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBotRegistrationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type InviteBotRegistrationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *RegisteredBot
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r InviteBotRegistrationResponse) GetJSON201() *RegisteredBot {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r InviteBotRegistrationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r InviteBotRegistrationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r InviteBotRegistrationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r InviteBotRegistrationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r InviteBotRegistrationResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r InviteBotRegistrationResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r InviteBotRegistrationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r InviteBotRegistrationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r InviteBotRegistrationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r InviteBotRegistrationResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -27877,6 +30432,1222 @@ func (r RemoveProjectMemberResponse) ContentType() string {
 	return ""
 }
 
+type ListRegisteredBotsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RegisteredBotList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListRegisteredBotsResponse) GetJSON200() *RegisteredBotList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListRegisteredBotsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListRegisteredBotsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListRegisteredBotsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListRegisteredBotsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListRegisteredBotsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListRegisteredBotsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListRegisteredBotsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListRegisteredBotsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RequestBotRegistrationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *RegisteredBot
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r RequestBotRegistrationResponse) GetJSON201() *RegisteredBot {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RequestBotRegistrationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RequestBotRegistrationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RequestBotRegistrationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RequestBotRegistrationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r RequestBotRegistrationResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RequestBotRegistrationResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RequestBotRegistrationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RequestBotRegistrationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RequestBotRegistrationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RequestBotRegistrationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EndBotRegistrationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r EndBotRegistrationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r EndBotRegistrationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r EndBotRegistrationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r EndBotRegistrationResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r EndBotRegistrationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EndBotRegistrationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EndBotRegistrationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EndBotRegistrationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBotRegistrationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RegisteredBot
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBotRegistrationResponse) GetJSON200() *RegisteredBot {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetBotRegistrationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetBotRegistrationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetBotRegistrationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetBotRegistrationResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBotRegistrationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBotRegistrationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBotRegistrationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBotRegistrationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListRegisteredBotAccessResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotAccessList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListRegisteredBotAccessResponse) GetJSON200() *BotAccessList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListRegisteredBotAccessResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListRegisteredBotAccessResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListRegisteredBotAccessResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListRegisteredBotAccessResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListRegisteredBotAccessResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListRegisteredBotAccessResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListRegisteredBotAccessResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListRegisteredBotAccessResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RecordRegisteredBotAccessResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *BotAccess
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r RecordRegisteredBotAccessResponse) GetJSON201() *BotAccess {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RecordRegisteredBotAccessResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RecordRegisteredBotAccessResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RecordRegisteredBotAccessResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RecordRegisteredBotAccessResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r RecordRegisteredBotAccessResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RecordRegisteredBotAccessResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RecordRegisteredBotAccessResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RecordRegisteredBotAccessResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RecordRegisteredBotAccessResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RecordRegisteredBotAccessResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AnswerBotInvitationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RegisteredBot
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AnswerBotInvitationResponse) GetJSON200() *RegisteredBot {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AnswerBotInvitationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AnswerBotInvitationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AnswerBotInvitationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AnswerBotInvitationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AnswerBotInvitationResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r AnswerBotInvitationResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AnswerBotInvitationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AnswerBotInvitationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AnswerBotInvitationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AnswerBotInvitationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ApproveBotRegistrationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RegisteredBot
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ApproveBotRegistrationResponse) GetJSON200() *RegisteredBot {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ApproveBotRegistrationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ApproveBotRegistrationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ApproveBotRegistrationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ApproveBotRegistrationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ApproveBotRegistrationResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ApproveBotRegistrationResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ApproveBotRegistrationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ApproveBotRegistrationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApproveBotRegistrationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApproveBotRegistrationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type IssueRegisteredBotCredentialResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *RegisteredBotCredential
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r IssueRegisteredBotCredentialResponse) GetJSON201() *RegisteredBotCredential {
+	return r.JSON201
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r IssueRegisteredBotCredentialResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r IssueRegisteredBotCredentialResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r IssueRegisteredBotCredentialResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r IssueRegisteredBotCredentialResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r IssueRegisteredBotCredentialResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r IssueRegisteredBotCredentialResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r IssueRegisteredBotCredentialResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r IssueRegisteredBotCredentialResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r IssueRegisteredBotCredentialResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r IssueRegisteredBotCredentialResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetBotIsolationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RegisteredBot
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetBotIsolationResponse) GetJSON200() *RegisteredBot {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetBotIsolationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetBotIsolationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SetBotIsolationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetBotIsolationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SetBotIsolationResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SetBotIsolationResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetBotIsolationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetBotIsolationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetBotIsolationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetBotIsolationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListRegisteredBotMailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotMailList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListRegisteredBotMailResponse) GetJSON200() *BotMailList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListRegisteredBotMailResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListRegisteredBotMailResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListRegisteredBotMailResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListRegisteredBotMailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListRegisteredBotMailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListRegisteredBotMailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListRegisteredBotMailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SendRegisteredBotMailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *BotMail
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r SendRegisteredBotMailResponse) GetJSON201() *BotMail {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SendRegisteredBotMailResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SendRegisteredBotMailResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SendRegisteredBotMailResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SendRegisteredBotMailResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SendRegisteredBotMailResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r SendRegisteredBotMailResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SendRegisteredBotMailResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SendRegisteredBotMailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SendRegisteredBotMailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SendRegisteredBotMailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SendRegisteredBotMailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReplyRegisteredBotMailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *BotMail
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ReplyRegisteredBotMailResponse) GetJSON201() *BotMail {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReplyRegisteredBotMailResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReplyRegisteredBotMailResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReplyRegisteredBotMailResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ReplyRegisteredBotMailResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReplyRegisteredBotMailResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReplyRegisteredBotMailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplyRegisteredBotMailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplyRegisteredBotMailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplyRegisteredBotMailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TakeRegisteredBotMailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r TakeRegisteredBotMailResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r TakeRegisteredBotMailResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r TakeRegisteredBotMailResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r TakeRegisteredBotMailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TakeRegisteredBotMailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TakeRegisteredBotMailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TakeRegisteredBotMailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetBotRunsOnResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RegisteredBot
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetBotRunsOnResponse) GetJSON200() *RegisteredBot {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetBotRunsOnResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetBotRunsOnResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SetBotRunsOnResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetBotRunsOnResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SetBotRunsOnResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SetBotRunsOnResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetBotRunsOnResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetBotRunsOnResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetBotRunsOnResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetBotRunsOnResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReviseBotSoulResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RegisteredBot
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReviseBotSoulResponse) GetJSON200() *RegisteredBot {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReviseBotSoulResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReviseBotSoulResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReviseBotSoulResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReviseBotSoulResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ReviseBotSoulResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReviseBotSoulResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReviseBotSoulResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReviseBotSoulResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReviseBotSoulResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReviseBotSoulResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SearchOrgResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -28604,6 +32375,21 @@ func (c *ClientWithResponses) UpdateMeWithResponse(ctx context.Context, body Upd
 		return nil, err
 	}
 	return ParseUpdateMeResponse(rsp)
+}
+
+// ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
+//
+// Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/bot-replies (the `ListMyBotReplies` operationId).
+func (c *ClientWithResponses) ListMyBotRepliesWithResponse(ctx context.Context, params *ListMyBotRepliesParams, reqEditors ...RequestEditorFn) (*ListMyBotRepliesResponse, error) {
+	rsp, err := c.ListMyBotReplies(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyBotRepliesResponse(rsp)
 }
 
 // ListMyDeclarationsWithResponse List the declarations the signed-in person placed on their own default-cluster instance.
@@ -29562,6 +33348,51 @@ func (c *ClientWithResponses) ListAuditRecordsWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseListAuditRecordsResponse(rsp)
+}
+
+// ListBotRegistrationsWithResponse List an organization's bot registrations in every state. Requires membership of it.
+//
+// A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/bot-registrations (the `ListBotRegistrations` operationId).
+func (c *ClientWithResponses) ListBotRegistrationsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListBotRegistrationsResponse, error) {
+	rsp, err := c.ListBotRegistrations(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBotRegistrationsResponse(rsp)
+}
+
+// InviteBotRegistrationWithBodyWithResponse Invite a member to register a personal bot. Requires `iam:bot.register`.
+//
+// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/bot-registrations (the `InviteBotRegistration` operationId).
+func (c *ClientWithResponses) InviteBotRegistrationWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InviteBotRegistrationResponse, error) {
+	rsp, err := c.InviteBotRegistrationWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInviteBotRegistrationResponse(rsp)
+}
+
+// InviteBotRegistrationWithResponse Invite a member to register a personal bot. Requires `iam:bot.register`.
+//
+// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/bot-registrations (the `InviteBotRegistration` operationId).
+func (c *ClientWithResponses) InviteBotRegistrationWithResponse(ctx context.Context, org Org, body InviteBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*InviteBotRegistrationResponse, error) {
+	rsp, err := c.InviteBotRegistration(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInviteBotRegistrationResponse(rsp)
 }
 
 // GetBotUsageWithResponse Read the organization's use of the default bot cluster this month. Requires the `member` role.
@@ -31165,6 +34996,381 @@ func (c *ClientWithResponses) RemoveProjectMemberWithResponse(ctx context.Contex
 	return ParseRemoveProjectMemberResponse(rsp)
 }
 
+// ListRegisteredBotsWithResponse List the personal bots registered with an organization. Requires the `member` role.
+//
+// The active registrations of the organization, each with its owner, where it runs (`runsOn`), its isolation and, for a bot on a member's PC, a `notice` that says so: the PC's owner and their personal bot can open it (ADR-0251). The SOUL is not listed. The oldest 1000. Authorized as `iam:bot.read` on the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/registered-bots (the `ListRegisteredBots` operationId).
+func (c *ClientWithResponses) ListRegisteredBotsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListRegisteredBotsResponse, error) {
+	rsp, err := c.ListRegisteredBots(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListRegisteredBotsResponse(rsp)
+}
+
+// RequestBotRegistrationWithBodyWithResponse Offer a personal bot to an organization. Requires membership of it.
+//
+// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text, where the bot runs and its isolation. Nothing else of the bot is sent. The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots (the `RequestBotRegistration` operationId).
+func (c *ClientWithResponses) RequestBotRegistrationWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestBotRegistrationResponse, error) {
+	rsp, err := c.RequestBotRegistrationWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRequestBotRegistrationResponse(rsp)
+}
+
+// RequestBotRegistrationWithResponse Offer a personal bot to an organization. Requires membership of it.
+//
+// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text, where the bot runs and its isolation. Nothing else of the bot is sent. The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots (the `RequestBotRegistration` operationId).
+func (c *ClientWithResponses) RequestBotRegistrationWithResponse(ctx context.Context, org Org, body RequestBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*RequestBotRegistrationResponse, error) {
+	rsp, err := c.RequestBotRegistration(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRequestBotRegistrationResponse(rsp)
+}
+
+// EndBotRegistrationWithResponse End a registration. Requires being its owner or holding `iam:bot.register`.
+//
+// Sets the state to `ended` and keeps the record and its mail with the organization. Ending an ended registration changes nothing. The bot itself stays where it runs.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /orgs/{org}/registered-bots/{bot} (the `EndBotRegistration` operationId).
+func (c *ClientWithResponses) EndBotRegistrationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*EndBotRegistrationResponse, error) {
+	rsp, err := c.EndBotRegistration(ctx, org, registeredBotSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEndBotRegistrationResponse(rsp)
+}
+
+// GetBotRegistrationWithResponse Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
+//
+// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Any other caller finds nothing: 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/registered-bots/{bot} (the `GetBotRegistration` operationId).
+func (c *ClientWithResponses) GetBotRegistrationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*GetBotRegistrationResponse, error) {
+	rsp, err := c.GetBotRegistration(ctx, org, registeredBotSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBotRegistrationResponse(rsp)
+}
+
+// ListRegisteredBotAccessWithResponse Read who opened a registered bot's mailbox or chat. Requires the `admin` role.
+//
+// Newest first, at most 100; a caller reaches older entries by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, so the administrators who accepted the bot read it and its owner does not. Entries stay after the registration ends.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/registered-bots/{bot}/access (the `ListRegisteredBotAccess` operationId).
+func (c *ClientWithResponses) ListRegisteredBotAccessWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotAccessParams, reqEditors ...RequestEditorFn) (*ListRegisteredBotAccessResponse, error) {
+	rsp, err := c.ListRegisteredBotAccess(ctx, org, registeredBotSlug, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListRegisteredBotAccessResponse(rsp)
+}
+
+// RecordRegisteredBotAccessWithBodyWithResponse Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
+//
+// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/access (the `RecordRegisteredBotAccess` operationId).
+func (c *ClientWithResponses) RecordRegisteredBotAccessWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RecordRegisteredBotAccessResponse, error) {
+	rsp, err := c.RecordRegisteredBotAccessWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRecordRegisteredBotAccessResponse(rsp)
+}
+
+// RecordRegisteredBotAccessWithResponse Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
+//
+// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/access (the `RecordRegisteredBotAccess` operationId).
+func (c *ClientWithResponses) RecordRegisteredBotAccessWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RecordRegisteredBotAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*RecordRegisteredBotAccessResponse, error) {
+	rsp, err := c.RecordRegisteredBotAccess(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRecordRegisteredBotAccessResponse(rsp)
+}
+
+// AnswerBotInvitationWithBodyWithResponse Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
+//
+// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
+func (c *ClientWithResponses) AnswerBotInvitationWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerBotInvitationResponse, error) {
+	rsp, err := c.AnswerBotInvitationWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAnswerBotInvitationResponse(rsp)
+}
+
+// AnswerBotInvitationWithResponse Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
+//
+// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
+func (c *ClientWithResponses) AnswerBotInvitationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body AnswerBotInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerBotInvitationResponse, error) {
+	rsp, err := c.AnswerBotInvitation(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAnswerBotInvitationResponse(rsp)
+}
+
+// ApproveBotRegistrationWithBodyWithResponse Accept a member's offer. Requires `iam:bot.register`.
+//
+// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
+func (c *ClientWithResponses) ApproveBotRegistrationWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveBotRegistrationResponse, error) {
+	rsp, err := c.ApproveBotRegistrationWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApproveBotRegistrationResponse(rsp)
+}
+
+// ApproveBotRegistrationWithResponse Accept a member's offer. Requires `iam:bot.register`.
+//
+// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
+func (c *ClientWithResponses) ApproveBotRegistrationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ApproveBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveBotRegistrationResponse, error) {
+	rsp, err := c.ApproveBotRegistration(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApproveBotRegistrationResponse(rsp)
+}
+
+// IssueRegisteredBotCredentialWithResponse Issue the credential a registered bot acts with. Requires the registration's owner.
+//
+// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/credential (the `IssueRegisteredBotCredential` operationId).
+func (c *ClientWithResponses) IssueRegisteredBotCredentialWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*IssueRegisteredBotCredentialResponse, error) {
+	rsp, err := c.IssueRegisteredBotCredential(ctx, org, registeredBotSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseIssueRegisteredBotCredentialResponse(rsp)
+}
+
+// SetBotIsolationWithBodyWithResponse Set the isolation a registered bot runs with. Requires being its owner.
+//
+// The desktop reports how the bot is isolated, `isolated` or `on_this_pc`. It is shown, never enforced: nothing refuses a bot for it. Allowed while the registration is `requested` or `active`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/isolation (the `SetBotIsolation` operationId).
+func (c *ClientWithResponses) SetBotIsolationWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetBotIsolationResponse, error) {
+	rsp, err := c.SetBotIsolationWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetBotIsolationResponse(rsp)
+}
+
+// SetBotIsolationWithResponse Set the isolation a registered bot runs with. Requires being its owner.
+//
+// The desktop reports how the bot is isolated, `isolated` or `on_this_pc`. It is shown, never enforced: nothing refuses a bot for it. Allowed while the registration is `requested` or `active`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/isolation (the `SetBotIsolation` operationId).
+func (c *ClientWithResponses) SetBotIsolationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotIsolationJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBotIsolationResponse, error) {
+	rsp, err := c.SetBotIsolation(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetBotIsolationResponse(rsp)
+}
+
+// ListRegisteredBotMailWithResponse Read the mail waiting for the registered bot. Presents the bot's credential.
+//
+// The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/registered-bots/{bot}/mail (the `ListRegisteredBotMail` operationId).
+func (c *ClientWithResponses) ListRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*ListRegisteredBotMailResponse, error) {
+	rsp, err := c.ListRegisteredBotMail(ctx, org, registeredBotSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListRegisteredBotMailResponse(rsp)
+}
+
+// SendRegisteredBotMailWithBodyWithResponse Mail a registered bot. Requires the `member` role.
+//
+// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
+func (c *ClientWithResponses) SendRegisteredBotMailWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendRegisteredBotMailResponse, error) {
+	rsp, err := c.SendRegisteredBotMailWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendRegisteredBotMailResponse(rsp)
+}
+
+// SendRegisteredBotMailWithResponse Mail a registered bot. Requires the `member` role.
+//
+// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
+func (c *ClientWithResponses) SendRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SendRegisteredBotMailJSONRequestBody, reqEditors ...RequestEditorFn) (*SendRegisteredBotMailResponse, error) {
+	rsp, err := c.SendRegisteredBotMail(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendRegisteredBotMailResponse(rsp)
+}
+
+// ReplyRegisteredBotMailWithBodyWithResponse Answer mail as the registered bot. Presents the bot's credential.
+//
+// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail/{mail}/reply (the `ReplyRegisteredBotMail` operationId).
+func (c *ClientWithResponses) ReplyRegisteredBotMailWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplyRegisteredBotMailResponse, error) {
+	rsp, err := c.ReplyRegisteredBotMailWithBody(ctx, org, registeredBotSlug, registeredBotMailId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplyRegisteredBotMailResponse(rsp)
+}
+
+// ReplyRegisteredBotMailWithResponse Answer mail as the registered bot. Presents the bot's credential.
+//
+// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail/{mail}/reply (the `ReplyRegisteredBotMail` operationId).
+func (c *ClientWithResponses) ReplyRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, body ReplyRegisteredBotMailJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplyRegisteredBotMailResponse, error) {
+	rsp, err := c.ReplyRegisteredBotMail(ctx, org, registeredBotSlug, registeredBotMailId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplyRegisteredBotMailResponse(rsp)
+}
+
+// TakeRegisteredBotMailWithResponse Mark mail the registered bot read as taken. Presents the bot's credential.
+//
+// Taking mail twice changes nothing. Mail of another bot, or a reply, is not found.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
+func (c *ClientWithResponses) TakeRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*TakeRegisteredBotMailResponse, error) {
+	rsp, err := c.TakeRegisteredBotMail(ctx, org, registeredBotSlug, registeredBotMailId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTakeRegisteredBotMailResponse(rsp)
+}
+
+// SetBotRunsOnWithBodyWithResponse Set where a registered bot runs. Requires being its owner.
+//
+// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
+func (c *ClientWithResponses) SetBotRunsOnWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetBotRunsOnResponse, error) {
+	rsp, err := c.SetBotRunsOnWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetBotRunsOnResponse(rsp)
+}
+
+// SetBotRunsOnWithResponse Set where a registered bot runs. Requires being its owner.
+//
+// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
+func (c *ClientWithResponses) SetBotRunsOnWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotRunsOnJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBotRunsOnResponse, error) {
+	rsp, err := c.SetBotRunsOn(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetBotRunsOnResponse(rsp)
+}
+
+// ReviseBotSoulWithBodyWithResponse Replace the SOUL of a requested registration. Requires being its owner.
+//
+// Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/soul (the `ReviseBotSoul` operationId).
+func (c *ClientWithResponses) ReviseBotSoulWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReviseBotSoulResponse, error) {
+	rsp, err := c.ReviseBotSoulWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReviseBotSoulResponse(rsp)
+}
+
+// ReviseBotSoulWithResponse Replace the SOUL of a requested registration. Requires being its owner.
+//
+// Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/soul (the `ReviseBotSoul` operationId).
+func (c *ClientWithResponses) ReviseBotSoulWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReviseBotSoulJSONRequestBody, reqEditors ...RequestEditorFn) (*ReviseBotSoulResponse, error) {
+	rsp, err := c.ReviseBotSoul(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReviseBotSoulResponse(rsp)
+}
+
 // SearchOrgWithResponse Find an organization's people, agents, teams, policies and projects by name. Requires the `member` role.
 //
 // Answers, for each kind the caller may list, the objects of that kind whose name or identifier holds `q`, case aside. `q` matches as typed: `%` and `_` match only themselves.
@@ -32021,6 +36227,46 @@ func ParseUpdateMeResponse(rsp *http.Response) (*UpdateMeResponse, error) {
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyBotRepliesResponse parses an HTTP response from a ListMyBotRepliesWithResponse call
+func ParseListMyBotRepliesResponse(rsp *http.Response) (*ListMyBotRepliesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyBotRepliesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotMailList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -34511,6 +38757,128 @@ func ParseListAuditRecordsResponse(rsp *http.Response) (*ListAuditRecordsRespons
 			return nil, err
 		}
 		response.JSON504 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBotRegistrationsResponse parses an HTTP response from a ListBotRegistrationsWithResponse call
+func ParseListBotRegistrationsResponse(rsp *http.Response) (*ListBotRegistrationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBotRegistrationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RegisteredBotList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseInviteBotRegistrationResponse parses an HTTP response from a InviteBotRegistrationWithResponse call
+func ParseInviteBotRegistrationResponse(rsp *http.Response) (*InviteBotRegistrationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &InviteBotRegistrationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest RegisteredBot
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -39159,6 +43527,988 @@ func ParseRemoveProjectMemberResponse(rsp *http.Response) (*RemoveProjectMemberR
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListRegisteredBotsResponse parses an HTTP response from a ListRegisteredBotsWithResponse call
+func ParseListRegisteredBotsResponse(rsp *http.Response) (*ListRegisteredBotsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListRegisteredBotsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RegisteredBotList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRequestBotRegistrationResponse parses an HTTP response from a RequestBotRegistrationWithResponse call
+func ParseRequestBotRegistrationResponse(rsp *http.Response) (*RequestBotRegistrationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RequestBotRegistrationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest RegisteredBot
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEndBotRegistrationResponse parses an HTTP response from a EndBotRegistrationWithResponse call
+func ParseEndBotRegistrationResponse(rsp *http.Response) (*EndBotRegistrationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EndBotRegistrationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBotRegistrationResponse parses an HTTP response from a GetBotRegistrationWithResponse call
+func ParseGetBotRegistrationResponse(rsp *http.Response) (*GetBotRegistrationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBotRegistrationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RegisteredBot
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListRegisteredBotAccessResponse parses an HTTP response from a ListRegisteredBotAccessWithResponse call
+func ParseListRegisteredBotAccessResponse(rsp *http.Response) (*ListRegisteredBotAccessResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListRegisteredBotAccessResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotAccessList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRecordRegisteredBotAccessResponse parses an HTTP response from a RecordRegisteredBotAccessWithResponse call
+func ParseRecordRegisteredBotAccessResponse(rsp *http.Response) (*RecordRegisteredBotAccessResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RecordRegisteredBotAccessResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BotAccess
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAnswerBotInvitationResponse parses an HTTP response from a AnswerBotInvitationWithResponse call
+func ParseAnswerBotInvitationResponse(rsp *http.Response) (*AnswerBotInvitationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AnswerBotInvitationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RegisteredBot
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApproveBotRegistrationResponse parses an HTTP response from a ApproveBotRegistrationWithResponse call
+func ParseApproveBotRegistrationResponse(rsp *http.Response) (*ApproveBotRegistrationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApproveBotRegistrationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RegisteredBot
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseIssueRegisteredBotCredentialResponse parses an HTTP response from a IssueRegisteredBotCredentialWithResponse call
+func ParseIssueRegisteredBotCredentialResponse(rsp *http.Response) (*IssueRegisteredBotCredentialResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &IssueRegisteredBotCredentialResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest RegisteredBotCredential
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetBotIsolationResponse parses an HTTP response from a SetBotIsolationWithResponse call
+func ParseSetBotIsolationResponse(rsp *http.Response) (*SetBotIsolationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetBotIsolationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RegisteredBot
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListRegisteredBotMailResponse parses an HTTP response from a ListRegisteredBotMailWithResponse call
+func ParseListRegisteredBotMailResponse(rsp *http.Response) (*ListRegisteredBotMailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListRegisteredBotMailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotMailList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSendRegisteredBotMailResponse parses an HTTP response from a SendRegisteredBotMailWithResponse call
+func ParseSendRegisteredBotMailResponse(rsp *http.Response) (*SendRegisteredBotMailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SendRegisteredBotMailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BotMail
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReplyRegisteredBotMailResponse parses an HTTP response from a ReplyRegisteredBotMailWithResponse call
+func ParseReplyRegisteredBotMailResponse(rsp *http.Response) (*ReplyRegisteredBotMailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplyRegisteredBotMailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BotMail
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTakeRegisteredBotMailResponse parses an HTTP response from a TakeRegisteredBotMailWithResponse call
+func ParseTakeRegisteredBotMailResponse(rsp *http.Response) (*TakeRegisteredBotMailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TakeRegisteredBotMailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetBotRunsOnResponse parses an HTTP response from a SetBotRunsOnWithResponse call
+func ParseSetBotRunsOnResponse(rsp *http.Response) (*SetBotRunsOnResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetBotRunsOnResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RegisteredBot
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReviseBotSoulResponse parses an HTTP response from a ReviseBotSoulWithResponse call
+func ParseReviseBotSoulResponse(rsp *http.Response) (*ReviseBotSoulResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReviseBotSoulResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RegisteredBot
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

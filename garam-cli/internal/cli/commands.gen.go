@@ -648,6 +648,235 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listMyBotReplies", Method: "GET", Path: "/me/bot-replies",
+		Words: []string{"me", "bot-replies"}, Verb: "list", Short: "List the replies registered bots sent the signed-in person.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "before", In: "query", Kind: "string", Required: false, Help: "Only replies stored before this time."},
+		},
+		Columns: []string{"id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
+		Rows:    "mail",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyBotRepliesRequest(server, nil)
+		},
+	},
+	{
+		ID: "listRegisteredBots", Method: "GET", Path: "/orgs/{org}/registered-bots",
+		Words: []string{"registered-bots"}, Verb: "list", Short: "List the personal bots registered with an organization. Requires the `member` role.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		Rows:    "bots",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListRegisteredBotsRequest(server, path[0])
+		},
+	},
+	{
+		ID: "requestBotRegistration", Method: "POST", Path: "/orgs/{org}/registered-bots",
+		Words: []string{"registered-bots"}, Verb: "request", Short: "Offer a personal bot to an organization. Requires membership of it.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "soul", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "runsOn", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "isolation", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewRequestBotRegistrationRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "listBotRegistrations", Method: "GET", Path: "/orgs/{org}/bot-registrations",
+		Words: []string{"bot-registrations"}, Verb: "list", Short: "List an organization's bot registrations in every state. Requires membership of it.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		Rows:    "bots",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListBotRegistrationsRequest(server, path[0])
+		},
+	},
+	{
+		ID: "inviteBotRegistration", Method: "POST", Path: "/orgs/{org}/bot-registrations",
+		Words: []string{"bot-registrations"}, Verb: "invite", Short: "Invite a member to register a personal bot. Requires `iam:bot.register`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "user", In: "body", Kind: "string", Required: true, Help: "The invited member's GRN."},
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewInviteBotRegistrationRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "getBotRegistration", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}",
+		Words: []string{"registered-bots"}, Verb: "get", Short: "Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.",
+		Args: []string{"bot"}, FromOrg: true,
+		Columns: []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetBotRegistrationRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "endBotRegistration", Method: "DELETE", Path: "/orgs/{org}/registered-bots/{bot}",
+		Words: []string{"registered-bots"}, Verb: "end", Short: "End a registration. Requires being its owner or holding `iam:bot.register`.",
+		Args: []string{"bot"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewEndBotRegistrationRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "reviseBotSoul", Method: "PUT", Path: "/orgs/{org}/registered-bots/{bot}/soul",
+		Words: []string{"registered-bots", "soul"}, Verb: "revise", Short: "Replace the SOUL of a requested registration. Requires being its owner.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "soul", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewReviseBotSoulRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "approveBotRegistration", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/approval",
+		Words: []string{"registered-bots", "approval"}, Verb: "approve", Short: "Accept a member's offer. Requires `iam:bot.register`.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "soulVersion", In: "body", Kind: "integer", Required: true, Help: "The SOUL version the administrator read."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewApproveBotRegistrationRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "answerBotInvitation", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/answer",
+		Words: []string{"registered-bots"}, Verb: "answer", Short: "Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "soul", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "runsOn", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "isolation", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewAnswerBotInvitationRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "setBotIsolation", Method: "PUT", Path: "/orgs/{org}/registered-bots/{bot}/isolation",
+		Words: []string{"registered-bots", "isolation"}, Verb: "set", Short: "Set the isolation a registered bot runs with. Requires being its owner.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "isolation", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSetBotIsolationRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "setBotRunsOn", Method: "PUT", Path: "/orgs/{org}/registered-bots/{bot}/runs-on",
+		Words: []string{"registered-bots", "runs-on"}, Verb: "set", Short: "Set where a registered bot runs. Requires being its owner.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "runsOn", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSetBotRunsOnRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "listRegisteredBotMail", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}/mail",
+		Words: []string{"registered-bots", "mail"}, Verb: "list", Short: "Read the mail waiting for the registered bot. Presents the bot's credential.",
+		Args: []string{"bot"}, FromOrg: true,
+		Columns: []string{"id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
+		Rows:    "mail",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListRegisteredBotMailRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "sendRegisteredBotMail", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/mail",
+		Words: []string{"registered-bots", "mail"}, Verb: "send", Short: "Mail a registered bot. Requires the `member` role.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSendRegisteredBotMailRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "issueRegisteredBotCredential", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/credential",
+		Words: []string{"registered-bots", "credential"}, Verb: "issue", Short: "Issue the credential a registered bot acts with. Requires the registration's owner.",
+		Args: []string{"bot"}, FromOrg: true,
+		Columns: []string{"bot", "token"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewIssueRegisteredBotCredentialRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "takeRegisteredBotMail", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/mail/{mail}/taking",
+		Words: []string{"registered-bots", "mail", "taking"}, Verb: "take", Short: "Mark mail the registered bot read as taken. Presents the bot's credential.",
+		Args: []string{"bot", "mail"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewTakeRegisteredBotMailRequest(server, path[0], path[1], path[2])
+		},
+	},
+	{
+		ID: "replyRegisteredBotMail", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/mail/{mail}/reply",
+		Words: []string{"registered-bots", "mail"}, Verb: "reply", Short: "Answer mail as the registered bot. Presents the bot's credential.",
+		Args: []string{"bot", "mail"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewReplyRegisteredBotMailRequestWithBody(server, path[0], path[1], path[2], contentType, body)
+		},
+	},
+	{
+		ID: "listRegisteredBotAccess", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}/access",
+		Words: []string{"registered-bots", "access"}, Verb: "list", Short: "Read who opened a registered bot's mailbox or chat. Requires the `admin` role.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "before", In: "query", Kind: "string", Required: false, Help: "Only entries opened before this time."},
+		},
+		Columns: []string{"id", "bot", "actor", "target", "openedAt", "recordedAt"},
+		Rows:    "entries",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListRegisteredBotAccessRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "recordRegisteredBotAccess", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/access",
+		Words: []string{"registered-bots", "access"}, Verb: "record", Short: "Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "actor", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "target", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "openedAt", In: "body", Kind: "string", Required: true, Help: "When the desktop opened it."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "bot", "actor", "target", "openedAt", "recordedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewRecordRegisteredBotAccessRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
 		ID: "getBotUsage", Method: "GET", Path: "/orgs/{org}/bot-usage",
 		Words: []string{"bot-usage"}, Verb: "get", Short: "Read the organization's use of the default bot cluster this month. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,

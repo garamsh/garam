@@ -420,4 +420,8 @@ func TestConnectDoesNotNameTheTokenWhereTheDaemonRefusesIt(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "the place desk was created")
 	assert.NotContains(t, err.Error(), token)
+	code, params, ok := errorx.CodeOf(err)
+	assert.True(t, ok)
+	assert.Equal(t, "registration.token_not_delivered", code)
+	assert.Equal(t, map[string]string{"name": "desk"}, params)
 }

@@ -15,6 +15,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 const imageLine = `{"id":"i1","type":"image","x":5,"y":6,"width":40,"height":30,"fileId":"f1"}`
@@ -156,4 +157,32 @@ func TestCanvasImage_IsNotPutByOneWhoMayOnlySuggest(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, images, 1, "what is kept is still read")
 	assert.Equal(t, "f1", images[0].ID)
+}
+
+func TestCanvasImage_SaysWhyItIsRefused(t *testing.T) {
+	h := newHub(t)
+	ctx := t.Context()
+	d, err := h.Create(ctx, participant.OwnerID, canvasDraft(canvas(imageLine)))
+	require.NoError(t, err)
+	txt, err := h.Create(ctx, participant.OwnerID, document.Draft{Title: "t", Content: "x", Format: document.FormatText})
+	require.NoError(t, err)
+	data := pngBytes(t)
+	cases := map[string]struct {
+		doc   string
+		image document.Image
+		code  string
+	}{
+		"an id of a path": {d.ID, document.Image{ID: "../f1", Mime: "image/png", Data: data}, "document.image_id"},
+		"svg":             {d.ID, document.Image{ID: "f1", Mime: "image/svg+xml", Data: data}, "document.image_mime"},
+		"empty":           {d.ID, document.Image{ID: "f1", Mime: "image/png"}, "document.image_size"},
+		"jpeg as png":     {d.ID, document.Image{ID: "f1", Mime: "image/jpeg", Data: data}, "document.image_mismatch"},
+		"not a canvas":    {txt.ID, document.Image{ID: "f1", Mime: "image/png", Data: data}, "document.image_not_canvas"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			code, _, ok := errorx.CodeOf(h.PutImage(ctx, participant.OwnerID, c.doc, c.image))
+			require.True(t, ok)
+			assert.Equal(t, c.code, code)
+		})
+	}
 }

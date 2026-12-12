@@ -2109,8 +2109,9 @@ ADRs:
   — a personal bot is registered with an organization, not published to
   it; its owner ends the registration from the bot's screen and keeps
   the bot and its memory; the app shows the owner beside each
-  registered bot; garam's own registered-bot model stays #2501's;
-  amends 0225 in wording; accepted, built in part (#2765)
+  registered bot; garam's own registered-bot model is 0251's, which
+  also amends decisions 1, 2 and 4; amends 0225 in wording; accepted,
+  built in part (#2765)
 - [0250](./adr/0250-a-person-has-a-default-cluster-instance-of-their-own-in-a-namespace-user-id-under-the-same-plan-table.md)
   — a person has a default-cluster instance of their own, written on
   their first placement and owned through `user_grn`; their bots run in
@@ -2119,6 +2120,16 @@ ADRs:
   through `/me/default-cluster/declarations`; amends 0246 and 0247
   where they say only organizations hold one; accepted, built in part
   (#2766; own cluster 0254, desktop #2772)
+- [0251](./adr/0251-a-registered-personal-bot-is-a-soul-its-owner-hands-an-organization-by-a-handshake-and-nothing-else-of-it-crosses.md)
+  — a registered personal bot is a SOUL its owner hands an organization
+  by a handshake (requested, invited, active, ended) and nothing else
+  of it; no single representative; accepting is `iam:bot.register`; it
+  records where it runs and its isolation, shown and never refusing;
+  mail reaches an active registration only and the owner cannot read
+  its mailbox from garam.sh; ending keeps the record and its mail;
+  amends 0225 decisions 1, 3 and 7 and 0249 decisions 1, 2 and 4;
+  accepted, built in part: the platform model and routes (#2501
+  part 1)
 - [0252](./adr/0252-the-desktop-places-a-personal-bot-on-the-default-cluster-through-the-me-route-and-says-what-a-cluster-cannot-host.md)
   — the desktop places a personal bot on the default cluster from the
   bot's screen through `/me/default-cluster/declarations`, writing the
@@ -2139,3 +2150,18 @@ ADRs:
   its instances and places a personal bot on one in any namespace,
   decided by the person with no policy asked, so only an app that
   requests no action; adds to 0250; accepted (#2771; desktop #2787)
+- [0255](./adr/0255-a-registered-bot-reads-and-answers-its-mail-with-a-credential-of-its-own-and-the-organization-reads-who-opened-it.md)
+  — a registered bot reads, takes and answers its mail with a credential
+  of its own (`garam_rbt_`, garam keeps its hash, the owner collects it
+  once after acceptance), refused to every session, ended with the
+  registration and with its registrant, a rotation written to the trace the organization reads; the desktop writes who opened
+  the bot's mailbox or chat with it and an administrator reads it;
+  completes 0251 decisions 9 and 12; accepted (#2775; desktop #2776,
+  #2781)
+- [0256](./adr/0256-platform-web-takes-its-language-from-one-cookie-then-the-browser-and-words-its-screens-from-one-catalogue.md)
+  — platform-web takes its language from the `garam-locale` cookie, then
+  `Accept-Language`, then English, and words its screens from one
+  catalogue of English and Korean keys in the desktop's style; the
+  account menu sets the cookie; the registered-bot screens are the first
+  words in it; accepted, built in part (#2779; the rest of the console
+  is #2793)

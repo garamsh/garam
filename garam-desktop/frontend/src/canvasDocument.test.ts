@@ -18,6 +18,15 @@ const element = (id: string, over: object = {}) =>
     isDeleted: false,
     ...over,
   }) as ExcalidrawElement;
+import { translate } from "./i18n";
+
+// What canvasProblem says, in English or Korean.
+const told = (canvas: Parameters<typeof canvasProblem>[0], language = "en") => {
+  const refused = canvasProblem(canvas);
+  return (
+    refused && translate(language as "en" | "ko", refused.word, refused.values)
+  );
+};
 
 test("pages and their elements come back as they were written", () => {
   const canvas = [
@@ -69,22 +78,18 @@ test("what the hub would refuse is told in a line, and what it keeps is not", ()
     name: "P",
     elements,
   });
-  expect(canvasProblem([page([element("1")])])).toBeUndefined();
+  expect(told([page([element("1")])])).toBeUndefined();
   expect(
-    canvasProblem(
-      Array.from({ length: 33 }, (_, i) => ({ ...page([]), id: `${i}` })),
-    ),
+    told(Array.from({ length: 33 }, (_, i) => ({ ...page([]), id: `${i}` }))),
   ).toBe("A canvas has at most 32 pages.");
   expect(
-    canvasProblem([
-      page(Array.from({ length: 1001 }, (_, i) => element(`${i}`))),
-    ]),
+    told([page(Array.from({ length: 1001 }, (_, i) => element(`${i}`)))]),
   ).toBe("A page has at most 1000 elements.");
+  expect(told([page([element("1", { points: "x".repeat(17 << 10) })])])).toBe(
+    "One drawing is over 16 KiB: draw it in smaller strokes.",
+  );
   expect(
-    canvasProblem([page([element("1", { points: "x".repeat(17 << 10) })])]),
-  ).toBe("One drawing is over 16 KiB: draw it in smaller strokes.");
-  expect(
-    canvasProblem(
+    told(
       Array.from({ length: 12 }, (_, i) => ({
         id: `${i}`,
         name: "P",
@@ -101,16 +106,14 @@ test("an element deleted on the board is not counted against the limits", () => 
     isDeleted: true,
     points: "x".repeat(17 << 10),
   });
-  expect(
-    canvasProblem([{ id: "a", name: "P", elements: [deleted] }]),
-  ).toBeUndefined();
+  expect(told([{ id: "a", name: "P", elements: [deleted] }])).toBeUndefined();
 });
 
 test("what the hub would refuse in an element is told before it is sent", () => {
   const page = (e: object) => [
     { id: "a", name: "A", elements: [element("1", e)] },
   ];
-  const problem = (e: object) => canvasProblem(page(e));
+  const problem = (e: object) => told(page(e));
   expect(problem({})).toBeUndefined();
   expect(problem({ text: "x".repeat(9 << 10) })).toMatch(/text is at most 8/);
   expect(
@@ -125,9 +128,9 @@ test("what the hub would refuse in an element is told before it is sent", () => 
   expect(problem({ strokeWidth: 101 })).toMatch(/stroke/);
   expect(problem({ opacity: 101 })).toMatch(/Opacity/);
   expect(problem({ fontSize: 1001 })).toMatch(/font size/);
-  expect(
-    canvasProblem([{ id: "a", name: "x".repeat(201), elements: [] }]),
-  ).toMatch(/page name/);
+  expect(told([{ id: "a", name: "x".repeat(201), elements: [] }])).toMatch(
+    /page name/,
+  );
 });
 
 test("content that is not lines of pages and elements does not read as a canvas", () => {
@@ -193,4 +196,26 @@ test("the hub's size limits are measured on the text it is given, not on what is
   // One line over what an element may be, by its spaces alone.
   expect(canvasOf(canvas(el("a", 16 << 10)))).toBeUndefined();
   expect(canvasOf(canvas(el("a", 1000)))).toBeDefined();
+});
+
+test("what the hub would refuse is told in Korean too", () => {
+  const page = (e: object) => [
+    { id: "a", name: "A", elements: [element("1", e)] },
+  ];
+  expect(told(page({ opacity: 101 }), "ko")).toBe(
+    "불투명도는 0에서 100 사이입니다.",
+  );
+  expect(told(page({ strokeColor: "url(#x)" }), "ko")).toBe(
+    "“url(#x)”은(는) 색이 아닙니다.",
+  );
+  expect(
+    told(
+      Array.from({ length: 33 }, (_, i) => ({
+        id: `${i}`,
+        name: "P",
+        elements: [],
+      })),
+      "ko",
+    ),
+  ).toBe("캔버스에는 페이지가 최대 32개까지 있을 수 있습니다.");
 });

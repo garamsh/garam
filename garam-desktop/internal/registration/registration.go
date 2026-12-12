@@ -44,7 +44,7 @@ func (c *Connector) Orgs(ctx context.Context) ([]account.Org, error) {
 func (c *Connector) DefaultName() (string, error) {
 	host, err := c.hostname()
 	if err != nil {
-		return "", errorx.Wrap(err, "read the host name")
+		return "", errorx.WrapWithCode(err, "registration.host_name", "read the host name", nil)
 	}
 	return host, nil
 }
@@ -70,9 +70,9 @@ func (c *Connector) Connect(ctx context.Context, org, name string) (Connection, 
 	}
 	held, err := c.place.Register(ctx, controller, created.Token)
 	if err != nil {
-		return Connection{}, errorx.Wrap(err,
+		return Connection{}, errorx.WrapWithCode(err, "registration.token_not_delivered",
 			"the place "+created.Place.Name+" was created, but its token did not reach the daemon",
-			errorx.KindUnavailable)
+			map[string]string{"name": created.Place.Name}, errorx.KindUnavailable)
 	}
 	return Connection{Place: created.Place, Registration: held}, nil
 }

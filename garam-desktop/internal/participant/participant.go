@@ -44,10 +44,6 @@ type Participant struct {
 	Kind Kind   `json:"kind"`
 	Name string `json:"name"`
 	Role string `json:"role"`
-	// SOUL is what the bot was created with. The hub reads nothing in
-	// it: the Bot's declared persona.soul is the bot's SOUL (bot ADR
-	// 0074 decision 5). The owner has none.
-	SOUL string `json:"soul"`
 	// Harness is the engine a bot runs on, by its catalog ID, which
 	// its Bot declares as spec.agent.harness. The owner has none.
 	Harness string `json:"harness,omitempty"`

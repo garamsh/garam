@@ -21,8 +21,8 @@ import { stubOrganization } from "./stubOrganization";
 afterEach(cleanup);
 
 const PEOPLE = [
-  { id: "ada", kind: Kind.KindBot, name: "Ada", role: "", soul: "", look: "" },
-  { id: "bo", kind: Kind.KindBot, name: "Bo", role: "", soul: "", look: "" },
+  { id: "ada", kind: Kind.KindBot, name: "Ada", role: "", look: "" },
+  { id: "bo", kind: Kind.KindBot, name: "Bo", role: "", look: "" },
 ];
 
 const STRIPE: Secret = {

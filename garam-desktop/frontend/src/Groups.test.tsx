@@ -20,11 +20,10 @@ const PEOPLE = [
     kind: Kind.KindPerson,
     name: "Sam",
     role: "",
-    soul: "",
     look: "",
   },
-  { id: "ada", kind: Kind.KindBot, name: "Ada", role: "", soul: "", look: "" },
-  { id: "bo", kind: Kind.KindBot, name: "Bo", role: "", soul: "", look: "" },
+  { id: "ada", kind: Kind.KindBot, name: "Ada", role: "", look: "" },
+  { id: "bo", kind: Kind.KindBot, name: "Bo", role: "", look: "" },
 ];
 
 test("lists each group's name, lead and members by name alone", async () => {

@@ -18,7 +18,7 @@ func TestRepository_KeepsFilesWithTheMessageAndReadsThemBack(t *testing.T) {
 	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "hub.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
-	_, err = db.ExecContext(ctx, "INSERT INTO participants (id, kind, name, role, soul) VALUES ('owner', 'person', 'owner', '', ''), ('mira', 'bot', 'mira', '', '')")
+	_, err = db.ExecContext(ctx, "INSERT INTO participants (id, kind, name, role) VALUES ('owner', 'person', 'owner', ''), ('mira', 'bot', 'mira', '')")
 	require.NoError(t, err)
 	repo := sqlite.New(db)
 

@@ -420,7 +420,6 @@ test("keeps a starred chat in a group that collapses", async () => {
     kind: Kind.KindBot,
     name: "Ada",
     role: "",
-    soul: "",
     look: "",
   };
   await show(stubCore({ participants: async () => [ada] }));

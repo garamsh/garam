@@ -153,9 +153,9 @@ type execer interface {
 
 func add(ctx context.Context, db execer, p participant.Participant) error {
 	result, err := db.ExecContext(ctx,
-		"INSERT INTO participants (id, kind, name, role, soul, harness, look, workspace_kind) SELECT ?, ?, ?, ?, ?, ?, ?, ? "+
+		"INSERT INTO participants (id, kind, name, role, harness, look, workspace_kind) SELECT ?, ?, ?, ?, ?, ?, ? "+
 			"WHERE NOT EXISTS (SELECT 1 FROM groups WHERE id = ?) ON CONFLICT (id) DO NOTHING",
-		p.ID, p.Kind, p.Name, p.Role, p.SOUL, p.Harness, p.Look, p.WorkspaceKind, p.ID)
+		p.ID, p.Kind, p.Name, p.Role, p.Harness, p.Look, p.WorkspaceKind, p.ID)
 	if err != nil {
 		return fmt.Errorf("keep the participant %q: %w", p.ID, err)
 	}
@@ -195,14 +195,14 @@ func (r *Repository) Remove(ctx context.Context, id string) error {
 
 // List implements participant.Repository.
 func (r *Repository) List(ctx context.Context) (all []participant.Participant, err error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT id, kind, name, role, soul, harness, look, workspace_kind FROM participants ORDER BY id")
+	rows, err := r.db.QueryContext(ctx, "SELECT id, kind, name, role, harness, look, workspace_kind FROM participants ORDER BY id")
 	if err != nil {
 		return nil, fmt.Errorf("list the participants: %w", err)
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var p participant.Participant
-		if err := rows.Scan(&p.ID, &p.Kind, &p.Name, &p.Role, &p.SOUL, &p.Harness, &p.Look, &p.WorkspaceKind); err != nil {
+		if err := rows.Scan(&p.ID, &p.Kind, &p.Name, &p.Role, &p.Harness, &p.Look, &p.WorkspaceKind); err != nil {
 			return nil, fmt.Errorf("list the participants: %w", err)
 		}
 		all = append(all, p)
@@ -213,8 +213,8 @@ func (r *Repository) List(ctx context.Context) (all []participant.Participant, e
 // Get implements participant.Repository.
 func (r *Repository) Get(ctx context.Context, id string) (participant.Participant, error) {
 	p := participant.Participant{ID: id}
-	err := r.db.QueryRowContext(ctx, "SELECT kind, name, role, soul, harness, look, workspace_kind FROM participants WHERE id = ?", id).
-		Scan(&p.Kind, &p.Name, &p.Role, &p.SOUL, &p.Harness, &p.Look, &p.WorkspaceKind)
+	err := r.db.QueryRowContext(ctx, "SELECT kind, name, role, harness, look, workspace_kind FROM participants WHERE id = ?", id).
+		Scan(&p.Kind, &p.Name, &p.Role, &p.Harness, &p.Look, &p.WorkspaceKind)
 	if errors.Is(err, sql.ErrNoRows) {
 		return participant.Participant{}, participant.ErrUnknown
 	}

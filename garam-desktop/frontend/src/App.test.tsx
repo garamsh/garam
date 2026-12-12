@@ -508,7 +508,6 @@ test("opens the chat a clicked chat names at its message, from any screen", asyn
             kind: Kind.KindBot,
             name: "Ada",
             role: "",
-            soul: "",
             look: "",
           },
         ],

@@ -28,7 +28,7 @@ func TestAnswers_CarryTheKeysThePageReads(t *testing.T) {
 		{"held message", message.Message{}, sent},
 		{"entry", message.Entry{}, append(slices.Clone(sent), "repliedTo", "task")},
 		{"grant request", message.Request{}, []string{"id", "principal", "action", "resource"}},
-		{"participant", participant.Participant{}, []string{"id", "kind", "name", "role", "soul"}},
+		{"participant", participant.Participant{}, []string{"id", "kind", "name", "role"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

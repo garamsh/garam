@@ -34,7 +34,6 @@ const who = (id: string, kind: Kind, name: string) => ({
   kind,
   name,
   role: "",
-  soul: "",
   look: "",
 });
 

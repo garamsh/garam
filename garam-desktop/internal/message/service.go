@@ -50,6 +50,13 @@ type Service interface {
 	// ConversationIn answers the chat of the thread between the owner
 	// and a bot as Conversation does, a closed thread's included.
 	ConversationIn(ctx context.Context, a, b, thread string) ([]Entry, error)
+	// RecordToolUse keeps that bot called tool in the task of the
+	// message task.
+	RecordToolUse(ctx context.Context, bot, task, tool string) error
+	// Events answers what happened in the chat of the thread between a
+	// and b besides messages: tools used and other bots' answers, in
+	// order.
+	Events(ctx context.Context, a, b, thread string) ([]Event, error)
 	// CreateThread opens a topic conversation of the owner with bot.
 	CreateThread(ctx context.Context, bot, title string) (Thread, error)
 	// Threads answers bot's open conversations with the owner: its
@@ -274,6 +281,17 @@ func (s *service) ConversationIn(ctx context.Context, a, b, thread string) ([]En
 		}
 	}
 	return s.repository.Conversation(ctx, a, b, thread)
+}
+
+func (s *service) RecordToolUse(ctx context.Context, bot, task, tool string) error {
+	return s.repository.AddToolUse(ctx, ToolUse{ID: rand.Text(), Bot: bot, Task: task, Tool: tool, At: s.now().UTC()})
+}
+
+func (s *service) Events(ctx context.Context, a, b, thread string) ([]Event, error) {
+	if thread == "" {
+		thread = DefaultThread
+	}
+	return s.repository.Events(ctx, a, b, thread)
 }
 
 func (s *service) Conversations(ctx context.Context, participant string) ([]Conversation, error) {

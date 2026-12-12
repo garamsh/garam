@@ -74,6 +74,14 @@ func (s *MessageService) send(ctx context.Context, draft message.Draft) (message
 	return s.messages.Send(ctx, draft)
 }
 
+// ConversationEvents answers what happened in the chat of the owner
+// with the bot in the thread besides messages: the tools the bot used
+// and the answers other bots sent it, in order. An empty thread is the
+// default one.
+func (s *MessageService) ConversationEvents(ctx context.Context, bot, thread string) ([]message.Event, error) {
+	return s.messages.Events(ctx, participant.OwnerID, bot, thread)
+}
+
 // Conversation answers the chat between the owner and the bot.
 func (s *MessageService) Conversation(ctx context.Context, bot string) ([]message.Entry, error) {
 	return s.messages.Conversation(ctx, participant.OwnerID, bot)

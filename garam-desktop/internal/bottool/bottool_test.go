@@ -28,6 +28,15 @@ type messages struct {
 	given map[string][]string
 	// checked holds each call checked, as bot and connector.
 	checked [][2]string
+	// used holds each tool use kept, as bot, task and tool.
+	used [][3]string
+	// recordFails is what keeping a tool use answers.
+	recordFails error
+}
+
+func (m *messages) RecordToolUse(_ context.Context, bot, task, tool string) error {
+	m.used = append(m.used, [3]string{bot, task, tool})
+	return m.recordFails
 }
 
 func (m *messages) UseTool(_ context.Context, bot, tool string) error {

@@ -52,6 +52,16 @@ export function ConversationBetween(a: string, b: string): $CancellablePromise<m
 }
 
 /**
+ * ConversationEvents answers what happened in the chat of the owner
+ * with the bot in the thread besides messages: the tools the bot used
+ * and the answers other bots sent it, in order. An empty thread is the
+ * default one.
+ */
+export function ConversationEvents(bot: string, thread: string): $CancellablePromise<message$0.Event[] | null> {
+    return $Call.ByID(2307366888, bot, thread);
+}
+
+/**
  * ConversationIn answers the chat of the owner with the bot in one of
  * its conversations, a closed one included.
  */

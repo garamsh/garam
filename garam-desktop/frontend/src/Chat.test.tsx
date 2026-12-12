@@ -17,6 +17,7 @@ import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1al
 import { Chat } from "./Chat";
 import {
   type Entry,
+  EventKind,
   Kind,
   type Participant,
   TaskState,
@@ -420,6 +421,48 @@ test("sends the draft as a mail where Mail is chosen, and names the engine", asy
     expect(sendMail).toHaveBeenCalledWith("ada", "Later", ""),
   );
   expect(send).not.toHaveBeenCalled();
+});
+
+test("lists the tools the bot used and the answers of other bots", async () => {
+  render(
+    <Chat
+      botSettings={() => {}}
+      newBot={() => {}}
+      core={hubOf({
+        conversationEvents: async () => [
+          {
+            id: "e1",
+            kind: EventKind.EventToolUse,
+            sender: "ada",
+            task: "1",
+            tool: "send_chat",
+            body: "",
+            at: "2026-12-12T10:00:00Z",
+          },
+          {
+            id: "e2",
+            kind: EventKind.EventAnswer,
+            sender: "bo",
+            task: "1",
+            tool: "",
+            body: "Done it",
+            at: "2026-12-12T10:01:00Z",
+          },
+        ],
+      })}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
+
+  const list = await screen.findByRole("list", { name: "Activity" });
+
+  expect(list.textContent).toContain("Ada used send_chat");
+  expect(list.textContent).toContain("bo: Done it");
+  expect(screen.getByRole("heading", { name: "Activity" })).toBeDefined();
+  expect(list.querySelectorAll("time")).toHaveLength(2);
+  expect(list.querySelector("time")?.getAttribute("datetime")).toBe(
+    "2026-12-12T10:00:00Z",
+  );
 });
 
 test("sends a message, waits and shows the reply as it arrives", async () => {

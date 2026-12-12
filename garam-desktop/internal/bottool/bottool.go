@@ -72,6 +72,7 @@ type Messages interface {
 	Inbox(ctx context.Context, participant string) ([]message.Mail, error)
 	MarkRead(ctx context.Context, participant, id string) error
 	UseTool(ctx context.Context, bot, tool string) error
+	RecordToolUse(ctx context.Context, bot, task, tool string) error
 }
 
 // Participants is who a bot can address. participant.Service is it.

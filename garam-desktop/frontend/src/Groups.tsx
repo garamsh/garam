@@ -251,7 +251,7 @@ export function WhoPicker({
       </label>
       {groups.failure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read the groups: {groups.failure}
+          {t("groups.unreadable", { reason: groups.failure })}
         </p>
       )}
       <Button

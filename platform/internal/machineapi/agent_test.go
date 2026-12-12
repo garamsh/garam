@@ -78,3 +78,32 @@ func TestServer_ReportsTheStateTheBodyNamesAndParsesItFirst(t *testing.T) {
 	assert.Equal(t, http.StatusConflict, status)
 	assert.JSONEq(t, `{"kind":"failed_precondition","message":"`+agent.ErrStaleEpoch.Error()+`"}`, body)
 }
+
+// TestServer_ReportsAgentPresenceFromTheAgentItself shows what the
+// surface adds to a presence report: the caller from the connection,
+// the agent from the path, and a status the presence domain names.
+func TestServer_ReportsAgentPresenceFromTheAgentItself(t *testing.T) {
+	held := agentGRN("acme", "0a1b2c3d4e5f6071")
+	agents := &agentService{}
+	agentURL, self := listener(t, agents, nil, &messageService{}, unwatched(t), &decider{}, &roster{}, held)
+	route := agentURL + "/agents/" + neturl.PathEscape(held.String()) + "/presence"
+
+	status, body := send(t, self, http.MethodPut, route, `{"epoch":3,"status":"online"}`)
+	require.Equal(t, http.StatusNoContent, status, body)
+	assert.Equal(t, []stateReport{{call: call{operator: held, subject: held}, epoch: 3, state: "online"}}, agents.presence)
+
+	for name, payload := range map[string]string{
+		"a status the domain does not name": `{"epoch":3,"status":"busy"}`,
+		"a body that is not an object":      `"online"`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			status, body := send(t, self, http.MethodPut, route, payload)
+			assert.Equal(t, http.StatusBadRequest, status, body)
+		})
+	}
+	assert.Len(t, agents.presence, 1, "a report the surface could not parse reached the service")
+
+	agents.err = agent.ErrStaleEpoch
+	status, _ = send(t, self, http.MethodPut, route, `{"epoch":1,"status":"away"}`)
+	assert.Equal(t, http.StatusConflict, status)
+}

@@ -208,8 +208,9 @@ type Store interface {
 	// PlaceChangedAt, shown to the organization and not asked again. An
 	// ended registration is ErrWrongState.
 	SetRunsOn(ctx context.Context, bot, owner grn.GRN, runsOn RunsOn) (Bot, error)
-	// End ends the registration, whatever its state; ending one that is
-	// ended changes nothing. The record and its mail stay.
+	// End ends the registration, whatever its state, and revokes its
+	// credential; ending one that is ended changes nothing. The record,
+	// its mail and its access record stay.
 	End(ctx context.Context, bot grn.GRN) error
 	// ListActive answers at most MaxListed active bots, oldest first.
 	ListActive(ctx context.Context, org grn.GRN) ([]Bot, error)
@@ -232,6 +233,22 @@ type Store interface {
 	// the time given, newest first, so a caller reaches older ones by
 	// asking again before the oldest it holds.
 	Replies(ctx context.Context, person grn.GRN, before time.Time, max int) ([]Mail, error)
+	// IssueCredential keeps the hash of owner's active bot's credential,
+	// replacing the one it held. A bot that is not owner's is
+	// ErrBotNotFound and one that is not active ErrNotActive.
+	IssueCredential(ctx context.Context, bot, owner grn.GRN, hash string) error
+	// Authenticate answers the active bot a credential's hash stands
+	// for, or ErrCredentialInvalid.
+	Authenticate(ctx context.Context, hash string) (grn.GRN, error)
+	// RecordAccess stores an entry of who opened the bot's mailbox or
+	// chat. A bot that is not active is ErrNotActive, and one whose
+	// record is full ErrTraceFull.
+	RecordAccess(ctx context.Context, bot grn.GRN, actor Actor, target Target, openedAt time.Time) (Access, error)
+	// Accesses answers at most max entries opened before the time given,
+	// newest first, so a caller reaches older ones by asking again
+	// before the oldest it holds. They are kept after the registration
+	// ends.
+	Accesses(ctx context.Context, bot grn.GRN, before time.Time, max int) ([]Access, error)
 }
 
 // NewBotGRN is the GRN garam gives a bot it registers in org.

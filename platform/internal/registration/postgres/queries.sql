@@ -114,3 +114,32 @@ WHERE m.person_grn = @person_grn AND m.direction = 'out' AND m.created_at < @bef
               WHERE b.grn = m.bot_grn AND b.state = 'active')
 ORDER BY m.created_at DESC, m.id
 LIMIT @max;
+
+-- name: IssueRegisteredBotCredential :one
+INSERT INTO registered_bot_credentials (bot_grn, token_hash)
+SELECT b.grn, @token_hash::text FROM registered_bots b
+WHERE b.grn = @bot_grn AND b.owner_grn = @owner_grn AND b.state = 'active'
+ON CONFLICT (bot_grn) DO UPDATE SET token_hash = EXCLUDED.token_hash, created_at = now()
+RETURNING bot_grn;
+
+-- name: DeleteRegisteredBotCredential :exec
+DELETE FROM registered_bot_credentials WHERE bot_grn = @bot_grn;
+
+-- name: AuthenticateRegisteredBot :one
+SELECT c.bot_grn FROM registered_bot_credentials c JOIN registered_bots b ON b.grn = c.bot_grn
+WHERE c.token_hash = @token_hash AND b.state = 'active';
+
+-- name: RecordRegisteredBotAccess :one
+INSERT INTO registered_bot_access_traces (bot_grn, actor, target, opened_at)
+SELECT b.grn, @actor::text, @target::text, @opened_at::timestamptz
+FROM registered_bots b
+WHERE b.grn = @bot_grn AND b.state = 'active'
+  AND (SELECT count(*) FROM registered_bot_access_traces t WHERE t.bot_grn = b.grn) < @max_traces::bigint
+RETURNING id, bot_grn, actor, target, opened_at, recorded_at;
+
+-- name: ListRegisteredBotAccesses :many
+SELECT id, bot_grn, actor, target, opened_at, recorded_at
+FROM registered_bot_access_traces
+WHERE bot_grn = @bot_grn AND opened_at < @before
+ORDER BY opened_at DESC, id
+LIMIT @max;

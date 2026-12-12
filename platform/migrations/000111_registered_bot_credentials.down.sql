@@ -1,0 +1,2 @@
+DROP TABLE registered_bot_access_traces;
+DROP TABLE registered_bot_credentials;

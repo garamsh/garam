@@ -60,6 +60,18 @@ func (q *Queries) ApproveRegisteredBot(ctx context.Context, arg ApproveRegistere
 	return grn, err
 }
 
+const authenticateRegisteredBot = `-- name: AuthenticateRegisteredBot :one
+SELECT c.bot_grn FROM registered_bot_credentials c JOIN registered_bots b ON b.grn = c.bot_grn
+WHERE c.token_hash = $1 AND b.state = 'active'
+`
+
+func (q *Queries) AuthenticateRegisteredBot(ctx context.Context, tokenHash string) (string, error) {
+	row := q.db.QueryRow(ctx, authenticateRegisteredBot, tokenHash)
+	var bot_grn string
+	err := row.Scan(&bot_grn)
+	return bot_grn, err
+}
+
 const countRegistrations = `-- name: CountRegistrations :one
 SELECT (count(*) FILTER (WHERE state <> 'ended'))::int AS open, count(*)::int AS total
 FROM registered_bots
@@ -81,6 +93,15 @@ func (q *Queries) CountRegistrations(ctx context.Context, arg CountRegistrations
 	var i CountRegistrationsRow
 	err := row.Scan(&i.Open, &i.Total)
 	return i, err
+}
+
+const deleteRegisteredBotCredential = `-- name: DeleteRegisteredBotCredential :exec
+DELETE FROM registered_bot_credentials WHERE bot_grn = $1
+`
+
+func (q *Queries) DeleteRegisteredBotCredential(ctx context.Context, botGrn string) error {
+	_, err := q.db.Exec(ctx, deleteRegisteredBotCredential, botGrn)
+	return err
 }
 
 const endRegisteredBot = `-- name: EndRegisteredBot :exec
@@ -178,6 +199,27 @@ func (q *Queries) InsertRegisteredBot(ctx context.Context, arg InsertRegisteredB
 	return err
 }
 
+const issueRegisteredBotCredential = `-- name: IssueRegisteredBotCredential :one
+INSERT INTO registered_bot_credentials (bot_grn, token_hash)
+SELECT b.grn, $1::text FROM registered_bots b
+WHERE b.grn = $2 AND b.owner_grn = $3 AND b.state = 'active'
+ON CONFLICT (bot_grn) DO UPDATE SET token_hash = EXCLUDED.token_hash, created_at = now()
+RETURNING bot_grn
+`
+
+type IssueRegisteredBotCredentialParams struct {
+	TokenHash string
+	BotGrn    string
+	OwnerGrn  string
+}
+
+func (q *Queries) IssueRegisteredBotCredential(ctx context.Context, arg IssueRegisteredBotCredentialParams) (string, error) {
+	row := q.db.QueryRow(ctx, issueRegisteredBotCredential, arg.TokenHash, arg.BotGrn, arg.OwnerGrn)
+	var bot_grn string
+	err := row.Scan(&bot_grn)
+	return bot_grn, err
+}
+
 const listActiveRegisteredBots = `-- name: ListActiveRegisteredBots :many
 SELECT b.grn, b.org_grn, b.owner_grn, b.name, b.state, b.started_by, b.runs_on, b.isolation, b.soul, b.soul_version, b.created_at, b.decided_at, b.place_changed_at, b.ended_at, u.nickname AS owner_name
 FROM registered_bots b JOIN users u ON u.grn = b.owner_grn
@@ -221,6 +263,47 @@ func (q *Queries) ListActiveRegisteredBots(ctx context.Context, arg ListActiveRe
 			&i.RegisteredBot.PlaceChangedAt,
 			&i.RegisteredBot.EndedAt,
 			&i.OwnerName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRegisteredBotAccesses = `-- name: ListRegisteredBotAccesses :many
+SELECT id, bot_grn, actor, target, opened_at, recorded_at
+FROM registered_bot_access_traces
+WHERE bot_grn = $1 AND opened_at < $2
+ORDER BY opened_at DESC, id
+LIMIT $3
+`
+
+type ListRegisteredBotAccessesParams struct {
+	BotGrn string
+	Before pgtype.Timestamptz
+	Max    int32
+}
+
+func (q *Queries) ListRegisteredBotAccesses(ctx context.Context, arg ListRegisteredBotAccessesParams) ([]RegisteredBotAccessTrace, error) {
+	rows, err := q.db.Query(ctx, listRegisteredBotAccesses, arg.BotGrn, arg.Before, arg.Max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RegisteredBotAccessTrace
+	for rows.Next() {
+		var i RegisteredBotAccessTrace
+		if err := rows.Scan(
+			&i.ID,
+			&i.BotGrn,
+			&i.Actor,
+			&i.Target,
+			&i.OpenedAt,
+			&i.RecordedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -394,6 +477,43 @@ func (q *Queries) ListWaitingMailOfBot(ctx context.Context, arg ListWaitingMailO
 		return nil, err
 	}
 	return items, nil
+}
+
+const recordRegisteredBotAccess = `-- name: RecordRegisteredBotAccess :one
+INSERT INTO registered_bot_access_traces (bot_grn, actor, target, opened_at)
+SELECT b.grn, $1::text, $2::text, $3::timestamptz
+FROM registered_bots b
+WHERE b.grn = $4 AND b.state = 'active'
+  AND (SELECT count(*) FROM registered_bot_access_traces t WHERE t.bot_grn = b.grn) < $5::bigint
+RETURNING id, bot_grn, actor, target, opened_at, recorded_at
+`
+
+type RecordRegisteredBotAccessParams struct {
+	Actor     string
+	Target    string
+	OpenedAt  pgtype.Timestamptz
+	BotGrn    string
+	MaxTraces int64
+}
+
+func (q *Queries) RecordRegisteredBotAccess(ctx context.Context, arg RecordRegisteredBotAccessParams) (RegisteredBotAccessTrace, error) {
+	row := q.db.QueryRow(ctx, recordRegisteredBotAccess,
+		arg.Actor,
+		arg.Target,
+		arg.OpenedAt,
+		arg.BotGrn,
+		arg.MaxTraces,
+	)
+	var i RegisteredBotAccessTrace
+	err := row.Scan(
+		&i.ID,
+		&i.BotGrn,
+		&i.Actor,
+		&i.Target,
+		&i.OpenedAt,
+		&i.RecordedAt,
+	)
+	return i, err
 }
 
 const replyRegisteredBotMail = `-- name: ReplyRegisteredBotMail :one

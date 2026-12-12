@@ -796,6 +796,16 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listRegisteredBotMail", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}/mail",
+		Words: []string{"registered-bots", "mail"}, Verb: "list", Short: "Read the mail waiting for the registered bot. Presents the bot's credential.",
+		Args: []string{"bot"}, FromOrg: true,
+		Columns: []string{"id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
+		Rows:    "mail",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListRegisteredBotMailRequest(server, path[0], path[1])
+		},
+	},
+	{
 		ID: "sendRegisteredBotMail", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/mail",
 		Words: []string{"registered-bots", "mail"}, Verb: "send", Short: "Mail a registered bot. Requires the `member` role.",
 		Args: []string{"bot"}, FromOrg: true,
@@ -806,6 +816,64 @@ var apiOperations = []apiOperation{
 		Columns:  []string{"id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSendRegisteredBotMailRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "issueRegisteredBotCredential", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/credential",
+		Words: []string{"registered-bots", "credential"}, Verb: "issue", Short: "Issue the credential a registered bot acts with. Requires the registration's owner.",
+		Args: []string{"bot"}, FromOrg: true,
+		Columns: []string{"bot", "token"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewIssueRegisteredBotCredentialRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "takeRegisteredBotMail", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/mail/{mail}/taking",
+		Words: []string{"registered-bots", "mail", "taking"}, Verb: "take", Short: "Mark mail the registered bot read as taken. Presents the bot's credential.",
+		Args: []string{"bot", "mail"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewTakeRegisteredBotMailRequest(server, path[0], path[1], path[2])
+		},
+	},
+	{
+		ID: "replyRegisteredBotMail", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/mail/{mail}/reply",
+		Words: []string{"registered-bots", "mail"}, Verb: "reply", Short: "Answer mail as the registered bot. Presents the bot's credential.",
+		Args: []string{"bot", "mail"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewReplyRegisteredBotMailRequestWithBody(server, path[0], path[1], path[2], contentType, body)
+		},
+	},
+	{
+		ID: "listRegisteredBotAccess", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}/access",
+		Words: []string{"registered-bots", "access"}, Verb: "list", Short: "Read who opened a registered bot's mailbox or chat. Requires the `admin` role.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "before", In: "query", Kind: "string", Required: false, Help: "Only entries opened before this time."},
+		},
+		Columns: []string{"id", "bot", "actor", "target", "openedAt", "recordedAt"},
+		Rows:    "entries",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListRegisteredBotAccessRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "recordRegisteredBotAccess", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/access",
+		Words: []string{"registered-bots", "access"}, Verb: "record", Short: "Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "actor", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "target", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "openedAt", In: "body", Kind: "string", Required: true, Help: "When the desktop opened it."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "bot", "actor", "target", "openedAt", "recordedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewRecordRegisteredBotAccessRequestWithBody(server, path[0], path[1], contentType, body)
 		},
 	},
 	{

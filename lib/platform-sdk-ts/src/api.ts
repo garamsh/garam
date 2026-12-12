@@ -1394,6 +1394,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/bot-creation-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the bots an organization asked its members to create. Requires `iam:bot.request`.
+         * @description Every request of the organization in every state, newest first, at most 1000, each with the SOUL it carries. An accepted request names the bot it created, which is an agent of the organization: `ownedBy` is always `organization` (ADR-0257).
+         */
+        get: operations["listBotCreationRequests"];
+        put?: never;
+        /**
+         * Ask a member to create a bot for the organization. Requires `iam:bot.request`.
+         * @description Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
+         */
+        post: operations["requestBotCreation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/bot-creation-requests/{request}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take back a request the member has not answered. Requires `iam:bot.request`. */
+        post: operations["withdrawBotCreationRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/bot-creation-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the requests organizations made of the signed-in person.
+         * @description The requests of the organizations the caller is a member of, in every state, newest first, at most 1000, each with the SOUL the person is to read before answering.
+         */
+        get: operations["listMyBotCreationRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/bot-creation-requests/{request}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a request, which creates the bot as an agent of the organization.
+         * @description The bot is created in the same transaction that records the answer, with its own identity and queue, and belongs to the organization, which keeps it if the person leaves. A request of an organization the person has left is not found.
+         */
+        post: operations["acceptBotCreationRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/bot-creation-requests/{request}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refuse a request. Nothing is created. */
+        post: operations["refuseBotCreationRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/registered-bots": {
         parameters: {
             query?: never;
@@ -1802,6 +1900,174 @@ export interface paths {
          * @description Sends the connector a delete at the declaration's next generation. The identifier is never placed again. A declaration already tombstoned answers 404. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
          */
         delete: operations["deleteInstanceDeclaration"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/installations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the installations the signed-in person holds.
+         * @description Ordered by GRN. It lists the person's installation of the default cluster too, once they placed a bot there (ADR-0250).
+         */
+        get: operations["listMyInstallations"];
+        put?: never;
+        /**
+         * Install an app for the signed-in person, as their own.
+         * @description Installs the app for the person under `grn:user-<id>/iam/installation/<app>` (ADR-0254): a person registers a cluster of their own by installing `garam-bot-connector`, then creating an instance of it. A person holds one installation of an app at most: a second answers 409. The app must be public and request no action, since a person's installation is decided by the person and no `permit` is written for it; one that requests actions answers 409. The platform's own apps (`garam-default-cluster`) are answered 403. The route names no person: the session does.
+         */
+        post: operations["createMyInstallation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/installations/{installation}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one of the signed-in person's installations.
+         * @description An installation of another owner answers 404.
+         */
+        get: operations["getMyInstallation"];
+        put?: never;
+        post?: never;
+        /**
+         * Uninstall an app the signed-in person installed.
+         * @description Deletes the installation with its instances, their keys and tokens. The installation of the default cluster is answered 403, as garam runs it.
+         */
+        delete: operations["deleteMyInstallation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/installations/{installation}/instances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the instances of one of the signed-in person's installations.
+         * @description Ordered by GRN.
+         */
+        get: operations["listMyInstances"];
+        put?: never;
+        /**
+         * Create an instance's record on the signed-in person's installation.
+         * @description Records that the installation has an instance, under an identifier garam mints in `grn:user-<id>/iam/instance/<id>`, and answers its one-time registration token as `createInstance` does for an organization (ADR-0254). An app whose instance setting is `none` answers 404, and one whose setting is `one` answers 409 while the installation holds its instance. The installation of the default cluster is answered 403.
+         */
+        post: operations["createMyInstance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/installations/{installation}/instances/{instance}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one of the signed-in person's instances.
+         * @description An instance of another installation answers 404.
+         */
+        get: operations["getMyInstance"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove an instance of the signed-in person's installation.
+         * @description Removes the record, which is what the instance authenticates as, so its keys and tokens go with it. An instance of the default cluster is answered 403.
+         */
+        delete: operations["deleteMyInstance"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/installations/{installation}/instances/{instance}/registration-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a new registration token for one of the signed-in person's instances.
+         * @description As `reissueInstanceRegistrationToken` does for an organization's instance: a new one-time token, answered once, spending any held. An instance of the default cluster is answered 403.
+         */
+        post: operations["reissueMyInstanceRegistrationToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/installations/{installation}/instances/{instance}/declarations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the declarations placed on one of the signed-in person's instances.
+         * @description The live declarations, in the order each was last written.
+         */
+        get: operations["listMyInstanceDeclarations"];
+        put?: never;
+        /**
+         * Place a new declaration on one of the signed-in person's instances.
+         * @description Places the object under an identifier garam draws. The instance is the person's own, so no policy is asked; the object is checked as `createInstanceDeclaration` checks one, and may name any namespace, as the person's own cluster accepts any (ADR-0254 decision 4). The installation must belong to an app that hosts bots.
+         */
+        post: operations["createMyInstanceDeclaration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/installations/{installation}/instances/{instance}/declarations/{declaration}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one live declaration on the signed-in person's instance.
+         * @description A tombstoned declaration answers 404.
+         */
+        get: operations["getMyInstanceDeclaration"];
+        /**
+         * Place a declaration on the signed-in person's instance under the identifier named, or its next generation.
+         * @description As `putInstanceDeclaration` does for an organization's instance.
+         */
+        put: operations["putMyInstanceDeclaration"];
+        post?: never;
+        /**
+         * Tombstone a declaration on the signed-in person's instance.
+         * @description As `deleteInstanceDeclaration` does for an organization's instance.
+         */
+        delete: operations["deleteMyInstanceDeclaration"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3398,7 +3664,10 @@ export interface components {
         Installation: {
             /** @example grn:acme/iam/installation/garam-bot-connector */
             grn: string;
+            /** @description The organization that owns it, empty where a person does. */
             orgGrn: string;
+            /** @description The person that owns it, absent where an organization does (ADR-0250, ADR-0254). */
+            userGrn?: string;
             appGrn: string;
             /** @description Tells this installation from an earlier one of the same app, which held the same GRN. */
             incarnation: string;
@@ -3412,6 +3681,14 @@ export interface components {
             createdBy: string;
             /** Format: date-time */
             createdAt: string;
+        };
+        /** @description What a person says to install an app for themselves (ADR-0254): the app's slug, and nothing of projects, which a person has none of. */
+        MyInstallationCreation: {
+            /**
+             * @description The slug of the app to install.
+             * @example garam-bot-connector
+             */
+            app: string;
         };
         InstallationCreation: {
             /**
@@ -3443,7 +3720,10 @@ export interface components {
              * @example cluster
              */
             kind: string;
+            /** @description The organization that owns it, empty where a person does. */
             orgGrn: string;
+            /** @description The person that owns it, absent where an organization does (ADR-0250, ADR-0254). */
+            userGrn?: string;
             /** @description The member that created the record. */
             createdBy: string;
             /** Format: date-time */
@@ -3594,6 +3874,50 @@ export interface components {
             traceFullAt?: string;
             /** Format: date-time */
             endedAt?: string;
+        };
+        BotCreationAsk: {
+            /** @description The GRN of the member asked to create the bot. */
+            user: string;
+            name: string;
+            soul: string;
+        };
+        BotCreationRequest: {
+            id: string;
+            /** @description The organization's slug. */
+            org: string;
+            name: string;
+            /** @description What the organization wants the bot to start from. It never changes. */
+            soul: string;
+            /**
+             * @description lapsed is a request nobody answered before expiresAt; it no longer counts toward the person's cap and cannot be answered.
+             * @enum {string}
+             */
+            state: "asked" | "accepted" | "refused" | "withdrawn" | "lapsed";
+            /**
+             * @description A bot made by request belongs to the organization, never to the person.
+             * @enum {string}
+             */
+            ownedBy: "organization";
+            /** @description The GRN of the agent an acceptance created. */
+            bot?: string;
+            person: components["schemas"]["BotCreationPerson"];
+            requestedBy: components["schemas"]["BotCreationPerson"];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When an unanswered request lapses, 30 days after it was made.
+             */
+            expiresAt: string;
+            /** Format: date-time */
+            decidedAt?: string;
+        };
+        BotCreationPerson: {
+            grn: string;
+            name: string;
+        };
+        BotCreationRequestList: {
+            requests: components["schemas"]["BotCreationRequest"][];
         };
         RegisteredBotList: {
             bots: components["schemas"]["RegisteredBot"][];
@@ -3911,6 +4235,8 @@ export interface components {
         provider: string;
         /** @description A registered bot's mail identifier. */
         registeredBotMailId: string;
+        /** @description A bot creation request's identifier. */
+        botCreationRequest: string;
         /** @description A registered bot's identifier (the last GRN segment). */
         registeredBotSlug: string;
         /** @description Organization identifier (the last GRN segment). */
@@ -6613,6 +6939,172 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    listBotCreationRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotCreationRequestList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    requestBotCreation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotCreationAsk"];
+            };
+        };
+        responses: {
+            /** @description The request, as `asked`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotCreationRequest"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    withdrawBotCreationRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A bot creation request's identifier. */
+                request: components["parameters"]["botCreationRequest"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request, as `withdrawn`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotCreationRequest"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyBotCreationRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotCreationRequestList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    acceptBotCreationRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A bot creation request's identifier. */
+                request: components["parameters"]["botCreationRequest"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request, as `accepted`, naming the bot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotCreationRequest"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    refuseBotCreationRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A bot creation request's identifier. */
+                request: components["parameters"]["botCreationRequest"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request, as `refused`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotCreationRequest"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     listRegisteredBots: {
         parameters: {
             query?: never;
@@ -7494,6 +7986,418 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMyInstallations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The person's installations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Installation"][];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    createMyInstallation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyInstallationCreation"];
+            };
+        };
+        responses: {
+            /** @description The installation. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Installation"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getMyInstallation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An installation's identifier, its app's slug. */
+                installation: components["parameters"]["installation"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The installation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Installation"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteMyInstallation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An installation's identifier, its app's slug. */
+                installation: components["parameters"]["installation"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Installation deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMyInstances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An installation's identifier, its app's slug. */
+                installation: components["parameters"]["installation"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The installation's instances. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instance"][];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    createMyInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An installation's identifier, its app's slug. */
+                installation: components["parameters"]["installation"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstanceCreation"];
+            };
+        };
+        responses: {
+            /** @description Instance created, with its registration token. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedInstance"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getMyInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An installation's identifier, its app's slug. */
+                installation: components["parameters"]["installation"];
+                /** @description Instance identifier (the last GRN segment). */
+                instance: components["parameters"]["instance"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The instance. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instance"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteMyInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An installation's identifier, its app's slug. */
+                installation: components["parameters"]["installation"];
+                /** @description Instance identifier (the last GRN segment). */
+                instance: components["parameters"]["instance"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Instance deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    reissueMyInstanceRegistrationToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An installation's identifier, its app's slug. */
+                installation: components["parameters"]["installation"];
+                /** @description Instance identifier (the last GRN segment). */
+                instance: components["parameters"]["instance"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registration token. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceRegistrationToken"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMyInstanceDeclarations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An installation's identifier, its app's slug. */
+                installation: components["parameters"]["installation"];
+                /** @description Instance identifier (the last GRN segment). */
+                instance: components["parameters"]["instance"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The instance's live declarations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeclarationList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    createMyInstanceDeclaration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An installation's identifier, its app's slug. */
+                installation: components["parameters"]["installation"];
+                /** @description Instance identifier (the last GRN segment). */
+                instance: components["parameters"]["instance"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclarationWrite"];
+            };
+        };
+        responses: {
+            /** @description The declaration as stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Declaration"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    getMyInstanceDeclaration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An installation's identifier, its app's slug. */
+                installation: components["parameters"]["installation"];
+                /** @description Instance identifier (the last GRN segment). */
+                instance: components["parameters"]["instance"];
+                /** @description A declaration's identifier: 1 to 128 letters, digits, `.`, `_` or `-`. */
+                declaration: components["parameters"]["declaration"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The declaration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Declaration"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    putMyInstanceDeclaration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An installation's identifier, its app's slug. */
+                installation: components["parameters"]["installation"];
+                /** @description Instance identifier (the last GRN segment). */
+                instance: components["parameters"]["instance"];
+                /** @description A declaration's identifier: 1 to 128 letters, digits, `.`, `_` or `-`. */
+                declaration: components["parameters"]["declaration"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclarationWrite"];
+            };
+        };
+        responses: {
+            /** @description The declaration's next generation, as stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Declaration"];
+                };
+            };
+            /** @description The declaration, placed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Declaration"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    deleteMyInstanceDeclaration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An installation's identifier, its app's slug. */
+                installation: components["parameters"]["installation"];
+                /** @description Instance identifier (the last GRN segment). */
+                instance: components["parameters"]["instance"];
+                /** @description A declaration's identifier: 1 to 128 letters, digits, `.`, `_` or `-`. */
+                declaration: components["parameters"]["declaration"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Declaration tombstoned. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
     };

@@ -425,6 +425,48 @@ func (e BotAvailabilityStatus) Valid() bool {
 	}
 }
 
+// Defines values for BotCreationRequestOwnedBy.
+const (
+	BotCreationRequestOwnedByOrganization BotCreationRequestOwnedBy = "organization"
+)
+
+// Valid indicates whether the value is a known member of the BotCreationRequestOwnedBy enum.
+func (e BotCreationRequestOwnedBy) Valid() bool {
+	switch e {
+	case BotCreationRequestOwnedByOrganization:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotCreationRequestState.
+const (
+	BotCreationRequestStateAccepted  BotCreationRequestState = "accepted"
+	BotCreationRequestStateAsked     BotCreationRequestState = "asked"
+	BotCreationRequestStateLapsed    BotCreationRequestState = "lapsed"
+	BotCreationRequestStateRefused   BotCreationRequestState = "refused"
+	BotCreationRequestStateWithdrawn BotCreationRequestState = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the BotCreationRequestState enum.
+func (e BotCreationRequestState) Valid() bool {
+	switch e {
+	case BotCreationRequestStateAccepted:
+		return true
+	case BotCreationRequestStateAsked:
+		return true
+	case BotCreationRequestStateLapsed:
+		return true
+	case BotCreationRequestStateRefused:
+		return true
+	case BotCreationRequestStateWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BotIsolation.
 const (
 	Isolated BotIsolation = "isolated"
@@ -646,25 +688,25 @@ func (e CredentialEventOutcome) Valid() bool {
 
 // Defines values for DeclarationOutcomeOutcome.
 const (
-	Applied             DeclarationOutcomeOutcome = "applied"
-	Conflict            DeclarationOutcomeOutcome = "conflict"
-	Invalid             DeclarationOutcomeOutcome = "invalid"
-	NamespaceNotWatched DeclarationOutcomeOutcome = "namespaceNotWatched"
-	Refused             DeclarationOutcomeOutcome = "refused"
+	DeclarationOutcomeOutcomeApplied             DeclarationOutcomeOutcome = "applied"
+	DeclarationOutcomeOutcomeConflict            DeclarationOutcomeOutcome = "conflict"
+	DeclarationOutcomeOutcomeInvalid             DeclarationOutcomeOutcome = "invalid"
+	DeclarationOutcomeOutcomeNamespaceNotWatched DeclarationOutcomeOutcome = "namespaceNotWatched"
+	DeclarationOutcomeOutcomeRefused             DeclarationOutcomeOutcome = "refused"
 )
 
 // Valid indicates whether the value is a known member of the DeclarationOutcomeOutcome enum.
 func (e DeclarationOutcomeOutcome) Valid() bool {
 	switch e {
-	case Applied:
+	case DeclarationOutcomeOutcomeApplied:
 		return true
-	case Conflict:
+	case DeclarationOutcomeOutcomeConflict:
 		return true
-	case Invalid:
+	case DeclarationOutcomeOutcomeInvalid:
 		return true
-	case NamespaceNotWatched:
+	case DeclarationOutcomeOutcomeNamespaceNotWatched:
 		return true
-	case Refused:
+	case DeclarationOutcomeOutcomeRefused:
 		return true
 	default:
 		return false
@@ -1954,6 +1996,59 @@ type BotAvailability struct {
 // BotAvailabilityStatus `True` where the bot can take a message, `False` where its place says it cannot, `Unknown` where garam cannot tell.
 type BotAvailabilityStatus string
 
+// BotCreationAsk defines model for BotCreationAsk.
+type BotCreationAsk struct {
+	Name string `json:"name"`
+	Soul string `json:"soul"`
+
+	// User The GRN of the member asked to create the bot.
+	User string `json:"user"`
+}
+
+// BotCreationPerson defines model for BotCreationPerson.
+type BotCreationPerson struct {
+	Grn  string `json:"grn"`
+	Name string `json:"name"`
+}
+
+// BotCreationRequest defines model for BotCreationRequest.
+type BotCreationRequest struct {
+	// Bot The GRN of the agent an acceptance created.
+	Bot       *string    `json:"bot,omitempty"`
+	CreatedAt time.Time  `json:"createdAt"`
+	DecidedAt *time.Time `json:"decidedAt,omitempty"`
+
+	// ExpiresAt When an unanswered request lapses, 30 days after it was made.
+	ExpiresAt time.Time `json:"expiresAt"`
+	Id        string    `json:"id"`
+	Name      string    `json:"name"`
+
+	// Org The organization's slug.
+	Org string `json:"org"`
+
+	// OwnedBy A bot made by request belongs to the organization, never to the person.
+	OwnedBy     BotCreationRequestOwnedBy `json:"ownedBy"`
+	Person      BotCreationPerson         `json:"person"`
+	RequestedBy BotCreationPerson         `json:"requestedBy"`
+
+	// Soul What the organization wants the bot to start from. It never changes.
+	Soul string `json:"soul"`
+
+	// State lapsed is a request nobody answered before expiresAt; it no longer counts toward the person's cap and cannot be answered.
+	State BotCreationRequestState `json:"state"`
+}
+
+// BotCreationRequestOwnedBy A bot made by request belongs to the organization, never to the person.
+type BotCreationRequestOwnedBy string
+
+// BotCreationRequestState lapsed is a request nobody answered before expiresAt; it no longer counts toward the person's cap and cannot be answered.
+type BotCreationRequestState string
+
+// BotCreationRequestList defines model for BotCreationRequestList.
+type BotCreationRequestList struct {
+	Requests []BotCreationRequest `json:"requests"`
+}
+
 // BotInvitation defines model for BotInvitation.
 type BotInvitation struct {
 	Name string `json:"name"`
@@ -2502,10 +2597,15 @@ type Installation struct {
 
 	// Incarnation Tells this installation from an earlier one of the same app, which held the same GRN.
 	Incarnation string `json:"incarnation"`
-	OrgGrn      string `json:"orgGrn"`
+
+	// OrgGrn The organization that owns it, empty where a person does.
+	OrgGrn string `json:"orgGrn"`
 
 	// Projects The GRNs of the projects its grants reach, empty where they reach the whole organization.
 	Projects []string `json:"projects"`
+
+	// UserGrn The person that owns it, absent where an organization does (ADR-0250, ADR-0254).
+	UserGrn *string `json:"userGrn,omitempty"`
 }
 
 // InstallationAcceptance defines model for InstallationAcceptance.
@@ -2553,8 +2653,13 @@ type Instance struct {
 	// Name What the organization calls the instance. It is not unique and not an identity. A creation that named none is called by its identifier.
 	//
 	// Example: EKS production
-	Name   string `json:"name"`
+	Name string `json:"name"`
+
+	// OrgGrn The organization that owns it, empty where a person does.
 	OrgGrn string `json:"orgGrn"`
+
+	// UserGrn The person that owns it, absent where an organization does (ADR-0250, ADR-0254).
+	UserGrn *string `json:"userGrn,omitempty"`
 }
 
 // InstanceCreation defines model for InstanceCreation.
@@ -2794,6 +2899,14 @@ type MemberRef struct {
 // MemberUpdate defines model for MemberUpdate.
 type MemberUpdate struct {
 	Role Role `json:"role"`
+}
+
+// MyInstallationCreation What a person says to install an app for themselves (ADR-0254): the app's slug, and nothing of projects, which a person has none of.
+type MyInstallationCreation struct {
+	// App The slug of the app to install.
+	//
+	// Example: garam-bot-connector
+	App string `json:"app"`
 }
 
 // Notifications Which desktop notifications are raised.
@@ -3559,6 +3672,9 @@ type AvailabilityAfter = int64
 // AvailabilityWait defines model for availabilityWait.
 type AvailabilityWait = int
 
+// BotCreationRequestID defines model for botCreationRequest.
+type BotCreationRequestID = string
+
 // BotDeclaration defines model for botDeclaration.
 type BotDeclaration = string
 
@@ -3864,6 +3980,18 @@ type CreateMyDeclarationJSONRequestBody = DeclarationWrite
 // PutMyDeclarationJSONRequestBody defines body for PutMyDeclaration for application/json ContentType.
 type PutMyDeclarationJSONRequestBody = DeclarationWrite
 
+// CreateMyInstallationJSONRequestBody defines body for CreateMyInstallation for application/json ContentType.
+type CreateMyInstallationJSONRequestBody = MyInstallationCreation
+
+// CreateMyInstanceJSONRequestBody defines body for CreateMyInstance for application/json ContentType.
+type CreateMyInstanceJSONRequestBody = InstanceCreation
+
+// CreateMyInstanceDeclarationJSONRequestBody defines body for CreateMyInstanceDeclaration for application/json ContentType.
+type CreateMyInstanceDeclarationJSONRequestBody = DeclarationWrite
+
+// PutMyInstanceDeclarationJSONRequestBody defines body for PutMyInstanceDeclaration for application/json ContentType.
+type PutMyInstanceDeclarationJSONRequestBody = DeclarationWrite
+
 // UpdateMyPreferencesJSONRequestBody defines body for UpdateMyPreferences for application/json ContentType.
 type UpdateMyPreferencesJSONRequestBody = PreferencesPatch
 
@@ -3890,6 +4018,9 @@ type UpdateAppJSONRequestBody = AppChange
 
 // AddAppKeyJSONRequestBody defines body for AddAppKey for application/json ContentType.
 type AddAppKeyJSONRequestBody = AppKeyCreation
+
+// RequestBotCreationJSONRequestBody defines body for RequestBotCreation for application/json ContentType.
+type RequestBotCreationJSONRequestBody = BotCreationAsk
 
 // InviteBotRegistrationJSONRequestBody defines body for InviteBotRegistration for application/json ContentType.
 type InviteBotRegistrationJSONRequestBody = BotInvitation
@@ -4321,6 +4452,25 @@ type ClientInterface interface {
 	// Corresponds with PATCH /me (the `UpdateMe` operationId).
 	UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListMyBotCreationRequests List the requests organizations made of the signed-in person.
+	//
+	// The requests of the organizations the caller is a member of, in every state, newest first, at most 1000, each with the SOUL the person is to read before answering.
+	//
+	// Corresponds with GET /me/bot-creation-requests (the `ListMyBotCreationRequests` operationId).
+	ListMyBotCreationRequests(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptBotCreationRequest Accept a request, which creates the bot as an agent of the organization.
+	//
+	// The bot is created in the same transaction that records the answer, with its own identity and queue, and belongs to the organization, which keeps it if the person leaves. A request of an organization the person has left is not found.
+	//
+	// Corresponds with POST /me/bot-creation-requests/{request}/accept (the `AcceptBotCreationRequest` operationId).
+	AcceptBotCreationRequest(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RefuseBotCreationRequest Refuse a request. Nothing is created.
+	//
+	// Corresponds with POST /me/bot-creation-requests/{request}/refuse (the `RefuseBotCreationRequest` operationId).
+	RefuseBotCreationRequest(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListMyBotReplies List the replies registered bots sent the signed-in person.
 	//
 	// Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
@@ -4380,6 +4530,148 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /me/default-cluster/declarations/{declaration} (the `PutMyDeclaration` operationId).
 	PutMyDeclaration(ctx context.Context, declarationID DeclarationID, body PutMyDeclarationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyInstallations List the installations the signed-in person holds.
+	//
+	// Ordered by GRN. It lists the person's installation of the default cluster too, once they placed a bot there (ADR-0250).
+	//
+	// Corresponds with GET /me/installations (the `ListMyInstallations` operationId).
+	ListMyInstallations(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMyInstallationWithBody Install an app for the signed-in person, as their own.
+	//
+	// Installs the app for the person under `grn:user-<id>/iam/installation/<app>` (ADR-0254): a person registers a cluster of their own by installing `garam-bot-connector`, then creating an instance of it. A person holds one installation of an app at most: a second answers 409. The app must be public and request no action, since a person's installation is decided by the person and no `permit` is written for it; one that requests actions answers 409. The platform's own apps (`garam-default-cluster`) are answered 403. The route names no person: the session does.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /me/installations (the `CreateMyInstallation` operationId).
+	CreateMyInstallationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMyInstallation Install an app for the signed-in person, as their own.
+	//
+	// Installs the app for the person under `grn:user-<id>/iam/installation/<app>` (ADR-0254): a person registers a cluster of their own by installing `garam-bot-connector`, then creating an instance of it. A person holds one installation of an app at most: a second answers 409. The app must be public and request no action, since a person's installation is decided by the person and no `permit` is written for it; one that requests actions answers 409. The platform's own apps (`garam-default-cluster`) are answered 403. The route names no person: the session does.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /me/installations (the `CreateMyInstallation` operationId).
+	CreateMyInstallation(ctx context.Context, body CreateMyInstallationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteMyInstallation Uninstall an app the signed-in person installed.
+	//
+	// Deletes the installation with its instances, their keys and tokens. The installation of the default cluster is answered 403, as garam runs it.
+	//
+	// Corresponds with DELETE /me/installations/{installation} (the `DeleteMyInstallation` operationId).
+	DeleteMyInstallation(ctx context.Context, installationSlug InstallationSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMyInstallation Read one of the signed-in person's installations.
+	//
+	// An installation of another owner answers 404.
+	//
+	// Corresponds with GET /me/installations/{installation} (the `GetMyInstallation` operationId).
+	GetMyInstallation(ctx context.Context, installationSlug InstallationSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyInstances List the instances of one of the signed-in person's installations.
+	//
+	// Ordered by GRN.
+	//
+	// Corresponds with GET /me/installations/{installation}/instances (the `ListMyInstances` operationId).
+	ListMyInstances(ctx context.Context, installationSlug InstallationSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMyInstanceWithBody Create an instance's record on the signed-in person's installation.
+	//
+	// Records that the installation has an instance, under an identifier garam mints in `grn:user-<id>/iam/instance/<id>`, and answers its one-time registration token as `createInstance` does for an organization (ADR-0254). An app whose instance setting is `none` answers 404, and one whose setting is `one` answers 409 while the installation holds its instance. The installation of the default cluster is answered 403.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /me/installations/{installation}/instances (the `CreateMyInstance` operationId).
+	CreateMyInstanceWithBody(ctx context.Context, installationSlug InstallationSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMyInstance Create an instance's record on the signed-in person's installation.
+	//
+	// Records that the installation has an instance, under an identifier garam mints in `grn:user-<id>/iam/instance/<id>`, and answers its one-time registration token as `createInstance` does for an organization (ADR-0254). An app whose instance setting is `none` answers 404, and one whose setting is `one` answers 409 while the installation holds its instance. The installation of the default cluster is answered 403.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /me/installations/{installation}/instances (the `CreateMyInstance` operationId).
+	CreateMyInstance(ctx context.Context, installationSlug InstallationSlug, body CreateMyInstanceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteMyInstance Remove an instance of the signed-in person's installation.
+	//
+	// Removes the record, which is what the instance authenticates as, so its keys and tokens go with it. An instance of the default cluster is answered 403.
+	//
+	// Corresponds with DELETE /me/installations/{installation}/instances/{instance} (the `DeleteMyInstance` operationId).
+	DeleteMyInstance(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMyInstance Read one of the signed-in person's instances.
+	//
+	// An instance of another installation answers 404.
+	//
+	// Corresponds with GET /me/installations/{installation}/instances/{instance} (the `GetMyInstance` operationId).
+	GetMyInstance(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyInstanceDeclarations List the declarations placed on one of the signed-in person's instances.
+	//
+	// The live declarations, in the order each was last written.
+	//
+	// Corresponds with GET /me/installations/{installation}/instances/{instance}/declarations (the `ListMyInstanceDeclarations` operationId).
+	ListMyInstanceDeclarations(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMyInstanceDeclarationWithBody Place a new declaration on one of the signed-in person's instances.
+	//
+	// Places the object under an identifier garam draws. The instance is the person's own, so no policy is asked; the object is checked as `createInstanceDeclaration` checks one, and may name any namespace, as the person's own cluster accepts any (ADR-0254 decision 4). The installation must belong to an app that hosts bots.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /me/installations/{installation}/instances/{instance}/declarations (the `CreateMyInstanceDeclaration` operationId).
+	CreateMyInstanceDeclarationWithBody(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMyInstanceDeclaration Place a new declaration on one of the signed-in person's instances.
+	//
+	// Places the object under an identifier garam draws. The instance is the person's own, so no policy is asked; the object is checked as `createInstanceDeclaration` checks one, and may name any namespace, as the person's own cluster accepts any (ADR-0254 decision 4). The installation must belong to an app that hosts bots.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /me/installations/{installation}/instances/{instance}/declarations (the `CreateMyInstanceDeclaration` operationId).
+	CreateMyInstanceDeclaration(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, body CreateMyInstanceDeclarationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteMyInstanceDeclaration Tombstone a declaration on the signed-in person's instance.
+	//
+	// As `deleteInstanceDeclaration` does for an organization's instance.
+	//
+	// Corresponds with DELETE /me/installations/{installation}/instances/{instance}/declarations/{declaration} (the `DeleteMyInstanceDeclaration` operationId).
+	DeleteMyInstanceDeclaration(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMyInstanceDeclaration Read one live declaration on the signed-in person's instance.
+	//
+	// A tombstoned declaration answers 404.
+	//
+	// Corresponds with GET /me/installations/{installation}/instances/{instance}/declarations/{declaration} (the `GetMyInstanceDeclaration` operationId).
+	GetMyInstanceDeclaration(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMyInstanceDeclarationWithBody Place a declaration on the signed-in person's instance under the identifier named, or its next generation.
+	//
+	// As `putInstanceDeclaration` does for an organization's instance.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /me/installations/{installation}/instances/{instance}/declarations/{declaration} (the `PutMyInstanceDeclaration` operationId).
+	PutMyInstanceDeclarationWithBody(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMyInstanceDeclaration Place a declaration on the signed-in person's instance under the identifier named, or its next generation.
+	//
+	// As `putInstanceDeclaration` does for an organization's instance.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /me/installations/{installation}/instances/{instance}/declarations/{declaration} (the `PutMyInstanceDeclaration` operationId).
+	PutMyInstanceDeclaration(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID, body PutMyInstanceDeclarationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReissueMyInstanceRegistrationToken Answer a new registration token for one of the signed-in person's instances.
+	//
+	// As `reissueInstanceRegistrationToken` does for an organization's instance: a new one-time token, answered once, spending any held. An instance of the default cluster is answered 403.
+	//
+	// Corresponds with POST /me/installations/{installation}/instances/{instance}/registration-token (the `ReissueMyInstanceRegistrationToken` operationId).
+	ReissueMyInstanceRegistrationToken(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMyPreferences Read the signed-in user's preferences.
 	//
@@ -4691,6 +4983,36 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecords(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBotCreationRequests List the bots an organization asked its members to create. Requires `iam:bot.request`.
+	//
+	// Every request of the organization in every state, newest first, at most 1000, each with the SOUL it carries. An accepted request names the bot it created, which is an agent of the organization: `ownedBy` is always `organization` (ADR-0257).
+	//
+	// Corresponds with GET /orgs/{org}/bot-creation-requests (the `ListBotCreationRequests` operationId).
+	ListBotCreationRequests(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RequestBotCreationWithBody Ask a member to create a bot for the organization. Requires `iam:bot.request`.
+	//
+	// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
+	RequestBotCreationWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RequestBotCreation Ask a member to create a bot for the organization. Requires `iam:bot.request`.
+	//
+	// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
+	RequestBotCreation(ctx context.Context, org Org, body RequestBotCreationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WithdrawBotCreationRequest Take back a request the member has not answered. Requires `iam:bot.request`.
+	//
+	// Corresponds with POST /orgs/{org}/bot-creation-requests/{request}/withdraw (the `WithdrawBotCreationRequest` operationId).
+	WithdrawBotCreationRequest(ctx context.Context, org Org, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListBotRegistrations List an organization's bot registrations in every state. Requires membership of it.
 	//
@@ -6372,6 +6694,55 @@ func (c *Client) UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, req
 	return c.Client.Do(req)
 }
 
+// ListMyBotCreationRequests List the requests organizations made of the signed-in person.
+//
+// The requests of the organizations the caller is a member of, in every state, newest first, at most 1000, each with the SOUL the person is to read before answering.
+//
+// Corresponds with GET /me/bot-creation-requests (the `ListMyBotCreationRequests` operationId).
+func (c *Client) ListMyBotCreationRequests(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyBotCreationRequestsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptBotCreationRequest Accept a request, which creates the bot as an agent of the organization.
+//
+// The bot is created in the same transaction that records the answer, with its own identity and queue, and belongs to the organization, which keeps it if the person leaves. A request of an organization the person has left is not found.
+//
+// Corresponds with POST /me/bot-creation-requests/{request}/accept (the `AcceptBotCreationRequest` operationId).
+func (c *Client) AcceptBotCreationRequest(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptBotCreationRequestRequest(c.Server, botCreationRequestID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RefuseBotCreationRequest Refuse a request. Nothing is created.
+//
+// Corresponds with POST /me/bot-creation-requests/{request}/refuse (the `RefuseBotCreationRequest` operationId).
+func (c *Client) RefuseBotCreationRequest(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRefuseBotCreationRequestRequest(c.Server, botCreationRequestID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListMyBotReplies List the replies registered bots sent the signed-in person.
 //
 // Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
@@ -6502,6 +6873,328 @@ func (c *Client) PutMyDeclarationWithBody(ctx context.Context, declarationID Dec
 // Corresponds with PUT /me/default-cluster/declarations/{declaration} (the `PutMyDeclaration` operationId).
 func (c *Client) PutMyDeclaration(ctx context.Context, declarationID DeclarationID, body PutMyDeclarationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutMyDeclarationRequest(c.Server, declarationID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyInstallations List the installations the signed-in person holds.
+//
+// Ordered by GRN. It lists the person's installation of the default cluster too, once they placed a bot there (ADR-0250).
+//
+// Corresponds with GET /me/installations (the `ListMyInstallations` operationId).
+func (c *Client) ListMyInstallations(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyInstallationsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMyInstallationWithBody Install an app for the signed-in person, as their own.
+//
+// Installs the app for the person under `grn:user-<id>/iam/installation/<app>` (ADR-0254): a person registers a cluster of their own by installing `garam-bot-connector`, then creating an instance of it. A person holds one installation of an app at most: a second answers 409. The app must be public and request no action, since a person's installation is decided by the person and no `permit` is written for it; one that requests actions answers 409. The platform's own apps (`garam-default-cluster`) are answered 403. The route names no person: the session does.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /me/installations (the `CreateMyInstallation` operationId).
+func (c *Client) CreateMyInstallationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMyInstallationRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMyInstallation Install an app for the signed-in person, as their own.
+//
+// Installs the app for the person under `grn:user-<id>/iam/installation/<app>` (ADR-0254): a person registers a cluster of their own by installing `garam-bot-connector`, then creating an instance of it. A person holds one installation of an app at most: a second answers 409. The app must be public and request no action, since a person's installation is decided by the person and no `permit` is written for it; one that requests actions answers 409. The platform's own apps (`garam-default-cluster`) are answered 403. The route names no person: the session does.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /me/installations (the `CreateMyInstallation` operationId).
+func (c *Client) CreateMyInstallation(ctx context.Context, body CreateMyInstallationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMyInstallationRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteMyInstallation Uninstall an app the signed-in person installed.
+//
+// Deletes the installation with its instances, their keys and tokens. The installation of the default cluster is answered 403, as garam runs it.
+//
+// Corresponds with DELETE /me/installations/{installation} (the `DeleteMyInstallation` operationId).
+func (c *Client) DeleteMyInstallation(ctx context.Context, installationSlug InstallationSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteMyInstallationRequest(c.Server, installationSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMyInstallation Read one of the signed-in person's installations.
+//
+// An installation of another owner answers 404.
+//
+// Corresponds with GET /me/installations/{installation} (the `GetMyInstallation` operationId).
+func (c *Client) GetMyInstallation(ctx context.Context, installationSlug InstallationSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMyInstallationRequest(c.Server, installationSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyInstances List the instances of one of the signed-in person's installations.
+//
+// Ordered by GRN.
+//
+// Corresponds with GET /me/installations/{installation}/instances (the `ListMyInstances` operationId).
+func (c *Client) ListMyInstances(ctx context.Context, installationSlug InstallationSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyInstancesRequest(c.Server, installationSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMyInstanceWithBody Create an instance's record on the signed-in person's installation.
+//
+// Records that the installation has an instance, under an identifier garam mints in `grn:user-<id>/iam/instance/<id>`, and answers its one-time registration token as `createInstance` does for an organization (ADR-0254). An app whose instance setting is `none` answers 404, and one whose setting is `one` answers 409 while the installation holds its instance. The installation of the default cluster is answered 403.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /me/installations/{installation}/instances (the `CreateMyInstance` operationId).
+func (c *Client) CreateMyInstanceWithBody(ctx context.Context, installationSlug InstallationSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMyInstanceRequestWithBody(c.Server, installationSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMyInstance Create an instance's record on the signed-in person's installation.
+//
+// Records that the installation has an instance, under an identifier garam mints in `grn:user-<id>/iam/instance/<id>`, and answers its one-time registration token as `createInstance` does for an organization (ADR-0254). An app whose instance setting is `none` answers 404, and one whose setting is `one` answers 409 while the installation holds its instance. The installation of the default cluster is answered 403.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /me/installations/{installation}/instances (the `CreateMyInstance` operationId).
+func (c *Client) CreateMyInstance(ctx context.Context, installationSlug InstallationSlug, body CreateMyInstanceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMyInstanceRequest(c.Server, installationSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteMyInstance Remove an instance of the signed-in person's installation.
+//
+// Removes the record, which is what the instance authenticates as, so its keys and tokens go with it. An instance of the default cluster is answered 403.
+//
+// Corresponds with DELETE /me/installations/{installation}/instances/{instance} (the `DeleteMyInstance` operationId).
+func (c *Client) DeleteMyInstance(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteMyInstanceRequest(c.Server, installationSlug, instanceSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMyInstance Read one of the signed-in person's instances.
+//
+// An instance of another installation answers 404.
+//
+// Corresponds with GET /me/installations/{installation}/instances/{instance} (the `GetMyInstance` operationId).
+func (c *Client) GetMyInstance(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMyInstanceRequest(c.Server, installationSlug, instanceSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyInstanceDeclarations List the declarations placed on one of the signed-in person's instances.
+//
+// The live declarations, in the order each was last written.
+//
+// Corresponds with GET /me/installations/{installation}/instances/{instance}/declarations (the `ListMyInstanceDeclarations` operationId).
+func (c *Client) ListMyInstanceDeclarations(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyInstanceDeclarationsRequest(c.Server, installationSlug, instanceSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMyInstanceDeclarationWithBody Place a new declaration on one of the signed-in person's instances.
+//
+// Places the object under an identifier garam draws. The instance is the person's own, so no policy is asked; the object is checked as `createInstanceDeclaration` checks one, and may name any namespace, as the person's own cluster accepts any (ADR-0254 decision 4). The installation must belong to an app that hosts bots.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /me/installations/{installation}/instances/{instance}/declarations (the `CreateMyInstanceDeclaration` operationId).
+func (c *Client) CreateMyInstanceDeclarationWithBody(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMyInstanceDeclarationRequestWithBody(c.Server, installationSlug, instanceSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMyInstanceDeclaration Place a new declaration on one of the signed-in person's instances.
+//
+// Places the object under an identifier garam draws. The instance is the person's own, so no policy is asked; the object is checked as `createInstanceDeclaration` checks one, and may name any namespace, as the person's own cluster accepts any (ADR-0254 decision 4). The installation must belong to an app that hosts bots.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /me/installations/{installation}/instances/{instance}/declarations (the `CreateMyInstanceDeclaration` operationId).
+func (c *Client) CreateMyInstanceDeclaration(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, body CreateMyInstanceDeclarationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMyInstanceDeclarationRequest(c.Server, installationSlug, instanceSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteMyInstanceDeclaration Tombstone a declaration on the signed-in person's instance.
+//
+// As `deleteInstanceDeclaration` does for an organization's instance.
+//
+// Corresponds with DELETE /me/installations/{installation}/instances/{instance}/declarations/{declaration} (the `DeleteMyInstanceDeclaration` operationId).
+func (c *Client) DeleteMyInstanceDeclaration(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteMyInstanceDeclarationRequest(c.Server, installationSlug, instanceSlug, declarationID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMyInstanceDeclaration Read one live declaration on the signed-in person's instance.
+//
+// A tombstoned declaration answers 404.
+//
+// Corresponds with GET /me/installations/{installation}/instances/{instance}/declarations/{declaration} (the `GetMyInstanceDeclaration` operationId).
+func (c *Client) GetMyInstanceDeclaration(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMyInstanceDeclarationRequest(c.Server, installationSlug, instanceSlug, declarationID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMyInstanceDeclarationWithBody Place a declaration on the signed-in person's instance under the identifier named, or its next generation.
+//
+// As `putInstanceDeclaration` does for an organization's instance.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /me/installations/{installation}/instances/{instance}/declarations/{declaration} (the `PutMyInstanceDeclaration` operationId).
+func (c *Client) PutMyInstanceDeclarationWithBody(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMyInstanceDeclarationRequestWithBody(c.Server, installationSlug, instanceSlug, declarationID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMyInstanceDeclaration Place a declaration on the signed-in person's instance under the identifier named, or its next generation.
+//
+// As `putInstanceDeclaration` does for an organization's instance.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /me/installations/{installation}/instances/{instance}/declarations/{declaration} (the `PutMyInstanceDeclaration` operationId).
+func (c *Client) PutMyInstanceDeclaration(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID, body PutMyInstanceDeclarationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMyInstanceDeclarationRequest(c.Server, installationSlug, instanceSlug, declarationID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReissueMyInstanceRegistrationToken Answer a new registration token for one of the signed-in person's instances.
+//
+// As `reissueInstanceRegistrationToken` does for an organization's instance: a new one-time token, answered once, spending any held. An instance of the default cluster is answered 403.
+//
+// Corresponds with POST /me/installations/{installation}/instances/{instance}/registration-token (the `ReissueMyInstanceRegistrationToken` operationId).
+func (c *Client) ReissueMyInstanceRegistrationToken(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReissueMyInstanceRegistrationTokenRequest(c.Server, installationSlug, instanceSlug)
 	if err != nil {
 		return nil, err
 	}
@@ -7203,6 +7896,76 @@ func (c *Client) DeleteAppKey(ctx context.Context, org Org, appSlug AppSlug, kid
 // Corresponds with GET /orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 func (c *Client) ListAuditRecords(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListAuditRecordsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBotCreationRequests List the bots an organization asked its members to create. Requires `iam:bot.request`.
+//
+// Every request of the organization in every state, newest first, at most 1000, each with the SOUL it carries. An accepted request names the bot it created, which is an agent of the organization: `ownedBy` is always `organization` (ADR-0257).
+//
+// Corresponds with GET /orgs/{org}/bot-creation-requests (the `ListBotCreationRequests` operationId).
+func (c *Client) ListBotCreationRequests(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBotCreationRequestsRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RequestBotCreationWithBody Ask a member to create a bot for the organization. Requires `iam:bot.request`.
+//
+// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
+func (c *Client) RequestBotCreationWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRequestBotCreationRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RequestBotCreation Ask a member to create a bot for the organization. Requires `iam:bot.request`.
+//
+// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
+func (c *Client) RequestBotCreation(ctx context.Context, org Org, body RequestBotCreationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRequestBotCreationRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WithdrawBotCreationRequest Take back a request the member has not answered. Requires `iam:bot.request`.
+//
+// Corresponds with POST /orgs/{org}/bot-creation-requests/{request}/withdraw (the `WithdrawBotCreationRequest` operationId).
+func (c *Client) WithdrawBotCreationRequest(ctx context.Context, org Org, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWithdrawBotCreationRequestRequest(c.Server, org, botCreationRequestID)
 	if err != nil {
 		return nil, err
 	}
@@ -10449,6 +11212,101 @@ func NewUpdateMeRequestWithBody(server string, contentType string, body io.Reade
 	return req, nil
 }
 
+// NewListMyBotCreationRequestsRequest constructs an http.Request for the ListMyBotCreationRequests method
+func NewListMyBotCreationRequestsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/bot-creation-requests"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAcceptBotCreationRequestRequest constructs an http.Request for the AcceptBotCreationRequest method
+func NewAcceptBotCreationRequestRequest(server string, botCreationRequestID BotCreationRequestID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "request", botCreationRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/bot-creation-requests/" + pathParam0 + "/accept"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRefuseBotCreationRequestRequest constructs an http.Request for the RefuseBotCreationRequest method
+func NewRefuseBotCreationRequestRequest(server string, botCreationRequestID BotCreationRequestID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "request", botCreationRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/bot-creation-requests/" + pathParam0 + "/refuse"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListMyBotRepliesRequest constructs an http.Request for the ListMyBotReplies method
 func NewListMyBotRepliesRequest(server string, params *ListMyBotRepliesParams) (*http.Request, error) {
 	var err error
@@ -10681,6 +11539,597 @@ func NewPutMyDeclarationRequestWithBody(server string, declarationID Declaration
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListMyInstallationsRequest constructs an http.Request for the ListMyInstallations method
+func NewListMyInstallationsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/installations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateMyInstallationRequest calls the generic CreateMyInstallation builder with application/json body
+func NewCreateMyInstallationRequest(server string, body CreateMyInstallationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateMyInstallationRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateMyInstallationRequestWithBody constructs an http.Request for the CreateMyInstallation method, with any body, and a specified content type
+func NewCreateMyInstallationRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/installations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteMyInstallationRequest constructs an http.Request for the DeleteMyInstallation method
+func NewDeleteMyInstallationRequest(server string, installationSlug InstallationSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "installation", installationSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/installations/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMyInstallationRequest constructs an http.Request for the GetMyInstallation method
+func NewGetMyInstallationRequest(server string, installationSlug InstallationSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "installation", installationSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/installations/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMyInstancesRequest constructs an http.Request for the ListMyInstances method
+func NewListMyInstancesRequest(server string, installationSlug InstallationSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "installation", installationSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/installations/" + pathParam0 + "/instances"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateMyInstanceRequest calls the generic CreateMyInstance builder with application/json body
+func NewCreateMyInstanceRequest(server string, installationSlug InstallationSlug, body CreateMyInstanceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateMyInstanceRequestWithBody(server, installationSlug, "application/json", bodyReader)
+}
+
+// NewCreateMyInstanceRequestWithBody constructs an http.Request for the CreateMyInstance method, with any body, and a specified content type
+func NewCreateMyInstanceRequestWithBody(server string, installationSlug InstallationSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "installation", installationSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/installations/" + pathParam0 + "/instances"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteMyInstanceRequest constructs an http.Request for the DeleteMyInstance method
+func NewDeleteMyInstanceRequest(server string, installationSlug InstallationSlug, instanceSlug InstanceSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "installation", installationSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instance", instanceSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/installations/" + pathParam0 + "/instances/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMyInstanceRequest constructs an http.Request for the GetMyInstance method
+func NewGetMyInstanceRequest(server string, installationSlug InstallationSlug, instanceSlug InstanceSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "installation", installationSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instance", instanceSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/installations/" + pathParam0 + "/instances/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMyInstanceDeclarationsRequest constructs an http.Request for the ListMyInstanceDeclarations method
+func NewListMyInstanceDeclarationsRequest(server string, installationSlug InstallationSlug, instanceSlug InstanceSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "installation", installationSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instance", instanceSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/installations/" + pathParam0 + "/instances/" + pathParam1 + "/declarations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateMyInstanceDeclarationRequest calls the generic CreateMyInstanceDeclaration builder with application/json body
+func NewCreateMyInstanceDeclarationRequest(server string, installationSlug InstallationSlug, instanceSlug InstanceSlug, body CreateMyInstanceDeclarationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateMyInstanceDeclarationRequestWithBody(server, installationSlug, instanceSlug, "application/json", bodyReader)
+}
+
+// NewCreateMyInstanceDeclarationRequestWithBody constructs an http.Request for the CreateMyInstanceDeclaration method, with any body, and a specified content type
+func NewCreateMyInstanceDeclarationRequestWithBody(server string, installationSlug InstallationSlug, instanceSlug InstanceSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "installation", installationSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instance", instanceSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/installations/" + pathParam0 + "/instances/" + pathParam1 + "/declarations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteMyInstanceDeclarationRequest constructs an http.Request for the DeleteMyInstanceDeclaration method
+func NewDeleteMyInstanceDeclarationRequest(server string, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "installation", installationSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instance", instanceSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "declaration", declarationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/installations/" + pathParam0 + "/instances/" + pathParam1 + "/declarations/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMyInstanceDeclarationRequest constructs an http.Request for the GetMyInstanceDeclaration method
+func NewGetMyInstanceDeclarationRequest(server string, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "installation", installationSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instance", instanceSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "declaration", declarationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/installations/" + pathParam0 + "/instances/" + pathParam1 + "/declarations/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutMyInstanceDeclarationRequest calls the generic PutMyInstanceDeclaration builder with application/json body
+func NewPutMyInstanceDeclarationRequest(server string, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID, body PutMyInstanceDeclarationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutMyInstanceDeclarationRequestWithBody(server, installationSlug, instanceSlug, declarationID, "application/json", bodyReader)
+}
+
+// NewPutMyInstanceDeclarationRequestWithBody constructs an http.Request for the PutMyInstanceDeclaration method, with any body, and a specified content type
+func NewPutMyInstanceDeclarationRequestWithBody(server string, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "installation", installationSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instance", instanceSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "declaration", declarationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/installations/" + pathParam0 + "/instances/" + pathParam1 + "/declarations/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReissueMyInstanceRegistrationTokenRequest constructs an http.Request for the ReissueMyInstanceRegistrationToken method
+func NewReissueMyInstanceRegistrationTokenRequest(server string, installationSlug InstallationSlug, instanceSlug InstanceSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "installation", installationSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instance", instanceSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/installations/" + pathParam0 + "/instances/" + pathParam1 + "/registration-token"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -12079,6 +13528,128 @@ func NewListAuditRecordsRequest(server string, org Org, params *ListAuditRecords
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListBotCreationRequestsRequest constructs an http.Request for the ListBotCreationRequests method
+func NewListBotCreationRequestsRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/bot-creation-requests"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRequestBotCreationRequest calls the generic RequestBotCreation builder with application/json body
+func NewRequestBotCreationRequest(server string, org Org, body RequestBotCreationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRequestBotCreationRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewRequestBotCreationRequestWithBody constructs an http.Request for the RequestBotCreation method, with any body, and a specified content type
+func NewRequestBotCreationRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/bot-creation-requests"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewWithdrawBotCreationRequestRequest constructs an http.Request for the WithdrawBotCreationRequest method
+func NewWithdrawBotCreationRequestRequest(server string, org Org, botCreationRequestID BotCreationRequestID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "request", botCreationRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/bot-creation-requests/" + pathParam1 + "/withdraw"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -17506,6 +19077,31 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /me (the `UpdateMe` operationId).
 	UpdateMeWithResponse(ctx context.Context, body UpdateMeJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMeResponse, error)
 
+	// ListMyBotCreationRequestsWithResponse List the requests organizations made of the signed-in person.
+	//
+	// The requests of the organizations the caller is a member of, in every state, newest first, at most 1000, each with the SOUL the person is to read before answering.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/bot-creation-requests (the `ListMyBotCreationRequests` operationId).
+	ListMyBotCreationRequestsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyBotCreationRequestsResponse, error)
+
+	// AcceptBotCreationRequestWithResponse Accept a request, which creates the bot as an agent of the organization.
+	//
+	// The bot is created in the same transaction that records the answer, with its own identity and queue, and belongs to the organization, which keeps it if the person leaves. A request of an organization the person has left is not found.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/bot-creation-requests/{request}/accept (the `AcceptBotCreationRequest` operationId).
+	AcceptBotCreationRequestWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*AcceptBotCreationRequestResponse, error)
+
+	// RefuseBotCreationRequestWithResponse Refuse a request. Nothing is created.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/bot-creation-requests/{request}/refuse (the `RefuseBotCreationRequest` operationId).
+	RefuseBotCreationRequestWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*RefuseBotCreationRequestResponse, error)
+
 	// ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
 	//
 	// Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
@@ -17573,6 +19169,168 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /me/default-cluster/declarations/{declaration} (the `PutMyDeclaration` operationId).
 	PutMyDeclarationWithResponse(ctx context.Context, declarationID DeclarationID, body PutMyDeclarationJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMyDeclarationResponse, error)
+
+	// ListMyInstallationsWithResponse List the installations the signed-in person holds.
+	//
+	// Ordered by GRN. It lists the person's installation of the default cluster too, once they placed a bot there (ADR-0250).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/installations (the `ListMyInstallations` operationId).
+	ListMyInstallationsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyInstallationsResponse, error)
+
+	// CreateMyInstallationWithBodyWithResponse Install an app for the signed-in person, as their own.
+	//
+	// Installs the app for the person under `grn:user-<id>/iam/installation/<app>` (ADR-0254): a person registers a cluster of their own by installing `garam-bot-connector`, then creating an instance of it. A person holds one installation of an app at most: a second answers 409. The app must be public and request no action, since a person's installation is decided by the person and no `permit` is written for it; one that requests actions answers 409. The platform's own apps (`garam-default-cluster`) are answered 403. The route names no person: the session does.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/installations (the `CreateMyInstallation` operationId).
+	CreateMyInstallationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMyInstallationResponse, error)
+
+	// CreateMyInstallationWithResponse Install an app for the signed-in person, as their own.
+	//
+	// Installs the app for the person under `grn:user-<id>/iam/installation/<app>` (ADR-0254): a person registers a cluster of their own by installing `garam-bot-connector`, then creating an instance of it. A person holds one installation of an app at most: a second answers 409. The app must be public and request no action, since a person's installation is decided by the person and no `permit` is written for it; one that requests actions answers 409. The platform's own apps (`garam-default-cluster`) are answered 403. The route names no person: the session does.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/installations (the `CreateMyInstallation` operationId).
+	CreateMyInstallationWithResponse(ctx context.Context, body CreateMyInstallationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMyInstallationResponse, error)
+
+	// DeleteMyInstallationWithResponse Uninstall an app the signed-in person installed.
+	//
+	// Deletes the installation with its instances, their keys and tokens. The installation of the default cluster is answered 403, as garam runs it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /me/installations/{installation} (the `DeleteMyInstallation` operationId).
+	DeleteMyInstallationWithResponse(ctx context.Context, installationSlug InstallationSlug, reqEditors ...RequestEditorFn) (*DeleteMyInstallationResponse, error)
+
+	// GetMyInstallationWithResponse Read one of the signed-in person's installations.
+	//
+	// An installation of another owner answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/installations/{installation} (the `GetMyInstallation` operationId).
+	GetMyInstallationWithResponse(ctx context.Context, installationSlug InstallationSlug, reqEditors ...RequestEditorFn) (*GetMyInstallationResponse, error)
+
+	// ListMyInstancesWithResponse List the instances of one of the signed-in person's installations.
+	//
+	// Ordered by GRN.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/installations/{installation}/instances (the `ListMyInstances` operationId).
+	ListMyInstancesWithResponse(ctx context.Context, installationSlug InstallationSlug, reqEditors ...RequestEditorFn) (*ListMyInstancesResponse, error)
+
+	// CreateMyInstanceWithBodyWithResponse Create an instance's record on the signed-in person's installation.
+	//
+	// Records that the installation has an instance, under an identifier garam mints in `grn:user-<id>/iam/instance/<id>`, and answers its one-time registration token as `createInstance` does for an organization (ADR-0254). An app whose instance setting is `none` answers 404, and one whose setting is `one` answers 409 while the installation holds its instance. The installation of the default cluster is answered 403.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/installations/{installation}/instances (the `CreateMyInstance` operationId).
+	CreateMyInstanceWithBodyWithResponse(ctx context.Context, installationSlug InstallationSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMyInstanceResponse, error)
+
+	// CreateMyInstanceWithResponse Create an instance's record on the signed-in person's installation.
+	//
+	// Records that the installation has an instance, under an identifier garam mints in `grn:user-<id>/iam/instance/<id>`, and answers its one-time registration token as `createInstance` does for an organization (ADR-0254). An app whose instance setting is `none` answers 404, and one whose setting is `one` answers 409 while the installation holds its instance. The installation of the default cluster is answered 403.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/installations/{installation}/instances (the `CreateMyInstance` operationId).
+	CreateMyInstanceWithResponse(ctx context.Context, installationSlug InstallationSlug, body CreateMyInstanceJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMyInstanceResponse, error)
+
+	// DeleteMyInstanceWithResponse Remove an instance of the signed-in person's installation.
+	//
+	// Removes the record, which is what the instance authenticates as, so its keys and tokens go with it. An instance of the default cluster is answered 403.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /me/installations/{installation}/instances/{instance} (the `DeleteMyInstance` operationId).
+	DeleteMyInstanceWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*DeleteMyInstanceResponse, error)
+
+	// GetMyInstanceWithResponse Read one of the signed-in person's instances.
+	//
+	// An instance of another installation answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/installations/{installation}/instances/{instance} (the `GetMyInstance` operationId).
+	GetMyInstanceWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*GetMyInstanceResponse, error)
+
+	// ListMyInstanceDeclarationsWithResponse List the declarations placed on one of the signed-in person's instances.
+	//
+	// The live declarations, in the order each was last written.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/installations/{installation}/instances/{instance}/declarations (the `ListMyInstanceDeclarations` operationId).
+	ListMyInstanceDeclarationsWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*ListMyInstanceDeclarationsResponse, error)
+
+	// CreateMyInstanceDeclarationWithBodyWithResponse Place a new declaration on one of the signed-in person's instances.
+	//
+	// Places the object under an identifier garam draws. The instance is the person's own, so no policy is asked; the object is checked as `createInstanceDeclaration` checks one, and may name any namespace, as the person's own cluster accepts any (ADR-0254 decision 4). The installation must belong to an app that hosts bots.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/installations/{installation}/instances/{instance}/declarations (the `CreateMyInstanceDeclaration` operationId).
+	CreateMyInstanceDeclarationWithBodyWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMyInstanceDeclarationResponse, error)
+
+	// CreateMyInstanceDeclarationWithResponse Place a new declaration on one of the signed-in person's instances.
+	//
+	// Places the object under an identifier garam draws. The instance is the person's own, so no policy is asked; the object is checked as `createInstanceDeclaration` checks one, and may name any namespace, as the person's own cluster accepts any (ADR-0254 decision 4). The installation must belong to an app that hosts bots.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/installations/{installation}/instances/{instance}/declarations (the `CreateMyInstanceDeclaration` operationId).
+	CreateMyInstanceDeclarationWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, body CreateMyInstanceDeclarationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMyInstanceDeclarationResponse, error)
+
+	// DeleteMyInstanceDeclarationWithResponse Tombstone a declaration on the signed-in person's instance.
+	//
+	// As `deleteInstanceDeclaration` does for an organization's instance.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /me/installations/{installation}/instances/{instance}/declarations/{declaration} (the `DeleteMyInstanceDeclaration` operationId).
+	DeleteMyInstanceDeclarationWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID, reqEditors ...RequestEditorFn) (*DeleteMyInstanceDeclarationResponse, error)
+
+	// GetMyInstanceDeclarationWithResponse Read one live declaration on the signed-in person's instance.
+	//
+	// A tombstoned declaration answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/installations/{installation}/instances/{instance}/declarations/{declaration} (the `GetMyInstanceDeclaration` operationId).
+	GetMyInstanceDeclarationWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID, reqEditors ...RequestEditorFn) (*GetMyInstanceDeclarationResponse, error)
+
+	// PutMyInstanceDeclarationWithBodyWithResponse Place a declaration on the signed-in person's instance under the identifier named, or its next generation.
+	//
+	// As `putInstanceDeclaration` does for an organization's instance.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /me/installations/{installation}/instances/{instance}/declarations/{declaration} (the `PutMyInstanceDeclaration` operationId).
+	PutMyInstanceDeclarationWithBodyWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMyInstanceDeclarationResponse, error)
+
+	// PutMyInstanceDeclarationWithResponse Place a declaration on the signed-in person's instance under the identifier named, or its next generation.
+	//
+	// As `putInstanceDeclaration` does for an organization's instance.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /me/installations/{installation}/instances/{instance}/declarations/{declaration} (the `PutMyInstanceDeclaration` operationId).
+	PutMyInstanceDeclarationWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID, body PutMyInstanceDeclarationJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMyInstanceDeclarationResponse, error)
+
+	// ReissueMyInstanceRegistrationTokenWithResponse Answer a new registration token for one of the signed-in person's instances.
+	//
+	// As `reissueInstanceRegistrationToken` does for an organization's instance: a new one-time token, answered once, spending any held. An instance of the default cluster is answered 403.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/installations/{installation}/instances/{instance}/registration-token (the `ReissueMyInstanceRegistrationToken` operationId).
+	ReissueMyInstanceRegistrationTokenWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*ReissueMyInstanceRegistrationTokenResponse, error)
 
 	// GetMyPreferencesWithResponse Read the signed-in user's preferences.
 	//
@@ -17926,6 +19684,40 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecordsWithResponse(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*ListAuditRecordsResponse, error)
+
+	// ListBotCreationRequestsWithResponse List the bots an organization asked its members to create. Requires `iam:bot.request`.
+	//
+	// Every request of the organization in every state, newest first, at most 1000, each with the SOUL it carries. An accepted request names the bot it created, which is an agent of the organization: `ownedBy` is always `organization` (ADR-0257).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/bot-creation-requests (the `ListBotCreationRequests` operationId).
+	ListBotCreationRequestsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListBotCreationRequestsResponse, error)
+
+	// RequestBotCreationWithBodyWithResponse Ask a member to create a bot for the organization. Requires `iam:bot.request`.
+	//
+	// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
+	RequestBotCreationWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestBotCreationResponse, error)
+
+	// RequestBotCreationWithResponse Ask a member to create a bot for the organization. Requires `iam:bot.request`.
+	//
+	// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
+	RequestBotCreationWithResponse(ctx context.Context, org Org, body RequestBotCreationJSONRequestBody, reqEditors ...RequestEditorFn) (*RequestBotCreationResponse, error)
+
+	// WithdrawBotCreationRequestWithResponse Take back a request the member has not answered. Requires `iam:bot.request`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/bot-creation-requests/{request}/withdraw (the `WithdrawBotCreationRequest` operationId).
+	WithdrawBotCreationRequestWithResponse(ctx context.Context, org Org, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*WithdrawBotCreationRequestResponse, error)
 
 	// ListBotRegistrationsWithResponse List an organization's bot registrations in every state. Requires membership of it.
 	//
@@ -20187,6 +21979,199 @@ func (r UpdateMeResponse) ContentType() string {
 	return ""
 }
 
+type ListMyBotCreationRequestsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotCreationRequestList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyBotCreationRequestsResponse) GetJSON200() *BotCreationRequestList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMyBotCreationRequestsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListMyBotCreationRequestsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyBotCreationRequestsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyBotCreationRequestsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyBotCreationRequestsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyBotCreationRequestsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AcceptBotCreationRequestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotCreationRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AcceptBotCreationRequestResponse) GetJSON200() *BotCreationRequest {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AcceptBotCreationRequestResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AcceptBotCreationRequestResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AcceptBotCreationRequestResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r AcceptBotCreationRequestResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AcceptBotCreationRequestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AcceptBotCreationRequestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AcceptBotCreationRequestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AcceptBotCreationRequestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RefuseBotCreationRequestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotCreationRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RefuseBotCreationRequestResponse) GetJSON200() *BotCreationRequest {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RefuseBotCreationRequestResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RefuseBotCreationRequestResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RefuseBotCreationRequestResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RefuseBotCreationRequestResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RefuseBotCreationRequestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RefuseBotCreationRequestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RefuseBotCreationRequestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RefuseBotCreationRequestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListMyBotRepliesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -20588,6 +22573,951 @@ func (r PutMyDeclarationResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PutMyDeclarationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyInstallationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Installation
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyInstallationsResponse) GetJSON200() *[]Installation {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMyInstallationsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyInstallationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyInstallationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyInstallationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyInstallationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateMyInstallationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Installation
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateMyInstallationResponse) GetJSON201() *Installation {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateMyInstallationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateMyInstallationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateMyInstallationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateMyInstallationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateMyInstallationResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateMyInstallationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateMyInstallationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateMyInstallationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateMyInstallationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteMyInstallationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteMyInstallationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteMyInstallationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteMyInstallationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteMyInstallationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteMyInstallationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteMyInstallationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteMyInstallationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteMyInstallationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMyInstallationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Installation
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMyInstallationResponse) GetJSON200() *Installation {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetMyInstallationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMyInstallationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetMyInstallationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMyInstallationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMyInstallationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMyInstallationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMyInstallationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyInstancesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Instance
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyInstancesResponse) GetJSON200() *[]Instance {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListMyInstancesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMyInstancesResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListMyInstancesResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyInstancesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyInstancesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyInstancesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyInstancesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// CreateMyInstanceResponse201Headers the declared response headers of an HTTP 201 response for CreateMyInstance
+type CreateMyInstanceResponse201Headers struct {
+	CacheControl *string
+}
+
+type CreateMyInstanceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CreatedInstance
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *CreateMyInstanceResponse201Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateMyInstanceResponse) GetJSON201() *CreatedInstance {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateMyInstanceResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateMyInstanceResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateMyInstanceResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateMyInstanceResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateMyInstanceResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateMyInstanceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateMyInstanceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateMyInstanceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateMyInstanceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteMyInstanceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteMyInstanceResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteMyInstanceResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteMyInstanceResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteMyInstanceResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteMyInstanceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteMyInstanceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteMyInstanceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteMyInstanceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMyInstanceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Instance
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMyInstanceResponse) GetJSON200() *Instance {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetMyInstanceResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMyInstanceResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetMyInstanceResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMyInstanceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMyInstanceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMyInstanceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMyInstanceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyInstanceDeclarationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeclarationList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyInstanceDeclarationsResponse) GetJSON200() *DeclarationList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListMyInstanceDeclarationsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMyInstanceDeclarationsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListMyInstanceDeclarationsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyInstanceDeclarationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyInstanceDeclarationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyInstanceDeclarationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyInstanceDeclarationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateMyInstanceDeclarationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Declaration
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateMyInstanceDeclarationResponse) GetJSON201() *Declaration {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateMyInstanceDeclarationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateMyInstanceDeclarationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateMyInstanceDeclarationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateMyInstanceDeclarationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateMyInstanceDeclarationResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CreateMyInstanceDeclarationResponse) GetJSON422() *Error {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateMyInstanceDeclarationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateMyInstanceDeclarationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateMyInstanceDeclarationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateMyInstanceDeclarationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteMyInstanceDeclarationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteMyInstanceDeclarationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteMyInstanceDeclarationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteMyInstanceDeclarationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteMyInstanceDeclarationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteMyInstanceDeclarationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteMyInstanceDeclarationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteMyInstanceDeclarationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMyInstanceDeclarationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Declaration
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMyInstanceDeclarationResponse) GetJSON200() *Declaration {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetMyInstanceDeclarationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMyInstanceDeclarationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetMyInstanceDeclarationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMyInstanceDeclarationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMyInstanceDeclarationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMyInstanceDeclarationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMyInstanceDeclarationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutMyInstanceDeclarationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Declaration
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Declaration
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutMyInstanceDeclarationResponse) GetJSON200() *Declaration {
+	return r.JSON200
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PutMyInstanceDeclarationResponse) GetJSON201() *Declaration {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutMyInstanceDeclarationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PutMyInstanceDeclarationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PutMyInstanceDeclarationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutMyInstanceDeclarationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PutMyInstanceDeclarationResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r PutMyInstanceDeclarationResponse) GetJSON422() *Error {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r PutMyInstanceDeclarationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutMyInstanceDeclarationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutMyInstanceDeclarationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutMyInstanceDeclarationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ReissueMyInstanceRegistrationTokenResponse201Headers the declared response headers of an HTTP 201 response for ReissueMyInstanceRegistrationToken
+type ReissueMyInstanceRegistrationTokenResponse201Headers struct {
+	CacheControl *string
+}
+
+type ReissueMyInstanceRegistrationTokenResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *InstanceRegistrationToken
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *ReissueMyInstanceRegistrationTokenResponse201Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ReissueMyInstanceRegistrationTokenResponse) GetJSON201() *InstanceRegistrationToken {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReissueMyInstanceRegistrationTokenResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReissueMyInstanceRegistrationTokenResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReissueMyInstanceRegistrationTokenResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReissueMyInstanceRegistrationTokenResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ReissueMyInstanceRegistrationTokenResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReissueMyInstanceRegistrationTokenResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReissueMyInstanceRegistrationTokenResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReissueMyInstanceRegistrationTokenResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -22462,6 +25392,234 @@ func (r ListAuditRecordsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListAuditRecordsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListBotCreationRequestsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotCreationRequestList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBotCreationRequestsResponse) GetJSON200() *BotCreationRequestList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListBotCreationRequestsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListBotCreationRequestsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListBotCreationRequestsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListBotCreationRequestsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBotCreationRequestsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBotCreationRequestsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBotCreationRequestsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBotCreationRequestsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RequestBotCreationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *BotCreationRequest
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r RequestBotCreationResponse) GetJSON201() *BotCreationRequest {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RequestBotCreationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RequestBotCreationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RequestBotCreationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RequestBotCreationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r RequestBotCreationResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RequestBotCreationResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RequestBotCreationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RequestBotCreationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RequestBotCreationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RequestBotCreationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type WithdrawBotCreationRequestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotCreationRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r WithdrawBotCreationRequestResponse) GetJSON200() *BotCreationRequest {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r WithdrawBotCreationRequestResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r WithdrawBotCreationRequestResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r WithdrawBotCreationRequestResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r WithdrawBotCreationRequestResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r WithdrawBotCreationRequestResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r WithdrawBotCreationRequestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r WithdrawBotCreationRequestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WithdrawBotCreationRequestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r WithdrawBotCreationRequestResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -30185,6 +33343,49 @@ func (c *ClientWithResponses) UpdateMeWithResponse(ctx context.Context, body Upd
 	return ParseUpdateMeResponse(rsp)
 }
 
+// ListMyBotCreationRequestsWithResponse List the requests organizations made of the signed-in person.
+//
+// The requests of the organizations the caller is a member of, in every state, newest first, at most 1000, each with the SOUL the person is to read before answering.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/bot-creation-requests (the `ListMyBotCreationRequests` operationId).
+func (c *ClientWithResponses) ListMyBotCreationRequestsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyBotCreationRequestsResponse, error) {
+	rsp, err := c.ListMyBotCreationRequests(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyBotCreationRequestsResponse(rsp)
+}
+
+// AcceptBotCreationRequestWithResponse Accept a request, which creates the bot as an agent of the organization.
+//
+// The bot is created in the same transaction that records the answer, with its own identity and queue, and belongs to the organization, which keeps it if the person leaves. A request of an organization the person has left is not found.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/bot-creation-requests/{request}/accept (the `AcceptBotCreationRequest` operationId).
+func (c *ClientWithResponses) AcceptBotCreationRequestWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*AcceptBotCreationRequestResponse, error) {
+	rsp, err := c.AcceptBotCreationRequest(ctx, botCreationRequestID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptBotCreationRequestResponse(rsp)
+}
+
+// RefuseBotCreationRequestWithResponse Refuse a request. Nothing is created.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/bot-creation-requests/{request}/refuse (the `RefuseBotCreationRequest` operationId).
+func (c *ClientWithResponses) RefuseBotCreationRequestWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*RefuseBotCreationRequestResponse, error) {
+	rsp, err := c.RefuseBotCreationRequest(ctx, botCreationRequestID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRefuseBotCreationRequestResponse(rsp)
+}
+
 // ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
 //
 // Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
@@ -30299,6 +33500,276 @@ func (c *ClientWithResponses) PutMyDeclarationWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParsePutMyDeclarationResponse(rsp)
+}
+
+// ListMyInstallationsWithResponse List the installations the signed-in person holds.
+//
+// Ordered by GRN. It lists the person's installation of the default cluster too, once they placed a bot there (ADR-0250).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/installations (the `ListMyInstallations` operationId).
+func (c *ClientWithResponses) ListMyInstallationsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyInstallationsResponse, error) {
+	rsp, err := c.ListMyInstallations(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyInstallationsResponse(rsp)
+}
+
+// CreateMyInstallationWithBodyWithResponse Install an app for the signed-in person, as their own.
+//
+// Installs the app for the person under `grn:user-<id>/iam/installation/<app>` (ADR-0254): a person registers a cluster of their own by installing `garam-bot-connector`, then creating an instance of it. A person holds one installation of an app at most: a second answers 409. The app must be public and request no action, since a person's installation is decided by the person and no `permit` is written for it; one that requests actions answers 409. The platform's own apps (`garam-default-cluster`) are answered 403. The route names no person: the session does.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/installations (the `CreateMyInstallation` operationId).
+func (c *ClientWithResponses) CreateMyInstallationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMyInstallationResponse, error) {
+	rsp, err := c.CreateMyInstallationWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMyInstallationResponse(rsp)
+}
+
+// CreateMyInstallationWithResponse Install an app for the signed-in person, as their own.
+//
+// Installs the app for the person under `grn:user-<id>/iam/installation/<app>` (ADR-0254): a person registers a cluster of their own by installing `garam-bot-connector`, then creating an instance of it. A person holds one installation of an app at most: a second answers 409. The app must be public and request no action, since a person's installation is decided by the person and no `permit` is written for it; one that requests actions answers 409. The platform's own apps (`garam-default-cluster`) are answered 403. The route names no person: the session does.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/installations (the `CreateMyInstallation` operationId).
+func (c *ClientWithResponses) CreateMyInstallationWithResponse(ctx context.Context, body CreateMyInstallationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMyInstallationResponse, error) {
+	rsp, err := c.CreateMyInstallation(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMyInstallationResponse(rsp)
+}
+
+// DeleteMyInstallationWithResponse Uninstall an app the signed-in person installed.
+//
+// Deletes the installation with its instances, their keys and tokens. The installation of the default cluster is answered 403, as garam runs it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /me/installations/{installation} (the `DeleteMyInstallation` operationId).
+func (c *ClientWithResponses) DeleteMyInstallationWithResponse(ctx context.Context, installationSlug InstallationSlug, reqEditors ...RequestEditorFn) (*DeleteMyInstallationResponse, error) {
+	rsp, err := c.DeleteMyInstallation(ctx, installationSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteMyInstallationResponse(rsp)
+}
+
+// GetMyInstallationWithResponse Read one of the signed-in person's installations.
+//
+// An installation of another owner answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/installations/{installation} (the `GetMyInstallation` operationId).
+func (c *ClientWithResponses) GetMyInstallationWithResponse(ctx context.Context, installationSlug InstallationSlug, reqEditors ...RequestEditorFn) (*GetMyInstallationResponse, error) {
+	rsp, err := c.GetMyInstallation(ctx, installationSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMyInstallationResponse(rsp)
+}
+
+// ListMyInstancesWithResponse List the instances of one of the signed-in person's installations.
+//
+// Ordered by GRN.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/installations/{installation}/instances (the `ListMyInstances` operationId).
+func (c *ClientWithResponses) ListMyInstancesWithResponse(ctx context.Context, installationSlug InstallationSlug, reqEditors ...RequestEditorFn) (*ListMyInstancesResponse, error) {
+	rsp, err := c.ListMyInstances(ctx, installationSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyInstancesResponse(rsp)
+}
+
+// CreateMyInstanceWithBodyWithResponse Create an instance's record on the signed-in person's installation.
+//
+// Records that the installation has an instance, under an identifier garam mints in `grn:user-<id>/iam/instance/<id>`, and answers its one-time registration token as `createInstance` does for an organization (ADR-0254). An app whose instance setting is `none` answers 404, and one whose setting is `one` answers 409 while the installation holds its instance. The installation of the default cluster is answered 403.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/installations/{installation}/instances (the `CreateMyInstance` operationId).
+func (c *ClientWithResponses) CreateMyInstanceWithBodyWithResponse(ctx context.Context, installationSlug InstallationSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMyInstanceResponse, error) {
+	rsp, err := c.CreateMyInstanceWithBody(ctx, installationSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMyInstanceResponse(rsp)
+}
+
+// CreateMyInstanceWithResponse Create an instance's record on the signed-in person's installation.
+//
+// Records that the installation has an instance, under an identifier garam mints in `grn:user-<id>/iam/instance/<id>`, and answers its one-time registration token as `createInstance` does for an organization (ADR-0254). An app whose instance setting is `none` answers 404, and one whose setting is `one` answers 409 while the installation holds its instance. The installation of the default cluster is answered 403.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/installations/{installation}/instances (the `CreateMyInstance` operationId).
+func (c *ClientWithResponses) CreateMyInstanceWithResponse(ctx context.Context, installationSlug InstallationSlug, body CreateMyInstanceJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMyInstanceResponse, error) {
+	rsp, err := c.CreateMyInstance(ctx, installationSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMyInstanceResponse(rsp)
+}
+
+// DeleteMyInstanceWithResponse Remove an instance of the signed-in person's installation.
+//
+// Removes the record, which is what the instance authenticates as, so its keys and tokens go with it. An instance of the default cluster is answered 403.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /me/installations/{installation}/instances/{instance} (the `DeleteMyInstance` operationId).
+func (c *ClientWithResponses) DeleteMyInstanceWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*DeleteMyInstanceResponse, error) {
+	rsp, err := c.DeleteMyInstance(ctx, installationSlug, instanceSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteMyInstanceResponse(rsp)
+}
+
+// GetMyInstanceWithResponse Read one of the signed-in person's instances.
+//
+// An instance of another installation answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/installations/{installation}/instances/{instance} (the `GetMyInstance` operationId).
+func (c *ClientWithResponses) GetMyInstanceWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*GetMyInstanceResponse, error) {
+	rsp, err := c.GetMyInstance(ctx, installationSlug, instanceSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMyInstanceResponse(rsp)
+}
+
+// ListMyInstanceDeclarationsWithResponse List the declarations placed on one of the signed-in person's instances.
+//
+// The live declarations, in the order each was last written.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/installations/{installation}/instances/{instance}/declarations (the `ListMyInstanceDeclarations` operationId).
+func (c *ClientWithResponses) ListMyInstanceDeclarationsWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*ListMyInstanceDeclarationsResponse, error) {
+	rsp, err := c.ListMyInstanceDeclarations(ctx, installationSlug, instanceSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyInstanceDeclarationsResponse(rsp)
+}
+
+// CreateMyInstanceDeclarationWithBodyWithResponse Place a new declaration on one of the signed-in person's instances.
+//
+// Places the object under an identifier garam draws. The instance is the person's own, so no policy is asked; the object is checked as `createInstanceDeclaration` checks one, and may name any namespace, as the person's own cluster accepts any (ADR-0254 decision 4). The installation must belong to an app that hosts bots.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/installations/{installation}/instances/{instance}/declarations (the `CreateMyInstanceDeclaration` operationId).
+func (c *ClientWithResponses) CreateMyInstanceDeclarationWithBodyWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMyInstanceDeclarationResponse, error) {
+	rsp, err := c.CreateMyInstanceDeclarationWithBody(ctx, installationSlug, instanceSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMyInstanceDeclarationResponse(rsp)
+}
+
+// CreateMyInstanceDeclarationWithResponse Place a new declaration on one of the signed-in person's instances.
+//
+// Places the object under an identifier garam draws. The instance is the person's own, so no policy is asked; the object is checked as `createInstanceDeclaration` checks one, and may name any namespace, as the person's own cluster accepts any (ADR-0254 decision 4). The installation must belong to an app that hosts bots.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/installations/{installation}/instances/{instance}/declarations (the `CreateMyInstanceDeclaration` operationId).
+func (c *ClientWithResponses) CreateMyInstanceDeclarationWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, body CreateMyInstanceDeclarationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMyInstanceDeclarationResponse, error) {
+	rsp, err := c.CreateMyInstanceDeclaration(ctx, installationSlug, instanceSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMyInstanceDeclarationResponse(rsp)
+}
+
+// DeleteMyInstanceDeclarationWithResponse Tombstone a declaration on the signed-in person's instance.
+//
+// As `deleteInstanceDeclaration` does for an organization's instance.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /me/installations/{installation}/instances/{instance}/declarations/{declaration} (the `DeleteMyInstanceDeclaration` operationId).
+func (c *ClientWithResponses) DeleteMyInstanceDeclarationWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID, reqEditors ...RequestEditorFn) (*DeleteMyInstanceDeclarationResponse, error) {
+	rsp, err := c.DeleteMyInstanceDeclaration(ctx, installationSlug, instanceSlug, declarationID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteMyInstanceDeclarationResponse(rsp)
+}
+
+// GetMyInstanceDeclarationWithResponse Read one live declaration on the signed-in person's instance.
+//
+// A tombstoned declaration answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/installations/{installation}/instances/{instance}/declarations/{declaration} (the `GetMyInstanceDeclaration` operationId).
+func (c *ClientWithResponses) GetMyInstanceDeclarationWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID, reqEditors ...RequestEditorFn) (*GetMyInstanceDeclarationResponse, error) {
+	rsp, err := c.GetMyInstanceDeclaration(ctx, installationSlug, instanceSlug, declarationID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMyInstanceDeclarationResponse(rsp)
+}
+
+// PutMyInstanceDeclarationWithBodyWithResponse Place a declaration on the signed-in person's instance under the identifier named, or its next generation.
+//
+// As `putInstanceDeclaration` does for an organization's instance.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /me/installations/{installation}/instances/{instance}/declarations/{declaration} (the `PutMyInstanceDeclaration` operationId).
+func (c *ClientWithResponses) PutMyInstanceDeclarationWithBodyWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMyInstanceDeclarationResponse, error) {
+	rsp, err := c.PutMyInstanceDeclarationWithBody(ctx, installationSlug, instanceSlug, declarationID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMyInstanceDeclarationResponse(rsp)
+}
+
+// PutMyInstanceDeclarationWithResponse Place a declaration on the signed-in person's instance under the identifier named, or its next generation.
+//
+// As `putInstanceDeclaration` does for an organization's instance.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /me/installations/{installation}/instances/{instance}/declarations/{declaration} (the `PutMyInstanceDeclaration` operationId).
+func (c *ClientWithResponses) PutMyInstanceDeclarationWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, declarationID DeclarationID, body PutMyInstanceDeclarationJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMyInstanceDeclarationResponse, error) {
+	rsp, err := c.PutMyInstanceDeclaration(ctx, installationSlug, instanceSlug, declarationID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMyInstanceDeclarationResponse(rsp)
+}
+
+// ReissueMyInstanceRegistrationTokenWithResponse Answer a new registration token for one of the signed-in person's instances.
+//
+// As `reissueInstanceRegistrationToken` does for an organization's instance: a new one-time token, answered once, spending any held. An instance of the default cluster is answered 403.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/installations/{installation}/instances/{instance}/registration-token (the `ReissueMyInstanceRegistrationToken` operationId).
+func (c *ClientWithResponses) ReissueMyInstanceRegistrationTokenWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*ReissueMyInstanceRegistrationTokenResponse, error) {
+	rsp, err := c.ReissueMyInstanceRegistrationToken(ctx, installationSlug, instanceSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReissueMyInstanceRegistrationTokenResponse(rsp)
 }
 
 // GetMyPreferencesWithResponse Read the signed-in user's preferences.
@@ -30886,6 +34357,64 @@ func (c *ClientWithResponses) ListAuditRecordsWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseListAuditRecordsResponse(rsp)
+}
+
+// ListBotCreationRequestsWithResponse List the bots an organization asked its members to create. Requires `iam:bot.request`.
+//
+// Every request of the organization in every state, newest first, at most 1000, each with the SOUL it carries. An accepted request names the bot it created, which is an agent of the organization: `ownedBy` is always `organization` (ADR-0257).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/bot-creation-requests (the `ListBotCreationRequests` operationId).
+func (c *ClientWithResponses) ListBotCreationRequestsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListBotCreationRequestsResponse, error) {
+	rsp, err := c.ListBotCreationRequests(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBotCreationRequestsResponse(rsp)
+}
+
+// RequestBotCreationWithBodyWithResponse Ask a member to create a bot for the organization. Requires `iam:bot.request`.
+//
+// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
+func (c *ClientWithResponses) RequestBotCreationWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestBotCreationResponse, error) {
+	rsp, err := c.RequestBotCreationWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRequestBotCreationResponse(rsp)
+}
+
+// RequestBotCreationWithResponse Ask a member to create a bot for the organization. Requires `iam:bot.request`.
+//
+// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
+func (c *ClientWithResponses) RequestBotCreationWithResponse(ctx context.Context, org Org, body RequestBotCreationJSONRequestBody, reqEditors ...RequestEditorFn) (*RequestBotCreationResponse, error) {
+	rsp, err := c.RequestBotCreation(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRequestBotCreationResponse(rsp)
+}
+
+// WithdrawBotCreationRequestWithResponse Take back a request the member has not answered. Requires `iam:bot.request`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/bot-creation-requests/{request}/withdraw (the `WithdrawBotCreationRequest` operationId).
+func (c *ClientWithResponses) WithdrawBotCreationRequestWithResponse(ctx context.Context, org Org, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*WithdrawBotCreationRequestResponse, error) {
+	rsp, err := c.WithdrawBotCreationRequest(ctx, org, botCreationRequestID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWithdrawBotCreationRequestResponse(rsp)
 }
 
 // ListBotRegistrationsWithResponse List an organization's bot registrations in every state. Requires membership of it.
@@ -33771,6 +37300,154 @@ func ParseUpdateMeResponse(rsp *http.Response) (*UpdateMeResponse, error) {
 	return response, nil
 }
 
+// ParseListMyBotCreationRequestsResponse parses an HTTP response from a ListMyBotCreationRequestsWithResponse call
+func ParseListMyBotCreationRequestsResponse(rsp *http.Response) (*ListMyBotCreationRequestsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyBotCreationRequestsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotCreationRequestList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAcceptBotCreationRequestResponse parses an HTTP response from a AcceptBotCreationRequestWithResponse call
+func ParseAcceptBotCreationRequestResponse(rsp *http.Response) (*AcceptBotCreationRequestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AcceptBotCreationRequestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotCreationRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRefuseBotCreationRequestResponse parses an HTTP response from a RefuseBotCreationRequestWithResponse call
+func ParseRefuseBotCreationRequestResponse(rsp *http.Response) (*RefuseBotCreationRequestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RefuseBotCreationRequestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotCreationRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListMyBotRepliesResponse parses an HTTP response from a ListMyBotRepliesWithResponse call
 func ParseListMyBotRepliesResponse(rsp *http.Response) (*ListMyBotRepliesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -34086,6 +37763,762 @@ func ParsePutMyDeclarationResponse(rsp *http.Response) (*PutMyDeclarationRespons
 		}
 		response.JSON422 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseListMyInstallationsResponse parses an HTTP response from a ListMyInstallationsWithResponse call
+func ParseListMyInstallationsResponse(rsp *http.Response) (*ListMyInstallationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyInstallationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Installation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateMyInstallationResponse parses an HTTP response from a CreateMyInstallationWithResponse call
+func ParseCreateMyInstallationResponse(rsp *http.Response) (*CreateMyInstallationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateMyInstallationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Installation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteMyInstallationResponse parses an HTTP response from a DeleteMyInstallationWithResponse call
+func ParseDeleteMyInstallationResponse(rsp *http.Response) (*DeleteMyInstallationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteMyInstallationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMyInstallationResponse parses an HTTP response from a GetMyInstallationWithResponse call
+func ParseGetMyInstallationResponse(rsp *http.Response) (*GetMyInstallationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMyInstallationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Installation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyInstancesResponse parses an HTTP response from a ListMyInstancesWithResponse call
+func ParseListMyInstancesResponse(rsp *http.Response) (*ListMyInstancesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyInstancesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Instance
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateMyInstanceResponse parses an HTTP response from a CreateMyInstanceWithResponse call
+func ParseCreateMyInstanceResponse(rsp *http.Response) (*CreateMyInstanceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateMyInstanceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CreatedInstance
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers CreateMyInstanceResponse201Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseDeleteMyInstanceResponse parses an HTTP response from a DeleteMyInstanceWithResponse call
+func ParseDeleteMyInstanceResponse(rsp *http.Response) (*DeleteMyInstanceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteMyInstanceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMyInstanceResponse parses an HTTP response from a GetMyInstanceWithResponse call
+func ParseGetMyInstanceResponse(rsp *http.Response) (*GetMyInstanceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMyInstanceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Instance
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyInstanceDeclarationsResponse parses an HTTP response from a ListMyInstanceDeclarationsWithResponse call
+func ParseListMyInstanceDeclarationsResponse(rsp *http.Response) (*ListMyInstanceDeclarationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyInstanceDeclarationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeclarationList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateMyInstanceDeclarationResponse parses an HTTP response from a CreateMyInstanceDeclarationWithResponse call
+func ParseCreateMyInstanceDeclarationResponse(rsp *http.Response) (*CreateMyInstanceDeclarationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateMyInstanceDeclarationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Declaration
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteMyInstanceDeclarationResponse parses an HTTP response from a DeleteMyInstanceDeclarationWithResponse call
+func ParseDeleteMyInstanceDeclarationResponse(rsp *http.Response) (*DeleteMyInstanceDeclarationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteMyInstanceDeclarationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMyInstanceDeclarationResponse parses an HTTP response from a GetMyInstanceDeclarationWithResponse call
+func ParseGetMyInstanceDeclarationResponse(rsp *http.Response) (*GetMyInstanceDeclarationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMyInstanceDeclarationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Declaration
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutMyInstanceDeclarationResponse parses an HTTP response from a PutMyInstanceDeclarationWithResponse call
+func ParsePutMyInstanceDeclarationResponse(rsp *http.Response) (*PutMyInstanceDeclarationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutMyInstanceDeclarationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Declaration
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Declaration
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReissueMyInstanceRegistrationTokenResponse parses an HTTP response from a ReissueMyInstanceRegistrationTokenWithResponse call
+func ParseReissueMyInstanceRegistrationTokenResponse(rsp *http.Response) (*ReissueMyInstanceRegistrationTokenResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReissueMyInstanceRegistrationTokenResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest InstanceRegistrationToken
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers ReissueMyInstanceRegistrationTokenResponse201Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers201 = &headers
 	}
 
 	return response, nil
@@ -35539,6 +39972,189 @@ func ParseListAuditRecordsResponse(rsp *http.Response) (*ListAuditRecordsRespons
 			return nil, err
 		}
 		response.JSON504 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBotCreationRequestsResponse parses an HTTP response from a ListBotCreationRequestsWithResponse call
+func ParseListBotCreationRequestsResponse(rsp *http.Response) (*ListBotCreationRequestsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBotCreationRequestsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotCreationRequestList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRequestBotCreationResponse parses an HTTP response from a RequestBotCreationWithResponse call
+func ParseRequestBotCreationResponse(rsp *http.Response) (*RequestBotCreationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RequestBotCreationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BotCreationRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWithdrawBotCreationRequestResponse parses an HTTP response from a WithdrawBotCreationRequestWithResponse call
+func ParseWithdrawBotCreationRequestResponse(rsp *http.Response) (*WithdrawBotCreationRequestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WithdrawBotCreationRequestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotCreationRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

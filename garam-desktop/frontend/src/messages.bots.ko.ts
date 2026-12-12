@@ -74,6 +74,16 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botCluster.left":
     "{name}은(는) 기본 클러스터에 선언되어 있지만 이 PC에는 그 이름의 봇이 없습니다.",
   "botCluster.leftTakeOff": "기본 클러스터에서 {name} 내리기",
+  "botCluster.where": "올릴 곳",
+  "botCluster.default": "기본 클러스터",
+  "botCluster.clusterAt":
+    "직접 등록한 클러스터 {cluster}에 선언되어 있습니다. 마지막으로 보낸 설정 그대로입니다.",
+  "botCluster.placeAt": "{cluster}에 올리기",
+  "botCluster.removeAt": "{cluster}에서 내리기",
+  "botCluster.placedAt": "{cluster}에 올렸습니다.",
+  "botCluster.removedAt":
+    "{cluster}에서 내렸습니다. 봇은 이 PC에 남아 있습니다.",
+  "botCluster.readFailedAt": "{cluster}을(를) 읽지 못했습니다: {reason}",
   "botCluster.placeFailed": "올리지 못했습니다: {reason}",
   "botCluster.removeFailed": "내리지 못했습니다: {reason}",
   "botCluster.readFailed": "기본 클러스터를 읽지 못했습니다: {reason}",

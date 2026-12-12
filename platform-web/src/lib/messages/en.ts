@@ -1,3 +1,4 @@
+import { botRequestsEn } from "./bot-requests.en";
 import { consoleEn } from "./console.en";
 import { controlEn } from "./control.en";
 import { registeredBotsEn } from "./registered-bots.en";
@@ -9,6 +10,7 @@ export const en = {
   ...controlEn,
   ...registeredBotsEn,
   ...sharedEn,
+  ...botRequestsEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

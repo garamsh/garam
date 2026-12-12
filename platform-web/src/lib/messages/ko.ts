@@ -1,3 +1,4 @@
+import { botRequestsKo } from "./bot-requests.ko";
 import { consoleKo } from "./console.ko";
 import { controlKo } from "./control.ko";
 import type { MessageKey } from "./en";
@@ -10,4 +11,5 @@ export const ko: Record<MessageKey, string> = {
   ...controlKo,
   ...registeredBotsKo,
   ...sharedKo,
+  ...botRequestsKo,
 };

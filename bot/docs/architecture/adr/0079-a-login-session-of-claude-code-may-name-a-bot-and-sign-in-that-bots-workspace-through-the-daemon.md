@@ -1,6 +1,6 @@
 # ADR 0079: A login session of Claude Code may name a Bot and sign in that Bot's workspace through the daemon
 
-> Status: accepted; amends ADR 0077 decision 7
+> Status: accepted; amends ADR 0077 decision 7; ADR 0081 decides a Bot's auth kind
 > Date: 2026-12-12
 
 Decided for garamsh/garam#2748, part of #2733; the decision is the lead's comment on #2748 (sauce, 2026-12-12).
@@ -22,8 +22,7 @@ Decided for garamsh/garam#2748, part of #2733; the decision is the lead's commen
 ## Consequences
 
 - A container or mvmd Bot's login lives in its workspace volume, outside the daemon, and a workspace made again is signed in again.
-- **Decided on 2026-12-12:** a Bot's auth kind is left as it is in this change. `spec.agent.accounts` does not cover this sign-in, since a Bot signs in inside its workspace with no account declared, and the declaration has no field for the choice, so no rule is invented here; https://github.com/garamsh/garam/issues/2755 asks for one. ADR 0058 stands: a cluster accepts no subscription login.
-- The auth kind is still the place's login's: at a place with no `claude-code` login, a Bot signed in inside its workspace is not `subscription`, so its Machine is given no Anthropic hosts, and at a place that keeps the login an API-key Bot is also `subscription`. This decision changes none of OBJ-9; a Bot declaration that says which login it uses, or an auth kind that follows a signed-in workspace, would settle both. A Bot declaration that says which login it uses would settle it and is for a later decision.
+- **A Bot's auth kind (ADR 0081).** `spec.agent.auth` (declaration release 0.10.0) lets a Bot that signs in inside its workspace declare `subscription`, which the daemon reports and the Machine's Anthropic hosts follow (decision 4's four hosts). A Bot that declares nothing is still the place's login's: at a place with no `claude-code` login it is not `subscription`. ADR 0058 stands: a cluster accepts no subscription login.
 - When two Bots sign in at once, the login's one `session` shows one of them; a client follows its own Bot's by the entry of `botSessions` that names it (release 0.16.0), where an earlier daemon leaves it the answers to its start and its code.
 
 ## Rejected

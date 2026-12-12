@@ -242,6 +242,45 @@ func TestStartBotLogin_LeavesTheBotsAuthKindAsThePlacesLoginDecidesIt(t *testing
 		"a Bot signed in inside its workspace, with no account declared and no login at the place, is not made a subscription Bot")
 }
 
+func TestAuthKind_AUTH1_ADeclaredSubscriptionIsSubscriptionAndGivesTheMachineTheAnthropicHosts(t *testing.T) {
+	s, _, _, _ := signInPlace(t, "x")
+	s.SetHost(v1alpha1.HostRunning, "instance-1", "")
+	declare := func(name, auth string) {
+		manifest := strings.ReplaceAll(claudeBotDeclaration, `"harness":"claude-code"`, `"harness":"claude-code"`+auth)
+		_, _, err := s.PutObject(v1alpha1.KindBot, name, []byte(strings.ReplaceAll(manifest, "kai", name)), Precondition{})
+		require.NoError(t, err)
+	}
+	declare("plain", "")
+	declare("signed", `,"auth":"subscription"`)
+	declare("keyed", `,"auth":"apiKey"`)
+	hosts := func(name string) []string {
+		access, ok, err := s.AccessBot(name)
+		require.NoError(t, err)
+		require.True(t, ok)
+		return gatewayHostsOf(access, workspace.Capabilities{GatewayHosts: true})
+	}
+
+	assert.Nil(t, hosts("plain"), "control: with no login of the place and no declaration, the Bot gets no Anthropic hosts")
+	assert.Equal(t, ClaudeSubscriptionHosts, hosts("signed"), "AUTH-1: a declared subscription is subscription at a place with no login")
+	assert.Nil(t, hosts("keyed"), "a declared apiKey is the place's own answer, apiKey here")
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	assert.Equal(t, v1alpha1.AuthKindAPIKey, s.authKindLocked(s.objects[v1alpha1.KindBot+"/plain"].value.(*declaration.Bot)))
+	assert.Equal(t, v1alpha1.AuthKindSubscription, s.authKindLocked(s.objects[v1alpha1.KindBot+"/signed"].value.(*declaration.Bot)))
+}
+
+func TestAuthKind_AUTH1_ADeclaredAPIKeyLowersNothingWhereThePlaceKeepsTheLogin(t *testing.T) {
+	s, _, _ := claudeSignInPlace(t)
+	manifest := strings.ReplaceAll(claudeBotDeclaration, `"harness":"claude-code"`, `"harness":"claude-code","auth":"apiKey"`)
+	_, _, err := s.PutObject(v1alpha1.KindBot, "kai", []byte(manifest), Precondition{})
+	require.NoError(t, err)
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	assert.Equal(t, v1alpha1.AuthKindSubscription, s.authKindLocked(s.objects[v1alpha1.KindBot+"/kai"].value.(*declaration.Bot)),
+		"ADR 0058 decision 6: what cannot be told is subscription")
+}
+
 // shExec runs a workspace's commands on the host, which stands in for the workspace.
 type shExec struct{}
 

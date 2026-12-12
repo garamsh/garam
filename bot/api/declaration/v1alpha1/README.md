@@ -148,6 +148,12 @@ A service is reached by the bot's workspace directly, with the service's own cli
 - **ACCT-2.** `paidKeys` is false when absent. A reader MUST NOT use an account that is a paid API key for a Bot whose `paidKeys` is not true, whatever its list names.
 - **ACCT-3.** A reader that keeps no accounts for the harness ignores both fields.
 
+## Auth
+
+`spec.agent.auth` says how a Bot's harness reaches its model (ADR 0081). Release 0.10.0.
+
+- **AUTH-1.** `auth` is `subscription`, a login of an account the person signed in, or `apiKey`, a key the place holds; absent means the place decides from its own login for the harness. A reader that reports how a Bot reaches its model, and the daemon's `authKind` is one (interface 12 OBJ-9), MUST report `subscription` for a Bot that declares `subscription`, whether or not the place keeps a login for its harness, since a Bot may sign its harness in inside its own workspace (ADR 0079). It MUST NOT report `apiKey` for a Bot only because it declares `apiKey`: where the place keeps the harness's login the Bot may use it, and what cannot be told is `subscription` (ADR 0058 decision 6). A cluster accepts no subscription login (ADR 0058), so its operator does not read the field, and a Bot there reaches the model gateway with an API key whatever it declares.
+
 ## Images
 
 - **IMG-1.** No field of any kind names a container image, and an implementation MUST refuse an object that carries one (SCH-3 refuses it as an unknown field). Which images run is the configuration of what runs the objects, not of the declaration (`garamsh/garam-bot-operator` ADR 0091).

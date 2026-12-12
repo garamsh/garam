@@ -320,6 +320,41 @@ func objectsReportTheAuthKind(t *testing.T, _ string) {
 	assert.Equal(t, v1alpha1.AuthKindAPIKey, getEntry(t, "Bot", other).AuthKind, "a read answers it too (OBJ-9)")
 }
 
+// objectsReportADeclaredSubscription holds OBJ-9 since 0.17.0: a Bot that declares `subscription` is
+// reported so where the place keeps no login for its harness, and a declared `apiKey` lowers nothing
+// where the place keeps one.
+func objectsReportADeclaredSubscription(t *testing.T, harness string) {
+	put := func(harness, auth string) v1alpha1.Entry {
+		t.Helper()
+		name := unique("mira")
+		manifest := fmt.Sprintf(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":%q},`+
+			`"spec":{"persona":{"role":"Game Lead"},"agent":{"harness":%q,"auth":%q}}}`, name, harness, auth)
+		got := api(t, http.MethodPut, "/objects/Bot/"+name, []byte(manifest))
+		require.Equal(t, http.StatusCreated, got.status, got.raw)
+		var entry v1alpha1.Entry
+		got.unmarshal(t, &entry)
+		assert.Equal(t, entry.AuthKind, getEntry(t, "Bot", name).AuthKind, "a read answers it too")
+		return entry
+	}
+	// Control: a Bot of a harness the place keeps no login for, declaring nothing, is the gateway's.
+	assert.Equal(t, v1alpha1.AuthKindAPIKey, putOther(t).AuthKind, "OBJ-9 as before")
+	assert.Equal(t, v1alpha1.AuthKindSubscription, put("codex", "subscription").AuthKind,
+		"a declared subscription holds where the place keeps no login for the harness (OBJ-9)")
+	assert.Equal(t, v1alpha1.AuthKindSubscription, put(harness, "apiKey").AuthKind,
+		"a declared apiKey lowers nothing where the place keeps the harness's login (OBJ-9)")
+}
+
+// putOther is a Bot of the harness `codex`, which the place keeps no login for, declaring no auth.
+func putOther(t *testing.T) v1alpha1.Entry {
+	t.Helper()
+	name := unique("mira")
+	got := api(t, http.MethodPut, "/objects/Bot/"+name, botHarness(name, "", "Game Lead", "codex"))
+	require.Equal(t, http.StatusCreated, got.status, got.raw)
+	var entry v1alpha1.Entry
+	got.unmarshal(t, &entry)
+	return entry
+}
+
 // loginsRefuseABotSession holds LOGIN-11's refusals: a session names a Bot of a place that holds it,
 // for claude-code alone, and never together with an account, and a refusal starts no session. A
 // session that signs a Bot's workspace in needs a running workspace and Claude Code in it, and is held

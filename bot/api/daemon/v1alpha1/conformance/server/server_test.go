@@ -135,6 +135,7 @@ func TestServer(t *testing.T) {
 	t.Run("server/logins/list-every-bot-session-the-place-holds", since0160(loginsListEveryBotSession))
 	t.Run("server/logins/are-the-place-owners-alone", since040(loginsAreTheOwnersAlone))
 	t.Run("server/objects/report-each-bots-auth-kind", since040(objectsReportTheAuthKind))
+	t.Run("server/objects/report-a-declared-subscription", since0170(objectsReportADeclaredSubscription))
 }
 
 // answer is one answer of the daemon.
@@ -1212,6 +1213,12 @@ func since0150(test func(t *testing.T, harness string)) func(*testing.T) {
 // serves an earlier one, and runs it with the first harness the place keeps a login for.
 func since0160(test func(t *testing.T, harness string)) func(*testing.T) {
 	return sinceLoginRelease(16, test)
+}
+
+// since0170 skips a test of a Bot's declared auth kind, release 0.17.0's, against a daemon that serves
+// an earlier one, and runs it with the first harness the place keeps a login for.
+func since0170(test func(t *testing.T, harness string)) func(*testing.T) {
+	return sinceLoginRelease(17, test)
 }
 
 // sinceLoginRelease skips test against a daemon that serves a release before 0.minor.0, and runs it

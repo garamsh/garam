@@ -129,7 +129,7 @@ export enum EventKind {
 
     /**
      * EventWorkerStart is the bot's worker starting the task a message
-     * gave it: the hub gave the task to the bot's daemon.
+     * gave it, as its daemon reports the start.
      */
     EventWorkerStart = "workerStart",
 };

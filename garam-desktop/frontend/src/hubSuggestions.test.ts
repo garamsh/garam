@@ -16,7 +16,7 @@ describe("hubCore document suggestions", () => {
     const suggestions = [{ id: "s1" }];
     service.DocumentSuggestions.mockResolvedValue({
       version: 3,
-      stateVector: "AQ==",
+      snapshot: "AQID",
       suggestions,
     });
     expect(await hubCore.documentSuggestions("d1")).toEqual(suggestions);
@@ -29,5 +29,33 @@ describe("hubCore document suggestions", () => {
       suggestions: null,
     });
     expect(await hubCore.documentSuggestions("d1")).toEqual([]);
+  });
+});
+
+describe("hubCore document suggestion set", () => {
+  beforeEach(() => service.DocumentSuggestions.mockReset());
+
+  it("decodes the snapshot the core answers in base64", async () => {
+    const suggestions = [{ id: "s1" }];
+    service.DocumentSuggestions.mockResolvedValue({
+      version: 3,
+      snapshot: "AQID",
+      suggestions,
+    });
+    const set = await hubCore.documentSuggestionSet("d1");
+    expect(set.snapshot).toEqual(new Uint8Array([1, 2, 3]));
+    expect(set.suggestions).toEqual(suggestions);
+  });
+
+  it("answers no snapshot and no suggestions where the core sent none", async () => {
+    service.DocumentSuggestions.mockResolvedValue({
+      version: 1,
+      snapshot: null,
+      suggestions: null,
+    });
+    expect(await hubCore.documentSuggestionSet("d1")).toEqual({
+      snapshot: undefined,
+      suggestions: [],
+    });
   });
 });

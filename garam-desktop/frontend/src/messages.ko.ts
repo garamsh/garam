@@ -99,7 +99,8 @@ export const ko: Record<Word, string> = {
   "advanced.checkFailed": "새 버전을 확인하지 못했습니다: {reason}",
   "advanced.devBuild": "개발용 빌드라서 garam.sh에 묻지 않습니다.",
   "advanced.newest": "garam {version}이(가) 최신 버전입니다.",
-  "advanced.available": "garam {latest}을(를) 받을 수 있습니다. 지금은 {current}입니다.",
+  "advanced.available":
+    "garam {latest}을(를) 받을 수 있습니다. 지금은 {current}입니다.",
   "advanced.download": "garam.sh에서 받기",
   "advanced.checkNow": "지금 확인",
   "advanced.daemon": "데몬",
@@ -113,9 +114,12 @@ export const ko: Record<Word, string> = {
   "advanced.daemonStart": "데몬 시작",
   "advanced.daemonStarting": "시작하는 중…",
   "advanced.daemonStartFailed": "데몬을 시작하지 못했습니다: {reason}",
-  "advanced.daemonNotAdmitted": "{user} 계정이 데몬에 허용되어 있지 않습니다. 봇 화면에서 이 계정을 허용하세요.",
-  "advanced.daemonOlder": "데몬이 이 앱보다 오래되어 앱이 쓰는 릴리스를 제공하지 않습니다.",
-  "advanced.daemonNewer": "이 앱이 데몬보다 오래되어 데몬이 제공하는 릴리스를 쓰지 못합니다.",
+  "advanced.daemonNotAdmitted":
+    "{user} 계정이 데몬에 허용되어 있지 않습니다. 봇 화면에서 이 계정을 허용하세요.",
+  "advanced.daemonOlder":
+    "데몬이 이 앱보다 오래되어 앱이 쓰는 릴리스를 제공하지 않습니다.",
+  "advanced.daemonNewer":
+    "이 앱이 데몬보다 오래되어 데몬이 제공하는 릴리스를 쓰지 못합니다.",
   "advanced.daemonRefresh": "다시 읽기",
   "permissions.reload": "새로고침",
   "permissions.mayTitle": "여기서 할 수 있는 일",
@@ -154,4 +158,17 @@ export const ko: Record<Word, string> = {
   "computers.connected": "연결됨",
   "computers.disconnected": "연결 끊김",
   "computers.unknown": "아직 보고 없음",
+
+  "profile.title": "프로필",
+  "profile.notSignedIn": "로그인하지 않았습니다.",
+  "profile.signIn": "로그인",
+  "profile.name": "이름",
+  "profile.nameUnreadable": "이름을 읽지 못했습니다.",
+  "profile.change": "변경",
+  "profile.save": "저장",
+  "profile.cancel": "취소",
+  "profile.organizations": "조직",
+  "profile.none": "없음",
+  "profile.signOut": "로그아웃",
+  "profile.renameFailed": "이름을 변경하지 못했습니다: {reason}",
 };

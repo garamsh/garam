@@ -368,6 +368,8 @@ func (s *service) accountSignInLocked(l *login, harness, account string) (func(c
 		switch {
 		case errors.Is(err, accounts.ErrDuplicate):
 			return errors.New("the place already holds this account")
+		case errors.Is(err, accounts.ErrNotFound):
+			return errors.New("the account was removed while it was signed in again")
 		case errors.Is(err, accounts.ErrInvalid) && account != v1alpha1.NewAccount:
 			return errors.New("the login is of another account than the one signed in again")
 		case err != nil:

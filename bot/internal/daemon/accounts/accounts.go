@@ -247,7 +247,8 @@ func (s *Store) Replace(harness, from string) (Account, error) {
 }
 
 // ReplaceAccount is Replace for the account id: a login of another account is refused and nothing
-// changes, so a sign-in of one account cannot overwrite another.
+// changes, so a sign-in of one account cannot overwrite another; an account removed since is not
+// brought back (ErrNotFound).
 func (s *Store) ReplaceAccount(harness, id, from string) (Account, error) {
 	return s.add(harness, from, "", true, id)
 }
@@ -273,6 +274,9 @@ func (s *Store) add(harness, from, label string, replace bool, want string) (Acc
 		return Account{}, fmt.Errorf("%w: the login is of another account than the one signed in again", ErrInvalid)
 	}
 	_, statErr := os.Lstat(filepath.Join(s.Dir(harness), id))
+	if want != "" && id != DefaultID && statErr != nil {
+		return Account{}, fmt.Errorf("%w: the account %q was removed", ErrNotFound, want)
+	}
 	switch {
 	case id == DefaultID && !replace:
 		return Account{}, ErrDuplicate

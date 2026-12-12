@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -153,4 +154,14 @@ func TestTokenFiles_AsksForNoModelTokenWhereTheSessionNeedsNone(t *testing.T) {
 
 	_, _, _, err = tokenFiles(tokens, access.Workspace{}, true)
 	assert.Error(t, err, "control: a session that needs the model token is not given tokens without one")
+}
+
+func TestTaskRun_KeepsEachMessagesRunsUniqueWithinTheIdentifierBound(t *testing.T) {
+	head := strings.Repeat("a", 125)
+	first, second := taskRun(head+"x", 1), taskRun(head+"y", 1)
+	assert.NotEqual(t, first, second, "two long identifiers with one head have runs of their own")
+	assert.NotEqual(t, taskRun(head+"x", 1), taskRun(head+"x", 2))
+	assert.Len(t, first, 128)
+	assert.True(t, taskID.MatchString(first))
+	assert.Equal(t, "retry1.m", taskRun("m", 1))
 }

@@ -2,6 +2,8 @@ package bot
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -65,6 +67,9 @@ type DriverConfig struct {
 	// UserLogin has the session's harness use the user's own login in place of the model gateway
 	// (interface 2's MODEL-1), as a host at a PC sets it (interface 9's PLACE-1).
 	UserLogin bool
+	// RetryWait is how long the driver waits for the daemon's answer when a task failed with nothing done
+	// that a second run could not repeat (ADR 0072). Zero, a failed task is not asked about.
+	RetryWait time.Duration
 	Sleep     func(ctx context.Context, d time.Duration) error
 	Logger    *slog.Logger
 }
@@ -105,6 +110,13 @@ type Driver struct {
 	ended   map[string]agent.Outcome
 	said    map[string][]string
 	refused int
+	// run is the adapter's identifier of the current message's task: the message's, and for a run that
+	// follows a failed one another of its own. acted holds the runs whose events showed a tool call, and
+	// reported whether the failed run's end was told to the Tasks already.
+	run      string
+	attempt  int
+	acted    map[string]bool
+	reported bool
 
 	mu     sync.Mutex
 	status SessionStatus
@@ -336,7 +348,7 @@ func (d *Driver) open(ctx context.Context, spec agent.SessionSpec) error {
 		return err
 	}
 	if status == http.StatusCreated {
-		d.next, d.ended, d.said = 0, map[string]agent.Outcome{}, map[string][]string{}
+		d.next, d.ended, d.said, d.acted = 0, map[string]agent.Outcome{}, map[string][]string{}, map[string]bool{}
 		d.cfg.Logger.Info("session opened", "session", sessionID)
 	}
 	return nil
@@ -353,7 +365,7 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		if done, err := d.kept(ctx, m); err != nil || done {
 			return err
 		}
-		d.current, d.given, d.refused = &m, false, 0
+		d.current, d.given, d.refused, d.run = &m, false, 0, m.ID
 		// The message's identifier names the task of the Bot's tool calls (interface 9's TASK-1).
 		message := ""
 		if ValidTaskID(m.ID) {
@@ -365,7 +377,7 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 			return d.finish(ctx, OutcomeRejected)
 		}
 	}
-	if outcome, ok := d.ended[d.current.ID]; ok {
+	if outcome, ok := d.ended[d.run]; ok {
 		// The session ended the task before: given by an earlier process, or ended while another
 		// task was current.
 		return d.finish(ctx, outcome)
@@ -399,14 +411,88 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		if event.Type == agent.EventMessage && d.cfg.Records != nil {
 			d.said[event.Task] = append(d.said[event.Task], event.Text)
 		}
+		if event.Type == agent.EventToolCall || event.Type == agent.EventToolResult {
+			d.acted[event.Task] = true
+		}
 		if event.Type == agent.EventTaskDone {
 			d.ended[event.Task] = event.Outcome
 		}
 	}
-	if outcome, ok := d.ended[d.current.ID]; ok && d.given {
-		return d.finish(ctx, outcome)
+	if outcome, ok := d.ended[d.run]; ok && d.given {
+		return d.settle(ctx, outcome)
 	}
 	return nil
+}
+
+// retryPoll is how often the driver reads the record for the daemon's answer to a failed task.
+const retryPoll = 200 * time.Millisecond
+
+// settle ends the current task as outcome, unless it failed having done nothing a second run could not
+// repeat and the daemon moved the Bot to another engine account: then the message runs again and
+// its record shows the last run's result alone (ADR 0072). A run counts as having done nothing where its
+// events show no tool call and at most one message, the engine's own notice; a harness's edits to its
+// workspace are not in its events, so a run that said more is not run again.
+func (d *Driver) settle(ctx context.Context, outcome agent.Outcome) error {
+	if outcome == agent.OutcomeFailed && d.cfg.RetryWait > 0 && d.cfg.Records != nil && ValidTaskID(d.current.ID) &&
+		!d.acted[d.run] && len(d.said[d.run]) <= 1 {
+		again, err := d.askAgain(ctx)
+		if err != nil {
+			return err
+		}
+		if again {
+			return nil
+		}
+	}
+	return d.finish(ctx, outcome)
+}
+
+// askAgain tells the daemon the task failed and waits up to RetryWait for its answer, and where the
+// answer is to run it again, starts the task over under an identifier of its own. A message the daemon
+// holds no record of, an answer that does not come and one that says no leave the failure as the end.
+func (d *Driver) askAgain(ctx context.Context) (bool, error) {
+	m := *d.current
+	if err := d.cfg.Records.Ask(m.ID, strings.Join(d.said[d.run], "\n\n")); err != nil {
+		if errors.Is(err, ErrNoMessage) {
+			return false, nil
+		}
+		return false, err
+	}
+	d.cfg.Tasks.TaskEnded(TaskFailed, nil)
+	d.reported = true
+	deadline := d.cfg.Now().Add(d.cfg.RetryWait)
+	for {
+		record, err := d.cfg.Records.Get(m.ID)
+		if err != nil {
+			return false, err
+		}
+		if record.Retry == RetryRun {
+			d.attempt++
+			d.cfg.Logger.Info("task failed at an account; run again", "task", m.ID, "attempt", d.attempt)
+			d.run = taskRun(m.ID, d.attempt)
+			d.given, d.refused, d.reported = false, 0, false
+			d.cfg.Tasks.TaskStarted(summaryOf(m), m.ID)
+			return true, nil
+		}
+		if record.Retry != RetryAsked || !d.cfg.Now().Before(deadline) {
+			return false, nil
+		}
+		if err := d.cfg.Sleep(ctx, retryPoll); err != nil {
+			return false, err
+		}
+	}
+}
+
+// taskRun is the adapter's identifier of the attempt-th run again of the message id's task, of at most
+// 128 characters like any task's.
+func taskRun(id string, attempt int) string {
+	run := fmt.Sprintf("retry%d.%s", attempt, id)
+	if len(run) <= 128 {
+		return run
+	}
+	// A longer identifier keeps the head of the message's and a hash of the whole, so two messages whose
+	// identifiers share a head do not share a run's.
+	sum := sha256.Sum256([]byte(id))
+	return run[:128-17] + "." + hex.EncodeToString(sum[:8])
 }
 
 // give gives the current message's task. A task given before, on an earlier connection or by an
@@ -422,7 +508,7 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 // A Bot that names a worker model has it given with each task (WMODEL-1), and an adapter before 0.8.0
 // rejects the message likewise, rather than run the task on another model.
 func (d *Driver) give(ctx context.Context) error {
-	task := agent.TaskRequest{ID: d.current.ID, Input: d.current.Input}
+	task := agent.TaskRequest{ID: d.run, Input: d.current.Input}
 	if d.cfg.Environments != nil && ValidTaskID(d.current.ID) {
 		env, err := d.cfg.Environments.Environment(ctx, d.current.ID)
 		if err != nil {
@@ -516,9 +602,12 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	if err := d.cfg.Messages.Done(ctx, m, outcome); err != nil {
 		d.cfg.Logger.Error("message not acknowledged", "task", m.ID, "error", err)
 	}
-	d.cfg.Tasks.TaskEnded(taskOutcome(outcome), nil)
-	delete(d.said, m.ID)
-	d.current, d.given, d.refused = nil, false, 0
+	if !d.reported {
+		d.cfg.Tasks.TaskEnded(taskOutcome(outcome), nil)
+	}
+	delete(d.said, d.run)
+	delete(d.acted, d.run)
+	d.current, d.given, d.refused, d.run, d.attempt, d.reported = nil, false, 0, "", 0, false
 	return nil
 }
 
@@ -531,7 +620,7 @@ func (d *Driver) keep(id string, outcome agent.Outcome) error {
 	if outcome == OutcomeRejected {
 		outcome = agent.OutcomeFailed
 	}
-	return d.cfg.Records.Finish(id, outcome, strings.Join(d.said[id], "\n\n"), d.cfg.Now().UTC())
+	return d.cfg.Records.Finish(id, outcome, strings.Join(d.said[d.run], "\n\n"), d.cfg.Now().UTC())
 }
 
 // kept acknowledges a message whose record is already done, one an earlier process ended and did not

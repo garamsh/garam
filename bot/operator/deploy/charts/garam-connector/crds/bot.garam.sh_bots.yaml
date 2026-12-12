@@ -92,6 +92,14 @@ spec:
                       one or the place's order reaches one. Absent or false, a key is never used (ACCT-2). Added in
                       release 0.8.0.
                     type: boolean
+                  workerModel:
+                    description: |-
+                      WorkerModel names the model the harness runs for a task, in the harness's own words. Empty
+                      means the task runs on Model. A harness that cannot choose a model refuses a non-empty value
+                      rather than ignoring it (WMODEL-1). Added in release 0.8.0.
+                    maxLength: 128
+                    pattern: ^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]*$
+                    type: string
                 required:
                 - harness
                 type: object

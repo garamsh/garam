@@ -143,6 +143,9 @@ type TaskRequest struct {
 	// are given, by name: values the bot's owner gave the bot (ENV-1). The adapter keeps them in
 	// memory for the task alone (ENV-2). Added in release 0.8.0.
 	Environment map[string]string `json:"environment,omitempty"`
+	// Model is the model the harness runs this task on, in place of the session's model.name, in the
+	// harness's own words (WMODEL-1). Empty, the task runs on the session's. Added in release 0.8.0.
+	Model string `json:"model,omitempty"`
 }
 
 // The bounds of a task's environment (ENV-1).

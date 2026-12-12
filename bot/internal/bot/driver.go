@@ -418,6 +418,9 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 // its task is given, held in memory only until then (interface 9's ENV-3). While the source does not
 // answer, the task is not given. An adapter before 0.8.0 refuses the member (WIRE-1), so a message
 // whose environment is not empty is rejected there rather than run without it.
+//
+// A Bot that names a worker model has it given with each task (WMODEL-1), and an adapter before 0.8.0
+// rejects the message likewise, rather than run the task on another model.
 func (d *Driver) give(ctx context.Context) error {
 	task := agent.TaskRequest{ID: d.current.ID, Input: d.current.Input}
 	if d.cfg.Environments != nil && ValidTaskID(d.current.ID) {
@@ -431,6 +434,13 @@ func (d *Driver) give(ctx context.Context) error {
 			return d.finish(ctx, OutcomeRejected)
 		}
 		task.Environment = env
+	}
+	if model := d.cfg.Bot.Spec.Agent.WorkerModel; model != "" {
+		if !releaseAtLeast(d.release, 0, 8) {
+			d.cfg.Logger.Warn("the adapter takes no task model, added in 0.8.0; message rejected", "task", d.current.ID)
+			return d.finish(ctx, OutcomeRejected)
+		}
+		task.Model = model
 	}
 	body, err := json.Marshal(task)
 	if err != nil {

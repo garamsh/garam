@@ -82,6 +82,14 @@ type Agent struct {
 	// +kubebuilder:validation:Pattern=`^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]*$`
 	Model string `json:"model,omitempty"`
 
+	// WorkerModel names the model the harness runs for a task, in the harness's own words. Empty
+	// means the task runs on Model. A harness that cannot choose a model refuses a non-empty value
+	// rather than ignoring it (WMODEL-1). Added in release 0.8.0.
+	// +optional
+	// +kubebuilder:validation:MaxLength=128
+	// +kubebuilder:validation:Pattern=`^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]*$`
+	WorkerModel string `json:"workerModel,omitempty"`
+
 	// Accounts lists, in order, the ids of the AI accounts of the place the harness may use. Empty
 	// means every account of the place, in the place's order. The daemon uses the first that is
 	// usable and moves to the next where one reaches its usage limit (ACCT-1). Added in release 0.8.0.

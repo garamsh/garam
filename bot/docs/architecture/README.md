@@ -110,6 +110,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0068` — The daemon runs Codex's and opencode's own device sign-in and keeps the login they make in the engine login store
 - `0069` — The daemon performs an engine's login refresh and no workspace holds a refresh token
 - `0070` — The daemon keeps more than one login of an engine and moves a Bot to the next at a usage limit or a refusal
+- `0071` — A Bot declares the model its tasks run on, and the task carries it to the harness
 
 ### Modules
 

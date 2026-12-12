@@ -1063,3 +1063,47 @@ func TestDriver_RejectsAMessageWithAnEnvironmentAnAdapterBefore080CannotTake(t *
 	assert.Equal(t, "task-2", given[0].ID, "control: a message with none is given to the earlier adapter")
 	assert.NotContains(t, out.String(), envValue)
 }
+
+func runWorkerModelDriver(t *testing.T, p *adapterPlace, model string) *bot.Driver {
+	t.Helper()
+	inbox := t.TempDir()
+	writeFile(t, filepath.Join(inbox, "task-1"), "work")
+	waits := &sleeps{}
+	logger := slog.New(slog.NewTextHandler(&logs{}, nil))
+	b := driverBot(agentfake.Harness)
+	b.Spec.Agent.Model = "session-model"
+	b.Spec.Agent.WorkerModel = model
+	driver, err := bot.NewDriver(bot.DriverConfig{
+		Bot: b, Place: p, Sleep: waits.sleep, Logger: logger,
+		Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
+	})
+	require.NoError(t, err)
+	runUntilCleanup(t, driver)
+	return driver
+}
+
+func TestDriver_GivesEachTaskTheBotsWorkerModel(t *testing.T) {
+	for name, want := range map[string]string{"names one": "claude-haiku-5-5", "names none": ""} {
+		t.Run(name, func(t *testing.T) {
+			p := startAdapter(t)
+			driver := runWorkerModelDriver(t, p, want)
+
+			require.Eventually(t, func() bool { return driver.Status().Completed == 1 }, 5*time.Second, time.Millisecond)
+			given := p.tasksGiven()
+			require.Len(t, given, 1)
+			assert.Equal(t, want, given[0].Model)
+			session, _ := p.session()
+			assert.Equal(t, "session-model", session.Spec.Model.Name, "the session keeps the Bot's own model")
+		})
+	}
+}
+
+func TestDriver_RejectsAMessageAnAdapterBefore080CannotGiveAWorkerModel(t *testing.T) {
+	p := startAdapter(t)
+	release := "0.7.0"
+	p.release.Store(&release)
+	driver := runWorkerModelDriver(t, p, "claude-haiku-5-5")
+
+	require.Eventually(t, func() bool { return driver.Status().Rejected == 1 }, 5*time.Second, time.Millisecond)
+	assert.Empty(t, p.tasksGiven(), "the task is never run on another model")
+}

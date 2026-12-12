@@ -13,6 +13,7 @@ import (
 var (
 	sessionPattern = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`)
 	taskPattern    = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
+	modelPattern   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]{0,127}$`)
 	envPattern     = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 )
 
@@ -92,11 +93,15 @@ func (t TaskRequest) Check() error {
 		return errors.New("input is empty")
 	}
 
+	if t.Model != "" && !modelPattern.MatchString(t.Model) {
+		return errors.New("task model is not 1 to 128 of a letter or digit, then letters, digits and . _ : / [ ] -")
+	}
+
 	return CheckEnvironment(t.Environment)
 }
 
 // Same says whether t and other are one task's body as TASK-1 compares them: its identifier and its
-// inputs, and not its environment (ENV-1).
+// inputs, and not its environment (ENV-1) or its model (WMODEL-1).
 func (t TaskRequest) Same(other TaskRequest) bool {
 	return t.ID == other.ID && slices.Equal(t.Input, other.Input)
 }

@@ -10,6 +10,7 @@
 package acpadapter
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -112,7 +113,7 @@ func (h *harness) Start(spec v1alpha1.SessionSpec) (agentserver.Session, error) 
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), h.cfg.StartTimeout)
 	defer cancel()
-	a, err := s.startAgent(ctx, nil)
+	a, err := s.startAgent(ctx, nil, s.spec.Model.Name)
 	if err != nil {
 		s.Close()
 		return nil, err
@@ -159,6 +160,9 @@ type agent struct {
 	// env is the environment of the task the agent was started for, which it and what it starts hold
 	// in their own (ENV-1).
 	env map[string]string
+	// model is the model the agent runs on, empty for its own default, and modelOption the
+	// identifier of the agent's model option, empty where it offers none (WMODEL-1).
+	model, modelOption string
 }
 
 // prepare makes the session's folder, its proxies and the agent's environment.
@@ -220,7 +224,7 @@ func (s *session) prepare() (err error) {
 //
 // The agent's environment is the task's, then the session's, so a variable of the adapter's own of the
 // same name wins: the last of a name is the one a process is given (ENV-1).
-func (s *session) startAgent(ctx context.Context, taskEnv map[string]string) (*agent, error) {
+func (s *session) startAgent(ctx context.Context, taskEnv map[string]string, model string) (*agent, error) {
 	env := make([]string, 0, len(taskEnv)+len(s.env))
 	for _, name := range slices.Sorted(maps.Keys(taskEnv)) {
 		env = append(env, name+"="+taskEnv[name])
@@ -236,7 +240,7 @@ func (s *session) startAgent(ctx context.Context, taskEnv map[string]string) (*a
 		return nil, err
 	}
 	a.env = maps.Clone(taskEnv)
-	if err := s.open(ctx, a); err != nil {
+	if err := s.open(ctx, a, model); err != nil {
 		a.stop()
 		return nil, a.reason(err)
 	}
@@ -308,8 +312,9 @@ func Version(ctx context.Context, profile Profile) string {
 	return init.AgentInfo.Version
 }
 
-// open speaks the ACP session's start to a: initialize, session/new, and model.name's choice.
-func (s *session) open(ctx context.Context, a *agent) error {
+// open speaks the ACP session's start to a: initialize, session/new, and the choice of model, the
+// name of a task's model or of the session's.
+func (s *session) open(ctx context.Context, a *agent, model string) error {
 	var init initializeResult
 	err := a.conn.call(ctx, "initialize", initializeParams{
 		ProtocolVersion:    protocolVersion,
@@ -339,20 +344,30 @@ func (s *session) open(ctx context.Context, a *agent) error {
 		return fmt.Errorf("session/new: %w", err)
 	}
 	a.id = created.SessionID
-	if s.spec.Model.Name == "" {
-		return nil
-	}
 	for _, option := range created.ConfigOptions {
 		if option.Category == "model" {
-			err := a.conn.call(ctx, "session/set_config_option", setConfigOptionParams{SessionID: a.id, ConfigID: option.ID, Value: s.spec.Model.Name}, nil)
-			if err != nil {
-				return fmt.Errorf("choose the model %s: %w", s.spec.Model.Name, err)
-			}
-			return nil
+			a.modelOption = option.ID
 		}
 	}
 
-	return fmt.Errorf("the agent offers no model to choose, and the session names %s", s.spec.Model.Name)
+	return s.choose(ctx, a, model)
+}
+
+// choose has a run on model, the agent's own default where it is empty and it was started on that.
+func (s *session) choose(ctx context.Context, a *agent, model string) error {
+	if model == "" {
+		return nil
+	}
+	if a.modelOption == "" {
+		return fmt.Errorf("the agent offers no model to choose, and the session names %s", model)
+	}
+	err := a.conn.call(ctx, "session/set_config_option", setConfigOptionParams{SessionID: a.id, ConfigID: a.modelOption, Value: model}, nil)
+	if err != nil {
+		return fmt.Errorf("choose the model %s: %w", model, err)
+	}
+	a.model = model
+
+	return nil
 }
 
 func (s *session) workingDir() string {
@@ -371,13 +386,24 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 	s.mu.Lock()
 	a := s.agent
 	s.mu.Unlock()
-	if a != nil && !a.hasExited() && !maps.Equal(a.env, task.Environment) {
+	model := cmp.Or(task.Model, s.spec.Model.Name)
+	if a != nil && !a.hasExited() && (!maps.Equal(a.env, task.Environment) || (model == "" && a.model != "")) {
 		a.stop()
 		a = nil
 	}
+	if a != nil && !a.hasExited() && model != a.model {
+		// A model is chosen on the agent already running; one taken back restarts it, for an agent
+		// has no way to return to its default (WMODEL-1).
+		change, cancel := context.WithTimeout(ctx, s.cfg.StartTimeout)
+		err := s.choose(change, a, model)
+		cancel()
+		if err != nil {
+			return v1alpha1.OutcomeFailed, err.Error()
+		}
+	}
 	if a == nil || a.hasExited() {
 		start, cancel := context.WithTimeout(ctx, s.cfg.StartTimeout)
-		started, err := s.startAgent(start, task.Environment)
+		started, err := s.startAgent(start, task.Environment, model)
 		cancel()
 		if err != nil {
 			return v1alpha1.OutcomeFailed, err.Error()

@@ -88,6 +88,13 @@ export interface LoginSession {
     "createdAt": string;
     "updatedAt": string;
     "expiresAt"?: string | null;
+
+    /**
+     * Account is the account the session signs in, as the start asked for it: NewAccount for a
+     * further account, an account's id to sign that account in again, absent for the engine's own
+     * login (ACCT-5). Since 0.11.0.
+     */
+    "account"?: string;
 }
 
 /**

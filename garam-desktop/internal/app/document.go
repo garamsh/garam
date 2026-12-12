@@ -210,9 +210,10 @@ func (s *DocumentService) SuggestDocumentChange(
 	return s.documents.Suggest(ctx, participant.OwnerID, suggestion)
 }
 
-// DocumentSuggestions answers the open suggestions on the document.
-func (s *DocumentService) DocumentSuggestions(ctx context.Context, id string) ([]document.Suggestion, error) {
-	return s.documents.Suggestions(ctx, id)
+// DocumentSuggestions answers the open suggestions on the document with
+// the version and Yjs state vector of the live text their places refer to.
+func (s *DocumentService) DocumentSuggestions(ctx context.Context, id string) (document.SuggestionSet, error) {
+	return s.documents.SuggestionsAt(ctx, id)
 }
 
 // DecideDocumentSuggestion accepts or refuses a suggestion as the

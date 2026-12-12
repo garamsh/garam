@@ -5,6 +5,8 @@ import (
 	"crypto/rand"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 func (s *service) Suggest(ctx context.Context, author string, ns NewSuggestion) (Suggestion, error) {
@@ -50,7 +52,34 @@ func (s *service) Suggest(ctx context.Context, author string, ns NewSuggestion) 
 }
 
 func (s *service) Suggestions(ctx context.Context, id string) ([]Suggestion, error) {
-	latest, err := s.Get(ctx, id)
+	set, err := s.SuggestionsAt(ctx, id)
+	return set.Suggestions, err
+}
+
+func (s *service) SuggestionsAt(ctx context.Context, id string) (SuggestionSet, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.checkpoint(ctx, id); err != nil {
+		return SuggestionSet{}, err
+	}
+	var set SuggestionSet
+	err := s.inRoom(ctx, id, func(r *room) (err error) {
+		vector, err := r.content.StateVector()
+		if err != nil {
+			return errorx.Wrap(err, "read the document's state", errorx.KindInternal)
+		}
+		set = SuggestionSet{Version: r.latest, StateVector: vector}
+		set.Suggestions, err = s.placedSuggestions(ctx, id, r.latest)
+		return err
+	})
+	s.release(id)
+	return set, err
+}
+
+// placedSuggestions answers the open suggestions on the document id,
+// each placed in the content of its version latest.
+func (s *service) placedSuggestions(ctx context.Context, id string, latest int) ([]Suggestion, error) {
+	current, err := s.repository.Version(ctx, id, latest)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +101,7 @@ func (s *service) Suggestions(ctx context.Context, id string) ([]Suggestion, err
 		if err != nil {
 			return nil, err
 		}
-		all[i].Place = sg.placed(base, changed, latest.Content)
+		all[i].Place = sg.placed(base, changed, current.Content)
 	}
 	return all, nil
 }

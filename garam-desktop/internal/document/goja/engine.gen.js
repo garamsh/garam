@@ -8480,6 +8480,7 @@ ${err.toString()}`);
       applyUpdate(doc2(handle), update);
     },
     state: (handle) => encodeStateAsUpdate(doc2(handle)),
+    stateVector: (handle) => encodeStateVector(doc2(handle)),
     text: (handle) => doc2(handle).getText(FIELD).toString(),
     // edit applies a delta of retain, delete and insert operations, as a
     // JSON array, in one transaction, and answers the update it made.

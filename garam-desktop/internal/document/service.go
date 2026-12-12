@@ -87,6 +87,10 @@ type Service interface {
 	// Suggestions answers the open suggestions on the document id, each
 	// placed in its latest content.
 	Suggestions(ctx context.Context, id string) ([]Suggestion, error)
+	// SuggestionsAt answers the same suggestions with the version and
+	// Yjs state vector of the live text their places refer to, read
+	// together with the places.
+	SuggestionsAt(ctx context.Context, id string) (SuggestionSet, error)
 	// DecideSuggestion accepts or refuses the suggestion id as decider,
 	// who edits the document, or withdraws it where decider wrote it.
 	DecideSuggestion(ctx context.Context, decider, id string, accept bool) (Suggestion, error)

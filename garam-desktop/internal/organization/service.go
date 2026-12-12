@@ -278,14 +278,10 @@ func (s *service) SetRegistered(ctx context.Context, id string, registered []str
 }
 
 func (s *service) EndRegistration(ctx context.Context, id, bot string) (Joined, error) {
-	j, err := s.one(ctx, id)
-	if err != nil {
+	if err := s.repository.EndRegistered(ctx, id, bot); err != nil {
 		return Joined{}, err
 	}
-	if !slices.Contains(j.Registered, bot) {
-		return j, nil
-	}
-	return s.SetRegistered(ctx, id, slices.DeleteFunc(slices.Clone(j.Registered), func(b string) bool { return b == bot }))
+	return s.one(ctx, id)
 }
 
 func (s *service) Leave(ctx context.Context, id string) error {

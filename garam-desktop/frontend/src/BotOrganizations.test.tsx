@@ -46,11 +46,15 @@ test("shows each organization the bot is registered with and whose bot it is", a
   expect(screen.queryByText(/Globex/)).toBeNull();
 });
 
-test("its owner ends the registration from the bot's screen", async () => {
-  const endRegistration = vi.fn(async () => joined({}));
+test("its owner ends the registration from the bot's screen and the row goes", async () => {
+  let held = ["bo"];
+  const endRegistration = vi.fn(async () => {
+    held = [];
+    return joined({});
+  });
   show(
     stubCore({
-      organizations: async () => overview([joined({ registered: ["bo"] })]),
+      organizations: async () => overview([joined({ registered: held })]),
       endRegistration,
     }),
   );
@@ -62,6 +66,9 @@ test("its owner ends the registration from the bot's screen", async () => {
   await vi.waitFor(() =>
     expect(endRegistration).toHaveBeenCalledWith("o1", "bo"),
   );
+  expect(
+    await screen.findByText("This bot is not registered with an organization."),
+  ).toBeDefined();
   expect(
     screen.getByText(/The bot and its memory stay with you/),
   ).toBeDefined();
@@ -76,6 +83,7 @@ test("the organization's main bot has no registration to end, and a bot in none 
     await screen.findByText("The main bot for Acme. Owner: Sam."),
   ).toBeDefined();
   expect(screen.queryByRole("button", { name: /End registration/ })).toBeNull();
+  expect(screen.getByText(/choose another in Settings/)).toBeDefined();
   unmount();
 
   show(stubCore({ organizations: async () => overview([joined({})]) }));

@@ -84,6 +84,23 @@ func (r *Repository) SetRepresentative(ctx context.Context, id, bot string) erro
 	return changed(result, err, "set the representative bot")
 }
 
+// EndRegistered implements organization.Repository.
+func (r *Repository) EndRegistered(ctx context.Context, id, bot string) error {
+	var joined bool
+	err := r.db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM organizations WHERE id = ?)", id).Scan(&joined)
+	if err != nil {
+		return errorx.Wrap(err, "end the registration")
+	}
+	if !joined {
+		return organization.ErrUnknown
+	}
+	_, err = r.db.ExecContext(ctx, "DELETE FROM organization_bots WHERE organization = ? AND bot = ?", id, bot)
+	if err != nil {
+		return errorx.Wrap(err, "end the registration")
+	}
+	return nil
+}
+
 // SetRegistered implements organization.Repository.
 func (r *Repository) SetRegistered(ctx context.Context, id string, bots []string) error {
 	tx, err := r.db.BeginTx(ctx, nil)

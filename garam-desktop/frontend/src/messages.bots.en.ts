@@ -43,6 +43,8 @@ export const botsEn = {
   "botOrganizations.representative": "The main bot for {name}. Owner: {owner}.",
   "botOrganizations.you": "you",
   "botOrganizations.end": "End registration with {name}",
+  "botOrganizations.changeMain":
+    "To stop being an organization’s main bot, choose another in Settings > This PC here.",
   "botOrganizations.keeps":
     "Ending a registration removes the bot from the organization’s members. The bot and its memory stay with you.",
   "botPermissions.title": "Permissions",

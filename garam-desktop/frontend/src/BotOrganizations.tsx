@@ -12,7 +12,7 @@ import { usePolled } from "./usePolled";
 // here.
 export function BotOrganizations({ core, bot }: { core: Core; bot: string }) {
   const t = useT();
-  const { data } = usePolled(core.organizations);
+  const { data, refresh } = usePolled(core.organizations);
   const [failure, setFailure] = useState<string>();
   const [ending, setEnding] = useState<string>();
   const registered = (data?.joined ?? []).filter(
@@ -23,6 +23,7 @@ export function BotOrganizations({ core, bot }: { core: Core; bot: string }) {
     setEnding(id);
     try {
       await core.endRegistration(id, bot);
+      refresh();
       setFailure(undefined);
     } catch (error) {
       setFailure(message(error));
@@ -69,6 +70,11 @@ export function BotOrganizations({ core, bot }: { core: Core; bot: string }) {
           )}
         </div>
       ))}
+      {registered.some((org) => org.representative === bot) && (
+        <p className="text-xs text-muted-foreground">
+          {t("botOrganizations.changeMain")}
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
         {t("botOrganizations.keeps")}
       </p>

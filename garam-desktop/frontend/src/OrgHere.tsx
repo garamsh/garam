@@ -138,9 +138,11 @@ export function OrgHere({
                       className="size-4 accent-primary"
                     />
                     {name}
-                    {registered.includes(id) && owner && (
+                    {registered.includes(id) && (
                       <span className="text-xs text-muted-foreground">
-                        {t("here.ownedBy", { owner })}
+                        {t("here.ownedBy", {
+                          owner: owner || t("botOrganizations.you"),
+                        })}
                       </span>
                     )}
                   </label>

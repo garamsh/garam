@@ -479,3 +479,37 @@ test("sends no worker model where none is picked", async () => {
     expect.objectContaining({ workerModel: "" }),
   );
 });
+
+test("clears the models picked when the engine changes", async () => {
+  const { core, createBot } = pc({ login: loggedIn });
+  render(<App core={core} />);
+  await heading("Make your personal assistant");
+  fill("Name", "Loa");
+  fill("What is it for?", "Plans my week");
+
+  fireEvent.click(screen.getByRole("button", { name: "More settings" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Model" }), {
+    target: { value: "claude-opus-5-5" },
+  });
+  fireEvent.change(
+    screen.getByRole("combobox", { name: "Model for its tasks" }),
+    { target: { value: "claude-sonnet-5-5" } },
+  );
+  const engine = screen.getByLabelText<HTMLSelectElement>("Engine");
+  fireEvent.change(engine, { target: { value: "codex" } });
+  fireEvent.change(engine, { target: { value: "claude-code" } });
+
+  expect(
+    screen.getByRole<HTMLSelectElement>("combobox", { name: "Model" }).value,
+  ).toBe("");
+  expect(
+    screen.getByRole<HTMLSelectElement>("combobox", {
+      name: "Model for its tasks",
+    }).value,
+  ).toBe("");
+  click("Create assistant");
+  await screen.findByLabelText("Message to Loa");
+  expect(createBot).toHaveBeenCalledWith(
+    expect.objectContaining({ model: "", workerModel: "" }),
+  );
+});

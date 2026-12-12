@@ -44,7 +44,7 @@ export function NewBotCard({
   const [picked, setPicked] = useState<string>();
   // The model chosen; empty is the engine's own.
   const [model, setModel] = useState("");
-  // The model its tasks run on; empty is the bot’s own.
+  // The model its tasks run on; empty is the bot's own.
   const [workerModel, setWorkerModel] = useState("");
   const t = useT();
   const [needsSignIn, setNeedsSignIn] = useState(false);
@@ -64,6 +64,7 @@ export function NewBotCard({
   // The engine picked, else the first the PC holds, which the catalog
   // lists the core's default before. With none, the core decides.
   const engine = engines.find((each) => each.id === picked) ?? engines[0];
+  const models = engine?.models ?? [];
   const signsInHere = !engine || engine.signIn.kind === SignInKind.SignInPlace;
   const ready = name.trim() && purpose.trim() && !(signsInHere && needsSignIn);
   const submit = (event: FormEvent) => {
@@ -167,7 +168,7 @@ export function NewBotCard({
               </select>
             </label>
           )}
-          {engine?.models?.length && (
+          {models.length > 0 && (
             <label className="flex flex-col gap-1.5 text-sm font-medium">
               Model
               <select
@@ -176,7 +177,7 @@ export function NewBotCard({
                 className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
               >
                 <option value="">{engine.name}’s own</option>
-                {engine.models?.map((each) => (
+                {models.map((each) => (
                   <option key={each.id} value={each.id}>
                     {each.name}
                   </option>
@@ -184,7 +185,7 @@ export function NewBotCard({
               </select>
             </label>
           )}
-          {engine?.models?.length && (
+          {models.length > 0 && (
             <label className="flex flex-col gap-1.5 text-sm font-medium">
               {t("newBot.workerModel")}
               <select
@@ -193,7 +194,7 @@ export function NewBotCard({
                 className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
               >
                 <option value="">{t("newBot.workerModelSame")}</option>
-                {engine.models?.map((each) => (
+                {models.map((each) => (
                   <option key={each.id} value={each.id}>
                     {each.name}
                   </option>

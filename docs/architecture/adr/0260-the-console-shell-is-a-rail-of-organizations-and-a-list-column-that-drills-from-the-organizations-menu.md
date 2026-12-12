@@ -1,11 +1,11 @@
-# ADR 0259: The console shell is a rail of organizations and a list column that drills from the organization's menu
+# ADR 0260: The console shell is a rail of organizations and a list column that drills from the organization's menu
 
 > Status: accepted
 > Date: 2026-12-13
 
 Drafted for #2809, which Part of #2460 and the owner's mockup 8 specify
 (`~/Documents/garam-frontend/2026-12-13-mockup-8/`, decisions 1 to 11).
-The number is reserved by no issue: 0259 is the next free one on `dev`.
+The number is reserved by no issue: 0259 belongs to #2811, so 0260 is the next free one.
 It supersedes [ADR-0224](./0224-the-console-sidebar-is-chat-documents-and-bots-and-settings-holds-the-rest.md)
 in part, in one place: the sidebar of the console's shell.
 

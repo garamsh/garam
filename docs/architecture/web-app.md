@@ -145,7 +145,7 @@ sent, whose token alone is carried to `/console/invitations/{token}`
 The console's structure is `Organizations → organization → section`,
 carried by a rail and a list column over every `/console/*` route
 ([ADR-0011](./adr/0011-console-shell.md), its sidebar replaced by
-[ADR-0259](./adr/0259-the-console-shell-is-a-rail-of-organizations-and-a-list-column-that-drills-from-the-organizations-menu.md)).
+[ADR-0260](./adr/0260-the-console-shell-is-a-rail-of-organizations-and-a-list-column-that-drills-from-the-organizations-menu.md)).
 The 64 pixel rail holds the garam mark, a badge for each of the caller's
 organizations with the current one marked, the way to join or create
 another, and the account menu (theme, language, Sessions, Sign out)
@@ -563,7 +563,7 @@ it is under Roster.
 - **Shell.** It is ADR-0011's shell, extended:
   - a 64 pixel rail of organization badges with the account menu at its
     foot, and a list column that opens on the organization's menu and
-    drills into an entry (ADR-0259);
+    drills into an entry (ADR-0260);
   - Roster's navigation (§What it serves);
   - a top bar holding the breadcrumb and the command palette, which
     keeps the organization's name on mobile.
@@ -716,7 +716,7 @@ locations).
   Mockup 8 draws them in the organization's menu and the rail, and the
   platform has no API for any of them, so the console offers no entry
   for them until one exists
-  ([ADR-0259](./adr/0259-the-console-shell-is-a-rail-of-organizations-and-a-list-column-that-drills-from-the-organizations-menu.md)).
+  ([ADR-0260](./adr/0260-the-console-shell-is-a-rail-of-organizations-and-a-list-column-that-drills-from-the-organizations-menu.md)).
 - **Where Home's feed and the shared timeline are read from.** Audit
   records message sends alone, with no read route
   ([audit.md](./audit.md)). Watching an agent keeps nothing
@@ -784,8 +784,8 @@ These decide the application itself:
 - [ADR-0224](./adr/0224-the-console-sidebar-is-chat-documents-and-bots-and-settings-holds-the-rest.md)
   — the sidebar is Chat, Documents and Bots, and Settings holds every
   other section; it supersedes ADR-0204's sidebar; its sidebar is
-  superseded by ADR-0259
-- [ADR-0259](./adr/0259-the-console-shell-is-a-rail-of-organizations-and-a-list-column-that-drills-from-the-organizations-menu.md)
+  superseded by ADR-0260
+- [ADR-0260](./adr/0260-the-console-shell-is-a-rail-of-organizations-and-a-list-column-that-drills-from-the-organizations-menu.md)
   — the shell is a rail of organization badges and a list column that
   opens on the organization's menu (Bots, People, Admin) and drills into
   an entry; it supersedes ADR-0224's sidebar

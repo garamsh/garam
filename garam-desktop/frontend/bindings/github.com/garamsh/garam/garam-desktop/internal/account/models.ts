@@ -30,6 +30,15 @@ export interface Availability {
 }
 
 /**
+ * Board is a product with its processes and its items.
+ */
+export interface Board {
+    "product": MakerProduct;
+    "processes": Process[] | null;
+    "items": Item[] | null;
+}
+
+/**
  * Bot is a Bot declared at a place.
  */
 export interface Bot {
@@ -115,11 +124,50 @@ export interface ClusterBot {
 }
 
 /**
+ * Item is a piece of a product's work, at one process.
+ */
+export interface Item {
+    "id": string;
+    "process": string;
+    "title": string;
+    "content": string;
+
+    /**
+     * State is open, waiting or done.
+     */
+    "state": string;
+    "changedAt": string;
+}
+
+/**
  * Language is the language of the app's words the person chose: "en",
  * "ko", or "system" for the one the computer uses. It is kept with the
  * account, so it follows them to any computer.
  */
 export type Language = string;
+
+/**
+ * MakerProduct is a product of an organization (ADR-0266).
+ */
+export interface MakerProduct {
+    "id": string;
+
+    /**
+     * Org is the organization's identifier.
+     */
+    "org": string;
+    "name": string;
+    "manager": string;
+    "promotion": Promotion;
+
+    /**
+     * Published is whether the Store shows it.
+     */
+    "published": boolean;
+    "processes": number;
+    "openItems": number;
+    "createdAt": string;
+}
 
 /**
  * NotificationKind names one of the notifications.
@@ -158,6 +206,105 @@ export interface Notifications {
      * Faults is a bot that stopped responding or failed to start.
      */
     "faults": boolean;
+}
+
+/**
+ * Order is an order of a product, as the orderer and the maker both
+ * read it.
+ */
+export interface Order {
+    "id": string;
+
+    /**
+     * Product is the product ordered, empty once its maker removed it.
+     */
+    "product": string;
+    "productName": string;
+
+    /**
+     * Maker is the maker organization's identifier.
+     */
+    "maker": string;
+    "placedBy": string;
+
+    /**
+     * For is me, organization or bot; ForSubject the GRN it is placed in
+     * the name of.
+     */
+    "for": string;
+    "forSubject": string;
+    "title": string;
+    "request": string;
+
+    /**
+     * State is open, delivered or withdrawn.
+     */
+    "state": string;
+    "result": string;
+    "placedAt": string;
+    "deliveredAt": string | null;
+}
+
+/**
+ * OrderDetail is an order with its steps and its conversation.
+ */
+export interface OrderDetail {
+    "order": Order;
+    "steps": OrderStep[] | null;
+    "messages": OrderMessage[] | null;
+}
+
+/**
+ * OrderDraft is what the orderer writes: a title, what is needed and
+ * in whose name (me, organization or bot, with the subject of the
+ * last two).
+ */
+export interface OrderDraft {
+    "title": string;
+    "request": string;
+    "for": string;
+    "subject": string;
+}
+
+/**
+ * OrderMessage is one message of an order's conversation.
+ */
+export interface OrderMessage {
+    "id": string;
+    "author": string;
+
+    /**
+     * Side is orderer or maker; Kind is message or change.
+     */
+    "side": string;
+    "kind": string;
+    "body": string;
+    "at": string;
+}
+
+/**
+ * OrderStep is a process an order's work went through.
+ */
+export interface OrderStep {
+    "process": string;
+    "at": string;
+}
+
+/**
+ * OrderingName is a name an order may be placed in besides the
+ * person's own.
+ */
+export interface OrderingName {
+    /**
+     * Kind is organization or bot.
+     */
+    "kind": string;
+
+    /**
+     * Subject is the organization's identifier or the bot's GRN.
+     */
+    "subject": string;
+    "name": string;
 }
 
 /**
@@ -218,6 +365,28 @@ export interface Place {
 }
 
 /**
+ * Process is a step of a product's work, with the processes that may
+ * follow it.
+ */
+export interface Process {
+    "id": string;
+    "name": string;
+    "owner": string;
+    "next": string[] | null;
+}
+
+/**
+ * Promotion is what the Store shows of a product: its title, short
+ * intro and introduction. The cover is left as it is.
+ */
+export interface Promotion {
+    "title": string;
+    "summary": string;
+    "introduction": string;
+    "hasImage": boolean;
+}
+
+/**
  * SignIn is what the person is shown to approve a sign-in: the page to
  * open and the code that page asks for. The device code the core polls
  * with never leaves it.
@@ -250,3 +419,26 @@ export enum Status {
     StatusFalse = "False",
     StatusUnknown = "Unknown",
 };
+
+/**
+ * StoreProduct is a product the Store shows (ADR-0267).
+ */
+export interface StoreProduct {
+    "id": string;
+
+    /**
+     * Org is the maker organization's identifier, OrgName what it is called.
+     */
+    "org": string;
+    "orgName": string;
+    "name": string;
+    "title": string;
+    "summary": string;
+
+    /**
+     * Introduction is left empty by the listing.
+     */
+    "introduction": string;
+    "hasImage": boolean;
+    "createdAt": string;
+}

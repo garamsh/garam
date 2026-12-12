@@ -174,9 +174,8 @@ test("opens Products, People and Admin on their screens", async () => {
 
   toMenu("Products");
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Store" }),
+    await screen.findByRole("heading", { level: 1, name: "Products" }),
   ).toBeDefined();
-  expect(screen.getByRole("button", { name: "New product" })).toBeDefined();
 
   toMenu("People");
   expect(
@@ -206,10 +205,14 @@ test("opens the Store from the rail in an organization's space", async () => {
   );
 });
 
-test("has no Store on the rail with no organization", async () => {
+test("keeps the Store on the rail with no organization", async () => {
   await show();
 
-  expect(within(rail()).queryByRole("button", { name: "Store" })).toBeNull();
+  click("Store");
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Store" }),
+  ).toBeDefined();
 });
 
 test("opens Settings from the gear, with the person's and this PC's screens", async () => {
@@ -392,7 +395,7 @@ test("moves between the tabs by the arrows, Home and End, with only the shown on
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
   toMenu("Documents");
   toMenu("Products");
-  await screen.findByRole("heading", { level: 1, name: "Store" });
+  await screen.findByRole("heading", { level: 1, name: "Products" });
 
   const tab = (name: RegExp) => screen.getByRole("tab", { name });
   expect(tab(/Products/).getAttribute("tabindex")).toBe("0");

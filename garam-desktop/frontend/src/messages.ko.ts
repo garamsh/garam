@@ -6,6 +6,7 @@ import { inboxKo } from "./messages.inbox.ko";
 import { settingsKo } from "./messages.settings.ko";
 import { orgKo } from "./messages.org.ko";
 import { shellKo } from "./messages.shell.ko";
+import { storeKo } from "./messages.store.ko";
 
 // The app's words in Korean. Every word of the English is here, which
 // the type checks.
@@ -325,6 +326,7 @@ export const ko: Record<Word, string> = {
   ...chatKo,
   ...botsKo,
   ...docsKo,
+  ...storeKo,
   ...inboxKo,
   ...shellKo,
   ...orgKo,

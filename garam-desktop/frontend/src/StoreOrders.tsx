@@ -1,0 +1,363 @@
+import { Badge } from "@garam/design/ui/badge";
+import { Button } from "@garam/design/ui/button";
+import { Textarea } from "@garam/design/ui/textarea";
+import { useCallback, useEffect, useState } from "react";
+
+import { useT } from "./i18n";
+import { message } from "./message";
+import type { Word } from "./messages.en";
+import type { StoreCore } from "./Store";
+import type { Order, OrderDetail } from "./shop";
+
+const STATES: Record<string, Word> = {
+  open: "shop.state.open",
+  delivered: "shop.state.delivered",
+  withdrawn: "shop.state.withdrawn",
+};
+
+// The state of an order, in words.
+export function useStateWord() {
+  const t = useT();
+  return (state: string) => (STATES[state] ? t(STATES[state]) : state);
+}
+
+// The person's orders, the newest first, as the column's list: each
+// with its state, the one shown marked, opening its order. It reads
+// again when `reload` changes, so an order just placed or withdrawn is
+// listed as it now stands.
+export function StoreOrders({
+  core,
+  open,
+  selected,
+  reload,
+}: {
+  core: Pick<StoreCore, "myOrders">;
+  open: (id: string) => void;
+  selected?: string;
+  reload?: unknown;
+}) {
+  const t = useT();
+  const stateWord = useStateWord();
+  const [orders, setOrders] = useState<Order[]>();
+  const [failure, setFailure] = useState<string>();
+  useEffect(() => {
+    let current = true;
+    core.myOrders().then(
+      (read) => {
+        if (!current) return;
+        setOrders(read);
+        setFailure(undefined);
+      },
+      (error) =>
+        current && setFailure(t("shop.readFailed", { reason: message(error) })),
+    );
+    return () => {
+      current = false;
+    };
+  }, [core, t, reload]);
+  return (
+    <div className="flex flex-col gap-1">
+      {failure && (
+        <p role="alert" className="px-2 text-xs text-danger">
+          {failure}
+        </p>
+      )}
+      {orders && orders.length === 0 && (
+        <p className="px-2 text-sm text-muted-foreground">
+          {t("shop.noOrders")}
+        </p>
+      )}
+      {orders && orders.length > 0 && (
+        <ul aria-label={t("shop.yourOrders")} className="flex flex-col gap-0.5">
+          {orders.map((order) => (
+            <li key={order.id}>
+              <button
+                type="button"
+                onClick={() => open(order.id)}
+                aria-current={order.id === selected || undefined}
+                className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-muted/50 ${order.id === selected ? "bg-muted" : ""}`}
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-sm font-semibold">
+                    {order.title}
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {order.productName}
+                  </span>
+                </span>
+                <Badge variant="secondary">{stateWord(order.state)}</Badge>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// Which act on the order is being written: a message, or a request for
+// changes.
+type Writing = "message" | "changes";
+
+// One order of the person: its request, the steps its work took, the
+// result and the conversation with the maker, where the person may
+// write, ask for changes to what was delivered, or withdraw an open
+// order.
+export function StoreOrder({
+  core,
+  id,
+  back,
+}: {
+  core: Pick<
+    StoreCore,
+    "myOrder" | "sayToMaker" | "askChanges" | "withdrawOrder"
+  >;
+  id: string;
+  back: () => void;
+}) {
+  const t = useT();
+  const stateWord = useStateWord();
+  const [detail, setDetail] = useState<OrderDetail>();
+  const [failure, setFailure] = useState<string>();
+  const [writing, setWriting] = useState<Writing>();
+  const [body, setBody] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const read = useCallback(
+    () =>
+      core.myOrder(id).then(
+        (order) => setDetail(order),
+        (error) => setFailure(t("shop.readFailed", { reason: message(error) })),
+      ),
+    [core, id, t],
+  );
+  useEffect(() => {
+    let current = true;
+    core.myOrder(id).then(
+      (order) => current && setDetail(order),
+      (error) =>
+        current && setFailure(t("shop.readFailed", { reason: message(error) })),
+    );
+    return () => {
+      current = false;
+    };
+  }, [core, id, t]);
+
+  // Does one act, then reads the order again, which is what garam now holds.
+  const act = (send: () => Promise<void>) => {
+    setBusy(true);
+    setFailure(undefined);
+    send().then(
+      async () => {
+        setWriting(undefined);
+        setAsking(false);
+        setBody("");
+        await read();
+        setBusy(false);
+      },
+      (error) => {
+        setFailure(t("shop.order.actFailed", { reason: message(error) }));
+        setBusy(false);
+      },
+    );
+  };
+
+  if (!detail)
+    return failure ? (
+      <p role="alert" className="text-xs text-danger">
+        {failure}
+      </p>
+    ) : null;
+  const { order, steps, messages } = detail;
+  const when = (at: string) => new Date(at).toLocaleString();
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <Button variant="ghost" size="sm" onClick={back}>
+          {t("shop.yourOrders")}
+        </Button>
+      </div>
+      <header className="flex flex-col gap-1">
+        <h2 className="text-xl font-semibold">{order.title}</h2>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <Badge variant="secondary">{stateWord(order.state)}</Badge>
+          <span>{order.productName}</span>
+          <span>{when(order.placedAt)}</span>
+        </div>
+      </header>
+      {failure && (
+        <p role="alert" className="text-xs text-danger">
+          {failure}
+        </p>
+      )}
+      {order.request && (
+        <section className="flex flex-col gap-1">
+          <h3 className="text-sm font-semibold">{t("shop.order.request")}</h3>
+          <p className="text-sm whitespace-pre-wrap">{order.request}</p>
+        </section>
+      )}
+      <section className="flex flex-col gap-1">
+        <h3 className="text-sm font-semibold">{t("shop.order.steps")}</h3>
+        <ol className="flex flex-col gap-1 text-sm">
+          <li>
+            {t("shop.order.sent")}{" "}
+            <span className="text-muted-foreground">
+              {when(order.placedAt)}
+            </span>
+          </li>
+          {steps.map((step) => (
+            <li key={`${step.process}-${step.at}`}>
+              {step.process}{" "}
+              <span className="text-muted-foreground">{when(step.at)}</span>
+            </li>
+          ))}
+          {order.deliveredAt && (
+            <li>
+              {t("shop.order.deliveredStep")}{" "}
+              <span className="text-muted-foreground">
+                {when(order.deliveredAt)}
+              </span>
+            </li>
+          )}
+        </ol>
+      </section>
+      <section className="flex flex-col gap-1">
+        <h3 className="text-sm font-semibold">{t("shop.order.results")}</h3>
+        {order.result ? (
+          <p className="text-sm whitespace-pre-wrap">{order.result}</p>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {t("shop.order.noResult")}
+          </p>
+        )}
+      </section>
+      <section className="flex flex-col gap-2">
+        <h3 className="text-sm font-semibold">
+          {t("shop.order.talk", { maker: order.maker })}
+        </h3>
+        {messages.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t("shop.order.noMessages")}
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {messages.map((one) => (
+              <li key={one.id} className="rounded-md border p-3 text-sm">
+                <div className="text-xs text-muted-foreground">
+                  {one.side === "orderer"
+                    ? t("shop.order.you.said")
+                    : order.maker}{" "}
+                  · {when(one.at)}
+                  {one.kind === "change" && ` · ${t("shop.order.change")}`}
+                </div>
+                <p className="whitespace-pre-wrap">{one.body}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {order.state !== "withdrawn" && (
+        <div className="flex flex-col gap-3">
+          {writing && (
+            <div className="flex flex-col gap-2">
+              <label className="flex flex-col gap-1 text-sm">
+                <span>
+                  {writing === "changes"
+                    ? t("shop.order.changesBody")
+                    : t("shop.order.message", { maker: order.maker })}
+                </span>
+                <Textarea
+                  rows={4}
+                  value={body}
+                  onChange={(event) => setBody(event.target.value)}
+                />
+              </label>
+              <div className="flex gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setWriting(undefined)}
+                >
+                  {t("shop.order.cancel")}
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={busy || body.trim() === ""}
+                  onClick={() =>
+                    act(() =>
+                      writing === "changes"
+                        ? core.askChanges(order.id, body.trim())
+                        : core.sayToMaker(order.id, body.trim()),
+                    )
+                  }
+                >
+                  {writing === "changes"
+                    ? t("shop.order.askChanges")
+                    : t("shop.order.say")}
+                </Button>
+              </div>
+            </div>
+          )}
+          {asking && (
+            <div
+              role="group"
+              aria-label={t("shop.order.withdrawAsk")}
+              className="flex flex-col gap-2 rounded-md border bg-muted p-3 text-sm"
+            >
+              <p>{t("shop.order.withdrawAsk")}</p>
+              <div className="flex justify-end gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setAsking(false)}
+                >
+                  {t("shop.order.keep")}
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => act(() => core.withdrawOrder(order.id))}
+                >
+                  {t("shop.order.withdraw")}
+                </Button>
+              </div>
+            </div>
+          )}
+          {!writing && !asking && (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setWriting("message")}
+              >
+                {t("shop.order.message", { maker: order.maker })}
+              </Button>
+              {order.state === "delivered" && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setWriting("changes")}
+                >
+                  {t("shop.order.askChanges")}
+                </Button>
+              )}
+              {order.state === "open" && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAsking(true)}
+                >
+                  {t("shop.order.withdraw")}
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

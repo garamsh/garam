@@ -1,0 +1,360 @@
+package account
+
+import (
+	"context"
+	"encoding/base64"
+	"net/http"
+	"time"
+
+	"github.com/garamsh/garam/lib/errorx"
+	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
+)
+
+// StoreProduct is a product the Store shows (ADR-0267).
+type StoreProduct struct {
+	ID string `json:"id"`
+	// Org is the maker organization's identifier, OrgName what it is called.
+	Org     string `json:"org"`
+	OrgName string `json:"orgName"`
+	Name    string `json:"name"`
+	Title   string `json:"title"`
+	Summary string `json:"summary"`
+	// Introduction is left empty by the listing.
+	Introduction string    `json:"introduction"`
+	HasImage     bool      `json:"hasImage"`
+	CreatedAt    time.Time `json:"createdAt"`
+}
+
+// Order is an order of a product, as the orderer and the maker both
+// read it.
+type Order struct {
+	ID string `json:"id"`
+	// Product is the product ordered, empty once its maker removed it.
+	Product     string `json:"product"`
+	ProductName string `json:"productName"`
+	// Maker is the maker organization's identifier.
+	Maker    string `json:"maker"`
+	PlacedBy string `json:"placedBy"`
+	// For is me, organization or bot; ForSubject the GRN it is placed in
+	// the name of.
+	For        string `json:"for"`
+	ForSubject string `json:"forSubject"`
+	Title      string `json:"title"`
+	Request    string `json:"request"`
+	// State is open, delivered or withdrawn.
+	State       string     `json:"state"`
+	Result      string     `json:"result"`
+	PlacedAt    time.Time  `json:"placedAt"`
+	DeliveredAt *time.Time `json:"deliveredAt"`
+}
+
+// OrderStep is a process an order's work went through.
+type OrderStep struct {
+	Process string    `json:"process"`
+	At      time.Time `json:"at"`
+}
+
+// OrderMessage is one message of an order's conversation.
+type OrderMessage struct {
+	ID     string `json:"id"`
+	Author string `json:"author"`
+	// Side is orderer or maker; Kind is message or change.
+	Side string    `json:"side"`
+	Kind string    `json:"kind"`
+	Body string    `json:"body"`
+	At   time.Time `json:"at"`
+}
+
+// OrderDetail is an order with its steps and its conversation.
+type OrderDetail struct {
+	Order    Order          `json:"order"`
+	Steps    []OrderStep    `json:"steps"`
+	Messages []OrderMessage `json:"messages"`
+}
+
+// OrderDraft is what the orderer writes: a title, what is needed and
+// in whose name (me, organization or bot, with the subject of the
+// last two).
+type OrderDraft struct {
+	Title   string `json:"title"`
+	Request string `json:"request"`
+	For     string `json:"for"`
+	Subject string `json:"subject"`
+}
+
+// OrderingName is a name an order may be placed in besides the
+// person's own.
+type OrderingName struct {
+	// Kind is organization or bot.
+	Kind string `json:"kind"`
+	// Subject is the organization's identifier or the bot's GRN.
+	Subject string `json:"subject"`
+	Name    string `json:"name"`
+}
+
+func order(o platformsdk.Order) Order {
+	out := Order{
+		ID: o.Id, ProductName: o.ProductName, Maker: o.Maker, PlacedBy: o.PlacedBy,
+		For: string(o.For), ForSubject: o.ForSubject, Title: o.Title, Request: o.Request,
+		State: string(o.State), Result: o.Result, PlacedAt: o.PlacedAt, DeliveredAt: o.DeliveredAt,
+	}
+	if o.Product != nil {
+		out.Product = *o.Product
+	}
+	return out
+}
+
+func orders(list []platformsdk.Order) []Order {
+	out := make([]Order, 0, len(list))
+	for _, o := range list {
+		out = append(out, order(o))
+	}
+	return out
+}
+
+func orderDetail(d platformsdk.OrderDetail) OrderDetail {
+	out := OrderDetail{Order: order(d.Order), Steps: make([]OrderStep, 0, len(d.Steps)), Messages: make([]OrderMessage, 0, len(d.Messages))}
+	for _, s := range d.Steps {
+		out.Steps = append(out.Steps, OrderStep{Process: s.Process, At: s.At})
+	}
+	for _, m := range d.Messages {
+		out.Messages = append(out.Messages, OrderMessage{
+			ID: m.Id, Author: m.Author, Side: string(m.Side), Kind: string(m.Kind), Body: m.Body, At: m.At,
+		})
+	}
+	return out
+}
+
+func storeProduct(p platformsdk.StoreProduct) StoreProduct {
+	return StoreProduct{
+		ID: p.Id, Org: p.Org, OrgName: p.OrgName, Name: p.Name, Title: p.Title, Summary: p.Summary,
+		Introduction: p.Introduction, HasImage: p.HasImage, CreatedAt: p.CreatedAt,
+	}
+}
+
+// StoreProducts lists the published products, the newest first,
+// narrowed to those whose title, intro or organization holds the
+// words of query.
+func (c *Client) StoreProducts(ctx context.Context, query string) ([]StoreProduct, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	params := &platformsdk.ListStoreProductsParams{}
+	if query != "" {
+		params.Q = &query
+	}
+	resp, err := api.ListStoreProductsWithResponse(ctx, params)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the Store's products", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return nil, refusal(resp.HTTPResponse, resp.Body)
+	}
+	out := make([]StoreProduct, 0, len(resp.JSON200.Products))
+	for _, p := range resp.JSON200.Products {
+		out = append(out, storeProduct(p))
+	}
+	return out, nil
+}
+
+// StoreProduct reads one published product with its introduction.
+func (c *Client) StoreProduct(ctx context.Context, id string) (StoreProduct, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return StoreProduct{}, err
+	}
+	resp, err := api.GetStoreProductWithResponse(ctx, id)
+	if err != nil {
+		return StoreProduct{}, errorx.Wrap(err, "read the Store's product", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return StoreProduct{}, refusal(resp.HTTPResponse, resp.Body)
+	}
+	return storeProduct(*resp.JSON200), nil
+}
+
+// StoreCover reads a product's cover as a data: URL, empty where the
+// product has none.
+func (c *Client) StoreCover(ctx context.Context, id string) (string, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return "", err
+	}
+	resp, err := api.GetStoreProductImageWithResponse(ctx, id)
+	if err != nil {
+		return "", errorx.Wrap(err, "read the product's cover", errorx.KindUnavailable)
+	}
+	if resp.HTTPResponse.StatusCode == http.StatusNotFound {
+		return "", nil
+	}
+	if resp.HTTPResponse.StatusCode != http.StatusOK {
+		return "", refusal(resp.HTTPResponse, resp.Body)
+	}
+	kind := resp.HTTPResponse.Header.Get("Content-Type")
+	return "data:" + kind + ";base64," + base64.StdEncoding.EncodeToString(resp.Body), nil
+}
+
+// PlaceOrder places an order for the product in the name the draft
+// gives; the platform refuses a name the person may not order in.
+func (c *Client) PlaceOrder(ctx context.Context, product string, draft OrderDraft) (Order, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return Order{}, err
+	}
+	body := platformsdk.OrderDraft{Title: draft.Title, For: platformsdk.OrderDraftFor(draft.For)}
+	if draft.Request != "" {
+		body.Request = &draft.Request
+	}
+	if draft.For != "me" && draft.Subject != "" {
+		body.Subject = &draft.Subject
+	}
+	resp, err := api.PlaceOrderWithResponse(ctx, product, body)
+	if err != nil {
+		return Order{}, errorx.Wrap(err, "place the order", errorx.KindUnavailable)
+	}
+	if resp.JSON201 == nil {
+		return Order{}, refusal(resp.HTTPResponse, resp.Body)
+	}
+	return order(*resp.JSON201), nil
+}
+
+// MyOrders lists the orders the person placed, in any name, the
+// newest first.
+func (c *Client) MyOrders(ctx context.Context) ([]Order, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := api.ListMyOrdersWithResponse(ctx)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the person's orders", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return nil, refusal(resp.HTTPResponse, resp.Body)
+	}
+	return orders(resp.JSON200.Orders), nil
+}
+
+// MyOrder reads one of the person's orders with its steps and its
+// conversation.
+func (c *Client) MyOrder(ctx context.Context, id string) (OrderDetail, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return OrderDetail{}, err
+	}
+	resp, err := api.GetMyOrderWithResponse(ctx, id)
+	if err != nil {
+		return OrderDetail{}, errorx.Wrap(err, "read the order", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return OrderDetail{}, refusal(resp.HTTPResponse, resp.Body)
+	}
+	return orderDetail(*resp.JSON200), nil
+}
+
+// SayToMaker writes to the maker of one of the person's orders.
+func (c *Client) SayToMaker(ctx context.Context, id, body string) error {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.SayToMakerWithResponse(ctx, id, platformsdk.OrderMessageDraft{Body: body})
+	if err != nil {
+		return errorx.Wrap(err, "write to the maker", errorx.KindUnavailable)
+	}
+	if resp.JSON201 == nil {
+		return refusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
+// AskChanges asks the maker of a delivered order to change what was
+// delivered.
+func (c *Client) AskChanges(ctx context.Context, id, body string) error {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.AskOrderChangesWithResponse(ctx, id, platformsdk.OrderMessageDraft{Body: body})
+	if err != nil {
+		return errorx.Wrap(err, "ask for changes", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return refusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
+// Withdraw withdraws one of the person's open orders.
+func (c *Client) Withdraw(ctx context.Context, id string) error {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.WithdrawOrderWithResponse(ctx, id)
+	if err != nil {
+		return errorx.Wrap(err, "withdraw the order", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return refusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
+// OrderingNames lists the names the person may order in besides their
+// own: each organization the platform lets them order for, and each of
+// their active registered bots. An organization whose answer is a
+// denial, or that no longer exists, is left out, since the person may
+// not act for it; a read that fails any other way is the call's error,
+// so the form says so rather than offering fewer names in silence. The
+// order is checked again where it is placed.
+func (c *Client) OrderingNames(ctx context.Context) ([]OrderingName, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	me, err := api.MeWithResponse(ctx)
+	if err != nil {
+		return nil, errorx.Wrap(err, "read who is signed in", errorx.KindUnavailable)
+	}
+	if me.JSON200 == nil {
+		return nil, refusal(me.HTTPResponse, me.Body)
+	}
+	orgs, err := listOrgs(ctx, api)
+	if err != nil {
+		return nil, err
+	}
+	var names []OrderingName
+	for _, org := range orgs {
+		decisions, err := c.CheckPermissions(ctx, org.ID, []Check{{Action: "iam:product.order"}})
+		if err != nil && !leftOut(err) {
+			return nil, err
+		}
+		if err == nil && len(decisions) == 1 && decisions[0].Decision == "allow" {
+			names = append(names, OrderingName{Kind: "organization", Subject: org.ID, Name: org.Name})
+		}
+		bots, err := api.ListRegisteredBotsWithResponse(ctx, org.ID)
+		if err != nil {
+			return nil, errorx.Wrap(err, "read the registered bots", errorx.KindUnavailable)
+		}
+		if bots.JSON200 == nil {
+			if err := refusal(bots.HTTPResponse, bots.Body); !leftOut(err) {
+				return nil, err
+			}
+			continue
+		}
+		for _, b := range bots.JSON200.Bots {
+			if b.State == platformsdk.RegisteredBotStateActive && b.Owner.Grn == me.JSON200.Grn {
+				names = append(names, OrderingName{Kind: "bot", Subject: b.Grn, Name: b.Name + " · " + org.Name})
+			}
+		}
+	}
+	return names, nil
+}
+
+// leftOut says whether a refused read only means the person may not act
+// there: the platform denied it or the organization is gone.
+func leftOut(err error) bool {
+	return errorx.IsKind(err, errorx.KindPermissionDenied) || errorx.IsKind(err, errorx.KindNotFound)
+}

@@ -165,6 +165,9 @@ func (s *service) MintBotToken(ctx context.Context, exchange BotExchange) (*BotT
 	if err := exchange.SpendProof(ctx); err != nil {
 		return nil, err
 	}
+	if err := s.meterPlacedBot(ctx, place, bot); err != nil {
+		return nil, err
+	}
 	value, err := app.NewSecret(BotTokenPrefix)
 	if err != nil {
 		return nil, err

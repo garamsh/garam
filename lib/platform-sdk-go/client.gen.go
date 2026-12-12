@@ -332,6 +332,48 @@ func (e BotAvailabilityStatus) Valid() bool {
 	}
 }
 
+// Defines values for BotUsageNoticesKind.
+const (
+	BotUsageNoticesKindLimit   BotUsageNoticesKind = "limit"
+	BotUsageNoticesKindStopped BotUsageNoticesKind = "stopped"
+	BotUsageNoticesKindWarning BotUsageNoticesKind = "warning"
+)
+
+// Valid indicates whether the value is a known member of the BotUsageNoticesKind enum.
+func (e BotUsageNoticesKind) Valid() bool {
+	switch e {
+	case BotUsageNoticesKindLimit:
+		return true
+	case BotUsageNoticesKindStopped:
+		return true
+	case BotUsageNoticesKindWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotUsageState.
+const (
+	BotUsageStateLimit   BotUsageState = "limit"
+	BotUsageStateOk      BotUsageState = "ok"
+	BotUsageStateWarning BotUsageState = "warning"
+)
+
+// Valid indicates whether the value is a known member of the BotUsageState enum.
+func (e BotUsageState) Valid() bool {
+	switch e {
+	case BotUsageStateLimit:
+		return true
+	case BotUsageStateOk:
+		return true
+	case BotUsageStateWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChangeEventChange.
 const (
 	ChangeEventMemberAdded       ChangeEventChange = "member_added"
@@ -1609,6 +1651,33 @@ type BotAvailability struct {
 
 // BotAvailabilityStatus `True` where the bot can take a message, `False` where its place says it cannot, `Unknown` where garam cannot tell.
 type BotAvailabilityStatus string
+
+// BotUsage An organization's month of the default bot cluster (ADR-0237).
+type BotUsage struct {
+	// Hours Bot-hours counted this month.
+	Hours int `json:"hours"`
+
+	// Limit The bot-hours the month allows: the organization's own limit, else the deployment's configured default.
+	Limit int `json:"limit"`
+
+	// Notices What the organization was told this month, once each.
+	Notices []struct {
+		At   time.Time           `json:"at"`
+		Kind BotUsageNoticesKind `json:"kind"`
+	} `json:"notices"`
+
+	// Period The first day of the month, UTC.
+	Period openapi_types.Date `json:"period"`
+
+	// State `warning` from the configured share of the limit, `limit` once the month's hours are all used and the next exchange is refused.
+	State BotUsageState `json:"state"`
+}
+
+// BotUsageNoticesKind defines model for BotUsage.Notices.Kind.
+type BotUsageNoticesKind string
+
+// BotUsageState `warning` from the configured share of the limit, `limit` once the month's hours are all used and the next exchange is refused.
+type BotUsageState string
 
 // ChangeEvent defines model for ChangeEvent.
 type ChangeEvent struct {
@@ -3930,6 +3999,13 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecords(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetBotUsage Read the organization's use of the default bot cluster this month. Requires the `member` role.
+	//
+	// The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
+	//
+	// Corresponds with GET /orgs/{org}/bot-usage (the `GetBotUsage` operationId).
+	GetBotUsage(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetBotAvailability Read whether a bot can take a message, optionally holding for a change. Requires the `member` role.
 	//
 	// A bot's availability as garam judges it (ADR-0197): the `Available` condition its place reported, aged by garam's own clock, so a place that went silent or a report that went stale is `Unknown` rather than its last word. `since` is garam's time of the last change of `status` or `reason`, and `observedAt` is the place's own time, display data. `reported` is the condition as the place wrote it, to be rendered as text and never acted on.
@@ -5880,6 +5956,23 @@ func (c *Client) DeleteAppKey(ctx context.Context, org Org, appSlug AppSlug, kid
 // Corresponds with GET /orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 func (c *Client) ListAuditRecords(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListAuditRecordsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBotUsage Read the organization's use of the default bot cluster this month. Requires the `member` role.
+//
+// The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
+//
+// Corresponds with GET /orgs/{org}/bot-usage (the `GetBotUsage` operationId).
+func (c *Client) GetBotUsage(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBotUsageRequest(c.Server, org)
 	if err != nil {
 		return nil, err
 	}
@@ -9661,6 +9754,40 @@ func NewListAuditRecordsRequest(server string, org Org, params *ListAuditRecords
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
 		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetBotUsageRequest constructs an http.Request for the GetBotUsage method
+func NewGetBotUsageRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/bot-usage"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -14245,6 +14372,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecordsWithResponse(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*ListAuditRecordsResponse, error)
 
+	// GetBotUsageWithResponse Read the organization's use of the default bot cluster this month. Requires the `member` role.
+	//
+	// The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/bot-usage (the `GetBotUsage` operationId).
+	GetBotUsageWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetBotUsageResponse, error)
+
 	// GetBotAvailabilityWithResponse Read whether a bot can take a message, optionally holding for a change. Requires the `member` role.
 	//
 	// A bot's availability as garam judges it (ADR-0197): the `Available` condition its place reported, aged by garam's own clock, so a place that went silent or a report that went stale is `Unknown` rather than its last word. `since` is garam's time of the last change of `status` or `reason`, and `observedAt` is the place's own time, display data. `reported` is the condition as the place wrote it, to be rendered as text and never acted on.
@@ -17827,6 +17963,75 @@ func (r ListAuditRecordsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListAuditRecordsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBotUsageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotUsage
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBotUsageResponse) GetJSON200() *BotUsage {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetBotUsageResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetBotUsageResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetBotUsageResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetBotUsageResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBotUsageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBotUsageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBotUsageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBotUsageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24258,6 +24463,21 @@ func (c *ClientWithResponses) ListAuditRecordsWithResponse(ctx context.Context, 
 	return ParseListAuditRecordsResponse(rsp)
 }
 
+// GetBotUsageWithResponse Read the organization's use of the default bot cluster this month. Requires the `member` role.
+//
+// The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/bot-usage (the `GetBotUsage` operationId).
+func (c *ClientWithResponses) GetBotUsageWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetBotUsageResponse, error) {
+	rsp, err := c.GetBotUsage(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBotUsageResponse(rsp)
+}
+
 // GetBotAvailabilityWithResponse Read whether a bot can take a message, optionally holding for a change. Requires the `member` role.
 //
 // A bot's availability as garam judges it (ADR-0197): the `Available` condition its place reported, aged by garam's own clock, so a place that went silent or a report that went stale is `Unknown` rather than its last word. `since` is garam's time of the last change of `status` or `reason`, and `observedAt` is the place's own time, display data. `reported` is the condition as the place wrote it, to be rendered as text and never acted on.
@@ -27881,6 +28101,60 @@ func ParseListAuditRecordsResponse(rsp *http.Response) (*ListAuditRecordsRespons
 			return nil, err
 		}
 		response.JSON504 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBotUsageResponse parses an HTTP response from a GetBotUsageWithResponse call
+func ParseGetBotUsageResponse(rsp *http.Response) (*GetBotUsageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBotUsageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotUsage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

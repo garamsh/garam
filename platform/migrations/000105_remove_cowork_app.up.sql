@@ -1,0 +1,13 @@
+-- cowork is removed from garam (decision of 2026-12-12): the platform
+-- no longer holds it as an app, installs it in an organization, or
+-- trusts the keys registered for it. Documents, chat and mail take its
+-- role.
+--
+-- Deleting the app row deletes, by ON DELETE CASCADE, each
+-- organization's installation of it, that installation's instances and
+-- the app's keys. The deletion of an installation is tracked as 000097
+-- tracks it, so the policy service stops holding the permit its
+-- `iam:message.send` fixed policy gave. codehub, the other automatically
+-- installed app, is untouched, and an organization created later is
+-- installed only the apps that remain flagged for it.
+DELETE FROM apps WHERE grn = 'grn:root/iam/app/cowork';

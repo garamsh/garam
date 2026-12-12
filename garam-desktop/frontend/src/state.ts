@@ -43,14 +43,11 @@ type Say = (word: Word, values?: Record<string, string | number>) => string;
 
 const english: Say = (word, values) => translate("en", word, values);
 
-// clock is a time of day on 24 hours, in English unless given the
-// language's own writer (useFormat().time).
+// clock is a time of day on 24 hours, written by the language's own
+// writer (useFormat().time).
 export function clock(
   time: string,
-  write: (at: string, options: Intl.DateTimeFormatOptions) => string = (
-    at,
-    options,
-  ) => new Date(at).toLocaleTimeString("en-GB", options),
+  write: (at: string, options: Intl.DateTimeFormatOptions) => string,
 ): string {
   return write(time, { hour: "2-digit", minute: "2-digit" });
 }
@@ -59,8 +56,8 @@ export function clock(
 // the daemon reports, and a fault outranks the task it interrupted.
 export function stateOf(
   { stopped, stopping, fault, activity: { current }, available }: Bot,
-  t: Say = english,
-  time: (at: string) => string = clock,
+  t: Say,
+  time: (at: string) => string,
 ): BotState {
   const since = (at: string) => t("state.since", { time: time(at) });
   if (stopped) {

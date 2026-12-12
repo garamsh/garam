@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 
 import { Dot } from "./Dot";
 import { HubAvatar } from "./HubAvatar";
-import { useT } from "./i18n";
+import { useFormat, useT } from "./i18n";
 import type { Bot } from "./place";
-import { stateOf } from "./state";
+import { clock, stateOf } from "./state";
 
 // The bots of this PC down the left, New bot above them, and the
 // chosen bot's screen to the right. Where the PC holds none, what to
@@ -28,6 +28,7 @@ export function BotList({
   children: ReactNode;
 }) {
   const t = useT();
+  const format = useFormat();
   if (!bots.length) {
     return (
       <>
@@ -61,7 +62,7 @@ export function BotList({
         <Button onClick={newBot}>{t("chat.newBot")}</Button>
         <ul className="flex flex-col gap-0.5">
           {bots.map((bot) => {
-            const state = stateOf(bot);
+            const state = stateOf(bot, t, (at) => clock(at, format.time));
             return (
               <li key={bot.name}>
                 <button

@@ -25,9 +25,9 @@ export function DaemonSection({
 
   const read = useCallback(() => {
     setFailure(undefined);
-    core.daemonStatus().then(setStatus, (error: unknown) =>
-      setFailure(message(error)),
-    );
+    core
+      .daemonStatus()
+      .then(setStatus, (error: unknown) => setFailure(message(error)));
   }, [core]);
   useEffect(read, [read]);
 
@@ -37,7 +37,7 @@ export function DaemonSection({
     setStarting(true);
     setStartFailure(undefined);
     try {
-      const why = whyNot(await core.startService());
+      const why = whyNot(await core.startService(), t);
       if (why) {
         setStartFailure(why);
         return;
@@ -118,9 +118,9 @@ function Answer({ status }: { status: DaemonStatus }) {
                     : !one.message
                       ? t("advanced.providerNotReadyBare", { name: one.name })
                       : t("advanced.providerNotReady", {
-                        name: one.name,
-                        reason: one.message ?? "",
-                      })}
+                          name: one.name,
+                          reason: one.message ?? "",
+                        })}
                 </li>
               ))}
             </ul>

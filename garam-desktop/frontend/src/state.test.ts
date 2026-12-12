@@ -4,6 +4,15 @@ import { type Bot } from "./place";
 import { translate } from "./i18n";
 import { clock, stateOf } from "./state";
 
+const english = (
+  word: Parameters<typeof translate>[1],
+  values?: Record<string, string | number>,
+) => translate("en", word, values);
+const inEnglish = (time: string) =>
+  clock(time, (when, options) =>
+    new Date(when).toLocaleTimeString("en-GB", options),
+  );
+
 const available = (reason: string, message?: string) =>
   ({
     stopped: false,
@@ -18,13 +27,16 @@ const available = (reason: string, message?: string) =>
 
 test("a Bot whose accounts are exhausted shows the daemon's message", () => {
   expect(
-    stateOf(available("AuthExhausted", "auth exhausted, resumes 15:04"))
-      .sentence,
+    stateOf(
+      available("AuthExhausted", "auth exhausted, resumes 15:04"),
+      english,
+      inEnglish,
+    ).sentence,
   ).toBe("auth exhausted, resumes 15:04");
 });
 
 test("a Bot with exhausted accounts and no message shows a fixed sentence", () => {
-  expect(stateOf(available("AuthExhausted")).sentence).toBe(
+  expect(stateOf(available("AuthExhausted"), english, inEnglish).sentence).toBe(
     "No AI account is ready",
   );
 });

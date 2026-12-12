@@ -9,7 +9,7 @@ import {
 } from "react";
 
 import { BotConversations } from "./BotConversations";
-import { useT } from "./i18n";
+import { useFormat, useT } from "./i18n";
 import { BotInbox } from "./BotInbox";
 import { ChatList } from "./ChatList";
 import { Conversation } from "./Conversation";
@@ -22,7 +22,7 @@ import {
 import { message } from "./message";
 import { nameOf } from "./names";
 import type { Core, OpenedChat } from "./place";
-import { stateOf } from "./state";
+import { clock, stateOf } from "./state";
 import { usePolled } from "./usePolled";
 
 // What the chat screen asks of the core besides the hub: which bots
@@ -45,6 +45,7 @@ export function Chat({
   newBot: () => void;
 }) {
   const t = useT();
+  const format = useFormat();
   // Absent until the core answers.
   const [all, setAll] = useState<Participant[]>();
   const [failure, setFailure] = useState<string>();
@@ -177,10 +178,14 @@ export function Chat({
     () =>
       new Set(
         listing.data?.bots
-          ?.filter((bot) => stateOf(bot).kind === "working")
+          ?.filter(
+            (bot) =>
+              stateOf(bot, t, (at) => clock(at, format.time)).kind ===
+              "working",
+          )
           .map((bot) => bot.name),
       ),
-    [listing.data],
+    [listing.data, t, format],
   );
   // With nothing named, the first bot's conversation shows.
   useEffect(() => {

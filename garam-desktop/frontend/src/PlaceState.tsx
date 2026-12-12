@@ -2,7 +2,7 @@ import { Button } from "@garam/design/ui/button";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { Disclosure } from "./Disclosure";
-import { translate, useT } from "./i18n";
+import { useT } from "./i18n";
 import { message } from "./message";
 import type { Word } from "./messages.en";
 import {
@@ -14,8 +14,6 @@ import {
 } from "./place";
 
 type Say = (word: Word, values?: Record<string, string | number>) => string;
-
-const english: Say = (word, values) => translate("en", word, values);
 
 const START = "sudo systemctl start garam-bot-daemon.service";
 
@@ -72,7 +70,7 @@ export function ServiceDown({ core, detail, retry }: Again & { core: Core }) {
 // Why nothing started, absent for a start that worked.
 export function whyNot(
   { outcome, detail }: DaemonStart,
-  t: Say = english,
+  t: Say,
 ): string | undefined {
   switch (outcome) {
     case StartOutcome.Started:

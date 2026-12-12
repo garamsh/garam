@@ -12,6 +12,8 @@ export const settingsEn = {
   "secrets.locked":
     "The keyring is locked. Unlock it when your computer asks, then try again.",
   "secrets.refused": "The keyring refused: {detail}",
+  "secrets.gatewayRefused":
+    "Kept in the keyring, but mvmd's egress gateway did not take the change: {detail}. garam tries again when it next starts.",
   "secrets.sites": "Allowed sites",
   "secrets.addFailed": "Couldn’t add the secret: {reason}",
   "secrets.name": "Name",

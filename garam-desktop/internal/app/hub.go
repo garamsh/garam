@@ -26,6 +26,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/mvmd"
+	mvmdsqlite "github.com/garamsh/garam/garam-desktop/internal/mvmd/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/order"
 	ordersqlite "github.com/garamsh/garam/garam-desktop/internal/order/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
@@ -59,6 +61,9 @@ type Hub struct {
 	Orders     order.Service
 	Connectors connectors.Service
 	Secrets    secret.Service
+	// Mvmd is whether this PC runs mvmd for garam, whose egress gateway
+	// the secrets keep their HTTP values in.
+	Mvmd *mvmd.Service
 	// Organizations are the organizations this PC joined (ADR-0225).
 	Organizations organization.Service
 	// Decisions are what the organizations decide about the bots shown
@@ -113,6 +118,11 @@ type HubParts struct {
 	// stands while garam.sh cannot be reached; zero is
 	// orgpolicy.DefaultMaxAge.
 	DecisionMaxAge time.Duration
+	// Setup runs mvmd's setup through pkexec, and mvmd.ExecRunner where
+	// it is nil; Login is the user garam runs as, whose the caller files
+	// become.
+	Setup mvmd.Runner
+	Login string
 }
 
 // DecisionMaxAgeVariable names the environment variable that sets
@@ -200,8 +210,16 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	recorder.material = handled
 	connected := connectors.NewService(connectorsqlite.New(db), parts.Keyring, permissions, messages,
 		connectormcp.New(), oauth.New(), connectors.GitHub)
+	hostRepository := mvmdsqlite.New(db)
+	setupRunner, now := parts.Setup, parts.Now
+	if setupRunner == nil {
+		setupRunner = mvmd.ExecRunner{}
+	}
+	if now == nil {
+		now = time.Now
+	}
 	secrets = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
-		agent.ReservedEnvironmentName)
+		agent.ReservedEnvironmentName, secret.WithGateway(mvmd.NewGateway(hostRepository)))
 	products := product.NewService(productsqlite.New(db), participants,
 		ProductOrganizations{Organizations: organizations}, Waker{Messages: gated}, parts.Now)
 	orders := order.NewService(ordersqlite.New(db), products, participants, parts.Now)
@@ -220,6 +238,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Products:      products,
 		Connectors:    connected,
 		Secrets:       secrets,
+		Mvmd:          mvmd.NewService(hostRepository, setupRunner, mvmd.Mvmctl, parts.Login, now),
 		Tools: bottooldaemon.New(recordedTools{material: recorder, Service: bottool.NewService(gated, participants, documents, products, orders, connected, secrets,
 			registeredBots{registered}.Registered)},
 			participants, parts.Daemon, parts.Sleep),

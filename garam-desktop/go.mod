@@ -9,6 +9,7 @@ require (
 	github.com/garamsh/garam/lib/grn v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/platform-sdk-go v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/session v0.0.0-00010101000000-000000000000
+	github.com/garamsh/mvmd/lib/machineapi v0.0.0-20261212112156-11342c2d6d5e
 	github.com/godbus/dbus/v5 v5.2.2
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/modelcontextprotocol/go-sdk v1.9.0

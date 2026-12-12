@@ -15,6 +15,7 @@ import * as EngineService from "./engineservice.js";
 import * as LoginService from "./loginservice.js";
 import * as MemoryService from "./memoryservice.js";
 import * as MessageService from "./messageservice.js";
+import * as MvmdService from "./mvmdservice.js";
 import * as OrganizationService from "./organizationservice.js";
 import * as ParticipantService from "./participantservice.js";
 import * as PlaceService from "./placeservice.js";
@@ -40,6 +41,7 @@ export {
     LoginService,
     MemoryService,
     MessageService,
+    MvmdService,
     OrganizationService,
     ParticipantService,
     PlaceService,

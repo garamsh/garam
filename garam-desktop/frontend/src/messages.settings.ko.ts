@@ -13,6 +13,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.locked":
     "키링이 잠겨 있습니다. PC가 요청하면 잠금을 해제한 뒤 다시 시도해 주세요.",
   "secrets.refused": "키링이 거부했습니다: {detail}",
+  "secrets.gatewayRefused":
+    "키링에는 보관했지만 mvmd 출구 게이트웨이가 변경을 받지 않았습니다: {detail}. garam이 다음에 시작할 때 다시 시도합니다.",
   "secrets.sites": "허용된 사이트",
   "secrets.addFailed": "비밀 값을 추가하지 못했습니다: {reason}",
   "secrets.name": "이름",

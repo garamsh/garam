@@ -1,7 +1,11 @@
 package api
 
 import (
+	"errors"
+	"io"
+	"mime"
 	"net/http"
+	"path"
 
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
@@ -36,10 +40,21 @@ func storeProductToAPI(o product.Offer, withIntro bool) apigen.StoreProduct {
 	out := apigen.StoreProduct{
 		Id: o.ID, Org: o.Organization.Identifier, OrgName: o.OrganizationName, Name: o.Name,
 		Title: o.Promotion.Title, Summary: o.Promotion.Summary, HasImage: o.Promotion.HasImage,
+		Kind: apigen.ProductKind(o.Promotion.Kind), DurationHours: o.Promotion.DurationHours,
 		CreatedAt: o.CreatedAt,
 	}
 	if withIntro {
 		out.Introduction = o.Promotion.Introduction
+		chain := make([]apigen.StoreChainLink, 0, len(o.Chain))
+		for _, l := range o.Chain {
+			next := l.Next
+			if next == nil {
+				next = []string{}
+			}
+			chain = append(chain, apigen.StoreChainLink{Id: l.ID, Name: l.Name, Next: next})
+		}
+		out.Chain = &chain
+		out.Maker = &apigen.StoreMaker{Products: o.Maker.Products, People: o.Maker.People, Bots: o.Maker.Bots}
 	}
 	return out
 }
@@ -48,7 +63,7 @@ func orderToAPI(o product.Order) apigen.Order {
 	out := apigen.Order{
 		Id: o.ID, ProductName: o.ProductName, Maker: o.Maker.Identifier, PlacedBy: o.PlacedBy,
 		For: apigen.OrderFor(o.ForKind), ForSubject: o.For, Title: o.Title, Request: o.Request,
-		State: apigen.OrderState(o.State), Result: o.Result, PlacedAt: o.PlacedAt,
+		State: apigen.OrderState(o.State), Turn: apigen.OrderTurn(o.Turn), Result: o.Result, PlacedAt: o.PlacedAt,
 	}
 	if o.Product != "" {
 		out.Product = &o.Product
@@ -84,8 +99,13 @@ func (s *Server) orderDetail(r *http.Request, o product.Order) (apigen.OrderDeta
 	if err != nil {
 		return apigen.OrderDetail{}, err
 	}
+	files, err := s.market.Files(r.Context(), o.ID)
+	if err != nil {
+		return apigen.OrderDetail{}, err
+	}
 	out := apigen.OrderDetail{
 		Order:    orderToAPI(o),
+		Files:    make([]apigen.OrderFile, 0, len(files)),
 		Steps:    make([]apigen.OrderStep, 0, len(steps)),
 		Messages: make([]apigen.OrderMessage, 0, len(messages)),
 	}
@@ -94,6 +114,9 @@ func (s *Server) orderDetail(r *http.Request, o product.Order) (apigen.OrderDeta
 	}
 	for _, m := range messages {
 		out.Messages = append(out.Messages, messageToAPI(m))
+	}
+	for _, f := range files {
+		out.Files = append(out.Files, fileToAPI(f))
 	}
 	return out, nil
 }
@@ -156,7 +179,15 @@ func (s *Server) ListStoreProducts(w http.ResponseWriter, r *http.Request, param
 		writeError(w, err)
 		return
 	}
-	list, err := s.market.Catalogue(r.Context(), q, maxCatalogue)
+	var kind string
+	if params.Kind != nil {
+		kind = string(*params.Kind)
+		if !product.ValidKind(kind) {
+			writeError(w, product.ErrKind)
+			return
+		}
+	}
+	list, err := s.market.Catalogue(r.Context(), q, kind, maxCatalogue)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -266,12 +297,20 @@ func (s *Server) PlaceOrder(w http.ResponseWriter, r *http.Request, id apigen.Pr
 		writeError(w, err)
 		return
 	}
+	var files []string
+	if body.Files != nil {
+		files = *body.Files
+		if len(files) > product.MaxAttachments {
+			writeError(w, product.ErrFileCount)
+			return
+		}
+	}
 	var subject string
 	if body.Subject != nil {
 		subject = *body.Subject
 	}
 	o, err := s.market.Place(r.Context(), id, u.GRN.String(),
-		product.OrderDraft{Title: title, Request: request, For: kind, Subject: subject}, forGRN)
+		product.OrderDraft{Title: title, Request: request, For: kind, Subject: subject, Files: files}, forGRN)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -422,4 +461,120 @@ func (s *Server) SayToOrderer(w http.ResponseWriter, r *http.Request, orgSlug ap
 		return
 	}
 	s.say(w, r, id, c.user.GRN.String(), product.Maker)
+}
+
+func fileToAPI(f product.File) apigen.OrderFile {
+	return apigen.OrderFile{
+		Id: f.ID, Role: apigen.OrderFileRole(f.Role), Name: f.Name, MediaType: f.MediaType,
+		Size: f.Size, CreatedAt: f.CreatedAt,
+	}
+}
+
+// readUpload reads the body of an upload, refusing one over the limit
+// without reading past it, and names its media type from its extension.
+func readUpload(w http.ResponseWriter, r *http.Request, name string) (product.Upload, error) {
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, product.MaxFileBytes+1))
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			return product.Upload{}, product.ErrFileSize
+		}
+		return product.Upload{}, errorx.Wrap(err, "request body", errorx.KindInvalidArgument)
+	}
+	return product.Upload{
+		Name: name, MediaType: mime.TypeByExtension(path.Ext(name)), Data: data,
+	}.Valid()
+}
+
+// writeFile sends a file as a download. Whatever type it claims, it is
+// served as opaque bytes and never rendered by the page that fetched it.
+func writeFile(w http.ResponseWriter, f product.File, data []byte) {
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": f.Name}))
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
+}
+
+// UploadOrderFile keeps a document the caller will attach to an order.
+func (s *Server) UploadOrderFile(w http.ResponseWriter, r *http.Request, params apigen.UploadOrderFileParams) {
+	u, err := s.storeCall(r)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	up, err := readUpload(w, r, params.Name)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	f, err := s.market.Upload(r.Context(), u.GRN.String(), up)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, fileToAPI(f))
+}
+
+// GetMyOrderFile downloads a file of an order the caller placed.
+func (s *Server) GetMyOrderFile(w http.ResponseWriter, r *http.Request, id apigen.OrderID, file apigen.OrderFileID) {
+	if _, _, err := s.ownOrder(r, id); err != nil {
+		writeError(w, err)
+		return
+	}
+	f, data, err := s.market.File(r.Context(), id, file)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeFile(w, f, data)
+}
+
+// GetReceivedOrderFile downloads a file of an order the organization
+// received.
+func (s *Server) GetReceivedOrderFile(w http.ResponseWriter, r *http.Request, orgSlug apigen.Org, id apigen.OrderID, file apigen.OrderFileID) {
+	if _, _, err := s.receivedOrder(r, orgSlug, id, org.ActionProductRead); err != nil {
+		writeError(w, err)
+		return
+	}
+	f, data, err := s.market.File(r.Context(), id, file)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeFile(w, f, data)
+}
+
+// AddOrderResult hands a result file over on a received order.
+func (s *Server) AddOrderResult(w http.ResponseWriter, r *http.Request, orgSlug apigen.Org, id apigen.OrderID, params apigen.AddOrderResultParams) {
+	if _, _, err := s.receivedOrder(r, orgSlug, id, org.ActionProductWork); err != nil {
+		writeError(w, err)
+		return
+	}
+	up, err := readUpload(w, r, params.Name)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	f, err := s.market.AddResult(r.Context(), id, up)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, fileToAPI(f))
+}
+
+// RemoveOrderResult removes a result file of a received order.
+func (s *Server) RemoveOrderResult(w http.ResponseWriter, r *http.Request, orgSlug apigen.Org, id apigen.OrderID, file apigen.OrderFileID) {
+	if _, _, err := s.receivedOrder(r, orgSlug, id, org.ActionProductWork); err != nil {
+		writeError(w, err)
+		return
+	}
+	if err := s.market.RemoveResult(r.Context(), id, file); err != nil {
+		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

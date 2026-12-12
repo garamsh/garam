@@ -179,8 +179,14 @@ person and not for an organization
 shop window, a product, or an order with its steps, conversation and
 result. An organization's Products screen is the
 maker's side: a work board, the received orders and the promotion, all
-read from the platform. A published-product kind filter, a duration and
-a process chain wait for the API (#2836).
+read from the platform. The shop window filters by kind and says how long a
+product takes, a product shows its chain and the maker's counts, an order
+form attaches documents, and an order says whose turn it is and offers its
+files to save; the maker side states a product's kind and duration and
+hands result files over ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). A clicked notification of an item
+opens the organization's Products, and the count beside Store is the open
+items on its products' boards, read from the platform; the hub's own
+product and order screens are gone.
 
 The app opens on Chat where the PC has a bot, in the hub or at the
 daemon. Where it has none, it opens on the card that makes the first
@@ -750,6 +756,9 @@ account's places and bots are is the platform's.
   scope and live dot the lists show
 - [ADR-0272](./adr/0272-the-desktop-and-the-console-show-the-store-as-a-shop-window-a-product-an-order-and-my-orders-and-an-organizations-products-read-from-the-platform.md)
   — the Store on the rail and an organization's Products on the platform
+- [ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)
+  — files, kind, duration, chain, maker counts and turn on the Store, and
+  the hub-backed product and order screens removed
 - [ADR-0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md)
   — joining an organization as a record of the hub, and the current
   organization the core keeps

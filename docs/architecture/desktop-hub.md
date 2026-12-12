@@ -442,7 +442,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   refuses, through the `Waker`, the wakes still held about its items
   before it removes them. `internal/app/` binds the products, processes
   and items to the page, as the owner, and the rules are under Products
-  below. A product belongs to an organization this PC joined
+  below. The page no longer binds them: the `ProductService` and
+  `StoreService` and the Products screen were removed
+  ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)), and the hub's product domain is read by
+  the bots' tools and the waker alone. A product belongs to an organization this PC joined
   ([ADR 0234](./adr/0234-a-product-belongs-to-the-organization-it-was-made-in-and-carries-the-promotion-its-manager-publishes-in-the-store.md)):
   `Products` lists the current organization's and none for this PC
   only, `SetPromotion`, `Publish` and `Unpublish` keep what the Store
@@ -450,8 +453,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   and whether it is published.
   An order on a published product ([ADR 0236](./adr/0236-an-order-on-a-published-product-is-an-item-at-its-first-process-and-is-delivered-to-its-orderer-when-the-item-is-done.md)) is an item at
   its first process kept beside a record in `internal/order/`; the
-  Store's `StoreService` and the bots' `place_order`, `list_orders` and
-  `read_order` place and read it, and its result is the item's content
+  bots' `place_order`, `list_orders` and
+  `read_order` place and read it (the page's `StoreService` is gone,
+  [ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)), and its result is the item's content
   kept when it is first read done.
 - The app's `Waker` is `internal/message/`'s `Wake`, which keeps a
   move's wake as the actor's chat to the owner of the process reached,
@@ -475,28 +479,13 @@ The app around them is [desktop-app.md](./desktop-app.md).
   item (`open-item`).
 - `internal/participant/` lists the groups, by identifier, and
   `internal/app/` binds listing and creating them to the page.
-- The page's products screen, the sidebar's Store, lists the
-  products as cards, each with its name. It creates, changes and removes one, the removal confirmed and naming
-  the processes and items it takes. A product shows its processes as a
-  flow in columns by their distance from the first, a branch stacked
-  in one column, each with its owner, what follows it and its items as
-  cards. It adds, changes and removes a process and creates an item,
-  and shows the core's refusals in its words. An item shows its
-  content, its sub-items nested with their process and state, and its
-  moves: from, to, by whom, when, and whether the next owner was told
-  or the wake held for the owner's approval in the inbox. It is
-  changed, handed on to one or more next processes, the dialog saying
-  first that several make a sub-item in each, and finished at a final
-  process. The open items of processes the owner owns or leads are
-  listed at the top, and counted beside Store in the sidebar; the
-  `open-item` event a clicked notification sends opens that item there,
-  choosing the first organization where This PC only was chosen, also
-  for a click from before the core said who is signed in. A person in no organization has no Store, and the click only raises the
-  window.
-  A manager or owner is chosen from the participants and groups by
-  name, and no product, process, item or picker view shows whether a
-  participant is a person or a bot (decision 3). All of it reads the
-  core again 2 seconds after each answer.
+- A click on a notification of a hand-off raises the window and has the
+  page open the Products of the organization it works in, choosing the
+  first organization joined where This PC only was chosen, also for a click
+  from before the core said who is signed in; a person in no organization
+  has no Products and the click only raises the window
+  ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). The hub's own products screen, its
+  process flow and its item page are removed.
 - `internal/boundary/` holds the import rules of decision 2.
 
 ## Participants

@@ -77,6 +77,7 @@ func productToAPI(p product.Product) apigen.Product {
 		Promotion: apigen.ProductPromotionView{
 			Title: p.Promotion.Title, Summary: p.Promotion.Summary,
 			Introduction: p.Promotion.Introduction, HasImage: p.Promotion.HasImage,
+			Kind: apigen.ProductKind(p.Promotion.Kind), DurationHours: p.Promotion.DurationHours,
 		},
 		Published: p.Published, Processes: p.Processes, OpenItems: p.Open, CreatedAt: p.CreatedAt,
 	}
@@ -228,9 +229,16 @@ func (s *Server) PromoteProduct(w http.ResponseWriter, r *http.Request, orgSlug 
 		writeError(w, err)
 		return
 	}
-	promo, err := product.Promotion{
+	draft := product.Promotion{
 		Title: body.Title, Summary: body.Summary, Introduction: body.Introduction, ImageType: kind, Image: data,
-	}.Valid()
+	}
+	if body.Kind != nil {
+		draft.Kind = string(*body.Kind)
+	}
+	if body.DurationHours != nil {
+		draft.DurationHours = *body.DurationHours
+	}
+	promo, err := draft.Valid()
 	if err != nil {
 		writeError(w, err)
 		return

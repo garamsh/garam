@@ -38,7 +38,9 @@ export function Profile({
       <dl className="flex flex-col gap-3 text-sm">
         <div className="flex flex-col gap-0.5">
           <dt className="text-xs text-muted-foreground">Name</dt>
-          <dd className="font-medium break-words">{person?.name}</dd>
+          <dd className="font-medium break-words">
+            {person ? person.name : "Couldn’t read the name."}
+          </dd>
         </div>
         <div className="flex flex-col gap-0.5">
           <dt className="text-xs text-muted-foreground">Organizations</dt>

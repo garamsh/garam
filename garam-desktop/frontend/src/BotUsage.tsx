@@ -75,7 +75,7 @@ export function BotUsage({
       {(usage.notices ?? []).length > 0 && (
         <ul aria-label="Notices" className="text-xs text-muted-foreground">
           {(usage.notices ?? []).map((notice) => (
-            <li key={notice.kind}>
+            <li key={`${notice.kind}-${notice.at}`}>
               {NOTICES[notice.kind] ?? notice.kind} · {day(notice.at)}
             </li>
           ))}

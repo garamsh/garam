@@ -161,6 +161,12 @@ export {
   reportPresence,
 } from "./api/presence-writes";
 export {
+  changeDocument,
+  createDocument,
+  createDocumentFolder,
+  shareDocument,
+} from "./api/document-writes";
+export {
   addProductItem,
   addProductProcess,
   createProduct,

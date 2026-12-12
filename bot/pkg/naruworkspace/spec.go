@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -37,6 +38,9 @@ func machineSpec(spec v1alpha1.Spec, rootDiskBytes uint64) machineapi.Spec {
 		}
 		m.NetworkPolicy.Egress = append(m.NetworkPolicy.Egress, rule)
 	}
+	// The hosts a subscription-login bot reaches are on the list and have no secret bound to them, so
+	// the gateway tunnels them without interception (bot ADR 0077).
+	m.GatewayHosts = slices.Clone(spec.GatewayHosts)
 	if spec.FromSnapshot != "" {
 		m.FromSnapshot = &machineapi.SnapshotSource{Snapshot: string(spec.FromSnapshot)}
 	}
@@ -69,6 +73,7 @@ func workspaceSpec(m machineapi.Spec) v1alpha1.Spec {
 		}
 		spec.Egress = append(spec.Egress, rule)
 	}
+	spec.GatewayHosts = slices.Clone(m.GatewayHosts)
 	if m.FromSnapshot != nil {
 		spec.FromSnapshot = v1alpha1.Name(m.FromSnapshot.Snapshot)
 	}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 )
 
@@ -361,4 +362,14 @@ func TestStartLogin_APlaceWithoutClaudeAccountsRunsNoClaudeSignIn(t *testing.T) 
 	s, _, _, _ := signInPlace(t, "second")
 	_, err := s.StartLogin(context.Background(), "claude-code", v1alpha1.NewAccount)
 	require.ErrorIs(t, err, ErrInvalidRequest)
+}
+
+func TestGatewayHostsOf_ASubscriptionBotsMachineGetsTheFourHostsAndNoOtherBotDoes(t *testing.T) {
+	served := workspace.Capabilities{GatewayHosts: true}
+	assert.Equal(t, []string{"api.anthropic.com:443", "claude.ai:443", "console.anthropic.com:443", "platform.claude.com:443"}, gatewayHostsOf("claude-code", served))
+	assert.Nil(t, gatewayHostsOf("claude-code", workspace.Capabilities{}), "a provider with no destination list takes none")
+	assert.Nil(t, gatewayHostsOf("codex", served), "another harness's bot reaches nothing of Anthropic's")
+	got := gatewayHostsOf("claude-code", served)
+	got[0] = "changed"
+	assert.Equal(t, "api.anthropic.com:443", ClaudeSubscriptionHosts[0], "the list is a copy")
 }

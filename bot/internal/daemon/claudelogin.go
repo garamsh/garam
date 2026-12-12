@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // claudeLoginMessage is what the place's Claude login says of itself: the daemon keeps no Claude
@@ -144,4 +147,19 @@ func (c *claudeAccountRun) discard() {
 	}
 	_ = c.store.Remove(c.harness, c.made)
 	c.made = ""
+}
+
+// ClaudeSubscriptionHosts are the destinations a Claude Code that signs in with a subscription
+// reaches. A Machine of such a bot has exactly these on its destination list and no secret bound to
+// any of them, so its egress gateway tunnels them without interception (bot ADR 0077, garamsh/garam#2733).
+var ClaudeSubscriptionHosts = []string{"api.anthropic.com:443", "claude.ai:443", "console.anthropic.com:443", "platform.claude.com:443"}
+
+// gatewayHostsOf is the destination list a workspace of harness is made with: the subscription hosts
+// for claude-code at a provider that serves a destination list, and none otherwise.
+func gatewayHostsOf(harness string, caps workspace.Capabilities) []string {
+	if harness != hostworkspace.ClaudeHarness || !caps.GatewayHosts {
+		return nil
+	}
+
+	return slices.Clone(ClaudeSubscriptionHosts)
 }

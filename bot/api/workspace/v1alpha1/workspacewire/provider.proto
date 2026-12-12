@@ -50,6 +50,8 @@ message Spec {
   map<string, string> labels = 7;
   // Release 0.9.0: directories of the caller's host the workspace sees read-only (SOCK-1).
   repeated SocketDir socket_dirs = 8;
+  // Release 0.11.0: host:port destinations the workspace's egress gateway forwards to (GATE-1).
+  repeated string gateway_hosts = 9;
 }
 
 // A directory of the caller's host and the path the workspace sees it at (SOCK-1).
@@ -120,6 +122,8 @@ message CapabilitiesResponse {
   bool sockets = 7;
   // Release 0.10.0: ReadFile with a limit serves READ-1.
   bool bounded_read = 8;
+  // Release 0.11.0: a spec's gateway_hosts are served (GATE-1).
+  bool gateway_hosts = 9;
 }
 
 message CreateRequest {

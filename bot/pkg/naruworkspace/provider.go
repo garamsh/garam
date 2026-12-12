@@ -174,7 +174,7 @@ func (p *Provider) Run(ctx context.Context) error {
 // Capabilities reports what README §Mapping onto naru's Machine API states: snapshots of the
 // volume, egress rules, no exec input, and BoundedRead as the place configured it.
 func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) {
-	return v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: false, Labels: false, BoundedRead: p.cfg.BoundedRead}, nil
+	return v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: false, Labels: false, GatewayHosts: true, BoundedRead: p.cfg.BoundedRead}, nil
 }
 
 // list replaces the record with the Machines orch lists, and follows the log from the cursor the

@@ -49,6 +49,8 @@ func Cases() []Case {
 		{Requirement: "LABEL-1", Name: "labels are refused without the labels capability", run: labelsRefused},
 		{Requirement: "SOCK-1", Name: "a socket the caller listens on in a socket directory is reached, made again or not", run: socketReached},
 		{Requirement: "SOCK-1", Name: "socket directories are refused without the sockets capability", run: socketsRefused},
+		{Requirement: "GATE-1", Name: "gateway hosts are refused without the capability", run: gatewayRefused},
+		{Requirement: "GATE-1", Name: "gateway hosts are kept and answered by reads", run: gatewayKept},
 		{Requirement: "NET-1", Name: "egress rules are refused without the egress capability", run: egressRefused},
 		{Requirement: "NET-1", Name: "egress rules are taken with the egress capability", run: egressTaken},
 		{Requirement: "NET-1", Name: "a rule-less workspace on the public network reaches no private, link-local or host address", run: publicNetworkKeepsPrivate},
@@ -670,4 +672,30 @@ func snapshotRefused(t *testing.T, e *env) {
 	name := e.running(t, e.spec())
 	_, _, err := e.Provider.Snapshot(t.Context(), e.name(t), name)
 	wantErr(t, "Snapshot", err, v1alpha1.ErrUnsupported)
+}
+
+func gatewayRefused(t *testing.T, e *env) {
+	if e.caps.GatewayHosts {
+		t.Skip("the implementation offers gateway hosts")
+	}
+	spec := e.spec()
+	spec.GatewayHosts = []string{"api.anthropic.com:443"}
+	_, _, err := e.Provider.Create(t.Context(), e.name(t), spec)
+	wantErr(t, "Create with a gateway host", err, v1alpha1.ErrUnsupported)
+	e.running(t, e.spec()) // control: the spec without it is taken
+}
+
+func gatewayKept(t *testing.T, e *env) {
+	if !e.caps.GatewayHosts {
+		t.Skip("the implementation offers no gateway hosts")
+	}
+	spec := e.spec()
+	spec.GatewayHosts = []string{"api.anthropic.com:443", "claude.ai:443"}
+	got, err := e.Provider.Get(t.Context(), e.running(t, spec))
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if !slices.Equal(got.Spec.GatewayHosts, spec.GatewayHosts) {
+		t.Fatalf("a read answered gateway hosts %v, want %v", got.Spec.GatewayHosts, spec.GatewayHosts)
+	}
 }

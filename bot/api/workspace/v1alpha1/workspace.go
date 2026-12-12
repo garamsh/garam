@@ -3,10 +3,12 @@ package v1alpha1
 import (
 	"fmt"
 	"maps"
+	"net"
 	"net/netip"
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -68,6 +70,10 @@ type Spec struct {
 	// Path, so that it connects to the Unix sockets the caller listens on in them. An implementation
 	// without Capabilities.Sockets refuses any (SOCK-1). Added in release 0.9.0.
 	SocketDirs []SocketDir
+	// GatewayHosts are the host:port destinations the workspace's egress gateway forwards its
+	// requests to, such as "api.anthropic.com:443" (GATE-1). Added in release 0.11.0. An
+	// implementation without Capabilities.GatewayHosts refuses any.
+	GatewayHosts []string
 }
 
 // SocketDir is a directory of the caller's host that holds the Unix sockets the caller serves one
@@ -188,8 +194,31 @@ func (s Spec) checkRest() error {
 		}
 	}
 
+	if err := checkGatewayHosts(s.GatewayHosts); err != nil {
+		return err
+	}
+
 	return checkSocketDirs(s.SocketDirs)
 }
+
+// checkGatewayHosts refuses a gateway destination that is not a lower-case DNS name and a port from 1
+// to 65535, or that is repeated (GATE-1).
+func checkGatewayHosts(hosts []string) error {
+	for i, h := range hosts {
+		host, port, err := net.SplitHostPort(h)
+		n, perr := strconv.Atoi(port)
+		if err != nil || perr != nil || n < 1 || n > 65535 || len(host) > 253 || !gatewayHostPattern.MatchString(host) {
+			return fmt.Errorf("%w: gateway host %q is not a DNS name and a port", ErrInvalid, h)
+		}
+		if slices.Contains(hosts[:i], h) {
+			return fmt.Errorf("%w: gateway host %q is repeated", ErrInvalid, h)
+		}
+	}
+
+	return nil
+}
+
+var gatewayHostPattern = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)+$`)
 
 // checkSocketDirs refuses a socket directory whose host path is not absolute and clean or is "/",
 // whose path CheckPath refuses or meets DataPath, or whose path is another's, under it or above it
@@ -250,7 +279,8 @@ func SameSpec(a, b Spec) bool {
 		}) &&
 		a.FromSnapshot == b.FromSnapshot &&
 		maps.Equal(a.Labels, b.Labels) &&
-		slices.Equal(a.SocketDirs, b.SocketDirs)
+		slices.Equal(a.SocketDirs, b.SocketDirs) &&
+		slices.Equal(a.GatewayHosts, b.GatewayHosts)
 }
 
 // Phase is where a workspace is in its life. A caller reads a phase it does not know as

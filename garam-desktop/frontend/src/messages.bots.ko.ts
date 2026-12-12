@@ -39,6 +39,28 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botConnectors.takeBackFailed": "회수하지 못했습니다: {reason}",
   "botConnectors.readFailed": "커넥터를 읽지 못했습니다: {reason}",
 
+  "botPermissions.title": "권한",
+  "botPermissions.senders": "{name}에게 닿을 수 있는 대상",
+  "botPermissions.noSenders": "상시 허용한 대상이 아직 없습니다.",
+  "botPermissions.covers": "채팅, 메일, 깨우기",
+  "botPermissions.takeBackNamed": "{name} 회수",
+  "botPermissions.pick": "허용할 대상",
+  "botPermissions.allow": "허용",
+  "botPermissions.botToBotOff":
+    "적용되지 않습니다: 이 PC에서는 봇끼리 닿을 수 없습니다.",
+  "botPermissions.limits":
+    "이 한도는 허용 여부와 상관없이 모두에게 적용됩니다: 시간당 메일 {mails}통, 깨우기 연쇄 깊이 {depth}, 연쇄당 깨우기 {wakes}회.",
+  "botPermissions.hosts": "닿을 수 있는 사이트",
+  "botPermissions.noHosts": "아직 사이트가 없습니다.",
+  "botPermissions.host": "사이트",
+  "botPermissions.addHost": "사이트 추가",
+  "botPermissions.removeHost": "{host} 제거",
+  "botPermissions.badHost": "example.com과 같은 사이트 이름을 입력하십시오.",
+  "botPermissions.waits":
+    "저장하면 실행 중인 봇은 작업이 끝난 뒤 다시 시작합니다.",
+  "botPermissions.readFailed": "권한을 읽지 못했습니다: {reason}",
+  "botPermissions.changeFailed": "변경하지 못했습니다: {reason}",
+
   "botInbox.title": "{name}의 받은편지함",
   "botInbox.mailTo": "{name}에게 보내는 메일",
   "botInbox.mail": "메일",

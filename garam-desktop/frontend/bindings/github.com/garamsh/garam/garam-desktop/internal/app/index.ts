@@ -4,6 +4,7 @@
 import * as AccountService from "./accountservice.js";
 import * as AdministrationService from "./administrationservice.js";
 import * as AutomationService from "./automationservice.js";
+import * as BotPermissionService from "./botpermissionservice.js";
 import * as ConnectorService from "./connectorservice.js";
 import * as DaemonService from "./daemonservice.js";
 import * as DocumentService from "./documentservice.js";
@@ -25,6 +26,7 @@ export {
     AccountService,
     AdministrationService,
     AutomationService,
+    BotPermissionService,
     ConnectorService,
     DaemonService,
     DocumentService,
@@ -58,6 +60,7 @@ export {
 
 export type {
     AccountsAnswer,
+    BotPermissions,
     ConnectorAnswer,
     DaemonAdmit,
     DaemonStart,
@@ -73,6 +76,7 @@ export type {
     OrgsAnswer,
     ProductDetail,
     SecretAnswer,
+    Sender,
     StopAnswer,
     Update
 } from "./models.js";

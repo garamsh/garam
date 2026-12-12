@@ -76,6 +76,7 @@ func main() {
 			application.NewService(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
 			application.NewService(app.NewMessageService(hub.Messages)),
 			application.NewService(app.NewSettingsService(hub.Permissions)),
+			application.NewService(app.NewBotPermissionService(hub.Permissions, hub.Participants)),
 			application.NewService(app.NewConnectorService(hub.Connectors)),
 			application.NewService(app.NewSecretService(hub.Secrets)),
 			application.NewService(app.NewUpdateService(app.Version, updates, nil)),

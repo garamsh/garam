@@ -45,6 +45,13 @@ export const stubHub: HubCore = {
   grantRequests: async () => [],
   approveGrantRequest: async () => {},
   refuseGrantRequest: async () => {},
+  botPermissions: async () => ({
+    senders: [],
+    others: [],
+    limits: { botToBot: true, mailsPerHour: 30, wakeDepth: 8, wakes: 32 },
+  }),
+  allowSender: async () => {},
+  takeBackSender: async () => {},
   settings: async () => ({
     botToBot: true,
     mailsPerHour: 30,

@@ -460,3 +460,8 @@ migrate:
   # Seconds the hook may run, retries included, before Kubernetes stops
   # it and the install or upgrade fails instead of waiting for ever.
   policyFeedDeadlineSeconds: 300
+  # Seconds each migration Job (the server's and the policy service's)
+  # may run, retries included, before Kubernetes stops it and the
+  # upgrade fails instead of waiting for ever. A migration that is
+  # legitimately long needs a larger value; a positive whole number.
+  deadlineSeconds: 1800

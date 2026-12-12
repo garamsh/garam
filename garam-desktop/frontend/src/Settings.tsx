@@ -265,10 +265,17 @@ function Page({
   }
 }
 
+// The first character the person sees in name, upper-cased.
+export function initialOf(name?: string): string | undefined {
+  return name
+    ? [...new Intl.Segmenter().segment(name.trim())][0]?.segment.toUpperCase()
+    : undefined;
+}
+
 // The mark of "Me": the first letter of the person's name, or a person's
 // outline until the core has told it.
 function PersonMark({ name }: { name?: string }) {
-  const initial = name?.trim().slice(0, 1).toUpperCase();
+  const initial = initialOf(name);
   return (
     <span
       aria-hidden

@@ -6,6 +6,9 @@ import { message } from "./message";
 import { type Core, type DaemonStatus, ListingState } from "./place";
 import { whyNot } from "./PlaceState";
 
+const START_READS = 6;
+const START_READ_GAP = 1000;
+
 // Settings › This PC › Advanced › Daemon: what the PC's daemon says of
 // itself, and a way to start it where it is down.
 export function DaemonSection({
@@ -28,20 +31,28 @@ export function DaemonSection({
   }, [core]);
   useEffect(read, [read]);
 
-  const start = () => {
+  // A started unit takes a moment to open its socket, so after a start
+  // that worked the daemon is read until it answers or the wait ends.
+  const start = async () => {
     setStarting(true);
     setStartFailure(undefined);
-    core
-      .startService()
-      .then(
-        (answer) => {
-          const why = whyNot(answer);
-          if (why) setStartFailure(why);
-          else read();
-        },
-        (error: unknown) => setStartFailure(message(error)),
-      )
-      .finally(() => setStarting(false));
+    try {
+      const why = whyNot(await core.startService());
+      if (why) {
+        setStartFailure(why);
+        return;
+      }
+      for (let at = 0; at < START_READS; at++) {
+        if (at > 0) await new Promise((r) => setTimeout(r, START_READ_GAP));
+        const answer = await core.daemonStatus();
+        setStatus(answer);
+        if (answer.state !== ListingState.ListingDown) return;
+      }
+    } catch (error) {
+      setStartFailure(message(error));
+    } finally {
+      setStarting(false);
+    }
   };
 
   return (
@@ -61,10 +72,15 @@ export function DaemonSection({
       ) : (
         <Answer status={status} />
       )}
-      {status?.state === ListingState.ListingDown && (
-        <Button disabled={starting} onClick={start}>
-          {starting ? t("advanced.daemonStarting") : t("advanced.daemonStart")}
+      {status?.state === ListingState.ListingDown && !starting && (
+        <Button disabled={starting} onClick={() => void start()}>
+          {t("advanced.daemonStart")}
         </Button>
+      )}
+      {starting && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("advanced.daemonStarting")}
+        </p>
       )}
       {startFailure && (
         <p role="alert" className="text-xs text-danger">
@@ -86,7 +102,10 @@ function Answer({ status }: { status: DaemonStatus }) {
       return (
         <div className="flex flex-col gap-1 text-sm">
           <p role="status">
-            {t("advanced.daemonVersion", { version: status.status.version })}
+            {t("advanced.daemonVersion", {
+              version: status.status.version,
+              kind: status.status.kind,
+            })}
           </p>
           {providers.length === 0 ? (
             <p className="text-muted-foreground">{t("advanced.noProviders")}</p>
@@ -96,7 +115,9 @@ function Answer({ status }: { status: DaemonStatus }) {
                 <li key={one.name}>
                   {one.ready
                     ? t("advanced.providerReady", { name: one.name })
-                    : t("advanced.providerNotReady", {
+                    : !one.message
+                      ? t("advanced.providerNotReadyBare", { name: one.name })
+                      : t("advanced.providerNotReady", {
                         name: one.name,
                         reason: one.message ?? "",
                       })}

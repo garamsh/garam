@@ -36,11 +36,32 @@ const core = (status: () => Promise<DaemonStatus>) => ({
 it("shows the daemon's release and how each provider stands", async () => {
   render(<DaemonSection core={core(async () => answer())} />);
 
-  expect(await screen.findByText("Daemon release 0.1.0")).toBeDefined();
+  expect(await screen.findByText("Daemon release 0.1.0, pc place")).toBeDefined();
   expect(screen.getByText("host-sandbox: ready")).toBeDefined();
   expect(
     screen.getByText("container: not ready (no container engine answers)"),
   ).toBeDefined();
+});
+
+it("does not print an empty reason for a provider that gave none", async () => {
+  const status = answer({
+    status: { version: "0.1.0", kind: "pc", providers: [{ name: "mvmd", ready: false }] },
+  });
+  render(<DaemonSection core={core(async () => status)} />);
+
+  expect(await screen.findByText("mvmd: not ready")).toBeDefined();
+});
+
+it("shows starting, not down, while a started daemon opens its socket", async () => {
+  const down = answer({ state: ListingState.ListingDown, detail: "x" });
+  const c = core(async () => down);
+  render(<DaemonSection core={c} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Start the daemon" }));
+  c.daemonStatus.mockImplementation(async () => answer());
+
+  expect(await screen.findByText("Starting…")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Start the daemon" })).toBeNull();
+  expect(await screen.findByText(/Daemon release 0.1.0/, {}, { timeout: 3000 })).toBeDefined();
 });
 
 it("offers starting a daemon that is down, and reads it again once it started", async () => {
@@ -52,7 +73,7 @@ it("offers starting a daemon that is down, and reads it again once it started", 
   c.daemonStatus.mockImplementation(async () => answer());
   fireEvent.click(screen.getByRole("button", { name: "Start the daemon" }));
 
-  expect(await screen.findByText("Daemon release 0.1.0")).toBeDefined();
+  expect(await screen.findByText("Daemon release 0.1.0, pc place")).toBeDefined();
   expect(c.startService).toHaveBeenCalledOnce();
 });
 

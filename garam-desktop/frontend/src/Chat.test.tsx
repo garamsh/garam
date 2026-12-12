@@ -304,6 +304,51 @@ test("renames and closes a topic from the header menu", async () => {
   expect([...rows.children].map((row) => row.textContent)).toEqual(["Ada"]);
 });
 
+test("a topic whose list can no longer be read shows the error and is never the default conversation", async () => {
+  let failing = false;
+  const sent: string[] = [];
+  const renameThread = vi.fn(async () => {
+    failing = true;
+  });
+  render(
+    <Chat
+      botSettings={() => {}}
+      newBot={() => {}}
+      core={hubOf({
+        threads: async (bot) => {
+          if (failing) throw new Error("hub offline");
+          return [main(bot), topic("t1", bot, "Trip")];
+        },
+        conversation: async (_bot, thread) => [
+          entry({ id: thread ?? "d", body: `In ${thread ?? "default"}` }),
+        ],
+        send: async (_bot, body) => {
+          sent.push(body);
+        },
+        renameThread,
+      })}
+    />,
+  );
+  const rows = await screen.findByRole("list", { name: "Ada" });
+  fireEvent.click(await within(rows).findByRole("button", { name: "Trip" }));
+  await screen.findByText("In t1");
+
+  fireEvent.pointerDown(screen.getByLabelText("More"), { button: 0 });
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Rename topic" }),
+  );
+  const title = screen.getByLabelText("Topic title");
+  fireEvent.change(title, { target: { value: "Busan" } });
+  fireEvent.submit(title.closest("form") as HTMLFormElement);
+
+  expect(
+    await screen.findByText("Couldn’t read this topic: hub offline"),
+  ).toBeDefined();
+  expect(screen.queryByLabelText("Message to Ada")).toBeNull();
+  expect(screen.queryByText("In default")).toBeNull();
+  expect(sent).toEqual([]);
+});
+
 test("says why a topic could not be started", async () => {
   render(
     <Chat

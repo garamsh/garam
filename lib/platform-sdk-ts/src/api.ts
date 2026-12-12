@@ -1415,6 +1415,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/bots/{bot}/permission-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.
+         * @description Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
+         */
+        post: operations["checkBotPermissions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/installations/{installation}/instances/{instance}/report": {
         parameters: {
             query?: never;
@@ -2302,6 +2322,28 @@ export interface components {
         /** @description What deleting one organization would destroy, read from the server rather than assembled from what a caller happens to hold. A count taken from a list the caller already has is wrong exactly when that list is filtered or stale, which is when the answer matters most. */
         OrgDeletionPreview: {
             counts: components["schemas"]["OrgDeletionCounts"];
+        };
+        BotPermissionCheckRequest: {
+            checks: components["schemas"]["BotPermissionCheck"][];
+        };
+        BotPermissionCheck: {
+            action: components["schemas"]["BotPermissionAction"];
+            /**
+             * @description The tool, the host or the secret the action is taken on.
+             * @example example.com
+             */
+            target: string;
+        };
+        /** @enum {string} */
+        BotPermissionAction: "tool-call" | "site-reach" | "secret-use";
+        BotPermissionCheckAnswer: {
+            results: components["schemas"]["BotPermissionCheckResult"][];
+        };
+        BotPermissionCheckResult: {
+            action: components["schemas"]["BotPermissionAction"];
+            target: string;
+            /** @enum {string} */
+            decision: "allow" | "deny";
         };
         PermissionCheckRequest: {
             checks: components["schemas"]["PermissionCheck"][];
@@ -6138,6 +6180,40 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             429: components["responses"]["Error"];
+        };
+    };
+    checkBotPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The bot's declaration identifier (the last GRN segment). */
+                bot: components["parameters"]["botDeclaration"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotPermissionCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description One decision for each pair, in the order asked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotPermissionCheckAnswer"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getInstanceReport: {

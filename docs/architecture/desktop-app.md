@@ -212,10 +212,20 @@ this PC keeps a copy in `localStorage`, which the first screen uses
 before the account has answered and which stands where it cannot be
 reached; signing out forgets the copy, so the next account does not
 start in this one's language. `system` is Korean where the computer's language is Korean and
-English otherwise. The shell (sidebar, menu, account menu, Settings'
-list) and the Settings sections Notifications and Look and language are
-translated; the other screens, and the words the Go core writes (a
-notification's text, an error), are still English.
+English otherwise. Every screen is worded through `useT()`, except the
+canvas editor's validation texts (`canvasDocument.ts`, `canvasImages.ts`),
+which are still English.
+
+An error the core returns reaches the page worded by a code. The core
+names the refusal with `errorx.NewWithCode(kind, code, message, params)`
+(or `WrapWithCode`); `app.MarshalError` sends `{code, params}` as the
+error's `cause` through the Wails binding, and `message(error, t)` words
+`error.<code>` where `messages.shell.en.ts` has it. An error with no
+code, or a code with no words, shows the core's English message. To add
+a code: give the sentinel or call site a code, add `error.<code>` to
+`messages.shell.en.ts` and to `messages.shell.ko.ts`. Params fill the
+words' placeholders and never hold a secret or a token, since they
+leave the core as they are.
 
 ## The two paths
 

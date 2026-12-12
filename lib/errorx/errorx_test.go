@@ -84,3 +84,49 @@ func TestKind_String(t *testing.T) {
 		})
 	}
 }
+
+func TestCodeOf(t *testing.T) {
+	coded := errorx.NewWithCode(errorx.KindNotFound, "secret.not_found",
+		"no such secret", map[string]string{"name": "token"})
+	wrapped := fmt.Errorf("read: %w", errorx.Wrap(coded, "load"))
+
+	code, params, ok := errorx.CodeOf(wrapped)
+	require.True(t, ok)
+	assert.Equal(t, "secret.not_found", code)
+	assert.Equal(t, map[string]string{"name": "token"}, params)
+	assert.Equal(t, errorx.KindNotFound, errorx.KindOf(wrapped))
+	assert.ErrorIs(t, wrapped, coded)
+}
+
+func TestCodeOf_NoneForUncodedError(t *testing.T) {
+	for _, err := range []error{
+		nil,
+		errors.New("plain"),
+		errorx.New(errorx.KindInternal, "uncoded"),
+		errorx.Wrap(errorx.New(errorx.KindInternal, "uncoded"), "context"),
+	} {
+		_, _, ok := errorx.CodeOf(err)
+		assert.False(t, ok)
+	}
+}
+
+func TestCodeOf_ReadsThroughJoin(t *testing.T) {
+	coded := errorx.NewWithCode(errorx.KindNotFound, "secret.not_found", "no such secret", nil)
+
+	code, _, ok := errorx.CodeOf(errors.Join(errors.New("other"), coded))
+
+	require.True(t, ok)
+	assert.Equal(t, "secret.not_found", code)
+}
+
+func TestWrapWithCode(t *testing.T) {
+	cause := errorx.New(errorx.KindNotFound, "gone")
+	err := errorx.WrapWithCode(cause, "update.unreadable", "read the list", nil, errorx.KindUnavailable)
+
+	code, _, ok := errorx.CodeOf(err)
+	require.True(t, ok)
+	assert.Equal(t, "update.unreadable", code)
+	assert.Equal(t, errorx.KindUnavailable, errorx.KindOf(err))
+	assert.ErrorIs(t, err, cause)
+	assert.Nil(t, errorx.WrapWithCode(nil, "x", "y", nil))
+}

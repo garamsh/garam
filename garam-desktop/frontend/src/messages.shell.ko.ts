@@ -78,6 +78,21 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "garam 봇 서비스가 이 앱이 알지 못하는 단계를 알려 왔습니다. garam을 업데이트하면 확인할 수 있습니다.",
   "connect.openGaram": "garam 열기",
 
+  "error.sign_in.not_started": "시작된 로그인이 없습니다. 다시 시작해 주세요.",
+  "error.organization.signed_out": "조직을 읽으려면 로그인해 주세요.",
+  "error.secret.name_required": "비밀 값에는 200자 이하의 이름이 필요합니다.",
+  "error.secret.value_required": "비밀 값에는 16 KiB 이하의 값이 필요합니다.",
+  "error.secret.not_found": "그런 비밀 값이 없습니다.",
+  "error.secret.taken": "이미 다른 비밀 값이 이 식별자를 쓰고 있습니다.",
+  "error.connector.name_required": "커넥터에는 이름이 필요합니다.",
+  "error.connector.server_url":
+    "서버 주소는 호스트가 있는 http 또는 https 주소여야 합니다.",
+  "error.connector.insecure": "토큰은 https 서버로만 보낼 수 있습니다.",
+  "error.connector.not_found": "그런 커넥터가 없습니다.",
+  "error.connector.taken": "이미 다른 커넥터가 이 식별자를 쓰고 있습니다.",
+  "error.connector.sign_in_again":
+    "이 커넥터는 다시 로그인해야 합니다. 서버가 토큰을 거부했거나 이 PC에 토큰이 없습니다.",
+
   "conversation.topicTitle": "주제 제목",
   "conversation.idle": "대기 중",
   "conversation.botSettings": "봇 설정",
@@ -96,4 +111,39 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "conversation.send": "보내기",
   "star.star": "별표",
   "markdown.copyCode": "코드 복사",
+
+  "error.message.body_invalid":
+    "메시지에는 데몬이 받을 수 있는 길이의 내용이 있어야 합니다.",
+  "error.message.thread_not_found": "이 봇과의 그런 대화가 없습니다.",
+  "error.message.thread_closed": "이 대화는 닫혀 있습니다.",
+  "error.message.thread_title": "대화 제목은 1자에서 80자 사이여야 합니다.",
+  "error.message.thread_default":
+    "기본 대화는 이름을 바꾸거나 닫을 수 없습니다.",
+  "error.message.denied":
+    "보내지 못했습니다. 메일 한도나 깨우기 연쇄 한도를 넘었거나, 봇끼리는 메시지를 보낼 수 없습니다.",
+  "error.message.daemon_unreachable":
+    "지금은 이 PC의 데몬에 물어볼 수 없습니다. garam 봇 서비스가 실행 중인지 확인한 뒤 다시 시도해 주세요.",
+  "error.message.gone": "데몬에 그런 봇이나 메시지가 없습니다.",
+  "error.message.refused": "데몬이 메시지를 거부했습니다.",
+  "error.workspace.kind_unknown": "작업 공간의 종류가 아닙니다.",
+  "error.workspace.kind_not_ready":
+    "이 PC에서는 그 종류의 작업 공간을 실행할 수 없습니다.",
+  "error.engine.unknown": "garam이 지원하지 않는 엔진입니다.",
+  "error.engine.unknown_model": "이 엔진은 그 모델을 제공하지 않습니다.",
+  "error.permission.action": "그런 동작이 없습니다.",
+  "error.permission.limit": "한도는 0보다 작을 수 없습니다.",
+  "error.update.unreadable":
+    "garam.sh에서 릴리스 목록을 읽지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
+  "error.secret.no_keyring":
+    "이 PC에는 Secret Service 키링이 없습니다. 비밀 값은 키링이 있어야 보관됩니다.",
+  "error.secret.keyring_locked": "Secret Service 키링이 잠겨 있습니다.",
+  "error.secret.keyring_refused": "Secret Service 키링이 거부했습니다.",
+  "error.secret.site":
+    "사이트는 호스트 이름이나 주소, 또는 *.와 도메인이며 443이 아니면 :포트를 붙입니다. 최대 64개입니다.",
+  "error.connector.no_keyring":
+    "이 PC에는 Secret Service 키링이 없습니다. 커넥터는 키링이 있어야 보관됩니다.",
+  "error.connector.keyring_locked": "Secret Service 키링이 잠겨 있습니다.",
+  "error.connector.keyring_refused": "Secret Service 키링이 거부했습니다.",
+  "error.connector.credential_in_url":
+    "서버 주소에 사용자, 비밀번호, 쿼리 또는 프래그먼트가 들어 있습니다. 비밀 값은 토큰으로 주세요.",
 };

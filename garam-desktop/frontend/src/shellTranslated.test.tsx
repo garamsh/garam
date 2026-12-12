@@ -6,7 +6,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { type Registration, RegistrationState } from "./account";
 import { App } from "./App";
@@ -180,6 +180,26 @@ test("the window says what it could not read in Korean", async () => {
     name: "이 PC의 봇을 확인하지 못했습니다",
   });
   screen.getByRole("button", { name: "다시 시도" });
+});
+
+test("a coded error from the core is worded in Korean on the screen", async () => {
+  korean(
+    <SignIn
+      core={stubCore({
+        startSignIn: async () => {
+          throw new Error("no sign-in has been started", {
+            cause: { code: "sign_in.not_started" },
+          });
+        },
+      })}
+      done={() => {}}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "로그인" }));
+  const failed = await screen.findByRole("alert");
+  expect(failed.textContent).toBe(
+    "로그인하지 못했습니다: 시작된 로그인이 없습니다. 다시 시작해 주세요.",
+  );
 });
 
 test("the conversation's header and composer are in Korean", () => {

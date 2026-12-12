@@ -74,34 +74,34 @@ type Answer struct {
 
 var (
 	// ErrNoName is a connector added without a name.
-	ErrNoName = errorx.New(errorx.KindInvalidArgument, "a connector needs a name")
+	ErrNoName = errorx.NewWithCode(errorx.KindInvalidArgument, "connector.name_required", "a connector needs a name", nil)
 	// ErrServerURL is a server URL that is not an absolute http or
 	// https URL with a host.
-	ErrServerURL = errorx.New(errorx.KindInvalidArgument, "the server URL is not an http or https URL with a host")
+	ErrServerURL = errorx.NewWithCode(errorx.KindInvalidArgument, "connector.server_url", "the server URL is not an http or https URL with a host", nil)
 	// ErrCredentialInURL is a server URL with a user, a password, a
 	// query or a fragment in it, any of which may be a secret the hub
 	// would keep in its database and show the page.
-	ErrCredentialInURL = errorx.New(errorx.KindInvalidArgument,
-		"the server URL holds a user, a password, a query or a fragment; give a secret as the token instead")
+	ErrCredentialInURL = errorx.NewWithCode(errorx.KindInvalidArgument, "connector.credential_in_url",
+		"the server URL holds a user, a password, a query or a fragment; give a secret as the token instead", nil)
 	// ErrInsecure is a token given for a server that is not https.
-	ErrInsecure = errorx.New(errorx.KindInvalidArgument, "a token is sent only to an https server")
+	ErrInsecure = errorx.NewWithCode(errorx.KindInvalidArgument, "connector.insecure", "a token is sent only to an https server", nil)
 	// ErrNoKeyring is a computer where no Secret Service keyring
 	// answers, which gets no connector.
-	ErrNoKeyring = errorx.New(errorx.KindUnavailable,
-		"no Secret Service keyring answers on this computer, and a connector is kept only with one")
+	ErrNoKeyring = errorx.NewWithCode(errorx.KindUnavailable, "connector.no_keyring",
+		"no Secret Service keyring answers on this computer, and a connector is kept only with one", nil)
 	// ErrKeyringLocked is a keyring that stayed locked.
-	ErrKeyringLocked = errorx.New(errorx.KindUnavailable, "the Secret Service keyring is locked")
+	ErrKeyringLocked = errorx.NewWithCode(errorx.KindUnavailable, "connector.keyring_locked", "the Secret Service keyring is locked", nil)
 	// ErrKeyring is a keyring that refused to keep or delete a token.
-	ErrKeyring = errorx.New(errorx.KindUnavailable, "the Secret Service keyring refused")
+	ErrKeyring = errorx.NewWithCode(errorx.KindUnavailable, "connector.keyring_refused", "the Secret Service keyring refused", nil)
 	// ErrNotFound is a connector the hub does not hold.
-	ErrNotFound = errorx.New(errorx.KindNotFound, "no such connector")
+	ErrNotFound = errorx.NewWithCode(errorx.KindNotFound, "connector.not_found", "no such connector", nil)
 	// ErrTaken is an identifier another connector holds.
-	ErrTaken = errorx.New(errorx.KindAlreadyExists, "the identifier is taken")
+	ErrTaken = errorx.NewWithCode(errorx.KindAlreadyExists, "connector.taken", "the identifier is taken", nil)
 
 	// ErrSignInAgain is a connector whose server refused its token, or
 	// whose token the keyring no longer holds.
-	ErrSignInAgain = errorx.New(errorx.KindUnauthenticated,
-		"the connector needs signing in again: its server refused its token, or the keyring holds none")
+	ErrSignInAgain = errorx.NewWithCode(errorx.KindUnauthenticated, "connector.sign_in_again",
+		"the connector needs signing in again: its server refused its token, or the keyring holds none", nil)
 	// ErrArguments is a call whose arguments are not a JSON object.
 	ErrArguments = errorx.New(errorx.KindInvalidArgument, "a tool's arguments are a JSON object")
 	// ErrTimeout is a server that did not answer in time.

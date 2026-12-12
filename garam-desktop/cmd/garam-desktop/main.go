@@ -62,6 +62,9 @@ func main() {
 		// Wails logs a bound call's arguments at debug, and the Claude
 		// sign-in's code is one: the app never logs at debug (LOGIN-7).
 		LogLevel: slog.LevelInfo,
+		// A coded error reaches the page as its code, which the page words
+		// in the person's language.
+		MarshalError: app.MarshalError,
 		Services: []application.Service{
 			application.NewService(app.NewPlaceService(local)),
 			application.NewService(app.NewLoginService(local)),

@@ -313,7 +313,7 @@ type Result struct {
 var (
 	// ErrBody is a message without text, or one whose request to the
 	// daemon, escapes included, is larger than the daemon reads.
-	ErrBody = errorx.New(errorx.KindInvalidArgument, "a message is empty or longer than the daemon takes")
+	ErrBody = errorx.NewWithCode(errorx.KindInvalidArgument, "message.body_invalid", "a message is empty or longer than the daemon takes", nil)
 	// ErrFiles is files a message cannot carry: too many, too large, one
 	// without a name or one on a message that is not the owner's chat.
 	ErrFiles = errorx.New(errorx.KindInvalidArgument,
@@ -324,14 +324,14 @@ var (
 	ErrKind = errorx.New(errorx.KindInvalidArgument, "a message is chat or mail")
 	// ErrThread is a thread the chat cannot be in: none, another bot's,
 	// or one given to a chat that is not between the owner and a bot.
-	ErrThread = errorx.New(errorx.KindNotFound, "no such conversation of that bot with the owner")
+	ErrThread = errorx.NewWithCode(errorx.KindNotFound, "message.thread_not_found", "no such conversation of that bot with the owner", nil)
 	// ErrThreadClosed is a topic thread that was closed.
-	ErrThreadClosed = errorx.New(errorx.KindFailedPrecondition, "the conversation is closed")
+	ErrThreadClosed = errorx.NewWithCode(errorx.KindFailedPrecondition, "message.thread_closed", "the conversation is closed", nil)
 	// ErrThreadTitle is a title that is empty or too long.
-	ErrThreadTitle = errorx.New(errorx.KindInvalidArgument, "a conversation's title is 1 to 80 characters")
+	ErrThreadTitle = errorx.NewWithCode(errorx.KindInvalidArgument, "message.thread_title", "a conversation's title is 1 to 80 characters", nil)
 	// ErrDefaultThread is a change to the default conversation, which is
 	// neither renamed nor closed.
-	ErrDefaultThread = errorx.New(errorx.KindFailedPrecondition, "the default conversation is neither renamed nor closed")
+	ErrDefaultThread = errorx.NewWithCode(errorx.KindFailedPrecondition, "message.thread_default", "the default conversation is neither renamed nor closed", nil)
 	// ErrNoTask is a bot's send that names no task, or one the bot does
 	// not have in hand: it would escape the wake chain's limits.
 	ErrNoTask = errorx.New(errorx.KindFailedPrecondition, "a bot sends only from the task it has in hand")
@@ -341,8 +341,8 @@ var (
 	// asked: none, not the participant's, or answered before.
 	ErrUnknown = errorx.New(errorx.KindNotFound, "no such message or request")
 	// ErrDenied is a send or a tool call the hub refuses.
-	ErrDenied = errorx.New(errorx.KindPermissionDenied,
-		"denied: over the mail limit or the wake chain's, or bots may not message each other")
+	ErrDenied = errorx.NewWithCode(errorx.KindPermissionDenied, "message.denied",
+		"denied: over the mail limit or the wake chain's, or bots may not message each other", nil)
 	// ErrNeedsGrant is a tool call, or a use of a secret, the owner has
 	// not granted.
 	ErrNeedsGrant = errorx.New(errorx.KindPermissionDenied,
@@ -353,11 +353,11 @@ var (
 var (
 	// ErrUnreachable is a daemon that cannot be asked now. The task
 	// waits.
-	ErrUnreachable = errorx.New(errorx.KindUnavailable, "the daemon cannot be asked now")
+	ErrUnreachable = errorx.NewWithCode(errorx.KindUnavailable, "message.daemon_unreachable", "the daemon cannot be asked now", nil)
 	// ErrGiven is an identifier the bot was given a message under before.
 	ErrGiven = errorx.New(errorx.KindAlreadyExists, "the bot was given the message before")
 	// ErrGone is a bot or a message the daemon does not hold.
-	ErrGone = errorx.New(errorx.KindNotFound, "the daemon holds no such bot or message")
+	ErrGone = errorx.NewWithCode(errorx.KindNotFound, "message.gone", "the daemon holds no such bot or message", nil)
 	// ErrRefused is a message the daemon will never take.
-	ErrRefused = errorx.New(errorx.KindInvalidArgument, "the daemon refuses the message")
+	ErrRefused = errorx.NewWithCode(errorx.KindInvalidArgument, "message.refused", "the daemon refuses the message", nil)
 )

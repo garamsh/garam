@@ -102,7 +102,7 @@ type Settings struct {
 
 var (
 	// ErrAction is an action that is none of the five.
-	ErrAction = errorx.New(errorx.KindInvalidArgument, "no such action")
+	ErrAction = errorx.NewWithCode(errorx.KindInvalidArgument, "permission.action", "no such action", nil)
 	// ErrLimit is a limit below zero.
-	ErrLimit = errorx.New(errorx.KindInvalidArgument, "a limit is below zero")
+	ErrLimit = errorx.NewWithCode(errorx.KindInvalidArgument, "permission.limit", "a limit is below zero", nil)
 )

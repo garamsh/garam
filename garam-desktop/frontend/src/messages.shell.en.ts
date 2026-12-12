@@ -77,6 +77,22 @@ export const shellEn = {
     "The garam bot service reports a step this app does not know. Updating garam may show it.",
   "connect.openGaram": "Open garam",
 
+  "error.sign_in.not_started": "No sign-in has been started. Start it again.",
+  "error.organization.signed_out": "Sign in to read the organization.",
+  "error.secret.name_required":
+    "A secret needs a name of at most 200 characters.",
+  "error.secret.value_required": "A secret needs a value of at most 16 KiB.",
+  "error.secret.not_found": "There is no such secret.",
+  "error.secret.taken": "Another secret already has this identifier.",
+  "error.connector.name_required": "A connector needs a name.",
+  "error.connector.server_url":
+    "The server address must be an http or https address with a host.",
+  "error.connector.insecure": "A token is sent only to an https server.",
+  "error.connector.not_found": "There is no such connector.",
+  "error.connector.taken": "Another connector already has this identifier.",
+  "error.connector.sign_in_again":
+    "This connector needs signing in again: its server refused the token, or this PC holds none.",
+
   "conversation.topicTitle": "Topic title",
   "conversation.idle": "Idle",
   "conversation.botSettings": "Bot settings",
@@ -95,4 +111,39 @@ export const shellEn = {
   "conversation.send": "Send",
   "star.star": "Star",
   "markdown.copyCode": "Copy code",
+
+  "error.message.body_invalid":
+    "A message needs text, and not more than the daemon takes.",
+  "error.message.thread_not_found":
+    "There is no such conversation with this bot.",
+  "error.message.thread_closed": "This conversation is closed.",
+  "error.message.thread_title": "A conversation’s title is 1 to 80 characters.",
+  "error.message.thread_default":
+    "The default conversation can’t be renamed or closed.",
+  "error.message.denied":
+    "Not sent: over the mail limit or the wake chain’s, or bots may not message each other.",
+  "error.message.daemon_unreachable":
+    "This PC’s daemon can’t be asked now. Check that the garam bot service is running, then try again.",
+  "error.message.gone": "The daemon has no such bot or message.",
+  "error.message.refused": "The daemon refuses the message.",
+  "error.workspace.kind_unknown": "That is not a kind of workspace.",
+  "error.workspace.kind_not_ready": "This PC can’t run that kind of workspace.",
+  "error.engine.unknown": "garam supports no such engine.",
+  "error.engine.unknown_model": "The engine doesn’t offer that model.",
+  "error.permission.action": "There is no such action.",
+  "error.permission.limit": "A limit can’t be below zero.",
+  "error.update.unreadable":
+    "Couldn’t read the list of releases from garam.sh. Try again later.",
+  "error.secret.no_keyring":
+    "This PC has no Secret Service keyring, and a secret is kept only with one.",
+  "error.secret.keyring_locked": "The Secret Service keyring is locked.",
+  "error.secret.keyring_refused": "The Secret Service keyring refused.",
+  "error.secret.site":
+    "A site is a host name or address, or *. and a domain, with :port where it is not 443; at most 64.",
+  "error.connector.no_keyring":
+    "This PC has no Secret Service keyring, and a connector is kept only with one.",
+  "error.connector.keyring_locked": "The Secret Service keyring is locked.",
+  "error.connector.keyring_refused": "The Secret Service keyring refused.",
+  "error.connector.credential_in_url":
+    "The server address holds a user, a password, a query or a fragment. Give a secret as the token instead.",
 } as const;

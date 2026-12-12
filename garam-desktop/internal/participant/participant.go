@@ -142,9 +142,9 @@ var (
 	ErrNoHosts = errorx.New(errorx.KindInvalidArgument,
 		"the engine depends on the provider it signs in with: give the bot the hosts it may reach")
 	// ErrNoKind is a kind of workspace that is none of WorkspaceKinds.
-	ErrNoKind = errorx.New(errorx.KindInvalidArgument, "that is not a kind of workspace")
+	ErrNoKind = errorx.NewWithCode(errorx.KindInvalidArgument, "workspace.kind_unknown", "that is not a kind of workspace", nil)
 	// ErrKindNotReady is a kind of workspace this PC cannot run.
-	ErrKindNotReady = errorx.New(errorx.KindFailedPrecondition, "this PC cannot run that kind of workspace")
+	ErrKindNotReady = errorx.NewWithCode(errorx.KindFailedPrecondition, "workspace.kind_not_ready", "this PC cannot run that kind of workspace", nil)
 	// ErrNotBot is a change only a bot takes, asked of a person.
 	ErrNotBot = errorx.New(errorx.KindInvalidArgument, "the participant is not a bot")
 	// ErrChanged is a change that no longer applies: what it depended

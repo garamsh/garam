@@ -268,7 +268,8 @@ func TestOpen_KeepsTheMessagesKeptBeforeVersion21InTheDefaultConversation(t *tes
 	require.NoError(t, err)
 	files, err := filepath.Glob("migrations/*.sql")
 	require.NoError(t, err)
-	before := len(files) - 1
+	// The hub as version 20 kept it, before the threads of version 21.
+	const before = 20
 	for _, file := range files[:before] {
 		statements, err := os.ReadFile(file)
 		require.NoError(t, err)

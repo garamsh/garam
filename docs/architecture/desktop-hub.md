@@ -706,8 +706,10 @@ Where the ADR is silent the hub decides (#2438):
   the account that fetched them and are dropped at sign-out, sign-in
   and leaving. The bot's Permissions tab lists what is
   denied, with the same reason a denied call is reported with, and when
-  it was fetched; a refresh inside the minute asks nothing (bot ADR 0080; a declared egress host
-  is not narrowed at the daemon yet, #2762).
+  it was fetched; a refresh inside the minute asks nothing (bot ADR 0080; each round of the carrier has the place declare a registered
+  bot's owner-declared hosts less those the organization denies, kept
+  beside the owner's list in the Bot's `garam.sh/declared-egress`
+  annotation, bot ADR 0083).
 - garam holds no representative of a joined PC and the organization
   mails none. A bot is offered to an organization one at a time,
   handing over its SOUL alone, and the organization addresses the

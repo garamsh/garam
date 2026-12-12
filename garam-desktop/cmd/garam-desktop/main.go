@@ -94,7 +94,8 @@ func main() {
 			application.NewService(app.NewConnectorService(hub.Connectors)),
 			application.NewService(app.NewSecretService(hub.Secrets)),
 			application.NewService(app.NewUpdateService(app.Version, updates, nil)),
-			application.NewService(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access}),
+			application.NewService(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
+				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local)}),
 			application.NewService(&repair{participants: hub.Participants}),
 			application.NewService(app.NewAutomationService(hub.Automations)),
 			application.NewService(app.NewDocumentService(hub.Documents, func(event string, data any) {

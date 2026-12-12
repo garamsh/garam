@@ -35,6 +35,7 @@ test("Secrets is in Korean", async () => {
     <Secrets
       core={
         {
+          ...stubWorkspace,
           participants: async () => [],
           secrets: async () => [],
         } as never

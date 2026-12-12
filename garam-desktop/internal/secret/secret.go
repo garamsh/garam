@@ -26,18 +26,75 @@ const (
 	MaxValueBytes = 16 << 10
 	// MaxSites bounds a secret's sites.
 	MaxSites = 64
+	// MaxModels bounds the models a model key allows.
+	MaxModels = 64
+	// MaxModelRunes bounds a model's name.
+	MaxModelRunes = 128
 	// MaxBodyBytes bounds a request's body and the part of an answer's
 	// body a bot is given, which is carried once within the 1 MiB
 	// interface 12 carries, as a document's content is.
 	MaxBodyBytes = 128 << 10
 )
 
+// Kind is what a secret is, which decides the route a bot's use of it
+// takes where the bot runs in a microVM (ADR-0247).
+type Kind string
+
+// The kinds of a secret.
+const (
+	// KindModel is a model provider's API key, which an mvmd bot uses
+	// through the LLM gateway and so never holds.
+	KindModel Kind = "model"
+	// KindHTTP is a value put in a request to its sites, which an mvmd
+	// bot sends through the egress gateway. It is the kind of a secret
+	// added without one.
+	KindHTTP Kind = "http"
+	// KindOther is a value that is not sent in an HTTP request, such as
+	// a database password or an SSH key. It has no site.
+	KindOther Kind = "other"
+)
+
+// Provider is the provider of a model key.
+type Provider string
+
+// The providers of a model key, each with the one host its key goes to.
+const (
+	ProviderAnthropic Provider = "anthropic"
+	ProviderOpenAI    Provider = "openai"
+)
+
+// host is the site a provider's key goes to.
+func (p Provider) host() string {
+	if p == ProviderOpenAI {
+		return "api.openai.com"
+	}
+	return "api.anthropic.com"
+}
+
+// Limits are what the owner lets one bot use of a model key. Zero is no
+// limit. They are the owner's own, for their own bot, and no plan limit.
+type Limits struct {
+	RequestsPerMinute int `json:"requestsPerMinute"`
+	TokensPerDay      int `json:"tokensPerDay"`
+}
+
 // Secret is one of the owner's secrets. It never holds the value.
 type Secret struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Kind is what the secret is.
+	Kind Kind `json:"kind"`
+	// Provider is the provider of a model key, and empty for any other.
+	Provider Provider `json:"provider,omitempty"`
+	// AllowedModels are the models a model key may be used for. None is
+	// every model.
+	AllowedModels []string `json:"allowedModels"`
+	// Limits are the model key's own limits.
+	Limits Limits `json:"limits"`
 	// Sites are where the hub sends the value: a host, or *. and a
-	// domain for its subdomains, each with :port where it is not 443.
+	// domain for its subdomains, each with :port where it is not 443. A
+	// model key's is its provider's host, and a secret of another kind
+	// has none.
 	Sites []string `json:"sites"`
 	// Uses are the bots given the secret, in identifier order.
 	Uses []Use `json:"uses"`
@@ -57,17 +114,25 @@ type Use struct {
 // NewSecret is what the owner gives to add a secret. Value goes only to
 // the keyring.
 type NewSecret struct {
-	Name  string   `json:"name"`
-	Value string   `json:"value"`
-	Sites []string `json:"sites"`
+	Name string `json:"name"`
+	// Kind is what the secret is; none is KindHTTP.
+	Kind          Kind     `json:"kind"`
+	Provider      Provider `json:"provider,omitempty"`
+	AllowedModels []string `json:"allowedModels"`
+	Limits        Limits   `json:"limits"`
+	Value         string   `json:"value"`
+	Sites         []string `json:"sites"`
 }
 
 // Change is what the owner changes of a secret. An empty Value keeps
-// the value the keyring holds.
+// the value the keyring holds. A secret's kind and provider stay as
+// they were.
 type Change struct {
-	Name  string   `json:"name"`
-	Value string   `json:"value"`
-	Sites []string `json:"sites"`
+	Name          string   `json:"name"`
+	AllowedModels []string `json:"allowedModels"`
+	Limits        Limits   `json:"limits"`
+	Value         string   `json:"value"`
+	Sites         []string `json:"sites"`
 }
 
 // Value is a secret's value as the keyring answers it. It prints as
@@ -126,6 +191,16 @@ var (
 	// harness reserves (ENV-1 of interface 2).
 	ErrEnv = errorx.New(errorx.KindInvalidArgument,
 		"an environment variable is named by a letter or _, then letters, digits or _, at most 128, and is not one the harness reserves")
+	// ErrKind is a kind that is none of the three, or a model key whose
+	// provider is neither Anthropic nor OpenAI.
+	ErrKind = errorx.NewWithCode(errorx.KindInvalidArgument, "secret.kind",
+		"a secret is a model key of anthropic or openai, an http secret or another", nil)
+	// ErrModels is more than MaxModels allowed models, or a model name
+	// that is empty or longer than MaxModelRunes.
+	ErrModels = errorx.NewWithCode(errorx.KindInvalidArgument, "secret.models",
+		"a model key allows at most 64 models, each named by at most 128 characters", nil)
+	// ErrLimits is a limit below zero.
+	ErrLimits = errorx.NewWithCode(errorx.KindInvalidArgument, "secret.limits", "a limit is zero for none, or above", nil)
 	// ErrNotFound is a secret the hub does not hold.
 	ErrNotFound = errorx.NewWithCode(errorx.KindNotFound, "secret.not_found", "no such secret", nil)
 	// ErrTaken is an identifier another secret holds.

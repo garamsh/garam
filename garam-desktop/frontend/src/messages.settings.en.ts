@@ -24,7 +24,40 @@ export const settingsEn = {
   "secrets.changeSites": "Change allowed sites",
   "secrets.save": "Save",
   "secrets.givenTo": "Bots given it",
-  "secrets.notProtected": "Not protected",
+  "secrets.kind": "Kind",
+  "secrets.kind.model": "Model key",
+  "secrets.kind.http": "HTTP secret",
+  "secrets.kind.other": "Other",
+  "secrets.provider": "Provider",
+  "secrets.provider.anthropic": "Anthropic",
+  "secrets.provider.openai": "OpenAI",
+  "secrets.modelsField":
+    "Allowed models (one per line; none allows every model)",
+  "secrets.requestsField": "Requests per minute (none for no limit)",
+  "secrets.tokensField": "Tokens per day (none for no limit)",
+  "secrets.allowedModels": "Allowed models",
+  "secrets.limits": "Limits",
+  "secrets.requestsLimit": "{count} requests per minute",
+  "secrets.tokensLimit": "{count} tokens per day",
+  "secrets.changeOptions": "Change models and limits",
+  "secrets.editOptions": "Edit models and limits",
+  "secrets.optionsFailed": "Couldn’t change the models and limits: {reason}",
+  "secrets.limitsNote":
+    "These limits are your own, for your own bot, and no part of a plan. The LLM gateway applies them to a bot on mvmd; in normal mode they are not applied.",
+  "secrets.place": "Where it lives",
+  "place.outside": "Kept outside the bot",
+  "place.inside": "Inside the isolated bot",
+  "place.pc": "On this PC as is",
+  "place.pcHint": "Turn on mvmd to isolate it",
+  "place.outsideAbout":
+    "The bot only holds a stand-in value. The real value is put in outside the bot, as a request leaves it, so a bot that is tricked cannot send it out.",
+  "place.insideAbout":
+    "The value is inside the isolated bot and not visible outside it. A bot that is tricked could still send it out.",
+  "place.pcAbout":
+    "The value is on this PC as it is, where the bot’s code runs. A bot that is tricked could send it out. Turn on mvmd to isolate it.",
+  "secrets.login": "Claude login",
+  "secrets.loginAbout":
+    "garam never keeps, passes or swaps a Claude login. This shows where each bot’s login lives, not its value.",
   "secrets.removeAsk": "Remove {name}?",
   "secrets.removeWarn":
     "Remove {name}? Every bot loses it, and its value leaves the keyring.",

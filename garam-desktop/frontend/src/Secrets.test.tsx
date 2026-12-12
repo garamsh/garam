@@ -12,22 +12,30 @@ import {
   type NewSecret,
   type Secret,
   type SecretChange,
+  SecretKind,
+  SecretProvider,
   SecretState,
 } from "./hub";
 import { Secrets } from "./Secrets";
+import { loginPlaceOf, placeOf } from "./secretPlace";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
+import { stubWorkspace, WorkspaceKind } from "./workspaceKind";
 
 afterEach(cleanup);
 
 const PEOPLE = [
   { id: "ada", kind: Kind.KindBot, name: "Ada", role: "", look: "" },
   { id: "bo", kind: Kind.KindBot, name: "Bo", role: "", look: "" },
+  { id: "me", kind: Kind.KindPerson, name: "Me", role: "", look: "" },
 ];
 
 const STRIPE: Secret = {
   id: "stripe",
   name: "Stripe",
+  kind: SecretKind.KindHTTP,
+  allowedModels: [],
+  limits: { requestsPerMinute: 0, tokensPerDay: 0 },
   sites: ["api.stripe.com", "*.stripe.com"],
   uses: [
     { bot: "ada", env: "", protected: true },
@@ -46,6 +54,9 @@ const press = (inside: HTMLElement, name: string) =>
 const fill = async () => {
   fireEvent.click(await screen.findByRole("button", { name: "New secret" }));
   const form = screen.getByRole("form", { name: "New secret" });
+  fireEvent.change(within(form).getByLabelText("Kind"), {
+    target: { value: SecretKind.KindHTTP },
+  });
   type(form, "Name", "Stripe");
   type(form, "Value", "fake-test-value-not-a-key");
   type(form, "Allowed sites", "api.stripe.com, *.stripe.com\n");
@@ -57,6 +68,7 @@ test("lists each secret's sites and bots, and which use is not protected", async
     <Secrets
       core={{
         ...stubHub,
+        ...stubWorkspace,
         ...stubOrganization,
         participants: async () => PEOPLE,
         secrets: async () => [STRIPE],
@@ -73,19 +85,26 @@ test("lists each secret's sites and bots, and which use is not protected", async
   const bots = within(card).getByRole("list", { name: "Bots given it" });
   await within(bots).findByText("Ada");
   expect([...bots.children].map((bot) => bot.textContent)).toEqual([
-    "Ada",
-    "BoNot protectedSTRIPE_KEY",
+    "AdaOn this PC as isTurn on mvmd to isolate it",
+    "BoOn this PC as isTurn on mvmd to isolate itSTRIPE_KEY",
   ]);
 });
 
 test("adds a secret, and shows its value nowhere after", async () => {
   let kept: Secret[] = [];
   const addSecret = vi.fn(async ({ name, sites }: NewSecret) => {
-    kept = [{ id: "stripe", name, sites, uses: [] }];
+    kept = [{ ...STRIPE, name, sites, uses: [] }];
     return { ...done, secret: kept[0] };
   });
   render(
-    <Secrets core={{ ...stubHub, secrets: async () => kept, addSecret }} />,
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        secrets: async () => kept,
+        addSecret,
+      }}
+    />,
   );
 
   const form = await fill();
@@ -98,6 +117,10 @@ test("adds a secret, and shows its value nowhere after", async () => {
   expect(addSecret).toHaveBeenCalledWith({
     name: "Stripe",
     value: "fake-test-value-not-a-key",
+    kind: SecretKind.KindHTTP,
+    provider: undefined,
+    allowedModels: [],
+    limits: { requestsPerMinute: 0, tokensPerDay: 0 },
     sites: ["api.stripe.com", "*.stripe.com"],
   });
   expect(screen.queryByRole("form", { name: "New secret" })).toBeNull();
@@ -109,7 +132,7 @@ test("adds a secret, and shows its value nowhere after", async () => {
 });
 
 test("adds no secret without a name, a value and a site", async () => {
-  render(<Secrets core={stubHub} />);
+  render(<Secrets core={{ ...stubHub, ...stubWorkspace }} />);
 
   const form = await fill();
   const add = within(form).getByRole<HTMLButtonElement>("button", {
@@ -136,6 +159,7 @@ test.each([
     <Secrets
       core={{
         ...stubHub,
+        ...stubWorkspace,
         ...stubOrganization,
         addSecret: async () => ({ state, detail: "it said no" }),
       }}
@@ -153,6 +177,7 @@ test("says why the core refused a secret", async () => {
     <Secrets
       core={{
         ...stubHub,
+        ...stubWorkspace,
         ...stubOrganization,
         addSecret: async () => {
           throw new Error("a site is a host name");
@@ -177,7 +202,12 @@ test("changes the allowed sites and keeps the value", async () => {
   });
   render(
     <Secrets
-      core={{ ...stubHub, secrets: async () => [kept], changeSecret }}
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        secrets: async () => [kept],
+        changeSecret,
+      }}
     />,
   );
 
@@ -195,6 +225,8 @@ test("changes the allowed sites and keeps the value", async () => {
     name: "Stripe",
     value: "",
     sites: ["files.stripe.com:8443"],
+    allowedModels: [],
+    limits: { requestsPerMinute: 0, tokensPerDay: 0 },
   });
 });
 
@@ -205,7 +237,14 @@ test("removes a secret once the owner says so again", async () => {
     return done;
   });
   render(
-    <Secrets core={{ ...stubHub, secrets: async () => kept, removeSecret }} />,
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        secrets: async () => kept,
+        removeSecret,
+      }}
+    />,
   );
 
   const card = await screen.findByRole("article", { name: "Stripe" });
@@ -225,6 +264,7 @@ test("keeps a secret the locked keyring did not remove", async () => {
     <Secrets
       core={{
         ...stubHub,
+        ...stubWorkspace,
         ...stubOrganization,
         secrets: async () => [STRIPE],
         removeSecret: async () => ({
@@ -242,4 +282,276 @@ test("keeps a secret the locked keyring did not remove", async () => {
   expect((await within(card).findByRole("alert")).textContent).toMatch(
     /keyring is locked/,
   );
+});
+
+const LABELS = /Kept outside the bot|Inside the isolated bot|On this PC as is/;
+
+const CLAUDE_KEY: Secret = {
+  id: "claude",
+  name: "Claude key",
+  kind: SecretKind.KindModel,
+  provider: SecretProvider.ProviderAnthropic,
+  allowedModels: ["claude-sonnet-5-5"],
+  limits: { requestsPerMinute: 30, tokensPerDay: 0 },
+  sites: ["api.anthropic.com"],
+  uses: [{ bot: "ada", env: "", protected: true }],
+};
+
+test("chooses where a secret lives from its kind and whether the bot is on mvmd", () => {
+  expect(placeOf(SecretKind.KindModel, undefined)).toBeUndefined();
+  expect(loginPlaceOf(undefined)).toBeUndefined();
+  expect(placeOf(SecretKind.KindModel, true)).toBe("outside");
+  expect(placeOf(SecretKind.KindHTTP, true)).toBe("outside");
+  expect(placeOf(SecretKind.KindOther, true)).toBe("inside");
+  for (const kind of [
+    SecretKind.KindModel,
+    SecretKind.KindHTTP,
+    SecretKind.KindOther,
+  ]) {
+    expect(placeOf(kind, false)).toBe("pc");
+  }
+  expect(loginPlaceOf(true)).toBe("inside");
+  expect(loginPlaceOf(false)).toBe("pc");
+});
+
+test("labels each use by the bot's own workspace, and explains the label on a click", async () => {
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        participants: async () => [
+          { ...PEOPLE[0], workspaceKind: WorkspaceKind.KindMvmd },
+          PEOPLE[1],
+        ],
+        secrets: async () => [
+          CLAUDE_KEY,
+          { ...STRIPE, uses: [STRIPE.uses![1]] },
+        ],
+      }}
+    />,
+  );
+
+  const key = await screen.findByRole("article", { name: "Claude key" });
+  const label = await within(key).findByRole("button", {
+    name: "Kept outside the bot",
+  });
+  expect(within(key).queryByRole("note")).toBeNull();
+  fireEvent.click(label);
+  expect(within(key).getByRole("note").textContent).toMatch(
+    /stand-in value.*tricked cannot send it out/,
+  );
+
+  const stripe = screen.getByRole("article", { name: "Stripe" });
+  expect(
+    within(stripe).getByRole("button", { name: "On this PC as is" }),
+  ).toBeTruthy();
+  expect(within(stripe).getByText("Turn on mvmd to isolate it")).toBeTruthy();
+});
+
+test("a bot that follows an mvmd default is labelled as on mvmd", async () => {
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        workspaceDefault: async () => WorkspaceKind.KindMvmd,
+        participants: async () => PEOPLE,
+        secrets: async () => [
+          { ...CLAUDE_KEY, kind: SecretKind.KindOther, provider: undefined },
+        ],
+      }}
+    />,
+  );
+
+  const card = await screen.findByRole("article", { name: "Claude key" });
+  await within(card).findByRole("button", { name: "Inside the isolated bot" });
+});
+
+test("shows where each Claude bot's login lives, and no value", async () => {
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        participants: async () => [
+          { ...PEOPLE[0], workspaceKind: WorkspaceKind.KindMvmd },
+          PEOPLE[1],
+          { ...PEOPLE[2], harness: "other-engine" },
+          { ...PEOPLE[2], id: "cy", name: "Cy", harness: "other-engine" },
+        ],
+      }}
+    />,
+  );
+
+  const login = await screen.findByRole("region", { name: "Claude login" });
+  const rows = await within(login).findAllByRole("listitem");
+  expect(rows.map((row) => row.textContent)).toEqual([
+    "AdaInside the isolated bot",
+    "BoOn this PC as isTurn on mvmd to isolate it",
+  ]);
+});
+
+test("adds a model key with its provider, allowed models and limits", async () => {
+  const addSecret = vi.fn(async (_: NewSecret) => done);
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        secrets: async () => [],
+        addSecret,
+      }}
+    />,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "New secret" }));
+  const form = screen.getByRole("form", { name: "New secret" });
+  expect(within(form).getByLabelText("Kind")).toHaveProperty(
+    "value",
+    SecretKind.KindModel,
+  );
+  type(form, "Name", "Claude key");
+  type(form, "Value", "fake-test-value-not-a-key");
+  fireEvent.change(within(form).getByLabelText("Provider"), {
+    target: { value: SecretProvider.ProviderOpenAI },
+  });
+  type(
+    form,
+    "Allowed models (one per line; none allows every model)",
+    "a\n\n b \n",
+  );
+  type(form, "Requests per minute (none for no limit)", "30");
+  expect(within(form).queryByLabelText("Allowed sites")).toBeNull();
+  press(form, "Add secret");
+
+  await vi.waitFor(() => expect(addSecret).toHaveBeenCalled());
+  expect(addSecret).toHaveBeenCalledWith({
+    name: "Claude key",
+    value: "fake-test-value-not-a-key",
+    kind: SecretKind.KindModel,
+    provider: SecretProvider.ProviderOpenAI,
+    allowedModels: ["a", "b"],
+    limits: { requestsPerMinute: 30, tokensPerDay: 0 },
+    sites: [],
+  });
+});
+
+test("adds an other secret with no site, and refuses a limit that is no count", async () => {
+  const addSecret = vi.fn(async (_: NewSecret) => done);
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        secrets: async () => [],
+        addSecret,
+      }}
+    />,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "New secret" }));
+  const form = screen.getByRole("form", { name: "New secret" });
+  type(form, "Name", "Database password");
+  type(form, "Value", "fake-test-value-not-a-key");
+  const add = within(form).getByRole<HTMLButtonElement>("button", {
+    name: "Add secret",
+  });
+  type(form, "Tokens per day (none for no limit)", "many");
+  expect(add.disabled).toBe(true);
+  fireEvent.change(within(form).getByLabelText("Kind"), {
+    target: { value: SecretKind.KindOther },
+  });
+  expect(add.disabled).toBe(false);
+  press(form, "Add secret");
+
+  await vi.waitFor(() => expect(addSecret).toHaveBeenCalled());
+  expect(addSecret).toHaveBeenCalledWith({
+    name: "Database password",
+    value: "fake-test-value-not-a-key",
+    kind: SecretKind.KindOther,
+    provider: undefined,
+    allowedModels: [],
+    limits: { requestsPerMinute: 0, tokensPerDay: 0 },
+    sites: [],
+  });
+});
+
+test("changes a model key's models and limits and keeps its value", async () => {
+  const changeSecret = vi.fn(async (_: string, __: SecretChange) => done);
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        secrets: async () => [CLAUDE_KEY],
+        changeSecret,
+      }}
+    />,
+  );
+
+  const card = await screen.findByRole("article", { name: "Claude key" });
+  expect(
+    within(card).getByRole("list", { name: "Allowed models" }).textContent,
+  ).toBe("claude-sonnet-5-5");
+  expect(within(card).getByText("30 requests per minute")).toBeTruthy();
+  expect(
+    within(card).getByText(/in normal mode they are not applied/),
+  ).toBeTruthy();
+  expect(within(card).queryByRole("button", { name: "Edit sites" })).toBeNull();
+  press(card, "Edit models and limits");
+  const form = within(card).getByRole("form", {
+    name: "Change models and limits",
+  });
+  type(form, "Allowed models (one per line; none allows every model)", "");
+  type(form, "Tokens per day (none for no limit)", "5000");
+  press(form, "Save");
+
+  await vi.waitFor(() => expect(changeSecret).toHaveBeenCalled());
+  expect(changeSecret).toHaveBeenCalledWith("claude", {
+    name: "Claude key",
+    value: "",
+    sites: ["api.anthropic.com"],
+    allowedModels: [],
+    limits: { requestsPerMinute: 30, tokensPerDay: 5000 },
+  });
+});
+
+test("shows no label until the PC's default is known", async () => {
+  let answer: (kind: WorkspaceKind) => void = () => {};
+  const core = {
+    ...stubHub,
+    ...stubWorkspace,
+    workspaceDefault: () => new Promise<WorkspaceKind>((r) => (answer = r)),
+    participants: async () => PEOPLE,
+    secrets: async () => [CLAUDE_KEY],
+  };
+  render(<Secrets core={core} />);
+
+  const card = await screen.findByRole("article", { name: "Claude key" });
+  await within(card).findByText("Ada");
+  expect(within(card).queryByRole("button", { name: LABELS })).toBeNull();
+
+  answer(WorkspaceKind.KindMvmd);
+  await within(card).findByRole("button", { name: "Kept outside the bot" });
+});
+
+test("shows no label where the PC's default cannot be read", async () => {
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        workspaceDefault: async () => {
+          throw new Error("no answer");
+        },
+        participants: async () => PEOPLE,
+        secrets: async () => [CLAUDE_KEY],
+      }}
+    />,
+  );
+
+  const card = await screen.findByRole("article", { name: "Claude key" });
+  await within(card).findByText("Ada");
+  expect(within(card).queryByRole("button", { name: LABELS })).toBeNull();
 });

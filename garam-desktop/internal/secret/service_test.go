@@ -180,7 +180,8 @@ func TestAdd_IsListedChangedRemovedAndSurvivesARestart(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, secret.Secret{
-		ID: "openai-key", Name: "OpenAI key", Sites: []string{"api.openai.com", "*.example.org:8443"}, Uses: []secret.Use{},
+		ID: "openai-key", Name: "OpenAI key", Kind: secret.KindHTTP, AllowedModels: []string{},
+		Sites: []string{"api.openai.com", "*.example.org:8443"}, Uses: []secret.Use{},
 	}, added)
 	assert.Equal(t, "openai-key-2", again.ID)
 	assert.Equal(t, []string{}, again.Sites)
@@ -195,8 +196,10 @@ func TestAdd_IsListedChangedRemovedAndSurvivesARestart(t *testing.T) {
 		Name: "Spare key", Sites: []string{"[::1]:8443"},
 	})
 	require.NoError(t, err)
-	assert.Equal(t, secret.Secret{ID: "openai-key-2", Name: "Spare key", Sites: []string{"[::1]:8443"}, Uses: []secret.Use{}},
-		changed)
+	assert.Equal(t, secret.Secret{
+		ID: "openai-key-2", Name: "Spare key", Kind: secret.KindHTTP, AllowedModels: []string{},
+		Sites: []string{"[::1]:8443"}, Uses: []secret.Use{},
+	}, changed)
 	assert.Equal(t, "other", h.keyring.values["secret/openai-key-2"], "an empty value keeps the one the keyring holds")
 	_, err = restarted.secrets.Change(t.Context(), "openai-key-2", secret.Change{Name: "Spare key", Value: "new"})
 	require.NoError(t, err)
@@ -212,6 +215,48 @@ func TestAdd_IsListedChangedRemovedAndSurvivesARestart(t *testing.T) {
 	assert.Equal(t, []secret.Secret{added}, listed)
 }
 
+func TestAdd_KeepsTheKindWithWhatItNeedsAndNothingElse(t *testing.T) {
+	h, path := seeded(t, nil)
+
+	model, err := h.secrets.Add(t.Context(), secret.NewSecret{
+		Name: "Claude key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
+		AllowedModels: []string{"claude-sonnet-5-5", " claude-haiku-5-5 ", "claude-sonnet-5-5"},
+		Limits:        secret.Limits{RequestsPerMinute: 30, TokensPerDay: 200000},
+		Sites:         []string{"evil.example.com"},
+	})
+	require.NoError(t, err)
+	other, err := h.secrets.Add(t.Context(), secret.NewSecret{
+		Name: "Database password", Value: "pw", Kind: secret.KindOther, Sites: []string{"db.example.com"},
+		AllowedModels: []string{"claude-sonnet-5-5"}, Limits: secret.Limits{TokensPerDay: 5},
+	})
+	require.NoError(t, err)
+
+	assert.Equal(t, secret.Secret{
+		ID: "claude-key", Name: "Claude key", Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
+		AllowedModels: []string{"claude-sonnet-5-5", "claude-haiku-5-5"},
+		Limits:        secret.Limits{RequestsPerMinute: 30, TokensPerDay: 200000},
+		Sites:         []string{"api.anthropic.com"}, Uses: []secret.Use{},
+	}, model, "a model key goes to its provider's host alone")
+	assert.Equal(t, secret.Secret{
+		ID: "database-password", Name: "Database password", Kind: secret.KindOther,
+		AllowedModels: []string{}, Sites: []string{}, Uses: []secret.Use{},
+	}, other, "a secret that is not a model key has no model, limit or site")
+
+	listed, err := open(t, path, h.keyring, nil).secrets.List(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []secret.Secret{model, other}, listed)
+
+	changed, err := h.secrets.Change(t.Context(), "claude-key", secret.Change{
+		Name: "Claude key", AllowedModels: []string{"claude-opus-5-5"}, Limits: secret.Limits{RequestsPerMinute: 5},
+		Sites: []string{"evil.example.com"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"claude-opus-5-5"}, changed.AllowedModels)
+	assert.Equal(t, secret.Limits{RequestsPerMinute: 5}, changed.Limits)
+	assert.Equal(t, secret.KindModel, changed.Kind, "a change keeps the kind")
+	assert.Equal(t, []string{"api.anthropic.com"}, changed.Sites)
+}
+
 func TestAdd_RefusesWhatItCannotKeep(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -225,6 +270,19 @@ func TestAdd_RefusesWhatItCannotKeep(t *testing.T) {
 		{"a value too long", secret.NewSecret{Name: "key", Value: strings.Repeat("v", 16<<10+1)}, false, secret.ErrNoValue},
 		{"a path in a site", secret.NewSecret{Name: "key", Value: value, Sites: []string{"api.example.com/v1"}}, false, secret.ErrSite},
 		{"a scheme in a site", secret.NewSecret{Name: "key", Value: value, Sites: []string{"https://api.example.com"}}, false, secret.ErrSite},
+		{"an unknown kind", secret.NewSecret{Name: "key", Value: value, Kind: "vault"}, false, secret.ErrKind},
+		{"a model key of no provider", secret.NewSecret{Name: "key", Value: value, Kind: secret.KindModel}, false, secret.ErrKind},
+		{"a model key of an unknown provider", secret.NewSecret{
+			Name: "key", Value: value, Kind: secret.KindModel, Provider: "acme"}, false, secret.ErrKind},
+		{"an empty allowed model", secret.NewSecret{
+			Name: "key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
+			AllowedModels: []string{" "}}, false, secret.ErrModels},
+		{"too many allowed models", secret.NewSecret{
+			Name: "key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
+			AllowedModels: make([]string, 65)}, false, secret.ErrModels},
+		{"a limit below zero", secret.NewSecret{
+			Name: "key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderOpenAI,
+			Limits: secret.Limits{TokensPerDay: -1}}, false, secret.ErrLimits},
 		{"port 0", secret.NewSecret{Name: "key", Value: value, Sites: []string{"api.example.com:0"}}, false, secret.ErrSite},
 		{"no keyring", secret.NewSecret{Name: "key", Value: value}, true, secret.ErrNoKeyring},
 	}

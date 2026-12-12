@@ -16,7 +16,6 @@ export const shellEn = {
   "shell.notifications.chats": "Chats",
   "shell.notifications.handOffs": "Hand-offs",
   "shell.notifications.faults": "Bot problems",
-  "shell.notifications.email": "Also by email",
   "shell.notifications.unavailable":
     "Your notification settings could not be read.",
   "shell.notifications.saveFailed": "That change was not saved.",

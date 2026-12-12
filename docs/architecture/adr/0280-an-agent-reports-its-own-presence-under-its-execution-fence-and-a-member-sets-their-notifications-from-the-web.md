@@ -47,8 +47,10 @@ and its page none in its header.
    lacks reads as its default, so no migration is needed. The `PATCH`
    names only the kinds it changes, and the session names the member:
    no route reads or writes another member's.
-5. **The web gear shows the four as checkboxes under Notifications,**
-   beside theme and language, in English and Korean. They are read from
+5. **The web gear shows `chats`, `handOffs` and `faults` as checkboxes
+   under Notifications,** beside theme and language, in English and
+   Korean. It does not show `email`: a choice nothing acts on is not
+   offered, and the PR that sends the mail (#2862) shows it. They are read from
    the platform each time the menu opens and written one kind at a
    time; a checkbox shows what the platform answered it holds. A read
    that was refused or never answered is said, not shown as every kind
@@ -63,9 +65,9 @@ and its page none in its header.
   that is not running its reporter; the report ages out in 90 seconds.
 - **No migration.** The agent writes the table ADR-0278 added, and
   `email` lives in the preferences document the user row already holds.
-- **Turning email on sends nothing yet.** The setting is stored and
-  shown; the sender, with its own bounds, is #2862. Until it lands the
-  gear's "Also by email" records a wish and no mail follows.
+- **`email` is stored and not shown.** The API reads and writes it; the
+  gear offers no checkbox until a sender exists (#2862), so no one
+  turns on a mail that does not follow.
 - **ADR-0279 decision 3 is superseded:** an agent is shown a dot now.
 
 ## Declined

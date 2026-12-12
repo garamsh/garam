@@ -107,3 +107,22 @@ func TestServer_ReportsAgentPresenceFromTheAgentItself(t *testing.T) {
 	status, _ = send(t, self, http.MethodPut, route, `{"epoch":1,"status":"away"}`)
 	assert.Equal(t, http.StatusConflict, status)
 }
+
+// TestServer_RefusesAnotherAgentsPresenceReport sends a report for one
+// agent over another agent's connection. The surface hands the service
+// the caller the connection proved and the agent the path named, which
+// is what lets the service refuse the pair, and what the service
+// refuses answers as forbidden with nothing recorded as accepted.
+func TestServer_RefusesAnotherAgentsPresenceReport(t *testing.T) {
+	held := agentGRN("acme", "0a1b2c3d4e5f6071")
+	other := agentGRN("acme", "1b2c3d4e5f607182")
+	agents := &agentService{err: agent.ErrNotTheAgent}
+	url, client := listener(t, agents, nil, &messageService{}, unwatched(t), &decider{}, &roster{}, other)
+	route := url + "/agents/" + neturl.PathEscape(held.String()) + "/presence"
+
+	status, body := send(t, client, http.MethodPut, route, `{"epoch":1,"status":"online"}`)
+
+	assert.Equal(t, http.StatusForbidden, status, body)
+	assert.Equal(t, []stateReport{{call: call{operator: other, subject: held}, epoch: 1, state: "online"}},
+		agents.presence, "the service saw the caller and the agent apart")
+}

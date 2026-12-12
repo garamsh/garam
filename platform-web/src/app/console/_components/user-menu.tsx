@@ -48,7 +48,6 @@ const NOTIFICATIONS = [
   { kind: "chats", label: "shell.notifications.chats" },
   { kind: "handOffs", label: "shell.notifications.handOffs" },
   { kind: "faults", label: "shell.notifications.faults" },
-  { kind: "email", label: "shell.notifications.email" },
 ] as const satisfies readonly { kind: NotificationKind; label: string }[];
 
 /**

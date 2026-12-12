@@ -45,7 +45,7 @@ faults each raise a desktop notification until the person turns that
 kind off. A fourth, `email`, says the person wants what notifies them
 sent to their address as well; it is off until they turn it on
 ([ADR-0280](./adr/0280-an-agent-reports-its-own-presence-under-its-execution-fence-and-a-member-sets-their-notifications-from-the-web.md)), and
-nothing sends the mail yet (#2862). Like the nickname, the write is one no outbox trigger watches.
+nothing sends the mail yet, so no app offers it (#2862). Like the nickname, the write is one no outbox trigger watches.
 
 `preferences.language` is the language of the apps' words: `en`, `ko`
 or `system`, the default, which follows the computer's own. The route

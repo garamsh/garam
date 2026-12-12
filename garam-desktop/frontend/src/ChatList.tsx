@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { DEFAULT_THREAD, type Participant, type Thread } from "./hub";
 import { HubAvatar } from "./HubAvatar";
+import { useT } from "./i18n";
 
 // The bots whose conversations the owner has: a row for each bot's
 // default conversation and, indented under it, one for each topic.
@@ -32,6 +33,7 @@ export function ChatList({
   // Opens a new topic with the bot.
   create: (bot: Participant) => void;
 }) {
+  const t = useT();
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState("");
   const found = bots.filter((bot) =>
@@ -46,7 +48,10 @@ export function ChatList({
   };
 
   return (
-    <nav aria-label="Chat list" className="flex w-60 shrink-0 flex-col gap-2">
+    <nav
+      aria-label={t("chat.list")}
+      className="flex w-60 shrink-0 flex-col gap-2"
+    >
       <Button
         variant={adding ? "secondary" : "outline"}
         size="sm"
@@ -55,7 +60,7 @@ export function ChatList({
         onClick={() => setAdding(!adding)}
       >
         {adding ? <XIcon aria-hidden /> : <PlusIcon aria-hidden />}
-        New
+        {t("chat.new")}
       </Button>
       {adding ? (
         <div className="flex flex-col gap-1 rounded-xl border bg-card p-2">
@@ -66,8 +71,8 @@ export function ChatList({
             />
             <Input
               autoFocus
-              aria-label="Find a bot"
-              placeholder="Find a bot"
+              aria-label={t("chat.find")}
+              placeholder={t("chat.find")}
               className="pl-8"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -75,10 +80,10 @@ export function ChatList({
           </div>
           {found.length === 0 && (
             <p className="px-2 py-1.5 text-xs text-muted-foreground">
-              No bot matches
+              {t("chat.noMatch")}
             </p>
           )}
-          <ul aria-label="Bots" className="flex flex-col">
+          <ul aria-label={t("chat.bots")} className="flex flex-col">
             {found.map((bot) => (
               <li key={bot.id}>
                 <button
@@ -97,7 +102,7 @@ export function ChatList({
           </ul>
         </div>
       ) : (
-        <ul aria-label="Chats" className="flex flex-col gap-0.5">
+        <ul aria-label={t("chat.chats")} className="flex flex-col gap-0.5">
           {bots.map((bot) => (
             <li key={bot.id}>
               <ul aria-label={bot.name} className="flex flex-col gap-0.5">
@@ -116,7 +121,7 @@ export function ChatList({
                     {working.has(bot.id) && (
                       <span
                         role="img"
-                        aria-label="Working"
+                        aria-label={t("chat.working")}
                         className="size-2 shrink-0 rounded-full bg-ok"
                       />
                     )}

@@ -1,4 +1,6 @@
+import { translate } from "./i18n";
 import type { Bot } from "./place";
+import type { Word } from "./messages.en";
 
 export type Kind =
   | "unresponsive"
@@ -139,9 +141,16 @@ export function waitsForModel({ stopped, available }: Bot): boolean {
 }
 
 // age reads as "4 min", "3 h" or "2 d".
-export function age(since: string, now: number): string {
+export function age(
+  since: string,
+  now: number,
+  t: (word: Word, values?: Record<string, number>) => string = (word, values) =>
+    translate("en", word, values),
+): string {
   const minutes = Math.max(0, Math.floor((now - Date.parse(since)) / 60_000));
-  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 60) return t("age.minutes", { count: minutes });
   const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours} h` : `${Math.floor(hours / 24)} d`;
+  return hours < 24
+    ? t("age.hours", { count: hours })
+    : t("age.days", { count: Math.floor(hours / 24) });
 }

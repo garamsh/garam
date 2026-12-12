@@ -1,0 +1,71 @@
+import type { chatEn } from "./messages.chat.en";
+
+// The words of Chat, its dialogs and what waits for the owner, in
+// Korean. Merged into `ko` in messages.ko.ts.
+export const chatKo: Record<keyof typeof chatEn, string> = {
+  "chat.list": "채팅 목록",
+  "chat.new": "새로 만들기",
+  "chat.find": "봇 찾기",
+  "chat.noMatch": "일치하는 봇이 없습니다",
+  "chat.bots": "봇",
+  "chat.chats": "채팅",
+  "chat.working": "작업 중",
+  "chat.newTopic": "새 주제",
+  "chat.newBot": "새 봇",
+  "chat.tryAgain": "다시 시도",
+  "chat.missing":
+    "{name} 봇이 더 이상 없습니다. 목록에서 다른 봇을 선택하세요.",
+  "chat.topicFailed": "{bot} 봇과 주제를 시작하지 못했습니다: {reason}",
+  "chat.whereFailed": "봇이 실행되는 위치를 읽지 못했습니다: {reason}",
+  "chat.enginesFailed": "사용할 수 있는 엔진을 읽지 못했습니다: {reason}",
+  "chat.workingFailed": "작업 중인 봇을 읽지 못했습니다: {reason}",
+  "chat.topicsFailed": "주제를 읽지 못했습니다: {reason}",
+  "chat.hereFailed": "이곳에 누가 있는지 읽지 못했습니다: {reason}",
+
+  "transcript.title": "대화",
+  "transcript.said": "{name}의 말",
+  "transcript.failed": "{name}이(가) 이 메시지에 답하지 못했습니다.",
+
+  "waiting.title": "확인을 기다리는 항목",
+  "waiting.readFailed": "기다리는 항목을 읽지 못했습니다: {reason}",
+  "waiting.requestFrom": "{name}의 권한 요청",
+  "waiting.useConnector": "{name}이(가) {connector} 커넥터의 사용을 요청합니다",
+  "waiting.asksFor":
+    "{name}이(가) {resource}에 대한 {action} 권한을 요청합니다",
+  "waiting.refuse": "거부",
+  "waiting.grant": "허용",
+  "waiting.refuseFailed": "요청을 거부하지 못했습니다: {reason}",
+  "waiting.grantFailed": "요청을 허용하지 못했습니다: {reason}",
+
+  "ask.busy": "지금 작업을 진행하는 중입니다.",
+  "ask.idle": "지금 보고된 작업이 없습니다.",
+  "ask.doing": "지금 하는 일 · {age}",
+  "ask.cancel": "취소",
+
+  "age.minutes": "{count}분",
+  "age.hours": "{count}시간",
+  "age.days": "{count}일",
+
+  "restart.title": "{name}을(를) 다시 시작할까요?",
+  "restart.action": "{name} 다시 시작",
+  "restart.working": "다시 시작하는 중…",
+  "restart.cutsOff":
+    "다시 시작하면 이 작업이 중단되고 처음부터 다시 시작합니다. 아직 저장하거나 게시하지 않은 작업은 사라집니다.",
+  "restart.idle": "멈춘 뒤 몇 초 후에 다시 시작합니다.",
+
+  "pause.title": "{name}을(를) 일시 중지할까요?",
+  "pause.now": "지금 일시 중지",
+  "pause.afterTask": "이 작업 후 일시 중지",
+  "pause.when": "일시 중지 시점",
+  "pause.afterLabel": "이 작업 후",
+  "pause.afterDetail": "작업을 마친 뒤 새 작업을 받지 않습니다.",
+  "pause.nowLabel": "지금",
+  "pause.nowDetail":
+    "작업 도중에 멈춥니다. 아직 저장하거나 게시하지 않은 작업은 사라집니다.",
+  "pause.tooOld":
+    "일시 중지되지 않았습니다. 이 PC의 garam 봇 서비스가 너무 오래되어 작업 후 일시 중지를 지원하지 않습니다. 대신 지금 일시 중지할 수 있습니다.",
+  "pause.note":
+    "일시 중지된 동안 {name}에게 보낸 메시지는 받은편지함에서 기다립니다. 언제든 다시 시작할 수 있습니다.",
+  "pause.willPause": "{name}은(는) 이 작업 후 일시 중지됩니다",
+  "pause.isPaused": "{name}은(는) 일시 중지되었습니다",
+};

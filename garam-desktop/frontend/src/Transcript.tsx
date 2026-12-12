@@ -1,6 +1,7 @@
 import type { Ref } from "react";
 
 import type { Entry } from "./hub";
+import { useT } from "./i18n";
 import { Markdown } from "./Markdown";
 import type { Names } from "./names";
 
@@ -20,8 +21,9 @@ export function Transcript({
   marked?: string;
   markedRef?: Ref<HTMLLIElement>;
 }) {
+  const t = useT();
   return (
-    <ol aria-label="Conversation" className="flex flex-col gap-3">
+    <ol aria-label={t("transcript.title")} className="flex flex-col gap-3">
       {entries.map((entry) => {
         const theirs = entry.sender === left;
         const isMarked = entry.id === marked;
@@ -32,7 +34,9 @@ export function Transcript({
             aria-current={isMarked || undefined}
             className={`flex flex-col gap-1 ${theirs ? "items-start" : "items-end"}`}
           >
-            <span className="sr-only">{names(entry.sender)} said</span>
+            <span className="sr-only">
+              {t("transcript.said", { name: names(entry.sender) })}
+            </span>
             <div
               className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm ${theirs ? "border bg-card" : "bg-muted"} ${isMarked ? "ring-2 ring-ring" : ""}`}
             >
@@ -40,7 +44,7 @@ export function Transcript({
             </div>
             {entry.task === "failed" && (
               <span className="text-xs text-danger">
-                {names(entry.recipient)} couldn’t answer this.
+                {t("transcript.failed", { name: names(entry.recipient) })}
               </span>
             )}
           </li>

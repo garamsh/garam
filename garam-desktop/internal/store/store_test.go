@@ -224,13 +224,15 @@ func TestOpen_KeepsWhatReferToADocumentWhenItsFormatCheckGainsCanvas(t *testing.
 	require.NoError(t, err)
 	files, err := filepath.Glob("migrations/*.sql")
 	require.NoError(t, err)
-	for _, file := range files[:len(files)-1] {
+	before := slices.Index(files, filepath.Join("migrations", "0020_canvas_documents.sql"))
+	require.Positive(t, before)
+	for _, file := range files[:before] {
 		statements, err := os.ReadFile(file)
 		require.NoError(t, err)
 		_, err = db.Exec(string(statements))
 		require.NoError(t, err, file)
 	}
-	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", len(files)-1))
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
 	require.NoError(t, err)
 	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role, soul) VALUES ('owner', 'person', 'Ada', '', '')`)
 	require.NoError(t, err)

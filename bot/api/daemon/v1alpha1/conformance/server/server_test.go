@@ -132,6 +132,7 @@ func TestServer(t *testing.T) {
 	t.Run("server/logins/answers-an-https-url-alone", since040(loginsAnswerHTTPSAlone))
 	t.Run("server/logins/a-restart-drops-the-session-and-keeps-the-login", since040(loginsRestartDropsTheSession))
 	t.Run("server/logins/refuses-a-bot-session-it-cannot-sign-in", since0150(loginsRefuseABotSession))
+	t.Run("server/logins/list-every-bot-session-the-place-holds", since0160(loginsListEveryBotSession))
 	t.Run("server/logins/are-the-place-owners-alone", since040(loginsAreTheOwnersAlone))
 	t.Run("server/objects/report-each-bots-auth-kind", since040(objectsReportTheAuthKind))
 }
@@ -1204,12 +1205,24 @@ func activityRestart(t *testing.T) {
 // since0150 skips a test of the login session that names a Bot, release 0.15.0's, against a daemon
 // that serves an earlier one, and runs it with the first harness the place keeps a login for.
 func since0150(test func(t *testing.T, harness string)) func(*testing.T) {
+	return sinceLoginRelease(15, test)
+}
+
+// since0160 skips a test of the login's list of Bot sessions, release 0.16.0's, against a daemon that
+// serves an earlier one, and runs it with the first harness the place keeps a login for.
+func since0160(test func(t *testing.T, harness string)) func(*testing.T) {
+	return sinceLoginRelease(16, test)
+}
+
+// sinceLoginRelease skips test against a daemon that serves a release before 0.minor.0, and runs it
+// with the first harness the place keeps a login for.
+func sinceLoginRelease(minor int, test func(t *testing.T, harness string)) func(*testing.T) {
 	return func(t *testing.T) {
 		var versions v1alpha1.Versions
 		do(t, socket, http.MethodGet, v1alpha1.VersionsPath, nil).unmarshal(t, &versions)
 		for _, v := range versions.Versions {
-			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, 15) {
-				t.Skipf("the daemon serves %s %s, before 0.15.0", v.Version, v.SpecRelease)
+			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, minor) {
+				t.Skipf("the daemon serves %s %s, before 0.%d.0", v.Version, v.SpecRelease, minor)
 			}
 		}
 		logins := loginList(t)

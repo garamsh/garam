@@ -136,6 +136,49 @@ func TestStartBotLogin_CancelEndsTheRunAndASecondSessionIsRefusedWhileOneRuns(t 
 	}
 }
 
+func TestStartBotLogin_TheLoginListsEveryBotsSessionWhileTwoSignInAtOnce(t *testing.T) {
+	s, _ := botSignInPlace(t)
+	_, _, err := s.PutObject(v1alpha1.KindBot, "ivy", []byte(strings.ReplaceAll(claudeBotDeclaration, "kai", "ivy")), Precondition{})
+	require.NoError(t, err)
+	before, err := s.Login("claude-code")
+	require.NoError(t, err)
+	assert.Empty(t, before.BotSessions, "LOGIN-12: no Bot has signed in")
+
+	// Started in reverse order of their names: the list is sorted by Bot, not by start.
+	_, err = s.StartBotLogin(t.Context(), "claude-code", "kai")
+	require.NoError(t, err)
+	started, err := s.StartBotLogin(t.Context(), "claude-code", "ivy")
+	require.NoError(t, err)
+
+	require.Len(t, started.BotSessions, 2, "the answer to a start lists every Bot's session")
+	assert.Equal(t, "ivy", started.Session.Bot)
+	for _, got := range []v1alpha1.Login{started, mustLogin(t, s), s.Logins()[0]} {
+		require.Len(t, got.BotSessions, 2, "LOGIN-12")
+		assert.Equal(t, "ivy", got.BotSessions[0].Bot)
+		assert.Equal(t, "kai", got.BotSessions[1].Bot)
+		assert.NotEqual(t, got.BotSessions[0].ID, got.BotSessions[1].ID)
+		assert.Equal(t, v1alpha1.SessionWaitingForCode, got.BotSessions[0].State)
+		assert.Equal(t, v1alpha1.SessionWaitingForCode, got.BotSessions[1].State)
+	}
+
+	// An ended session stays listed with its state, beside the one still running.
+	kai := mustLogin(t, s).BotSessions[1]
+	_, err = s.AnswerLoginCode(t.Context(), "claude-code", kai.ID, "pasted-code")
+	require.NoError(t, err)
+	got := mustLogin(t, s)
+	require.Len(t, got.BotSessions, 2)
+	assert.Equal(t, v1alpha1.SessionWaitingForCode, got.BotSessions[0].State)
+	assert.Equal(t, v1alpha1.SessionSucceeded, got.BotSessions[1].State)
+}
+
+func mustLogin(t *testing.T, s *service) v1alpha1.Login {
+	t.Helper()
+	l, err := s.Login("claude-code")
+	require.NoError(t, err)
+
+	return l
+}
+
 func TestStartBotLogin_RefusesWhatItCannotSignInAndMakesNoSession(t *testing.T) {
 	s, signer := botSignInPlace(t)
 	_, _, err := s.PutObject(v1alpha1.KindBot, "ada", []byte(strings.ReplaceAll(strings.ReplaceAll(claudeBotDeclaration, "kai", "ada"), "claude-code", "codex")), Precondition{})

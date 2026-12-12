@@ -83,6 +83,8 @@ type Server struct {
 	bindings      map[string]v1alpha1.Binding
 	registrations map[string]*registration
 	logins        map[string]*login
+	// botSlots hold the session of each Bot's workspace sign-in, by Bot (LOGIN-11).
+	botSlots map[string]*login
 	// accounts are the accounts of AccountHarness, in the place's order (ACCT-1).
 	accounts []v1alpha1.Account
 	// messages holds each Bot's messages by identifier, nil where taken, which a restart keeps (MSG-6).
@@ -165,7 +167,7 @@ func (s *Server) start() {
 	s.registrations = map[string]*registration{}
 	s.activity = map[string]*v1alpha1.Activity{}
 	s.restartToolsLocked()
-	for _, l := range s.logins {
+	for _, l := range s.slotsLocked() {
 		l.Session, l.code = nil, ""
 	}
 	for name := range s.stopping {
@@ -978,7 +980,7 @@ func (s *Server) valueLocked(k changeKey) (any, bool) {
 		if !ok {
 			return nil, false
 		}
-		return l.Login, true
+		return s.viewLocked(l), true
 	default:
 		reg, ok := s.registrations[k.key]
 		if !ok {

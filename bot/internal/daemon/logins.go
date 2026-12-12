@@ -265,7 +265,11 @@ func (s *service) slotsLocked() []*login {
 // of a Bot, else the latest session ended. s.mu is held.
 func (s *service) viewLocked(l *login) v1alpha1.Login {
 	out := l.Login
-	if l.Harness != hostworkspace.ClaudeHarness || active(out.Session) {
+	if l.Harness != hostworkspace.ClaudeHarness {
+		return out
+	}
+	out.BotSessions = s.botSessionsLocked()
+	if active(out.Session) {
 		return out
 	}
 	for _, bot := range slices.Sorted(maps.Keys(s.botSlots)) {
@@ -281,6 +285,19 @@ func (s *service) viewLocked(l *login) v1alpha1.Login {
 		}
 	}
 	return out
+}
+
+// botSessionsLocked lists the session of every Bot's slot, sorted by Bot (LOGIN-12), and is nil where no
+// Bot has signed in. A session is replaced whole on each change, so the copy shares nothing a later
+// change writes. s.mu is held.
+func (s *service) botSessionsLocked() []v1alpha1.LoginSession {
+	var sessions []v1alpha1.LoginSession
+	for _, bot := range slices.Sorted(maps.Keys(s.botSlots)) {
+		if session := s.botSlots[bot].Session; session != nil {
+			sessions = append(sessions, *session)
+		}
+	}
+	return sessions
 }
 
 // botSlotLocked is the slot of bot's session, made at the first. s.mu is held.
@@ -430,12 +447,16 @@ func (s *service) startLogin(ctx context.Context, harness, account, bot string, 
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return withSession(place.Login, l), nil
+	return s.withSessionLocked(place.Login, l), nil
 }
 
-// withSession is the login as it answers a request about the session of slot l.
-func withSession(place v1alpha1.Login, l *login) v1alpha1.Login {
+// withSessionLocked is the login as it answers a request about the session of slot l, with the sessions
+// of every Bot (LOGIN-12). s.mu is held.
+func (s *service) withSessionLocked(place v1alpha1.Login, l *login) v1alpha1.Login {
 	place.Session = l.Session
+	if place.Harness == hostworkspace.ClaudeHarness {
+		place.BotSessions = s.botSessionsLocked()
+	}
 	return place
 }
 
@@ -543,7 +564,7 @@ func (s *service) AnswerLoginCode(ctx context.Context, harness, id, code string)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return withSession(place.Login, l), nil
+	return s.withSessionLocked(place.Login, l), nil
 }
 
 // CancelLogin ends a running session as cancelled, and leaves an ended one as it is (LOGIN-8).

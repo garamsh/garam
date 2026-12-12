@@ -327,7 +327,7 @@ func objectsReportTheAuthKind(t *testing.T, _ string) {
 func loginsRefuseABotSession(t *testing.T, _ string) {
 	for _, l := range loginList(t) {
 		path := "/logins/" + l.Harness + "/session"
-		before := loginOf(t, l.Harness).Session
+		before := loginOf(t, l.Harness)
 		both, _ := json.Marshal(v1alpha1.LoginSessionStart{Bot: "no-such-bot", Account: v1alpha1.NewAccount})
 		assert.Equal(t, http.StatusBadRequest, api(t, http.MethodPost, path, both).status, l.Harness+" a Bot with an account")
 		unknown, _ := json.Marshal(v1alpha1.LoginSessionStart{Bot: "no-such-bot"})
@@ -338,6 +338,45 @@ func loginsRefuseABotSession(t *testing.T, _ string) {
 			assert.Equal(t, http.StatusBadRequest, got.status, l.Harness+" signs in no Bot's workspace: "+string(got.raw))
 		}
 		// Control: the refusals started no session.
-		assert.Equal(t, before, loginOf(t, l.Harness).Session, l.Harness)
+		after := loginOf(t, l.Harness)
+		assert.Equal(t, before.Session, after.Session, l.Harness)
+		assert.Equal(t, before.BotSessions, after.BotSessions, l.Harness+" lists no session a refusal started (LOGIN-12)")
 	}
+}
+
+// loginsListEveryBotSession holds LOGIN-12: the login lists the session of every Bot whose sign-in it
+// started, sorted by Bot, each naming its Bot, whichever of them its `session` shows. A place that signs
+// no Bot's workspace in, as a daemon with no running workspace, answers a start with a refusal and
+// lists none: the test then holds that nothing is listed, and skips the rest.
+func loginsListEveryBotSession(t *testing.T, harness string) {
+	path := "/logins/" + harness + "/session"
+	names := []string{"signin-zed", "signin-ada"}
+	for _, name := range names {
+		putBot(t, name, "")
+		t.Cleanup(func() { api(t, http.MethodDelete, "/objects/Bot/"+name, nil) })
+	}
+	listed := func() []v1alpha1.LoginSession { return loginOf(t, harness).BotSessions }
+	for _, session := range listed() {
+		assert.NotEmpty(t, session.Bot, "LOGIN-12: a listed session is a Bot's")
+	}
+	body, _ := json.Marshal(v1alpha1.LoginSessionStart{Bot: names[0]})
+	first := api(t, http.MethodPost, path, body)
+	if first.status != http.StatusCreated {
+		assert.Empty(t, listed(), "a refused start lists no session (LOGIN-12)")
+		t.Skipf("the place signs no Bot's workspace in: %d %s", first.status, first.raw)
+	}
+	body, _ = json.Marshal(v1alpha1.LoginSessionStart{Bot: names[1]})
+	second := api(t, http.MethodPost, path, body)
+	require.Equal(t, http.StatusCreated, second.status, "a Bot's session waits for no other Bot's: %s", second.raw)
+
+	for name, got := range map[string][]v1alpha1.LoginSession{"read": listed(), "list": loginList(t)[0].BotSessions} {
+		require.Len(t, got, 2, name)
+		assert.Equal(t, []string{"signin-ada", "signin-zed"}, []string{got[0].Bot, got[1].Bot}, name+": sorted by Bot")
+		assert.NotEqual(t, got[0].ID, got[1].ID, name)
+	}
+	var started v1alpha1.Login
+	second.unmarshal(t, &started)
+	require.NotNil(t, started.Session)
+	assert.Equal(t, names[1], started.Session.Bot, "the answer to a start carries the session it started")
+	assert.Len(t, started.BotSessions, 2, "and lists every Bot's")
 }

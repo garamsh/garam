@@ -167,6 +167,17 @@ func (s *service) loginLocked(harness string) (*login, error) {
 	return l, nil
 }
 
+// sessionLoginLocked is loginLocked, except that where bots is true a place that keeps no `claude-code`
+// login and signs Bots in serves their sessions on a login it does not keep (LOGIN-11): a Bot signs in
+// inside its workspace and needs no Claude account of the PC. s.mu is held.
+func (s *service) sessionLoginLocked(harness string, bots bool) (*login, error) {
+	l, err := s.loginLocked(harness)
+	if err != nil && bots && s.signer != nil && harness == hostworkspace.ClaudeHarness && errors.Is(err, ErrNotFound) {
+		return &login{Login: v1alpha1.Login{Harness: harness, State: v1alpha1.LoginUnknown, Message: claudeLoginMessage}}, nil
+	}
+	return l, err
+}
+
 // Logins lists the place's logins, sorted by harness (LOGIN-1).
 func (s *service) Logins() []v1alpha1.Login {
 	s.mu.Lock()
@@ -183,7 +194,7 @@ func (s *service) Logins() []v1alpha1.Login {
 func (s *service) Login(harness string) (v1alpha1.Login, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	l, err := s.loginLocked(harness)
+	l, err := s.sessionLoginLocked(harness, true)
 	if err != nil {
 		return v1alpha1.Login{}, err
 	}
@@ -311,7 +322,7 @@ func (s *service) StartBotLogin(ctx context.Context, harness, bot string) (v1alp
 // startLogin starts a session of the place's login of harness, of account, or of the workspace of bot.
 func (s *service) startLogin(ctx context.Context, harness, account, bot string, prepared func(context.Context) (LoginSignIn, error)) (v1alpha1.Login, error) {
 	s.mu.Lock()
-	l, err := s.loginLocked(harness)
+	l, err := s.sessionLoginLocked(harness, bot != "")
 	if err != nil {
 		s.mu.Unlock()
 		if harness == hostworkspace.ClaudeHarness && errors.Is(err, ErrNotFound) {
@@ -462,7 +473,7 @@ func (s *service) AnswerLoginCode(ctx context.Context, harness, id, code string)
 		return v1alpha1.Login{}, fmt.Errorf("%w: a code is one line of 1 to 1024 bytes", ErrInvalidRequest)
 	}
 	s.mu.Lock()
-	l, err := s.loginLocked(harness)
+	l, err := s.sessionLoginLocked(harness, true)
 	if err != nil {
 		s.mu.Unlock()
 		return v1alpha1.Login{}, err
@@ -568,7 +579,7 @@ func (s *service) LoginOwners() []int { return s.opts.LoginOwners }
 func (s *service) SetLoginState(harness, state, account string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	l, err := s.loginLocked(harness)
+	l, err := s.sessionLoginLocked(harness, true)
 	if err != nil {
 		return err
 	}

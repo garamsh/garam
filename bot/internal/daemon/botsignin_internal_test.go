@@ -157,13 +157,29 @@ func TestStartBotLogin_RefusesWhatItCannotSignInAndMakesNoSession(t *testing.T) 
 	assert.Nil(t, l.Session, "no refusal made a session")
 }
 
-func TestSetWorkspaceSigner_APlaceWithoutAClaudeLoginGainsNoEntryAndSignsNoBotIn(t *testing.T) {
+func TestStartBotLogin_NeedsNoClaudeLoginOfThePlaceAndKeepsNone(t *testing.T) {
 	s, _, _, _ := signInPlace(t, "x")
-	s.SetWorkspaceSigner(&botSignerStub{})
-	_, err := s.Login("claude-code")
-	require.ErrorIs(t, err, ErrNotFound, "no row, so no Bot of the place counts as on a subscription")
-	_, err = s.StartBotLogin(t.Context(), "claude-code", "kai")
-	require.Error(t, err)
+	_, _, err := s.PutObject(v1alpha1.KindBot, "kai", []byte(claudeBotDeclaration), Precondition{})
+	require.NoError(t, err)
+	s.SetHost(v1alpha1.HostRunning, "instance-1", "")
+	signer := &botSignerStub{}
+	s.SetWorkspaceSigner(signer)
+	for _, l := range s.Logins() {
+		require.NotEqual(t, "claude-code", l.Harness, "a place with no PC account keeps no login")
+	}
+
+	started, err := s.StartBotLogin(t.Context(), "claude-code", "kai")
+	require.NoError(t, err)
+	assert.Equal(t, "kai", started.Session.Bot)
+	read, err := s.Login("claude-code")
+	require.NoError(t, err, "the session is read where the place keeps no login")
+	require.NotNil(t, read.Session)
+	answered, err := s.AnswerLoginCode(t.Context(), "claude-code", read.Session.ID, "pasted-code")
+	require.NoError(t, err)
+	assert.Equal(t, "kai", answered.Session.Bot)
+	for _, l := range s.Logins() {
+		assert.NotEqual(t, "claude-code", l.Harness, "the sign-in made no login row")
+	}
 }
 
 // shExec runs a workspace's commands on the host, which stands in for the workspace.

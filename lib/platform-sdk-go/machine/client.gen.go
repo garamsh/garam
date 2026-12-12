@@ -782,6 +782,32 @@ type CredentialRecoveryRequest struct {
 	RequestId string `json:"requestId"`
 }
 
+// DefaultClusterInstance defines model for DefaultClusterInstance.
+type DefaultClusterInstance struct {
+	// Grn The instance's GRN.
+	Grn string `json:"grn"`
+
+	// OrgGrn The organization it belongs to.
+	OrgGrn string `json:"orgGrn"`
+}
+
+// DefaultClusterInstances defines model for DefaultClusterInstances.
+type DefaultClusterInstances struct {
+	Instances []DefaultClusterInstance `json:"instances"`
+
+	// Next The `after` of the next page, absent on the last.
+	Next *string `json:"next,omitempty"`
+}
+
+// DefaultClusterRegistration defines model for DefaultClusterRegistration.
+type DefaultClusterRegistration struct {
+	ExpiresAt time.Time              `json:"expiresAt"`
+	Instance  DefaultClusterInstance `json:"instance"`
+
+	// RegistrationToken The one-time token; garam keeps its hash only.
+	RegistrationToken string `json:"registrationToken"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	// Kind errorx kind, e.g. `not_found`, `permission_denied`.
@@ -1228,6 +1254,9 @@ type ContractVersion = string
 // ControllerGrn defines model for controller.
 type ControllerGrn = string
 
+// DefaultClusterInstanceGrn defines model for defaultClusterInstance.
+type DefaultClusterInstanceGrn = string
+
 // DeliveryContractVersion defines model for deliveryContractVersion.
 type DeliveryContractVersion = string
 
@@ -1343,6 +1372,15 @@ type PollBotMailboxParams struct {
 type AckBotMailboxParams struct {
 	// Cursor The `cursor` a poll for this bot answered.
 	Cursor string `form:"cursor" json:"cursor"`
+}
+
+// ListDefaultClusterInstancesParams defines parameters for ListDefaultClusterInstances.
+type ListDefaultClusterInstancesParams struct {
+	// After The GRN of the last instance of the page before, empty for the first page.
+	After *string `form:"after,omitempty" json:"after,omitempty"`
+
+	// Limit The most instances to answer, 1 to 200; 100 where absent.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // IntrospectOperationAuthorityParams defines parameters for IntrospectOperationAuthority.
@@ -1841,6 +1879,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /bots/{bot}/mailbox/ack (the `AckBotMailbox` operationId).
 	AckBotMailbox(ctx context.Context, botGrn BotGrn, params *AckBotMailboxParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDefaultClusterInstances List the default-cluster instances of every organization, as the operator the deployment registered.
+	//
+	// Only the operator the deployment registered as the default cluster's reads the list (ADR-0246 decision 3, `garam default-cluster operator`); any other caller, an organization's own operator among them, is 403, and so is every caller where the deployment registered none. The list names each instance and its organization and nothing else of the organization. It is paged in the order of the instances' GRNs: send the `next` of one page as `after` of the next, until a page answers none.
+	//
+	// Corresponds with GET /default-cluster/instances (the `ListDefaultClusterInstances` operationId).
+	ListDefaultClusterInstances(ctx context.Context, params *ListDefaultClusterInstancesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// IssueDefaultClusterRegistrationToken Answer a one-time registration token for a default-cluster instance, as the operator the deployment registered.
+	//
+	// A new one-time token, answered once, that the connector spends to register one key for the instance (ADR-0184 decision 3); any token the instance held is spent. Only the operator the deployment registered is answered: any other caller is 403. An instance that does not exist, and one that is not the default cluster's, are 404. Each answer is an event in the audit of the instance's organization.
+	//
+	// Corresponds with POST /default-cluster/instances/{instance}/registration-token (the `IssueDefaultClusterRegistrationToken` operationId).
+	IssueDefaultClusterRegistrationToken(ctx context.Context, defaultClusterInstanceGrn DefaultClusterInstanceGrn, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetIdentity Return the identity the connection authenticated as.
 	//
@@ -2660,6 +2712,40 @@ func (c *Client) PollBotMailbox(ctx context.Context, botGrn BotGrn, params *Poll
 // Corresponds with POST /bots/{bot}/mailbox/ack (the `AckBotMailbox` operationId).
 func (c *Client) AckBotMailbox(ctx context.Context, botGrn BotGrn, params *AckBotMailboxParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAckBotMailboxRequest(c.Server, botGrn, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDefaultClusterInstances List the default-cluster instances of every organization, as the operator the deployment registered.
+//
+// Only the operator the deployment registered as the default cluster's reads the list (ADR-0246 decision 3, `garam default-cluster operator`); any other caller, an organization's own operator among them, is 403, and so is every caller where the deployment registered none. The list names each instance and its organization and nothing else of the organization. It is paged in the order of the instances' GRNs: send the `next` of one page as `after` of the next, until a page answers none.
+//
+// Corresponds with GET /default-cluster/instances (the `ListDefaultClusterInstances` operationId).
+func (c *Client) ListDefaultClusterInstances(ctx context.Context, params *ListDefaultClusterInstancesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDefaultClusterInstancesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// IssueDefaultClusterRegistrationToken Answer a one-time registration token for a default-cluster instance, as the operator the deployment registered.
+//
+// A new one-time token, answered once, that the connector spends to register one key for the instance (ADR-0184 decision 3); any token the instance held is spent. Only the operator the deployment registered is answered: any other caller is 403. An instance that does not exist, and one that is not the default cluster's, are 404. Each answer is an event in the audit of the instance's organization.
+//
+// Corresponds with POST /default-cluster/instances/{instance}/registration-token (the `IssueDefaultClusterRegistrationToken` operationId).
+func (c *Client) IssueDefaultClusterRegistrationToken(ctx context.Context, defaultClusterInstanceGrn DefaultClusterInstanceGrn, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewIssueDefaultClusterRegistrationTokenRequest(c.Server, defaultClusterInstanceGrn)
 	if err != nil {
 		return nil, err
 	}
@@ -4002,6 +4088,106 @@ func NewAckBotMailboxRequest(server string, botGrn BotGrn, params *AckBotMailbox
 	return req, nil
 }
 
+// NewListDefaultClusterInstancesRequest constructs an http.Request for the ListDefaultClusterInstances method
+func NewListDefaultClusterInstancesRequest(server string, params *ListDefaultClusterInstancesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/default-cluster/instances"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.After != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after", *params.After, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewIssueDefaultClusterRegistrationTokenRequest constructs an http.Request for the IssueDefaultClusterRegistrationToken method
+func NewIssueDefaultClusterRegistrationTokenRequest(server string, defaultClusterInstanceGrn DefaultClusterInstanceGrn) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "instance", defaultClusterInstanceGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/default-cluster/instances/" + pathParam0 + "/registration-token"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetIdentityRequest constructs an http.Request for the GetIdentity method
 func NewGetIdentityRequest(server string) (*http.Request, error) {
 	var err error
@@ -4926,6 +5112,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /bots/{bot}/mailbox/ack (the `AckBotMailbox` operationId).
 	AckBotMailboxWithResponse(ctx context.Context, botGrn BotGrn, params *AckBotMailboxParams, reqEditors ...RequestEditorFn) (*AckBotMailboxResponse, error)
+
+	// ListDefaultClusterInstancesWithResponse List the default-cluster instances of every organization, as the operator the deployment registered.
+	//
+	// Only the operator the deployment registered as the default cluster's reads the list (ADR-0246 decision 3, `garam default-cluster operator`); any other caller, an organization's own operator among them, is 403, and so is every caller where the deployment registered none. The list names each instance and its organization and nothing else of the organization. It is paged in the order of the instances' GRNs: send the `next` of one page as `after` of the next, until a page answers none.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /default-cluster/instances (the `ListDefaultClusterInstances` operationId).
+	ListDefaultClusterInstancesWithResponse(ctx context.Context, params *ListDefaultClusterInstancesParams, reqEditors ...RequestEditorFn) (*ListDefaultClusterInstancesResponse, error)
+
+	// IssueDefaultClusterRegistrationTokenWithResponse Answer a one-time registration token for a default-cluster instance, as the operator the deployment registered.
+	//
+	// A new one-time token, answered once, that the connector spends to register one key for the instance (ADR-0184 decision 3); any token the instance held is spent. Only the operator the deployment registered is answered: any other caller is 403. An instance that does not exist, and one that is not the default cluster's, are 404. Each answer is an event in the audit of the instance's organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /default-cluster/instances/{instance}/registration-token (the `IssueDefaultClusterRegistrationToken` operationId).
+	IssueDefaultClusterRegistrationTokenWithResponse(ctx context.Context, defaultClusterInstanceGrn DefaultClusterInstanceGrn, reqEditors ...RequestEditorFn) (*IssueDefaultClusterRegistrationTokenResponse, error)
 
 	// GetIdentityWithResponse Return the identity the connection authenticated as.
 	//
@@ -6809,6 +7013,144 @@ func (r AckBotMailboxResponse) ContentType() string {
 	return ""
 }
 
+type ListDefaultClusterInstancesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DefaultClusterInstances
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDefaultClusterInstancesResponse) GetJSON200() *DefaultClusterInstances {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListDefaultClusterInstancesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListDefaultClusterInstancesResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListDefaultClusterInstancesResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDefaultClusterInstancesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDefaultClusterInstancesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDefaultClusterInstancesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDefaultClusterInstancesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// IssueDefaultClusterRegistrationTokenResponse201Headers the declared response headers of an HTTP 201 response for IssueDefaultClusterRegistrationToken
+type IssueDefaultClusterRegistrationTokenResponse201Headers struct {
+	CacheControl *string
+}
+
+type IssueDefaultClusterRegistrationTokenResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *DefaultClusterRegistration
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *IssueDefaultClusterRegistrationTokenResponse201Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r IssueDefaultClusterRegistrationTokenResponse) GetJSON201() *DefaultClusterRegistration {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r IssueDefaultClusterRegistrationTokenResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r IssueDefaultClusterRegistrationTokenResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r IssueDefaultClusterRegistrationTokenResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r IssueDefaultClusterRegistrationTokenResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r IssueDefaultClusterRegistrationTokenResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r IssueDefaultClusterRegistrationTokenResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r IssueDefaultClusterRegistrationTokenResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r IssueDefaultClusterRegistrationTokenResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetIdentityResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -8429,6 +8771,36 @@ func (c *ClientWithResponses) AckBotMailboxWithResponse(ctx context.Context, bot
 		return nil, err
 	}
 	return ParseAckBotMailboxResponse(rsp)
+}
+
+// ListDefaultClusterInstancesWithResponse List the default-cluster instances of every organization, as the operator the deployment registered.
+//
+// Only the operator the deployment registered as the default cluster's reads the list (ADR-0246 decision 3, `garam default-cluster operator`); any other caller, an organization's own operator among them, is 403, and so is every caller where the deployment registered none. The list names each instance and its organization and nothing else of the organization. It is paged in the order of the instances' GRNs: send the `next` of one page as `after` of the next, until a page answers none.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /default-cluster/instances (the `ListDefaultClusterInstances` operationId).
+func (c *ClientWithResponses) ListDefaultClusterInstancesWithResponse(ctx context.Context, params *ListDefaultClusterInstancesParams, reqEditors ...RequestEditorFn) (*ListDefaultClusterInstancesResponse, error) {
+	rsp, err := c.ListDefaultClusterInstances(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDefaultClusterInstancesResponse(rsp)
+}
+
+// IssueDefaultClusterRegistrationTokenWithResponse Answer a one-time registration token for a default-cluster instance, as the operator the deployment registered.
+//
+// A new one-time token, answered once, that the connector spends to register one key for the instance (ADR-0184 decision 3); any token the instance held is spent. Only the operator the deployment registered is answered: any other caller is 403. An instance that does not exist, and one that is not the default cluster's, are 404. Each answer is an event in the audit of the instance's organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /default-cluster/instances/{instance}/registration-token (the `IssueDefaultClusterRegistrationToken` operationId).
+func (c *ClientWithResponses) IssueDefaultClusterRegistrationTokenWithResponse(ctx context.Context, defaultClusterInstanceGrn DefaultClusterInstanceGrn, reqEditors ...RequestEditorFn) (*IssueDefaultClusterRegistrationTokenResponse, error) {
+	rsp, err := c.IssueDefaultClusterRegistrationToken(ctx, defaultClusterInstanceGrn, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseIssueDefaultClusterRegistrationTokenResponse(rsp)
 }
 
 // GetIdentityWithResponse Return the identity the connection authenticated as.
@@ -10400,6 +10772,120 @@ func ParseAckBotMailboxResponse(rsp *http.Response) (*AckBotMailboxResponse, err
 			headers.RetryAfter = &value
 		}
 		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListDefaultClusterInstancesResponse parses an HTTP response from a ListDefaultClusterInstancesWithResponse call
+func ParseListDefaultClusterInstancesResponse(rsp *http.Response) (*ListDefaultClusterInstancesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDefaultClusterInstancesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DefaultClusterInstances
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseIssueDefaultClusterRegistrationTokenResponse parses an HTTP response from a IssueDefaultClusterRegistrationTokenWithResponse call
+func ParseIssueDefaultClusterRegistrationTokenResponse(rsp *http.Response) (*IssueDefaultClusterRegistrationTokenResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &IssueDefaultClusterRegistrationTokenResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest DefaultClusterRegistration
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers IssueDefaultClusterRegistrationTokenResponse201Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers201 = &headers
 	}
 
 	return response, nil

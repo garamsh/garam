@@ -81,6 +81,9 @@ type meta struct {
 	// Made is set on a Claude folder the daemon created, which Remove deletes; a folder the person
 	// made is theirs, and Remove sets it aside instead.
 	Made bool `json:"made,omitempty"`
+	// Pending is set on a made folder whose sign-in has not completed: the store does not list it, so
+	// no Bot is moved to an account that holds no login yet.
+	Pending bool `json:"pending,omitempty"`
 }
 
 // Store is a place's accounts. engines is the folder of the engines' own login stores
@@ -250,6 +253,9 @@ func (s *Store) listLocked(harness string) ([]Account, error) {
 			}
 		}
 		m := s.readMeta(harness, e.Name())
+		if m.Pending {
+			continue
+		}
 		label := m.Label
 		if label == "" {
 			label = "Account " + e.Name()[:4]
@@ -375,6 +381,34 @@ func (s *Store) add(harness, from, label string, replace bool, want string) (Acc
 // answers the account. The person signs in inside the folder with Claude Code's own login, so the
 // store writes nothing in it (bot ADR 0077 decision 2). The label is the person's and may be empty.
 func (s *Store) Create(label string) (Account, error) {
+	return s.create(label, false)
+}
+
+// CreatePending is Create for a folder whose sign-in is about to run: the account is not listed, and
+// so is chosen by no Bot, until Complete.
+func (s *Store) CreatePending(label string) (string, error) {
+	a, err := s.create(label, true)
+
+	return a.ID, err
+}
+
+// Complete lists an account made by CreatePending, once its sign-in has completed.
+func (s *Store) Complete(harness, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.known(harness); err != nil {
+		return err
+	}
+	m := s.readMeta(harness, id)
+	if !m.Pending {
+		return ErrNotFound
+	}
+	m.Pending = false
+
+	return s.writeMeta(harness, id, m)
+}
+
+func (s *Store) create(label string, pending bool) (Account, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.claudeDir == "" {
@@ -394,8 +428,11 @@ func (s *Store) Create(label string) (Account, error) {
 	if err := os.Mkdir(filepath.Join(s.claudeDir, id), 0o700); err != nil {
 		return Account{}, err
 	}
-	if err := s.writeMeta(hostworkspace.ClaudeHarness, id, meta{Label: label, State: StateReady, Made: true}); err != nil {
+	if err := s.writeMeta(hostworkspace.ClaudeHarness, id, meta{Label: label, State: StateReady, Made: true, Pending: pending}); err != nil {
 		return Account{}, err
+	}
+	if pending {
+		return Account{ID: id}, nil
 	}
 	list, err := s.listLocked(hostworkspace.ClaudeHarness)
 	if err != nil {
@@ -408,6 +445,33 @@ func (s *Store) Create(label string) (Account, error) {
 	}
 
 	return Account{}, ErrNotFound
+}
+
+// Folder is the Claude Code configuration folder of a Claude account: the PC's own for the default
+// account, and the account's folder of the accounts folder for any other. It answers ErrNotFound for
+// an account the place does not hold, and for a folder that is a link or not a folder, which no
+// sign-in is run in (bot ADR 0077).
+func (s *Store) Folder(harness, id string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if harness != hostworkspace.ClaudeHarness {
+		return "", fmt.Errorf("%w: %q has no configuration folders", ErrNotFound, harness)
+	}
+	dir := s.claudeLogin
+	if id != "" && id != DefaultID {
+		if s.claudeDir == "" || id != filepath.Base(id) || strings.Contains(id, ".") {
+			return "", ErrNotFound
+		}
+		dir = filepath.Join(s.claudeDir, id)
+	}
+	if dir == "" {
+		return "", ErrNotFound
+	}
+	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
+		return "", ErrNotFound
+	}
+
+	return dir, nil
 }
 
 // SetOrder puts the accounts in the order of ids, which must name every account of the harness once.

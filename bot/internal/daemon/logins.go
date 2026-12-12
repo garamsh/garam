@@ -151,11 +151,9 @@ func active(session *v1alpha1.LoginSession) bool {
 	return false
 }
 
-// ErrClaudeSignIn is the answer to a sign-in session of Claude: a Claude account is a Claude Code
-// configuration folder the person signs in to with `claude auth login`, which the daemon does not
-// run yet (bot ADR 0077, garamsh/garam#2738). The account's folder is made by the place's operator
-// until then.
-var ErrClaudeSignIn = fmt.Errorf("%w: a Claude sign-in is not available yet, see garamsh/garam#2738", ErrInvalidRequest)
+// ErrClaudeSignIn is the answer to a sign-in session of Claude at a place that runs none: it has no
+// ClaudeSigner, so it keeps no Claude account folder to sign in to (bot ADR 0077).
+var ErrClaudeSignIn = fmt.Errorf("%w: this place keeps no Claude account folder to sign in to, so it runs no Claude sign-in", ErrInvalidRequest)
 
 // loginLocked is the login of a harness, or ErrNotFound (LOGIN-1). s.mu is held.
 func (s *service) loginLocked(harness string) (*login, error) {
@@ -284,7 +282,12 @@ func (s *service) StartLogin(ctx context.Context, harness, account string) (v1al
 			return
 		}
 		if err != nil {
-			s.endSessionLocked(l, v1alpha1.SessionFailed, "the harness's login printed no address")
+			message := "the harness's login printed no address"
+			if harness == hostworkspace.ClaudeHarness {
+				// The runner's errors are display text that carries none of Claude Code's output (LOGIN-7).
+				message = err.Error()
+			}
+			s.endSessionLocked(l, v1alpha1.SessionFailed, message)
 			return
 		}
 		address := run.URL()
@@ -576,7 +579,7 @@ func (s *service) verifyDueLocked(l *login, now time.Time) bool {
 // held.
 func (s *service) verifyAfterFailedTaskLocked(bot *declaration.Bot) {
 	l, ok := s.logins[bot.Spec.Agent.Harness]
-	if !ok || l.State != v1alpha1.LoginLoggedIn {
+	if !ok || l.harness == nil || l.State != v1alpha1.LoginLoggedIn {
 		return
 	}
 	if s.clock().Sub(l.lastVerify) >= failedTaskVerifyGap {
@@ -592,6 +595,8 @@ func (s *service) checkLogins(ctx context.Context) {
 	var verify, check []*login
 	for _, l := range s.logins {
 		switch {
+		case l.harness == nil:
+			// Claude's sign-in session alone: no store the daemon reads (bot ADR 0077).
 		case s.verifyDueLocked(l, now):
 			verify = append(verify, l)
 		case l.CheckedAt == nil || now.Sub(*l.CheckedAt) >= v1alpha1.CheckEvery:
@@ -624,13 +629,13 @@ func httpsURL(address string) bool {
 // Bot's harness, and its harness has not signed it in (DMN-2, garam-bot#1449). s.mu is held.
 func (s *service) loginBlocksLocked(bot *declaration.Bot) bool {
 	l, ok := s.logins[bot.Spec.Agent.Harness]
-	return ok && l.State != v1alpha1.LoginLoggedIn
+	return ok && l.harness != nil && l.State != v1alpha1.LoginLoggedIn
 }
 
 // authKindLocked is how a Bot reaches its model (OBJ-9): the place's login where the place keeps a
 // login for the Bot's harness, and the model gateway otherwise. s.mu is held.
 func (s *service) authKindLocked(bot *declaration.Bot) string {
-	if _, ok := s.logins[bot.Spec.Agent.Harness]; ok {
+	if l, ok := s.logins[bot.Spec.Agent.Harness]; ok && l.harness != nil {
 		return v1alpha1.AuthKindSubscription
 	}
 	return v1alpha1.AuthKindAPIKey

@@ -376,6 +376,8 @@ type lineSink struct {
 	code    string
 	closed  bool
 	onBoth  func()
+	// addressOnly has onBoth called once the address is seen, for a sign-in that shows no code.
+	addressOnly bool
 }
 
 func (l *lineSink) Write(p []byte) (int, error) {
@@ -418,7 +420,7 @@ func (l *lineSink) line(raw string) {
 			l.code = m[1]
 		}
 	}
-	if l.url != "" && l.code != "" && l.onBoth != nil {
+	if l.url != "" && (l.code != "" || l.addressOnly) && l.onBoth != nil {
 		l.onBoth()
 		l.onBoth = nil
 	}

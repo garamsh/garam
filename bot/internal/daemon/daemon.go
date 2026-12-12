@@ -49,6 +49,10 @@ type Options struct {
 	// LoginHarnesses are the harnesses whose login the place keeps, each with its check of the store,
 	// its authenticated call and its sign-in run (LOGIN-1). Empty, the place keeps no login.
 	LoginHarnesses []LoginHarness
+	// ClaudeSigner runs Claude Code's own `claude auth login` in a Claude account's folder, which is
+	// how a session of the claude-code harness signs an account in (bot ADR 0077). Nil, a session of
+	// Claude answers an error: the place runs no Claude sign-in.
+	ClaudeSigner ClaudeSigner
 	// LoginOwners are the uids the place names as its login's (T-5). Empty, no peer reaches a login.
 	LoginOwners []int
 	// Accounts holds the accounts of the engines whose login the place keeps, in the engines' login

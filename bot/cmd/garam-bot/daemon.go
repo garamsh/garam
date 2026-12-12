@@ -389,7 +389,7 @@ func switchersOf(linked []daemon.WorkspaceProvider) []daemon.AccountSwitcher {
 // containerConfig is the container provider's configuration for place. A container workspace gets no
 // Claude login from the daemon (ADR 0077 decision 5).
 func containerConfig(cfg daemonConfig, place string, network bool) containerworkspace.Config {
-	return containerworkspace.Config{Host: cfg.containerHost, Place: place, HelperImage: cfg.helperImage, PublicNetwork: network}
+	return containerworkspace.Config{Host: cfg.containerHost, Place: place, HelperImage: cfg.helperImage, PublicNetwork: network, SocketRoot: cfg.toolSocketDir}
 }
 
 // checkClaudeAccountsDir makes the folder of the further Claude accounts if it is not there, mode 0700,

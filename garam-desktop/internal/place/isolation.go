@@ -28,7 +28,8 @@ type Isolation struct {
 	Isolated bool `json:"isolated"`
 	// OwnWorkspaceOnly is whether the workspace is given its own folder
 	// alone, so no path of another bot's is there to open. It is false
-	// where a Gap says the host's files are open to it.
+	// where a Gap says the host's files are open to it, and where the
+	// daemon does not say, since it is then not vouched for.
 	OwnWorkspaceOnly bool `json:"ownWorkspaceOnly"`
 	// Gaps are what the PC cannot close, empty where there are none.
 	Gaps []Gap `json:"gaps"`
@@ -49,6 +50,7 @@ func IsolationOf(k WorkspaceKind, d DaemonStatus) Isolation {
 		switch {
 		case !d.DeveloperModeKnown:
 			is.Gaps = append(is.Gaps, GapUnknown)
+			is.OwnWorkspaceOnly = false
 		case d.DeveloperMode:
 			is.Gaps = append(is.Gaps, GapDeveloperMode)
 			is.OwnWorkspaceOnly = false

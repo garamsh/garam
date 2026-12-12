@@ -543,10 +543,11 @@ a Bot, a task's result, and the Bot's tool calls carried to the hub
 
 A bot's workspace holds its own folder alone, in every workspace kind:
 the host sandbox refuses a read-only path or socket directory over
-other bots' folders, a container mounts its own volumes, and a microVM
-is given its own folder. What the PC cannot close, the host's shared
-kernel and the host sandbox's developer mode, is derived as the bot's
-isolation value (`place.IsolationOf`) and shown, never refused
+other bots' folders, a container binds a socket directory only from the
+daemon's socket root, and a microVM is given its own folder. What the
+PC cannot close, the host's shared kernel and the host sandbox's
+developer mode, `place.IsolationOf` derives as the bot's isolation
+value; showing it on the bot's status is #2779's
 ([ADR-0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)).
 
 ## Chat, mail and permission
@@ -722,8 +723,6 @@ Where the ADR is silent the hub decides (#2438):
 - [ADR 0223](./adr/0223-a-bot-lists-the-tools-of-each-connector-it-was-given-under-the-connectors-name-and-the-hub-checks-every-call.md)
   — a connector's tools in the lists of the bots given it, and the
   check of each call
-- [ADR 0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)
-  — a bot's own workspace alone by path, and the isolation value
 - [ADR 0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md)
   — joining an organization as a record of the hub, its representative
   bot and the current organization, amending 0219 decision 3 in part
@@ -752,3 +751,5 @@ Where the ADR is silent the hub decides (#2438):
   the file; the hub writes nothing in the volume
 - [ADR 0238](./adr/0238-a-canvas-keeps-the-bytes-of-its-images-in-the-hubs-database-and-the-hub-draws-them-as-data-images.md)
   — a canvas's images are kept in `hub.db` and drawn as data images
+- [ADR 0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)
+  — a bot's own workspace alone by path, and the isolation value

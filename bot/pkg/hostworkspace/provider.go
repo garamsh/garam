@@ -193,15 +193,40 @@ func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) 
 // otherPrincipalsPath answers the folder of the host that holds what belongs to more than one bot, or
 // to a bot other than the one that asks: the state folder with every workspace's data, the runtime
 // folder with their sockets and the Claude accounts' folder. It answers it where path is that folder,
-// holds it or lies in it, since a bind of such a path shows a workspace what another bot keeps.
+// holds it or lies in it, since a bind of such a path shows a workspace what another bot keeps. Both
+// are compared as written and as the host resolves them, since a bind follows a link at its source.
 func (c Config) otherPrincipalsPath(path string) (string, bool) {
+	paths := []string{path, resolve(path)}
 	for _, dir := range []string{c.StateDir, c.RuntimeDir, c.ClaudeAccounts} {
-		if dir != "" && (within(path, dir) || within(dir, path)) {
-			return dir, true
+		if dir == "" {
+			continue
+		}
+		for _, d := range []string{dir, resolve(dir)} {
+			for _, p := range paths {
+				if within(p, d) || within(d, p) {
+					return dir, true
+				}
+			}
 		}
 	}
 
 	return "", false
+}
+
+// resolve is path with every link of it that exists followed: its deepest existing folder is resolved
+// and the rest, which is not there to be a link, is kept. An unreadable path is answered as it is.
+func resolve(path string) string {
+	path = filepath.Clean(path)
+	rest := ""
+	for p := path; ; p = filepath.Dir(p) {
+		if real, err := filepath.EvalSymlinks(p); err == nil {
+			return filepath.Join(real, rest)
+		}
+		if p == filepath.Dir(p) {
+			return path
+		}
+		rest = filepath.Join(filepath.Base(p), rest)
+	}
 }
 
 // within reports whether path is dir or lies in it.

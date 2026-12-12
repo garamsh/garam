@@ -62,6 +62,9 @@ func (p *Provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.S
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: developer mode enforces no egress rule", v1alpha1.ErrUnsupported)
 	}
 	for _, d := range spec.SocketDirs {
+		if !filepath.IsAbs(d.Host) || filepath.Clean(d.Host) != d.Host || d.Host == "/" {
+			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: socket directory %q is not a clean absolute path below the root", v1alpha1.ErrInvalid, d.Host)
+		}
 		if other, ok := p.cfg.otherPrincipalsPath(d.Host); ok {
 			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: socket directory %q holds or lies in %q, where other bots' folders are", v1alpha1.ErrInvalid, d.Host, other)
 		}

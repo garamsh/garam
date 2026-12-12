@@ -2123,5 +2123,5 @@ ADRs:
   — a bot reaches no other principal's workspace by path in any
   workspace kind: the host sandbox refuses a read-only path or socket
   directory over other bots' folders, and the isolation value (shared
-  kernel, developer mode) is derived for the bot's status; amends 0250;
+  kernel, developer mode) is derived for the bot's status; adds to 0250;
   accepted (#2778; display #2779, owner's access #2781)

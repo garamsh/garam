@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -38,6 +40,9 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 	}
 	if spec.FromSnapshot != "" {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: this provider takes no snapshot", v1alpha1.ErrUnsupported)
+	}
+	if err := p.checkSocketDirs(spec.SocketDirs); err != nil {
+		return v1alpha1.Workspace{}, false, err
 	}
 
 	p.creating.Lock()
@@ -402,6 +407,37 @@ func (p *Provider) removeVolumes(ctx context.Context, name v1alpha1.Name) error 
 	for _, volume := range []string{p.dataVolume(name), p.helperVolume(name)} {
 		if _, err := p.engine.VolumeRemove(ctx, volume, client.VolumeRemoveOptions{}); err != nil && !cerrdefs.IsNotFound(err) {
 			return fmt.Errorf("remove volume %s: %w", volume, err)
+		}
+	}
+
+	return nil
+}
+
+// checkSocketDirs, where the place names a socket root, refuses a socket directory that is not a
+// folder directly in it, the one the daemon makes for the workspace: a bind of any other host folder, such as another
+// workspace's or the daemon's state, is what a container never gets (ADR-0253). The root and the
+// folder are compared as the host resolves them, since the engine follows a link at a bind's source.
+func (p *Provider) checkSocketDirs(dirs []v1alpha1.SocketDir) error {
+	if p.cfg.SocketRoot == "" {
+		return nil
+	}
+	for _, d := range dirs {
+		if !filepath.IsAbs(d.Host) || filepath.Clean(d.Host) != d.Host {
+			return fmt.Errorf("%w: socket directory %q is not a folder of the place's socket root", v1alpha1.ErrInvalid, d.Host)
+		}
+		root, err := filepath.EvalSymlinks(p.cfg.SocketRoot)
+		if err != nil {
+			root = filepath.Clean(p.cfg.SocketRoot)
+		}
+		parent, err := filepath.EvalSymlinks(filepath.Dir(d.Host))
+		if err != nil {
+			parent = filepath.Dir(d.Host)
+		}
+		if parent != root {
+			return fmt.Errorf("%w: socket directory %q is not directly in the place's socket root", v1alpha1.ErrInvalid, d.Host)
+		}
+		if info, err := os.Lstat(d.Host); err == nil && info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("%w: socket directory %q is a link", v1alpha1.ErrInvalid, d.Host)
 		}
 	}
 

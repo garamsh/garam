@@ -6,8 +6,10 @@
 Drafted for #2778, part of #2481. It states the rule of
 [#2481, comment 7654545498](https://github.com/garamsh/garam/issues/2481#issuecomment-7654545498)
 point 5 for the workspace kinds of [ADR-0220](./0220-a-bots-work-runs-on-the-host-in-an-os-sandbox-by-default-and-a-container-or-a-microvm-is-a-choice.md),
-and amends [ADR-0250](./0250-a-person-has-a-default-cluster-instance-of-their-own-in-a-namespace-user-id-under-the-same-plan-table.md),
-which keeps one namespace per person without saying it.
+and adds to [ADR-0250](./0250-a-person-has-a-default-cluster-instance-of-their-own-in-a-namespace-user-id-under-the-same-plan-table.md),
+which keeps one namespace per person: a namespace, a PC or a daemon
+shared by several principals gives none of them a path into another's
+workspace. It changes nothing ADR-0250 decides.
 
 ## Context
 
@@ -18,7 +20,8 @@ which keeps one namespace per person without saying it.
   alone. The audit of the other two kinds found, in `bot/`:
   - The container provider mounts two volumes of its own name and, for
     a spec that names them, a read-only socket directory the daemon
-    makes for that workspace alone. It mounts no host folder else.
+    makes for that workspace alone. It mounts no host folder else, but
+    it bound a spec's socket directory without asking where it was.
   - The host sandbox mounts its own data, `/tmp` and `/run` and the
     host's system paths, and nothing else of the host. It also binds
     what the operator names with `--sandbox-read-only` and what a spec
@@ -33,11 +36,19 @@ which keeps one namespace per person without saying it.
 1. **Every workspace kind gives a bot its own workspace and no other
    principal's.** The hub and the daemon mount or allow nothing of
    another bot's folder into a workspace.
-2. **The host sandbox refuses what would break it.** `New` refuses a
-   read-only path that is, holds or lies in the state folder, the
-   runtime folder or the Claude accounts folder, and `Create` refuses a
-   spec whose socket directory does. The refusal is `ErrInvalid` and is
-   made where the operator or the caller can read it.
+2. **A provider refuses what would put another bot's folder in a
+   workspace.** The host sandbox's `New` refuses a read-only path that
+   is, holds or lies in the state folder, the runtime folder or the
+   Claude accounts folder, and its `Create` refuses a spec whose socket
+   directory does or is not a clean absolute path. Paths are compared as
+   written and as the host resolves them, since a bind follows a link at
+   its source. The container provider, where the place names its socket
+   root (the daemon always does), binds a socket directory only where it
+   is a folder directly in that root and not a link. Without a root it
+   binds what its caller names, as interface 3 has it. The refusal is
+   `ErrInvalid`, made where the operator or the caller can read it. A
+   link swapped in after the check is not caught; the folders are the
+   daemon's own, under its own account.
 3. **The rule is for principals; the PC's owner is not blocked by it.**
    The owner and their personal bot may enter other bots on their PC
    through the hub's checked paths, and a bot registered in an
@@ -76,5 +87,5 @@ which keeps one namespace per person without saying it.
 ## Signs the decision was wrong
 
 - A workspace kind is added whose mounts take a host path from a spec
-  the daemon did not make: decision 2's check then has to move to that
-  provider.
+  the daemon did not make: decision 2's check then has to be added to
+  that provider.

@@ -26,6 +26,12 @@ type Config struct {
 	// PublicNetwork gives each workspace made from then on the public IPv4 internet, and nothing
 	// private, link-local or of the engine's host (ADR 0055). Off, a workspace has its loopback alone.
 	PublicNetwork bool
+	// SocketRoot is the host folder the daemon makes each workspace's socket directory in, one folder
+	// each. A spec's socket directory is bound only where it is such a folder, directly in
+	// SocketRoot, so a spec cannot bind another folder of the host into its container (ADR-0253).
+	// Empty, the caller's socket directories are bound as they are, as interface 3's SOCK-1 has it
+	// of a provider used on its own; the daemon always names it.
+	SocketRoot string
 }
 
 var helperImagePattern = regexp.MustCompile(`^[^@\s]+@sha256:[0-9a-f]{64}$`)

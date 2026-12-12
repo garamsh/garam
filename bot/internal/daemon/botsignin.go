@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
-	"github.com/garamsh/garam/bot/internal/daemon/workspacelogin"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/daemon/workspacelogin"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
@@ -24,19 +24,14 @@ type WorkspaceSigner interface {
 	Prepare(ctx context.Context, bot string) (func(context.Context) (LoginSignIn, error), error)
 }
 
-// SetWorkspaceSigner records what signs a Bot's workspace in, and gives the place a claude-code login
-// entry to hold the sessions where it kept none (LOGIN-11). The providers are linked after the
+// SetWorkspaceSigner records what signs a Bot's workspace in (LOGIN-11). It adds no login: a place that
+// keeps no Claude login has no PC account, its claude-code Bots are not on a subscription and take no
+// sign-in, and the session is refused there as any Claude sign-in is. The providers are linked after the
 // service is made.
 func (s *service) SetWorkspaceSigner(signer WorkspaceSigner) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.signer = signer
-	if _, ok := s.logins[hostworkspace.ClaudeHarness]; !ok && signer != nil {
-		s.logins[hostworkspace.ClaudeHarness] = &login{Login: v1alpha1.Login{
-			Harness: hostworkspace.ClaudeHarness, State: v1alpha1.LoginUnknown, Message: claudeLoginMessage,
-		}}
-		s.changed(v1alpha1.ChangeLogin, hostworkspace.ClaudeHarness)
-	}
 }
 
 // botSignerOf is the signer for a session of harness that names bot, or the refusal of a session that
@@ -104,7 +99,7 @@ func (w *workspaceSigner) Prepare(ctx context.Context, bot string) (func(context
 			return nil, errors.New("Claude Code printed no sign-in address in the Bot's workspace")
 		}
 
-		return &workspaceRun{sign: sign, address: address, wait: w.wait}, nil
+		return newWorkspaceRun(sign, address, w.wait), nil
 	}, nil
 }
 
@@ -117,6 +112,15 @@ type workspaceRun struct {
 
 	mu    sync.Mutex
 	ended bool
+	// stop ends the waits of Code when the run ends.
+	stop context.CancelFunc
+	ctx  context.Context
+}
+
+func newWorkspaceRun(sign *workspacelogin.SignIn, address string, wait time.Duration) *workspaceRun {
+	ctx, stop := context.WithCancel(context.Background())
+
+	return &workspaceRun{sign: sign, address: address, wait: wait, ctx: ctx, stop: stop}
 }
 
 func (r *workspaceRun) URL() string { return r.address }
@@ -124,7 +128,7 @@ func (r *workspaceRun) URL() string { return r.address }
 // Code hands Claude Code the code, then asks it whether the workspace is signed in, until it says so
 // or the wait ends. The answers it gives carry nothing the daemon shows (LOGIN-7).
 func (r *workspaceRun) Code(code string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), r.wait+time.Minute)
+	ctx, cancel := context.WithTimeout(r.ctx, r.wait+time.Minute)
 	defer cancel()
 	if err := r.sign.SubmitCode(ctx, code); err != nil {
 		r.End()
@@ -134,14 +138,18 @@ func (r *workspaceRun) Code(code string) (string, error) {
 	for {
 		signedIn, err := r.sign.SignedIn(ctx)
 		if err == nil && signedIn {
-			_ = r.sign.Cancel(ctx)
+			r.End()
 			return "", nil
 		}
 		if time.Now().After(deadline) {
 			r.End()
 			return "", errors.New("Claude Code did not report the workspace signed in after the code; start a new sign-in")
 		}
-		time.Sleep(botCodePoll)
+		select {
+		case <-ctx.Done():
+			return "", errors.New("the sign-in ended before Claude Code reported the workspace signed in")
+		case <-time.After(botCodePoll):
+		}
 	}
 }
 
@@ -152,6 +160,7 @@ func (r *workspaceRun) End() bool {
 	defer r.mu.Unlock()
 	if !r.ended {
 		r.ended = true
+		r.stop()
 		_ = r.sign.Cancel(context.WithoutCancel(context.Background()))
 	}
 

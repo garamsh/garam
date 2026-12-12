@@ -118,8 +118,12 @@ func TestStartBotLogin_CancelEndsTheRunAndASecondSessionIsRefusedWhileOneRuns(t 
 
 	_, err = s.StartBotLogin(t.Context(), "claude-code", "kai")
 	require.ErrorIs(t, err, ErrLoginInProgress)
-	_, err = s.StartLogin(t.Context(), "claude-code", v1alpha1.NewAccount)
-	require.ErrorIs(t, err, ErrLoginInProgress, "the harness's one session")
+	// Another Bot's sign-in has a slot of its own and waits for no one's.
+	_, _, err = s.PutObject(v1alpha1.KindBot, "ivy", []byte(strings.ReplaceAll(claudeBotDeclaration, "kai", "ivy")), Precondition{})
+	require.NoError(t, err)
+	other, err := s.StartBotLogin(t.Context(), "claude-code", "ivy")
+	require.NoError(t, err)
+	assert.Equal(t, "ivy", other.Session.Bot)
 
 	l, err := s.CancelLogin("claude-code")
 	require.NoError(t, err)
@@ -153,14 +157,13 @@ func TestStartBotLogin_RefusesWhatItCannotSignInAndMakesNoSession(t *testing.T) 
 	assert.Nil(t, l.Session, "no refusal made a session")
 }
 
-func TestSetWorkspaceSigner_APlaceWithoutAClaudeLoginGainsTheEntryTheSessionsAreHeldIn(t *testing.T) {
+func TestSetWorkspaceSigner_APlaceWithoutAClaudeLoginGainsNoEntryAndSignsNoBotIn(t *testing.T) {
 	s, _, _, _ := signInPlace(t, "x")
-	_, err := s.Login("claude-code")
-	require.ErrorIs(t, err, ErrNotFound)
 	s.SetWorkspaceSigner(&botSignerStub{})
-	l, err := s.Login("claude-code")
-	require.NoError(t, err)
-	assert.Equal(t, v1alpha1.LoginUnknown, l.State)
+	_, err := s.Login("claude-code")
+	require.ErrorIs(t, err, ErrNotFound, "no row, so no Bot of the place counts as on a subscription")
+	_, err = s.StartBotLogin(t.Context(), "claude-code", "kai")
+	require.Error(t, err)
 }
 
 // shExec runs a workspace's commands on the host, which stands in for the workspace.
@@ -193,7 +196,7 @@ read -r code
 		require.NoError(t, err)
 		address, err := sign.Address(t.Context(), 5*time.Second)
 		require.NoError(t, err)
-		run := &workspaceRun{sign: sign, address: address, wait: 2 * time.Second}
+		run := newWorkspaceRun(sign, address, 2*time.Second)
 		assert.Equal(t, "https://claude.ai/oauth/authorize?x=1", run.URL())
 
 		digest, err := run.Code(code)

@@ -244,6 +244,8 @@ type service struct {
 	// loginRun serializes the harness runs against the place's login store, so a session and a
 	// check never reach it at once (DMN-8).
 	loginRun sync.Mutex
+	// botSlots hold the session of each Bot's workspace sign-in, by Bot (LOGIN-11).
+	botSlots map[string]*login
 	keys     []*signingKey
 	scanned  scanned
 	tools    tools

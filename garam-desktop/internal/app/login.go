@@ -45,6 +45,9 @@ const (
 	LoginBusy LoginState = "busy"
 	// LoginNotWaiting is a code for a sign-in that waits for none.
 	LoginNotWaiting LoginState = "notWaiting"
+	// LoginNotReady is a Bot whose workspace does not run yet, so there
+	// is nothing to sign in.
+	LoginNotReady LoginState = "notReady"
 	// LoginInvalid is a request the daemon will never admit, such as a
 	// code on two lines.
 	LoginInvalid LoginState = "invalid"
@@ -85,6 +88,15 @@ func (s *LoginService) Answer(ctx context.Context, id, code string) (LoginAnswer
 func (s *LoginService) Cancel(ctx context.Context) (LoginAnswer, error) {
 	return s.answer(ctx, func(ctx context.Context) (place.Login, error) {
 		return s.client.CancelLogin(ctx, place.ClaudeCode)
+	})
+}
+
+// StartBot starts a sign-in of the workspace of bot, which Claude Code
+// runs in, and answers the address to open (LOGIN-11). The code goes
+// through Answer, as the place's own sign-in's does.
+func (s *LoginService) StartBot(ctx context.Context, bot string) (LoginAnswer, error) {
+	return s.answer(ctx, func(ctx context.Context) (place.Login, error) {
+		return s.client.StartBotLogin(ctx, place.ClaudeCode, bot)
 	})
 }
 
@@ -141,6 +153,8 @@ func (s *LoginService) answer(ctx context.Context,
 		answer.State = LoginBusy
 	case errors.Is(err, place.ErrLoginNotWaiting):
 		answer.State = LoginNotWaiting
+	case errors.Is(err, place.ErrNoHome), errors.Is(err, place.ErrWorkspaceStopped):
+		answer.State = LoginNotReady
 	case errors.Is(err, place.ErrInvalid):
 		answer.State = LoginInvalid
 	default:

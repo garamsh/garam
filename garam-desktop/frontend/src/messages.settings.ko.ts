@@ -226,6 +226,15 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "claude.expired": "로그인이 만료되었습니다.",
   "claude.unchecked": "로그인을 확인하지 못했습니다: {reason}",
   "claude.uncheckedPlain": "로그인을 확인하지 못했습니다.",
+  "botSignIn.title": "{bot}의 Claude 로그인",
+  "botSignIn.about":
+    "{bot}은(는) 자기 작업 공간에서 일하므로 Claude에도 그곳에서 로그인합니다. 로그인 정보는 작업 공간 안에만 남으며 garam은 가지고 있지 않습니다.",
+  "botSignIn.waiting": "{bot}의 작업 공간이 시작되기를 기다리는 중…",
+  "botSignIn.signedIn": "{bot}이(가) Claude에 로그인되었습니다.",
+  "botSignIn.continue": "완료",
+  "botSignIn.later": "나중에 하기",
+  "botSignIn.after":
+    "이 봇은 자기 작업 공간에서 일합니다. 봇을 만든 뒤 Claude에 로그인해 주세요.",
   "model.unreadable": "모델을 읽지 못했습니다: {reason}",
   "model.changeFailed": "모델을 변경하지 못했습니다: {reason}",
   "model.engineOwn": "{engine} 기본값",

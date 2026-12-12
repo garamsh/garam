@@ -217,3 +217,29 @@ func TestLogin_AHarnessWithoutAccountsRefusesAnAccountSession(t *testing.T) {
 
 	require.ErrorIs(t, err, place.ErrNoLogin)
 }
+
+func TestLogin_StartsASessionThatSignsInABotsWorkspace(t *testing.T) {
+	bodies := recordingStarts(t)
+
+	login, err := place.New(nil).StartBotLogin(t.Context(), place.ClaudeCode, "mira")
+
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.SessionWaitingForCode, login.Session.State)
+	assert.Equal(t, []string{`{"bot":"mira"}`}, *bodies)
+}
+
+func TestLogin_ABotSessionNeedsADaemonOfTheBotsRelease(t *testing.T) {
+	asked := false
+	serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodPost {
+			asked = true
+		}
+		_, _ = w.Write([]byte(`{"versions":[{"version":"v1alpha1","specRelease":"0.14.0"}]}`))
+	}))
+
+	_, err := place.New(nil).StartBotLogin(t.Context(), place.ClaudeCode, "mira")
+
+	require.ErrorIs(t, err, place.ErrUnsupported)
+	assert.False(t, asked, "an older daemon would sign the place in, not the Bot")
+}

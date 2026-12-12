@@ -113,6 +113,14 @@ export function MarkRead(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * MessageFile answers the file at index of a message of the owner's
+ * chat, in the order it was attached.
+ */
+export function MessageFile(id: string, index: number): $CancellablePromise<message$0.Upload> {
+    return $Call.ByID(2027950671, id, index);
+}
+
+/**
  * RefuseGrantRequest closes the request without a grant.
  */
 export function RefuseGrantRequest(id: string): $CancellablePromise<void> {
@@ -155,6 +163,15 @@ export function SendMessage(bot: string, body: string): $CancellablePromise<mess
  */
 export function SendMessageIn(bot: string, thread: string, body: string): $CancellablePromise<message$0.Message> {
     return $Call.ByID(2743827148, bot, thread, body);
+}
+
+/**
+ * SendMessageWithFiles keeps the owner's chat to the bot in a
+ * conversation of it, "default" or a topic's id from Threads, with the
+ * files attached to it. The core keeps their bytes.
+ */
+export function SendMessageWithFiles(bot: string, thread: string, body: string, files: message$0.Upload[] | null): $CancellablePromise<message$0.Message> {
+    return $Call.ByID(1494032470, bot, thread, body, files);
 }
 
 /**

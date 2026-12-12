@@ -9,15 +9,18 @@ import (
 
 // Repository keeps messages, tasks and grant requests.
 type Repository interface {
-	// Add keeps m, and a pending task of bot for it unless bot is empty.
+	// Add keeps m with its Uploads, and a pending task of bot for it
+	// unless bot is empty.
 	Add(ctx context.Context, m Message, bot string) error
 	// Message answers the message id, or ErrUnknown.
 	Message(ctx context.Context, id string) (Message, error)
+	// File answers the file at index of the message id, or ErrNoFile.
+	File(ctx context.Context, id string, index int) (Upload, error)
 	// Received answers who sent recipient the message id, empty for one
 	// recipient did not receive, and whether recipient has replied.
 	Received(ctx context.Context, recipient, id string) (sender string, replied bool, err error)
 	// Conversation answers what the two chatted, the results of the
-	// tasks it gave among it, in order.
+	// tasks it gave among it, in order, each message with its Files.
 	// It is that of the thread.
 	Conversation(ctx context.Context, a, b, thread string) ([]Entry, error)
 	// AddToolUse keeps a bot's call of a tool.

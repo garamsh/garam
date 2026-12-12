@@ -37,6 +37,9 @@ func (r *Repository) Add(ctx context.Context, m message.Message, bot string) err
 		if _, err := tx.ExecContext(ctx, insert, values(m)...); err != nil {
 			return err
 		}
+		if err := addFiles(ctx, tx, m); err != nil {
+			return err
+		}
 		return addTask(ctx, tx, m.ID, bot)
 	})
 	if err != nil {
@@ -75,7 +78,13 @@ func (r *Repository) Conversation(ctx context.Context, a, b, thread string) (all
 		}
 		all = append(all, e)
 	}
-	return all, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := r.attach(ctx, a, b, thread, all); err != nil {
+		return nil, fmt.Errorf("read the conversation: %w", err)
+	}
+	return all, nil
 }
 
 // Conversations implements message.Repository. A conversation's last

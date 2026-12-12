@@ -50,6 +50,9 @@ type Service interface {
 	// ConversationIn answers the chat of the thread between the owner
 	// and a bot as Conversation does, a closed thread's included.
 	ConversationIn(ctx context.Context, a, b, thread string) ([]Entry, error)
+	// File answers the file at index of the message id, in the order it
+	// was attached, or ErrNoFile.
+	File(ctx context.Context, id string, index int) (Upload, error)
 	// RecordToolUse keeps that bot called tool in the task of the
 	// message task.
 	RecordToolUse(ctx context.Context, bot, task, tool string) error
@@ -142,6 +145,10 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	if !s.Fits(d.Body) {
 		return Message{}, ErrBody
 	}
+	uploads, err := checkFiles(d)
+	if err != nil {
+		return Message{}, err
+	}
 	sender, err := s.participants.Resolve(ctx, d.Sender)
 	if err != nil {
 		return Message{}, errorx.Wrap(err, fmt.Sprintf("find the sender %q", d.Sender))
@@ -158,6 +165,10 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	defer s.deciding.Unlock()
 
 	m := s.message(d.Kind, sender.ID, recipient.ID, d.Body, d.RepliedTo)
+	m.Uploads = uploads
+	for _, u := range uploads {
+		m.Files = append(m.Files, FileInfo{Name: u.Name, Type: u.Type, Size: int64(len(u.Data))})
+	}
 	if recipient.ID != d.Recipient {
 		m.Group = d.Recipient
 	}
@@ -265,6 +276,10 @@ func (s *service) about(ctx context.Context, m Message) (permission.About, error
 
 func (s *service) Conversation(ctx context.Context, a, b string) ([]Entry, error) {
 	return s.repository.Conversation(ctx, a, b, DefaultThread)
+}
+
+func (s *service) File(ctx context.Context, id string, index int) (Upload, error) {
+	return s.repository.File(ctx, id, index)
 }
 
 func (s *service) ConversationIn(ctx context.Context, a, b, thread string) ([]Entry, error) {

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -162,7 +163,7 @@ func TestFireChatsAsTheOwner(t *testing.T) {
 	h.create(automation.Schedule{Every: automation.EveryMinutes, Interval: 1})
 	h.fireAt(at(11, 10, 1))
 	want := message.Draft{Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "report"}
-	if len(h.sender.sent) != 1 || h.sender.sent[0] != want {
+	if len(h.sender.sent) != 1 || !reflect.DeepEqual(h.sender.sent[0], want) {
 		t.Fatalf("sent %+v, want %+v", h.sender.sent, want)
 	}
 }

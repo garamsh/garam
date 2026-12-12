@@ -59,6 +59,13 @@ export interface Entry {
     "thread"?: string;
 
     /**
+     * Files lists what the message carries: name, type and size of each
+     * attached file, in the order they were attached. Their bytes are
+     * read through MessageService.MessageFile.
+     */
+    "files"?: FileInfo[] | null;
+
+    /**
      * Task is the state of the message's task, empty for a message that
      * wakes nobody.
      */
@@ -128,6 +135,23 @@ export enum EventKind {
 };
 
 /**
+ * FileInfo is what a message says of one file attached to it.
+ */
+export interface FileInfo {
+    "name": string;
+
+    /**
+     * Type is the file's media type.
+     */
+    "type": string;
+
+    /**
+     * Size is the file's bytes.
+     */
+    "size": number;
+}
+
+/**
  * Kind says whether a message wakes its recipient.
  */
 export enum Kind {
@@ -186,6 +210,13 @@ export interface Mail {
      * DefaultThread or the identifier of one of the bot's topic threads.
      */
     "thread"?: string;
+
+    /**
+     * Files lists what the message carries: name, type and size of each
+     * attached file, in the order they were attached. Their bytes are
+     * read through MessageService.MessageFile.
+     */
+    "files"?: FileInfo[] | null;
     "read": boolean;
 }
 
@@ -226,6 +257,13 @@ export interface Message {
      * DefaultThread or the identifier of one of the bot's topic threads.
      */
     "thread"?: string;
+
+    /**
+     * Files lists what the message carries: name, type and size of each
+     * attached file, in the order they were attached. Their bytes are
+     * read through MessageService.MessageFile.
+     */
+    "files"?: FileInfo[] | null;
 }
 
 /**
@@ -326,4 +364,23 @@ export interface Thread {
      * Closed is true for a topic thread that takes no new message.
      */
     "closed": boolean;
+}
+
+/**
+ * Upload is a file attached to a message being sent.
+ */
+export interface Upload {
+    "name": string;
+
+    /**
+     * Type is the file's media type, empty where it is not known.
+     */
+    "type": string;
+
+    /**
+     * Data is the file's bytes; the Wails bindings carry it as base64, a
+     * third larger than the file, so the limits below bound the bytes
+     * and not what crosses the page's IPC.
+     */
+    "data": string | null;
 }

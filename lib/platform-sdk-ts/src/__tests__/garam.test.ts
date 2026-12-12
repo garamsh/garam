@@ -216,6 +216,23 @@ describe("refusal", () => {
     );
   });
 
+  it("tells the last owner it cannot go by reason, and reads the same status without it generically", () => {
+    const answer = (code?: string) =>
+      refusal(
+        new GaramApiError(
+          409,
+          "member",
+          "failed_precondition",
+          code === undefined ? undefined : { code },
+        ),
+      ).message;
+
+    expect(answer("last_owner")).toBe(
+      "An organization keeps at least one owner. Make another member an owner first, or delete the organization.",
+    );
+    expect(answer()).not.toBe(answer("last_owner"));
+  });
+
   it("reads a reason it does not know, or one named like an object's own key, by status and kind", () => {
     for (const code of ["a_code_added_later", "constructor", "toString"]) {
       expect(

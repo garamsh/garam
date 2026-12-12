@@ -130,6 +130,8 @@ type Service interface {
 	// StartLogin starts a session of a harness's login (LOGIN-4); account names the account it signs
 	// in, empty for the engine's own login (ACCT-5).
 	StartLogin(ctx context.Context, harness, account string) (v1alpha1.Login, error)
+	// StartBotLogin starts a session that signs in the workspace of a Bot of the harness (LOGIN-11).
+	StartBotLogin(ctx context.Context, harness, bot string) (v1alpha1.Login, error)
 	// AnswerLoginCode hands a session the code the person pasted, once (LOGIN-6).
 	AnswerLoginCode(ctx context.Context, harness, id, code string) (v1alpha1.Login, error)
 	// CancelLogin ends a running session (LOGIN-8).
@@ -180,6 +182,9 @@ type Service interface {
 	SetEgressRemade(name string)
 	// WorkspaceClass is the spec of the place's WorkspaceClass name.
 	WorkspaceClass(name string) (declaration.WorkspaceClassSpec, bool)
+	// SetWorkspaceSigner records what signs Claude Code in inside a Bot's workspace, which the daemon
+	// links after the service is made (LOGIN-11).
+	SetWorkspaceSigner(signer WorkspaceSigner)
 	// SetAccountSwitchers records the providers that seed a running workspace from another engine
 	// account.
 	SetAccountSwitchers(switchers []AccountSwitcher)
@@ -252,6 +257,9 @@ type service struct {
 	ranOn map[string]taskAccount
 	// switchers are the providers whose running workspaces move to the next account.
 	switchers []AccountSwitcher
+	// signer signs Claude Code in inside a Bot's workspace, nil where the daemon links no provider
+	// (LOGIN-11).
+	signer WorkspaceSigner
 }
 
 // changeKey is one resource of the watch feed.

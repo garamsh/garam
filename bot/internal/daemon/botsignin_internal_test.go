@@ -1,0 +1,210 @@
+//go:build unix
+
+package daemon
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/daemon/workspacelogin"
+)
+
+const claudeBotDeclaration = `{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"kai"},"spec":{"persona":{"role":"Game Lead"},"agent":{"harness":"claude-code"}}}`
+
+// botSignerStub stands in for the signer of a Bot's workspace.
+type botSignerStub struct {
+	mu       sync.Mutex
+	prepared []string
+	err      error
+	run      *botRunStub
+}
+
+func (b *botSignerStub) Prepare(_ context.Context, bot string) (func(context.Context) (LoginSignIn, error), error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.prepared = append(b.prepared, bot)
+	if b.err != nil {
+		return nil, b.err
+	}
+	b.run = &botRunStub{codes: make(chan string, 1), ended: make(chan struct{})}
+
+	return func(context.Context) (LoginSignIn, error) { return b.run, nil }, nil
+}
+
+type botRunStub struct {
+	codes chan string
+	ended chan struct{}
+	fail  error
+}
+
+func (r *botRunStub) URL() string { return "https://claude.ai/oauth/authorize?x=1" }
+func (r *botRunStub) Code(code string) (string, error) {
+	r.codes <- code
+
+	return "", r.fail
+}
+func (r *botRunStub) End() bool { close(r.ended); return true }
+
+// botSignInPlace is a place that runs Claude sign-in with a Bot "kai" of claude-code and a signer of
+// the Bots' workspaces.
+func botSignInPlace(t *testing.T) (*service, *botSignerStub) {
+	t.Helper()
+	s, _, _ := claudeSignInPlace(t)
+	_, _, err := s.PutObject(v1alpha1.KindBot, "kai", []byte(claudeBotDeclaration), Precondition{})
+	require.NoError(t, err)
+	s.SetHost(v1alpha1.HostRunning, "instance-1", "")
+	signer := &botSignerStub{}
+	s.SetWorkspaceSigner(signer)
+
+	return s, signer
+}
+
+func TestStartBotLogin_SignsInTheBotsWorkspaceWithTheCodeAndChangesNothingOfThePlace(t *testing.T) {
+	s, signer := botSignInPlace(t)
+	before, err := s.Login("claude-code")
+	require.NoError(t, err)
+
+	l, err := s.StartBotLogin(t.Context(), "claude-code", "kai")
+	require.NoError(t, err)
+	require.NotNil(t, l.Session)
+	session := claudeSession(t, s, v1alpha1.SessionWaitingForCode)
+	assert.Equal(t, "kai", session.Bot, "LOGIN-11")
+	assert.Equal(t, "https://claude.ai/oauth/authorize?x=1", session.URL)
+	assert.Empty(t, session.Account)
+	assert.Equal(t, []string{"kai"}, signer.prepared)
+
+	answered, err := s.AnswerLoginCode(t.Context(), "claude-code", session.ID, "pasted-code")
+	require.NoError(t, err)
+	assert.Equal(t, "pasted-code", <-signer.run.codes)
+	claudeSession(t, s, v1alpha1.SessionSucceeded)
+	after, err := s.Login("claude-code")
+	require.NoError(t, err)
+	assert.Equal(t, before.State, after.State, "the place's own login is not changed")
+	assert.NotContains(t, after.Session.Message, "pasted-code", "LOGIN-7")
+	assert.Equal(t, "kai", answered.Session.Bot)
+}
+
+func TestStartBotLogin_ACodeClaudeCodeDoesNotAcceptFailsTheSessionWithoutTheCode(t *testing.T) {
+	s, signer := botSignInPlace(t)
+	_, err := s.StartBotLogin(t.Context(), "claude-code", "kai")
+	require.NoError(t, err)
+	session := claudeSession(t, s, v1alpha1.SessionWaitingForCode)
+	signer.run.fail = errors.New("Claude Code did not report the workspace signed in after the code; start a new sign-in")
+	_, err = s.AnswerLoginCode(t.Context(), "claude-code", session.ID, "secret-code")
+	require.NoError(t, err)
+	failed := claudeSession(t, s, v1alpha1.SessionFailed)
+	assert.NotContains(t, failed.Message, "secret-code")
+	assert.Contains(t, failed.Message, "start a new sign-in")
+}
+
+func TestStartBotLogin_CancelEndsTheRunAndASecondSessionIsRefusedWhileOneRuns(t *testing.T) {
+	s, signer := botSignInPlace(t)
+	_, err := s.StartBotLogin(t.Context(), "claude-code", "kai")
+	require.NoError(t, err)
+	claudeSession(t, s, v1alpha1.SessionWaitingForCode)
+	running := signer.run
+
+	_, err = s.StartBotLogin(t.Context(), "claude-code", "kai")
+	require.ErrorIs(t, err, ErrLoginInProgress)
+	_, err = s.StartLogin(t.Context(), "claude-code", v1alpha1.NewAccount)
+	require.ErrorIs(t, err, ErrLoginInProgress, "the harness's one session")
+
+	l, err := s.CancelLogin("claude-code")
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.SessionCancelled, l.Session.State)
+	select {
+	case <-running.ended:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the run was not ended")
+	}
+}
+
+func TestStartBotLogin_RefusesWhatItCannotSignInAndMakesNoSession(t *testing.T) {
+	s, signer := botSignInPlace(t)
+	_, _, err := s.PutObject(v1alpha1.KindBot, "ada", []byte(strings.ReplaceAll(strings.ReplaceAll(claudeBotDeclaration, "kai", "ada"), "claude-code", "codex")), Precondition{})
+	require.NoError(t, err)
+
+	_, err = s.StartBotLogin(t.Context(), "claude-code", "nobody")
+	require.ErrorIs(t, err, ErrNotFound)
+	_, err = s.StartBotLogin(t.Context(), "claude-code", "ada")
+	require.ErrorIs(t, err, ErrInvalidRequest, "a Bot of another harness")
+	_, err = s.StartBotLogin(t.Context(), "codex", "kai")
+	require.ErrorIs(t, err, ErrInvalidRequest, "another harness's login")
+	signer.err = ErrWorkspaceStopped
+	_, err = s.StartBotLogin(t.Context(), "claude-code", "kai")
+	require.ErrorIs(t, err, ErrWorkspaceStopped, "a workspace that does not run")
+	signer.err = ErrNoHome
+	_, err = s.StartBotLogin(t.Context(), "claude-code", "kai")
+	require.ErrorIs(t, err, ErrNoHome)
+	l, err := s.Login("claude-code")
+	require.NoError(t, err)
+	assert.Nil(t, l.Session, "no refusal made a session")
+}
+
+func TestSetWorkspaceSigner_APlaceWithoutAClaudeLoginGainsTheEntryTheSessionsAreHeldIn(t *testing.T) {
+	s, _, _, _ := signInPlace(t, "x")
+	_, err := s.Login("claude-code")
+	require.ErrorIs(t, err, ErrNotFound)
+	s.SetWorkspaceSigner(&botSignerStub{})
+	l, err := s.Login("claude-code")
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.LoginUnknown, l.State)
+}
+
+// shExec runs a workspace's commands on the host, which stands in for the workspace.
+type shExec struct{}
+
+func (shExec) Exec(ctx context.Context, _ workspace.Name, req workspace.ExecRequest) (workspace.ExecResult, error) {
+	cmd := exec.CommandContext(ctx, req.Command[0], req.Command[1:]...)
+	var out strings.Builder
+	cmd.Stdout = &out
+	err := cmd.Run()
+	code := 0
+	if ee, ok := err.(*exec.ExitError); ok {
+		code, err = ee.ExitCode(), nil
+	}
+
+	return workspace.ExecResult{ExitCode: int32(code), Stdout: []byte(out.String())}, err //nolint:gosec // a test's exit code fits
+}
+
+func TestWorkspaceRun_HandsClaudeCodeTheCodeAndAnswersOnceItReportsSignedIn(t *testing.T) {
+	home := t.TempDir()
+	program := filepath.Join(t.TempDir(), "claude")
+	require.NoError(t, os.WriteFile(program, []byte(`#!/bin/sh
+if [ "$1 $2" = "auth status" ]; then [ -e '`+home+`/login' ]; exit $?; fi
+printf 'https://claude.ai/oauth/authorize?x=1\n'
+read -r code
+[ "$code" = "good-code" ] && printf ok > '`+home+`/login'
+`), 0o755))
+	for code, want := range map[string]bool{"good-code": true, "bad-code": false} {
+		sign, err := workspacelogin.Start(t.Context(), shExec{}, "w", workspacelogin.Config{Program: program, Poll: 20 * time.Millisecond})
+		require.NoError(t, err)
+		address, err := sign.Address(t.Context(), 5*time.Second)
+		require.NoError(t, err)
+		run := &workspaceRun{sign: sign, address: address, wait: 2 * time.Second}
+		assert.Equal(t, "https://claude.ai/oauth/authorize?x=1", run.URL())
+
+		digest, err := run.Code(code)
+		assert.Empty(t, digest, "the daemon holds no digest of a login it does not read")
+		if want {
+			require.NoError(t, err, code)
+		} else {
+			require.Error(t, err, code)
+			assert.NotContains(t, err.Error(), code, "LOGIN-7")
+		}
+		assert.True(t, run.End())
+		_ = os.Remove(home + "/login")
+	}
+}

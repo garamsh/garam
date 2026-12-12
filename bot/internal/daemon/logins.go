@@ -235,6 +235,27 @@ func (s *service) ageLoginsLocked() {
 // (LOGIN-4). It holds the answer up to SessionHeld for the session to leave starting, and answers it
 // still starting past that; the watch carries the rest.
 func (s *service) StartLogin(ctx context.Context, harness, account string) (v1alpha1.Login, error) {
+	return s.startLogin(ctx, harness, account, "", nil)
+}
+
+// StartBotLogin starts a session that signs in the workspace of bot, which is a Bot of claude-code
+// (LOGIN-11). The Bot's workspace is found before the session is made, so that a Bot with no
+// workspace, or one that does not run, is refused and starts no session.
+func (s *service) StartBotLogin(ctx context.Context, harness, bot string) (v1alpha1.Login, error) {
+	signer, err := s.botSignerOf(harness, bot)
+	if err != nil {
+		return v1alpha1.Login{}, err
+	}
+	start, err := signer.Prepare(ctx, bot)
+	if err != nil {
+		return v1alpha1.Login{}, err
+	}
+
+	return s.startLogin(ctx, harness, "", bot, start)
+}
+
+// startLogin starts a session of the place's login of harness, of account, or of the workspace of bot.
+func (s *service) startLogin(ctx context.Context, harness, account, bot string, prepared func(context.Context) (LoginSignIn, error)) (v1alpha1.Login, error) {
 	s.mu.Lock()
 	l, err := s.loginLocked(harness)
 	if err != nil {
@@ -244,7 +265,10 @@ func (s *service) StartLogin(ctx context.Context, harness, account string) (v1al
 		}
 		return v1alpha1.Login{}, err
 	}
-	signIn, err := s.accountSignInLocked(l, harness, account)
+	signIn := prepared
+	if bot == "" {
+		signIn, err = s.accountSignInLocked(l, harness, account)
+	}
 	if err != nil {
 		s.mu.Unlock()
 		return v1alpha1.Login{}, err
@@ -259,6 +283,7 @@ func (s *service) StartLogin(ctx context.Context, harness, account string) (v1al
 	if account != "" && account != accounts.DefaultID {
 		session.Account = account
 	}
+	session.Bot = bot
 	l.Session, l.run = session, nil
 	s.changed(v1alpha1.ChangeLogin, harness)
 	s.mu.Unlock()

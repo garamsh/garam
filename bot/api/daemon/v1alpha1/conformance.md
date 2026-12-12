@@ -115,9 +115,10 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/accounts/renames-an-account` | ACCT-3: a label, an empty one, a line break, one too long, an account that is none |
 | `server/accounts/refuses-to-remove-what-stays` | ACCT-4's refusals: `default`, an account that is none |
 | `server/accounts/refuses-a-session-of-an-account-it-cannot-sign-in` | ACCT-5's refusals on each login: an account the harness does not keep, one the place does not hold, a body that is no JSON, and that a refusal starts no session |
+| `server/logins/refuses-a-bot-session-it-cannot-sign-in` | LOGIN-11's refusals on each login: a Bot named with an account, a Bot of a place that does not hold it, a login that is not `claude-code`'s, and that a refusal starts no session |
 | `server/objects/report-each-bots-auth-kind` | OBJ-9 |
 
-The `server/activity/` tests and the `server/stop/` tests of release 0.2.0 skip against a daemon whose discovery names 0.1. The `server/accounts/` tests skip against a daemon whose discovery names a release before 0.10, or whose place keeps no accounts of `codex`; the `server/accounts/refuses-a-session-…` test skips against one that names a release before 0.11. The `server/logins/` tests skip against a daemon whose discovery names a release before 0.4, or whose place keeps no login, and run on the first login it lists.
+The `server/activity/` tests and the `server/stop/` tests of release 0.2.0 skip against a daemon whose discovery names 0.1. The `server/accounts/` tests skip against a daemon whose discovery names a release before 0.10, or whose place keeps no accounts of `codex`; the `server/accounts/refuses-a-session-…` test skips against one that names a release before 0.11, and the `server/logins/refuses-a-bot-session-…` test against one that names a release before 0.15. The `server/logins/` tests skip against a daemon whose discovery names a release before 0.4, or whose place keeps no login, and run on the first login it lists.
 
 Every test that refuses carries its control, the same call that is answered, in the same test.
 

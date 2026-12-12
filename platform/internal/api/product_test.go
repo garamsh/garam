@@ -448,3 +448,26 @@ func TestProducts_PublishingNeedsAPromotionAndAProcess(t *testing.T) {
 	rec = f.do(t, "GET", f.path("/products/"+p.Id+"/image"), "", f.member)
 	assert.Equal(t, http.StatusNotFound, rec.Code, "the image went with the promotion")
 }
+
+// TestProducts_AMemberWhoNeitherManagesNorOwnsWorksNoItem holds the
+// board's rule beside the permission: `iam:product.work` lets a member
+// in, and only the manager, the process's owner and a manager of
+// products work an item.
+func TestProducts_AMemberWhoNeitherManagesNorOwnsWorksNoItem(t *testing.T) {
+	f := newProductFixture(t)
+	p := f.make(t)
+	admin := userGRNOf("admin-sub").String()
+	review := f.process(t, p, "Review", admin)
+	require.NoError(t, f.orgs.AddMember(testCtx(t), org.NewMembership(orgGRNOf(f.slug), userGRNOf("peer-sub"), org.RoleMember)))
+	f.allowed[permission{userGRNOf("peer-sub"), org.ActionProductWork}] = true
+	f.store.known[userGRNOf("peer-sub").String()] = true
+	peer := f.sessionCookieFor(t, "peer-sub", "Peer")
+
+	rec := f.do(t, "POST", f.path("/product-items"), `{"process":"`+review.Id+`","title":"x"}`, f.admin)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	item := decodeBody[apigen.ProductItem](t, rec)
+
+	assert.Equal(t, http.StatusForbidden, f.do(t, "POST", f.path("/product-items"), `{"process":"`+review.Id+`","title":"y"}`, peer).Code)
+	assert.Equal(t, http.StatusForbidden, f.do(t, "PATCH", f.path("/product-items/"+item.Id), `{"title":"z"}`, peer).Code)
+	assert.Equal(t, http.StatusForbidden, f.do(t, "POST", f.path("/product-items/"+item.Id+"/finish"), "", peer).Code)
+}

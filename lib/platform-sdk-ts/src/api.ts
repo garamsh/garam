@@ -2738,7 +2738,7 @@ export interface paths {
         put?: never;
         /**
          * Order a published product. Requires a signed-in person.
-         * @description The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the maker organization counts it on its plan.
+         * @description The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
          */
         post: operations["placeOrder"];
         delete?: never;

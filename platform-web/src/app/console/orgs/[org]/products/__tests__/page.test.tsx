@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import ProductsPage from "@/app/console/orgs/[org]/products/page";
 import ProductPage from "@/app/console/orgs/[org]/products/[product]/page";
+import ProductOrderPage from "@/app/console/orgs/[org]/products/[product]/orders/[order]/page";
 import {
   API_URL,
   acme,
@@ -22,6 +23,10 @@ vi.mock("next/navigation", () => ({
     throw new Error(`NEXT_REDIRECT:${url}`);
   },
   useRouter: () => ({ refresh: () => {} }),
+}));
+const language = vi.hoisted(() => ({ value: "en" as "en" | "ko" }));
+vi.mock("@/lib/locale-server", () => ({
+  readLocale: async () => language.value,
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
@@ -195,7 +200,100 @@ describe("products section", () => {
 
     expect(screen.getByText("Twelve mugs")).toBeVisible();
     expect(screen.getByText("Delivered")).toBeVisible();
-    expect(screen.getByText("for an organization")).toBeVisible();
+    expect(screen.getByText("acme · organization")).toBeVisible();
     expect(screen.getByText(/Shipped Monday/)).toBeVisible();
+  });
+
+  const received = {
+    id: "o-1",
+    product: PRODUCT,
+    productName: "Mug",
+    maker: "acme",
+    placedBy: alice.grn,
+    for: "bot",
+    forSubject: alice.grn,
+    title: "Twelve mugs",
+    request: "Blue, please",
+    state: "open",
+    result: "",
+    placedAt: "2026-12-13T00:00:00Z",
+  };
+
+  it("counts the orders on the tab and says who each is from, in Korean", async () => {
+    language.value = "ko";
+    try {
+      board();
+      server.use(
+        http.get(`${API_URL}/orgs/acme/products/${PRODUCT}/orders`, () =>
+          HttpResponse.json({ orders: [received] }),
+        ),
+      );
+      await renderServerComponent(ProductPage(params({ tab: "orders" })));
+
+      expect(screen.getByRole("link", { name: "주문 1" })).toBeVisible();
+      expect(screen.getByText("alice · 봇")).toBeVisible();
+      expect(screen.getByRole("link", { name: "열기" })).toHaveAttribute(
+        "href",
+        `/console/orgs/acme/products/${PRODUCT}/orders/o-1`,
+      );
+    } finally {
+      language.value = "en";
+    }
+  });
+
+  it("shows a received order with its steps and conversation and lets the maker write", async () => {
+    board();
+    server.use(
+      http.get(`${API_URL}/orgs/acme/product-orders/o-1`, () =>
+        HttpResponse.json({
+          order: received,
+          steps: [{ process: DESIGN, at: "2026-12-13T01:00:00Z" }],
+          messages: [
+            {
+              id: "m-1",
+              author: alice.grn,
+              side: "orderer",
+              kind: "change",
+              body: "Make them taller",
+              at: "2026-12-13T02:00:00Z",
+            },
+          ],
+        }),
+      ),
+    );
+    const sent = vi.fn();
+    server.use(
+      http.post(
+        `${API_URL}/orgs/acme/product-orders/o-1/messages`,
+        async ({ request }) => {
+          sent(await request.json());
+          return HttpResponse.json({}, { status: 201 });
+        },
+      ),
+    );
+    await renderServerComponent(
+      ProductOrderPage({
+        params: Promise.resolve({
+          org: "acme",
+          product: PRODUCT,
+          order: "o-1",
+        }),
+      }),
+    );
+
+    expect(screen.getByText("Blue, please")).toBeVisible();
+    expect(screen.getByText(/Design/)).toBeVisible();
+    expect(screen.getByText("Make them taller")).toBeVisible();
+    expect(screen.getByText(/Asked for changes/)).toBeVisible();
+
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole("button", { name: "Write to the orderer" }),
+    );
+    await user.type(screen.getByLabelText("Message"), "On it");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await vi.waitFor(() =>
+      expect(sent).toHaveBeenCalledWith({ body: "On it" }),
+    );
   });
 });

@@ -148,11 +148,17 @@ func (s *Store) List(ctx context.Context, org grn.GRN) ([]product.Product, error
 
 // Get answers one product of the organization.
 func (s *Store) Get(ctx context.Context, org grn.GRN, pid string) (product.Product, error) {
+	return s.getWith(ctx, s.q, org, pid)
+}
+
+// getWith reads the product through q, which may belong to a
+// transaction.
+func (s *Store) getWith(ctx context.Context, q *db.Queries, org grn.GRN, pid string) (product.Product, error) {
 	u, err := id(pid, product.ErrNotFound)
 	if err != nil {
 		return product.Product{}, err
 	}
-	r, err := s.q.GetProduct(ctx, db.GetProductParams{OrgGrn: org.String(), ID: u})
+	r, err := q.GetProduct(ctx, db.GetProductParams{OrgGrn: org.String(), ID: u})
 	if err != nil {
 		return product.Product{}, notFound(err, product.ErrNotFound)
 	}
@@ -189,13 +195,13 @@ func (s *Store) Promote(ctx context.Context, org grn.GRN, pid string, p product.
 			return notFound(err, product.ErrNotFound)
 		}
 		if err := q.UpdatePromotion(ctx, db.UpdatePromotionParams{
-			ID: u, Title: p.Title, Summary: p.Summary, Intro: p.Introduction,
+			OrgGrn: org.String(), ID: u, Title: p.Title, Summary: p.Summary, Intro: p.Introduction,
 			ImageType: p.ImageType, Image: p.Image,
 		}); err != nil {
 			return pgxerr.Classify(err, "update promotion", nil, nil)
 		}
 		if published && (p.Title == "" || p.Summary == "") {
-			return q.SetPublished(ctx, db.SetPublishedParams{ID: u, Published: false})
+			return q.SetPublished(ctx, db.SetPublishedParams{OrgGrn: org.String(), ID: u, Published: false})
 		}
 		return nil
 	})
@@ -207,16 +213,33 @@ func (s *Store) Promote(ctx context.Context, org grn.GRN, pid string, p product.
 
 // Publish shows or hides the product in the Store.
 func (s *Store) Publish(ctx context.Context, org grn.GRN, pid string, published bool) (product.Product, error) {
-	cur, err := s.Get(ctx, org, pid)
+	u, err := id(pid, product.ErrNotFound)
 	if err != nil {
 		return product.Product{}, err
 	}
-	if published && !product.Publishable(cur.Promotion, cur.Processes) {
-		return product.Product{}, product.ErrNotPublishable
-	}
-	u, _ := id(pid, product.ErrNotFound)
-	if err := s.q.SetPublished(ctx, db.SetPublishedParams{ID: u, Published: published}); err != nil {
-		return product.Product{}, pgxerr.Classify(err, "publish", nil, nil)
+	// The product row is locked for the check and the write, so a
+	// promotion cleared meanwhile cannot leave a published product
+	// without a title.
+	err = s.tx(ctx, func(q *db.Queries) error {
+		if _, err := q.LockProduct(ctx, db.LockProductParams{OrgGrn: org.String(), ID: u}); err != nil {
+			return notFound(err, product.ErrNotFound)
+		}
+		if published {
+			cur, err := s.getWith(ctx, q, org, pid)
+			if err != nil {
+				return err
+			}
+			if !product.Publishable(cur.Promotion, cur.Processes) {
+				return product.ErrNotPublishable
+			}
+		}
+		if err := q.SetPublished(ctx, db.SetPublishedParams{OrgGrn: org.String(), ID: u, Published: published}); err != nil {
+			return pgxerr.Classify(err, "publish", nil, nil)
+		}
+		return nil
+	})
+	if err != nil {
+		return product.Product{}, err
 	}
 	return s.Get(ctx, org, pid)
 }

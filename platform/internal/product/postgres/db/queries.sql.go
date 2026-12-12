@@ -1180,16 +1180,17 @@ func (q *Queries) ResolvesParticipant(ctx context.Context, arg ResolvesParticipa
 }
 
 const setPublished = `-- name: SetPublished :exec
-UPDATE products SET published = $1, updated_at = now() WHERE id = $2
+UPDATE products SET published = $1, updated_at = now() WHERE org_grn = $2 AND id = $3
 `
 
 type SetPublishedParams struct {
 	Published bool
+	OrgGrn    string
 	ID        pgtype.UUID
 }
 
 func (q *Queries) SetPublished(ctx context.Context, arg SetPublishedParams) error {
-	_, err := q.db.Exec(ctx, setPublished, arg.Published, arg.ID)
+	_, err := q.db.Exec(ctx, setPublished, arg.Published, arg.OrgGrn, arg.ID)
 	return err
 }
 
@@ -1252,7 +1253,7 @@ const updatePromotion = `-- name: UpdatePromotion :exec
 UPDATE products
 SET promotion_title = $1, promotion_summary = $2, promotion_intro = $3,
     image_type = $4, image = $5, updated_at = now()
-WHERE id = $6
+WHERE org_grn = $6 AND id = $7
 `
 
 type UpdatePromotionParams struct {
@@ -1261,6 +1262,7 @@ type UpdatePromotionParams struct {
 	Intro     string
 	ImageType string
 	Image     []byte
+	OrgGrn    string
 	ID        pgtype.UUID
 }
 
@@ -1271,6 +1273,7 @@ func (q *Queries) UpdatePromotion(ctx context.Context, arg UpdatePromotionParams
 		arg.Intro,
 		arg.ImageType,
 		arg.Image,
+		arg.OrgGrn,
 		arg.ID,
 	)
 	return err

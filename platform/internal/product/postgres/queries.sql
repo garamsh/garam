@@ -30,10 +30,10 @@ WHERE org_grn = @org_grn AND id = @id;
 UPDATE products
 SET promotion_title = @title, promotion_summary = @summary, promotion_intro = @intro,
     image_type = @image_type, image = sqlc.narg('image'), updated_at = now()
-WHERE id = @id;
+WHERE org_grn = @org_grn AND id = @id;
 
 -- name: SetPublished :exec
-UPDATE products SET published = @published, updated_at = now() WHERE id = @id;
+UPDATE products SET published = @published, updated_at = now() WHERE org_grn = @org_grn AND id = @id;
 
 -- name: DeleteProduct :execrows
 DELETE FROM products WHERE org_grn = @org_grn AND id = @id;

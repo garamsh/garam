@@ -13,6 +13,7 @@ import (
 
 	"github.com/garamsh/garam/lib/grn"
 	apigen "github.com/garamsh/garam/platform/api"
+	"github.com/garamsh/garam/platform/internal/org"
 	"github.com/garamsh/garam/platform/internal/product"
 )
 
@@ -112,6 +113,11 @@ func (m *memoryProducts) Placed(_ context.Context, by string) ([]product.Order, 
 }
 
 func (m *memoryProducts) Received(_ context.Context, org grn.GRN, pid string) ([]product.Order, error) {
+	if pid != "" {
+		if _, err := m.product(org, pid); err != nil {
+			return nil, err
+		}
+	}
 	out := []product.Order{}
 	for _, o := range m.orders {
 		if o.Maker == org && (pid == "" || o.Product == pid) {
@@ -311,4 +317,45 @@ func TestStore_AWithdrawnOrderTakesNoMoreWords(t *testing.T) {
 	rec = f.do(t, "GET", "/store/orders", "", f.nobody)
 	assert.Len(t, decodeBody[apigen.OrderList](t, rec).Orders, 1)
 	assert.Empty(t, decodeBody[apigen.OrderList](t, f.do(t, "GET", "/store/orders", "", f.reader)).Orders, "orders are the one who placed them's")
+}
+
+// TestStore_AnotherOrganizationReadsAndAnswersNoOrderOfThisOne holds the
+// refusals between two organizations: a member of another organization
+// holds every product action there and still reads, answers or lists
+// nothing of this one, whether it asks through this organization's slug
+// or through its own.
+func TestStore_AnotherOrganizationReadsAndAnswersNoOrderOfThisOne(t *testing.T) {
+	f := newProductFixture(t)
+	p := f.publish(t)
+	rec := f.do(t, "POST", "/store/products/"+p.Id+"/orders", `{"title":"A mug","request":"Blue","for":"me"}`, f.nobody)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	o := decodeBody[apigen.Order](t, rec)
+
+	other := f.sessionCookieFor(t, "other-sub", "Other")
+	theirs := createOrg(t, f.fixture, other, "globex")
+	for _, action := range []string{org.ActionProductRead, org.ActionProductWork, org.ActionProductManage, org.ActionProductOrder} {
+		f.allowed[permission{userGRNOf("other-sub"), action}] = true
+	}
+	own := "/orgs/" + theirs
+
+	assert.Equal(t, http.StatusNotFound, f.do(t, "GET", own+"/product-orders/"+o.Id, "", other).Code, "an order of another maker is not found")
+	assert.Equal(t, http.StatusNotFound, f.do(t, "POST", own+"/product-orders/"+o.Id+"/messages", `{"body":"x"}`, other).Code, "nor answered")
+	assert.Equal(t, http.StatusNotFound, f.do(t, "GET", own+"/products/"+p.Id+"/orders", "", other).Code, "nor listed through the product")
+	assert.Equal(t, http.StatusForbidden, f.do(t, "GET", f.path("/product-orders/"+o.Id), "", other).Code, "a non-member reads nothing here")
+	assert.Equal(t, http.StatusForbidden, f.do(t, "POST", f.path("/product-orders/"+o.Id+"/messages"), `{"body":"x"}`, other).Code)
+	assert.Equal(t, http.StatusForbidden, f.do(t, "GET", f.path("/products/"+p.Id+"/orders"), "", other).Code)
+	assert.Equal(t, http.StatusNotFound, f.do(t, "GET", "/store/orders/"+o.Id, "", other).Code, "the orderer's own list is theirs alone")
+	assert.Equal(t, http.StatusNotFound, f.do(t, "POST", "/store/orders/"+o.Id+"/withdrawal", "", other).Code)
+	assert.Equal(t, http.StatusNotFound, f.do(t, "POST", "/store/orders/"+o.Id+"/messages", `{"body":"x"}`, other).Code)
+
+	rec = f.do(t, "POST", "/store/products/"+p.Id+"/orders", `{"title":"Mugs","for":"organization","subject":"`+f.slug+`"}`, other)
+	assert.NotEqual(t, http.StatusCreated, rec.Code, "no order in the name of an organization the caller is not in")
+	assert.Equal(t, http.StatusCreated, f.do(t, "POST", "/store/products/"+p.Id+"/orders", `{"title":"Mugs","for":"organization","subject":"`+theirs+`"}`, other).Code, "an order in the caller's own organization's name")
+}
+
+func TestStore_AnUnpublishedProductTakesNoOrder(t *testing.T) {
+	f := newProductFixture(t)
+	p := f.make(t)
+	assert.Equal(t, http.StatusNotFound, f.do(t, "POST", "/store/products/"+p.Id+"/orders", `{"title":"A mug","for":"me"}`, f.nobody).Code)
+	assert.Equal(t, http.StatusNotFound, f.do(t, "GET", "/store/products/"+p.Id, "", f.nobody).Code)
 }

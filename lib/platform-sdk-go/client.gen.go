@@ -6865,7 +6865,7 @@ type ClientInterface interface {
 
 	// PlaceOrderWithBody Order a published product. Requires a signed-in person.
 	//
-	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the maker organization counts it on its plan.
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6874,7 +6874,7 @@ type ClientInterface interface {
 
 	// PlaceOrder Order a published product. Requires a signed-in person.
 	//
-	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the maker organization counts it on its plan.
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11920,7 +11920,7 @@ func (c *Client) GetStoreProductImage(ctx context.Context, productID ProductID, 
 
 // PlaceOrderWithBody Order a published product. Requires a signed-in person.
 //
-// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the maker organization counts it on its plan.
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
 //
 // Takes any type of body and a specified content type.
 //
@@ -11939,7 +11939,7 @@ func (c *Client) PlaceOrderWithBody(ctx context.Context, productID ProductID, co
 
 // PlaceOrder Order a published product. Requires a signed-in person.
 //
-// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the maker organization counts it on its plan.
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -24008,7 +24008,7 @@ type ClientWithResponsesInterface interface {
 
 	// PlaceOrderWithBodyWithResponse Order a published product. Requires a signed-in person.
 	//
-	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the maker organization counts it on its plan.
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24017,7 +24017,7 @@ type ClientWithResponsesInterface interface {
 
 	// PlaceOrderWithResponse Order a published product. Requires a signed-in person.
 	//
-	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the maker organization counts it on its plan.
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42105,7 +42105,7 @@ func (c *ClientWithResponses) GetStoreProductImageWithResponse(ctx context.Conte
 
 // PlaceOrderWithBodyWithResponse Order a published product. Requires a signed-in person.
 //
-// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the maker organization counts it on its plan.
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -42120,7 +42120,7 @@ func (c *ClientWithResponses) PlaceOrderWithBodyWithResponse(ctx context.Context
 
 // PlaceOrderWithResponse Order a published product. Requires a signed-in person.
 //
-// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the maker organization counts it on its plan.
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

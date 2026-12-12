@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"context"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -102,6 +103,40 @@ func TestProductStore_AnItemFlowsAndSplitsAgainstTheSchema(t *testing.T) {
 
 	assert.ErrorIs(t, store.RemoveProcess(ctx, w.org, deliver.ID), product.ErrInUse, "it is next of others and holds items")
 	assert.ErrorIs(t, store.RemoveProcess(ctx, w.org, plan.ID), product.ErrInUse, "it holds the parent")
+
+	// another organization reaches nothing of this one through any of the
+	// store's operations, whatever identifier it holds.
+	elsewhere := grnOf("org", "someone-else")
+	_, err = store.Board(ctx, elsewhere, p.ID)
+	assert.ErrorIs(t, err, product.ErrNotFound)
+	_, err = store.Change(ctx, elsewhere, p.ID, product.Draft{Name: "x", Manager: owner})
+	assert.ErrorIs(t, err, product.ErrNotFound)
+	_, err = store.Promote(ctx, elsewhere, p.ID, product.Promotion{})
+	assert.ErrorIs(t, err, product.ErrNotFound)
+	_, err = store.Publish(ctx, elsewhere, p.ID, false)
+	assert.ErrorIs(t, err, product.ErrNotFound)
+	_, _, err = store.Image(ctx, elsewhere, p.ID)
+	assert.ErrorIs(t, err, product.ErrNotFound)
+	_, _, err = store.ProcessParties(ctx, elsewhere, plan.ID)
+	assert.ErrorIs(t, err, product.ErrProcessNotFound)
+	_, _, err = store.ItemParties(ctx, elsewhere, item.ID)
+	assert.ErrorIs(t, err, product.ErrItemNotFound)
+	_, err = store.ChangeProcess(ctx, elsewhere, plan.ID, product.ProcessDraft{Name: "Plan", Owner: owner})
+	assert.ErrorIs(t, err, product.ErrProcessNotFound)
+	assert.ErrorIs(t, store.RemoveProcess(ctx, elsewhere, plan.ID), product.ErrProcessNotFound)
+	_, err = store.AddProcess(ctx, elsewhere, p.ID, product.ProcessDraft{Name: "Mine", Owner: owner})
+	assert.ErrorIs(t, err, product.ErrNotFound)
+	_, err = store.AddItem(ctx, elsewhere, owner, product.ItemDraft{Process: plan.ID, Title: "x"})
+	assert.ErrorIs(t, err, product.ErrProcessNotFound)
+	_, err = store.ChangeItem(ctx, elsewhere, item.ID, "x", "y")
+	assert.ErrorIs(t, err, product.ErrItemNotFound)
+	_, err = store.HandOn(ctx, elsewhere, owner, item.ID, []string{deliver.ID})
+	assert.ErrorIs(t, err, product.ErrItemNotFound)
+	_, err = store.Finish(ctx, elsewhere, owner, subs[0].ID)
+	assert.ErrorIs(t, err, product.ErrItemNotFound)
+	assert.ErrorIs(t, store.Remove(ctx, elsewhere, p.ID), product.ErrNotFound)
+	_, err = store.Get(ctx, w.org, p.ID)
+	require.NoError(t, err, "and nothing of it was taken")
 
 	require.NoError(t, store.Remove(ctx, w.org, p.ID))
 	_, err = store.Board(ctx, w.org, p.ID)
@@ -234,4 +269,38 @@ func TestStoreOrders_AnOrderIsPlacedDeliveredAndReopenedAgainstTheSchema(t *test
 	require.Len(t, kept, 1)
 	assert.Empty(t, kept[0].Product, "the order outlives the product")
 	assert.Equal(t, "mugs", kept[0].ProductName)
+}
+
+// TestProductStore_APromotionClearedWhilePublishingLeavesNoPublishedProductUntitled
+// holds the lock Publish takes: a title cleared at the same time either
+// lands first and refuses the publication, or lands after it and hides
+// the product, so a published product is never left without a title.
+func TestProductStore_APromotionClearedWhilePublishingLeavesNoPublishedProductUntitled(t *testing.T) {
+	ctx := context.Background()
+	w := newRegistrationWorld(t, "prodrace")
+	store := productpg.New(w.pool)
+	owner := w.owner.String()
+	p, err := store.Create(ctx, w.org, product.Draft{Name: "garam release", Manager: owner})
+	require.NoError(t, err)
+	_, err = store.AddProcess(ctx, w.org, p.ID, product.ProcessDraft{Name: "Build", Owner: owner})
+	require.NoError(t, err)
+
+	for range 25 {
+		_, err = store.Promote(ctx, w.org, p.ID, product.Promotion{Title: "Release", Summary: "We ship it"})
+		require.NoError(t, err)
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			_, _ = store.Publish(ctx, w.org, p.ID, true)
+		}()
+		go func() {
+			defer wg.Done()
+			_, _ = store.Promote(ctx, w.org, p.ID, product.Promotion{})
+		}()
+		wg.Wait()
+		got, err := store.Get(ctx, w.org, p.ID)
+		require.NoError(t, err)
+		require.False(t, got.Published, "a product without a title is not published")
+	}
 }

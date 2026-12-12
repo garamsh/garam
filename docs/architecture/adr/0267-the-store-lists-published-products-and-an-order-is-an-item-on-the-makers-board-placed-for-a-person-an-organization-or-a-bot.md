@@ -17,7 +17,10 @@ this holds the same words on the platform.
   or ask for it.
 - The orderer is a person, who may order for themself, for an
   organization they belong to, or for a bot of theirs. There is no
-  payment, and what the maker spends is counted on the maker's plan.
+  payment. The owner's decision is that what the maker spends is counted
+  on the maker's plan; the platform has no plan metering yet, so this
+  decision records the maker organization and counts nothing
+  (garamsh/garam#2833).
 
 ## Decision
 
@@ -33,8 +36,8 @@ this holds the same words on the platform.
 3. **An order is placed in a name the caller may speak for.** Their own;
    an organization they are a member of and hold `iam:product.order` in
    (owners and administrators); or an active registered bot they own.
-   Anything else is refused as invalid. The maker's organization is the
-   one that counts it on its plan.
+   Anything else is refused as invalid. The order records the maker's
+   organization, which is the one a count on its plan reads.
 4. **Delivery is the item's content when it is done.** Finishing the
    item sets the order delivered with that content as its result, in the
    same transaction. The orderer reads it from the order; nothing else is
@@ -43,12 +46,24 @@ this holds the same words on the platform.
    orderer's ask is a line of the conversation, the order opens again and
    its item is open again where it was done, with a recorded move.
 6. **An order is withdrawn while it is open.** A delivered order is not;
-   changes are asked for. A withdrawn order takes no more words.
+   changes are asked for. A withdrawn order takes no more words. The
+   withdrawal changes the order and not the item: the maker's item stays
+   on the board with its request until the maker finishes or removes it,
+   and finishing it delivers nothing, since the order is withdrawn.
 7. **Each side sees its own.** The orderer reads the orders they placed,
    whatever name they placed them in, with the places the item has been
    and the conversation. The maker's organization reads the orders of
    its products with `iam:product.read` and writes to the orderer with
    `iam:product.work`; another organization's order is not found.
+   Every member holding `iam:product.read` reads a received order's
+   request, result and conversation, including an order placed for
+   another organization or a bot, and any member holding
+   `iam:product.work` writes to the orderer: speaking to the customer is
+   a member's right and does not need the item's owner or manager, who
+   alone move the item. The orders an organization or a bot has placed
+   are read by the person who placed them and by no other member of the
+   ordering organization; showing them to its administrators is the
+   Store screens' to decide (#2810).
 8. **An order outlives what it points at.** Removing the product or the
    item leaves the order, with the product's name as it was, so the
    orderer keeps their record; asking for changes then is refused because
@@ -60,6 +75,11 @@ this holds the same words on the platform.
   order, are not here: the order records the maker organization, which is
   what the plan counts, and the metering is its own work.
 - The orderer is told nothing but through the order they read.
+- Any signed-in person may place orders without limit until the plan
+  counts them (#2833).
+- An order carries a title and a request in text. A document attached to
+  an order, result files, a kind filter and a duration, which the Store
+  mockup also shows, are not in the API (#2836).
 
 ## Signs the decision was wrong
 

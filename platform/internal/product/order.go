@@ -53,8 +53,8 @@ type Order struct {
 	// ProductName is what it was called when it was ordered.
 	Product     string
 	ProductName string
-	// Maker is the organization that makes the product, and so counts
-	// the order on its plan.
+	// Maker is the organization that makes the product; the order
+	// records it, so that a count on its plan can read it.
 	Maker       grn.GRN
 	PlacedBy    string
 	ForKind     ForKind

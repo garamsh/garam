@@ -119,6 +119,39 @@ const OrderListParser = parserFor<components["schemas"]["OrderList"]>()(
   z.object({ orders: z.array(OrderParser) }),
 );
 
+/** One received order with the places its item has been and the conversation. */
+export type ProductOrderDetail = components["schemas"]["OrderDetail"];
+
+const OrderDetailParser = parserFor<ProductOrderDetail>()(
+  z.object({
+    order: OrderParser,
+    steps: z.array(z.object({ process: z.string(), at: z.string() })),
+    messages: z.array(
+      z.object({
+        id: z.string(),
+        author: z.string(),
+        side: z.enum(["orderer", "maker"]),
+        kind: z.enum(["message", "change"]),
+        body: z.string(),
+        at: z.string(),
+      }),
+    ),
+  }),
+);
+
+/** One order a product received, with its steps and conversation (`iam:product.read`). */
+export function lookupProductOrder(
+  org: string,
+  order: string,
+): Promise<RefusableRead<ProductOrderDetail>> {
+  return refusableRead(
+    garamFetchAuthenticated(
+      `/orgs/${orgPath(org)}/product-orders/${encodeURIComponent(order)}`,
+      OrderDetailParser,
+    ),
+  );
+}
+
 /** The orders a product received, newest first (`iam:product.read`). */
 export function lookupProductOrders(
   org: string,

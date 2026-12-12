@@ -220,3 +220,26 @@ export async function moveProductItem(
         revalidate: "products",
       });
 }
+
+/** Writes to the orderer of a received order, as the maker (`iam:product.work`). */
+export async function sayToOrderer(
+  _state: RegistrationState,
+  formData: FormData,
+): Promise<RegistrationState> {
+  const parsed = z
+    .object({
+      org: z.string().min(1),
+      order: z.string().min(1),
+      body: z.string().trim().min(1).max(10000),
+    })
+    .safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return refused("products.refused");
+  const { org, order, body } = parsed.data;
+  return send({
+    org,
+    path: `/product-orders/${encodeURIComponent(order)}/messages`,
+    method: "POST",
+    body: { body } satisfies Schemas["OrderMessageDraft"],
+    revalidate: "products",
+  });
+}

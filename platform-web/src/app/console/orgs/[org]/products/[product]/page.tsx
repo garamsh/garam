@@ -19,6 +19,7 @@ import { AboutForm } from "./_components/about-form";
 import { AddItem } from "./_components/add-item";
 import { AddProcess } from "./_components/add-process";
 import { MoveItem } from "./_components/move-item";
+import { fromLabel } from "./_components/order-from";
 
 /** Head metadata for a product's route, in the request's language. */
 export async function generateMetadata(): Promise<Metadata> {
@@ -43,7 +44,7 @@ export default async function ProductPage({ params, searchParams }: Params) {
   const [board, people, orders] = await Promise.all([
     lookupProductBoard(org, product),
     lookupOrgMembers(org),
-    tab === "orders" ? lookupProductOrders(org, product) : null,
+    lookupProductOrders(org, product),
   ]);
 
   if (board.status === "unreachable") {
@@ -80,6 +81,9 @@ export default async function ProductPage({ params, searchParams }: Params) {
           className={tab === "orders" ? "font-medium" : "text-muted-foreground"}
         >
           {t("products.tab.orders")}
+          {orders.status === "ok" && orders.data.length > 0
+            ? ` ${orders.data.length}`
+            : ""}
         </Link>
         <Link
           href={`${base}?tab=about`}
@@ -90,7 +94,7 @@ export default async function ProductPage({ params, searchParams }: Params) {
         </Link>
       </nav>
       {tab === "orders" ? (
-        orders === null || orders.status === "unreachable" ? (
+        orders.status === "unreachable" ? (
           <ApiUnreachable subject={t("products.subject")} />
         ) : orders.status === "forbidden" ? (
           <RefusedRead subject={t("products.subject")} />
@@ -111,8 +115,19 @@ export default async function ProductPage({ params, searchParams }: Params) {
                     {t(`products.orders.state.${order.state}`)}
                   </Badge>
                   <span className="text-muted-foreground">
-                    {t(`products.orders.for.${order.for}`)}
+                    {fromLabel(t, order.for, order.forSubject)}
                   </span>
+                  <span className="text-muted-foreground">
+                    {new Intl.DateTimeFormat(locale, {
+                      dateStyle: "medium",
+                    }).format(new Date(order.placedAt))}
+                  </span>
+                  <Link
+                    href={`${base}/orders/${encodeURIComponent(order.id)}`}
+                    className="ml-auto"
+                  >
+                    {t("products.orders.open")}
+                  </Link>
                 </div>
                 {order.request && (
                   <p className="wrap-anywhere">

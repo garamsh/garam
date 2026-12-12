@@ -6,16 +6,22 @@
 
 include ../tooling/make/go.mk
 
-.PHONY: ci format lint test build gen check-gen
+.PHONY: ci format lint vet-cross test build gen check-gen
 
 ci: format lint test build check-gen
 
 format:
 	$(go-format)
 
-lint:
+lint: vet-cross
 	$(go-vet)
 	$(go-tidy-check)
+
+# Vetted for the other OSes it ships for, so a Unix-only call fails
+# here and not on a user's machine (#2659).
+vet-cross:
+	$(call go-vet-cross,windows)
+	$(call go-vet-cross,darwin)
 
 test:
 	$(go-test)

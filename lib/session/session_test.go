@@ -311,3 +311,43 @@ func TestVerificationURL_JoinsThePathTheAPIAnswersToTheEndpoint(t *testing.T) {
 	assert.Equal(t, "https://other.example/device",
 		s.VerificationURL(&platformsdk.DeviceCode{VerificationUriComplete: "https://other.example/device"}))
 }
+
+// TestStore_UpdateWaitsForTheLockHolder: a second Update does not run
+// its change while the first still holds the lock, and runs once the
+// first is done, which is what keeps one refresh token spent once.
+func TestStore_UpdateWaitsForTheLockHolder(t *testing.T) {
+	store := session.Store{Path: filepath.Join(t.TempDir(), "credentials")}
+	inside, release := make(chan struct{}), make(chan struct{})
+	first := make(chan error, 1)
+	go func() {
+		first <- store.Update(func(*session.File) (bool, error) {
+			close(inside)
+			<-release
+			return false, nil
+		})
+	}()
+	<-inside
+
+	entered := make(chan struct{})
+	second := make(chan error, 1)
+	go func() {
+		second <- store.Update(func(*session.File) (bool, error) {
+			close(entered)
+			return false, nil
+		})
+	}()
+	select {
+	case <-entered:
+		t.Fatal("the second Update ran while the first held the lock")
+	case <-time.After(200 * time.Millisecond):
+	}
+
+	close(release)
+	require.NoError(t, <-first)
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the second Update did not run after the first released the lock")
+	}
+	require.NoError(t, <-second)
+}

@@ -41,12 +41,14 @@ lint: vet-cross
 	$(go-tidy-check)
 
 # The app ships for Windows and macOS too, so the core is vetted for
-# each (#2659). Wails links a system web view through cgo, which a
-# Linux runner cannot cross-compile, so the vet runs as purego, the
-# build gen uses: it still compiles every file the platform selects.
+# each (#2659). Neither real build needs purego, but a darwin build
+# links Wails' web view through cgo, which a Linux runner cannot
+# cross-compile, so that vet runs as purego, the build gen uses. It
+# therefore cannot see the cgo files macOS builds: those are checked
+# on a Mac (verify-on-pc).
 vet-cross:
-	GOOS=windows CGO_ENABLED=0 go vet -tags purego ./...
-	GOOS=darwin CGO_ENABLED=0 go vet -tags purego ./...
+	$(call go-vet-cross,windows)
+	$(call go-vet-cross,darwin,-tags purego)
 
 test:
 	$(go-test)

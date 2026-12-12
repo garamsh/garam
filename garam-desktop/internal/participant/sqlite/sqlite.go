@@ -154,9 +154,9 @@ type execer interface {
 
 func add(ctx context.Context, db execer, p participant.Participant) error {
 	result, err := db.ExecContext(ctx,
-		"INSERT INTO participants (id, kind, name, role, soul, harness, look) SELECT ?, ?, ?, ?, ?, ?, ? "+
+		"INSERT INTO participants (id, kind, name, role, soul, harness, look, workspace_kind) SELECT ?, ?, ?, ?, ?, ?, ?, ? "+
 			"WHERE NOT EXISTS (SELECT 1 FROM groups WHERE id = ?) ON CONFLICT (id) DO NOTHING",
-		p.ID, p.Kind, p.Name, p.Role, p.SOUL, p.Harness, p.Look, p.ID)
+		p.ID, p.Kind, p.Name, p.Role, p.SOUL, p.Harness, p.Look, p.WorkspaceKind, p.ID)
 	if err != nil {
 		return fmt.Errorf("keep the participant %q: %w", p.ID, err)
 	}
@@ -196,14 +196,14 @@ func (r *Repository) Remove(ctx context.Context, id string) error {
 
 // List implements participant.Repository.
 func (r *Repository) List(ctx context.Context) (all []participant.Participant, err error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT id, kind, name, role, soul, harness, look FROM participants ORDER BY id")
+	rows, err := r.db.QueryContext(ctx, "SELECT id, kind, name, role, soul, harness, look, workspace_kind FROM participants ORDER BY id")
 	if err != nil {
 		return nil, fmt.Errorf("list the participants: %w", err)
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var p participant.Participant
-		if err := rows.Scan(&p.ID, &p.Kind, &p.Name, &p.Role, &p.SOUL, &p.Harness, &p.Look); err != nil {
+		if err := rows.Scan(&p.ID, &p.Kind, &p.Name, &p.Role, &p.SOUL, &p.Harness, &p.Look, &p.WorkspaceKind); err != nil {
 			return nil, fmt.Errorf("list the participants: %w", err)
 		}
 		all = append(all, p)
@@ -214,8 +214,8 @@ func (r *Repository) List(ctx context.Context) (all []participant.Participant, e
 // Get implements participant.Repository.
 func (r *Repository) Get(ctx context.Context, id string) (participant.Participant, error) {
 	p := participant.Participant{ID: id}
-	err := r.db.QueryRowContext(ctx, "SELECT kind, name, role, soul, harness, look FROM participants WHERE id = ?", id).
-		Scan(&p.Kind, &p.Name, &p.Role, &p.SOUL, &p.Harness, &p.Look)
+	err := r.db.QueryRowContext(ctx, "SELECT kind, name, role, soul, harness, look, workspace_kind FROM participants WHERE id = ?", id).
+		Scan(&p.Kind, &p.Name, &p.Role, &p.SOUL, &p.Harness, &p.Look, &p.WorkspaceKind)
 	if errors.Is(err, sql.ErrNoRows) {
 		return participant.Participant{}, participant.ErrUnknown
 	}
@@ -334,4 +334,37 @@ func (r *Repository) Leads(ctx context.Context, lead, member string) (bool, erro
 		return false, fmt.Errorf("read whether %q leads %q: %w", lead, member, err)
 	}
 	return leads, nil
+}
+
+// SetWorkspaceKind implements participant.Repository.
+func (r *Repository) SetWorkspaceKind(ctx context.Context, id string, kind participant.WorkspaceKind) error {
+	result, err := r.db.ExecContext(ctx, "UPDATE participants SET workspace_kind = ? WHERE id = ?", string(kind), id)
+	if err != nil {
+		return fmt.Errorf("keep the workspace kind of %q: %w", id, err)
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("keep the workspace kind of %q: %w", id, err)
+	}
+	if changed == 0 {
+		return participant.ErrUnknown
+	}
+	return nil
+}
+
+// WorkspaceDefault implements participant.Repository.
+func (r *Repository) WorkspaceDefault(ctx context.Context) (participant.WorkspaceKind, error) {
+	var kind string
+	if err := r.db.QueryRowContext(ctx, "SELECT kind FROM workspace_default WHERE id = 1").Scan(&kind); err != nil {
+		return "", fmt.Errorf("read the default workspace kind: %w", err)
+	}
+	return participant.WorkspaceKind(kind), nil
+}
+
+// SetWorkspaceDefault implements participant.Repository.
+func (r *Repository) SetWorkspaceDefault(ctx context.Context, kind participant.WorkspaceKind) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE workspace_default SET kind = ? WHERE id = 1", string(kind)); err != nil {
+		return fmt.Errorf("keep the default workspace kind: %w", err)
+	}
+	return nil
 }

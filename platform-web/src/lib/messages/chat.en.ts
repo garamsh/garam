@@ -23,4 +23,10 @@ export const chatEn = {
   "chat.unread": "{count} unread",
   "chat.messages": "Messages",
   "chat.you": "You",
+  "chat.older": "Earlier messages",
+  "chat.latest": "Back to the latest",
+  "chat.moreChats": "More chats",
+  "chat.latestChats": "Latest chats",
+  "chat.closed":
+    "{name} is no longer here. You can read this chat, but not write to it.",
 } as const;

@@ -42,32 +42,47 @@ func (s *Server) chatCall(r *http.Request, orgSlug apigen.Org, action string) (*
 // group the caller is not in, a participant of another organization and
 // one that does not exist are refused alike, so a conversation says
 // nothing of who exists.
-func (s *Server) chatPeer(r *http.Request, c *caller, with string) (isGroup bool, err error) {
+//
+// open says the conversation can be written to. A conversation with a
+// member or bot who has since left, or whose registration has ended, is
+// still the caller's to read, since it holds what they said to each
+// other; it is not open, and a post to it is refused (writing).
+func (s *Server) chatPeer(r *http.Request, c *caller, with string, writing bool) (isGroup, open bool, err error) {
 	g, err := grn.Parse(with)
 	if err != nil {
-		return false, chat.ErrNoPartner
+		return false, false, chat.ErrNoPartner
 	}
 	if g.Service == "iam" && g.ServiceType == "group" {
 		in, err := s.chats.InGroup(r.Context(), c.org, with, c.user.GRN.String())
 		if err != nil {
-			return false, err
+			return false, false, err
 		}
 		if !in {
-			return false, chat.ErrNotInGroup
+			return false, false, chat.ErrNotInGroup
 		}
-		return true, nil
+		return true, true, nil
 	}
 	if with == c.user.GRN.String() {
-		return false, chat.ErrSelf
+		return false, false, chat.ErrSelf
 	}
-	ok, err := s.chats.Participant(r.Context(), c.org, with)
+	open, err = s.chats.Participant(r.Context(), c.org, with)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
-	if !ok {
-		return false, chat.ErrNoPartner
+	if open {
+		return false, true, nil
 	}
-	return false, nil
+	if writing {
+		return false, false, chat.ErrNoPartner
+	}
+	had, err := s.chats.HasDirectChat(r.Context(), c.org, c.user.GRN.String(), with)
+	if err != nil {
+		return false, false, err
+	}
+	if !had {
+		return false, false, chat.ErrNoPartner
+	}
+	return false, false, nil
 }
 
 func chatMessageToAPI(m chat.Message) apigen.ChatMessage {
@@ -82,25 +97,27 @@ func chatMessageToAPI(m chat.Message) apigen.ChatMessage {
 }
 
 // ListChats lists the caller's conversations.
-func (s *Server) ListChats(w http.ResponseWriter, r *http.Request, orgSlug apigen.Org) {
+func (s *Server) ListChats(w http.ResponseWriter, r *http.Request, orgSlug apigen.Org, params apigen.ListChatsParams) {
 	c, err := s.chatCall(r, orgSlug, org.ActionChatRead)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	list, err := s.chats.Conversations(r.Context(), c.org, c.user.GRN.String())
+	page, err := s.chats.Conversations(r.Context(), c.org, c.user.GRN.String(), chatQuery(params.Before))
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	out := apigen.ChatList{Conversations: make([]apigen.Conversation, 0, len(list))}
-	for _, v := range list {
+	out := apigen.ChatList{Conversations: make([]apigen.Conversation, 0, len(page.Conversations)), Unread: page.Unread}
+	if page.Next != "" {
+		out.Next = &page.Next
+	}
+	for _, v := range page.Conversations {
 		item := apigen.Conversation{With: v.With, Group: v.IsGroup, Unread: v.Unread}
 		if v.Last != nil {
 			last := chatMessageToAPI(*v.Last)
 			item.Last = &last
 		}
-		out.Unread += v.Unread
 		out.Conversations = append(out.Conversations, item)
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -113,18 +130,21 @@ func (s *Server) ListChatMessages(w http.ResponseWriter, r *http.Request, orgSlu
 		writeError(w, err)
 		return
 	}
-	isGroup, err := s.chatPeer(r, c, params.With)
+	isGroup, open, err := s.chatPeer(r, c, params.With, false)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	list, err := s.chats.Messages(r.Context(), c.org, c.user.GRN.String(), params.With, isGroup)
+	page, err := s.chats.Messages(r.Context(), c.org, c.user.GRN.String(), params.With, isGroup, chatQuery(params.Before))
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	out := apigen.ChatMessageList{Messages: make([]apigen.ChatMessage, 0, len(list))}
-	for _, m := range list {
+	out := apigen.ChatMessageList{Messages: make([]apigen.ChatMessage, 0, len(page.Messages)), CanPost: open}
+	if page.Next != "" {
+		out.Next = &page.Next
+	}
+	for _, m := range page.Messages {
 		out.Messages = append(out.Messages, chatMessageToAPI(m))
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -147,7 +167,7 @@ func (s *Server) PostChatMessage(w http.ResponseWriter, r *http.Request, orgSlug
 		writeError(w, err)
 		return
 	}
-	isGroup, err := s.chatPeer(r, c, body.To)
+	isGroup, _, err := s.chatPeer(r, c, body.To, true)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -171,14 +191,22 @@ func (s *Server) ReadChat(w http.ResponseWriter, r *http.Request, orgSlug apigen
 		writeError(w, err)
 		return
 	}
-	isGroup, err := s.chatPeer(r, c, params.With)
+	isGroup, _, err := s.chatPeer(r, c, params.With, false)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	if err := s.chats.Read(r.Context(), c.org, c.user.GRN.String(), params.With, isGroup); err != nil {
+	if err := s.chats.Read(r.Context(), c.org, c.user.GRN.String(), params.With, isGroup, params.UpTo); err != nil {
 		writeError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// chatQuery reads an optional query parameter, empty when absent.
+func chatQuery(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

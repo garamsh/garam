@@ -237,7 +237,11 @@ Members and bots of an organization talk in its chat
   included; a group's message by the group's members.
 - `iam:chat.read` reads and `iam:chat.post` writes; owners,
   administrators and members hold both.
-- Unread is a per-reader mark that only moves forward.
+- A conversation with someone who has since left stays readable to the
+  other, and is closed to writing.
+- Unread is a per-reader mark that only moves forward and stops at the
+  last message the reader was shown; a group's unread starts when the
+  member joined it. Both lists are read in pages by a cursor.
 
 ### The Store and orders
 

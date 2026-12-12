@@ -9,7 +9,7 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "chat.subject": "이 조직의 채팅",
   "chat.list": "채팅 목록",
   "chat.groups": "그룹",
-  "chat.direct": "1:1",
+  "chat.direct": "1:1 대화",
   "chat.new": "새 채팅",
   "chat.newTo": "대화 상대",
   "chat.nobody": "이 조직에는 아직 다른 사람이 없습니다.",
@@ -25,4 +25,9 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "chat.unread": "읽지 않음 {count}",
   "chat.messages": "메시지",
   "chat.you": "나",
+  "chat.older": "이전 메시지",
+  "chat.latest": "최신 메시지로",
+  "chat.moreChats": "채팅 더 보기",
+  "chat.latestChats": "최근 채팅",
+  "chat.closed": "{name} 님은 더 이상 없습니다. 이 채팅은 읽을 수만 있습니다.",
 };

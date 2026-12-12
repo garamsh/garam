@@ -34,25 +34,53 @@ ADR-0271 left Chat out of Admin because it had no API.
    else,** administrators included. A group's message is visible to the
    group's members. A group the caller is not in answers as one that does
    not exist.
+   **A conversation outlives the participant who left.** A member who
+   was removed, or a bot whose registration ended, is no longer a
+   participant, but what they said to the caller stays the caller's to
+   read and to mark read, and stays listed. A post to them is refused,
+   and the read says so (`canPost` false) so the console shows no
+   composer. A participant who never talked to the caller is not found,
+   whether they are here or gone.
 4. **Unread is a mark per reader and conversation** (`org_chat_reads`):
-   the number of messages from others after the mark. Reading moves the
-   mark forward only, so a late request cannot make read messages unread.
+   the number of messages from others after the mark.
+   - **The mark is where the reader got to.** A read names the last
+     message the page showed (`upTo`), not the conversation's last, so
+     what arrived after the page was drawn stays unread. A message of
+     another conversation is refused, and a mark never moves back.
+   - **A mark cannot pass a message that has yet to commit.** Posting
+     takes an advisory lock of the organization before the message takes
+     its sequence number, so within an organization the numbers are
+     issued in the order the posts commit.
+   - **A group's unread starts when the member joined**
+     (`group_members.joined_at`, added by this migration; a member
+     already in a group counts from the migration). What the group said before is readable
+     and is not news.
 5. **Two permissions decide, `iam:chat.read` and `iam:chat.post`,**
    granted to owners, administrators and members in every organization
    and checked per organization by the organization server. A reader who
    is not a member holds neither.
 6. **The API is four routes under `/orgs/{org}/chat`:** the caller's
-   conversations (`listChats`), the latest 200 messages of one
+   conversations (`listChats`), one conversation's messages
    (`listChatMessages`), a post (`postChatMessage`) and a read mark
    (`readChat`). The browser's caller is always a member, so the sender is
-   the caller and a request never names one.
+   the caller and a request never names one. Both lists are read 50 to a
+   page, newest first, and a page carries `next`, the `before` of the
+   page after it, so no history is out of reach. A conversation page
+   adds `canPost`, and the conversation list's `unread` counts every
+   conversation, not only the page.
 7. **The console lists Chat first in the organization's menu,** ahead of
    Bots, People, Products and Admin, where it is read with
    `iam:chat.read`. Its page lists the caller's groups and direct chats
-   with an unread count on each, opens one beside the list with its
-   messages and a composer (Enter sends, Shift+Enter breaks the line),
-   and marks the open conversation read. A person and a bot are drawn
-   alike: only Admin says which is which.
+   with an unread count on each (a group is marked `#`), opens one
+   beside the list with its messages and a composer (Enter sends,
+   Shift+Enter breaks the line), and marks the conversation read up to
+   the last message it showed. Older messages and more conversations are
+   reached by links that carry the cursor. The composer is shown where
+   the participant is still here and the caller's `iam:chat.post` is not
+   denied. New chat offers the other members, agents and the registered
+   bots that are active, since those are the ones a message is accepted
+   for. A person and a bot are drawn alike: only Admin says which is
+   which.
 8. **A read that was refused or never answered is said,** and is never
    shown as an empty chat. A name that no list gave is shown as the last
    segment of its GRN.
@@ -64,11 +92,17 @@ ADR-0271 left Chat out of Admin because it had no API.
 - **The bot's side is not built.** A message to a bot is kept with the
   conversation, but the machine API through which a bot reads and
   answers is a separate piece of work (#2846), so a bot does not yet
-  reply from the console.
+  reply from the console. The permissions apply to a member (`Iam::User`)
+  alone: a person and a bot are one participant for who is written to,
+  not yet for who writes.
 - **Where the screen differs from the mockup, on purpose.** The list of
   conversations is inside the page, not in the list column, which carries
   the menu and an entry's items (ADR-0260); and the mockup's floating
-  Chats dock is not drawn (#2847).
+  Chats dock is not drawn (#2847). Also not built, each a feature of its
+  own: the header's summary of who is in a group ("2 people, 2 bots") and
+  its "+ Add", since the summary would tell a person from a bot where
+  only Admin does; the composer's "@ to call a person or bot"; and the
+  cards a message can carry (a deploy step, a document).
 - **The feed does not watch the chat tables,** so `postChatMessage` and
   `readChat` are classified as writes no trigger watches.
 - **An organization's chat is as long as the organization:** deleting it
@@ -79,8 +113,8 @@ ADR-0271 left Chat out of Admin because it had no API.
 - **Administrators need to read a conversation they are not in.** That
   would be a permission of its own with an audit record, not a change to
   decision 3.
-- **A conversation outgrows 200 messages in a sitting.** The read would
-  need a cursor.
+- **Pages of 50 are too few to read a day's chat.** The page size is a
+  constant, and a longer one would not change the cursor.
 
 ## Declined
 

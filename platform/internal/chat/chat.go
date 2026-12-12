@@ -25,9 +25,10 @@ import (
 const (
 	// MaxBodyBytes is the longest message.
 	MaxBodyBytes = 32 << 10
-	// MaxListed bounds one read of a conversation and one list of the
-	// conversations.
-	MaxListed = 200
+	// PageSize is how many messages one read of a conversation holds, and
+	// how many conversations one list holds; an older page is reached by
+	// the cursor the page carries.
+	PageSize = 50
 )
 
 // Sentinel errors. The codes are the desktop hub's where the hub has the
@@ -40,6 +41,8 @@ var (
 	ErrRepliedTo  = errorx.NewWithCode(errorx.KindInvalidArgument, "message.replied_to", "a reply answers a message of the same conversation", nil)
 	ErrNotInGroup = errorx.NewWithCode(errorx.KindNotFound, "message.group_not_found", "group not found", nil)
 	ErrNoPartner  = errorx.NewWithCode(errorx.KindNotFound, "message.participant_not_found", "member or bot not found", nil)
+	ErrCursor     = errorx.NewWithCode(errorx.KindInvalidArgument, "message.cursor", "the cursor is not one a page gave", nil)
+	ErrReadUpTo   = errorx.NewWithCode(errorx.KindInvalidArgument, "message.read_up_to", "a conversation is read up to one of its own messages", nil)
 )
 
 // Message is one thing a participant said to another or to a group.
@@ -69,6 +72,22 @@ type Conversation struct {
 	Unread  int
 }
 
+// MessagePage is one page of a conversation, oldest first. Next is the
+// cursor of the page of older messages, empty when there is none.
+type MessagePage struct {
+	Messages []Message
+	Next     string
+}
+
+// ConversationPage is one page of a participant's conversations, the
+// latest first. Next is the cursor of the next page, empty on the last.
+// Unread counts every conversation, not only the page.
+type ConversationPage struct {
+	Conversations []Conversation
+	Next          string
+	Unread        int
+}
+
 // Draft is a message to be sent. To is a participant or a group.
 type Draft struct {
 	To        string
@@ -86,17 +105,24 @@ type Store interface {
 	// InGroup answers whether group is a group of the organization with
 	// member in it.
 	InGroup(ctx context.Context, org grn.GRN, group, member string) (bool, error)
-	// Post keeps d from sender, which the caller has checked.
+	// HasDirectChat answers whether me and peer have written to each
+	// other: a conversation with a peer who has since left stays theirs
+	// to read.
+	HasDirectChat(ctx context.Context, org grn.GRN, me, peer string) (bool, error)
+	// Post keeps d from sender, which the caller has checked. Within one
+	// organization the messages are kept in the order they commit.
 	Post(ctx context.Context, org grn.GRN, sender string, toGroup bool, d Draft) (Message, error)
-	// Conversations answers the chats me takes part in, the latest first:
-	// each with a participant who wrote to or was written to by me, and
-	// each group me is in.
-	Conversations(ctx context.Context, org grn.GRN, me string) ([]Conversation, error)
-	// Messages answers up to MaxListed of the latest messages of the
-	// conversation of me with peer, in order.
-	Messages(ctx context.Context, org grn.GRN, me, peer string, isGroup bool) ([]Message, error)
-	// Read marks the conversation read up to its last message.
-	Read(ctx context.Context, org grn.GRN, me, peer string, isGroup bool) error
+	// Conversations answers a page of the chats me takes part in, the
+	// latest first: each with a participant who wrote to or was written
+	// to by me, and each group me is in. before is the Next of the page
+	// before, empty for the first; another is ErrCursor.
+	Conversations(ctx context.Context, org grn.GRN, me, before string) (ConversationPage, error)
+	// Messages answers a page of the conversation of me with peer, the
+	// latest, or the one older than the cursor before.
+	Messages(ctx context.Context, org grn.GRN, me, peer string, isGroup bool, before string) (MessagePage, error)
+	// Read marks the conversation read up to the message upTo, never
+	// back; a message that is not of the conversation is ErrReadUpTo.
+	Read(ctx context.Context, org grn.GRN, me, peer string, isGroup bool, upTo string) error
 }
 
 // Body answers s as a message's body, or why it cannot be kept.

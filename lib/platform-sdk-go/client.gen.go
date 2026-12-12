@@ -2342,7 +2342,10 @@ type ChatDraft struct {
 type ChatList struct {
 	Conversations []Conversation `json:"conversations"`
 
-	// Unread How many messages across the conversations the caller has not read.
+	// Next The `before` of the next page of conversations, absent on the last.
+	Next *string `json:"next,omitempty"`
+
+	// Unread How many messages across all the caller's conversations the caller has not read.
 	Unread int `json:"unread"`
 }
 
@@ -2367,7 +2370,12 @@ type ChatMessageKind string
 
 // ChatMessageList defines model for ChatMessageList.
 type ChatMessageList struct {
+	// CanPost Whether the other participant is still one, or the group still the caller's, so that a message to them is accepted. The caller's own `iam:chat.post` is separate.
+	CanPost  bool          `json:"canPost"`
 	Messages []ChatMessage `json:"messages"`
+
+	// Next The `before` of the page of older messages, absent when there is none.
+	Next *string `json:"next,omitempty"`
 }
 
 // ControlEndpointWrite defines model for ControlEndpointWrite.
@@ -4086,6 +4094,12 @@ type BotCreationRequestID = string
 // BotDeclaration defines model for botDeclaration.
 type BotDeclaration = string
 
+// ChatBefore defines model for chatBefore.
+type ChatBefore = string
+
+// ChatUpTo defines model for chatUpTo.
+type ChatUpTo = string
+
 // ChatWith defines model for chatWith.
 type ChatWith = string
 
@@ -4238,16 +4252,28 @@ type ListChangeEventsParams struct {
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// ListChatsParams defines parameters for ListChats.
+type ListChatsParams struct {
+	// Before The `next` of the page before, to read the page after it. Opaque.
+	Before *ChatBefore `form:"before,omitempty" json:"before,omitempty"`
+}
+
 // ListChatMessagesParams defines parameters for ListChatMessages.
 type ListChatMessagesParams struct {
 	// With The GRN of the other member or bot, or of the group.
 	With ChatWith `form:"with" json:"with"`
+
+	// Before The `next` of the page before, to read the page after it. Opaque.
+	Before *ChatBefore `form:"before,omitempty" json:"before,omitempty"`
 }
 
 // ReadChatParams defines parameters for ReadChat.
 type ReadChatParams struct {
 	// With The GRN of the other member or bot, or of the group.
 	With ChatWith `form:"with" json:"with"`
+
+	// UpTo The identifier of the last message of the conversation the caller was shown.
+	UpTo ChatUpTo `form:"upTo" json:"upTo"`
 }
 
 // ListCredentialEventsParams defines parameters for ListCredentialEvents.
@@ -5566,21 +5592,21 @@ type ClientInterface interface {
 
 	// ListChats List the caller's conversations. Requires `iam:chat.read`.
 	//
-	// Every chat the caller takes part in, the latest first, at most 200: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message. The conversations of other members are not listed, whatever their role (ADR-0274).
+	// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `next` of a page is the `before` of the one after it, and is absent on the last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
 	//
 	// Corresponds with GET /orgs/{org}/chat (the `ListChats` operationId).
-	ListChats(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListChats(ctx context.Context, org Org, params *ListChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListChatMessages Read one conversation. Requires `iam:chat.read`.
 	//
-	// The latest messages, at most 200, of the caller's chat with a member or bot, or of a group the caller is in, oldest first. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
+	// A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page, or with `before` the page just older than that cursor. `next` is the `before` of the page older than this one, and is absent when there is none. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
 	//
 	// Corresponds with GET /orgs/{org}/chat/messages (the `ListChatMessages` operationId).
 	ListChatMessages(ctx context.Context, org Org, params *ListChatMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostChatMessageWithBody Say something to a member, a bot or a group. Requires `iam:chat.post`.
 	//
-	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept for it to read; the bot answers through its own credential (ADR-0274).
+	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5589,7 +5615,7 @@ type ClientInterface interface {
 
 	// PostChatMessage Say something to a member, a bot or a group. Requires `iam:chat.post`.
 	//
-	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept for it to read; the bot answers through its own credential (ADR-0274).
+	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5598,7 +5624,7 @@ type ClientInterface interface {
 
 	// ReadChat Mark a conversation read. Requires `iam:chat.read`.
 	//
-	// Marks every message of the conversation so far as read by the caller, which is the state `listChats` counts unread messages against. It never moves a mark back.
+	// Marks the conversation read by the caller up to the message `upTo`, the last one the caller was shown, which is the state `listChats` counts unread messages against. A message after it stays unread. It never moves a mark back, and a message that is not of the conversation is refused.
 	//
 	// Corresponds with POST /orgs/{org}/chat/read (the `ReadChat` operationId).
 	ReadChat(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8960,11 +8986,11 @@ func (c *Client) ListChangeEvents(ctx context.Context, org Org, params *ListChan
 
 // ListChats List the caller's conversations. Requires `iam:chat.read`.
 //
-// Every chat the caller takes part in, the latest first, at most 200: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message. The conversations of other members are not listed, whatever their role (ADR-0274).
+// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `next` of a page is the `before` of the one after it, and is absent on the last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
 //
 // Corresponds with GET /orgs/{org}/chat (the `ListChats` operationId).
-func (c *Client) ListChats(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListChatsRequest(c.Server, org)
+func (c *Client) ListChats(ctx context.Context, org Org, params *ListChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListChatsRequest(c.Server, org, params)
 	if err != nil {
 		return nil, err
 	}
@@ -8977,7 +9003,7 @@ func (c *Client) ListChats(ctx context.Context, org Org, reqEditors ...RequestEd
 
 // ListChatMessages Read one conversation. Requires `iam:chat.read`.
 //
-// The latest messages, at most 200, of the caller's chat with a member or bot, or of a group the caller is in, oldest first. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
+// A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page, or with `before` the page just older than that cursor. `next` is the `before` of the page older than this one, and is absent when there is none. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
 //
 // Corresponds with GET /orgs/{org}/chat/messages (the `ListChatMessages` operationId).
 func (c *Client) ListChatMessages(ctx context.Context, org Org, params *ListChatMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8994,7 +9020,7 @@ func (c *Client) ListChatMessages(ctx context.Context, org Org, params *ListChat
 
 // PostChatMessageWithBody Say something to a member, a bot or a group. Requires `iam:chat.post`.
 //
-// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept for it to read; the bot answers through its own credential (ADR-0274).
+// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
 //
 // Takes any type of body and a specified content type.
 //
@@ -9013,7 +9039,7 @@ func (c *Client) PostChatMessageWithBody(ctx context.Context, org Org, contentTy
 
 // PostChatMessage Say something to a member, a bot or a group. Requires `iam:chat.post`.
 //
-// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept for it to read; the bot answers through its own credential (ADR-0274).
+// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9032,7 +9058,7 @@ func (c *Client) PostChatMessage(ctx context.Context, org Org, body PostChatMess
 
 // ReadChat Mark a conversation read. Requires `iam:chat.read`.
 //
-// Marks every message of the conversation so far as read by the caller, which is the state `listChats` counts unread messages against. It never moves a mark back.
+// Marks the conversation read by the caller up to the message `upTo`, the last one the caller was shown, which is the state `listChats` counts unread messages against. A message after it stays unread. It never moves a mark back, and a message that is not of the conversation is refused.
 //
 // Corresponds with POST /orgs/{org}/chat/read (the `ReadChat` operationId).
 func (c *Client) ReadChat(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15627,7 +15653,7 @@ func NewListChangeEventsRequest(server string, org Org, params *ListChangeEvents
 }
 
 // NewListChatsRequest constructs an http.Request for the ListChats method
-func NewListChatsRequest(server string, org Org) (*http.Request, error) {
+func NewListChatsRequest(server string, org Org, params *ListChatsParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -15650,6 +15676,33 @@ func NewListChatsRequest(server string, org Org) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -15701,6 +15754,18 @@ func NewListChatMessagesRequest(server string, org Org, params *ListChatMessages
 			for _, qp := range strings.Split(queryFrag, "&") {
 				rawQueryFragments = append(rawQueryFragments, qp)
 			}
+		}
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
 		}
 
 		if encoded := queryValues.Encode(); encoded != "" {
@@ -15800,6 +15865,14 @@ func NewReadChatRequest(server string, org Org, params *ReadChatParams) (*http.R
 		var rawQueryFragments []string
 
 		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "with", params.With, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "upTo", params.UpTo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 			return nil, err
 		} else {
 			for _, qp := range strings.Split(queryFrag, "&") {
@@ -22884,16 +22957,16 @@ type ClientWithResponsesInterface interface {
 
 	// ListChatsWithResponse List the caller's conversations. Requires `iam:chat.read`.
 	//
-	// Every chat the caller takes part in, the latest first, at most 200: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message. The conversations of other members are not listed, whatever their role (ADR-0274).
+	// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `next` of a page is the `before` of the one after it, and is absent on the last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /orgs/{org}/chat (the `ListChats` operationId).
-	ListChatsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListChatsResponse, error)
+	ListChatsWithResponse(ctx context.Context, org Org, params *ListChatsParams, reqEditors ...RequestEditorFn) (*ListChatsResponse, error)
 
 	// ListChatMessagesWithResponse Read one conversation. Requires `iam:chat.read`.
 	//
-	// The latest messages, at most 200, of the caller's chat with a member or bot, or of a group the caller is in, oldest first. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
+	// A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page, or with `before` the page just older than that cursor. `next` is the `before` of the page older than this one, and is absent when there is none. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -22902,7 +22975,7 @@ type ClientWithResponsesInterface interface {
 
 	// PostChatMessageWithBodyWithResponse Say something to a member, a bot or a group. Requires `iam:chat.post`.
 	//
-	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept for it to read; the bot answers through its own credential (ADR-0274).
+	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -22911,7 +22984,7 @@ type ClientWithResponsesInterface interface {
 
 	// PostChatMessageWithResponse Say something to a member, a bot or a group. Requires `iam:chat.post`.
 	//
-	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept for it to read; the bot answers through its own credential (ADR-0274).
+	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -22920,7 +22993,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadChatWithResponse Mark a conversation read. Requires `iam:chat.read`.
 	//
-	// Marks every message of the conversation so far as read by the caller, which is the state `listChats` counts unread messages against. It never moves a mark back.
+	// Marks the conversation read by the caller up to the message `upTo`, the last one the caller was shown, which is the state `listChats` counts unread messages against. A message after it stays unread. It never moves a mark back, and a message that is not of the conversation is refused.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -40296,13 +40369,13 @@ func (c *ClientWithResponses) ListChangeEventsWithResponse(ctx context.Context, 
 
 // ListChatsWithResponse List the caller's conversations. Requires `iam:chat.read`.
 //
-// Every chat the caller takes part in, the latest first, at most 200: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message. The conversations of other members are not listed, whatever their role (ADR-0274).
+// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `next` of a page is the `before` of the one after it, and is absent on the last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /orgs/{org}/chat (the `ListChats` operationId).
-func (c *ClientWithResponses) ListChatsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListChatsResponse, error) {
-	rsp, err := c.ListChats(ctx, org, reqEditors...)
+func (c *ClientWithResponses) ListChatsWithResponse(ctx context.Context, org Org, params *ListChatsParams, reqEditors ...RequestEditorFn) (*ListChatsResponse, error) {
+	rsp, err := c.ListChats(ctx, org, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -40311,7 +40384,7 @@ func (c *ClientWithResponses) ListChatsWithResponse(ctx context.Context, org Org
 
 // ListChatMessagesWithResponse Read one conversation. Requires `iam:chat.read`.
 //
-// The latest messages, at most 200, of the caller's chat with a member or bot, or of a group the caller is in, oldest first. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
+// A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page, or with `before` the page just older than that cursor. `next` is the `before` of the page older than this one, and is absent when there is none. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -40326,7 +40399,7 @@ func (c *ClientWithResponses) ListChatMessagesWithResponse(ctx context.Context, 
 
 // PostChatMessageWithBodyWithResponse Say something to a member, a bot or a group. Requires `iam:chat.post`.
 //
-// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept for it to read; the bot answers through its own credential (ADR-0274).
+// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40341,7 +40414,7 @@ func (c *ClientWithResponses) PostChatMessageWithBodyWithResponse(ctx context.Co
 
 // PostChatMessageWithResponse Say something to a member, a bot or a group. Requires `iam:chat.post`.
 //
-// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept for it to read; the bot answers through its own credential (ADR-0274).
+// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40356,7 +40429,7 @@ func (c *ClientWithResponses) PostChatMessageWithResponse(ctx context.Context, o
 
 // ReadChatWithResponse Mark a conversation read. Requires `iam:chat.read`.
 //
-// Marks every message of the conversation so far as read by the caller, which is the state `listChats` counts unread messages against. It never moves a mark back.
+// Marks the conversation read by the caller up to the message `upTo`, the last one the caller was shown, which is the state `listChats` counts unread messages against. A message after it stays unread. It never moves a mark back, and a message that is not of the conversation is refused.
 //
 // Returns a wrapper object for the known response body format(s).
 //

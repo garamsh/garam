@@ -9,7 +9,9 @@
 --
 -- A message goes to one participant, or to a group, whose members all
 -- read it. seq orders the messages of the whole table, which a read mark
--- compares against.
+-- compares against; the store takes an organization's lock before it
+-- inserts, so within one organization seq is also the order the messages
+-- were committed in, and a mark never passes one that has yet to commit.
 CREATE TABLE org_messages (
     id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     seq           bigint GENERATED ALWAYS AS IDENTITY,
@@ -36,3 +38,9 @@ CREATE TABLE org_chat_reads (
     read_seq     bigint NOT NULL,
     PRIMARY KEY (org_grn, reader_grn, conversation)
 );
+
+-- When a member joined a group, so that a group's unread count starts
+-- there: what was said before is readable but is not news. A member
+-- already in a group when this runs joined before the first message
+-- there could be.
+ALTER TABLE group_members ADD COLUMN joined_at timestamptz NOT NULL DEFAULT now();

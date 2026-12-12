@@ -4,6 +4,9 @@ package postgres
 
 import (
 	"context"
+	"math"
+	"strconv"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -44,8 +47,20 @@ func (s *Store) InGroup(ctx context.Context, org grn.GRN, group, member string) 
 	return found, nil
 }
 
+// HasDirectChat implements chat.Store.
+func (s *Store) HasDirectChat(ctx context.Context, org grn.GRN, me, peer string) (bool, error) {
+	found, err := s.q.HasDirectChat(ctx, db.HasDirectChatParams{OrgGrn: org.String(), Me: me, Peer: peer})
+	if err != nil {
+		return false, pgxerr.Classify(err, "read direct chat", nil, nil)
+	}
+	return found, nil
+}
+
 // Post implements chat.Store. The message it answers is one of the
-// same conversation, or the post is refused.
+// same conversation, or the post is refused. The organization's chat is
+// locked for the insert, so the sequence numbers a read mark compares
+// against are assigned in the order the messages commit: a mark can
+// never pass a message that has yet to become visible.
 func (s *Store) Post(ctx context.Context, org grn.GRN, sender string, toGroup bool, d chat.Draft) (chat.Message, error) {
 	var replied pgtype.UUID
 	if d.RepliedTo != "" {
@@ -54,7 +69,18 @@ func (s *Store) Post(ctx context.Context, org grn.GRN, sender string, toGroup bo
 			return chat.Message{}, chat.ErrRepliedTo
 		}
 		replied = pgtype.UUID{Bytes: u, Valid: true}
-		ok, err := s.q.InConversation(ctx, db.InConversationParams{
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return chat.Message{}, pgxerr.Classify(err, "begin post", nil, nil)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := s.q.WithTx(tx)
+	if err := q.LockOrgChat(ctx, org.String()); err != nil {
+		return chat.Message{}, pgxerr.Classify(err, "lock the organization's chat", nil, nil)
+	}
+	if replied.Valid {
+		ok, err := q.InConversation(ctx, db.InConversationParams{
 			OrgGrn: org.String(), ID: replied, IsGroup: toGroup, Peer: d.To, Me: sender,
 		})
 		if err != nil {
@@ -64,11 +90,14 @@ func (s *Store) Post(ctx context.Context, org grn.GRN, sender string, toGroup bo
 			return chat.Message{}, chat.ErrRepliedTo
 		}
 	}
-	row, err := s.q.InsertMessage(ctx, db.InsertMessageParams{
+	row, err := q.InsertMessage(ctx, db.InsertMessageParams{
 		OrgGrn: org.String(), SenderGrn: sender, RecipientGrn: d.To, ToGroup: toGroup, Body: d.Body, RepliedTo: replied,
 	})
 	if err != nil {
 		return chat.Message{}, pgxerr.Classify(err, "post message", nil, nil)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return chat.Message{}, pgxerr.Classify(err, "commit post", nil, nil)
 	}
 	return chat.Message{
 		ID: uuid.UUID(row.ID.Bytes).String(), Sender: sender, Recipient: d.To, ToGroup: toGroup,
@@ -76,13 +105,49 @@ func (s *Store) Post(ctx context.Context, org grn.GRN, sender string, toGroup bo
 	}, nil
 }
 
-// Conversations implements chat.Store.
-func (s *Store) Conversations(ctx context.Context, org grn.GRN, me string) ([]chat.Conversation, error) {
-	rows, err := s.q.ListConversations(ctx, db.ListConversationsParams{OrgGrn: org.String(), Me: me, Max: chat.MaxListed})
-	if err != nil {
-		return nil, pgxerr.Classify(err, "list conversations", nil, nil)
+// conversationCursor is the position after a conversation in the order
+// the list is read in: its last message's seq and its name.
+func conversationCursor(seq int64, with string) string {
+	return strconv.FormatInt(seq, 10) + "|" + with
+}
+
+// parseConversationCursor reads a cursor of conversations; the empty
+// cursor is the start, after the largest seq.
+func parseConversationCursor(c string) (int64, string, error) {
+	if c == "" {
+		return math.MaxInt64, "", nil
 	}
-	out := make([]chat.Conversation, 0, len(rows))
+	seq, with, ok := strings.Cut(c, "|")
+	n, err := strconv.ParseInt(seq, 10, 64)
+	if !ok || err != nil || n < 0 || with == "" {
+		return 0, "", chat.ErrCursor
+	}
+	return n, with, nil
+}
+
+// Conversations implements chat.Store.
+func (s *Store) Conversations(ctx context.Context, org grn.GRN, me, before string) (chat.ConversationPage, error) {
+	seq, with, err := parseConversationCursor(before)
+	if err != nil {
+		return chat.ConversationPage{}, err
+	}
+	rows, err := s.q.ListConversations(ctx, db.ListConversationsParams{
+		OrgGrn: org.String(), Me: me, CursorSeq: seq, CursorWith: with, Max: chat.PageSize + 1,
+	})
+	if err != nil {
+		return chat.ConversationPage{}, pgxerr.Classify(err, "list conversations", nil, nil)
+	}
+	total, err := s.q.TotalUnread(ctx, db.TotalUnreadParams{OrgGrn: org.String(), Me: me})
+	if err != nil {
+		return chat.ConversationPage{}, pgxerr.Classify(err, "count unread messages", nil, nil)
+	}
+	page := chat.ConversationPage{Unread: int(total)}
+	if len(rows) > chat.PageSize {
+		rows = rows[:chat.PageSize]
+		last := rows[len(rows)-1]
+		page.Next = conversationCursor(last.LastSeq, last.WithGrn)
+	}
+	page.Conversations = make([]chat.Conversation, 0, len(rows))
 	for _, r := range rows {
 		c := chat.Conversation{With: r.WithGrn, IsGroup: r.IsGroup, Unread: int(r.Unread)}
 		if r.LastID.Valid {
@@ -91,34 +156,57 @@ func (s *Store) Conversations(ctx context.Context, org grn.GRN, me string) ([]ch
 				ToGroup: r.LastToGroup, Body: r.LastBody, RepliedTo: uuidString(r.LastRepliedTo), SentAt: r.LastSentAt.Time,
 			}
 		}
-		out = append(out, c)
+		page.Conversations = append(page.Conversations, c)
 	}
-	return out, nil
+	return page, nil
 }
 
 // Messages implements chat.Store.
-func (s *Store) Messages(ctx context.Context, org grn.GRN, me, peer string, isGroup bool) ([]chat.Message, error) {
+func (s *Store) Messages(ctx context.Context, org grn.GRN, me, peer string, isGroup bool, before string) (chat.MessagePage, error) {
+	var seq int64
+	if before != "" {
+		n, err := strconv.ParseInt(before, 10, 64)
+		if err != nil || n <= 0 {
+			return chat.MessagePage{}, chat.ErrCursor
+		}
+		seq = n
+	}
 	rows, err := s.q.ConversationMessages(ctx, db.ConversationMessagesParams{
-		OrgGrn: org.String(), IsGroup: isGroup, Peer: peer, Me: me, Max: chat.MaxListed,
+		OrgGrn: org.String(), IsGroup: isGroup, Peer: peer, Me: me, Before: seq, Max: chat.PageSize + 1,
 	})
 	if err != nil {
-		return nil, pgxerr.Classify(err, "list messages", nil, nil)
+		return chat.MessagePage{}, pgxerr.Classify(err, "list messages", nil, nil)
 	}
-	out := make([]chat.Message, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, chat.Message{
+	var page chat.MessagePage
+	if len(rows) > chat.PageSize {
+		rows = rows[:chat.PageSize]
+		page.Next = strconv.FormatInt(rows[len(rows)-1].Seq.Int64, 10)
+	}
+	page.Messages = make([]chat.Message, 0, len(rows))
+	for i := len(rows) - 1; i >= 0; i-- {
+		r := rows[i]
+		page.Messages = append(page.Messages, chat.Message{
 			ID: uuid.UUID(r.ID.Bytes).String(), Sender: r.SenderGrn, Recipient: r.RecipientGrn, ToGroup: r.ToGroup,
 			Body: r.Body, RepliedTo: uuidString(r.RepliedTo), SentAt: r.SentAt.Time,
 		})
 	}
-	return out, nil
+	return page, nil
 }
 
 // Read implements chat.Store.
-func (s *Store) Read(ctx context.Context, org grn.GRN, me, peer string, isGroup bool) error {
-	err := s.q.MarkConversationRead(ctx, db.MarkConversationReadParams{OrgGrn: org.String(), Me: me, Peer: peer, IsGroup: isGroup})
+func (s *Store) Read(ctx context.Context, org grn.GRN, me, peer string, isGroup bool, upTo string) error {
+	u, err := uuid.Parse(upTo)
+	if err != nil {
+		return chat.ErrReadUpTo
+	}
+	n, err := s.q.MarkConversationRead(ctx, db.MarkConversationReadParams{
+		OrgGrn: org.String(), Me: me, Peer: peer, IsGroup: isGroup, UpTo: pgtype.UUID{Bytes: u, Valid: true},
+	})
 	if err != nil {
 		return pgxerr.Classify(err, "mark conversation read", nil, nil)
+	}
+	if n == 0 {
+		return chat.ErrReadUpTo
 	}
 	return nil
 }

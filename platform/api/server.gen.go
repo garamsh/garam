@@ -2341,7 +2341,10 @@ type ChatDraft struct {
 type ChatList struct {
 	Conversations []Conversation `json:"conversations"`
 
-	// Unread How many messages across the conversations the caller has not read.
+	// Next The `before` of the next page of conversations, absent on the last.
+	Next *string `json:"next,omitempty"`
+
+	// Unread How many messages across all the caller's conversations the caller has not read.
 	Unread int `json:"unread"`
 }
 
@@ -2366,7 +2369,12 @@ type ChatMessageKind string
 
 // ChatMessageList defines model for ChatMessageList.
 type ChatMessageList struct {
+	// CanPost Whether the other participant is still one, or the group still the caller's, so that a message to them is accepted. The caller's own `iam:chat.post` is separate.
+	CanPost  bool          `json:"canPost"`
 	Messages []ChatMessage `json:"messages"`
+
+	// Next The `before` of the page of older messages, absent when there is none.
+	Next *string `json:"next,omitempty"`
 }
 
 // ControlEndpointWrite defines model for ControlEndpointWrite.
@@ -4085,6 +4093,12 @@ type BotCreationRequestID = string
 // BotDeclaration defines model for botDeclaration.
 type BotDeclaration = string
 
+// ChatBefore defines model for chatBefore.
+type ChatBefore = string
+
+// ChatUpTo defines model for chatUpTo.
+type ChatUpTo = string
+
 // ChatWith defines model for chatWith.
 type ChatWith = string
 
@@ -4237,16 +4251,28 @@ type ListChangeEventsParams struct {
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// ListChatsParams defines parameters for ListChats.
+type ListChatsParams struct {
+	// Before The `next` of the page before, to read the page after it. Opaque.
+	Before *ChatBefore `form:"before,omitempty" json:"before,omitempty"`
+}
+
 // ListChatMessagesParams defines parameters for ListChatMessages.
 type ListChatMessagesParams struct {
 	// With The GRN of the other member or bot, or of the group.
 	With ChatWith `form:"with" json:"with"`
+
+	// Before The `next` of the page before, to read the page after it. Opaque.
+	Before *ChatBefore `form:"before,omitempty" json:"before,omitempty"`
 }
 
 // ReadChatParams defines parameters for ReadChat.
 type ReadChatParams struct {
 	// With The GRN of the other member or bot, or of the group.
 	With ChatWith `form:"with" json:"with"`
+
+	// UpTo The identifier of the last message of the conversation the caller was shown.
+	UpTo ChatUpTo `form:"upTo" json:"upTo"`
 }
 
 // ListCredentialEventsParams defines parameters for ListCredentialEvents.
@@ -4862,7 +4888,7 @@ type ServerInterface interface {
 	ListChangeEvents(w http.ResponseWriter, r *http.Request, org Org, params ListChangeEventsParams)
 	// ListChats List the caller's conversations. Requires `iam:chat.read`.
 	// (GET /orgs/{org}/chat)
-	ListChats(w http.ResponseWriter, r *http.Request, org Org)
+	ListChats(w http.ResponseWriter, r *http.Request, org Org, params ListChatsParams)
 	// ListChatMessages Read one conversation. Requires `iam:chat.read`.
 	// (GET /orgs/{org}/chat/messages)
 	ListChatMessages(w http.ResponseWriter, r *http.Request, org Org, params ListChatMessagesParams)
@@ -7560,8 +7586,24 @@ func (siw *ServerInterfaceWrapper) ListChats(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListChatsParams
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListChats(w, r, org)
+		siw.Handler.ListChats(w, r, org, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7598,6 +7640,19 @@ func (siw *ServerInterfaceWrapper) ListChatMessages(w http.ResponseWriter, r *ht
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "with"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "with", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
 		}
 		return
 	}
@@ -7666,6 +7721,19 @@ func (siw *ServerInterfaceWrapper) ReadChat(w http.ResponseWriter, r *http.Reque
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "with"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "with", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "upTo" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "upTo", r.URL.Query(), &params.UpTo, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "upTo"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "upTo", Err: err})
 		}
 		return
 	}

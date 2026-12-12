@@ -1476,10 +1476,13 @@ var apiOperations = []apiOperation{
 		ID: "listChats", Method: "GET", Path: "/orgs/{org}/chat",
 		Words: []string{"chat"}, Verb: "list", Short: "List the caller's conversations. Requires `iam:chat.read`.",
 		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "before", In: "query", Kind: "string", Required: false, Help: "The `next` of the page before, to read the page after it."},
+		},
 		Columns: []string{"with", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "unread"},
 		Rows:    "conversations",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewListChatsRequest(server, path[0])
+			return sdk.NewListChatsRequest(server, path[0], nil)
 		},
 	},
 	{
@@ -1488,6 +1491,7 @@ var apiOperations = []apiOperation{
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
 			{Name: "with", In: "query", Kind: "string", Required: true, Help: "The GRN of the other member or bot, or of the group."},
+			{Name: "before", In: "query", Kind: "string", Required: false, Help: "The `next` of the page before, to read the page after it."},
 		},
 		Columns: []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "sentAt"},
 		Rows:    "messages",
@@ -1516,6 +1520,7 @@ var apiOperations = []apiOperation{
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
 			{Name: "with", In: "query", Kind: "string", Required: true, Help: "The GRN of the other member or bot, or of the group."},
+			{Name: "upTo", In: "query", Kind: "string", Required: true, Help: "The identifier of the last message of the conversation the caller was shown."},
 		},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewReadChatRequest(server, path[0], nil)

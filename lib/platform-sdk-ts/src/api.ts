@@ -2579,7 +2579,7 @@ export interface paths {
         };
         /**
          * List the caller's conversations. Requires `iam:chat.read`.
-         * @description Every chat the caller takes part in, the latest first, at most 200: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message. The conversations of other members are not listed, whatever their role (ADR-0274).
+         * @description Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `next` of a page is the `before` of the one after it, and is absent on the last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
          */
         get: operations["listChats"];
         put?: never;
@@ -2599,7 +2599,7 @@ export interface paths {
         };
         /**
          * Read one conversation. Requires `iam:chat.read`.
-         * @description The latest messages, at most 200, of the caller's chat with a member or bot, or of a group the caller is in, oldest first. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
+         * @description A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page, or with `before` the page just older than that cursor. `next` is the `before` of the page older than this one, and is absent when there is none. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
          */
         get: operations["listChatMessages"];
         put?: never;
@@ -2625,7 +2625,7 @@ export interface paths {
         put?: never;
         /**
          * Mark a conversation read. Requires `iam:chat.read`.
-         * @description Marks every message of the conversation so far as read by the caller, which is the state `listChats` counts unread messages against. It never moves a mark back.
+         * @description Marks the conversation read by the caller up to the message `upTo`, the last one the caller was shown, which is the state `listChats` counts unread messages against. A message after it stays unread. It never moves a mark back, and a message that is not of the conversation is refused.
          */
         post: operations["readChat"];
         delete?: never;
@@ -4769,6 +4769,10 @@ export interface components {
         };
         ChatMessageList: {
             messages: components["schemas"]["ChatMessage"][];
+            /** @description The `before` of the page of older messages, absent when there is none. */
+            next?: string;
+            /** @description Whether the other participant is still one, or the group still the caller's, so that a message to them is accepted. The caller's own `iam:chat.post` is separate. */
+            canPost: boolean;
         };
         Conversation: {
             /** @description The GRN of the other member or bot, or of the group. */
@@ -4779,7 +4783,9 @@ export interface components {
         };
         ChatList: {
             conversations: components["schemas"]["Conversation"][];
-            /** @description How many messages across the conversations the caller has not read. */
+            /** @description The `before` of the next page of conversations, absent on the last. */
+            next?: string;
+            /** @description How many messages across all the caller's conversations the caller has not read. */
             unread: number;
         };
         ProductDraft: {
@@ -4966,6 +4972,10 @@ export interface components {
         registeredBotMailId: string;
         /** @description The GRN of the other member or bot, or of the group. */
         chatWith: string;
+        /** @description The `next` of the page before, to read the page after it. Opaque. */
+        chatBefore: string;
+        /** @description The identifier of the last message of the conversation the caller was shown. */
+        chatUpTo: string;
         /** @description A product's identifier. */
         product: string;
         /** @description An order's identifier. */
@@ -10254,7 +10264,10 @@ export interface operations {
     };
     listChats: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `next` of the page before, to read the page after it. Opaque. */
+                before?: components["parameters"]["chatBefore"];
+            };
             header?: never;
             path: {
                 /** @description Organization identifier (the last GRN segment). */
@@ -10284,6 +10297,8 @@ export interface operations {
             query: {
                 /** @description The GRN of the other member or bot, or of the group. */
                 with: components["parameters"]["chatWith"];
+                /** @description The `next` of the page before, to read the page after it. Opaque. */
+                before?: components["parameters"]["chatBefore"];
             };
             header?: never;
             path: {
@@ -10347,6 +10362,8 @@ export interface operations {
             query: {
                 /** @description The GRN of the other member or bot, or of the group. */
                 with: components["parameters"]["chatWith"];
+                /** @description The identifier of the last message of the conversation the caller was shown. */
+                upTo: components["parameters"]["chatUpTo"];
             };
             header?: never;
             path: {

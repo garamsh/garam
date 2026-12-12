@@ -10,6 +10,8 @@ export type ChatMessage = components["schemas"]["ChatMessage"];
 /** A chat the caller takes part in, with its last message and unread count. */
 export type Conversation = components["schemas"]["Conversation"];
 export type ChatList = components["schemas"]["ChatList"];
+/** A page of one conversation, with the cursor of the older page. */
+export type ChatMessages = components["schemas"]["ChatMessageList"];
 
 const ChatMessageParser = parserFor<ChatMessage>()(
   z.object({
@@ -34,33 +36,54 @@ const ChatListParser = parserFor<ChatList>()(
         unread: z.number(),
       }),
     ),
+    next: z.string().optional(),
     unread: z.number(),
   }),
 );
 
-const ChatMessageListParser = parserFor<
-  components["schemas"]["ChatMessageList"]
->()(z.object({ messages: z.array(ChatMessageParser) }));
+const ChatMessageListParser = parserFor<ChatMessages>()(
+  z.object({
+    messages: z.array(ChatMessageParser),
+    next: z.string().optional(),
+    canPost: z.boolean(),
+  }),
+);
 
 /**
- * The caller's conversations, the latest first (`iam:chat.read`): a
+ * A page of the caller's conversations, the latest first
+ * (`iam:chat.read`): `before` is the `next` of the page before. A
  * refusal is said as one, and an unanswered read is not an empty list.
  */
-export function lookupChats(org: string): Promise<RefusableRead<ChatList>> {
+export function lookupChats(
+  org: string,
+  before?: string,
+): Promise<RefusableRead<ChatList>> {
   return refusableRead(
-    garamFetchAuthenticated(`/orgs/${orgPath(org)}/chat`, ChatListParser),
+    garamFetchAuthenticated(
+      `/orgs/${orgPath(org)}/chat${cursor("?", before)}`,
+      ChatListParser,
+    ),
   );
 }
 
-/** The latest messages of one conversation, oldest first (`iam:chat.read`). */
+/**
+ * A page of one conversation, oldest first (`iam:chat.read`): the
+ * latest, or with `before` the one older than that cursor.
+ */
 export function lookupChatMessages(
   org: string,
   withGrn: string,
-): Promise<RefusableRead<ChatMessage[]>> {
+  before?: string,
+): Promise<RefusableRead<ChatMessages>> {
   return refusableRead(
     garamFetchAuthenticated(
-      `/orgs/${orgPath(org)}/chat/messages?with=${encodeURIComponent(withGrn)}`,
+      `/orgs/${orgPath(org)}/chat/messages?with=${encodeURIComponent(withGrn)}${cursor("&", before)}`,
       ChatMessageListParser,
-    ).then((list) => list.messages),
+    ),
   );
+}
+
+/** The query that carries a page's cursor, nothing for the first page. */
+function cursor(lead: "?" | "&", before: string | undefined): string {
+  return before ? `${lead}before=${encodeURIComponent(before)}` : "";
 }

@@ -12,20 +12,19 @@ import (
 )
 
 const conversationMessages = `-- name: ConversationMessages :many
-SELECT id, seq, sender_grn, recipient_grn, to_group, body, replied_to, sent_at FROM (
-    SELECT m.id, m.seq, m.sender_grn, m.recipient_grn, m.to_group, m.body, m.replied_to, m.sent_at
-    FROM org_messages m
-    WHERE m.org_grn = $1 AND (
-        ($2::boolean AND m.to_group AND m.recipient_grn = $3)
-     OR (NOT $2::boolean AND NOT m.to_group
-         AND ((m.sender_grn = $4 AND m.recipient_grn = $3) OR (m.sender_grn = $3 AND m.recipient_grn = $4)))
+SELECT m.id, m.seq, m.sender_grn, m.recipient_grn, m.to_group, m.body, m.replied_to, m.sent_at
+FROM org_messages m
+WHERE m.org_grn = $1 AND ($2::bigint = 0 OR m.seq < $2) AND (
+        ($3::boolean AND m.to_group AND m.recipient_grn = $4)
+     OR (NOT $3::boolean AND NOT m.to_group
+         AND ((m.sender_grn = $5 AND m.recipient_grn = $4) OR (m.sender_grn = $4 AND m.recipient_grn = $5)))
     )
-    ORDER BY m.seq DESC LIMIT $5
-) latest ORDER BY seq
+ORDER BY m.seq DESC LIMIT $6
 `
 
 type ConversationMessagesParams struct {
 	OrgGrn  string
+	Before  int64
 	IsGroup bool
 	Peer    string
 	Me      string
@@ -43,9 +42,12 @@ type ConversationMessagesRow struct {
 	SentAt       pgtype.Timestamptz
 }
 
+// The page is read newest first, one more than a page long, so the store
+// can tell whether an older page exists. before is a seq, 0 for the latest.
 func (q *Queries) ConversationMessages(ctx context.Context, arg ConversationMessagesParams) ([]ConversationMessagesRow, error) {
 	rows, err := q.db.Query(ctx, conversationMessages,
 		arg.OrgGrn,
+		arg.Before,
 		arg.IsGroup,
 		arg.Peer,
 		arg.Me,
@@ -76,6 +78,27 @@ func (q *Queries) ConversationMessages(ctx context.Context, arg ConversationMess
 		return nil, err
 	}
 	return items, nil
+}
+
+const hasDirectChat = `-- name: HasDirectChat :one
+SELECT EXISTS (
+    SELECT 1 FROM org_messages m
+    WHERE m.org_grn = $1 AND NOT m.to_group
+      AND ((m.sender_grn = $2 AND m.recipient_grn = $3) OR (m.sender_grn = $3 AND m.recipient_grn = $2))
+)::boolean AS found
+`
+
+type HasDirectChatParams struct {
+	OrgGrn string
+	Me     string
+	Peer   string
+}
+
+func (q *Queries) HasDirectChat(ctx context.Context, arg HasDirectChatParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasDirectChat, arg.OrgGrn, arg.Me, arg.Peer)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
 }
 
 const inConversation = `-- name: InConversation :one
@@ -167,51 +190,57 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (I
 
 const listConversations = `-- name: ListConversations :many
 WITH mine AS (
-    SELECT g.grn AS with_grn, true AS is_group
+    SELECT g.grn AS with_grn, true AS is_group, m.joined_at AS joined_at
     FROM groups g JOIN group_members m ON m.group_grn = g.grn
     WHERE g.org_grn = $1 AND m.member_grn = $2
 ), direct AS (
-    SELECT DISTINCT CASE WHEN sender_grn = $2 THEN recipient_grn ELSE sender_grn END AS with_grn, false AS is_group
+    SELECT DISTINCT CASE WHEN sender_grn = $2 THEN recipient_grn ELSE sender_grn END AS with_grn,
+           false AS is_group, NULL::timestamptz AS joined_at
     FROM org_messages
     WHERE org_grn = $1 AND NOT to_group AND (sender_grn = $2 OR recipient_grn = $2)
 ), every AS (
-    SELECT with_grn, is_group FROM mine UNION ALL SELECT with_grn, is_group FROM direct
+    SELECT with_grn, is_group, joined_at FROM mine UNION ALL SELECT with_grn, is_group, joined_at FROM direct
+), convs AS (
+    SELECT c.with_grn, c.is_group, c.joined_at,
+           (SELECT COALESCE(max(m.seq), 0) FROM org_messages m
+            WHERE m.org_grn = $1 AND (
+                (c.is_group AND m.to_group AND m.recipient_grn = c.with_grn)
+             OR (NOT c.is_group AND NOT m.to_group
+                 AND ((m.sender_grn = $2 AND m.recipient_grn = c.with_grn) OR (m.sender_grn = c.with_grn AND m.recipient_grn = $2)))
+            ))::bigint AS last_seq
+    FROM every c
 )
-SELECT c.with_grn::text AS with_grn, c.is_group::boolean AS is_group,
-       l.id AS last_id, l.seq AS last_seq, COALESCE(l.sender_grn, '')::text AS last_sender, COALESCE(l.recipient_grn, '')::text AS last_recipient,
-       COALESCE(l.to_group, false)::boolean AS last_to_group, COALESCE(l.body, '')::text AS last_body, l.replied_to AS last_replied_to, l.sent_at AS last_sent_at,
+SELECT c.with_grn::text AS with_grn, c.is_group::boolean AS is_group, c.last_seq::bigint AS last_seq,
+       l.id AS last_id, COALESCE(l.sender_grn, '')::text AS last_sender, COALESCE(l.recipient_grn, '')::text AS last_recipient,
+       COALESCE(l.to_group, false)::boolean AS last_to_group, COALESCE(l.body, '')::text AS last_body,
+       l.replied_to AS last_replied_to, l.sent_at AS last_sent_at,
        (SELECT count(*) FROM org_messages u
         WHERE u.org_grn = $1 AND u.sender_grn <> $2 AND u.seq > COALESCE(r.read_seq, 0) AND (
-            (c.is_group AND u.to_group AND u.recipient_grn = c.with_grn)
+            (c.is_group AND u.to_group AND u.recipient_grn = c.with_grn AND u.sent_at >= c.joined_at)
          OR (NOT c.is_group AND NOT u.to_group AND u.sender_grn = c.with_grn AND u.recipient_grn = $2)
         ))::int AS unread
-FROM every c
-LEFT JOIN LATERAL (
-    SELECT m.id, m.seq, m.sender_grn, m.recipient_grn, m.to_group, m.body, m.replied_to, m.sent_at
-    FROM org_messages m
-    WHERE m.org_grn = $1 AND (
-        (c.is_group AND m.to_group AND m.recipient_grn = c.with_grn)
-     OR (NOT c.is_group AND NOT m.to_group
-         AND ((m.sender_grn = $2 AND m.recipient_grn = c.with_grn) OR (m.sender_grn = c.with_grn AND m.recipient_grn = $2)))
-    )
-    ORDER BY m.seq DESC LIMIT 1
-) l ON true
+FROM convs c
+LEFT JOIN org_messages l ON l.seq = c.last_seq AND l.org_grn = $1
 LEFT JOIN org_chat_reads r ON r.org_grn = $1 AND r.reader_grn = $2 AND r.conversation = c.with_grn
-ORDER BY l.seq DESC NULLS LAST, c.with_grn
-LIMIT $3
+WHERE c.last_seq < $3::bigint
+   OR (c.last_seq = $3::bigint AND c.with_grn > $4::text)
+ORDER BY c.last_seq DESC, c.with_grn
+LIMIT $5
 `
 
 type ListConversationsParams struct {
-	OrgGrn string
-	Me     string
-	Max    int32
+	OrgGrn     string
+	Me         string
+	CursorSeq  int64
+	CursorWith string
+	Max        int32
 }
 
 type ListConversationsRow struct {
 	WithGrn       string
 	IsGroup       bool
+	LastSeq       int64
 	LastID        pgtype.UUID
-	LastSeq       pgtype.Int8
 	LastSender    string
 	LastRecipient string
 	LastToGroup   bool
@@ -221,8 +250,18 @@ type ListConversationsRow struct {
 	Unread        int32
 }
 
+// A page of the conversations, the latest first and a group nobody has
+// written in last, after the cursor (cursor_seq, cursor_with); the first
+// page passes the largest seq. A group's unread starts when the reader
+// joined it.
 func (q *Queries) ListConversations(ctx context.Context, arg ListConversationsParams) ([]ListConversationsRow, error) {
-	rows, err := q.db.Query(ctx, listConversations, arg.OrgGrn, arg.Me, arg.Max)
+	rows, err := q.db.Query(ctx, listConversations,
+		arg.OrgGrn,
+		arg.Me,
+		arg.CursorSeq,
+		arg.CursorWith,
+		arg.Max,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -233,8 +272,8 @@ func (q *Queries) ListConversations(ctx context.Context, arg ListConversationsPa
 		if err := rows.Scan(
 			&i.WithGrn,
 			&i.IsGroup,
-			&i.LastID,
 			&i.LastSeq,
+			&i.LastID,
 			&i.LastSender,
 			&i.LastRecipient,
 			&i.LastToGroup,
@@ -253,15 +292,24 @@ func (q *Queries) ListConversations(ctx context.Context, arg ListConversationsPa
 	return items, nil
 }
 
-const markConversationRead = `-- name: MarkConversationRead :exec
+const lockOrgChat = `-- name: LockOrgChat :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+func (q *Queries) LockOrgChat(ctx context.Context, orgGrn string) error {
+	_, err := q.db.Exec(ctx, lockOrgChat, orgGrn)
+	return err
+}
+
+const markConversationRead = `-- name: MarkConversationRead :execrows
 INSERT INTO org_chat_reads (org_grn, reader_grn, conversation, read_seq)
-SELECT $1, $2, $3, COALESCE(max(m.seq), 0)
+SELECT $1, $2, $3, m.seq
 FROM org_messages m
-WHERE m.org_grn = $1 AND (
-    ($4::boolean AND m.to_group AND m.recipient_grn = $3)
- OR (NOT $4::boolean AND NOT m.to_group
-     AND ((m.sender_grn = $2 AND m.recipient_grn = $3) OR (m.sender_grn = $3 AND m.recipient_grn = $2)))
-)
+WHERE m.org_grn = $1 AND m.id = $4 AND (
+        ($5::boolean AND m.to_group AND m.recipient_grn = $3)
+     OR (NOT $5::boolean AND NOT m.to_group
+         AND ((m.sender_grn = $2 AND m.recipient_grn = $3) OR (m.sender_grn = $3 AND m.recipient_grn = $2)))
+    )
 ON CONFLICT (org_grn, reader_grn, conversation)
 DO UPDATE SET read_seq = GREATEST(org_chat_reads.read_seq, EXCLUDED.read_seq)
 `
@@ -270,17 +318,24 @@ type MarkConversationReadParams struct {
 	OrgGrn  string
 	Me      string
 	Peer    string
+	UpTo    pgtype.UUID
 	IsGroup bool
 }
 
-func (q *Queries) MarkConversationRead(ctx context.Context, arg MarkConversationReadParams) error {
-	_, err := q.db.Exec(ctx, markConversationRead,
+// The mark moves to the message the reader was shown, and never back.
+// No row is written when that message is not of the conversation.
+func (q *Queries) MarkConversationRead(ctx context.Context, arg MarkConversationReadParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markConversationRead,
 		arg.OrgGrn,
 		arg.Me,
 		arg.Peer,
+		arg.UpTo,
 		arg.IsGroup,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const resolvesParticipant = `-- name: ResolvesParticipant :one
@@ -301,4 +356,31 @@ func (q *Queries) ResolvesParticipant(ctx context.Context, arg ResolvesParticipa
 	var found bool
 	err := row.Scan(&found)
 	return found, err
+}
+
+const totalUnread = `-- name: TotalUnread :one
+SELECT count(*)::int AS unread FROM org_messages u
+LEFT JOIN org_chat_reads r ON r.org_grn = u.org_grn AND r.reader_grn = $1 AND r.conversation = (
+    CASE WHEN u.to_group THEN u.recipient_grn ELSE u.sender_grn END
+)
+WHERE u.org_grn = $2 AND u.sender_grn <> $1 AND u.seq > COALESCE(r.read_seq, 0) AND (
+    (u.to_group AND EXISTS (
+        SELECT 1 FROM groups g JOIN group_members gm ON gm.group_grn = g.grn
+        WHERE g.org_grn = $2 AND g.grn = u.recipient_grn AND gm.member_grn = $1 AND u.sent_at >= gm.joined_at))
+ OR (NOT u.to_group AND u.recipient_grn = $1)
+)
+`
+
+type TotalUnreadParams struct {
+	Me     string
+	OrgGrn string
+}
+
+// How many messages from others the reader has not read, over every
+// conversation: the rule of ListConversations, not limited to a page.
+func (q *Queries) TotalUnread(ctx context.Context, arg TotalUnreadParams) (int32, error) {
+	row := q.db.QueryRow(ctx, totalUnread, arg.Me, arg.OrgGrn)
+	var unread int32
+	err := row.Scan(&unread)
+	return unread, err
 }

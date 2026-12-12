@@ -14,9 +14,10 @@ import {
   lookupOrgMembers,
   lookupRegisteredBots,
   slugFromGrn,
-  type ChatMessage,
+  type ChatMessages,
   type Conversation,
 } from "@/features/orgs";
+import { checkPermissions } from "@/lib/permission-check";
 import { readLocale } from "@/lib/locale-server";
 import { translator } from "@/lib/messages";
 import { cn } from "@garam/design/lib/utils";
@@ -36,7 +37,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 type Params = {
   params: Promise<{ org: string }>;
-  searchParams: Promise<{ with?: string }>;
+  searchParams: Promise<{ with?: string; before?: string; chats?: string }>;
 };
 
 const ROW =
@@ -59,14 +60,19 @@ export default async function ChatPage({ params, searchParams }: Params) {
 
   const [chats, members, agents, bots, groups, session, thread] =
     await Promise.all([
-      lookupChats(org),
+      lookupChats(org, query.chats),
       lookupOrgMembers(org),
       lookupAgents(org),
       lookupRegisteredBots(org),
       lookupGroups(org),
       getSession(),
-      open ? lookupChatMessages(org, open) : Promise.resolve(undefined),
+      open
+        ? lookupChatMessages(org, open, query.before)
+        : Promise.resolve(undefined),
     ]);
+  const permissions = await checkPermissions(org, {
+    post: { action: "iam:chat.post" },
+  });
 
   if (chats.status === "unreachable") {
     return (
@@ -116,20 +122,43 @@ export default async function ChatPage({ params, searchParams }: Params) {
   const conversations = chats.data.conversations;
   const groupChats = conversations.filter((c) => c.group);
   const directChats = conversations.filter((c) => !c.group);
+  // The open conversation may be on another page of the list, so what
+  // is known of it is read where it is found; a group is named by its
+  // GRN, and an unread count that is not known is asked to be marked.
   const current = conversations.find((c) => c.with === open);
 
-  // Who a new chat can start with: every member and bot that is not
-  // the caller and has no chat with them yet.
-  const groupGrns = new Set(
-    groups.status === "ok" ? groups.data.map((group) => group.grn) : [],
-  );
+  // Who a new chat can start with: the other members, the agents and the
+  // active registered bots, which are the ones a message is accepted
+  // for, without a chat with them yet.
+  const startable = new Map<string, string>();
+  if (members.status === "ok") {
+    for (const member of members.data) {
+      startable.set(member.userGrn, nameOf(member.userGrn));
+    }
+  }
+  if (agents.status === "ok") {
+    for (const agent of agents.data)
+      startable.set(agent.grn, nameOf(agent.grn));
+  }
+  if (bots.status === "ok") {
+    for (const bot of bots.data) {
+      if (bot.state === "active") startable.set(bot.grn, bot.name);
+    }
+  }
   const started = new Set(conversations.map((c) => c.with));
-  const candidates = [...names.entries()]
-    .filter(([grn]) => grn !== me && !started.has(grn) && !groupGrns.has(grn))
+  const candidates = [...startable.entries()]
+    .filter(([grn]) => grn !== me && !started.has(grn))
     .sort((a, b) => a[1].localeCompare(b[1]));
 
   const href = (grn: string) =>
     `${orgHref(org, "chat")}?with=${encodeURIComponent(grn)}`;
+  const listHref = (cursor?: string) => {
+    const query = new URLSearchParams({
+      ...(open ? { with: open } : {}),
+      ...(cursor ? { chats: cursor } : {}),
+    }).toString();
+    return query ? `${orgHref(org, "chat")}?${query}` : orgHref(org, "chat");
+  };
 
   const row = (c: Conversation) => (
     <li key={c.with}>
@@ -138,7 +167,16 @@ export default async function ChatPage({ params, searchParams }: Params) {
         aria-current={c.with === open ? "page" : undefined}
         className={ROW}
       >
-        <MemberMark kind={c.group ? "team" : "person"} name={nameOf(c.with)} />
+        {c.group ? (
+          <span
+            aria-hidden="true"
+            className="w-8 text-center text-lg font-medium text-muted-foreground"
+          >
+            #
+          </span>
+        ) : (
+          <MemberMark kind="person" name={nameOf(c.with)} />
+        )}
         <span className="flex-1 truncate">{nameOf(c.with)}</span>
         {c.unread > 0 && (
           <span
@@ -181,6 +219,20 @@ export default async function ChatPage({ params, searchParams }: Params) {
               {t("chat.empty")}
             </p>
           )}
+          {(chats.data.next || query.chats) && (
+            <p className="flex flex-col gap-1 px-3 text-sm">
+              {chats.data.next && (
+                <Link href={listHref(chats.data.next)} className="underline">
+                  {t("chat.moreChats")}
+                </Link>
+              )}
+              {query.chats && (
+                <Link href={listHref()} className="underline">
+                  {t("chat.latestChats")}
+                </Link>
+              )}
+            </p>
+          )}
           <details className="group rounded-lg border">
             <summary className="flex h-9 cursor-pointer items-center px-3 text-sm font-medium">
               {t("chat.new")}
@@ -221,9 +273,11 @@ export default async function ChatPage({ params, searchParams }: Params) {
             <Thread
               org={org}
               withGrn={open}
-              group={current?.group ?? false}
-              unread={current?.unread ?? 0}
-              messages={thread.data}
+              group={isGroupGrn(open)}
+              unread={current?.unread ?? 1}
+              page={thread.data}
+              before={query.before}
+              mayPost={permissions.get("post") !== "denied"}
               nameOf={nameOf}
               me={me}
               locale={locale}
@@ -236,12 +290,20 @@ export default async function ChatPage({ params, searchParams }: Params) {
   );
 }
 
+/** Whether a GRN names a group of an organization: `grn:acme/iam/group/eng`. */
+function isGroupGrn(value: string): boolean {
+  const [, service, type] = value.split("/");
+  return service === "iam" && type === "group";
+}
+
 function Thread({
   org,
   withGrn,
   group,
   unread,
-  messages,
+  page,
+  before,
+  mayPost,
   nameOf,
   me,
   locale,
@@ -251,13 +313,23 @@ function Thread({
   withGrn: string;
   group: boolean;
   unread: number;
-  messages: ChatMessage[];
+  page: ChatMessages;
+  /** The cursor this page was read with, for a way back to the latest. */
+  before: string | undefined;
+  /** Whether the caller's own `iam:chat.post` is not denied. */
+  mayPost: boolean;
   nameOf: (grn: string) => string;
   me: string | null;
   locale: Awaited<ReturnType<typeof readLocale>>;
   t: ReturnType<typeof translator>;
 }) {
   const name = nameOf(withGrn);
+  const messages = page.messages;
+  const thread = (cursor?: string) =>
+    `${orgHref(org, "chat")}?${new URLSearchParams({
+      with: withGrn,
+      ...(cursor ? { before: cursor } : {}),
+    })}`;
   return (
     <>
       <header className="flex items-center gap-3 border-b pb-3">
@@ -271,6 +343,11 @@ function Thread({
           )}
         </div>
       </header>
+      {page.next && (
+        <Link href={thread(page.next)} className="text-sm underline">
+          {t("chat.older")}
+        </Link>
+      )}
       {messages.length === 0 ? (
         <p className="py-6 text-sm text-muted-foreground">
           {t("chat.noMessages")}
@@ -299,21 +376,34 @@ function Thread({
           ))}
         </ol>
       )}
+      {before && (
+        <Link href={thread()} className="text-sm underline">
+          {t("chat.latest")}
+        </Link>
+      )}
       <MarkRead
         org={org}
         withGrn={withGrn}
         unread={unread}
         latest={messages.at(-1)?.id ?? ""}
       />
-      <Composer
-        org={org}
-        to={withGrn}
-        placeholder={
-          group
-            ? t("chat.messageToGroup", { name })
-            : t("chat.messageTo", { name })
-        }
-      />
+      {!page.canPost ? (
+        <p className="text-sm text-muted-foreground">
+          {t("chat.closed", { name })}
+        </p>
+      ) : (
+        mayPost && (
+          <Composer
+            org={org}
+            to={withGrn}
+            placeholder={
+              group
+                ? t("chat.messageToGroup", { name })
+                : t("chat.messageTo", { name })
+            }
+          />
+        )
+      )}
     </>
   );
 }

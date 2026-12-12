@@ -54,17 +54,19 @@ export async function postChatMessage(
 }
 
 /**
- * Marks a conversation read up to its last message, once the page has
- * shown it. A mark that is refused leaves the count as it was, and the
- * page says nothing: nothing the reader wrote is lost by it.
+ * Marks a conversation read up to `upTo`, the last message the page
+ * showed, so a message that arrived since stays unread. A mark that is
+ * refused leaves the count as it was, and the page says nothing:
+ * nothing the reader wrote is lost by it.
  */
 export async function markChatRead(
   org: string,
   withGrn: string,
+  upTo: string,
 ): Promise<void> {
   try {
     await garamFetchAuthenticated(
-      `/orgs/${encodeURIComponent(org)}/chat/read?with=${encodeURIComponent(withGrn)}`,
+      `/orgs/${encodeURIComponent(org)}/chat/read?with=${encodeURIComponent(withGrn)}&upTo=${encodeURIComponent(upTo)}`,
       z.unknown(),
       { method: "POST" },
     );

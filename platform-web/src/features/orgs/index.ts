@@ -162,6 +162,7 @@ export {
   lookupChatMessages,
   lookupChats,
   type ChatList,
+  type ChatMessages,
   type ChatMessage,
   type Conversation,
 } from "./api/chat";

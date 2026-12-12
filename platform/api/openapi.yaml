@@ -5676,14 +5676,17 @@ paths:
       tags: [chat]
       summary: List the caller's conversations. Requires `iam:chat.read`.
       description: >-
-        Every chat the caller takes part in, the latest first, at most 200: each
-        with a member or bot who wrote to the caller or was written to by them,
-        and each group the caller is in, with its last message and how many the
-        caller has not read. A group nobody has written in has no last message.
-        The conversations of other members are not listed, whatever their role
-        (ADR-0274).
+        Every chat the caller takes part in, the latest first, 50 to a page:
+        each with a member or bot who wrote to the caller or was written to by
+        them, and each group the caller is in, with its last message and how
+        many the caller has not read. A group nobody has written in has no last
+        message and comes last. `next` of a page is the `before` of the one
+        after it, and is absent on the last. `unread` counts every
+        conversation, not only the page. The conversations of other members
+        are not listed, whatever their role (ADR-0274).
       parameters:
         - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/chatBefore'
       responses:
         '200':
           description: The conversations.
@@ -5705,15 +5708,19 @@ paths:
       tags: [chat]
       summary: Read one conversation. Requires `iam:chat.read`.
       description: >-
-        The latest messages, at most 200, of the caller's chat with a member or
-        bot, or of a group the caller is in, oldest first. `with` is the GRN of
-        the other participant or of the group and is a query parameter because a
-        GRN holds `/`. A member who is not in the group, a participant of
-        another organization and one that does not exist all answer 404, alike
-        (ADR-0274).
+        A page of 50 messages, oldest first, of the caller's chat with a member
+        or bot, or of a group the caller is in: the latest page, or with
+        `before` the page just older than that cursor. `next` is the `before`
+        of the page older than this one, and is absent when there is none.
+        `with` is the GRN of the other participant or of the group and is a
+        query parameter because a GRN holds `/`. A member or bot who has left
+        keeps the chat readable to the caller, with `canPost` false. A member
+        who is not in the group, a participant of another organization and one
+        that does not exist all answer 404, alike (ADR-0274).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/chatWith'
+        - $ref: '#/components/parameters/chatBefore'
       responses:
         '200':
           description: The messages.
@@ -5772,12 +5779,15 @@ paths:
       tags: [chat]
       summary: Mark a conversation read. Requires `iam:chat.read`.
       description: >-
-        Marks every message of the conversation so far as read by the caller,
-        which is the state `listChats` counts unread messages against. It never
-        moves a mark back.
+        Marks the conversation read by the caller up to the message `upTo`,
+        the last one the caller was shown, which is the state `listChats`
+        counts unread messages against. A message after it stays unread. It
+        never moves a mark back, and a message that is not of the conversation
+        is refused.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/chatWith'
+        - $ref: '#/components/parameters/chatUpTo'
       responses:
         '204':
           description: Marked read.
@@ -6599,6 +6609,22 @@ components:
       in: query
       required: true
       description: The GRN of the other member or bot, or of the group.
+      schema:
+        type: string
+    chatBefore:
+      name: before
+      in: query
+      required: false
+      description: >-
+        The `next` of the page before, to read the page after it. Opaque.
+      schema:
+        type: string
+        maxLength: 512
+    chatUpTo:
+      name: upTo
+      in: query
+      required: true
+      description: The identifier of the last message of the conversation the caller was shown.
       schema:
         type: string
     product:
@@ -9888,12 +9914,21 @@ components:
           format: date-time
     ChatMessageList:
       type: object
-      required: [messages]
+      required: [messages, canPost]
       properties:
         messages:
           type: array
           items:
             $ref: '#/components/schemas/ChatMessage'
+        next:
+          type: string
+          description: The `before` of the page of older messages, absent when there is none.
+        canPost:
+          type: boolean
+          description: >-
+            Whether the other participant is still one, or the group still the
+            caller's, so that a message to them is accepted. The caller's own
+            `iam:chat.post` is separate.
     Conversation:
       type: object
       required: [with, group, unread]
@@ -9916,10 +9951,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Conversation'
+        next:
+          type: string
+          description: The `before` of the next page of conversations, absent on the last.
         unread:
           type: integer
           minimum: 0
-          description: How many messages across the conversations the caller has not read.
+          description: How many messages across all the caller's conversations the caller has not read.
     ProductDraft:
       type: object
       required: [name, manager]

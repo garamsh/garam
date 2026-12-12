@@ -173,6 +173,18 @@ func (s *service) Login(harness string) (v1alpha1.Login, error) {
 	return l.Login, nil
 }
 
+// updateSessionLocked replaces l's session with a changed copy of it. A session a reader holds, from
+// Login or Logins or the HTTP handler encoding one after s.mu is released, is never written to: each
+// transition makes a new value. s.mu is held.
+func (s *service) updateSessionLocked(l *login, change func(*v1alpha1.LoginSession)) {
+	next := *l.Session
+	change(&next)
+	l.Session = &next
+}
+
+// sessionIs says whether l's session is the one of id, whatever its transitions since. s.mu is held.
+func sessionIs(l *login, id string) bool { return l.Session != nil && l.Session.ID == id }
+
 // endSessionLocked ends l's running session in state, dropping its address and its run (LOGIN-8).
 // s.mu is held.
 func (s *service) endSessionLocked(l *login, state, message string) {
@@ -183,8 +195,10 @@ func (s *service) endSessionLocked(l *login, state, message string) {
 	if l.Session == nil {
 		return
 	}
-	l.Session.State, l.Session.Message, l.Session.UpdatedAt = state, message, s.clock()
-	l.Session.URL, l.Session.UserCode, l.Session.ExpiresAt = "", "", nil
+	s.updateSessionLocked(l, func(session *v1alpha1.LoginSession) {
+		session.State, session.Message, session.UpdatedAt = state, message, s.clock()
+		session.URL, session.UserCode, session.ExpiresAt = "", "", nil
+	})
 	// A session that ends is followed by a check (LOGIN-2): the login is due at the next tick.
 	l.CheckedAt = nil
 	s.changed(v1alpha1.ChangeLogin, l.Harness)
@@ -235,7 +249,7 @@ func (s *service) StartLogin(ctx context.Context, harness string) (v1alpha1.Logi
 		s.loginRun.Unlock()
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if l.Session != session || l.Session.State != v1alpha1.SessionStarting {
+		if !sessionIs(l, session.ID) || l.Session.State != v1alpha1.SessionStarting {
 			// The session ended or was replaced while the run started: end what it made.
 			if run != nil {
 				run.End()
@@ -254,11 +268,16 @@ func (s *service) StartLogin(ctx context.Context, harness string) (v1alpha1.Logi
 		}
 		expires := s.clock().Add(v1alpha1.CodeWait)
 		l.run = run
-		l.Session.State, l.Session.URL, l.Session.ExpiresAt = v1alpha1.SessionWaitingForCode, address, &expires
-		l.Session.UpdatedAt = s.clock()
-		if device, ok := run.(LoginDeviceSignIn); ok {
-			l.Session.UserCode = device.UserCode()
-			go s.awaitDevice(l, session, device)
+		device, isDevice := run.(LoginDeviceSignIn)
+		s.updateSessionLocked(l, func(next *v1alpha1.LoginSession) {
+			next.State, next.URL, next.ExpiresAt = v1alpha1.SessionWaitingForCode, address, &expires
+			next.UpdatedAt = s.clock()
+			if isDevice {
+				next.UserCode = device.UserCode()
+			}
+		})
+		if isDevice {
+			go s.awaitDevice(l, session.ID, device)
 		}
 		s.changed(v1alpha1.ChangeLogin, harness)
 	}()
@@ -274,13 +293,14 @@ func (s *service) StartLogin(ctx context.Context, harness string) (v1alpha1.Logi
 // awaitDevice follows a device sign-in to its end (LOGIN-10): the person types the code at the
 // address, the harness holds the login, and the daemon verifies and writes it as a code's session
 // does (LOGIN-4).
-func (s *service) awaitDevice(l *login, session *v1alpha1.LoginSession, device LoginDeviceSignIn) {
+func (s *service) awaitDevice(l *login, id string, device LoginDeviceSignIn) {
 	digest, err := device.Wait(func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if l.Session == session && session.State == v1alpha1.SessionWaitingForCode {
-			session.State, session.UpdatedAt = v1alpha1.SessionVerifying, s.clock()
-			session.ExpiresAt = nil
+		if sessionIs(l, id) && l.Session.State == v1alpha1.SessionWaitingForCode {
+			s.updateSessionLocked(l, func(next *v1alpha1.LoginSession) {
+				next.State, next.UpdatedAt, next.ExpiresAt = v1alpha1.SessionVerifying, s.clock(), nil
+			})
 			s.changed(v1alpha1.ChangeLogin, l.Harness)
 		}
 	})
@@ -290,7 +310,7 @@ func (s *service) awaitDevice(l *login, session *v1alpha1.LoginSession, device L
 		s.verifiedLocked(l, digest, s.clock())
 		s.refreshLoginBotsLocked(l.Harness)
 	}
-	if l.Session != session || !active(session) {
+	if !sessionIs(l, id) || !active(l.Session) {
 		// The session was cancelled or expired while the harness ran.
 		return
 	}
@@ -322,7 +342,9 @@ func (s *service) AnswerLoginCode(ctx context.Context, harness, id, code string)
 		s.mu.Unlock()
 		return v1alpha1.Login{}, fmt.Errorf("%w: this sign-in takes no code, the person types the one shown at the address", ErrLoginNotWaiting)
 	}
-	l.Session.State, l.Session.UpdatedAt = v1alpha1.SessionVerifying, s.clock()
+	s.updateSessionLocked(l, func(next *v1alpha1.LoginSession) {
+		next.State, next.UpdatedAt = v1alpha1.SessionVerifying, s.clock()
+	})
 	s.changed(v1alpha1.ChangeLogin, harness)
 	s.mu.Unlock()
 

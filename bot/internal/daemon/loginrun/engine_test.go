@@ -191,3 +191,31 @@ func TestLineSink_KeepsTheFirstAddressAndCodeAlone(t *testing.T) {
 }
 
 func discardLogger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
+
+func TestEngine_ASignInThatShowsNoAddressInTimeIsEnded(t *testing.T) {
+	bin := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "codex"), []byte("#!/bin/sh\nexec sleep 30\n"), 0o755)) //nolint:gosec // a test's stand-in
+	h, _ := newCodex(t, bin)
+	h.log = discardLogger()
+	h.showWithin = 200 * time.Millisecond
+	started := time.Now()
+	_, err := h.SignIn(context.Background())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "in time")
+	assert.Less(t, time.Since(started), 10*time.Second, "the run is killed, not waited for")
+}
+
+func TestEngine_ASignInNobodyAuthorisesInTimeEndsAndWritesNothing(t *testing.T) {
+	bin, _ := standInCodex(t, "owner")
+	h, store := newCodex(t, bin)
+	h.log = discardLogger()
+	h.authoriseWithin = 200 * time.Millisecond
+	run, err := h.SignIn(context.Background())
+	require.NoError(t, err)
+	home := run.(*deviceSignIn).home
+	_, err = run.(daemon.LoginDeviceSignIn).Wait(func() { t.Fatal("nothing was authorised") })
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "not authorised in time")
+	assert.NoDirExists(t, home)
+	assert.NoDirExists(t, filepath.Join(store, "codex"))
+}

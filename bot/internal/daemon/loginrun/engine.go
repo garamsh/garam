@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
@@ -28,13 +29,10 @@ const engineHome = "/home/login"
 // joined by a hyphen, on a line that is no address.
 var userCodeShape = regexp.MustCompile(`(?:^|[^A-Za-z0-9-])([A-Z0-9]{4,6}-[A-Z0-9]{4,8})(?:$|[^A-Za-z0-9-])`)
 
-// signInTimeout bounds how long a sign-in run may take to print its address and code, and
-// authorisationTimeout how long a person has to type the code (LOGIN-8's ten minutes, rounded up for the
-// engine's own wait).
-const (
-	signInTimeout        = 60 * time.Second
-	authorisationTimeout = 15 * time.Minute
-)
+// signInTimeout bounds how long a sign-in run may take to print its address and code. A person has
+// the session's own ten minutes (v1alpha1.CodeWait, LOGIN-8) to type the code: the run's wait is that
+// one value, so the engine's wait and the session's expiry cannot drift apart.
+const signInTimeout = 60 * time.Second
 
 // engineKind is what differs between the engines whose login the daemon runs (bot ADR 0068): the
 // engine's commands and how its login is made into the files the store holds.
@@ -144,6 +142,17 @@ type engineHarness struct {
 	store string
 	log   *slog.Logger
 	run   engineRunner
+	// showWithin and authoriseWithin override how long a run may take to show its address and code
+	// and how long a person has to authorise; zero is signInTimeout and v1alpha1.CodeWait. A test sets
+	// them.
+	showWithin, authoriseWithin time.Duration
+}
+
+func orDefault(d, fallback time.Duration) time.Duration {
+	if d > 0 {
+		return d
+	}
+	return fallback
 }
 
 // Harness is the engine's name.
@@ -245,7 +254,7 @@ func (h *engineHarness) SignIn(ctx context.Context) (daemon.LoginSignIn, error) 
 	}
 	s.proc = proc
 	go s.wait()
-	timeout := time.NewTimer(signInTimeout)
+	timeout := time.NewTimer(orDefault(h.showWithin, signInTimeout))
 	defer timeout.Stop()
 	select {
 	case <-s.seen:
@@ -313,7 +322,7 @@ func (s *deviceSignIn) End() bool {
 func (s *deviceSignIn) Wait(verifying func()) (string, error) {
 	select {
 	case <-s.done:
-	case <-time.After(authorisationTimeout):
+	case <-time.After(orDefault(s.h.authoriseWithin, v1alpha1.CodeWait)):
 		s.End()
 		return "", errors.New("the sign-in was not authorised in time")
 	}

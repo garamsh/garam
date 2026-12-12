@@ -27,7 +27,7 @@ func (s *service) Add(ctx context.Context, n NewSecret) (Secret, error) {
 	if n.Value == "" || len(n.Value) > MaxValueBytes {
 		return Secret{}, ErrNoValue
 	}
-	kept, err := sites(n.Sites)
+	shaped, err := shape(n.Kind, n.Provider, n.Sites, n.AllowedModels, n.Limits)
 	if err != nil {
 		return Secret{}, err
 	}
@@ -36,7 +36,8 @@ func (s *service) Add(ctx context.Context, n NewSecret) (Secret, error) {
 	}
 	base := participant.Slug(name, "secret")
 	for i := 1; i <= suffixes; i++ {
-		added := Secret{ID: participant.Suffixed(base, i), Name: name, Sites: kept, Uses: []Use{}}
+		added := shaped
+		added.ID, added.Name, added.Uses = participant.Suffixed(base, i), name, []Use{}
 		err := s.repository.Add(ctx, added)
 		if errors.Is(err, ErrTaken) {
 			continue
@@ -116,11 +117,12 @@ func (s *service) Change(ctx context.Context, id string, c Change) (Secret, erro
 	if len(c.Value) > MaxValueBytes {
 		return Secret{}, ErrNoValue
 	}
-	kept, err := sites(c.Sites)
+	was, err := s.repository.Get(ctx, id)
 	if err != nil {
 		return Secret{}, err
 	}
-	if _, err := s.repository.Get(ctx, id); err != nil {
+	changed, err := shape(was.Kind, was.Provider, c.Sites, c.AllowedModels, c.Limits)
+	if err != nil {
 		return Secret{}, err
 	}
 	if c.Value != "" {
@@ -128,7 +130,7 @@ func (s *service) Change(ctx context.Context, id string, c Change) (Secret, erro
 			return Secret{}, err
 		}
 	}
-	changed := Secret{ID: id, Name: name, Sites: kept}
+	changed.ID, changed.Name = id, name
 	if err := s.repository.Change(ctx, changed); err != nil {
 		return Secret{}, err
 	}

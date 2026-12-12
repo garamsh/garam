@@ -3,12 +3,54 @@
 
 /**
  * Change is what the owner changes of a secret. An empty Value keeps
- * the value the keyring holds.
+ * the value the keyring holds. A secret's kind and provider stay as
+ * they were.
  */
 export interface Change {
     "name": string;
+    "allowedModels": string[] | null;
+    "limits": Limits;
     "value": string;
     "sites": string[] | null;
+}
+
+/**
+ * Kind is what a secret is, which decides the route a bot's use of it
+ * takes where the bot runs in a microVM (ADR-0247).
+ */
+export enum Kind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * KindModel is a model provider's API key, which an mvmd bot uses
+     * through the LLM gateway and so never holds.
+     */
+    KindModel = "model",
+
+    /**
+     * KindHTTP is a value put in a request to its sites, which an mvmd
+     * bot sends through the egress gateway. It is the kind of a secret
+     * added without one.
+     */
+    KindHTTP = "http",
+
+    /**
+     * KindOther is a value that is not sent in an HTTP request, such as
+     * a database password or an SSH key. It has no site.
+     */
+    KindOther = "other",
+};
+
+/**
+ * Limits are what the owner lets one bot use of a model key. Zero is no
+ * limit. They are the owner's own, for their own bot, and no plan limit.
+ */
+export interface Limits {
+    "requestsPerMinute": number;
+    "tokensPerDay": number;
 }
 
 /**
@@ -17,9 +59,33 @@ export interface Change {
  */
 export interface NewSecret {
     "name": string;
+
+    /**
+     * Kind is what the secret is; none is KindHTTP.
+     */
+    "kind": Kind;
+    "provider"?: Provider;
+    "allowedModels": string[] | null;
+    "limits": Limits;
     "value": string;
     "sites": string[] | null;
 }
+
+/**
+ * Provider is the provider of a model key.
+ */
+export enum Provider {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The providers of a model key, each with the one host its key goes to.
+     */
+    ProviderAnthropic = "anthropic",
+    ProviderOpenAI = "openai",
+};
 
 /**
  * Secret is one of the owner's secrets. It never holds the value.
@@ -29,8 +95,31 @@ export interface Secret {
     "name": string;
 
     /**
+     * Kind is what the secret is.
+     */
+    "kind": Kind;
+
+    /**
+     * Provider is the provider of a model key, and empty for any other.
+     */
+    "provider"?: Provider;
+
+    /**
+     * AllowedModels are the models a model key may be used for. None is
+     * every model.
+     */
+    "allowedModels": string[] | null;
+
+    /**
+     * Limits are the model key's own limits.
+     */
+    "limits": Limits;
+
+    /**
      * Sites are where the hub sends the value: a host, or *. and a
-     * domain for its subdomains, each with :port where it is not 443.
+     * domain for its subdomains, each with :port where it is not 443. A
+     * model key's is its provider's host, and a secret of another kind
+     * has none.
      */
     "sites": string[] | null;
 

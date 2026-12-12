@@ -88,6 +88,10 @@ export type NewConnector = connectors.NewConnector;
 export type SignIn = connectors.SignIn;
 export type SignInProgress = connectors.SignInProgress;
 export type Tool = connectors.Tool;
+export {
+  Kind as SecretKind,
+  Provider as SecretProvider,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/secret";
 export type Secret = secret.Secret;
 export type NewSecret = secret.NewSecret;
 export type SecretChange = secret.Change;

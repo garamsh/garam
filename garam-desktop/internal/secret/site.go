@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // defaultPort is the port of an https URL that names none, which a
@@ -113,4 +114,47 @@ func allows(sites []string, u *url.URL) bool {
 		s, ok := parseSite(raw)
 		return ok && s.matches(u)
 	})
+}
+
+// shape answers what a secret of kind keeps, from what the owner gave:
+// the kind, the provider and the sites, and for a model key its allowed
+// models and limits. A model key goes to its provider's host alone and
+// a secret of another kind than http has no model or limit.
+func shape(kind Kind, provider Provider, raw []string, models []string, limits Limits) (Secret, error) {
+	if kind == "" {
+		kind = KindHTTP
+	}
+	shaped := Secret{Kind: kind, AllowedModels: []string{}}
+	switch kind {
+	case KindHTTP:
+		kept, err := sites(raw)
+		shaped.Sites = kept
+		return shaped, err
+	case KindOther:
+		shaped.Sites = []string{}
+		return shaped, nil
+	case KindModel:
+	default:
+		return Secret{}, ErrKind
+	}
+	if provider != ProviderAnthropic && provider != ProviderOpenAI {
+		return Secret{}, ErrKind
+	}
+	if limits.RequestsPerMinute < 0 || limits.TokensPerDay < 0 {
+		return Secret{}, ErrLimits
+	}
+	if len(models) > MaxModels {
+		return Secret{}, ErrModels
+	}
+	for _, m := range models {
+		m = strings.TrimSpace(m)
+		if m == "" || utf8.RuneCountInString(m) > MaxModelRunes {
+			return Secret{}, ErrModels
+		}
+		if !slices.Contains(shaped.AllowedModels, m) {
+			shaped.AllowedModels = append(shaped.AllowedModels, m)
+		}
+	}
+	shaped.Provider, shaped.Limits, shaped.Sites = provider, limits, []string{provider.host()}
+	return shaped, nil
 }

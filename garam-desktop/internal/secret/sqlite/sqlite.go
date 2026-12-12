@@ -27,7 +27,9 @@ func New(db *sql.DB) *Repository {
 func (r *Repository) Add(ctx context.Context, s secret.Secret) error {
 	return r.inTx(ctx, "keep the secret "+s.ID, func(tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx,
-			"INSERT INTO secrets (id, name) VALUES (?, ?) ON CONFLICT (id) DO NOTHING", s.ID, s.Name)
+			"INSERT INTO secrets (id, name, kind, provider, requests_per_minute, tokens_per_day) "+
+				"VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING",
+			s.ID, s.Name, s.Kind, s.Provider, s.Limits.RequestsPerMinute, s.Limits.TokensPerDay)
 		if err != nil {
 			return err
 		}
@@ -45,7 +47,9 @@ func (r *Repository) Add(ctx context.Context, s secret.Secret) error {
 // Get implements secret.Repository.
 func (r *Repository) Get(ctx context.Context, id string) (secret.Secret, error) {
 	s := secret.Secret{ID: id}
-	err := r.db.QueryRowContext(ctx, "SELECT name FROM secrets WHERE id = ?", id).Scan(&s.Name)
+	err := r.db.QueryRowContext(ctx,
+		"SELECT name, kind, provider, requests_per_minute, tokens_per_day FROM secrets WHERE id = ?", id).
+		Scan(&s.Name, &s.Kind, &s.Provider, &s.Limits.RequestsPerMinute, &s.Limits.TokensPerDay)
 	if errors.Is(err, sql.ErrNoRows) {
 		return secret.Secret{}, secret.ErrNotFound
 	}
@@ -55,19 +59,22 @@ func (r *Repository) Get(ctx context.Context, id string) (secret.Secret, error) 
 	if s.Sites, err = r.sites(ctx, id); err != nil {
 		return secret.Secret{}, err
 	}
+	if s.AllowedModels, err = r.models(ctx, id); err != nil {
+		return secret.Secret{}, err
+	}
 	return s, nil
 }
 
 // List implements secret.Repository.
 func (r *Repository) List(ctx context.Context) (_ []secret.Secret, err error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT id, name FROM secrets ORDER BY id")
+	rows, err := r.db.QueryContext(ctx, "SELECT id, name, kind, provider, requests_per_minute, tokens_per_day FROM secrets ORDER BY id")
 	if err != nil {
 		return nil, errorx.Wrap(err, "read the secrets")
 	}
 	list := []secret.Secret{}
 	for rows.Next() {
 		var s secret.Secret
-		if err := rows.Scan(&s.ID, &s.Name); err != nil {
+		if err := rows.Scan(&s.ID, &s.Name, &s.Kind, &s.Provider, &s.Limits.RequestsPerMinute, &s.Limits.TokensPerDay); err != nil {
 			return nil, errors.Join(errorx.Wrap(err, "read a secret"), rows.Close())
 		}
 		list = append(list, s)
@@ -79,6 +86,9 @@ func (r *Repository) List(ctx context.Context) (_ []secret.Secret, err error) {
 		if list[i].Sites, err = r.sites(ctx, list[i].ID); err != nil {
 			return nil, err
 		}
+		if list[i].AllowedModels, err = r.models(ctx, list[i].ID); err != nil {
+			return nil, err
+		}
 	}
 	return list, nil
 }
@@ -86,7 +96,8 @@ func (r *Repository) List(ctx context.Context) (_ []secret.Secret, err error) {
 // Change implements secret.Repository.
 func (r *Repository) Change(ctx context.Context, s secret.Secret) error {
 	return r.inTx(ctx, "change the secret "+s.ID, func(tx *sql.Tx) error {
-		result, err := tx.ExecContext(ctx, "UPDATE secrets SET name = ? WHERE id = ?", s.Name, s.ID)
+		result, err := tx.ExecContext(ctx, "UPDATE secrets SET name = ?, requests_per_minute = ?, tokens_per_day = ? WHERE id = ?",
+			s.Name, s.Limits.RequestsPerMinute, s.Limits.TokensPerDay, s.ID)
 		if err != nil {
 			return err
 		}
@@ -98,6 +109,9 @@ func (r *Repository) Change(ctx context.Context, s secret.Secret) error {
 			return secret.ErrNotFound
 		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM secret_sites WHERE secret = ?", s.ID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM secret_models WHERE secret = ?", s.ID); err != nil {
 			return err
 		}
 		return keepSites(ctx, tx, s)
@@ -170,8 +184,34 @@ func (r *Repository) sites(ctx context.Context, id string) ([]string, error) {
 	return sites, nil
 }
 
-// keepSites keeps s's sites in order.
+// models answers the models the secret id allows, in the order they
+// were given.
+func (r *Repository) models(ctx context.Context, id string) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT model FROM secret_models WHERE secret = ? ORDER BY rowid", id)
+	if err != nil {
+		return nil, errorx.Wrap(err, "read the models of the secret "+id)
+	}
+	models := []string{}
+	for rows.Next() {
+		var model string
+		if err := rows.Scan(&model); err != nil {
+			return nil, errors.Join(errorx.Wrap(err, "read a model"), rows.Close())
+		}
+		models = append(models, model)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, errorx.Wrap(err, "read the models of the secret "+id)
+	}
+	return models, nil
+}
+
+// keepSites keeps s's sites and allowed models in order.
 func keepSites(ctx context.Context, tx *sql.Tx, s secret.Secret) error {
+	for _, model := range s.AllowedModels {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO secret_models (secret, model) VALUES (?, ?)", s.ID, model); err != nil {
+			return err
+		}
+	}
 	for _, site := range s.Sites {
 		if _, err := tx.ExecContext(ctx, "INSERT INTO secret_sites (secret, site) VALUES (?, ?)", s.ID, site); err != nil {
 			return err

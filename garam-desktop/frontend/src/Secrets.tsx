@@ -1,20 +1,33 @@
-import { Badge } from "@garam/design/ui/badge";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   type HubCore,
+  Kind,
+  type Participant,
   type Secret,
   type SecretAnswer,
+  SecretKind,
+  SecretProvider,
   SecretState,
 } from "./hub";
 import { useT } from "./i18n";
 import { message } from "./message";
 import type { Word } from "./messages.en";
+import type { Core } from "./place";
 import { nameOf } from "./names";
+import { loginPlaceOf, PlaceLabel, placeOf } from "./secretPlace";
 import { usePolled } from "./usePolled";
+import { WorkspaceKind } from "./workspaceKind";
+
+// The select the forms of this screen share.
+const SELECT = "h-9 rounded-md border bg-background px-2 text-sm font-normal";
+
+// The engine whose login lives in a bot's Claude account, which a bot
+// that names none runs on.
+const CLAUDE = "claude-code";
 
 // What the owner does about a step a secret's answer did not take.
 const unanswered = (t: ReturnType<typeof useT>, answer: SecretAnswer) => {
@@ -37,13 +50,42 @@ const unanswered = (t: ReturnType<typeof useT>, answer: SecretAnswer) => {
 // core says which of them are no site.
 const sitesOf = (text: string) => text.split(/[\s,]+/).filter(Boolean);
 
+// The models typed in the field, one to a line.
+const modelsOf = (text: string) =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+// A limit typed in a field: none is 0, which the core keeps as no limit.
+// NaN is no number, which the core is not asked.
+const limitOf = (text: string) => (text.trim() === "" ? 0 : Number(text));
+const validLimit = (text: string) => {
+  const n = limitOf(text);
+  return Number.isInteger(n) && n >= 0;
+};
+
 // The owner's secrets: each one's name, the sites its value may go to
 // and the bots given it. A value goes in once and is never read back.
-export function Secrets({ core }: { core: HubCore }) {
+export function Secrets({
+  core,
+}: {
+  core: HubCore & Pick<Core, "workspaceDefault">;
+}) {
   const t = useT();
   const { data: secrets, failure, refresh } = usePolled(core.secrets);
-  const names = nameOf(usePolled(core.participants).data);
+  const { data: participants } = usePolled(core.participants);
+  const names = nameOf(participants);
   const [adding, setAdding] = useState(false);
+  // Where a bot with no kind of its own works.
+  const [fallback, setFallback] = useState<WorkspaceKind>();
+  useEffect(() => {
+    core.workspaceDefault().then(setFallback, () => {});
+  }, [core]);
+  // Whether the bot works in an mvmd microVM.
+  const onMvmd = (bot: string) =>
+    (participants?.find((p) => p.id === bot)?.workspaceKind || fallback) ===
+    WorkspaceKind.KindMvmd;
 
   return (
     <section aria-label={t("secrets.title")} className="flex flex-col gap-3">
@@ -87,9 +129,16 @@ export function Secrets({ core }: { core: HubCore }) {
           core={core}
           secret={secret}
           names={names}
+          onMvmd={onMvmd}
           changed={refresh}
         />
       ))}
+      <ClaudeLogins
+        bots={(participants ?? []).filter(
+          (p) => p.kind === Kind.KindBot && (p.harness || CLAUDE) === CLAUDE,
+        )}
+        onMvmd={onMvmd}
+      />
     </section>
   );
 }
@@ -116,6 +165,58 @@ function SitesField({
   );
 }
 
+// The fields of a model key's own options: the models it allows and its
+// limits, each optional.
+function ModelOptions({
+  models,
+  setModels,
+  requests,
+  setRequests,
+  tokens,
+  setTokens,
+}: {
+  models: string;
+  setModels: (value: string) => void;
+  requests: string;
+  setRequests: (value: string) => void;
+  tokens: string;
+  setTokens: (value: string) => void;
+}) {
+  const t = useT();
+  return (
+    <>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">
+        {t("secrets.modelsField")}
+        <Textarea
+          value={models}
+          onChange={(event) => setModels(event.target.value)}
+          spellCheck={false}
+          className="font-mono font-normal"
+        />
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">
+        {t("secrets.requestsField")}
+        <Input
+          inputMode="numeric"
+          value={requests}
+          onChange={(event) => setRequests(event.target.value)}
+          className="font-normal"
+        />
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">
+        {t("secrets.tokensField")}
+        <Input
+          inputMode="numeric"
+          value={tokens}
+          onChange={(event) => setTokens(event.target.value)}
+          className="font-normal"
+        />
+      </label>
+      <p className="text-xs text-muted-foreground">{t("secrets.limitsNote")}</p>
+    </>
+  );
+}
+
 function NewSecretForm({
   core,
   added,
@@ -129,28 +230,51 @@ function NewSecretForm({
   const [name, setName] = useState("");
   // Held only until the secret is kept, which closes the form.
   const [value, setValue] = useState("");
+  const [kind, setKind] = useState(SecretKind.KindModel);
+  const [provider, setProvider] = useState(SecretProvider.ProviderAnthropic);
   const [sites, setSites] = useState("");
+  const [models, setModels] = useState("");
+  const [requests, setRequests] = useState("");
+  const [tokens, setTokens] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const complete =
-    name.trim() !== "" && value !== "" && !!sitesOf(sites).length;
+    name.trim() !== "" &&
+    value !== "" &&
+    (kind !== SecretKind.KindHTTP || !!sitesOf(sites).length) &&
+    (kind !== SecretKind.KindModel ||
+      (validLimit(requests) && validLimit(tokens)));
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!complete) return;
     setBusy(true);
     setFailure(undefined);
-    core.addSecret({ name, value, sites: sitesOf(sites) }).then(
-      (answer) => {
-        if (answer.state === SecretState.SecretDone) return added();
-        setFailure(unanswered(t, answer));
-        setBusy(false);
-      },
-      (error) => {
-        setFailure(t("secrets.addFailed", { reason: message(error) }));
-        setBusy(false);
-      },
-    );
+    const model = kind === SecretKind.KindModel;
+    core
+      .addSecret({
+        name,
+        value,
+        kind,
+        provider: model ? provider : undefined,
+        allowedModels: model ? modelsOf(models) : [],
+        limits: {
+          requestsPerMinute: model ? limitOf(requests) : 0,
+          tokensPerDay: model ? limitOf(tokens) : 0,
+        },
+        sites: kind === SecretKind.KindHTTP ? sitesOf(sites) : [],
+      })
+      .then(
+        (answer) => {
+          if (answer.state === SecretState.SecretDone) return added();
+          setFailure(unanswered(t, answer));
+          setBusy(false);
+        },
+        (error) => {
+          setFailure(t("secrets.addFailed", { reason: message(error) }));
+          setBusy(false);
+        },
+      );
   };
 
   return (
@@ -160,6 +284,24 @@ function NewSecretForm({
       className="rounded-xl border bg-card p-4"
     >
       <fieldset disabled={busy} className="flex flex-col gap-4">
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
+          {t("secrets.kind")}
+          <select
+            value={kind}
+            onChange={(event) => setKind(event.target.value as SecretKind)}
+            className={SELECT}
+          >
+            <option value={SecretKind.KindModel}>
+              {t("secrets.kind.model")}
+            </option>
+            <option value={SecretKind.KindHTTP}>
+              {t("secrets.kind.http")}
+            </option>
+            <option value={SecretKind.KindOther}>
+              {t("secrets.kind.other")}
+            </option>
+          </select>
+        </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           {t("secrets.name")}
           <Input
@@ -178,7 +320,38 @@ function NewSecretForm({
             className="font-normal"
           />
         </label>
-        <SitesField value={sites} onChange={setSites} />
+        {kind === SecretKind.KindHTTP && (
+          <SitesField value={sites} onChange={setSites} />
+        )}
+        {kind === SecretKind.KindModel && (
+          <>
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              {t("secrets.provider")}
+              <select
+                value={provider}
+                onChange={(event) =>
+                  setProvider(event.target.value as SecretProvider)
+                }
+                className={SELECT}
+              >
+                <option value={SecretProvider.ProviderAnthropic}>
+                  {t("secrets.provider.anthropic")}
+                </option>
+                <option value={SecretProvider.ProviderOpenAI}>
+                  {t("secrets.provider.openai")}
+                </option>
+              </select>
+            </label>
+            <ModelOptions
+              models={models}
+              setModels={setModels}
+              requests={requests}
+              setRequests={setRequests}
+              tokens={tokens}
+              setTokens={setTokens}
+            />
+          </>
+        )}
         {failure && (
           <p role="alert" className="text-xs text-danger">
             {failure}
@@ -201,11 +374,13 @@ function SecretCard({
   core,
   secret,
   names,
+  onMvmd,
   changed,
 }: {
   core: HubCore;
   secret: Secret;
   names: (id: string) => string;
+  onMvmd: (bot: string) => boolean;
   changed: () => void;
 }) {
   const t = useT();
@@ -216,6 +391,15 @@ function SecretCard({
   const [failure, setFailure] = useState<string>();
   const sites = secret.sites ?? [];
   const uses = secret.uses ?? [];
+  const model = secret.kind === SecretKind.KindModel;
+  const http = secret.kind === SecretKind.KindHTTP;
+  const allowed = secret.allowedModels ?? [];
+  // The fields' text while a model key's options are being changed.
+  const [options, setOptions] = useState<{
+    models: string;
+    requests: string;
+    tokens: string;
+  }>();
 
   const step = (
     failed: Word,
@@ -249,12 +433,39 @@ function SecretCard({
           name: secret.name,
           value: "",
           sites: sitesOf(draft),
+          allowedModels: allowed,
+          limits: secret.limits,
         }),
       () => setDraft(undefined),
     );
   };
+  const saveOptions = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (
+      !options ||
+      !validLimit(options.requests) ||
+      !validLimit(options.tokens)
+    )
+      return;
+    step(
+      "secrets.optionsFailed",
+      () =>
+        core.changeSecret(secret.id, {
+          name: secret.name,
+          value: "",
+          sites,
+          allowedModels: modelsOf(options.models),
+          limits: {
+            requestsPerMinute: limitOf(options.requests),
+            tokensPerDay: limitOf(options.tokens),
+          },
+        }),
+      () => setOptions(undefined),
+    );
+  };
   const close = () => {
     setDraft(undefined);
+    setOptions(undefined);
     setRemoving(false);
     setFailure(undefined);
   };
@@ -265,7 +476,80 @@ function SecretCard({
       className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3"
     >
       <h2 className="text-sm font-semibold break-words">{secret.name}</h2>
-      {draft === undefined ? (
+      <p className="text-xs text-muted-foreground">
+        {t(`secrets.kind.${secret.kind}` as Word)}
+        {model && ` · ${t(`secrets.provider.${secret.provider}` as Word)}`}
+      </p>
+      {model && options === undefined && (
+        <>
+          {allowed.length > 0 && (
+            <ul
+              aria-label={t("secrets.allowedModels")}
+              className="flex flex-wrap gap-1"
+            >
+              {allowed.map((m) => (
+                <li
+                  key={m}
+                  className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs break-all"
+                >
+                  {m}
+                </li>
+              ))}
+            </ul>
+          )}
+          {(secret.limits.requestsPerMinute > 0 ||
+            secret.limits.tokensPerDay > 0) && (
+            <ul
+              aria-label={t("secrets.limits")}
+              className="flex flex-wrap gap-x-3 text-xs text-muted-foreground"
+            >
+              {secret.limits.requestsPerMinute > 0 && (
+                <li>
+                  {t("secrets.requestsLimit", {
+                    count: secret.limits.requestsPerMinute,
+                  })}
+                </li>
+              )}
+              {secret.limits.tokensPerDay > 0 && (
+                <li>
+                  {t("secrets.tokensLimit", {
+                    count: secret.limits.tokensPerDay,
+                  })}
+                </li>
+              )}
+            </ul>
+          )}
+        </>
+      )}
+      {options !== undefined && (
+        <form onSubmit={saveOptions} aria-label={t("secrets.changeOptions")}>
+          <fieldset disabled={busy} className="flex flex-col gap-2">
+            <ModelOptions
+              models={options.models}
+              setModels={(models) => setOptions({ ...options, models })}
+              requests={options.requests}
+              setRequests={(requests) => setOptions({ ...options, requests })}
+              tokens={options.tokens}
+              setTokens={(tokens) => setOptions({ ...options, tokens })}
+            />
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" size="sm" onClick={close}>
+                {t("secrets.cancel")}
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={
+                  !validLimit(options.requests) || !validLimit(options.tokens)
+                }
+              >
+                {t("secrets.save")}
+              </Button>
+            </div>
+          </fieldset>
+        </form>
+      )}
+      {!http ? null : draft === undefined ? (
         <ul aria-label={t("secrets.sites")} className="flex flex-wrap gap-1">
           {sites.map((site) => (
             <li
@@ -296,15 +580,11 @@ function SecretCard({
           {uses.map((use) => (
             <li key={use.bot} className="flex items-center gap-2 text-sm">
               {names(use.bot)}
+              <PlaceLabel place={placeOf(secret.kind, onMvmd(use.bot))} />
               {!use.protected && (
-                <>
-                  <Badge variant="destructive">
-                    {t("secrets.notProtected")}
-                  </Badge>
-                  <span className="font-mono text-xs text-muted-foreground">
-                    {use.env}
-                  </span>
-                </>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {use.env}
+                </span>
               )}
             </li>
           ))}
@@ -345,20 +625,67 @@ function SecretCard({
           </div>
         </div>
       )}
-      {draft === undefined && !removing && (
+      {draft === undefined && options === undefined && !removing && (
         <div className="flex justify-end gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setDraft(sites.join("\n"))}
-          >
-            {t("secrets.editSites")}
-          </Button>
+          {http && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setDraft(sites.join("\n"))}
+            >
+              {t("secrets.editSites")}
+            </Button>
+          )}
+          {model && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setOptions({
+                  models: allowed.join("\n"),
+                  requests: String(secret.limits.requestsPerMinute || ""),
+                  tokens: String(secret.limits.tokensPerDay || ""),
+                })
+              }
+            >
+              {t("secrets.editOptions")}
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={() => setRemoving(true)}>
             {t("secrets.remove")}
           </Button>
         </div>
       )}
     </article>
+  );
+}
+
+// The bots that sign in to Claude Code, each with where its login lives.
+// garam holds no login, so a place is all there is to show.
+function ClaudeLogins({
+  bots,
+  onMvmd,
+}: {
+  bots: Participant[];
+  onMvmd: (bot: string) => boolean;
+}) {
+  const t = useT();
+  if (bots.length === 0) return null;
+  return (
+    <section
+      aria-label={t("secrets.login")}
+      className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3"
+    >
+      <h2 className="text-sm font-semibold">{t("secrets.login")}</h2>
+      <p className="text-xs text-muted-foreground">{t("secrets.loginAbout")}</p>
+      <ul className="flex flex-col gap-1">
+        {bots.map((bot) => (
+          <li key={bot.id} className="flex items-center gap-2 text-sm">
+            {bot.name}
+            <PlaceLabel place={loginPlaceOf(onMvmd(bot.id))} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

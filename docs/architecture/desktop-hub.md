@@ -311,8 +311,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   token. A listing or a call ends after a minute and after 8 MiB read.
   A tool that reports failing is a failed answer, not an error. The
   connectors screen lists them, and the bots call them, below.
-- `internal/secret/` holds the owner's secrets (ADR-0227): a name, the
-  sites the value may be sent to and the value, with its SQLite code in
+- `internal/secret/` holds the owner's secrets (ADR-0227): a name, its
+  kind (a model key, an http secret or another, ADR-0247), the sites
+  the value may be sent to and the value; a model key also keeps its
+  provider, which fixes its one site, the models it allows and the
+  owner's own limits for their bot, none of them a plan limit. Its
+  SQLite code is in
   `sqlite/` and its keyring in `keyring/`. `hub.db` keeps the name and
   the sites, the Secret Service keyring the value under `secret/` and
   the identifier, and a computer where no keyring answers keeps no
@@ -320,7 +324,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   sets one and never reads it back. A site is a host, or `*.` and a
   domain, with a port where it is not 443. The bots given a secret are
   its `secret.use` grants, and a bot given it with an environment
-  variable's name is listed with that variable and not protected.
+  variable's name is listed with that variable.
   `Environment` reads those variables' values from the keyring when
   the hub gives the bot a message, and `message/daemon/` gives them
   with it to a daemon of interface 12's 0.8.0 or later alone, refusing
@@ -339,9 +343,17 @@ The app around them is [desktop-app.md](./desktop-app.md).
   128 KiB of the body with the value cut out, raw or URL-escaped,
   wherever the site echoed it.
 - The page's secrets screen, under Settings, lists each secret with its
-  sites and the bots given it, marking a use that is not protected. It
-  adds one, changes its sites and removes it once the owner confirms; it
-  changes no name and no value, and gives and takes back none.
+  kind, its sites or its model key's models and limits, and the bots
+  given it, each with where the value lives: "Kept outside the bot", "Inside
+  the isolated bot" or "On this PC as is" (with "Turn on mvmd to isolate
+  it"), chosen from the secret's kind and whether the bot works in an
+  mvmd microVM, and explained when it is pressed (bot ADR 0077
+  decision 6). It lists each Claude bot's login by the same labels and
+  never a value. It asks the kind when it adds a secret, changes a
+  secret's sites, or a model key's models and limits, and removes it
+  once the owner confirms; it changes no name and no value, and gives
+  and takes back none. It shows no model usage: the hub receives no
+  `machine.llm-usage` event yet.
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
   `send_mail`, `list_inbox`, `read_mail`, `list_participants`,
   `list_secrets`, `send_with_secret`,

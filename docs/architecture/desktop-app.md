@@ -88,7 +88,13 @@ ones. Members lists the organization's people with their roles
 hands the owner's ownership over, each through the platform's member
 calls ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-removal-leave-and-ownership-transfer-and-always-keeps-an-owner.md));
 an admin is not offered an owner's row or the owner role, and the
-platform refuses what the role does not allow. Permissions and computers
+platform refuses what the role does not allow. This PC here offers two
+leaves: `OrganizationService.Leave` only forgets the organization on this PC
+and keeps the person's membership; `OrganizationService.LeaveMembership`
+leaves it on the platform (`POST /orgs/{org}/leave`) and nothing else. The
+screen calls it, then `Leave`; a refusal (the last owner must hand
+ownership over first) stops before `Leave`, and a `Leave` that fails
+after the platform accepted is retried alone, never leaving again. Permissions and computers
 are read through `AdministrationService`:
 the organization's permission rules, what the person may do in it as
 `permission-checks` answers (a fixed list of organization-level actions),

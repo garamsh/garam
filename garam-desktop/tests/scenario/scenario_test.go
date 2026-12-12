@@ -1029,3 +1029,4 @@ func (signedIn) SetMemberRole(context.Context, string, string, string) error { r
 func (signedIn) RemoveMember(context.Context, string, string) error { return nil }
 
 func (signedIn) TransferOwnership(context.Context, string, string) error { return nil }
+func (signedIn) LeaveOrg(context.Context, string) error                  { return nil }

@@ -91,6 +91,13 @@ func (s *OrganizationService) TransferOwnership(ctx context.Context, id, member 
 	return s.organizations.TransferOwnership(ctx, id, member)
 }
 
+// LeaveMembership makes the signed-in account leave the organization
+// on the platform. It does not forget the organization on this PC; Leave
+// does.
+func (s *OrganizationService) LeaveMembership(ctx context.Context, id string) error {
+	return s.organizations.LeaveMembership(ctx, id)
+}
+
 // ProductOrganizations is the organizations as products belong to them.
 type ProductOrganizations struct {
 	Organizations organization.Service
@@ -201,4 +208,12 @@ func (a AccountOrganizations) TransferOwnership(ctx context.Context, id, member 
 		return organization.ErrSignedOut
 	}
 	return a.Client.TransferOwnership(ctx, id, member)
+}
+
+// LeaveOrg implements organization.Account.
+func (a AccountOrganizations) LeaveOrg(ctx context.Context, id string) error {
+	if a.Client == nil {
+		return organization.ErrSignedOut
+	}
+	return a.Client.LeaveOrg(ctx, id)
 }

@@ -24,6 +24,11 @@ export const organizationCore = {
   leaveOrganization: async (id: string) => {
     await OrganizationService.Leave(id);
   },
+  // Leaves on the platform only; leaveOrganization then forgets it on
+  // this PC. The last owner is refused.
+  leaveMembership: async (id: string) => {
+    await OrganizationService.LeaveMembership(id);
+  },
   // An empty bot returns to the default representative.
   setRepresentative: async (id: string, bot: string) =>
     await OrganizationService.SetRepresentative(id, bot),

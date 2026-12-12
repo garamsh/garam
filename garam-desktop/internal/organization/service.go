@@ -29,6 +29,8 @@ type Account interface {
 	RemoveMember(ctx context.Context, id, member string) error
 	// TransferOwnership hands the account's ownership of id to member.
 	TransferOwnership(ctx context.Context, id, member string) error
+	// LeaveOrg ends the account's membership of id.
+	LeaveOrg(ctx context.Context, id string) error
 }
 
 // Participants is who can be shown to an organization.
@@ -77,6 +79,10 @@ type Service interface {
 	RemoveMember(ctx context.Context, id, member string) error
 	// TransferOwnership hands the account's ownership of id to member.
 	TransferOwnership(ctx context.Context, id, member string) error
+	// LeaveMembership ends the account's membership of id on the
+	// platform only. Leave then forgets id on this PC; the two are
+	// apart so a failed forget is retried without leaving again.
+	LeaveMembership(ctx context.Context, id string) error
 }
 
 type service struct {
@@ -148,6 +154,13 @@ func (s *service) TransferOwnership(ctx context.Context, id, member string) erro
 		return ErrSignedOut
 	}
 	return s.account.TransferOwnership(ctx, id, member)
+}
+
+func (s *service) LeaveMembership(ctx context.Context, id string) error {
+	if !s.account.SignedIn(ctx) {
+		return ErrSignedOut
+	}
+	return s.account.LeaveOrg(ctx, id)
 }
 
 func (s *service) Overview(ctx context.Context) (Overview, error) {

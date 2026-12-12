@@ -220,6 +220,113 @@ test("leaves only once confirmed", async () => {
   await vi.waitFor(() => expect(changed).toHaveBeenCalled());
 });
 
+test("leaves the membership only once confirmed, then this PC forgets it", async () => {
+  const leaveMembership = vi.fn(async () => {});
+  const leaveOrganization = vi.fn(async () => {});
+  const { changed } = show("here", { leaveMembership, leaveOrganization });
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Leave Acme as a member" }),
+  );
+
+  expect(
+    within(await screen.findByRole("alertdialog")).getByText(
+      /You lose access to Acme on every PC/,
+    ),
+  ).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(leaveMembership).not.toHaveBeenCalled();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Leave Acme as a member" }),
+  );
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "Leave the organization",
+    }),
+  );
+
+  await vi.waitFor(() => expect(leaveMembership).toHaveBeenCalledWith("o1"));
+  await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+  expect(leaveOrganization).toHaveBeenCalledWith("o1");
+});
+
+test("tells the last owner what the platform refused and stays in the organization", async () => {
+  const leaveMembership = vi.fn(async () => {
+    throw new Error(
+      "the last owner cannot leave; hand the ownership over first",
+    );
+  });
+  const leaveOrganization = vi.fn(async () => {});
+  const { changed } = show("here", { leaveMembership, leaveOrganization });
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Leave Acme as a member" }),
+  );
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "Leave the organization",
+    }),
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Could not leave Acme: the last owner cannot leave; hand the ownership over first",
+  );
+  expect(changed).not.toHaveBeenCalled();
+  expect(leaveOrganization).not.toHaveBeenCalled();
+});
+
+test("leaves the membership once however often confirm is clicked", async () => {
+  const leaveMembership = vi.fn(() => new Promise<void>(() => {}));
+  show("here", { leaveMembership });
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Leave Acme as a member" }),
+  );
+  const confirm = within(await screen.findByRole("alertdialog")).getByRole(
+    "button",
+    { name: "Leave the organization" },
+  );
+
+  fireEvent.click(confirm);
+  fireEvent.click(confirm);
+
+  expect(leaveMembership).toHaveBeenCalledTimes(1);
+  expect((confirm as HTMLButtonElement).disabled).toBe(true);
+});
+
+test("says it left but could not forget it here, and a retry only forgets", async () => {
+  const leaveMembership = vi.fn(async () => {});
+  const leaveOrganization = vi
+    .fn<(id: string) => Promise<void>>()
+    .mockRejectedValueOnce(new Error("disk is full"))
+    .mockResolvedValue(undefined);
+  const { changed } = show("here", { leaveMembership, leaveOrganization });
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Leave Acme as a member" }),
+  );
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "Leave the organization",
+    }),
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "You left Acme, but this PC could not forget it: disk is full. Use “Leave Acme” to forget it here.",
+  );
+  expect(changed).not.toHaveBeenCalled();
+  expect(
+    screen.queryByRole("button", { name: "Leave Acme as a member" }),
+  ).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Leave Acme" }));
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "Leave",
+    }),
+  );
+
+  await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+  expect(leaveMembership).toHaveBeenCalledTimes(1);
+  expect(leaveOrganization).toHaveBeenCalledTimes(2);
+});
+
 test("says there is no bot to choose on a PC without one", async () => {
   show("here", { participants: async () => [] });
 
@@ -344,7 +451,12 @@ test("lists the person's sections first and opens AI accounts with the Claude lo
   expect(
     await screen.findByRole("heading", { level: 1, name: "AI accounts" }),
   ).toBeDefined();
-  expect(navItems("Me")).toEqual(["Profile", "AI accounts", "Notifications", "Look and language"]);
+  expect(navItems("Me")).toEqual([
+    "Profile",
+    "AI accounts",
+    "Notifications",
+    "Look and language",
+  ]);
   expect(
     await screen.findByText("Signed in as sam@example.com."),
   ).toBeDefined();

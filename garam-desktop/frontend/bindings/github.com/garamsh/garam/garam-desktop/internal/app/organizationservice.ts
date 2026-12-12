@@ -49,6 +49,15 @@ export function Leave(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * LeaveMembership makes the signed-in account leave the organization
+ * on the platform. It does not forget the organization on this PC; Leave
+ * does.
+ */
+export function LeaveMembership(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1607076417, id);
+}
+
+/**
  * Members answers the organization's people with their roles.
  */
 export function Members(id: string): $CancellablePromise<organization$0.Member[] | null> {

@@ -70,10 +70,10 @@ func newFake() *fakeMvmd {
 var gateway = netip.MustParseAddr("10.200.0.1")
 
 // newTestProvider returns a provider over f that writes files, as it will over a mvmd with
-// mvmd#854, and dials the Machines f's policy admits to an echo.
+// mvmd#854, and reads a bounded file through no link as the place states of its mvmd, and dials the Machines f's policy admits to an echo.
 func newTestProvider(t *testing.T, f *fakeMvmd, place string) *Provider {
 	t.Helper()
-	p := newProvider(Config{Place: place, Gateway: gateway, RootDiskBytes: 1 << 30}, f)
+	p := newProvider(Config{Place: place, Gateway: gateway, RootDiskBytes: 1 << 30, BoundedRead: true}, f)
 	p.writes = true
 	p.dialer = f.dial
 

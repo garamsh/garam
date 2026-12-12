@@ -15,7 +15,9 @@ const image = "registry.example.test/conformance@sha256:000000000000000000000000
 // machineapifake, registered with a one-time token, its Dial through a stand-in for mvm-proxy.
 func TestConformance_Machineapifake(t *testing.T) {
 	f := newFleet(t)
-	p := run(t, f.config(&memoryStore{}, nil))
+	cfg := f.config(&memoryStore{}, nil)
+	cfg.BoundedRead = true // machineapifake holds no link, so the place's statement holds on it
+	p := run(t, cfg)
 	conformance.Run(t, conformance.Subject{
 		Provider:  p,
 		Image:     image,

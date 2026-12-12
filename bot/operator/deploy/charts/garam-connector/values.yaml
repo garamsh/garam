@@ -100,6 +100,10 @@ connector:
       key: ca.crt
     # rootDiskBytes is the root disk of every workspace's Machine, in bytes.
     rootDiskBytes: 0
+    # boundedRead states that the Machine API's file read (the naru provider's) follows no symbolic
+    # link, so a Bot's memory is served over these workspaces (interface 3 READ-1). Leave it false
+    # until garamsh/mvmd#1020 is released and the fleet runs it.
+    boundedRead: false
     # egress are the address ranges and ports the connector reaches orch and mvm-proxy at:
     # a list of {cidr, port}.
     egress: []

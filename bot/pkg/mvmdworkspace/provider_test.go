@@ -2,6 +2,7 @@ package mvmdworkspace
 
 import (
 	"context"
+	"io"
 	"net/netip"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	mvmd "github.com/garamsh/mvmd/lib/runtimeapi/v1alpha2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/conformance"
@@ -192,4 +194,76 @@ func TestConfigCheck_RefusesAConfigWithoutWhatItNeeds(t *testing.T) {
 	} {
 		assert.Error(t, cfg.check(), name)
 	}
+}
+
+func TestReadFileBounded_ReportsAndServesOnlyWhereThePlaceStatesNoLinkIsFollowed(t *testing.T) {
+	f := newFake()
+	off := newProvider(Config{Place: "test", Gateway: gateway, RootDiskBytes: 1 << 30}, f)
+	off.writes = true
+	_, _, err := off.Create(t.Context(), "ws", testSpec())
+	require.NoError(t, err)
+	require.NoError(t, off.WriteFile(t.Context(), "ws", "/workspace/a", []byte("abc")))
+
+	caps, err := off.Capabilities(t.Context())
+	require.NoError(t, err)
+	assert.False(t, caps.BoundedRead)
+	_, err = off.ReadFileBounded(t.Context(), "ws", "/workspace/a", 10)
+	assert.ErrorIs(t, err, v1alpha1.ErrUnsupported)
+
+	on := newTestProvider(t, f, "test")
+	caps, err = on.Capabilities(t.Context())
+	require.NoError(t, err)
+	assert.True(t, caps.BoundedRead)
+	got, err := on.ReadFileBounded(t.Context(), "ws", "/workspace/a", 3)
+	require.NoError(t, err)
+	assert.Equal(t, "abc", string(got))
+}
+
+// chunkedRead answers every read with ten chunks of four bytes and counts the chunks received.
+type chunkedRead struct {
+	*fakeMvmd
+	received *int
+}
+
+type countingStream struct {
+	grpc.ClientStream
+	left     int
+	received *int
+}
+
+func (s *countingStream) Recv() (*mvmd.ReadFileResponse, error) {
+	if s.left == 0 {
+		return nil, io.EOF
+	}
+	s.left--
+	*s.received++
+
+	return &mvmd.ReadFileResponse{Chunk: []byte("abcd")}, nil
+}
+
+func (c chunkedRead) ReadFile(context.Context, *mvmd.ReadFileRequest, ...grpc.CallOption) (grpc.ServerStreamingClient[mvmd.ReadFileResponse], error) {
+	return &countingStream{left: 10, received: c.received}, nil
+}
+
+func TestReadFileBounded_StopsReadingTheStreamAtTheBound(t *testing.T) {
+	var received int
+	f := newFake()
+	p := newTestProvider(t, f, "test")
+	_, _, err := p.Create(t.Context(), "ws", testSpec())
+	require.NoError(t, err)
+	p.client = chunkedRead{fakeMvmd: f, received: &received}
+
+	got, err := p.ReadFileBounded(t.Context(), "ws", "/workspace/a", 40)
+	require.NoError(t, err, "control: a file of exactly the bound is read whole")
+	assert.Len(t, got, 40)
+	assert.Equal(t, 10, received)
+
+	received = 0
+	got, err = p.ReadFileBounded(t.Context(), "ws", "/workspace/a", 5)
+	assert.ErrorIs(t, err, v1alpha1.ErrFileTooLarge)
+	assert.Empty(t, got, "nothing of a longer file")
+	assert.Equal(t, 2, received, "the stream is left at the first chunk that passes the bound")
+
+	_, err = p.ReadFileBounded(t.Context(), "ws", "/workspace/a", 0)
+	assert.ErrorIs(t, err, v1alpha1.ErrInvalid)
 }

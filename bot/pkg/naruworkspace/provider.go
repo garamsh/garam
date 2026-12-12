@@ -42,6 +42,13 @@ type Config struct {
 	// RootDiskBytes is the root disk of every Machine, the place's configuration (README §Mapping
 	// onto naru's Machine API).
 	RootDiskBytes uint64
+	// BoundedRead states that the Machine API's file read follows no symbolic link at any component
+	// of the path, which READ-1 needs and the Machine API's read cannot be asked: it carries no
+	// such rule and no bound. The provider holds the bound itself, by reading the response only to
+	// limit+1 bytes, but a link is the host's to refuse, so a place whose Machine API does not read
+	// so leaves this false and the workspace reports no BoundedRead. It waits for garamsh/mvmd#1020,
+	// which asks the Machine API's read to refuse links.
+	BoundedRead bool
 	// Warn reports what the place's operator must act on: a certificate that renews no more.
 	Warn func(message string)
 	// Log receives what the provider does. It is never given a key, a certificate or a token.
@@ -56,10 +63,13 @@ type Config struct {
 // Provider implements v1alpha1.Provider over naru's Machine API, as one caller. Establish it
 // before any other call, and Run it to follow the Machines' status and renew its certificate.
 type Provider struct {
-	cfg  Config
-	api  *machineapi.Client
-	anon *machineapi.Client
-	pair atomic.Pointer[tls.Certificate]
+	cfg Config
+	api *machineapi.Client
+	// caller is the http.Client api sends through, which ReadFileBounded uses to read a file's
+	// response only as far as the bound.
+	caller *http.Client
+	anon   *machineapi.Client
+	pair   atomic.Pointer[tls.Certificate]
 
 	credMu sync.Mutex
 	cred   Credential
@@ -104,7 +114,8 @@ func New(cfg Config) (*Provider, error) {
 	}
 	p := &Provider{cfg: cfg, record: map[v1alpha1.Name]*entry{}}
 	var err error
-	if p.api, err = machineapi.New(cfg.URL, p.httpClient(true)); err != nil {
+	p.caller = p.httpClient(true)
+	if p.api, err = machineapi.New(cfg.URL, p.caller); err != nil {
 		return nil, fmt.Errorf("naruworkspace: %w", err)
 	}
 	if p.anon, err = machineapi.New(cfg.URL, p.httpClient(false)); err != nil {
@@ -161,9 +172,9 @@ func (p *Provider) Run(ctx context.Context) error {
 }
 
 // Capabilities reports what README §Mapping onto naru's Machine API states: snapshots of the
-// volume, egress rules, and no exec input.
+// volume, egress rules, no exec input, and BoundedRead as the place configured it.
 func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) {
-	return v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: false, Labels: false}, nil
+	return v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: false, Labels: false, BoundedRead: p.cfg.BoundedRead}, nil
 }
 
 // list replaces the record with the Machines orch lists, and follows the log from the cursor the

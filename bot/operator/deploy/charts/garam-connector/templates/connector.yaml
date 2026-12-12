@@ -109,6 +109,9 @@ spec:
             {{- fail "connector.mvmd.rootDiskBytes is required where connector.mvmd is enabled" }}
             {{- end }}
             - --mvmd-root-disk-bytes={{ .rootDiskBytes | int64 }}
+            {{- if .boundedRead }}
+            - --mvmd-bounded-read
+            {{- end }}
             - --connector-deployment={{ $.Release.Name }}-connector
             {{- end }}
             {{- end }}

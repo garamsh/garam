@@ -1688,6 +1688,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/registered-bots/{bot}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the registered bot's conversations. Presents the bot's credential.
+         * @description The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
+         */
+        get: operations["listBotChats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}/chat/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one conversation of the registered bot. Presents the bot's credential.
+         * @description The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, with `before` and `next` as there. A participant who has left keeps the chat readable with `canPost` false.
+         */
+        get: operations["listBotChatMessages"];
+        put?: never;
+        /**
+         * Say something as the registered bot. Presents the bot's credential.
+         * @description The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member or bot of the organization, or a group the bot is in.
+         */
+        post: operations["postBotChatMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}/chat/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a conversation of the registered bot read. Presents the bot's credential.
+         * @description The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
+         */
+        post: operations["readBotChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/registered-bots/{bot}/credential": {
         parameters: {
             query?: never;
@@ -1699,7 +1763,7 @@ export interface paths {
         put?: never;
         /**
          * Issue the credential a registered bot acts with. Requires the registration's owner.
-         * @description For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
+         * @description For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail, chat and access routes and nothing else, and the owner's session reaches none of them.
          */
         post: operations["issueRegisteredBotCredential"];
         delete?: never;
@@ -4562,7 +4626,7 @@ export interface components {
         RegisteredBotCredential: {
             /** @description The registered bot's GRN. */
             bot: string;
-            /** @description The credential, presented as `Authorization: Bearer <token>` on the bot's mail and access routes. Answered once. */
+            /** @description The credential, presented as `Authorization: Bearer <token>` on the bot's mail, chat and access routes. Answered once. */
             token: string;
         };
         BotAccessBody: {
@@ -8404,6 +8468,137 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotChats: {
+        parameters: {
+            query?: {
+                /** @description The `next` of the page before, to read the page after it. Opaque. */
+                before?: components["parameters"]["chatBefore"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotChatMessages: {
+        parameters: {
+            query: {
+                /** @description The GRN of the other member or bot, or of the group. */
+                with: components["parameters"]["chatWith"];
+                /** @description The `next` of the page before, to read the page after it. Opaque. */
+                before?: components["parameters"]["chatBefore"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The messages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    postBotChatMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatDraft"];
+            };
+        };
+        responses: {
+            /** @description The message. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    readBotChat: {
+        parameters: {
+            query: {
+                /** @description The GRN of the other member or bot, or of the group. */
+                with: components["parameters"]["chatWith"];
+                /** @description The identifier of the last message of the conversation the caller was shown. */
+                upTo: components["parameters"]["chatUpTo"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked read. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

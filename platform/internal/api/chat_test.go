@@ -477,3 +477,114 @@ func TestChat_AReadMarkStopsAtTheMessageTheReaderWasShown(t *testing.T) {
 
 	assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", f.path("/chat/read?with="+admin), "", f.member).Code, "upTo is required")
 }
+
+// chatBot registers a bot, collects its credential and makes it a
+// participant of the chat, the way an accepted registration is.
+func (f *chatFixture) chatBot(t *testing.T) (apigen.RegisteredBot, string) {
+	t.Helper()
+	bot, token := f.activeBot(t)
+	f.store.participants[orgGRNOf(f.slug)][bot.Grn] = true
+	return bot, token
+}
+
+// TestChat_ARegisteredBotReadsAndAnswersItsChatWithItsOwnCredential holds
+// #2846: a member writes to the bot, the bot lists, reads, answers and marks
+// read with its credential, and the member reads the answer from the bot.
+func TestChat_ARegisteredBotReadsAndAnswersItsChatWithItsOwnCredential(t *testing.T) {
+	f := newChatFixture(t)
+	bot, token := f.chatBot(t)
+	member := userGRNOf("member-sub").String()
+	asked := f.say(t, f.member, bot.Grn, "review #12")
+	chatPath := f.botPath(bot, "/chat")
+
+	rec := f.bearerDo(t, "GET", chatPath, "", token)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	list := decodeBody[apigen.ChatList](t, rec)
+	require.Len(t, list.Conversations, 1)
+	assert.Equal(t, member, list.Conversations[0].With)
+	assert.Equal(t, 1, list.Unread)
+
+	rec = f.bearerDo(t, "GET", chatPath+"/messages?with="+member, "", token)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	read := decodeBody[apigen.ChatMessageList](t, rec)
+	require.Len(t, read.Messages, 1)
+	assert.Equal(t, "review #12", read.Messages[0].Body)
+	assert.True(t, read.CanPost)
+
+	rec = f.bearerDo(t, "POST", chatPath+"/messages", `{"to":"`+member+`","body":"looks fine","repliedTo":"`+asked.Id+`","sender":"`+member+`"}`, token)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	answer := decodeBody[apigen.ChatMessage](t, rec)
+	assert.Equal(t, bot.Grn, answer.Sender, "the sender is the bot, whatever the body says")
+	assert.Equal(t, asked.Id, *answer.RepliedTo)
+
+	assert.Equal(t, http.StatusNoContent, f.bearerDo(t, "POST", chatPath+"/read?with="+member+"&upTo="+asked.Id, "", token).Code)
+	assert.Equal(t, 0, decodeBody[apigen.ChatList](t, f.bearerDo(t, "GET", chatPath, "", token)).Unread)
+
+	seen := decodeBody[apigen.ChatMessageList](t, f.do(t, "GET", f.path("/chat/messages?with="+bot.Grn), "", f.member)).Messages
+	require.Len(t, seen, 2)
+	assert.Equal(t, "looks fine", seen[1].Body)
+	assert.Equal(t, 1, f.list(t, f.member).Unread, "the member has the bot's answer to read")
+}
+
+// TestChat_OnlyTheBotsCredentialOpensTheBotsChat holds that a session, the
+// credential of another bot and one of another organization read and write
+// none of it, and that a bot sees none of what others say to each other.
+func TestChat_OnlyTheBotsCredentialOpensTheBotsChat(t *testing.T) {
+	f := newChatFixture(t)
+	bot, token := f.chatBot(t)
+	other, otherToken := f.activeBot(t)
+	member, admin := userGRNOf("member-sub").String(), userGRNOf("admin-sub").String()
+	f.say(t, f.member, bot.Grn, "for the bot")
+	f.say(t, f.member, admin, "between the two of us")
+	chatPath := f.botPath(bot, "/chat")
+	routes := []struct{ method, path, body string }{
+		{"GET", chatPath, ""},
+		{"GET", chatPath + "/messages?with=" + member, ""},
+		{"POST", chatPath + "/messages", `{"to":"` + member + `","body":"x"}`},
+		{"POST", chatPath + "/read?with=" + member + "&upTo=x", ""},
+	}
+	for name, cookie := range map[string]*http.Cookie{"the owner": f.member, "an administrator": f.admin, "a member": f.reader} {
+		for _, r := range routes {
+			assert.Equal(t, http.StatusUnauthorized, f.do(t, r.method, r.path, r.body, cookie).Code, "%s on %s %s", name, r.method, r.path)
+		}
+	}
+	for _, r := range routes {
+		assert.Equal(t, http.StatusNotFound, f.bearerDo(t, r.method, r.path, r.body, otherToken).Code,
+			"the credential of %s is not found at %s %s", other.Grn, r.method, r.path)
+		assert.Equal(t, http.StatusUnauthorized, f.bearerDo(t, r.method, r.path, r.body, "garam_rbt_unknown").Code)
+	}
+	assert.Len(t, f.store.messages, 2, "nothing was written by a refused call")
+
+	rec := f.bearerDo(t, "GET", chatPath+"/messages?with="+admin, "", token)
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Empty(t, decodeBody[apigen.ChatMessageList](t, rec).Messages, "the member's talk with an administrator is not the bot's to read")
+	assert.Equal(t, http.StatusNotFound,
+		f.bearerDo(t, "POST", chatPath+"/messages", `{"to":"`+f.group+`","body":"x"}`, token).Code, "nor a group it is not in")
+	assert.Equal(t, http.StatusBadRequest,
+		f.bearerDo(t, "POST", chatPath+"/messages", `{"to":"`+bot.Grn+`","body":"x"}`, token).Code, "nor itself")
+	assert.Equal(t, http.StatusBadRequest,
+		f.bearerDo(t, "POST", chatPath+"/messages", `{"to":"`+member+`","body":" "}`, token).Code, "an empty body")
+	assert.Len(t, decodeBody[apigen.ChatList](t, f.bearerDo(t, "GET", chatPath, "", token)).Conversations, 1)
+
+	assert.Equal(t, http.StatusOK, f.bearerDo(t, "GET", chatPath, "", token).Code)
+	require.Equal(t, http.StatusNoContent, f.do(t, "DELETE", f.botPath(bot, ""), "", f.member).Code)
+	assert.Equal(t, http.StatusUnauthorized, f.bearerDo(t, "GET", chatPath, "", token).Code, "ending the registration revokes the credential")
+}
+
+// TestChat_AMemberCannotWriteToABotWhoseRegistrationEnded holds the other
+// half: what the bot said stays readable and the chat is closed.
+func TestChat_AMemberCannotWriteToABotWhoseRegistrationEnded(t *testing.T) {
+	f := newChatFixture(t)
+	bot, token := f.chatBot(t)
+	member := userGRNOf("member-sub").String()
+	f.say(t, f.member, bot.Grn, "hello")
+	require.Equal(t, http.StatusCreated, f.bearerDo(t, "POST", f.botPath(bot, "/chat/messages"), `{"to":"`+member+`","body":"hi"}`, token).Code)
+
+	f.store.participants[orgGRNOf(f.slug)][bot.Grn] = false
+	rec := f.do(t, "GET", f.path("/chat/messages?with="+bot.Grn), "", f.member)
+	require.Equal(t, http.StatusOK, rec.Code)
+	got := decodeBody[apigen.ChatMessageList](t, rec)
+	assert.Len(t, got.Messages, 2)
+	assert.False(t, got.CanPost)
+	assert.Equal(t, http.StatusNotFound, f.do(t, "POST", f.path("/chat/messages"), `{"to":"`+bot.Grn+`","body":"again"}`, f.member).Code)
+}

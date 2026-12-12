@@ -92,6 +92,13 @@ func (s *service) check(
 func (s *service) send(
 	ctx context.Context, from participant.Participant, action Action, to participant.Participant, about About,
 ) (Answer, error) {
+	refused, err := s.registeredRefuses(ctx, from, to)
+	if err != nil {
+		return "", err
+	}
+	if refused {
+		return AnswerDeny, nil
+	}
 	// 1
 	if from.ID == participant.OwnerID {
 		return AnswerAllow, nil

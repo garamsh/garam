@@ -710,6 +710,11 @@ Where the ADR is silent the hub decides (#2438):
   bot's owner-declared hosts less those the organization denies, kept
   beside the owner's list in the Bot's `garam.sh/declared-egress`
   annotation, bot ADR 0083).
+- `permission.Check` keeps a registered bot's chat, mail and wake to its
+  organization's channel (the participant `org:<org>`): the bot sends
+  to nothing else, is sent to by the owner and that channel alone, and an
+  ended bot sends and is sent nothing; no organization is asked and the
+  deny is not one a grant lifts (bot ADR 0084).
 - garam holds no representative of a joined PC and the organization
   mails none. A bot is offered to an organization one at a time,
   handing over its SOUL alone, and the organization addresses the

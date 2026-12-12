@@ -36,6 +36,7 @@ type service struct {
 	history       History
 	now           func() time.Time
 	organizations orgpolicy.Service
+	registrations Registrations
 }
 
 // Option changes what NewService makes.

@@ -149,7 +149,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	decisions := orgpolicy.NewService(platform, registrations, orgpolicysqlite.New(db), parts.Now,
 		orgpolicy.WithMaxAge(parts.DecisionMaxAge))
 	permissions := permission.NewService(permissionsqlite.New(db), participants, kept, parts.Now,
-		permission.WithOrganizations(decisions))
+		permission.WithOrganizations(decisions), permission.WithRegistrations(registrations))
 	// The secrets ask the messages for a grant, so a message reads its
 	// bot's environment from them once both are made.
 	var secrets secret.Service

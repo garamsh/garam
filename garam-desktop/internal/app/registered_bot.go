@@ -10,6 +10,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
@@ -122,9 +123,14 @@ func (h registeredHub) joined(ctx context.Context, org string) (organization.Joi
 	return organization.Joined{}, organization.ErrUnknown
 }
 
+// correspondentID is the participant standing for an organization's
+// members, which a registered bot's mail is from and its replies are
+// to.
+func correspondentID(org string) string { return "org:" + org }
+
 // Correspondent implements registeredbot.Hub.
 func (h registeredHub) Correspondent(ctx context.Context, org string) (string, error) {
-	id := "org:" + org
+	id := correspondentID(org)
 	return id, h.participants.EnsureCorrespondent(ctx, id, org)
 }
 
@@ -284,6 +290,29 @@ func (l *lateRegistrations) Registration(ctx context.Context, bot string) (strin
 		return "", "", false, err
 	}
 	return r.Organization, r.Slug, true, nil
+}
+
+var _ permission.Registrations = (*lateRegistrations)(nil)
+
+// Standing implements permission.Registrations: whether bot is
+// registered, and the participant for its organization's members.
+func (l *lateRegistrations) Standing(ctx context.Context, bot string) (permission.Standing, string, error) {
+	if l.registered == nil {
+		return "", "", errors.New("the registered bots are not ready")
+	}
+	org, state, found, err := l.registered.Standing(ctx, bot)
+	switch {
+	case err != nil:
+		return "", "", err
+	case !found:
+		return permission.StandingNone, "", nil
+	case state == registeredbot.StateActive:
+		return permission.StandingActive, correspondentID(org), nil
+	case state == registeredbot.StateEnded:
+		return permission.StandingEnded, "", nil
+	}
+	// A registration still waiting has no bot to send or be sent to.
+	return permission.StandingNone, "", nil
 }
 
 // RegisteredBotService is what the page does with the bots this PC runs

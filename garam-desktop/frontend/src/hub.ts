@@ -1,5 +1,6 @@
 import {
   AutomationService,
+  BotPermissionService,
   ConnectorService,
   DocumentService,
   MessageService,
@@ -62,6 +63,8 @@ export type Mail = message.Mail;
 // What a bot asks the owner to grant it.
 export type GrantRequest = message.Request;
 export type Settings = permission.Settings;
+// Who may reach one bot, and the PC-wide limits over them.
+export type { Sender } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 export type Schedule = automation.Schedule;
 export type AutomationDraft = automation.Draft;
 export type Automation = automation.Automation;
@@ -196,6 +199,20 @@ export const hubCore = {
   },
   refuseGrantRequest: async (id: string) => {
     await MessageService.RefuseGrantRequest(id);
+  },
+  botPermissions: async (bot: string) => {
+    const read = await BotPermissionService.Permissions(bot);
+    return {
+      ...read,
+      senders: read.senders ?? [],
+      others: read.others ?? [],
+    };
+  },
+  allowSender: async (bot: string, sender: string) => {
+    await BotPermissionService.Allow(bot, sender);
+  },
+  takeBackSender: async (bot: string, sender: string) => {
+    await BotPermissionService.TakeBack(bot, sender);
   },
   settings: async () => await SettingsService.Settings(),
   setSettings: async (settings: Settings) => {
@@ -359,3 +376,4 @@ export const hubCore = {
 };
 
 export type HubCore = typeof hubCore;
+export type BotPermissions = Awaited<ReturnType<HubCore["botPermissions"]>>;

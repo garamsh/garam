@@ -12,6 +12,12 @@ import * as connectors$0 from "../connectors/models.js";
 import * as document$0 from "../document/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as participant$0 from "../participant/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as permission$0 from "../permission/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as place$0 from "../place/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -93,6 +99,28 @@ export enum AdmitOutcome {
      */
     AdmitFailed = "failed",
 };
+
+/**
+ * BotPermissions is what BotPermissionService answers for one bot.
+ */
+export interface BotPermissions {
+    /**
+     * Senders hold a standing allow, in identifier order.
+     */
+    "senders": Sender[] | null;
+
+    /**
+     * Others are the participants that hold none and may be given one.
+     */
+    "others": participant$0.Participant[] | null;
+
+    /**
+     * Limits are the PC-wide settings, which stand over every allow:
+     * mails an hour and the wake chain's depth and size apply to a
+     * sender whatever it holds.
+     */
+    "limits": permission$0.Settings;
+}
 
 /**
  * ConnectorAnswer is what a step on a connector came to, where the
@@ -597,6 +625,26 @@ export enum SecretState {
      */
     SecretKeyringRefused = "keyringRefused",
 };
+
+/**
+ * Sender is one participant with a standing allow on the bot.
+ */
+export interface Sender {
+    "id": string;
+    "name": string;
+    "kind": participant$0.Kind;
+
+    /**
+     * Actions are what the allow covers, in the order chat, mail, wake.
+     */
+    "actions": permission$0.Action[] | null;
+
+    /**
+     * BotToBotOff says the PC's bot-to-bot switch is off and the sender
+     * is a bot, so none of its allows reaches the bot.
+     */
+    "botToBotOff": boolean;
+}
 
 /**
  * StartOutcome says what asking for the daemon's start came to.

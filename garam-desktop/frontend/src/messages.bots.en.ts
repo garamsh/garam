@@ -37,6 +37,27 @@ export const botsEn = {
   "botConnectors.takeBackFailed": "Couldn’t take it back: {reason}",
   "botConnectors.readFailed": "Couldn’t read the connectors: {reason}",
 
+  "botPermissions.title": "Permissions",
+  "botPermissions.senders": "Allowed to reach {name}",
+  "botPermissions.noSenders": "Nobody has a standing allow yet.",
+  "botPermissions.covers": "Chat, mail and wake",
+  "botPermissions.takeBackNamed": "Take back {name}",
+  "botPermissions.pick": "Who to allow",
+  "botPermissions.allow": "Allow",
+  "botPermissions.botToBotOff":
+    "Not in effect: bots can’t reach each other on this PC.",
+  "botPermissions.limits":
+    "These limits apply to everyone, allowed or not: {mails} mails an hour, wake chains {depth} deep, {wakes} wakes a chain.",
+  "botPermissions.hosts": "Sites it may reach",
+  "botPermissions.noHosts": "No sites yet.",
+  "botPermissions.host": "Site",
+  "botPermissions.addHost": "Add site",
+  "botPermissions.removeHost": "Remove {host}",
+  "botPermissions.badHost": "Write a site name such as example.com.",
+  "botPermissions.waits": "Saving restarts a running bot after its task.",
+  "botPermissions.readFailed": "Couldn’t read the permissions: {reason}",
+  "botPermissions.changeFailed": "Couldn’t change it: {reason}",
+
   "botInbox.title": "{name}’s inbox",
   "botInbox.mailTo": "Mail to {name}",
   "botInbox.mail": "Mail",

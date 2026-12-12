@@ -45,6 +45,14 @@ export function Me(): $CancellablePromise<account$0.Person> {
 }
 
 /**
+ * Notifications reads which desktop notifications the person wants
+ * raised, as their account keeps it.
+ */
+export function Notifications(): $CancellablePromise<account$0.Notifications> {
+    return $Call.ByID(1096742298);
+}
+
+/**
  * Places lists the account's places.
  */
 export function Places(): $CancellablePromise<account$0.Place[] | null> {
@@ -57,6 +65,14 @@ export function Places(): $CancellablePromise<account$0.Place[] | null> {
  */
 export function Rename(name: string): $CancellablePromise<string> {
     return $Call.ByID(1248292992, name);
+}
+
+/**
+ * SetNotification turns one kind of desktop notification on or off with
+ * the person's account and answers all three as it kept them.
+ */
+export function SetNotification(kind: account$0.NotificationKind, on: boolean): $CancellablePromise<account$0.Notifications> {
+    return $Call.ByID(373395413, kind, on);
 }
 
 /**

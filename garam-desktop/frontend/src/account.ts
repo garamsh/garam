@@ -16,6 +16,7 @@ export type SignInCode = account.SignIn;
 export type Orgs = app.OrgsAnswer;
 export type Registration = place.Registration;
 export type Person = account.Person;
+export type Notifications = account.Notifications;
 export type Connection = registration.Connection;
 
 // Where on garam.sh an organization is made, after the address web gives.
@@ -38,6 +39,14 @@ export const accountCore = {
   me: async () => await AccountService.Me(),
   // Changes the person's name; answers the one kept, which is trimmed.
   rename: async (name: string) => await AccountService.Rename(name),
+  // Which desktop notifications are raised, as the account keeps it.
+  notifications: async () => await AccountService.Notifications(),
+  // Turns one kind on or off and answers all three as kept.
+  setNotification: async (kind: keyof account.Notifications, on: boolean) =>
+    await AccountService.SetNotification(
+      kind as account.NotificationKind,
+      on,
+    ),
   // The address of garam in a browser.
   web: async () => await AccountService.Web(),
   orgs: async () => await RegistrationService.Orgs(),

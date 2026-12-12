@@ -30,6 +30,28 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "getMyPreferences", Method: "GET", Path: "/me/preferences",
+		Words: []string{"me", "preferences"}, Verb: "get", Short: "Read the signed-in user's preferences.",
+		Args: []string(nil), FromOrg: false,
+		Columns: []string{"notifications.chats", "notifications.handOffs", "notifications.faults"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetMyPreferencesRequest(server)
+		},
+	},
+	{
+		ID: "updateMyPreferences", Method: "PATCH", Path: "/me/preferences",
+		Words: []string{"me", "preferences"}, Verb: "update", Short: "Change the signed-in user's preferences.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "notifications", In: "body", Kind: "json", Required: false, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"notifications.chats", "notifications.handOffs", "notifications.faults"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewUpdateMyPreferencesRequestWithBody(server, contentType, body)
+		},
+	},
+	{
 		ID: "getRegistry", Method: "GET", Path: "/registry",
 		Words: []string{"registry"}, Verb: "list", Short: "List the services, their types and their actions. Requires a signed-in caller.",
 		Args: []string(nil), FromOrg: false,

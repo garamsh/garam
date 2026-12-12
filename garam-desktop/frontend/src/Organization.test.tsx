@@ -341,7 +341,7 @@ test("lists the person's sections first and opens AI accounts with the Claude lo
   expect(
     await screen.findByRole("heading", { level: 1, name: "AI accounts" }),
   ).toBeDefined();
-  expect(navItems("Me")).toEqual(["Profile", "AI accounts", "Look"]);
+  expect(navItems("Me")).toEqual(["Profile", "AI accounts", "Notifications", "Look"]);
   expect(
     await screen.findByText("Signed in as sam@example.com."),
   ).toBeDefined();

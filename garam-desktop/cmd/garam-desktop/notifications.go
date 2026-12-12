@@ -11,6 +11,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // openBotEvent asks the page to open the screen of the Bot it names.
@@ -46,6 +47,8 @@ type chatOpened struct {
 // notifications, where Wails' service registered by itself would end
 // the start.
 type botNotifications struct {
+	// gate says which kinds the person wants raised.
+	gate     *app.NotifyGate
 	list     func(context.Context) ([]place.Bot, error)
 	messages message.Service
 	titles   app.Titles
@@ -68,7 +71,16 @@ func (b *botNotifications) ServiceStartup(ctx context.Context, options applicati
 			b.open(event, data)
 		}
 	})
+	// The person's settings are read before anything is told, so one they
+	// turned off is not raised by this run's first pass; a read that
+	// fails leaves every kind raised.
+	if err := b.gate.Refresh(ctx); err != nil && !errorx.IsKind(err, errorx.KindUnauthenticated) {
+		log.Printf("notify: %v", err)
+	}
 	send := func(n app.Notification) error {
+		if !b.gate.Allows(n) {
+			return nil
+		}
 		return system.SendNotification(notifications.NotificationOptions{
 			ID:    cmp.Or(n.ID, n.Bot),
 			Title: n.Title,
@@ -76,6 +88,9 @@ func (b *botNotifications) ServiceStartup(ctx context.Context, options applicati
 			Data:  data(n),
 		})
 	}
+	go b.gate.Run(ctx, place.ClockSleep, func(err error) {
+		log.Printf("notify: %v", err)
+	})
 	go app.NewNotifier(b.list, send, place.ClockSleep).Run(ctx, func(err error) {
 		log.Printf("notify: %v", err)
 	})

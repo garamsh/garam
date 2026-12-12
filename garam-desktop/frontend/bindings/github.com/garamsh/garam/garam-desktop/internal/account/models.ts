@@ -48,6 +48,45 @@ export interface Bot {
 }
 
 /**
+ * NotificationKind names one of the notifications.
+ */
+export enum NotificationKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The kinds of notification.
+     */
+    KindChats = "chats",
+    KindHandOffs = "handOffs",
+    KindFaults = "faults",
+};
+
+/**
+ * Notifications says which desktop notifications the person wants
+ * raised. It is kept with the account, so it follows them to any
+ * computer.
+ */
+export interface Notifications {
+    /**
+     * Chats is a bot writing to them or replying.
+     */
+    "chats": boolean;
+
+    /**
+     * HandOffs is an item handed to them.
+     */
+    "handOffs": boolean;
+
+    /**
+     * Faults is a bot that stopped responding or failed to start.
+     */
+    "faults": boolean;
+}
+
+/**
  * Org is an organization the person belongs to.
  */
 export interface Org {

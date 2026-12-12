@@ -92,9 +92,11 @@ export function Permissions({
                 key={one.action}
                 className="flex justify-between gap-3 px-4 py-2.5"
               >
-                <span>{LABELS.has(one.action)
+                <span>
+                  {LABELS.has(one.action)
                     ? t(LABELS.get(one.action) as Word)
-                    : one.action}</span>
+                    : one.action}
+                </span>
                 <span className="font-medium">
                   {t(DECISIONS[one.decision] ?? "permissions.unknown")}
                 </span>

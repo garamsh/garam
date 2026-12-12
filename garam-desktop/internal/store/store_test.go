@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -269,8 +270,10 @@ func TestOpen_FoldsTheTopicThreadsKeptBeforeMigration0039IntoTheOneChat(t *testi
 	files, err := filepath.Glob("migrations/*.sql")
 	require.NoError(t, err)
 	// The hub as it was kept before 0039, with topic threads.
-	before := len(files) - 1
-	require.Contains(t, files[before], "0039_")
+	before := slices.IndexFunc(files, func(file string) bool {
+		return strings.Contains(file, "0039_")
+	})
+	require.NotEqual(t, -1, before, "migration 0039 is among the files")
 	for _, file := range files[:before] {
 		statements, err := os.ReadFile(file)
 		require.NoError(t, err)

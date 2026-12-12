@@ -250,10 +250,6 @@ export const ko: Record<Word, string> = {
   "profile.renameFailed": "이름을 변경하지 못했습니다: {reason}",
 
   "here.title": "이 PC",
-  "here.noBot": "이 PC에 아직 봇이 없습니다.",
-  "here.mainBot": "대표 봇",
-  "here.shown": "조직에 등록한 봇",
-  "here.ownedBy": "소유자: {owner}",
   "here.leaveOrg": "{name} 나가기",
   "here.leaveAsk": "{name}에서 나가시겠습니까?",
   "here.leaveStays": "이 PC의 봇과 문서는 그대로 남습니다.",

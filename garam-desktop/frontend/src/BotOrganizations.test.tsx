@@ -12,8 +12,6 @@ const joined = (over: Partial<Joined>): Joined => ({
   id: "o1",
   name: "Acme",
   joinedAt: "2026-12-11T10:00:00Z",
-  representative: "ada",
-  chosen: false,
   registered: [],
   ...over,
 });
@@ -74,18 +72,7 @@ test("its owner ends the registration from the bot's screen and the row goes", a
   ).toBeDefined();
 });
 
-test("the organization's main bot has no registration to end, and a bot in none says so", async () => {
-  const { unmount } = show(
-    stubCore({ organizations: async () => overview([joined({})]) }),
-    "ada",
-  );
-  expect(
-    await screen.findByText("The main bot for Acme. Owner: Sam."),
-  ).toBeDefined();
-  expect(screen.queryByRole("button", { name: /End registration/ })).toBeNull();
-  expect(screen.getByText(/choose another in Settings/)).toBeDefined();
-  unmount();
-
+test("a bot in no organization says so", async () => {
   show(stubCore({ organizations: async () => overview([joined({})]) }));
   expect(
     await screen.findByText("This bot is not registered with an organization."),

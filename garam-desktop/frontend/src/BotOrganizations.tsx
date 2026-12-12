@@ -15,8 +15,8 @@ export function BotOrganizations({ core, bot }: { core: Core; bot: string }) {
   const { data, refresh } = usePolled(core.organizations);
   const [failure, setFailure] = useState<string>();
   const [ending, setEnding] = useState<string>();
-  const registered = (data?.joined ?? []).filter(
-    (org) => org.registered?.includes(bot) || org.representative === bot,
+  const registered = (data?.joined ?? []).filter((org) =>
+    org.registered?.includes(bot),
   );
 
   const end = async (id: string) => {
@@ -48,33 +48,21 @@ export function BotOrganizations({ core, bot }: { core: Core; bot: string }) {
           className="flex flex-wrap items-center justify-between gap-2 text-sm"
         >
           <span>
-            {t(
-              org.representative === bot
-                ? "botOrganizations.representative"
-                : "botOrganizations.registered",
-              {
-                name: org.name,
-                owner: data?.owner || t("botOrganizations.you"),
-              },
-            )}
+            {t("botOrganizations.registered", {
+              name: org.name,
+              owner: data?.owner || t("botOrganizations.you"),
+            })}
           </span>
-          {org.representative !== bot && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={ending === org.id}
-              onClick={() => void end(org.id)}
-            >
-              {t("botOrganizations.end", { name: org.name })}
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={ending === org.id}
+            onClick={() => void end(org.id)}
+          >
+            {t("botOrganizations.end", { name: org.name })}
+          </Button>
         </div>
       ))}
-      {registered.some((org) => org.representative === bot) && (
-        <p className="text-xs text-muted-foreground">
-          {t("botOrganizations.changeMain")}
-        </p>
-      )}
       <p className="text-xs text-muted-foreground">
         {t("botOrganizations.keeps")}
       </p>

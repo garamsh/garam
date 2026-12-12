@@ -669,22 +669,20 @@ Where the ADR is silent the hub decides (#2438):
   [ADR 0249](./adr/0249-a-personal-bot-is-registered-with-an-organization-the-way-a-person-joins-it-and-its-owner-can-end-the-registration.md)
   for registering a bot rather than publishing it). `internal/organization/` keeps
   each joined organization with garam's identifier for it, its name,
-  when it was joined, the representative bot the owner chose and the
-  bots registered with it, and the one organization the app works in, or
+  when it was joined and the bots registered with it, and the one organization the app works in, or
   none for this PC only; its SQLite code is in `sqlite/`.
 - Joining reads the account's organizations at that moment and refuses
   one it does not list; it makes the joined one current. Joining one
   already joined takes its new name and keeps its settings.
-- The representative is the bot the owner chose and none otherwise: a
-  joined organization is shown no bot by default
-  ([ADR 0258](./adr/0258-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md),
-  narrowing ADR 0225). A registered bot is one of this PC's bots and
-  never the representative.
+- A joined organization is shown a registered bot and no other: a
+  registered bot is a second local bot made from a SOUL, and the
+  owner's own bots are never shown
+  ([ADR 0268](./adr/0268-the-desktop-shows-an-organization-only-a-registered-bot-and-retires-the-owners-own-bot-path.md),
+  amending ADR 0225 and 0249; ADR 0258).
 - Leaving forgets the row, its registered bots and, where it was
   current, the choice; this PC's bots, chats and documents stay.
 - `internal/app/`'s `OrganizationService` binds the overview (current,
-  joined, joinable while signed in), joining, choosing, the
-  representative, the registered bots, ending a bot's registration and leaving. It reads the account
+  joined, joinable while signed in), joining, choosing, ending a bot's registration and leaving. It reads the account
   through `AccountOrganizations`, over `internal/account/`, which the
   domain package does not import.
 - `Role` answers the signed-in account's role in an organization. The

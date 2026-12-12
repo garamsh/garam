@@ -253,10 +253,6 @@ export const en = {
   "profile.renameFailed": "Couldn’t change the name: {reason}",
 
   "here.title": "This PC here",
-  "here.noBot": "No bot on this PC yet.",
-  "here.mainBot": "Main bot",
-  "here.shown": "Bots registered with the organization",
-  "here.ownedBy": "Owner: {owner}",
   "here.leaveOrg": "Leave {name}",
   "here.leaveAsk": "Leave {name}?",
   "here.leaveStays": "This PC’s bots and documents stay.",

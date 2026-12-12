@@ -40,11 +40,8 @@ export const botsEn = {
   "botOrganizations.title": "Organizations",
   "botOrganizations.none": "This bot is not registered with an organization.",
   "botOrganizations.registered": "Registered with {name}. Owner: {owner}.",
-  "botOrganizations.representative": "The main bot for {name}. Owner: {owner}.",
   "botOrganizations.you": "you",
   "botOrganizations.end": "End registration with {name}",
-  "botOrganizations.changeMain":
-    "To stop being an organization’s main bot, choose another in Settings > This PC here.",
   "botOrganizations.keeps":
     "Ending a registration removes the bot from the organization’s members. The bot and its memory stay with you.",
   "botCluster.title": "Where it lives",

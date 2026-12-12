@@ -2223,6 +2223,10 @@ ADRs:
   an organization (`iam:product.order`) or a bot, delivered with the
   item's content, reopened by an ask for changes, with a conversation;
   accepted (#2819, #2818)
+- [0268](./adr/0268-the-desktop-shows-an-organization-only-a-registered-bot-and-retires-the-owners-own-bot-path.md)
+  — the desktop shows an organization a registered bot and no other:
+  `SetRepresentative` and `SetRegistered` are retired, the stored
+  choice cleared; amends 0225 and 0249; accepted (#2799)
 - [0271](./adr/0271-admin-holds-an-overview-members-bots-and-requests-and-people-is-a-directory-of-the-organizations-people-and-bots.md)
   — Admin lists Overview, Members, Bots and Requests, each a section of
   its own, and People is a directory of the organization's people and

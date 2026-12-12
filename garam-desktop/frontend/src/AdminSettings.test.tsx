@@ -32,8 +32,6 @@ function show(
           {
             ...acme,
             joinedAt: "2026-12-11T10:00:00Z",
-            representative: "",
-            chosen: false,
             registered: [],
           },
         ],

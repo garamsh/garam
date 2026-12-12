@@ -28,8 +28,6 @@ const bot = (id: string, name: string) => ({
 const joined = (over: Partial<Joined> = {}): Joined => ({
   ...acme,
   joinedAt: "2026-12-11T10:00:00Z",
-  representative: "ada",
-  chosen: false,
   registered: [],
   ...over,
 });
@@ -163,46 +161,6 @@ test("shows no admin section until the role is known", async () => {
   ).toBeDefined();
 });
 
-test("chooses the main bot and the bots registered with the organization", async () => {
-  const setRepresentative = vi.fn(async () => joined({ representative: "bo" }));
-  const setRegistered = vi.fn(async () => joined({ registered: ["bo"] }));
-  const { changed } = show("here", { setRepresentative, setRegistered });
-
-  const main = await screen.findByRole("combobox", { name: "Main bot" });
-  expect((main as HTMLSelectElement).value).toBe("ada");
-  expect(
-    within(main)
-      .getAllByRole("option")
-      .map((one) => one.textContent),
-  ).toEqual(["Ada", "Bo"]);
-  expect(screen.queryByText("Owner: Sam")).toBeNull();
-  fireEvent.click(screen.getByRole("checkbox", { name: "Bo" }));
-  await vi.waitFor(() =>
-    expect(setRegistered).toHaveBeenCalledWith("o1", ["bo"]),
-  );
-  fireEvent.change(main, { target: { value: "bo" } });
-
-  await vi.waitFor(() =>
-    expect(setRepresentative).toHaveBeenCalledWith("o1", "bo"),
-  );
-  expect(changed).toHaveBeenCalled();
-  expect(screen.queryByRole("checkbox", { name: "Ada" })).toBeNull();
-});
-
-test("shows the failure of a change", async () => {
-  show("here", {
-    setRepresentative: async () => {
-      throw new Error("no such bot");
-    },
-  });
-
-  fireEvent.change(await screen.findByRole("combobox", { name: "Main bot" }), {
-    target: { value: "bo" },
-  });
-
-  expect((await screen.findByRole("alert")).textContent).toBe("no such bot");
-});
-
 test("leaves only once confirmed", async () => {
   const leaveOrganization = vi.fn(async () => {});
   const { changed } = show("here", { leaveOrganization });
@@ -326,13 +284,6 @@ test("says it left but could not forget it here, and a retry only forgets", asyn
   await vi.waitFor(() => expect(changed).toHaveBeenCalled());
   expect(leaveMembership).toHaveBeenCalledTimes(1);
   expect(leaveOrganization).toHaveBeenCalledTimes(2);
-});
-
-test("says there is no bot to choose on a PC without one", async () => {
-  show("here", { participants: async () => [] });
-
-  expect(await screen.findByText("No bot on this PC yet.")).toBeDefined();
-  expect(screen.queryByRole("combobox")).toBeNull();
 });
 
 test("joins an organization of the account from Join / Create", async () => {

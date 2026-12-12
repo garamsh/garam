@@ -156,6 +156,16 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		send(w, map[string]any{"grn": who, "nickname": name})
 	case parts[0] == "me" && len(parts) >= 3 && parts[1] == "default-cluster" && parts[2] == "declarations":
 		f.personal(w, r, parts[3:])
+	case path == "/me/installations":
+		send(w, []map[string]any{
+			{"grn": "grn:user-u1/iam/installation/garam-default-cluster", "botHosting": true},
+			{"grn": "grn:user-u1/iam/installation/garam-bot-connector", "botHosting": true},
+			{"grn": "grn:user-u1/iam/installation/notes", "botHosting": false},
+		})
+	case path == "/me/installations/garam-bot-connector/instances":
+		send(w, []map[string]any{{"grn": "grn:user-u1/iam/instance/lab1", "name": "home lab"}})
+	case parts[0] == "me" && len(parts) >= 6 && parts[1] == "installations" && parts[3] == "instances" && parts[5] == "declarations":
+		f.personal(w, r, parts[6:])
 	case path == "/orgs":
 		off, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 		lim, _ := strconv.Atoi(r.URL.Query().Get("limit"))

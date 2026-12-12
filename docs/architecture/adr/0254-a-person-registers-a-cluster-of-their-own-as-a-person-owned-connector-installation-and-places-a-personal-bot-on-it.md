@@ -69,7 +69,11 @@ requests.
    default instance through these routes is held to `user-<id>` as it is
    through `/me/default-cluster/declarations`. The installation must
    host bots: its app asks to (`requestsBotHosting`), which is all
-   hosting is for a person's installation, as no permit holds it.
+   hosting is for a person's installation, as no permit holds it. A
+   namespace `org-<x>` or `user-<id>` named there is a label of a
+   placement on this cluster and nothing more: it grants no access to
+   that organization or person, and the placement is listed under this
+   instance alone.
 5. **A bot placed there is the person's.** Its owner is the owner of
    the instance it is placed on, and no route here gives an
    organization ownership of it. Registering it with an organization is
@@ -87,9 +91,11 @@ requests.
 
 ## Not decided here
 
-- **The desktop's choice of cluster.** The desktop places on the default
-  cluster (ADR-0252). Offering the person's registered clusters beside
-  it is a client change on routes this ADR gives (#2787).
+- **Registering a cluster from the desktop.** The desktop places a bot
+  on the default cluster (ADR-0252) and on a cluster the person
+  registered, chosen on the bot's screen, through the routes this ADR
+  gives. Installing the connector and making the instance, which
+  answers its registration token, stay with the API and the CLI.
 - **Key listing and revocation, and an instance's update.** An
   organization's routes list and revoke an instance's keys and change
   its name; a person ends a lost key by reissuing the token, which
@@ -104,6 +110,18 @@ requests.
   instance are named, authorized and written as before.
 - `Instance.Owner()` and `Installation.Owner()` name the owner of a
   record, and a consumer reads one of them and not `Organization`.
+- No person-scoped policy entity exists, so the lifecycle skips what
+  an organization's installation does there: uninstalling a person's
+  installation purges no policy entity and withdraws no permit
+  (`Uninstall` and `withdrawFrom` in
+  `platform/internal/app/lifecycle.go`).
+  Deleting an instance or an installation removes its registration
+  token, keys, issued tokens and declarations by the foreign keys, as
+  for an organization's; `personal_cluster_test.go` in
+  `platform/tests/integration` holds it.
+- Migration 000113's down direction is lossy: it deletes a person's
+  instances beyond the first of each installation, with their keys,
+  tokens and declarations, to restore the broader index.
 - A person who deletes their account takes their installation and
   instances with them (`ON DELETE CASCADE`), and the connector deletes
   the objects when it reads the tombstones.
@@ -114,3 +132,7 @@ requests.
   entity for a person is owed, and decision 2's refusal is lifted.
 - People register several installations of one app: decision 1's single
   installation is a limit to drop.
+- The default cluster is told from a registered one by its installation
+  slug (`garam-default-cluster`) in migration 000113's index and in the
+  default instance's `ON CONFLICT` predicate: a second automatic
+  personal app, or a renamed slug, needs a column in place of the slug.

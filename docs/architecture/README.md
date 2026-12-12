@@ -2149,7 +2149,7 @@ ADRs:
   `garam-bot-connector` for themselves under `/me/installations`, makes
   its instances and places a personal bot on one in any namespace,
   decided by the person with no policy asked, so only an app that
-  requests no action; adds to 0250; accepted (#2771; desktop #2787)
+  requests no action; adds to 0250; accepted (#2771; desktop placement #2787)
 - [0255](./adr/0255-a-registered-bot-reads-and-answers-its-mail-with-a-credential-of-its-own-and-the-organization-reads-who-opened-it.md)
   — a registered bot reads, takes and answers its mail with a credential
   of its own (`garam_rbt_`, garam keeps its hash, the owner collects it

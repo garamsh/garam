@@ -29,6 +29,21 @@ export function Bots(): $CancellablePromise<account$0.ClusterBot[] | null> {
 }
 
 /**
+ * BotsAt lists the bots the person placed at at.
+ */
+export function BotsAt(at: account$0.Cluster): $CancellablePromise<account$0.ClusterBot[] | null> {
+    return $Call.ByID(3300915468, at);
+}
+
+/**
+ * Clusters lists the clusters the person registered, which the default
+ * cluster is not one of.
+ */
+export function Clusters(): $CancellablePromise<account$0.Cluster[] | null> {
+    return $Call.ByID(277958528);
+}
+
+/**
  * Place sends the bot of this PC named name to the default cluster, in
  * the person's namespace, as a new bot or the next generation of the
  * one placed before. The bot of this PC stays as it is; what a cluster
@@ -39,9 +54,25 @@ export function Place(name: string): $CancellablePromise<$models.Placed> {
 }
 
 /**
+ * PlaceAt sends the bot as Place does to at, the default cluster for
+ * the zero Cluster or a cluster the person registered. The bot takes
+ * the person's namespace there as well.
+ */
+export function PlaceAt(at: account$0.Cluster, name: string): $CancellablePromise<$models.Placed> {
+    return $Call.ByID(3643963143, at, name);
+}
+
+/**
  * Remove takes the bot named name off the default cluster. The bot of
  * this PC is not touched.
  */
 export function Remove(name: string): $CancellablePromise<void> {
     return $Call.ByID(513644039, name);
+}
+
+/**
+ * RemoveAt takes the bot off at.
+ */
+export function RemoveAt(at: account$0.Cluster, name: string): $CancellablePromise<void> {
+    return $Call.ByID(1288445490, at, name);
 }

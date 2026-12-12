@@ -72,6 +72,15 @@ export const botsEn = {
   "botCluster.left":
     "{name} is declared on the default cluster, and this PC has no bot of that name.",
   "botCluster.leftTakeOff": "Take {name} off the default cluster",
+  "botCluster.where": "Place it on",
+  "botCluster.default": "The default cluster",
+  "botCluster.clusterAt":
+    "On {cluster}, a cluster you registered. It is declared there as you last sent it.",
+  "botCluster.placeAt": "Place on {cluster}",
+  "botCluster.removeAt": "Take off {cluster}",
+  "botCluster.placedAt": "Placed on {cluster}.",
+  "botCluster.removedAt": "Taken off {cluster}. The bot stays on this PC.",
+  "botCluster.readFailedAt": "Couldn’t read {cluster}: {reason}",
   "botCluster.placeFailed": "Couldn’t place it: {reason}",
   "botCluster.removeFailed": "Couldn’t take it off: {reason}",
   "botCluster.readFailed": "Couldn’t read the default cluster: {reason}",

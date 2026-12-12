@@ -226,3 +226,36 @@ func TestCluster_ADownPlatformIsUnavailableOnEveryRoute(t *testing.T) {
 		assert.Equal(t, errorx.KindUnavailable, errorx.KindOf(err), name)
 	}
 }
+
+func TestClusters_ListsTheClustersThePersonRegisteredAndNotTheDefaultOne(t *testing.T) {
+	c, _ := signedIn(t, newFake())
+
+	clusters, err := c.Clusters(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, []account.Cluster{{Installation: "garam-bot-connector", Instance: "lab1", Name: "home lab"}}, clusters,
+		"the default cluster and an installation that hosts no bots are not listed")
+}
+
+func TestPlaceOnClusterAt_WritesUnderTheRegisteredInstanceAndNotTheDefaultRoute(t *testing.T) {
+	f := newFake()
+	c, _ := signedIn(t, f)
+	lab := account.Cluster{Installation: "garam-bot-connector", Instance: "lab1", Name: "home lab"}
+
+	placed, err := c.PlaceOnClusterAt(t.Context(), lab, "mira", botObject("user-u1", "mira"))
+	require.NoError(t, err)
+	assert.Equal(t, account.ClusterBot{Name: "mira", Generation: 1}, placed)
+	again, err := c.PlaceOnClusterAt(t.Context(), lab, "mira", botObject("user-u1", "mira"))
+	require.NoError(t, err)
+	assert.Equal(t, int64(2), again.Generation)
+	bots, err := c.ClusterBotsAt(t.Context(), lab)
+	require.NoError(t, err)
+	assert.Len(t, bots, 1)
+	require.NoError(t, c.RemoveFromClusterAt(t.Context(), lab, "mira"))
+
+	require.NotEmpty(t, f.changes)
+	for _, change := range f.changes {
+		assert.Contains(t, change, "/me/installations/garam-bot-connector/instances/lab1/declarations", change)
+		assert.NotContains(t, change, "default-cluster", change)
+	}
+}

@@ -238,3 +238,55 @@ func TestMyCluster_UninstallingTakesTheInstances(t *testing.T) {
 	rec = f.do(t, "GET", path, "", ada)
 	assert.Equal(t, http.StatusNotFound, rec.Code)
 }
+
+// TestMyCluster_AnInstanceBelongsToItsOwnInstallation holds that an
+// instance of one of a person's installations is not reached through
+// another of theirs, and that an app admitting one instance refuses
+// the second.
+func TestMyCluster_AnInstanceBelongsToItsOwnInstallation(t *testing.T) {
+	f := newFixture(t)
+	ada := f.sessionCookieFor(t, "ada", "Ada")
+	path, _ := registerCluster(t, f, ada)
+
+	solo := connectorApp()
+	solo.GRN, solo.Slug, solo.Name, solo.Instances = grn.New(grn.RootOwner, app.AppType, "solo-connector"), "solo-connector", "solo", app.InstancesOne
+	f.apps.addApp(solo)
+	rec := f.do(t, "POST", mineInstallations, `{"app":"solo-connector"}`, ada)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+
+	through := mineInstallations + "/solo-connector/instances/" + path[len(mineInstallations+"/garam-bot-connector/instances/"):]
+	for _, call := range []struct{ method, path string }{
+		{"GET", through}, {"DELETE", through}, {"POST", through + "/registration-token"}, {"GET", through + "/declarations"},
+	} {
+		rec = f.do(t, call.method, call.path, "", ada)
+		assert.Equal(t, http.StatusNotFound, rec.Code, call.method+" "+call.path+": "+rec.Body.String())
+	}
+
+	rec = f.do(t, "POST", mineInstallations+"/solo-connector/instances", `{}`, ada)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	rec = f.do(t, "POST", mineInstallations+"/solo-connector/instances", `{}`, ada)
+	assert.Equal(t, http.StatusConflict, rec.Code, "the app's one instance: "+rec.Body.String())
+}
+
+// TestMyCluster_ANamespaceNamingAnotherPrincipalStaysOnTheCluster holds
+// that a declaration naming org-<x> or another person's user-<id> on a
+// person's own cluster is a placement on that cluster alone: it reaches
+// no organization's and no other person's list.
+func TestMyCluster_ANamespaceNamingAnotherPrincipalStaysOnTheCluster(t *testing.T) {
+	f := newFixture(t)
+	ada := f.sessionCookieFor(t, "ada", "Ada")
+	bob := f.sessionCookieFor(t, "bob", "Bob")
+	adaPath, _ := registerCluster(t, f, ada)
+	bobPath, _ := registerCluster(t, f, bob)
+
+	for _, namespace := range []string{"org-acme", "user-bob"} {
+		rec := f.do(t, "POST", adaPath+"/declarations", `{"object":`+declaredBotIn(namespace, "x-"+namespace)+`}`, ada)
+		require.Equal(t, http.StatusCreated, rec.Code, namespace+": "+rec.Body.String())
+	}
+	rec := f.do(t, "GET", adaPath+"/declarations", "", ada)
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Len(t, decodeBody[apigen.DeclarationList](t, rec).Declarations, 2)
+	rec = f.do(t, "GET", bobPath+"/declarations", "", bob)
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Empty(t, decodeBody[apigen.DeclarationList](t, rec).Declarations, "user-bob on ada's cluster is not on bob's")
+}

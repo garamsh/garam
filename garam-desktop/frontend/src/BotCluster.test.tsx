@@ -189,3 +189,39 @@ test("says the cluster could not be read, and offers placing all the same", asyn
     screen.getByRole("button", { name: "Place on the default cluster" }),
   ).toBeDefined();
 });
+
+test("places a bot on a cluster the person registered, chosen beside the default one", async () => {
+  const lab = {
+    installation: "garam-bot-connector",
+    instance: "lab1",
+    name: "home lab",
+  };
+  let held: { name: string; generation: number }[] = [];
+  const placeOnCluster = vi.fn(async (name: string) => {
+    held = [{ name, generation: 1 }];
+    return { bot: { name, generation: 1 }, notHosted: [] };
+  });
+  const clusterBots = vi.fn(async () => held);
+  show(stubCore({ clusters: async () => [lab], clusterBots, placeOnCluster }));
+
+  fireEvent.change(await screen.findByLabelText("Place it on"), {
+    target: { value: "lab1" },
+  });
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Place on home lab" }),
+  );
+
+  expect(await screen.findByText("Placed on home lab.")).toBeDefined();
+  expect(placeOnCluster).toHaveBeenCalledWith("mira", lab);
+  expect(clusterBots).toHaveBeenCalledWith(lab);
+  expect(
+    await screen.findByText(/On home lab, a cluster you registered/),
+  ).toBeDefined();
+});
+
+test("offers no choice while the person registered no cluster", async () => {
+  show(stubCore());
+
+  expect(await screen.findByText("On this PC, as is.")).toBeDefined();
+  expect(screen.queryByLabelText("Place it on")).toBeNull();
+});

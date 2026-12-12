@@ -9,6 +9,7 @@ export {
 export type {
     Availability,
     Bot,
+    Cluster,
     ClusterBot,
     Language,
     Notifications,

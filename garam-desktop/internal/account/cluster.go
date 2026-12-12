@@ -21,6 +21,132 @@ type ClusterBot struct {
 	Generation int64 `json:"generation"`
 }
 
+// Cluster names a place the person's bots are placed: the default
+// cluster, which is the zero value, or a cluster the person registered
+// as an installation of their own (ADR-0254).
+type Cluster struct {
+	// Installation is the slug of the person's installation of the
+	// connector, empty for the default cluster.
+	Installation string `json:"installation"`
+	// Instance is the identifier of the instance, empty for the default
+	// cluster.
+	Instance string `json:"instance"`
+	// Name is what the person calls it.
+	Name string `json:"name"`
+}
+
+// Registered reports whether c is a cluster the person registered and
+// not the default one.
+func (c Cluster) Registered() bool { return c.Instance != "" }
+
+// declarations is the person's declarations at one cluster, through the
+// routes that reach it.
+type declarations struct {
+	api *platformsdk.ClientWithResponses
+	at  Cluster
+}
+
+func (d declarations) list(ctx context.Context) (*platformsdk.DeclarationList, *http.Response, []byte, error) {
+	if !d.at.Registered() {
+		resp, err := d.api.ListMyDeclarationsWithResponse(ctx)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		return resp.JSON200, resp.HTTPResponse, resp.Body, nil
+	}
+	resp, err := d.api.ListMyInstanceDeclarationsWithResponse(ctx, d.at.Installation, d.at.Instance)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return resp.JSON200, resp.HTTPResponse, resp.Body, nil
+}
+
+func (d declarations) create(ctx context.Context, body platformsdk.DeclarationWrite) (bool, *http.Response, []byte, error) {
+	if !d.at.Registered() {
+		resp, err := d.api.CreateMyDeclarationWithResponse(ctx, body)
+		if err != nil {
+			return false, nil, nil, err
+		}
+		return resp.JSON201 != nil, resp.HTTPResponse, resp.Body, nil
+	}
+	resp, err := d.api.CreateMyInstanceDeclarationWithResponse(ctx, d.at.Installation, d.at.Instance, body)
+	if err != nil {
+		return false, nil, nil, err
+	}
+	return resp.JSON201 != nil, resp.HTTPResponse, resp.Body, nil
+}
+
+func (d declarations) put(ctx context.Context, id string, body platformsdk.DeclarationWrite) (bool, *http.Response, []byte, error) {
+	if !d.at.Registered() {
+		resp, err := d.api.PutMyDeclarationWithResponse(ctx, id, body)
+		if err != nil {
+			return false, nil, nil, err
+		}
+		return resp.JSON200 != nil || resp.JSON201 != nil, resp.HTTPResponse, resp.Body, nil
+	}
+	resp, err := d.api.PutMyInstanceDeclarationWithResponse(ctx, d.at.Installation, d.at.Instance, id, body)
+	if err != nil {
+		return false, nil, nil, err
+	}
+	return resp.JSON200 != nil || resp.JSON201 != nil, resp.HTTPResponse, resp.Body, nil
+}
+
+func (d declarations) remove(ctx context.Context, id string) (*http.Response, []byte, error) {
+	if !d.at.Registered() {
+		resp, err := d.api.DeleteMyDeclarationWithResponse(ctx, id)
+		if err != nil {
+			return nil, nil, err
+		}
+		return resp.HTTPResponse, resp.Body, nil
+	}
+	resp, err := d.api.DeleteMyInstanceDeclarationWithResponse(ctx, d.at.Installation, d.at.Instance, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	return resp.HTTPResponse, resp.Body, nil
+}
+
+// Clusters lists the clusters the person registered, each instance of
+// each of their installations that hosts bots, and not the default
+// cluster, which every person has and no list names.
+func (c *Client) Clusters(ctx context.Context) ([]Cluster, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	installations, err := api.ListMyInstallationsWithResponse(ctx)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the clusters the person registered", errorx.KindUnavailable)
+	}
+	if installations.JSON200 == nil {
+		return nil, refusal(installations.HTTPResponse, installations.Body)
+	}
+	out := []Cluster{}
+	for _, installation := range *installations.JSON200 {
+		slug := lastSegment(installation.Grn)
+		if !installation.BotHosting || slug == defaultClusterSlug {
+			continue
+		}
+		instances, err := api.ListMyInstancesWithResponse(ctx, slug)
+		if err != nil {
+			return nil, errorx.Wrap(err, "list the clusters the person registered", errorx.KindUnavailable)
+		}
+		if instances.JSON200 == nil {
+			return nil, refusal(instances.HTTPResponse, instances.Body)
+		}
+		for _, instance := range *instances.JSON200 {
+			out = append(out, Cluster{Installation: slug, Instance: lastSegment(instance.Grn), Name: instance.Name})
+		}
+	}
+	return out, nil
+}
+
+// defaultClusterSlug is the slug of the installation every person holds
+// of the default cluster.
+const defaultClusterSlug = "garam-default-cluster"
+
+func lastSegment(g string) string { return g[strings.LastIndex(g, "/")+1:] }
+
 // ClusterNamespace is the namespace the person's bots take on the
 // default cluster, which the platform requires every object of theirs
 // to name: user-<id>.
@@ -39,11 +165,16 @@ func (c *Client) ClusterNamespace(ctx context.Context) (string, error) {
 // ClusterBots lists the bots the person placed on the default cluster.
 // A person who placed none has no instance and reads an empty list.
 func (c *Client) ClusterBots(ctx context.Context) ([]ClusterBot, error) {
+	return c.ClusterBotsAt(ctx, Cluster{})
+}
+
+// ClusterBotsAt lists the bots the person placed at at.
+func (c *Client) ClusterBotsAt(ctx context.Context, at Cluster) ([]ClusterBot, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
-	held, err := placedBots(ctx, api)
+	held, err := placedBots(ctx, declarations{api, at})
 	if err != nil {
 		return nil, err
 	}
@@ -67,39 +198,47 @@ func (c *Client) ClusterBots(ctx context.Context) ([]ClusterBot, error) {
 // two writers reach the same one. A bot that has duplicates from before
 // is settled by its next placement.
 func (c *Client) PlaceOnCluster(ctx context.Context, name string, object json.RawMessage) (ClusterBot, error) {
+	return c.PlaceOnClusterAt(ctx, Cluster{}, name, object)
+}
+
+// PlaceOnClusterAt places object as PlaceOnCluster does, at at: the
+// default cluster for the zero Cluster, or a cluster the person
+// registered, whose instance the declaration is written under.
+func (c *Client) PlaceOnClusterAt(ctx context.Context, at Cluster, name string, object json.RawMessage) (ClusterBot, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return ClusterBot{}, err
 	}
-	held, err := placedBots(ctx, api)
+	d := declarations{api, at}
+	held, err := placedBots(ctx, d)
 	if err != nil {
 		return ClusterBot{}, err
 	}
 	body := platformsdk.DeclarationWrite{Object: object}
 	if i := slices.IndexFunc(held, func(h placedBot) bool { return h.name == name }); i >= 0 {
-		resp, err := api.PutMyDeclarationWithResponse(ctx, held[i].id, body)
+		ok, resp, raw, err := d.put(ctx, held[i].id, body)
 		if err != nil {
-			return ClusterBot{}, errorx.Wrap(err, "place the bot on the default cluster", errorx.KindUnavailable)
+			return ClusterBot{}, errorx.Wrap(err, "place the bot on the cluster", errorx.KindUnavailable)
 		}
-		if resp.JSON200 == nil && resp.JSON201 == nil {
-			return ClusterBot{}, refusal(resp.HTTPResponse, resp.Body)
+		if !ok {
+			return ClusterBot{}, refusal(resp, raw)
 		}
 	} else {
-		resp, err := api.CreateMyDeclarationWithResponse(ctx, body)
+		ok, resp, raw, err := d.create(ctx, body)
 		if err != nil {
-			return ClusterBot{}, errorx.Wrap(err, "place the bot on the default cluster", errorx.KindUnavailable)
+			return ClusterBot{}, errorx.Wrap(err, "place the bot on the cluster", errorx.KindUnavailable)
 		}
-		if resp.JSON201 == nil {
-			return ClusterBot{}, refusal(resp.HTTPResponse, resp.Body)
+		if !ok {
+			return ClusterBot{}, refusal(resp, raw)
 		}
 	}
-	return settle(ctx, api, name)
+	return settle(ctx, d, name)
 }
 
 // settle keeps the bot's declaration with the least identifier and
 // deletes the other declarations of name, and answers the kept one.
-func settle(ctx context.Context, api *platformsdk.ClientWithResponses, name string) (ClusterBot, error) {
-	held, err := placedBots(ctx, api)
+func settle(ctx context.Context, d declarations, name string) (ClusterBot, error) {
+	held, err := placedBots(ctx, d)
 	if err != nil {
 		return ClusterBot{}, err
 	}
@@ -110,26 +249,26 @@ func settle(ctx context.Context, api *platformsdk.ClientWithResponses, name stri
 		case kept == nil:
 			kept = &held[i]
 		default:
-			if err := deleteDeclaration(ctx, api, h.id); err != nil {
+			if err := deleteDeclaration(ctx, d, h.id); err != nil {
 				return ClusterBot{}, err
 			}
 		}
 	}
 	if kept == nil {
-		return ClusterBot{}, errorx.New(errorx.KindUnavailable, "the default cluster lists no declaration of the bot just placed")
+		return ClusterBot{}, errorx.New(errorx.KindUnavailable, "the cluster lists no declaration of the bot just placed")
 	}
 	return ClusterBot{Name: name, Generation: kept.generation}, nil
 }
 
 // deleteDeclaration deletes one declaration, and a declaration that is
 // already gone is no error.
-func deleteDeclaration(ctx context.Context, api *platformsdk.ClientWithResponses, id string) error {
-	resp, err := api.DeleteMyDeclarationWithResponse(ctx, id)
+func deleteDeclaration(ctx context.Context, d declarations, id string) error {
+	resp, raw, err := d.remove(ctx, id)
 	if err != nil {
-		return errorx.Wrap(err, "take the bot off the default cluster", errorx.KindUnavailable)
+		return errorx.Wrap(err, "take the bot off the cluster", errorx.KindUnavailable)
 	}
-	if resp.StatusCode() != http.StatusNoContent && resp.StatusCode() != http.StatusNotFound {
-		return refusal(resp.HTTPResponse, resp.Body)
+	if resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusNotFound {
+		return refusal(resp, raw)
 	}
 	return nil
 }
@@ -138,11 +277,17 @@ func deleteDeclaration(ctx context.Context, api *platformsdk.ClientWithResponses
 // every declaration of it. A bot that is not there is already gone, so
 // it is no error.
 func (c *Client) RemoveFromCluster(ctx context.Context, name string) error {
+	return c.RemoveFromClusterAt(ctx, Cluster{}, name)
+}
+
+// RemoveFromClusterAt takes the bot named name off at.
+func (c *Client) RemoveFromClusterAt(ctx context.Context, at Cluster, name string) error {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return err
 	}
-	held, err := placedBots(ctx, api)
+	d := declarations{api, at}
+	held, err := placedBots(ctx, d)
 	if err != nil {
 		return err
 	}
@@ -150,7 +295,7 @@ func (c *Client) RemoveFromCluster(ctx context.Context, name string) error {
 		if h.name != name {
 			continue
 		}
-		if err := deleteDeclaration(ctx, api, h.id); err != nil {
+		if err := deleteDeclaration(ctx, d, h.id); err != nil {
 			return err
 		}
 	}
@@ -164,16 +309,16 @@ type placedBot struct {
 }
 
 // placedBots reads the person's live declarations that are Bots.
-func placedBots(ctx context.Context, api *platformsdk.ClientWithResponses) ([]placedBot, error) {
-	resp, err := api.ListMyDeclarationsWithResponse(ctx)
+func placedBots(ctx context.Context, at declarations) ([]placedBot, error) {
+	list, resp, raw, err := at.list(ctx)
 	if err != nil {
-		return nil, errorx.Wrap(err, "list the bots on the default cluster", errorx.KindUnavailable)
+		return nil, errorx.Wrap(err, "list the bots on the cluster", errorx.KindUnavailable)
 	}
-	if resp.JSON200 == nil {
-		return nil, refusal(resp.HTTPResponse, resp.Body)
+	if list == nil {
+		return nil, refusal(resp, raw)
 	}
 	var out []placedBot
-	for _, d := range resp.JSON200.Declarations {
+	for _, d := range list.Declarations {
 		var object struct {
 			Kind     string `json:"kind"`
 			Metadata struct {

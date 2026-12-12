@@ -10,12 +10,11 @@ import {
   type Suggestion,
   VersionKind,
 } from "./hub";
+import { useFormat } from "./i18n";
 import { message } from "./message";
 import type { Names } from "./names";
 import { HubAvatar } from "./HubAvatar";
 import { usePolled } from "./usePolled";
-
-const when = (at: string) => new Date(at).toLocaleString();
 
 // What the buttons of a decision say: a failed one is told in place.
 function useDecision(done: () => void) {
@@ -51,6 +50,7 @@ export function Suggestions({
   names: Names;
   changed: () => void;
 }) {
+  const format = useFormat();
   const read = useCallback(() => core.documentSuggestions(id), [core, id]);
   const { data, failure, refresh } = usePolled(read);
   const decision = useDecision(() => {
@@ -85,7 +85,9 @@ export function Suggestions({
                 <span className="font-semibold text-foreground">
                   {names(one.author)}
                 </span>
-                <time dateTime={one.createdAt}>{when(one.createdAt)}</time>
+                <time dateTime={one.createdAt}>
+                  {format.dateTime(one.createdAt)}
+                </time>
                 {!open && <Badge variant="secondary">{one.state}</Badge>}
                 {open && !one.place && (
                   <Badge variant="secondary">Out of date</Badge>
@@ -150,6 +152,7 @@ export function Copies({
   write: () => void;
   changed: () => void;
 }) {
+  const format = useFormat();
   const read = useCallback(() => core.documentCopies(id), [core, id]);
   const { data, failure, refresh } = usePolled(read);
   return (
@@ -183,7 +186,9 @@ export function Copies({
                 {copy.state !== ReviewState.StateOpen && (
                   <Badge variant="secondary">{copy.state}</Badge>
                 )}
-                <time dateTime={copy.changedAt}>{when(copy.changedAt)}</time>
+                <time dateTime={copy.changedAt}>
+                  {format.dateTime(copy.changedAt)}
+                </time>
               </span>
             </button>
             {opened === copy.id && (
@@ -355,6 +360,7 @@ export function History({
   names: Names;
   changed: () => void;
 }) {
+  const format = useFormat();
   const read = useCallback(() => core.documentHistory(id), [core, id]);
   const { data, failure, refresh } = usePolled(read);
   const decision = useDecision(() => {
@@ -398,7 +404,7 @@ export function History({
               dateTime={v.at}
               className="ml-auto text-xs text-muted-foreground"
             >
-              {when(v.at)}
+              {format.dateTime(v.at)}
             </time>
             {v.number > 1 && v.kind !== VersionKind.KindUndo && (
               <Button

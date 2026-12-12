@@ -1,6 +1,7 @@
 import { Button } from "@garam/design/ui/button";
 import { useState } from "react";
 
+import { useFormat } from "./i18n";
 import type { Mail } from "./hub";
 import { Markdown } from "./Markdown";
 import type { Names } from "./names";
@@ -21,6 +22,7 @@ export function MailList({
   // What can be done with the opened mail.
   actions?: (mail: Mail) => React.ReactNode;
 }) {
+  const format = useFormat();
   const [open, setOpen] = useState<string>();
   return (
     <ul aria-label={label} className="divide-y rounded-xl border bg-card">
@@ -51,7 +53,7 @@ export function MailList({
                 dateTime={mail.sentAt}
                 className="ml-auto shrink-0 text-xs text-muted-foreground"
               >
-                {new Date(mail.sentAt).toLocaleString()}
+                {format.dateTime(mail.sentAt)}
               </time>
             </span>
             {open !== mail.id && (

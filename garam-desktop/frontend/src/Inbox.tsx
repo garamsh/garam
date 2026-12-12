@@ -2,6 +2,7 @@ import { Button } from "@garam/design/ui/button";
 import { ArrowLeftIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useFormat } from "./i18n";
 import { HeldMail } from "./HeldMail";
 import { HubAvatar } from "./HubAvatar";
 import { type HubCore, Kind, type Mail, OWNER, type Sent } from "./hub";
@@ -21,6 +22,7 @@ const key = (row: Row) => ("held" in row ? `held:${row.held.id}` : row.mail.id);
 // The owner's inbox: the mail down the left, the chosen one to the right.
 // On a narrow window one of the two shows at a time.
 export function Inbox({ core }: { core: HubCore }) {
+  const format = useFormat();
   const participants = usePolled(core.participants).data;
   const names = nameOf(participants);
   const isBot = (id: string) =>
@@ -136,7 +138,7 @@ export function Inbox({ core }: { core: HubCore }) {
                           dateTime={sent}
                           className="ml-auto shrink-0 text-xs text-muted-foreground"
                         >
-                          {new Date(sent).toLocaleDateString()}
+                          {format.date(sent)}
                         </time>
                       </span>
                       <span className="block truncate text-xs text-muted-foreground">
@@ -184,7 +186,7 @@ export function Inbox({ core }: { core: HubCore }) {
                     dateTime={chosen.mail.sentAt}
                     className="text-xs text-muted-foreground"
                   >
-                    {new Date(chosen.mail.sentAt).toLocaleString()}
+                    {format.dateTime(chosen.mail.sentAt)}
                   </time>
                 </p>
                 <div className="text-sm">

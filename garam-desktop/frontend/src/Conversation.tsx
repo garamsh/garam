@@ -25,7 +25,7 @@ import {
   type Thread,
 } from "./hub";
 import { HubAvatar } from "./HubAvatar";
-import { useT } from "./i18n";
+import { useFormat, useT } from "./i18n";
 import { message } from "./message";
 import { StarButton } from "./StarButton";
 import { Transcript } from "./Transcript";
@@ -76,6 +76,7 @@ export function Conversation({
   const threadId = thread?.id ?? DEFAULT_THREAD;
   // A bot's name where the hub has it, and its id where not.
   const t = useT();
+  const format = useFormat();
   const names = (id: string) => (id === other.id ? other.name : id);
   const read = useCallback(
     () => core.conversation(other.id, threadId),
@@ -242,11 +243,14 @@ export function Conversation({
           <h2 className="text-xs font-semibold text-muted-foreground">
             {t("conversation.activity")}
           </h2>
-          <ul aria-label={t("conversation.activity")} className="flex flex-col gap-1">
+          <ul
+            aria-label={t("conversation.activity")}
+            className="flex flex-col gap-1"
+          >
             {events.map((event) => (
               <li key={event.id} className="text-xs text-muted-foreground">
                 <time dateTime={event.at}>
-                  {new Date(event.at).toLocaleTimeString(undefined, {
+                  {format.time(event.at, {
                     hour: "numeric",
                     minute: "2-digit",
                   })}

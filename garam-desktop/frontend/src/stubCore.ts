@@ -5,6 +5,7 @@ import { stubHub } from "./stubHub";
 import { stubLogin } from "./stubLogin";
 import { stubOrganization } from "./stubOrganization";
 import { stubSettings } from "./stubSettings";
+import { stubWorkspace } from "./workspaceKind";
 
 // A whole core with no bot on this PC, for a test to override.
 export const stubCore = (over: Partial<Core> = {}): Core => ({
@@ -13,6 +14,7 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
   ...stubSettings,
   ...stubHub,
   ...stubOrganization,
+  ...stubWorkspace,
   listBots: async () => ({
     state: ListingState.ListingRead,
     bots: [],

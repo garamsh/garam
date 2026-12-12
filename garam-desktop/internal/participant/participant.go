@@ -52,6 +52,36 @@ type Participant struct {
 	// Look is how the page draws a bot, as the page wrote it; the hub
 	// reads nothing in it. Empty where nobody decorated one.
 	Look string `json:"look"`
+	// WorkspaceKind is where the bot's own work runs. Empty follows the
+	// PC's default (ADR-0220 decision 3). The owner has none.
+	WorkspaceKind WorkspaceKind `json:"workspaceKind,omitempty"`
+}
+
+// WorkspaceKind is where a bot's work runs, by the name of the
+// provider of interface 3 that makes its workspace (ADR-0220
+// decision 2).
+type WorkspaceKind string
+
+// The kinds. A person who runs a bot unsandboxed does so in the
+// daemon's developer mode, which is no kind here.
+const (
+	// KindHostSandbox is the host in an OS sandbox: the default.
+	KindHostSandbox WorkspaceKind = "host-sandbox"
+	// KindContainer is a container of Docker or Podman.
+	KindContainer WorkspaceKind = "container"
+	// KindMvmd is a microVM of mvmd, where the PC has KVM.
+	KindMvmd WorkspaceKind = "mvmd"
+)
+
+// WorkspaceKinds are the kinds, the default first.
+var WorkspaceKinds = []WorkspaceKind{KindHostSandbox, KindContainer, KindMvmd}
+
+// KindStatus says whether this PC can run a kind of workspace.
+type KindStatus struct {
+	Kind  WorkspaceKind `json:"kind"`
+	Ready bool          `json:"ready"`
+	// Message says what the PC lacks where it is not ready.
+	Message string `json:"message"`
 }
 
 // GRN is the participant's resource name. The store holds the ID alone,
@@ -77,8 +107,15 @@ type NewBot struct {
 	Model string `json:"model"`
 	// Internet is the hosts the bot may reach. Empty is its engine's.
 	Internet []string `json:"internet"`
-	// Size is the work environment's size. Empty is the standard one.
+	// Size is the work environment's size. Empty is the class of the
+	// bot's kind.
 	Size string `json:"size"`
+	// WorkspaceKind is where the bot's work runs. Empty follows the
+	// PC's default.
+	WorkspaceKind WorkspaceKind `json:"workspaceKind"`
+	// kind is the kind the bot is made in, settled from WorkspaceKind
+	// and the default.
+	kind WorkspaceKind
 	// SessionFiles drops the bot's files with each task.
 	SessionFiles bool `json:"sessionFiles"`
 	// Look is how the page draws the bot.
@@ -99,6 +136,10 @@ var (
 	// could reach no model.
 	ErrNoHosts = errorx.New(errorx.KindInvalidArgument,
 		"the engine depends on the provider it signs in with: give the bot the hosts it may reach")
+	// ErrNoKind is a kind of workspace that is none of WorkspaceKinds.
+	ErrNoKind = errorx.New(errorx.KindInvalidArgument, "that is not a kind of workspace")
+	// ErrKindNotReady is a kind of workspace this PC cannot run.
+	ErrKindNotReady = errorx.New(errorx.KindFailedPrecondition, "this PC cannot run that kind of workspace")
 	// ErrNotBot is a change only a bot takes, asked of a person.
 	ErrNotBot = errorx.New(errorx.KindInvalidArgument, "the participant is not a bot")
 	// ErrChanged is a change that no longer applies: what it depended

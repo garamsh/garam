@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -33,6 +34,13 @@ type bots struct {
 	// task.
 	waiting chan struct{}
 	release chan struct{}
+	// unready are the kinds the daemon cannot run; the others are ready.
+	unready map[participant.WorkspaceKind]bool
+	// moved is each change of kind, in no order, and failed the bots
+	// whose change fails.
+	mu     sync.Mutex
+	moved  []kindSet
+	failed map[string]error
 }
 
 // wait stands for the daemon waiting for the Bot's task.
@@ -45,6 +53,35 @@ func (b *bots) wait() {
 	default:
 	}
 	<-b.release
+
+}
+
+// kindSet is one SetKind.
+type kindSet struct {
+	name string
+	kind participant.WorkspaceKind
+}
+
+func (b *bots) Kinds(context.Context) ([]participant.KindStatus, error) {
+	if b.fail != nil {
+		return nil, b.fail
+	}
+	var all []participant.KindStatus
+	for _, k := range participant.WorkspaceKinds {
+		all = append(all, participant.KindStatus{Kind: k, Ready: !b.unready[k]})
+	}
+	return all, nil
+}
+
+func (b *bots) SetKind(_ context.Context, name string, kind participant.WorkspaceKind) error {
+	b.wait()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if err := b.failed[name]; err != nil {
+		return err
+	}
+	b.moved = append(b.moved, kindSet{name: name, kind: kind})
+	return b.fail
 }
 
 // harnessSet is one SetHarness.

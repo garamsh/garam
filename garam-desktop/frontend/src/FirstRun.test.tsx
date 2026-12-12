@@ -155,6 +155,7 @@ test("makes the assistant with its look and opens its chat", async () => {
     size: "",
     sessionFiles: false,
     model: "",
+    workspaceKind: "",
     look: JSON.stringify({
       color: "teal",
       head: "antenna",

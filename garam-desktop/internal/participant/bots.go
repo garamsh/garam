@@ -17,6 +17,9 @@ type Declaration struct {
 	Internet     []string `json:"internet"`
 	Size         string   `json:"size"`
 	SessionFiles bool     `json:"sessionFiles"`
+	// Kind is where the Bot's work runs, which Size overrides where
+	// both are named. Empty is the host sandbox.
+	Kind WorkspaceKind `json:"kind,omitempty"`
 }
 
 // Bots declares the Bots that bots work as.
@@ -34,4 +37,12 @@ type Bots interface {
 	// SetModel has the Bot name run model, empty for its engine's own,
 	// after its current task. Whatever else it declares is kept.
 	SetModel(ctx context.Context, name, model string) error
+	// Kinds says, for each of WorkspaceKinds, whether the place can run
+	// it.
+	Kinds(ctx context.Context) ([]KindStatus, error)
+	// SetKind has the Bot name work in a workspace of kind after its
+	// current task, as SetHarness does. A Bot that works in it already
+	// is left running. A kind the place cannot run is ErrKindNotReady,
+	// and nothing is changed.
+	SetKind(ctx context.Context, name string, kind WorkspaceKind) error
 }

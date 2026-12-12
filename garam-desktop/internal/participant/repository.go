@@ -18,10 +18,17 @@ type Repository interface {
 	// SetHarness keeps harness as the engine of the participant id.
 	// None is ErrUnknown.
 	SetHarness(ctx context.Context, id, harness string) error
+	// SetWorkspaceKind keeps kind as where the bot id works; empty
+	// follows the default. None is ErrUnknown.
+	SetWorkspaceKind(ctx context.Context, id string, kind WorkspaceKind) error
+	// WorkspaceDefault answers the kind a bot that names none works in.
+	WorkspaceDefault(ctx context.Context) (WorkspaceKind, error)
+	// SetWorkspaceDefault keeps the default kind.
+	SetWorkspaceDefault(ctx context.Context, kind WorkspaceKind) error
 	// Lock waits until no creation, repair or reading and keeping of an
-	// engine, of this process or another, holds the repository, and
-	// holds it until unlock. It is not held while the daemon waits for a
-	// Bot's task.
+	// engine or workspace kind, of this process or another, holds the
+	// repository, and holds it until unlock. It is not held while the
+	// daemon waits for a Bot's task.
 	Lock(ctx context.Context) (unlock func() error, err error)
 	// Remove forgets a participant that never came to exist.
 	Remove(ctx context.Context, id string) error

@@ -17,6 +17,23 @@ type Service interface {
 	// and answers the bot. A model its engine lacks is
 	// engine.ErrUnknownModel, and a person is ErrNotBot.
 	SetModel(ctx context.Context, id, model string) (Participant, error)
+	// WorkspaceKinds says, for each kind, whether this PC can run it.
+	WorkspaceKinds(ctx context.Context) ([]KindStatus, error)
+	// WorkspaceDefault answers where a bot that names no kind works.
+	WorkspaceDefault(ctx context.Context) (WorkspaceKind, error)
+	// PreviewWorkspaceDefault says which bots would restart if the
+	// default became kind, and changes nothing.
+	PreviewWorkspaceDefault(ctx context.Context, kind WorkspaceKind) (DefaultChange, error)
+	// SetWorkspaceDefault keeps kind as the default and has the bots
+	// that follow it work there, each after its current task. A kind
+	// this PC cannot run is ErrKindNotReady and changes nothing. Where
+	// some bot could not be changed the default is kept, and asking
+	// again repeats what failed.
+	SetWorkspaceDefault(ctx context.Context, kind WorkspaceKind) (DefaultChange, error)
+	// SetWorkspaceKind has the bot id work in kind after its current
+	// task, and answers the bot. An empty kind has it follow the
+	// default. A person is ErrNotBot.
+	SetWorkspaceKind(ctx context.Context, id string, kind WorkspaceKind) (Participant, error)
 	// SetLook changes how the bot id is drawn. No participant is
 	// ErrUnknown, and a person is ErrNotBot.
 	SetLook(ctx context.Context, id, look string) error

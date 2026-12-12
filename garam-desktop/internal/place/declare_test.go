@@ -67,6 +67,7 @@ func TestCreateBot_WritesTheFormAndTheStandardClassTheBotNames(t *testing.T) {
 	require.NoError(t, err)
 	want := settings("Game Lead")
 	want.Environment.Image, want.Environment.Runtime = place.StandardImage, place.RuntimeHostSandbox
+	want.Environment.Kind = place.KindHostSandbox
 	assert.Equal(t, want, described.Settings)
 	classes, err = client.WorkspaceClasses(t.Context())
 	require.NoError(t, err)

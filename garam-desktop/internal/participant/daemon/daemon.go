@@ -64,11 +64,42 @@ func (b *Bots) Declare(ctx context.Context, d participant.Declaration) error {
 		settings.Environment.Files = declared.LifetimeSession
 	}
 	if settings.Environment.Size == "" {
-		settings.Environment.Size = place.StandardClass
+		kind := place.WorkspaceKind(d.Kind)
+		if kind == "" {
+			kind = place.KindHostSandbox
+		}
+		settings.Environment.Size = kind.Class()
 	}
 	_, err := b.client.CreateBot(ctx, d.Name, settings, place.DeclaredAs(d.ID))
 	if errors.Is(err, place.ErrExists) {
 		return fmt.Errorf("%w: %w", participant.ErrTaken, err)
+	}
+	return err
+}
+
+// Kinds implements participant.Bots.
+func (b *Bots) Kinds(ctx context.Context) ([]participant.KindStatus, error) {
+	statuses, err := b.client.KindStatuses(ctx)
+	if err != nil {
+		return nil, err
+	}
+	all := make([]participant.KindStatus, 0, len(statuses))
+	for _, s := range statuses {
+		all = append(all, participant.KindStatus{
+			Kind: participant.WorkspaceKind(s.Kind), Ready: s.Ready, Message: s.Message,
+		})
+	}
+	return all, nil
+}
+
+// SetKind implements participant.Bots.
+func (b *Bots) SetKind(ctx context.Context, name string, kind participant.WorkspaceKind) error {
+	err := b.client.SetKind(ctx, name, place.WorkspaceKind(kind))
+	switch {
+	case errors.Is(err, place.ErrNoKind):
+		return errors.Join(participant.ErrNoKind, err)
+	case errors.Is(err, place.ErrKindNotReady):
+		return errors.Join(participant.ErrKindNotReady, err)
 	}
 	return err
 }

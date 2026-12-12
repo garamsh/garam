@@ -1,0 +1,170 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
+import { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
+import { type Bot, type Core, Fault } from "./place";
+import { stubCore } from "./stubCore";
+import { WorkspaceKind } from "./workspaceKind";
+import { WorkspaceKindSetting } from "./WorkspaceKindSetting";
+
+afterEach(cleanup);
+
+const AT = "2026-12-05T14:02:00";
+
+const bot: Bot = {
+  name: "reviewer",
+  owner: "cluster",
+  origin: Origin.OriginAPI,
+  revision: "1",
+  role: "Reviews pull requests",
+  stopped: false,
+  stopping: false,
+  available: { status: "True", reason: "Available", since: AT },
+  fault: Fault.NoFault,
+  activity: {
+    current: { summary: "Reviewing PR #412", startedAt: AT },
+    finished: [],
+  },
+};
+
+const member = (workspaceKind = WorkspaceKind.$zero) => ({
+  id: "reviewer",
+  kind: Kind.KindBot,
+  name: "Reviewer",
+  role: "",
+  soul: "",
+  look: "",
+  workspaceKind,
+});
+
+const changed = vi.fn();
+
+const open = async (over: Partial<Core> = {}) => {
+  const setWorkspaceKind = vi.fn<Core["setWorkspaceKind"]>(async () =>
+    member(),
+  );
+  const core = stubCore({
+    participants: async () => [member()],
+    setWorkspaceKind,
+    ...over,
+  });
+  await act(async () => {
+    render(
+      <WorkspaceKindSetting
+        core={core}
+        bot={bot}
+        now={Date.parse(AT)}
+        changed={changed}
+      />,
+    );
+  });
+  return setWorkspaceKind;
+};
+
+const select = () =>
+  screen.getByRole<HTMLSelectElement>("combobox", { name: "Workspace" });
+
+const options = () =>
+  screen.getAllByRole("option").map((option) => option.textContent);
+
+test("shows that the bot follows the PC's default, with what it is", async () => {
+  await open();
+
+  expect(select().value).toBe("follow");
+  expect(options()[0]).toBe("PC default (This PC, sandboxed)");
+});
+
+test("marks the kinds this PC cannot run and does not offer them", async () => {
+  await open({
+    workspaceKinds: async () => [
+      { kind: WorkspaceKind.KindHostSandbox, ready: true, message: "" },
+      {
+        kind: WorkspaceKind.KindContainer,
+        ready: false,
+        message: "no container engine answers",
+      },
+      { kind: WorkspaceKind.KindMvmd, ready: false, message: "no KVM" },
+    ],
+  });
+
+  expect(options()).toEqual([
+    "PC default (This PC, sandboxed)",
+    "This PC, sandboxed",
+    "Container (this PC can’t run it: no container engine answers)",
+    "MicroVM (mvmd) (this PC can’t run it: no KVM)",
+  ]);
+  const disabled = screen
+    .getAllByRole<HTMLOptionElement>("option")
+    .filter((option) => option.disabled)
+    .map((option) => option.value);
+  expect(disabled).toEqual(["container", "mvmd"]);
+});
+
+test("asks first, says the change waits for the task, and changes through the core", async () => {
+  const setWorkspaceKind = await open();
+
+  await act(async () => {
+    fireEvent.change(select(), { target: { value: "container" } });
+  });
+
+  expect(setWorkspaceKind).not.toHaveBeenCalled();
+  expect(screen.getByRole("alertdialog").textContent).toContain(
+    "The change waits for this task to end, then restarts the bot.",
+  );
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Change workspace" }));
+  });
+
+  expect(setWorkspaceKind).toHaveBeenCalledWith("reviewer", "container");
+  expect(changed).toHaveBeenCalled();
+  expect(select().value).toBe("container");
+});
+
+test("follows the default again by an empty kind", async () => {
+  const setWorkspaceKind = await open({
+    participants: async () => [member(WorkspaceKind.KindMvmd)],
+  });
+  expect(select().value).toBe("mvmd");
+
+  await act(async () => {
+    fireEvent.change(select(), { target: { value: "follow" } });
+  });
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Change workspace" }));
+  });
+
+  expect(setWorkspaceKind).toHaveBeenCalledWith("reviewer", "");
+});
+
+test("keeps the dialog and says why where the core refuses", async () => {
+  await open({
+    setWorkspaceKind: async () => {
+      throw new Error("this PC cannot run that kind of workspace");
+    },
+  });
+
+  await act(async () => {
+    fireEvent.change(select(), { target: { value: "mvmd" } });
+  });
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Change workspace" }));
+  });
+
+  expect(screen.getByRole("alert").textContent).toContain(
+    "this PC cannot run that kind of workspace",
+  );
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+});
+
+test("shows nothing for a bot the hub does not hold", async () => {
+  await open({ participants: async () => [] });
+
+  expect(screen.queryByRole("combobox")).toBeNull();
+});

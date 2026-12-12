@@ -10,6 +10,7 @@ import { ClaudeLogin } from "./ClaudeLogin";
 import type { Participant } from "./hub";
 import { message } from "./message";
 import { type Core, type Engine, SignInKind } from "./place";
+import { WorkspaceKind } from "./workspaceKind";
 
 // The most characters of a bot's role (the Bot declaration's limit).
 const PURPOSE_MAX = 256;
@@ -79,6 +80,7 @@ export function NewBotCard({
         sessionFiles: !keepsFiles,
         look: JSON.stringify(look),
         model,
+        workspaceKind: WorkspaceKind.$zero,
       })
       .then(created, (error) => {
         setFailure(`Couldn’t create the bot: ${message(error)}`);

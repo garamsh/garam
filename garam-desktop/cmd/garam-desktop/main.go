@@ -18,6 +18,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/frontend"
 	"github.com/garamsh/garam/garam-desktop/internal/account"
+	"github.com/garamsh/garam/garam-desktop/internal/administration"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
@@ -82,6 +83,7 @@ func main() {
 			application.NewService(app.NewProductService(hub.Products, hub.Orders)),
 			application.NewService(app.NewStoreService(hub.Orders, hub.Organizations)),
 			application.NewService(app.NewOrganizationService(hub.Organizations)),
+			application.NewService(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
 			application.NewService(&resume{products: hub.Products}),
 			application.NewService(&scheduler{automations: hub.Automations}),
 			application.NewService(app.NewDaemonService(app.ExecRunner{})),

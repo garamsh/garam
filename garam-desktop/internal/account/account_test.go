@@ -42,6 +42,8 @@ type fake struct {
 	notifications map[string]bool
 	// language is what the person chose, empty while they chose nothing.
 	language string
+	// agents are the identifiers of the bot records.
+	agents []string
 	// unlisted leaves the person out of an organization's members.
 	unlisted bool
 }
@@ -149,6 +151,37 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case len(parts) == 3 && parts[2] == "bot-usage":
 		send(w, map[string]any{"period": "2026-12-01", "hours": 85, "limit": 100, "state": "warning",
 			"notices": []map[string]any{{"kind": "warning", "at": time.Unix(0, 0).UTC()}}})
+	case len(parts) == 3 && parts[2] == "iam-policies":
+		send(w, []map[string]any{{"id": "p1", "name": "admins", "kind": "permit", "status": "active", "defaultVersion": 3}})
+	case len(parts) == 3 && parts[2] == "permission-checks" && r.Method == http.MethodPost:
+		var body struct {
+			Checks []struct {
+				Action string `json:"action"`
+			} `json:"checks"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		results := []map[string]any{}
+		for _, c := range body.Checks {
+			decision := "allow"
+			if strings.HasSuffix(c.Action, ".delete") {
+				decision = "deny"
+			}
+			results = append(results, map[string]any{"action": c.Action, "decision": decision})
+		}
+		send(w, map[string]any{"results": results})
+	case len(parts) == 3 && parts[2] == "agents":
+		off, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+		out := []map[string]any{}
+		for i := off; i < len(f.agents) && i < off+100; i++ {
+			out = append(out, map[string]any{"grn": grn.New(parts[1], "bot", f.agents[i]).String(), "name": "bot " + f.agents[i],
+				"orgGrn": grn.Org(parts[1]).String(), "provisioningState": "ready", "runtimeState": "connected",
+				"provisioningSince": time.Unix(0, 0), "runtimeSince": time.Unix(0, 0), "createdAt": time.Unix(0, 0), "updatedAt": time.Unix(0, 0)})
+		}
+		send(w, out)
+	case len(parts) == 3 && parts[2] == "operators":
+		send(w, []map[string]any{{"grn": grn.New(parts[1], "operator", "k1").String(), "name": "k1", "description": "main cluster",
+			"orgGrn": grn.Org(parts[1]).String(), "registeredBy": "grn:user:u-1", "createdAt": time.Unix(0, 0),
+			"controlEndpoint": "https://k1.example"}})
 	case len(parts) == 3 && parts[2] == "installations":
 		out := []map[string]any{}
 		if len(f.places[parts[1]+"/connector"]) > 0 {
@@ -579,4 +612,77 @@ func TestLanguage_AnswersARefusalAndKeepsNothing(t *testing.T) {
 	assert.Equal(t, errorx.KindInvalidArgument, errorx.KindOf(err))
 	assert.Empty(t, got)
 	assert.Empty(t, f.language)
+}
+
+func TestPolicies_AreTheOrganizationsPermissionRules(t *testing.T) {
+	c, _ := signedIn(t, newFake())
+
+	got, err := c.Policies(t.Context(), "acme")
+
+	require.NoError(t, err)
+	assert.Equal(t, []account.Policy{{ID: "p1", Name: "admins", Kind: "permit", Status: "active", Version: 3}}, got)
+}
+
+func TestCheckPermissions_AnswersEachDecisionInTheOrderAsked(t *testing.T) {
+	c, _ := signedIn(t, newFake())
+	checks := []account.Check{{Action: "iam:org.invite"}, {Action: "iam:group.delete", ResourceType: "group", Resource: "eng"}}
+
+	got, err := c.CheckPermissions(t.Context(), "acme", checks)
+
+	require.NoError(t, err)
+	assert.Equal(t, []account.Decision{
+		{Check: checks[0], Decision: "allow"},
+		{Check: checks[1], Decision: "deny"},
+	}, got)
+}
+
+func TestAdministrationReads_AnswerARefusalAndNeverARecord(t *testing.T) {
+	for status, kind := range map[int]errorx.Kind{
+		http.StatusForbidden: errorx.KindPermissionDenied,
+		http.StatusNotFound:  errorx.KindNotFound,
+	} {
+		f := newFake()
+		c, _ := signedIn(t, f)
+		f.refuse = status
+
+		policies, err := c.Policies(t.Context(), "acme")
+		require.Error(t, err, status)
+		assert.Equal(t, kind, errorx.KindOf(err), status)
+		assert.Empty(t, policies)
+		decisions, err := c.CheckPermissions(t.Context(), "acme", []account.Check{{Action: "iam:org.read"}})
+		require.Error(t, err, status)
+		assert.Empty(t, decisions)
+		agents, err := c.Agents(t.Context(), "acme")
+		require.Error(t, err, status)
+		assert.Empty(t, agents)
+		operators, err := c.Operators(t.Context(), "acme")
+		require.Error(t, err, status)
+		assert.Empty(t, operators)
+	}
+}
+
+func TestAgents_WalkEveryPage(t *testing.T) {
+	f := newFake()
+	for i := range 101 {
+		f.agents = append(f.agents, "a"+strconv.Itoa(1000+i))
+	}
+	c, _ := signedIn(t, f)
+
+	got, err := c.Agents(t.Context(), "acme")
+
+	require.NoError(t, err)
+	require.Len(t, got, 101)
+	assert.Equal(t, account.Agent{ID: "a1000", Name: "bot a1000", Provisioning: "ready", Runtime: "connected", Since: time.Unix(0, 0)}, got[0])
+}
+
+func TestOperators_AreTheClustersWithWhetherTheyAreControlled(t *testing.T) {
+	c, _ := signedIn(t, newFake())
+
+	got, err := c.Operators(t.Context(), "acme")
+
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, "k1", got[0].ID)
+	assert.Equal(t, "main cluster", got[0].Description)
+	assert.True(t, got[0].Controlled)
 }

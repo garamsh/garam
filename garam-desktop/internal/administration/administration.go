@@ -1,0 +1,71 @@
+// Package administration is what an administrator of an organization
+// reads of it from garam: the permission rules in force, what the
+// signed-in person may do there, and the bots and clusters it holds.
+// It reads and changes nothing of this PC.
+package administration
+
+import (
+	"time"
+
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// ErrSignedOut is no account signed in, which has no organization to
+// read.
+var ErrSignedOut = errorx.New(errorx.KindUnauthenticated, "sign in to read the organization")
+
+// Policy is one permission rule of the organization.
+type Policy struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Kind is permit, guardrail or role-link.
+	Kind string `json:"kind"`
+	// Status is active or draft.
+	Status string `json:"status"`
+	// Version is the version in force.
+	Version int `json:"version"`
+}
+
+// Check is one action to ask whether the person may take, on the
+// organization or on one of its resources.
+type Check struct {
+	Action string `json:"action"`
+	// ResourceType and Resource name the resource, both empty for the
+	// organization itself.
+	ResourceType string `json:"resourceType"`
+	Resource     string `json:"resource"`
+}
+
+// Decision is what enforcement would answer one check: allow, deny
+// or unknown, where a delegation grant is left to decide.
+type Decision struct {
+	Check
+	Decision string `json:"decision"`
+}
+
+// Bot is a bot record of the organization with its two reports.
+type Bot struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Provisioning is pending, provisioned, ready or failed.
+	Provisioning string `json:"provisioning"`
+	// Runtime is connected, disconnected or unknown.
+	Runtime string    `json:"runtime"`
+	Since   time.Time `json:"since"`
+}
+
+// Cluster is an operator registered in the organization.
+type Cluster struct {
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	Manager     string    `json:"manager"`
+	Controlled  bool      `json:"controlled"`
+	CreatedAt   time.Time `json:"createdAt"`
+}
+
+// Computers is what the organization holds to run bots on.
+type Computers struct {
+	Clusters []Cluster `json:"clusters"`
+	Bots     []Bot     `json:"bots"`
+}

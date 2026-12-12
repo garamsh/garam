@@ -114,6 +114,8 @@ test("keeps Settings in two groups, with every screen in one", async () => {
   expect(sections("Organization · Acme")).toEqual([
     "This PC here",
     "Groups and leads",
+    "Permissions",
+    "Computers",
   ]);
   expect(sections("This PC")).toEqual([
     "Connectors",
@@ -177,7 +179,12 @@ test("has no Store, products or groups with This PC only", async () => {
 
   click("Settings");
   expect(settingsGroups()).toHaveLength(3);
-  expect(sections("Me")).toEqual(["Profile", "AI accounts", "Notifications", "Look and language"]);
+  expect(sections("Me")).toEqual([
+    "Profile",
+    "AI accounts",
+    "Notifications",
+    "Look and language",
+  ]);
   expect(sections("Organization")).toEqual(["Join / Create"]);
   expect(sections("This PC")).toEqual([
     "Connectors",

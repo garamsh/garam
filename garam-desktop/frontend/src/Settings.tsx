@@ -21,7 +21,7 @@ import { Notifications } from "./Notifications";
 import { OrgHere } from "./OrgHere";
 import { administers, type Joined, type Overview } from "./organization";
 import { HubSettings } from "./HubSettings";
-import { type Org, OrgBadge } from "./OrgSwitcher";
+import { type Org, OrgBadge } from "./OrgBadge";
 import type { Core } from "./place";
 import { Permissions } from "./Permissions";
 import { Profile } from "./Profile";
@@ -139,11 +139,15 @@ export function Settings({
   // A section of an organization is not there for one that has none,
   // or for a role that lacks it. Until the role is known, only what
   // both roles have is shown.
+  // The People of the shell asks for the members, which a member is
+  // shown as their membership.
   const section = !ofAnOrg.includes(asked)
     ? asked
     : ofTheOrg.includes(asked)
       ? asked
-      : ofTheOrg[0];
+      : asked === "members" && ofTheOrg.includes("membership")
+        ? "membership"
+        : ofTheOrg[0];
   const thisPc = {
     label: t("settings.thisPc"),
     mark: <PcMark />,

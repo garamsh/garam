@@ -418,21 +418,11 @@ test("opens Join / Create from the list of organizations", async () => {
   render(<App core={stubCore({ ...organizationsOf([acme], "o1") })} />);
   await screen.findByRole("button", { name: "Account" });
   await vi.waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: "Organization: Acme" }),
-    ).toBeDefined(),
+    expect(screen.getByRole("button", { name: "Acme" })).toBeDefined(),
   );
 
-  fireEvent.keyDown(
-    screen.getByRole("button", { name: "Organization: Acme" }),
-    {
-      key: "Enter",
-    },
-  );
   fireEvent.click(
-    await screen.findByRole("menuitem", {
-      name: "Join or create an organization",
-    }),
+    screen.getByRole("button", { name: "Join or create an organization" }),
   );
 
   expect(

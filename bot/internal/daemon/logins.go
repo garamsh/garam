@@ -346,7 +346,11 @@ func (s *service) startLogin(ctx context.Context, harness, account, bot string, 
 	if active(target.Session) {
 		state := target.Session.State
 		s.mu.Unlock()
-		return v1alpha1.Login{}, fmt.Errorf("%w: a session of this %s is %s", ErrLoginInProgress, map[bool]string{true: "Bot", false: "harness"}[bot != ""], state)
+		owner := "harness"
+		if bot != "" {
+			owner = "Bot"
+		}
+		return v1alpha1.Login{}, fmt.Errorf("%w: a session of this %s is %s", ErrLoginInProgress, owner, state)
 	}
 	now := s.clock()
 	session := &v1alpha1.LoginSession{ID: newUUID(), State: v1alpha1.SessionStarting, CreatedAt: now, UpdatedAt: now}

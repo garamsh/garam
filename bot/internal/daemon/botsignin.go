@@ -25,9 +25,9 @@ type WorkspaceSigner interface {
 }
 
 // SetWorkspaceSigner records what signs a Bot's workspace in (LOGIN-11). It adds no login: a place that
-// keeps no Claude login has no PC account, its claude-code Bots are not on a subscription and take no
-// sign-in, and the session is refused there as any Claude sign-in is. The providers are linked after the
-// service is made.
+// keeps no Claude login serves a Bot's session on a login it does not keep, since a Bot signs in inside
+// its workspace and needs no Claude account of the PC. The providers are linked after the service is
+// made.
 func (s *service) SetWorkspaceSigner(signer WorkspaceSigner) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

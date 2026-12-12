@@ -69,6 +69,7 @@ export const InstanceParser = parserFor<Instance>()(
     orgGrn: GrnParser,
     createdBy: GrnParser,
     createdAt: z.string(),
+    defaultCluster: z.boolean(),
   }),
 );
 

@@ -88,3 +88,33 @@ func TestAdmit_SaysWhyTheAccountWasNotAllowed(t *testing.T) {
 		})
 	}
 }
+
+func TestSetDeveloperMode_AsksPkexecForTheDaemonsOwnCommand(t *testing.T) {
+	for on, state := range map[bool]string{true: "on", false: "off"} {
+		runner := &fakeRunner{}
+
+		got := app.NewDaemonService(runner).SetDeveloperMode(t.Context(), on)
+
+		assert.Equal(t, app.DaemonDeveloperMode{Outcome: app.DeveloperChanged}, got)
+		assert.Equal(t, []string{"pkexec", "garam-bot", "developer-mode", state}, runner.ran)
+	}
+}
+
+func TestSetDeveloperMode_SaysWhyItWasNotChanged(t *testing.T) {
+	for name, c := range map[string]struct {
+		output []byte
+		err    error
+		want   app.DaemonDeveloperMode
+	}{
+		"no pkexec":      {err: &exec.Error{Name: "pkexec", Err: exec.ErrNotFound}, want: app.DaemonDeveloperMode{Outcome: app.DeveloperNoPkexec}},
+		"dismissed":      {err: exitCode(126), want: app.DaemonDeveloperMode{Outcome: app.DeveloperRefused}},
+		"not authorized": {err: exitCode(127), want: app.DaemonDeveloperMode{Outcome: app.DeveloperRefused}},
+		"failed": {output: []byte("restart garam-bot-daemon.service: exit status 5\n"), err: exitCode(1),
+			want: app.DaemonDeveloperMode{Outcome: app.DeveloperFailed, Detail: "restart garam-bot-daemon.service: exit status 5"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			runner := &fakeRunner{output: c.output, err: c.err}
+			assert.Equal(t, c.want, app.NewDaemonService(runner).SetDeveloperMode(t.Context(), true))
+		})
+	}
+}

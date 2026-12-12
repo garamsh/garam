@@ -2,7 +2,9 @@
 # Starts "garam-bot daemon" with its socket shared with garam-bot-users and each member of that group
 # admitted by uid, since the daemon checks a peer's uid and not its groups (interface 12 T-4). The
 # group is for scripts: its members are read once, so a change takes effect at the service's next
-# start. A person is admitted live by "garam-bot admit" instead (ADR 0057).
+# start. A person is admitted live by "garam-bot admit" instead (ADR 0057). The file
+# /etc/garam-bot/developer-mode, which "garam-bot developer-mode on" writes as root, starts it in
+# developer mode (ADR 0078).
 set -eu
 
 entry=$(getent group garam-bot-users)
@@ -15,5 +17,10 @@ for member in $(printf '%s' "$entry" | cut -d: -f4 | tr ',' ' '); do
 	fi
 done
 
-# shellcheck disable=SC2086 # each admitted uid is a word of its own
-exec /usr/bin/garam-bot daemon --socket-group="$gid" $admit "$@"
+developer=
+if [ -e /etc/garam-bot/developer-mode ]; then
+	developer=--sandbox-developer-mode
+fi
+
+# shellcheck disable=SC2086 # each admitted uid is a word of its own, and no flag is a word of none
+exec /usr/bin/garam-bot daemon --socket-group="$gid" $admit $developer "$@"

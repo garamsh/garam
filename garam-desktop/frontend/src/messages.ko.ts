@@ -175,6 +175,32 @@ export const ko: Record<Word, string> = {
   "advanced.daemonNewer":
     "이 앱이 데몬보다 오래되어 데몬이 제공하는 릴리스를 쓰지 못합니다.",
   "advanced.daemonRefresh": "다시 읽기",
+  "advanced.developer": "개발자 모드",
+  "advanced.developerOn":
+    "개발자 모드가 켜져 있습니다. 봇의 작업이 샌드박스 없이 실행됩니다.",
+  "advanced.developerOff":
+    "개발자 모드가 꺼져 있습니다. 봇의 작업이 샌드박스 안에서 실행됩니다.",
+  "advanced.developerUnknown":
+    "이 데몬은 개발자 모드가 켜져 있는지 알려 주지 못하는 이전 릴리스입니다.",
+  "advanced.developerTurnOn": "개발자 모드 켜기…",
+  "advanced.developerTurnOff": "개발자 모드 끄기…",
+  "advanced.developerAskOn": "개발자 모드를 켜시겠습니까?",
+  "advanced.developerAskOff": "개발자 모드를 끄시겠습니까?",
+  "advanced.developerWarnOn":
+    "이 PC에서 모든 봇의 작업이 샌드박스 없이 실행됩니다. 각 봇의 하네스는 권한 확인 없이 실행되며 garam-bot 계정이 닿는 모든 파일과 네트워크 주소에 접근할 수 있습니다. garam을 개발할 때만 사용하십시오.",
+  "advanced.developerWarnOff":
+    "이 PC에서 모든 봇의 작업이 다시 샌드박스 안에서 실행됩니다.",
+  "advanced.developerRestart":
+    "데몬이 다시 시작되어 샌드박스에서 진행 중인 작업이 멈췄다가 다시 시작됩니다. 이 PC에서 비밀번호를 요청합니다.",
+  "advanced.developerConfirmOn": "켜기",
+  "advanced.developerConfirmOff": "끄기",
+  "advanced.developerCancel": "취소",
+  "advanced.developerWorking": "개발자 모드를 바꾸는 중…",
+  "advanced.developerFailed": "개발자 모드를 바꾸지 못했습니다: {reason}",
+  "advanced.developerStuck":
+    "데몬이 여전히 개발자 모드로 실행 중입니다. /etc/garam-bot/daemon.env 설정 파일이 해당 플래그를 지정하고 있습니다.",
+  "advanced.developerNotRead":
+    "다시 시작한 뒤 데몬이 답하지 않습니다. 잠시 후 다시 읽어 주십시오.",
   "permissions.reload": "새로고침",
   "permissions.mayTitle": "여기서 할 수 있는 일",
   "permissions.mayFailed": "할 수 있는 일을 확인하지 못했습니다: {reason}",

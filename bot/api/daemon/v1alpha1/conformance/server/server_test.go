@@ -59,6 +59,7 @@ func TestServer(t *testing.T) {
 	t.Run("server/transport/answers-an-error-with-its-code", transportErrorShape)
 	t.Run("server/versions/discovery-names-v1alpha1", versionsDiscovery)
 	t.Run("server/place/answers-the-place", placeAnswers)
+	t.Run("server/place/answers-developer-mode", sinceDeveloperMode(placeAnswersDeveloperMode))
 	t.Run("server/objects/put-creates-then-replaces", objectsPutCreatesThenReplaces)
 	t.Run("server/objects/lists-sorted-by-kind-then-name", objectsListSorted)
 	t.Run("server/objects/refuses-a-body-the-path-does-not-name", objectsRefusesPathMismatch)
@@ -1197,4 +1198,27 @@ func activityRestart(t *testing.T) {
 	assert.False(t, entry.Stopping, "STOP-10")
 	assert.Nil(t, entry.Activity.Current, "ACT-6")
 	assert.Empty(t, entry.Activity.Finished, "ACT-6")
+}
+
+// sinceDeveloperMode skips a test of the place's developer mode, release 0.14.0's, against a daemon
+// that serves an earlier one.
+func sinceDeveloperMode(test func(t *testing.T)) func(*testing.T) {
+	return func(t *testing.T) {
+		var versions v1alpha1.Versions
+		do(t, socket, http.MethodGet, v1alpha1.VersionsPath, nil).unmarshal(t, &versions)
+		for _, v := range versions.Versions {
+			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, 13) {
+				t.Skipf("the daemon serves %s %s, before 0.14.0", v.Version, v.SpecRelease)
+			}
+		}
+		test(t)
+	}
+}
+
+func placeAnswersDeveloperMode(t *testing.T) {
+	got := api(t, http.MethodGet, "/place", nil)
+	require.Equal(t, http.StatusOK, got.status, got.raw)
+	var members map[string]json.RawMessage
+	got.unmarshal(t, &members)
+	assert.Contains(t, string(members["developerMode"]), "false", "developerMode is written, and false for a daemon started without developer mode (PLACE-2)")
 }

@@ -18,7 +18,17 @@ type DaemonStatus struct {
 	Kind string `json:"kind"`
 	// Providers are the workspace providers the daemon links.
 	Providers []v1alpha1.Provider `json:"providers"`
+	// DeveloperModeKnown says the daemon serves a release that answers
+	// DeveloperMode; an earlier one is not read as having it off.
+	DeveloperModeKnown bool `json:"developerModeKnown"`
+	// DeveloperMode is whether the host sandbox's workspaces run with
+	// no sandbox (PLACE-2), where DeveloperModeKnown.
+	DeveloperMode bool `json:"developerMode"`
 }
+
+// developerModeSince is the release whose place answer holds
+// developerMode (PLACE-2).
+const developerModeSince = "0.14.0"
 
 // Daemon reads the daemon's discovery and its place, and answers the
 // daemon's own words. A daemon that serves no release this client
@@ -39,7 +49,13 @@ func (c *Client) Daemon(ctx context.Context) (DaemonStatus, error) {
 	if providers == nil {
 		providers = []v1alpha1.Provider{}
 	}
-	return DaemonStatus{Version: versions.Daemon.Version, Kind: held.Kind, Providers: providers}, nil
+	status := DaemonStatus{Version: versions.Daemon.Version, Kind: held.Kind, Providers: providers}
+	for _, v := range versions.Versions {
+		if v.Version == v1alpha1.Version && covers(v.SpecRelease, developerModeSince) {
+			status.DeveloperModeKnown, status.DeveloperMode = true, held.DeveloperMode
+		}
+	}
+	return status, nil
 }
 
 // read GETs path and decodes the answer into into.

@@ -18,6 +18,7 @@ import { stubWorkspace } from "./workspaceKind";
 import { stubOrganization } from "./stubOrganization";
 import {
   AdmitOutcome,
+  DeveloperOutcome,
   type Core,
   type DaemonStart,
   Fault,
@@ -56,13 +57,23 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     listBots: async () => listing,
     daemonStatus: async () => ({
       state: listing.state,
-      status: { version: "0.1.0", kind: "pc", providers: [] },
+      status: {
+        version: "0.1.0",
+        kind: "pc",
+        providers: [],
+        developerModeKnown: true,
+        developerMode: false,
+      },
       detail: listing.detail,
       user: listing.user,
       daemonOlder: listing.daemonOlder,
     }),
     startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
     admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
+    setDeveloperMode: async () => ({
+      outcome: DeveloperOutcome.DeveloperChanged,
+      detail: "",
+    }),
     onOpenBot: () => () => {},
     onOpenChat: () => () => {},
     onOpenItem: () => () => {},

@@ -178,6 +178,32 @@ export const en = {
   "advanced.daemonNewer":
     "This app is older than the daemon and speaks no release it serves.",
   "advanced.daemonRefresh": "Read again",
+  "advanced.developer": "Developer mode",
+  "advanced.developerOn":
+    "Developer mode is on: bots’ work runs with no sandbox.",
+  "advanced.developerOff":
+    "Developer mode is off: bots’ work runs in the sandbox.",
+  "advanced.developerUnknown":
+    "This daemon is too old to say whether developer mode is on.",
+  "advanced.developerTurnOn": "Turn on developer mode…",
+  "advanced.developerTurnOff": "Turn off developer mode…",
+  "advanced.developerAskOn": "Turn on developer mode?",
+  "advanced.developerAskOff": "Turn off developer mode?",
+  "advanced.developerWarnOn":
+    "Every bot’s work on this PC will run with no sandbox. Each bot’s harness runs with its permission prompts off and can reach every file and network address of the garam-bot account. Use it only to develop garam.",
+  "advanced.developerWarnOff":
+    "Every bot’s work on this PC will run in the sandbox again.",
+  "advanced.developerRestart":
+    "The daemon restarts, which stops the work in progress in the sandbox and starts it again. This PC asks for your password.",
+  "advanced.developerConfirmOn": "Turn on",
+  "advanced.developerConfirmOff": "Turn off",
+  "advanced.developerCancel": "Cancel",
+  "advanced.developerWorking": "Changing developer mode…",
+  "advanced.developerFailed": "Couldn’t change developer mode: {reason}",
+  "advanced.developerStuck":
+    "The daemon still runs in developer mode: its settings file in /etc/garam-bot/daemon.env gives the flag.",
+  "advanced.developerNotRead":
+    "The daemon didn’t answer after the restart. Read again in a moment.",
   "permissions.reload": "Reload",
   "permissions.mayTitle": "What you may do here",
   "permissions.mayFailed": "Couldn’t check what you may do: {reason}",

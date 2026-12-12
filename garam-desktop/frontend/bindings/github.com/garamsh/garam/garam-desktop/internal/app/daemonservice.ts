@@ -3,7 +3,8 @@
 
 /**
  * DaemonService starts the PC's daemon, which its client cannot reach
- * while it is down, and admits this account to it.
+ * while it is down, admits this account to it, and sets whether it runs
+ * the host sandbox's workspaces in developer mode.
  * @module
  */
 
@@ -23,6 +24,18 @@ import * as $models from "./models.js";
  */
 export function Admit(): $CancellablePromise<$models.DaemonAdmit> {
     return $Call.ByID(3055182182);
+}
+
+/**
+ * SetDeveloperMode asks the system to start the daemon in developer
+ * mode, or no longer, and to restart it, through pkexec, which asks the
+ * person for their password. The daemon's own command writes the file
+ * its start script reads and restarts the unit, under a polkit action
+ * bound to it alone (garam-bot ADR 0078); a restart ends the processes
+ * of the host sandbox's workspaces, which start again.
+ */
+export function SetDeveloperMode(on: boolean): $CancellablePromise<$models.DaemonDeveloperMode> {
+    return $Call.ByID(808488104, on);
 }
 
 /**

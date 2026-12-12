@@ -20,6 +20,7 @@ import { stubWorkspace } from "./workspaceKind";
 import { stubOrganization } from "./stubOrganization";
 import {
   AdmitOutcome,
+  DeveloperOutcome,
   type Bot,
   type Core,
   Fault,
@@ -92,7 +93,13 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
     })),
     daemonStatus: async () => ({
       state: ListingState.ListingRead,
-      status: { version: "0.1.0", kind: "pc", providers: [] },
+      status: {
+        version: "0.1.0",
+        kind: "pc",
+        providers: [],
+        developerModeKnown: true,
+        developerMode: false,
+      },
       detail: "",
       user: "",
       daemonOlder: false,
@@ -102,6 +109,10 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
       detail: "",
     })),
     admit: vi.fn(async () => ({ outcome: AdmitOutcome.Admitted, detail: "" })),
+    setDeveloperMode: async () => ({
+      outcome: DeveloperOutcome.DeveloperChanged,
+      detail: "",
+    }),
     onOpenBot: () => () => {},
     onOpenChat: () => () => {},
     onOpenItem: () => () => {},

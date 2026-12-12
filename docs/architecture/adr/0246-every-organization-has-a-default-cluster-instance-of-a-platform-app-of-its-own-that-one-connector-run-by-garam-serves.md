@@ -74,9 +74,15 @@ Drafted for #2502. The coordinator reserved 0246.
    stops it. The administrator's `iam:installation.delete` and the
    owner's `iam:installation.update` therefore reach neither the
    installation nor the instance, and the instance routes refuse
-   updating, deleting and re-registering it (403). An organization may
-   still write a `forbid` of `iam:bot.host` on it: that stops its own
-   default cluster and no other organization's. Deleting the
+   updating, deleting and re-registering it (403). A `forbid` of
+   `iam:bot.host` is an ordinary policy write that no instance route
+   refuses, and an organization may write one: it stops its own default
+   cluster and no other organization's. Until #2722 builds those
+   refusals, #2711 leaves the instance changeable by the owner and the
+   administrator, so the deployment does not run the default cluster's
+   connector, and no organization is offered the cluster, before both
+   have merged; the window costs an organization only an instance it
+   was not yet using. Deleting the
    organization removes both.
 3. **One connector run by garam serves every default instance.** The
    deployment registers one operator as the default cluster's. That
@@ -90,11 +96,14 @@ Drafted for #2502. The coordinator reserved 0246.
    owner's condition is that user bots run isolated in mvmd microVMs
    (discussion 9, "Store 범위와 기본 봇 클러스터" item 2), so on the
    default cluster the bot's process, the engine it runs and every tool
-   call it makes run in the machine the Workspace controller creates
-   through mvmd's Machine API (#2042, #2304), one machine for each bot,
-   with a disk of its own. No pod of the cluster runs a user's code.
-   What stays in the cluster is the declaration objects and the
-   connector, which only create, stop and delete machines. Where the
+   call it makes run in a machine that the Workspace controller of garam-bot's
+   manager creates, stops and deletes through mvmd's Machine API
+   (#2042, #2304) with the credential `garam`, one machine for each
+   bot, with a disk of its own. The connector does not call the Machine
+   API; it applies declarations, and the manager's controller makes the
+   machine of each `Bot` object it finds. No pod of the cluster runs a user's code.
+   What stays in the cluster is the declaration objects, the connector
+   and the manager, none of which runs a user's code. Where the
    workspace provider cannot host the bot's process, #2713 stops and
    says so; the bot is not run in a pod instead.
 5. **Containment is held by four layers, and the fourth is accepted as
@@ -104,19 +113,24 @@ Drafted for #2502. The coordinator reserved 0246.
    |---|---|
    | microVM (mvmd, KVM) | user code of one bot apart from every other: own disk and memory, nothing shared between two machines |
    | network (mvmd host rules, set in `garamsh/aurora`) | what a machine reaches, decision 6 |
-   | Kubernetes | each organization's declaration objects in a namespace of its own, with a `ResourceQuota` counting its `Bot` objects at the organization's cap of concurrent bots and a `LimitRange`; the quota refuses the object past the cap whatever the connector does |
-   | the connector | maps each default instance to its organization's namespace and refuses a declaration naming another (`conflict`), and holds one mvmd caller credential and one service account |
+   | Kubernetes | each organization's declaration objects in a namespace of its own, with an object-count `ResourceQuota` on its `Bot` objects at the organization's cap of concurrent bots; the quota refuses the object past the cap whatever the connector does. A machine's disk is a fixed size from the manager's configuration, so the cap of bots times that size is the organization's storage cap; there is no separate counter |
+   | the connector | maps each default instance to its organization's namespace and refuses a declaration naming another (`conflict`), and holds a service account that writes in every namespace; the manager holds the one mvmd caller credential |
 
    A defect in the connector can cross organizations, since it holds
-   every organization's key, one credential for mvmd and the rights to
-   write in every namespace. That is the one layer nothing below
+   every organization's key and the rights to write in every namespace,
+   and a defect in the manager can reach every machine through its one
+   mvmd credential. That is the one layer nothing below
    contains; the owner accepts it for the first release, and the
    two-organization tests (#2723) test the connector's code and not a
    boundary. Time counts as ADR-0237 says.
 6. **A machine's egress is denied but for the internet and garam.**
-   Default deny, then allow only the addresses of the public internet
-   and garam's API and machine listeners. Denied whatever the
-   destination's name: loopback, `10.0.0.0/8`, `172.16.0.0/12`,
+   Rules match the destination address, never a name, and a deny is
+   evaluated before an allow, so an address in a denied range is
+   refused though the internet allow would admit it. The allow is the
+   public internet and garam's API and machine listeners; everything
+   else is denied. A machine resolves names only through a public
+   resolver in the allowed range, never aurora's or the home LAN's, so
+   a name that resolves into a denied range reaches nothing. Denied: loopback, `10.0.0.0/8`, `172.16.0.0/12`,
    `192.168.0.0/16`, `100.64.0.0/10`, `169.254.0.0/16` (link-local and
    the metadata address), `fc00::/7` and `fe80::/10`; aurora's node,
    pod and service ranges; the Kubernetes API; mvmd's host addresses and

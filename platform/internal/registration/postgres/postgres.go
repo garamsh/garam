@@ -139,6 +139,16 @@ func (s *Store) SetIsolation(ctx context.Context, bot, owner grn.GRN, isolation 
 	return s.read(ctx, bot)
 }
 
+func (s *Store) SetRunsOn(ctx context.Context, bot, owner grn.GRN, runsOn registration.RunsOn) (registration.Bot, error) {
+	_, err := s.q.SetRegisteredBotRunsOn(ctx, db.SetRegisteredBotRunsOnParams{
+		RunsOn: text(string(runsOn)), Grn: bot.String(), OwnerGrn: owner.String(),
+	})
+	if err != nil {
+		return registration.Bot{}, s.refused(ctx, err, bot, &owner, "set runs on")
+	}
+	return s.read(ctx, bot)
+}
+
 // refused tells why a transition of one owner's registration changed no
 // row: no such registration of that owner, or one in another state.
 // Another owner's registration is not found, never refused with a
@@ -311,6 +321,7 @@ func bot(r db.RegisteredBot, ownerName string) (registration.Bot, error) {
 		RunsOn: registration.RunsOn(r.RunsOn.String), Isolation: registration.Isolation(r.Isolation.String),
 		Soul: r.Soul.String, SoulVersion: int(r.SoulVersion.Int32),
 		CreatedAt: r.CreatedAt.Time.UTC(), DecidedAt: r.DecidedAt.Time.UTC(), EndedAt: r.EndedAt.Time.UTC(),
+		PlaceChangedAt: r.PlaceChangedAt.Time.UTC(),
 	}, nil
 }
 

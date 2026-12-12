@@ -94,7 +94,7 @@ func (q *Queries) EndRegisteredBot(ctx context.Context, grn string) error {
 }
 
 const getRegisteredBot = `-- name: GetRegisteredBot :one
-SELECT b.grn, b.org_grn, b.owner_grn, b.name, b.state, b.started_by, b.runs_on, b.isolation, b.soul, b.soul_version, b.created_at, b.decided_at, b.ended_at, u.nickname AS owner_name
+SELECT b.grn, b.org_grn, b.owner_grn, b.name, b.state, b.started_by, b.runs_on, b.isolation, b.soul, b.soul_version, b.created_at, b.decided_at, b.place_changed_at, b.ended_at, u.nickname AS owner_name
 FROM registered_bots b JOIN users u ON u.grn = b.owner_grn
 WHERE b.grn = $1
 `
@@ -120,6 +120,7 @@ func (q *Queries) GetRegisteredBot(ctx context.Context, grn string) (GetRegister
 		&i.RegisteredBot.SoulVersion,
 		&i.RegisteredBot.CreatedAt,
 		&i.RegisteredBot.DecidedAt,
+		&i.RegisteredBot.PlaceChangedAt,
 		&i.RegisteredBot.EndedAt,
 		&i.OwnerName,
 	)
@@ -178,7 +179,7 @@ func (q *Queries) InsertRegisteredBot(ctx context.Context, arg InsertRegisteredB
 }
 
 const listActiveRegisteredBots = `-- name: ListActiveRegisteredBots :many
-SELECT b.grn, b.org_grn, b.owner_grn, b.name, b.state, b.started_by, b.runs_on, b.isolation, b.soul, b.soul_version, b.created_at, b.decided_at, b.ended_at, u.nickname AS owner_name
+SELECT b.grn, b.org_grn, b.owner_grn, b.name, b.state, b.started_by, b.runs_on, b.isolation, b.soul, b.soul_version, b.created_at, b.decided_at, b.place_changed_at, b.ended_at, u.nickname AS owner_name
 FROM registered_bots b JOIN users u ON u.grn = b.owner_grn
 WHERE b.org_grn = $1 AND b.state = 'active'
 ORDER BY b.created_at, b.grn
@@ -217,6 +218,7 @@ func (q *Queries) ListActiveRegisteredBots(ctx context.Context, arg ListActiveRe
 			&i.RegisteredBot.SoulVersion,
 			&i.RegisteredBot.CreatedAt,
 			&i.RegisteredBot.DecidedAt,
+			&i.RegisteredBot.PlaceChangedAt,
 			&i.RegisteredBot.EndedAt,
 			&i.OwnerName,
 		); err != nil {
@@ -232,9 +234,12 @@ func (q *Queries) ListActiveRegisteredBots(ctx context.Context, arg ListActiveRe
 
 const listRegisteredBotReplies = `-- name: ListRegisteredBotReplies :many
 SELECT id, bot_grn, person_grn, direction, body, in_reply_to, created_at
-FROM registered_bot_mail
-WHERE person_grn = $1 AND direction = 'out' AND created_at < $2
-ORDER BY created_at DESC, id
+FROM registered_bot_mail m
+WHERE m.person_grn = $1 AND m.direction = 'out' AND m.created_at < $2
+  AND EXISTS (SELECT 1 FROM registered_bots b JOIN org_members om
+              ON om.org_grn = b.org_grn AND om.user_grn = m.person_grn
+              WHERE b.grn = m.bot_grn AND b.state = 'active')
+ORDER BY m.created_at DESC, m.id
 LIMIT $3
 `
 
@@ -283,7 +288,7 @@ func (q *Queries) ListRegisteredBotReplies(ctx context.Context, arg ListRegister
 }
 
 const listRegisteredBots = `-- name: ListRegisteredBots :many
-SELECT b.grn, b.org_grn, b.owner_grn, b.name, b.state, b.started_by, b.runs_on, b.isolation, b.soul, b.soul_version, b.created_at, b.decided_at, b.ended_at, u.nickname AS owner_name
+SELECT b.grn, b.org_grn, b.owner_grn, b.name, b.state, b.started_by, b.runs_on, b.isolation, b.soul, b.soul_version, b.created_at, b.decided_at, b.place_changed_at, b.ended_at, u.nickname AS owner_name
 FROM registered_bots b JOIN users u ON u.grn = b.owner_grn
 WHERE b.org_grn = $1
   AND ($2::text IS NULL OR b.owner_grn = $2::text)
@@ -324,6 +329,7 @@ func (q *Queries) ListRegisteredBots(ctx context.Context, arg ListRegisteredBots
 			&i.RegisteredBot.SoulVersion,
 			&i.RegisteredBot.CreatedAt,
 			&i.RegisteredBot.DecidedAt,
+			&i.RegisteredBot.PlaceChangedAt,
 			&i.RegisteredBot.EndedAt,
 			&i.OwnerName,
 		); err != nil {
@@ -497,7 +503,12 @@ func (q *Queries) SendRegisteredBotMail(ctx context.Context, arg SendRegisteredB
 }
 
 const setRegisteredBotIsolation = `-- name: SetRegisteredBotIsolation :one
-UPDATE registered_bots SET isolation = $1
+UPDATE registered_bots
+SET isolation = $1,
+    place_changed_at = CASE WHEN state = 'active' AND isolation IS DISTINCT FROM $1
+        THEN now() ELSE place_changed_at END,
+    soul_version = CASE WHEN state = 'requested' AND isolation IS DISTINCT FROM $1
+        THEN soul_version + 1 ELSE soul_version END
 WHERE grn = $2 AND owner_grn = $3 AND state IN ('requested', 'active')
 RETURNING grn
 `
@@ -510,6 +521,30 @@ type SetRegisteredBotIsolationParams struct {
 
 func (q *Queries) SetRegisteredBotIsolation(ctx context.Context, arg SetRegisteredBotIsolationParams) (string, error) {
 	row := q.db.QueryRow(ctx, setRegisteredBotIsolation, arg.Isolation, arg.Grn, arg.OwnerGrn)
+	var grn string
+	err := row.Scan(&grn)
+	return grn, err
+}
+
+const setRegisteredBotRunsOn = `-- name: SetRegisteredBotRunsOn :one
+UPDATE registered_bots
+SET runs_on = $1,
+    place_changed_at = CASE WHEN state = 'active' AND runs_on IS DISTINCT FROM $1
+        THEN now() ELSE place_changed_at END,
+    soul_version = CASE WHEN state = 'requested' AND runs_on IS DISTINCT FROM $1
+        THEN soul_version + 1 ELSE soul_version END
+WHERE grn = $2 AND owner_grn = $3 AND state IN ('requested', 'active')
+RETURNING grn
+`
+
+type SetRegisteredBotRunsOnParams struct {
+	RunsOn   pgtype.Text
+	Grn      string
+	OwnerGrn string
+}
+
+func (q *Queries) SetRegisteredBotRunsOn(ctx context.Context, arg SetRegisteredBotRunsOnParams) (string, error) {
+	row := q.db.QueryRow(ctx, setRegisteredBotRunsOn, arg.RunsOn, arg.Grn, arg.OwnerGrn)
 	var grn string
 	err := row.Scan(&grn)
 	return grn, err

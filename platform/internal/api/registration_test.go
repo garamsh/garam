@@ -113,8 +113,36 @@ func (m *memoryRegistrations) SetIsolation(_ context.Context, g, owner grn.GRN, 
 	if b.State != registration.StateRequested && b.State != registration.StateActive {
 		return registration.Bot{}, registration.ErrWrongState
 	}
+	m.placed(b, b.Isolation != i)
 	b.Isolation = i
 	return *b, nil
+}
+
+func (m *memoryRegistrations) SetRunsOn(_ context.Context, g, owner grn.GRN, r registration.RunsOn) (registration.Bot, error) {
+	b, err := m.owned(g, owner)
+	if err != nil {
+		return registration.Bot{}, err
+	}
+	if b.State != registration.StateRequested && b.State != registration.StateActive {
+		return registration.Bot{}, registration.ErrWrongState
+	}
+	m.placed(b, b.RunsOn != r)
+	b.RunsOn = r
+	return *b, nil
+}
+
+// placed does what the store does for a change of place: an active
+// bot's change is stamped, a requested one raises the version read.
+func (m *memoryRegistrations) placed(b *registration.Bot, changed bool) {
+	if !changed {
+		return
+	}
+	switch b.State {
+	case registration.StateActive:
+		b.PlaceChangedAt = time.Unix(3, 0).UTC()
+	case registration.StateRequested:
+		b.SoulVersion++
+	}
 }
 
 func (m *memoryRegistrations) End(_ context.Context, g grn.GRN) error {
@@ -390,8 +418,40 @@ func TestRegistration_IsolationIsShownAndNeverRefuses(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, f.do(t, "PUT", f.botPath(bot, "/isolation"), `{"isolation":"strong"}`, f.member).Code)
 
 	require.Equal(t, http.StatusOK, f.do(t, "PUT", f.botPath(bot, "/isolation"), `{"isolation":"on_this_pc"}`, f.member).Code)
-	require.Equal(t, http.StatusOK, f.do(t, "POST", f.botPath(bot, "/approval"), `{"soulVersion":1}`, f.admin).Code,
-		"a bot on this PC as is is accepted")
+	assert.Equal(t, http.StatusConflict, f.do(t, "POST", f.botPath(bot, "/approval"), `{"soulVersion":1}`, f.admin).Code,
+		"a change of place after the administrator read is not accepted unread")
+	require.Equal(t, http.StatusOK, f.do(t, "POST", f.botPath(bot, "/approval"), `{"soulVersion":3}`, f.admin).Code,
+		"a bot on this PC as read is accepted")
+}
+
+// TestRegistration_ChangeOfPlaceAfterActivationIsShownNotAsked holds
+// that where the bot runs and its isolation change under an active
+// registration without asking the organization again, and that the
+// administrators read when it changed.
+func TestRegistration_ChangeOfPlaceAfterActivationIsShownNotAsked(t *testing.T) {
+	f := newRegistrationFixture(t)
+	bot := f.request(t, offerBody)
+	require.Equal(t, http.StatusOK, f.do(t, "POST", f.botPath(bot, "/approval"), `{"soulVersion":1}`, f.admin).Code)
+	got := decodeBody[apigen.RegisteredBot](t, f.do(t, "GET", f.botPath(bot, ""), "", f.admin))
+	assert.Nil(t, got.PlaceChangedAt, "nothing has changed yet")
+
+	assert.Equal(t, http.StatusOK, f.do(t, "PUT", f.botPath(bot, "/isolation"), `{"isolation":"on_this_pc"}`, f.member).Code)
+	got = decodeBody[apigen.RegisteredBot](t, f.do(t, "GET", f.botPath(bot, ""), "", f.admin))
+	assert.Nil(t, got.PlaceChangedAt, "the same isolation is no change")
+
+	rec := f.do(t, "PUT", f.botPath(bot, "/runs-on"), `{"runsOn":"cluster"}`, f.member)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	got = decodeBody[apigen.RegisteredBot](t, f.do(t, "GET", f.botPath(bot, ""), "", f.admin))
+	require.NotNil(t, got.PlaceChangedAt, "the administrators read when it changed")
+	assert.Equal(t, apigen.RegisteredBotState("active"), got.State, "and the registration is not asked again")
+	assert.Equal(t, apigen.BotRunsOn("cluster"), *got.RunsOn)
+
+	assert.Equal(t, http.StatusBadRequest, f.do(t, "PUT", f.botPath(bot, "/runs-on"), `{"runsOn":"cloud"}`, f.member).Code)
+	assert.Equal(t, http.StatusNotFound, f.do(t, "PUT", f.botPath(bot, "/runs-on"), `{"runsOn":"cluster"}`, f.reader).Code)
+
+	require.Equal(t, http.StatusNoContent, f.do(t, "DELETE", f.botPath(bot, ""), "", f.member).Code)
+	assert.Equal(t, http.StatusConflict, f.do(t, "PUT", f.botPath(bot, "/runs-on"), `{"runsOn":"member_pc"}`, f.member).Code,
+		"an ended registration takes no change")
 }
 
 // TestRegistration_StaysInsideTheOrganizationAndItsPolicy holds the

@@ -32,6 +32,10 @@ CREATE TABLE registered_bots (
     soul_version integer CHECK (soul_version >= 1),
     created_at   timestamptz NOT NULL DEFAULT now(),
     decided_at   timestamptz,
+    -- When where the bot runs or its isolation last changed while it
+    -- was active. The organization is shown the change and is not asked
+    -- again.
+    place_changed_at timestamptz,
     ended_at     timestamptz,
     FOREIGN KEY (org_grn, owner_grn) REFERENCES org_members (org_grn, user_grn) ON DELETE CASCADE,
     CHECK (state IN ('invited', 'ended')

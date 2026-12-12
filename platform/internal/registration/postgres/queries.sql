@@ -49,7 +49,22 @@ WHERE grn = @grn AND owner_grn = @owner_grn AND state = 'invited'
 RETURNING grn;
 
 -- name: SetRegisteredBotIsolation :one
-UPDATE registered_bots SET isolation = @isolation
+UPDATE registered_bots
+SET isolation = @isolation,
+    place_changed_at = CASE WHEN state = 'active' AND isolation IS DISTINCT FROM @isolation
+        THEN now() ELSE place_changed_at END,
+    soul_version = CASE WHEN state = 'requested' AND isolation IS DISTINCT FROM @isolation
+        THEN soul_version + 1 ELSE soul_version END
+WHERE grn = @grn AND owner_grn = @owner_grn AND state IN ('requested', 'active')
+RETURNING grn;
+
+-- name: SetRegisteredBotRunsOn :one
+UPDATE registered_bots
+SET runs_on = @runs_on,
+    place_changed_at = CASE WHEN state = 'active' AND runs_on IS DISTINCT FROM @runs_on
+        THEN now() ELSE place_changed_at END,
+    soul_version = CASE WHEN state = 'requested' AND runs_on IS DISTINCT FROM @runs_on
+        THEN soul_version + 1 ELSE soul_version END
 WHERE grn = @grn AND owner_grn = @owner_grn AND state IN ('requested', 'active')
 RETURNING grn;
 
@@ -92,7 +107,10 @@ RETURNING id, bot_grn, person_grn, direction, body, in_reply_to, created_at;
 
 -- name: ListRegisteredBotReplies :many
 SELECT id, bot_grn, person_grn, direction, body, in_reply_to, created_at
-FROM registered_bot_mail
-WHERE person_grn = @person_grn AND direction = 'out' AND created_at < @before
-ORDER BY created_at DESC, id
+FROM registered_bot_mail m
+WHERE m.person_grn = @person_grn AND m.direction = 'out' AND m.created_at < @before
+  AND EXISTS (SELECT 1 FROM registered_bots b JOIN org_members om
+              ON om.org_grn = b.org_grn AND om.user_grn = m.person_grn
+              WHERE b.grn = m.bot_grn AND b.state = 'active')
+ORDER BY m.created_at DESC, m.id
 LIMIT @max;

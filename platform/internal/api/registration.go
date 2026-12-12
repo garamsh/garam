@@ -371,6 +371,37 @@ func (s *Server) SetBotIsolation(w http.ResponseWriter, r *http.Request, orgSlug
 	writeJSON(w, http.StatusOK, registeredBotToAPI(updated, true))
 }
 
+// SetBotRunsOn records where the owner runs the bot. A change after
+// activation is shown to the organization and not asked again.
+func (s *Server) SetBotRunsOn(w http.ResponseWriter, r *http.Request, orgSlug apigen.Org, bot apigen.RegisteredBotSlug) {
+	c, err := s.registrationCall(r, orgSlug)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	var req apigen.BotRunsOnBody
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	runsOn := registration.RunsOn(req.RunsOn)
+	if err := registration.ValidateRunsOn(runsOn); err != nil {
+		writeError(w, err)
+		return
+	}
+	b, err := s.ownedRegistration(r.Context(), c, bot)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	updated, err := s.registrations.SetRunsOn(r.Context(), b.GRN, c.user.GRN, runsOn)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, registeredBotToAPI(updated, true))
+}
+
 // SendRegisteredBotMail stores mail from a member for an active
 // registered bot of the organization. It wakes nothing, and the owner
 // reads it only as the bot (#2775).
@@ -460,6 +491,9 @@ func registeredBotToAPI(b registration.Bot, withSoul bool) apigen.RegisteredBot 
 	}
 	if !b.DecidedAt.IsZero() {
 		out.DecidedAt = &b.DecidedAt
+	}
+	if !b.PlaceChangedAt.IsZero() {
+		out.PlaceChangedAt = &b.PlaceChangedAt
 	}
 	if !b.EndedAt.IsZero() {
 		out.EndedAt = &b.EndedAt

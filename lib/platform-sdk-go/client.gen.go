@@ -1931,6 +1931,11 @@ type BotPermissionCheckResultDecision string
 // BotRunsOn defines model for BotRunsOn.
 type BotRunsOn string
 
+// BotRunsOnBody defines model for BotRunsOnBody.
+type BotRunsOnBody struct {
+	RunsOn BotRunsOn `json:"runsOn"`
+}
+
 // BotSoul defines model for BotSoul.
 type BotSoul struct {
 	Soul string `json:"soul"`
@@ -3164,7 +3169,10 @@ type RegisteredBot struct {
 		Grn  string `json:"grn"`
 		Name string `json:"name"`
 	} `json:"owner"`
-	RunsOn *BotRunsOn `json:"runsOn,omitempty"`
+
+	// PlaceChangedAt When where the bot runs or its isolation last changed while active.
+	PlaceChangedAt *time.Time `json:"placeChangedAt,omitempty"`
+	RunsOn         *BotRunsOn `json:"runsOn,omitempty"`
 
 	// Soul The SOUL text. Only `getBotRegistration` answers it.
 	Soul        *string                `json:"soul,omitempty"`
@@ -3849,6 +3857,9 @@ type SetBotIsolationJSONRequestBody = BotIsolationBody
 
 // SendRegisteredBotMailJSONRequestBody defines body for SendRegisteredBotMail for application/json ContentType.
 type SendRegisteredBotMailJSONRequestBody = BotMailBody
+
+// SetBotRunsOnJSONRequestBody defines body for SetBotRunsOn for application/json ContentType.
+type SetBotRunsOnJSONRequestBody = BotRunsOnBody
 
 // ReviseBotSoulJSONRequestBody defines body for ReviseBotSoul for application/json ContentType.
 type ReviseBotSoulJSONRequestBody = BotSoul
@@ -5547,6 +5558,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
 	SendRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SendRegisteredBotMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetBotRunsOnWithBody Set where a registered bot runs. Requires being its owner.
+	//
+	// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
+	SetBotRunsOnWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetBotRunsOn Set where a registered bot runs. Requires being its owner.
+	//
+	// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
+	SetBotRunsOn(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotRunsOnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReviseBotSoulWithBody Replace the SOUL of a requested registration. Requires being its owner.
 	//
@@ -9187,6 +9216,44 @@ func (c *Client) SendRegisteredBotMailWithBody(ctx context.Context, org Org, reg
 // Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
 func (c *Client) SendRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SendRegisteredBotMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSendRegisteredBotMailRequest(c.Server, org, registeredBotSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetBotRunsOnWithBody Set where a registered bot runs. Requires being its owner.
+//
+// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
+func (c *Client) SetBotRunsOnWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetBotRunsOnRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetBotRunsOn Set where a registered bot runs. Requires being its owner.
+//
+// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
+func (c *Client) SetBotRunsOn(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotRunsOnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetBotRunsOnRequest(c.Server, org, registeredBotSlug, body)
 	if err != nil {
 		return nil, err
 	}
@@ -16104,6 +16171,60 @@ func NewSendRegisteredBotMailRequestWithBody(server string, org Org, registeredB
 	return req, nil
 }
 
+// NewSetBotRunsOnRequest calls the generic SetBotRunsOn builder with application/json body
+func NewSetBotRunsOnRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body SetBotRunsOnJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetBotRunsOnRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewSetBotRunsOnRequestWithBody constructs an http.Request for the SetBotRunsOn method, with any body, and a specified content type
+func NewSetBotRunsOnRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/runs-on"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewReviseBotSoulRequest calls the generic ReviseBotSoul builder with application/json body
 func NewReviseBotSoulRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body ReviseBotSoulJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -18261,6 +18382,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
 	SendRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SendRegisteredBotMailJSONRequestBody, reqEditors ...RequestEditorFn) (*SendRegisteredBotMailResponse, error)
+
+	// SetBotRunsOnWithBodyWithResponse Set where a registered bot runs. Requires being its owner.
+	//
+	// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
+	SetBotRunsOnWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetBotRunsOnResponse, error)
+
+	// SetBotRunsOnWithResponse Set where a registered bot runs. Requires being its owner.
+	//
+	// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
+	SetBotRunsOnWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotRunsOnJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBotRunsOnResponse, error)
 
 	// ReviseBotSoulWithBodyWithResponse Replace the SOUL of a requested registration. Requires being its owner.
 	//
@@ -27992,6 +28131,89 @@ func (r SendRegisteredBotMailResponse) ContentType() string {
 	return ""
 }
 
+type SetBotRunsOnResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RegisteredBot
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetBotRunsOnResponse) GetJSON200() *RegisteredBot {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetBotRunsOnResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetBotRunsOnResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SetBotRunsOnResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetBotRunsOnResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SetBotRunsOnResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SetBotRunsOnResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetBotRunsOnResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetBotRunsOnResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetBotRunsOnResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetBotRunsOnResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ReviseBotSoulResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -31346,6 +31568,36 @@ func (c *ClientWithResponses) SendRegisteredBotMailWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseSendRegisteredBotMailResponse(rsp)
+}
+
+// SetBotRunsOnWithBodyWithResponse Set where a registered bot runs. Requires being its owner.
+//
+// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
+func (c *ClientWithResponses) SetBotRunsOnWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetBotRunsOnResponse, error) {
+	rsp, err := c.SetBotRunsOnWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetBotRunsOnResponse(rsp)
+}
+
+// SetBotRunsOnWithResponse Set where a registered bot runs. Requires being its owner.
+//
+// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
+func (c *ClientWithResponses) SetBotRunsOnWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotRunsOnJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBotRunsOnResponse, error) {
+	rsp, err := c.SetBotRunsOn(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetBotRunsOnResponse(rsp)
 }
 
 // ReviseBotSoulWithBodyWithResponse Replace the SOUL of a requested registration. Requires being its owner.
@@ -39276,6 +39528,74 @@ func ParseSendRegisteredBotMailResponse(rsp *http.Response) (*SendRegisteredBotM
 			return nil, err
 		}
 		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetBotRunsOnResponse parses an HTTP response from a SetBotRunsOnWithResponse call
+func ParseSetBotRunsOnResponse(rsp *http.Response) (*SetBotRunsOnResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetBotRunsOnResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RegisteredBot
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

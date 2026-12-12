@@ -1930,6 +1930,11 @@ type BotPermissionCheckResultDecision string
 // BotRunsOn defines model for BotRunsOn.
 type BotRunsOn string
 
+// BotRunsOnBody defines model for BotRunsOnBody.
+type BotRunsOnBody struct {
+	RunsOn BotRunsOn `json:"runsOn"`
+}
+
 // BotSoul defines model for BotSoul.
 type BotSoul struct {
 	Soul string `json:"soul"`
@@ -3163,7 +3168,10 @@ type RegisteredBot struct {
 		Grn  string `json:"grn"`
 		Name string `json:"name"`
 	} `json:"owner"`
-	RunsOn *BotRunsOn `json:"runsOn,omitempty"`
+
+	// PlaceChangedAt When where the bot runs or its isolation last changed while active.
+	PlaceChangedAt *time.Time `json:"placeChangedAt,omitempty"`
+	RunsOn         *BotRunsOn `json:"runsOn,omitempty"`
 
 	// Soul The SOUL text. Only `getBotRegistration` answers it.
 	Soul        *string                `json:"soul,omitempty"`
@@ -3849,6 +3857,9 @@ type SetBotIsolationJSONRequestBody = BotIsolationBody
 // SendRegisteredBotMailJSONRequestBody defines body for SendRegisteredBotMail for application/json ContentType.
 type SendRegisteredBotMailJSONRequestBody = BotMailBody
 
+// SetBotRunsOnJSONRequestBody defines body for SetBotRunsOn for application/json ContentType.
+type SetBotRunsOnJSONRequestBody = BotRunsOnBody
+
 // ReviseBotSoulJSONRequestBody defines body for ReviseBotSoul for application/json ContentType.
 type ReviseBotSoulJSONRequestBody = BotSoul
 
@@ -4283,6 +4294,9 @@ type ServerInterface interface {
 	// SendRegisteredBotMail Mail a registered bot. Requires the `member` role.
 	// (POST /orgs/{org}/registered-bots/{bot}/mail)
 	SendRegisteredBotMail(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug)
+	// SetBotRunsOn Set where a registered bot runs. Requires being its owner.
+	// (PUT /orgs/{org}/registered-bots/{bot}/runs-on)
+	SetBotRunsOn(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug)
 	// ReviseBotSoul Replace the SOUL of a requested registration. Requires being its owner.
 	// (PUT /orgs/{org}/registered-bots/{bot}/soul)
 	ReviseBotSoul(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug)
@@ -9267,6 +9281,41 @@ func (siw *ServerInterfaceWrapper) SendRegisteredBotMail(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// SetBotRunsOn operation middleware
+func (siw *ServerInterfaceWrapper) SetBotRunsOn(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bot" -------------
+	var registeredBotSlug RegisteredBotSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bot", r.PathValue("bot"), &registeredBotSlug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bot", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetBotRunsOn(w, r, org, registeredBotSlug)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReviseBotSoul operation middleware
 func (siw *ServerInterfaceWrapper) ReviseBotSoul(w http.ResponseWriter, r *http.Request) {
 
@@ -9707,6 +9756,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/approval", wrapper.ApproveBotRegistration)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/answer", wrapper.AnswerBotInvitation)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/isolation", wrapper.SetBotIsolation)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/runs-on", wrapper.SetBotRunsOn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/mail", wrapper.SendRegisteredBotMail)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/bot-usage", wrapper.GetBotUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/bots/{bot}/availability", wrapper.GetBotAvailability)

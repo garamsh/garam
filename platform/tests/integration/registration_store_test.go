@@ -122,7 +122,7 @@ func TestRegistrationStore_TheHandshakeHoldsAgainstTheSchema(t *testing.T) {
 	assert.ErrorIs(t, err, registration.ErrNotActive)
 	replies, err = w.store.Replies(ctx, w.sender, time.Now().Add(time.Minute), registration.MaxMail)
 	require.NoError(t, err)
-	assert.Len(t, replies, 1, "the mail stays with the organization")
+	assert.Empty(t, replies, "after the end nobody reads the mail, which stays with the organization")
 	_, err = w.store.Send(ctx, registration.NewBotGRN(w.org, "reg-missing"), w.sender, "x")
 	assert.ErrorIs(t, err, registration.ErrBotNotFound)
 
@@ -224,4 +224,57 @@ func TestRegistrationStore_HoldsItsLimits(t *testing.T) {
 	older, err := w.store.Replies(ctx, w.owner, newest[0].CreatedAt, registration.MaxMail)
 	require.NoError(t, err)
 	assert.Empty(t, older, "a page before the oldest reply holds none")
+}
+
+// TestRegistrationStore_ChangeOfPlaceAndWhoReadsReplies holds against
+// the schema that a change of place reaches the administrators as a
+// change: while requested it raises the version they must name, and
+// once active it is stamped; and that replies are read only by a
+// current member while the registration is active.
+func TestRegistrationStore_ChangeOfPlaceAndWhoReadsReplies(t *testing.T) {
+	ctx := context.Background()
+	w := newRegistrationWorld(t, "regplace")
+
+	b, err := w.store.Request(ctx, w.org, w.owner, offer)
+	require.NoError(t, err)
+	b, err = w.store.SetRunsOn(ctx, b.GRN, w.owner, registration.RunsOnCluster)
+	require.NoError(t, err)
+	assert.Equal(t, 2, b.SoulVersion, "a change while requested is a new thing to read")
+	assert.True(t, b.PlaceChangedAt.IsZero())
+	b, err = w.store.SetRunsOn(ctx, b.GRN, w.owner, registration.RunsOnCluster)
+	require.NoError(t, err)
+	assert.Equal(t, 2, b.SoulVersion, "the same place is no change")
+	_, err = w.store.Approve(ctx, b.GRN, 1)
+	assert.ErrorIs(t, err, registration.ErrSoulChanged)
+	b, err = w.store.Approve(ctx, b.GRN, 2)
+	require.NoError(t, err)
+
+	b, err = w.store.SetIsolation(ctx, b.GRN, w.owner, registration.IsolationOnThisPC)
+	require.NoError(t, err)
+	assert.True(t, b.PlaceChangedAt.IsZero(), "the same isolation is no change")
+	b, err = w.store.SetIsolation(ctx, b.GRN, w.owner, registration.IsolationIsolated)
+	require.NoError(t, err)
+	assert.False(t, b.PlaceChangedAt.IsZero(), "an active bot's change is recorded")
+	assert.Equal(t, registration.StateActive, b.State, "and nothing asks again")
+	assert.Equal(t, 2, b.SoulVersion)
+	_, err = w.store.SetRunsOn(ctx, b.GRN, w.sender, registration.RunsOnMemberPC)
+	assert.Error(t, err, "only its owner moves it")
+
+	m, err := w.store.Send(ctx, b.GRN, w.sender, "hi")
+	require.NoError(t, err)
+	_, err = w.store.Reply(ctx, b.GRN, m.ID, "hello")
+	require.NoError(t, err)
+	got, err := w.store.Replies(ctx, w.sender, time.Now().Add(time.Minute), registration.MaxMail)
+	require.NoError(t, err)
+	assert.Len(t, got, 1, "a member reads the replies of an active bot")
+	got, err = w.store.Replies(ctx, w.owner, time.Now().Add(time.Minute), registration.MaxMail)
+	require.NoError(t, err)
+	assert.Empty(t, got, "the owner reads no one else's mail")
+
+	require.NoError(t, w.store.End(ctx, b.GRN))
+	_, err = w.store.SetRunsOn(ctx, b.GRN, w.owner, registration.RunsOnMemberPC)
+	assert.ErrorIs(t, err, registration.ErrWrongState)
+	got, err = w.store.Replies(ctx, w.sender, time.Now().Add(time.Minute), registration.MaxMail)
+	require.NoError(t, err)
+	assert.Empty(t, got, "after the end nobody reads the replies")
 }

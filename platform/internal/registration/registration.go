@@ -143,6 +143,9 @@ type Bot struct {
 	// is active and until it ends.
 	DecidedAt time.Time
 	EndedAt   time.Time
+	// PlaceChangedAt is when RunsOn or Isolation last changed while
+	// the registration was active, and the zero time if never.
+	PlaceChangedAt time.Time
 }
 
 // Offer is what an owner puts forward: a bot's name, SOUL, where it
@@ -198,6 +201,13 @@ type Store interface {
 	// SetIsolation records how the owner's bot is isolated. An ended
 	// registration is ErrWrongState.
 	SetIsolation(ctx context.Context, bot, owner grn.GRN, isolation Isolation) (Bot, error)
+	// SetRunsOn records where the owner's bot runs. While the
+	// registration is requested a change raises the version an
+	// administrator must name to accept it, so what is accepted is what
+	// was read; once it is active a change is recorded in
+	// PlaceChangedAt, shown to the organization and not asked again. An
+	// ended registration is ErrWrongState.
+	SetRunsOn(ctx context.Context, bot, owner grn.GRN, runsOn RunsOn) (Bot, error)
 	// End ends the registration, whatever its state; ending one that is
 	// ended changes nothing. The record and its mail stay.
 	End(ctx context.Context, bot grn.GRN) error
@@ -245,6 +255,15 @@ func ValidateSoul(soul string) error {
 	return nil
 }
 
+// ValidateRunsOn refuses a place that is neither a member's PC nor a
+// cluster.
+func ValidateRunsOn(r RunsOn) error {
+	if r != RunsOnMemberPC && r != RunsOnCluster {
+		return errorx.New(errorx.KindInvalidArgument, "a bot runs on a member_pc or a cluster")
+	}
+	return nil
+}
+
 // ValidateIsolation refuses a value that is neither isolated nor on
 // this PC. It is the only thing about isolation that is refused.
 func ValidateIsolation(i Isolation) error {
@@ -263,8 +282,8 @@ func ValidateOffer(o Offer) error {
 	if err := ValidateSoul(o.Soul); err != nil {
 		return err
 	}
-	if o.RunsOn != RunsOnMemberPC && o.RunsOn != RunsOnCluster {
-		return errorx.New(errorx.KindInvalidArgument, "a bot runs on a member_pc or a cluster")
+	if err := ValidateRunsOn(o.RunsOn); err != nil {
+		return err
 	}
 	return ValidateIsolation(o.Isolation)
 }

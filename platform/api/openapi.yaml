@@ -3296,6 +3296,45 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /orgs/{org}/registered-bots/{bot}/runs-on:
+    put:
+      operationId: setBotRunsOn
+      tags: [registration]
+      summary: Set where a registered bot runs. Requires being its owner.
+      description: >-
+        The owner moves the bot between `member_pc` and `cluster`. While
+        the registration is `requested` a change raises `soulVersion`, so
+        an administrator accepts what they read. Once `active` a change is
+        recorded in `placeChangedAt` and shown to the organization, which
+        is not asked again. Allowed while `requested` or `active`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotRunsOnBody'
+      responses:
+        '200':
+          description: The registration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisteredBot'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /orgs/{org}/registered-bots/{bot}/mail:
     post:
       operationId: sendRegisteredBotMail
@@ -7364,6 +7403,12 @@ components:
       properties:
         isolation:
           $ref: '#/components/schemas/BotIsolation'
+    BotRunsOnBody:
+      type: object
+      required: [runsOn]
+      properties:
+        runsOn:
+          $ref: '#/components/schemas/BotRunsOn'
     RegisteredBot:
       type: object
       required: [grn, name, state, startedBy, owner, createdAt]
@@ -7406,6 +7451,10 @@ components:
         decidedAt:
           type: string
           format: date-time
+        placeChangedAt:
+          type: string
+          format: date-time
+          description: When where the bot runs or its isolation last changed while active.
         endedAt:
           type: string
           format: date-time

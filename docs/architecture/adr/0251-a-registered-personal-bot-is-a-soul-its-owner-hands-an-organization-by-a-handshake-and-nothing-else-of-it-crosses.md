@@ -104,6 +104,16 @@ in the open pull requests.
    or `on_this_pc`, set by the desktop with the offer and changed by the
    owner with `setBotIsolation` while the registration is requested or
    active. No state, route or limit depends on its value.
+
+   A change of place is shown to the organization as a change, and the
+   organization is not asked again. Where the bot runs is changed with
+   `setBotRunsOn`, on the same terms. While the registration is
+   `requested` a change of either raises `soulVersion`, so the
+   administrator accepts what they read and a stale approval is
+   refused with 409. Once `active` a change stamps `placeChangedAt`,
+   which every read of the registration returns and a change to the
+   value already held leaves alone; the state stays `active`. The
+   trace of who opened what and when it changed on the PC is #2781.
 8. **Mail goes to an active registration and no other.**
    `sendRegisteredBotMail` stores a member's mail, authorized as
    `iam:bot.read`, for an `active` registration; any other state is
@@ -125,9 +135,20 @@ in the open pull requests.
     sets the state `ended` and its time; the record, the SOUL and the
     mail stay with the organization, which is where what the bot did
     for it belongs. Ending twice changes nothing, and an ended
-    registration takes no mail. Removing the registrant's membership
-    still deletes their registrations and their mail with it, as it
-    always has.
+    registration takes no mail and takes no change of place. The
+    owner reads only that it ended, together with the record and the
+    SOUL, which is their own text; the mail is not theirs to read, and
+    after the end nobody reads the bot's replies, an ex-member
+    included, because a person reads replies only while the
+    registration is active and they are still a member. Removing the
+    registrant's membership differs from ending: it deletes their
+    registrations and their mail with it, as it always has, where
+    ending keeps both.
+
+    The mailbox is capped per bot (a thousand untaken, 429), so a
+    member can fill a bot's mailbox with mail it does not take. That
+    exposure is accepted: the cap bounds it, and ending the
+    registration clears it for the organization.
 11. **One-way, and the organization checks its own data.** A
     registered bot is never given its owner's mailbox or workspace.
     Which organization data a registered bot may reach is decided by

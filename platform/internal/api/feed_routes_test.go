@@ -59,6 +59,7 @@ var feedClassification = map[string]string{
 	"approveBotRegistration": "writes registered_bots, which no trigger watches (ADR-0251)",
 	"answerBotInvitation":    "writes registered_bots, which no trigger watches (ADR-0251)",
 	"setBotIsolation":        "writes registered_bots, which no trigger watches (ADR-0251)",
+	"setBotRunsOn":           "writes registered_bots, which no trigger watches (ADR-0251)",
 	"endBotRegistration":     "sets registered_bots.state, which no trigger watches (ADR-0251)",
 	"sendRegisteredBotMail":  "writes registered_bot_mail, which no trigger watches (ADR-0251)",
 	"checkPermissions":       "reads", "checkBotPermissions": "reads", "renameAgent": "writes agents.name, which no trigger watches",

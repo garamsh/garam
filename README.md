@@ -42,10 +42,8 @@ and
 [ADR-0133](./docs/architecture/adr/0133-garam-is-the-one-client-cli-and-carries-every-services-commands-from-garam-cli.md)
 refine it. The tree is laid out that way:
 
-- `platform/` and `cowork/` — a service each, its server binary under
-  `cmd/`;
-- `platform-web/`, `site-web/` and `cowork-web/` — the console, the
-  site and cowork's web app;
+- `platform/` — the service, its server binary under `cmd/`;
+- `platform-web/` and `site-web/` — the console and the site;
 - `garam-cli/` — `garam`, the one client CLI, carrying every service's
   client commands;
 - `lib/` — the code libraries more than one of them links;
@@ -126,12 +124,10 @@ garam login --endpoint https://garam.example   # device grant (ADR-0120)
 garam orgs use acme                            # the org later commands act in
 garam operators list -o json                   # the API's own answer
 garam operators keys issue hosted --rotation planned --out hosted-key.json
-garam cowork pages list                        # cowork's commands (ADR-0133)
-garam mcp cowork                               # cowork's tools over stdio
 ```
 
-Every browser API operation, and every operation of cowork's API under
-`garam cowork`, becomes a command derived from its specification by
+Every browser API operation becomes a command derived from its
+specification by
 `go run ./internal/cli/cligen` in `garam-cli/`, which `make gen` runs
 (ADR-0122). An answer carrying a
 secret, such as an issued key, is written to the file `--out` names at
@@ -206,8 +202,7 @@ stays outside `make -C platform-web ci`.
 
 A development image goes into the repository its release does
 ([ADR-0134](./docs/architecture/adr/0134-an-image-lives-at-its-publishing-repository-and-its-tag-says-what-a-build-is.md)):
-`garam/server`, `garam/console`, `garam/site`, `garam/cowork` or
-`garam/cowork-web`. Its tag is what says it is not a release
+`garam/server`, `garam/console`, `garam/site` or `garam/policy`. Its tag is what says it is not a release
 ([ADR-0071](./docs/architecture/adr/0071-a-development-image-shares-the-release-repository-and-its-tag-says-it-is-not-a-release.md)):
 a release tag belongs to `.github/workflows/release.yml`, which
 publishes one on a release git tag and on nothing else: until launch
@@ -241,10 +236,9 @@ garamsh/aurora#710).
 checks the console image you built before you push it.
 A deployment running it sets the tag alone.
 
-Without `IMAGE_REGISTRY`, `make image-build` builds all six as
+Without `IMAGE_REGISTRY`, `make image-build` builds all four as
 `garam/<image>:ci`, which is what `.github/workflows/images.yml` runs
-through `make web-image-e2e site-image-e2e cowork-image-e2e
-cowork-web-image-e2e policy-image-e2e`.
+through `make web-image-e2e site-image-e2e policy-image-e2e`.
 
 ## Test image
 

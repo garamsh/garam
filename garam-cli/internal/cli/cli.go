@@ -10,9 +10,6 @@
 //
 //	GARAM_ENDPOINT         the garam a user command talks to (default
 //	                       "https://garam.sh"; --endpoint overrides it)
-//	COWORK_ENDPOINT        the cowork a cowork command talks to
-//	                       (default "https://cowork.garam.sh";
-//	                       --cowork-endpoint overrides it)
 //	XDG_CONFIG_HOME        where a user command keeps its credentials
 //	                       file, under garam/ (default ~/.config)
 package cli

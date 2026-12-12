@@ -69,7 +69,7 @@ export SEARCH_Q = $(Q)
 search:
 	@tooling/search.sh
 
-# image-build builds the six images a release publishes, each from
+# image-build builds the four images a release publishes, each from
 # what .github/workflows/release.yml says it is built from; nothing else
 # builds one (#760, #850). IMAGE_REGISTRY makes it a development build
 # of the same repositories in that registry, tagged IMAGE_TAG or HEAD's

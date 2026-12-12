@@ -39,7 +39,10 @@ export interface BotState {
 }
 
 // A word of the app in a language, with each {name} filled in.
-type Say = (word: Word, values?: Record<string, string | number>) => string;
+export type Say = (
+  word: Word,
+  values?: Record<string, string | number>,
+) => string;
 
 const english: Say = (word, values) => translate("en", word, values);
 

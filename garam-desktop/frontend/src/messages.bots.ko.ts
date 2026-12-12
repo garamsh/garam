@@ -123,7 +123,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botScreen.changeWaits": "봇의 변경은 이 작업이 끝나기를 기다립니다.",
   "botScreen.cancelChange": "변경 취소",
   "botScreen.stopTask": "작업을 지금 중지…",
-  "botScreen.resume": "재개",
+  "botScreen.resume": "다시 시작",
   "botScreen.today": "오늘",
   "botScreen.running": "진행 중",
   "botScreen.noTasks": "지난 24시간 동안 작업이 없습니다.",
@@ -138,9 +138,9 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "place.starting": "시작하는 중…",
   "place.start": "서비스 시작",
   "place.whatHappened": "무슨 일이 있었나요?",
-  "place.asksPassword": "비밀번호를 한 번 묻습니다.",
+  "place.asksPassword": "비밀번호를 한 번 요청합니다.",
   "place.startFromTerminal": "{reason} 터미널에서 직접 시작할 수 있습니다:",
-  "place.noPkexec": "이 PC에서는 여기서 비밀번호를 물을 수 없습니다.",
+  "place.noPkexec": "이 PC에서는 비밀번호를 요청할 수 없습니다.",
   "place.refused": "비밀번호가 받아들여지지 않았습니다.",
   "place.startFailed": "서비스를 시작하지 못했습니다: {detail}.",
   "place.notAdmittedTitle": "이 계정으로는 이 PC의 봇을 볼 수 없습니다",
@@ -154,9 +154,9 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
     "이 PC를 보려면 garam 봇 서비스를 업데이트해 주세요",
   "place.updateAppTitle": "이 PC를 보려면 garam을 업데이트해 주세요",
   "place.daemonOlder":
-    "이 PC의 garam 봇 서비스가 너무 오래되어 이 앱이 읽을 수 없습니다. 봇은 그동안 계속 작동합니다.",
+    "이 PC의 garam 봇 서비스가 너무 오래되어 이 앱에서 읽을 수 없습니다. 봇은 그동안 계속 작동합니다.",
   "place.appOlder":
-    "이 PC의 garam 봇 서비스가 업데이트되어 이 앱이 읽을 수 없습니다. 봇은 그동안 계속 작동합니다.",
+    "이 PC의 garam 봇 서비스가 업데이트되어 이 앱에서 읽을 수 없습니다. 봇은 그동안 계속 작동합니다.",
   "place.installDaemon":
     "이 앱을 설치한 방법 그대로 더 새로운 {package} 패키지를 설치한 뒤, 서비스를 다시 시작해 주세요.",
   "place.installApp":

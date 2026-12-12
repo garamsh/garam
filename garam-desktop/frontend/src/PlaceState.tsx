@@ -12,8 +12,7 @@ import {
   type DaemonStart,
   StartOutcome,
 } from "./place";
-
-type Say = (word: Word, values?: Record<string, string | number>) => string;
+import type { Say } from "./state";
 
 const START = "sudo systemctl start garam-bot-daemon.service";
 
@@ -137,7 +136,7 @@ export function NotAdmitted({
               ? t("place.tryAgain")
               : t("place.allow")}
         </Button>
-        <Disclosure label="What happened?">{detail}</Disclosure>
+        <Disclosure label={t("place.whatHappened")}>{detail}</Disclosure>
       </div>
       <p className="text-xs text-muted-foreground">
         Asks for your password once.

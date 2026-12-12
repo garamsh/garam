@@ -368,6 +368,7 @@ test("says an account that is not allowed, in Korean", async () => {
     "계정을 허용하지 못했습니다: x.",
   );
   expect(screen.getByRole("button", { name: "다시 시도" })).toBeDefined();
+  expect(screen.getByText("무슨 일이 있었나요?")).toBeDefined();
   expect(screen.getByText(/mira 계정을 허용해 주세요/)).toBeDefined();
 });
 

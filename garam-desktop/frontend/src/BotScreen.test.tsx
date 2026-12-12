@@ -437,7 +437,7 @@ test("says a paused bot's time and Resume in Korean", async () => {
   const now = await screen.findByRole("region", { name: "지금" });
   expect(now.textContent).toContain("일시 중지됨");
   expect(now.textContent).toContain("14:02부터");
-  expect(screen.getByRole("button", { name: "재개" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "다시 시작" })).toBeDefined();
   expect(screen.getByText("지난 24시간 동안 작업이 없습니다.")).toBeDefined();
 });
 

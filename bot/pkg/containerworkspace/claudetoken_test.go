@@ -125,7 +125,7 @@ func TestPlaceToken_ASwitchDoesNotMakeTheFolderOfADeletedWorkspace(t *testing.T)
 
 	err := p.placeToken("gone", "second", false)
 
-	assert.ErrorIs(t, err, os.ErrNotExist)
+	assert.ErrorIs(t, err, errWorkspaceGone)
 	_, statErr := os.Lstat(p.tokenFolder("gone"))
 	assert.ErrorIs(t, statErr, os.ErrNotExist)
 }
@@ -174,7 +174,7 @@ func TestSwitchAccount_ReplacesTheTokenOfEachWorkspaceOfTheBotAndCountsTheRunnin
 	labels := func(name string) map[string]string {
 		return map[string]string{labelPlace: "test", labelWorkspace: name, labelBotName: "bot-a", labelToken: "true", labelLogin: p.cfg.LoginDir}
 	}
-	for _, name := range []string{"one", "two", "kept", "whole"} {
+	for _, name := range []string{"one", "two", "kept", "whole", "foreign"} {
 		require.NoError(t, p.placeToken(v1alpha1.Name(name), "", true))
 	}
 	p.cfg.Host = engineLists(t, []map[string]any{
@@ -182,6 +182,9 @@ func TestSwitchAccount_ReplacesTheTokenOfEachWorkspaceOfTheBotAndCountsTheRunnin
 		{"Id": "2", "State": "exited", "Labels": labels("two")},
 		{"Id": "3", "State": "running", "Labels": map[string]string{labelPlace: "test", labelWorkspace: "whole", labelBotName: "bot-a", labelLogin: p.cfg.LoginDir}},
 		{"Id": "4", "State": "running", "Labels": labels("deleted")},
+		{"Id": "5", "State": "running", "Labels": map[string]string{labelPlace: "other", labelWorkspace: "foreign", labelBotName: "bot-a", labelToken: "true"}},
+		{"Id": "6", "State": "running", "Labels": map[string]string{labelPlace: "test", labelWorkspace: "foreign", labelBotName: "bot-b", labelToken: "true"}},
+		{"Id": "7", "State": "running", "Labels": map[string]string{labelPlace: "test", labelWorkspace: "../../login", labelBotName: "bot-a", labelToken: "true"}},
 	})
 	engine, err := New(p.cfg)
 	require.NoError(t, err)
@@ -191,7 +194,7 @@ func TestSwitchAccount_ReplacesTheTokenOfEachWorkspaceOfTheBotAndCountsTheRunnin
 
 	require.NoError(t, err)
 	assert.Equal(t, 1, n, "one running workspace with a token folder; a stopped one is changed and not counted, one with the whole folder has none, one deleted is skipped")
-	for name, want := range map[string]string{"one": "second-token", "two": "second-token", "kept": "first-token", "whole": "first-token"} {
+	for name, want := range map[string]string{"one": "second-token", "two": "second-token", "kept": "first-token", "whole": "first-token", "foreign": "first-token"} {
 		got, err := os.ReadFile(filepath.Join(engine.tokenFolder(v1alpha1.Name(name)), LoginTokenFile))
 		require.NoError(t, err, name)
 		assert.Equal(t, want, string(got), name)
@@ -205,4 +208,86 @@ func TestSwitchAccount_ChangesNothingWhereThePlaceKeepsNoAccounts(t *testing.T) 
 
 	assert.NoError(t, err)
 	assert.Zero(t, n)
+}
+
+func TestSwitchAccount_ASourceTokenThatIsMissingIsAnErrorNotAMissingWorkspace(t *testing.T) {
+	p, _ := accountsProvider(t)
+	require.NoError(t, os.Mkdir(filepath.Join(p.cfg.ClaudeAccounts, "empty"), 0o700))
+	require.NoError(t, p.placeToken("one", "", true))
+	p.cfg.Host = engineLists(t, []map[string]any{
+		{"Id": "1", "State": "running", "Labels": map[string]string{labelPlace: "test", labelWorkspace: "one", labelBotName: "bot-a", labelToken: "true"}},
+	})
+	engine, err := New(p.cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = engine.Close() })
+
+	n, err := engine.SwitchAccount(t.Context(), "bot-a", "empty")
+
+	require.Error(t, err, "the account has no token")
+	assert.NotErrorIs(t, err, errWorkspaceGone)
+	assert.Zero(t, n)
+	got, err := os.ReadFile(filepath.Join(engine.tokenFolder("one"), LoginTokenFile))
+	require.NoError(t, err)
+	assert.Equal(t, "first-token", string(got), "the workspace keeps the token it had")
+
+	// Control: the same switch to an account that has a token succeeds.
+	n, err = engine.SwitchAccount(t.Context(), "bot-a", "second")
+	require.NoError(t, err)
+	assert.Equal(t, 1, n)
+}
+
+func TestSwitchAccount_ADefaultAccountWithNoTokenIsAnError(t *testing.T) {
+	p, root := accountsProvider(t)
+	require.NoError(t, p.placeToken("one", "second", true))
+	require.NoError(t, os.Remove(filepath.Join(root, "login", LoginTokenFile)))
+	p.cfg.Host = engineLists(t, []map[string]any{
+		{"Id": "1", "State": "running", "Labels": map[string]string{labelPlace: "test", labelWorkspace: "one", labelBotName: "bot-a", labelToken: "true"}},
+	})
+	engine, err := New(p.cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = engine.Close() })
+
+	_, err = engine.SwitchAccount(t.Context(), "bot-a", "default")
+
+	assert.Error(t, err)
+	assert.NotErrorIs(t, err, errWorkspaceGone)
+}
+
+func TestPlaceToken_TightensTheParentsAndRefusesOneThatIsALink(t *testing.T) {
+	p, root := accountsProvider(t)
+	require.NoError(t, os.MkdirAll(filepath.Join(p.cfg.TokenDir, "test"), 0o777))
+	require.NoError(t, os.Chmod(p.cfg.TokenDir, 0o777))
+	require.NoError(t, os.Chmod(filepath.Join(p.cfg.TokenDir, "test"), 0o777))
+
+	require.NoError(t, p.placeToken("ws", "", true))
+
+	for _, dir := range []string{p.cfg.TokenDir, filepath.Join(p.cfg.TokenDir, "test")} {
+		info, err := os.Stat(dir)
+		require.NoError(t, err)
+		assert.Equal(t, os.FileMode(0o700), info.Mode().Perm(), dir)
+	}
+
+	// Control above: a real folder is accepted. A link in its place is not followed.
+	require.NoError(t, os.RemoveAll(p.cfg.TokenDir))
+	require.NoError(t, os.Mkdir(filepath.Join(root, "elsewhere"), 0o700))
+	require.NoError(t, os.Symlink(filepath.Join(root, "elsewhere"), p.cfg.TokenDir))
+	assert.Error(t, p.placeToken("ws", "", true))
+	entries, err := os.ReadDir(filepath.Join(root, "elsewhere"))
+	require.NoError(t, err)
+	assert.Empty(t, entries)
+}
+
+func TestPlaceToken_ALeftoverStagedFileIsReplacedAndNotLeft(t *testing.T) {
+	p, _ := accountsProvider(t)
+	require.NoError(t, p.placeToken("ws", "", true))
+	staged := filepath.Join(p.tokenFolder("ws"), LoginTokenFile+stagedSuffix)
+	require.NoError(t, os.WriteFile(staged, []byte("stale"), 0o600))
+
+	require.NoError(t, p.placeToken("ws", "second", false))
+
+	_, err := os.Lstat(staged)
+	assert.ErrorIs(t, err, os.ErrNotExist)
+	got, err := os.ReadFile(filepath.Join(p.tokenFolder("ws"), LoginTokenFile))
+	require.NoError(t, err)
+	assert.Equal(t, "second-token", string(got))
 }

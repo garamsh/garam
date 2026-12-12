@@ -156,3 +156,25 @@ func TestCheckClaudeAccountsDir_MakesItPrivateAndRefusesOneOthersCanReachOrALink
 	require.NoError(t, os.Symlink(made, link))
 	assert.ErrorContains(t, checkClaudeAccountsDir(link), "not a folder")
 }
+
+func TestContainerConfig_GivesTheAccountsFoldersWhereAContainerSignsTheLoginIn(t *testing.T) {
+	cfg := daemonConfig{userLoginDir: "/var/lib/login", claudeAccountsDir: "/var/lib/claude-accounts", containerHost: "unix:///x.sock", helperImage: "h"}
+
+	got := containerConfig(cfg, "home", true, "img")
+	assert.Equal(t, "/var/lib/login", got.LoginDir)
+	assert.Equal(t, "/var/lib/claude-accounts", got.ClaudeAccounts)
+	assert.Equal(t, "/var/lib/claude-accounts/.workspaces", got.TokenDir)
+	assert.True(t, got.PublicNetwork)
+
+	cfg.claudeAccountsDir = ""
+	got = containerConfig(cfg, "home", false, "img")
+	assert.Equal(t, "/var/lib/login", got.LoginDir, "control: without accounts the whole login folder is given")
+	assert.Empty(t, got.ClaudeAccounts)
+	assert.Empty(t, got.TokenDir)
+
+	cfg.claudeAccountsDir = "/var/lib/claude-accounts"
+	got = containerConfig(cfg, "home", false, "")
+	assert.Empty(t, got.LoginDir, "the host signs the login in: no container reads it")
+	assert.Empty(t, got.ClaudeAccounts)
+	assert.Empty(t, got.TokenDir)
+}

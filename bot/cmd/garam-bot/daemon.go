@@ -225,15 +225,7 @@ func workspacesOf(ctx context.Context, cfg daemonConfig, place string) (linked [
 // where the place's network is on.
 func linkContainer(ctx context.Context, cfg daemonConfig, place, loginImage string) (daemon.WorkspaceProvider, func() error, error) {
 	link := func(place string, network bool) (*containerworkspace.Provider, error) {
-		conf := containerworkspace.Config{Host: cfg.containerHost, Place: place, HelperImage: cfg.helperImage, PublicNetwork: network, LoginImage: loginImage}
-		// Where the host signs the login in, it is the daemon's account's, which no container reads.
-		if loginImage != "" {
-			conf.LoginDir = cfg.userLoginDir
-			if cfg.claudeAccountsDir != "" {
-				conf.ClaudeAccounts, conf.TokenDir = cfg.claudeAccountsDir, claudeTokenDir(cfg)
-			}
-		}
-		return containerworkspace.New(conf)
+		return containerworkspace.New(containerConfig(cfg, place, network, loginImage))
 	}
 	provider, err := link(place, cfg.workspaceNetwork)
 	if err != nil {
@@ -415,6 +407,21 @@ func switchersOf(linked []daemon.WorkspaceProvider) []daemon.AccountSwitcher {
 	}
 
 	return switchers
+}
+
+// containerConfig is the container provider's configuration for place. The login folder and the
+// accounts go to it only where a container signs the login in, so loginImage is not empty: where the
+// host signs it in, the login is the daemon's account's, which no container reads.
+func containerConfig(cfg daemonConfig, place string, network bool, loginImage string) containerworkspace.Config {
+	conf := containerworkspace.Config{Host: cfg.containerHost, Place: place, HelperImage: cfg.helperImage, PublicNetwork: network, LoginImage: loginImage}
+	if loginImage != "" {
+		conf.LoginDir = cfg.userLoginDir
+		if cfg.claudeAccountsDir != "" {
+			conf.ClaudeAccounts, conf.TokenDir = cfg.claudeAccountsDir, claudeTokenDir(cfg)
+		}
+	}
+
+	return conf
 }
 
 // claudeTokenDir is the daemon's folder the container workspaces' token folders are made in (bot ADR

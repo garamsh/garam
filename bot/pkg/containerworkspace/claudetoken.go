@@ -90,6 +90,33 @@ func (p *Provider) readToken(id string) ([]byte, error) {
 	return raw, nil
 }
 
+// errWorkspaceGone is a token folder whose workspace no longer exists: Delete removed it. It is the
+// one reason a switch skips a workspace; a token that cannot be read is an error the caller sees.
+var errWorkspaceGone = errors.New("the workspace is gone")
+
+// ensureTokenParents makes TokenDir and the place's folder under it, each a folder of the daemon's
+// account and mode 0700, and refuses one that is a link, is another account's or cannot be tightened:
+// every path to a token passes them, and they are what keeps another host account from it.
+func (p *Provider) ensureTokenParents() error {
+	for _, dir := range []string{p.cfg.TokenDir, filepath.Join(p.cfg.TokenDir, p.cfg.Place)} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return errors.New("the Claude token folder could not be made")
+		}
+		info, err := os.Lstat(dir)
+		if err != nil || !info.IsDir() {
+			return fmt.Errorf("the Claude token folder %s is not a folder", dir)
+		}
+		if st, ok := info.Sys().(*syscall.Stat_t); !ok || int(st.Uid) != os.Getuid() {
+			return fmt.Errorf("the Claude token folder %s is not the daemon's account's", dir)
+		}
+		if err := os.Chmod(dir, 0o700); err != nil {
+			return fmt.Errorf("the Claude token folder %s could not be made private", dir)
+		}
+	}
+
+	return nil
+}
+
 // placeToken makes the workspace's token folder hold the token of the account id and nothing else.
 // The token goes to a file beside the final name that is renamed over it, so a workspace reading
 // the bound folder sees the old token or the new, never part of one. The folder is mode 0755 and
@@ -103,15 +130,18 @@ func (p *Provider) placeToken(name v1alpha1.Name, id string, create bool) error 
 	}
 	dir := p.tokenFolder(name)
 	if create {
-		if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
-			return errors.New("the Claude token folder could not be made")
+		if err := p.ensureTokenParents(); err != nil {
+			return err
 		}
 		if err := os.Mkdir(dir, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
 			return errors.New("the Claude token folder could not be made")
 		}
 	}
 	info, err := os.Lstat(dir)
-	if err != nil {
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return errWorkspaceGone
+	case err != nil:
 		return err
 	}
 	if !info.IsDir() {
@@ -121,7 +151,10 @@ func (p *Provider) placeToken(name v1alpha1.Name, id string, create bool) error 
 		return errors.New("the Claude token folder could not be opened to the workspace")
 	}
 	staged := filepath.Join(dir, LoginTokenFile+stagedSuffix)
+	// A staged file a failed switch left is not written into: it is removed first and on any failure.
+	_ = os.Remove(staged)
 	if err := os.WriteFile(staged, token, 0o600); err != nil {
+		_ = os.Remove(staged)
 		return errors.New("the Claude token could not be written to the workspace")
 	}
 	if err := os.Chmod(staged, 0o644); err != nil {
@@ -170,12 +203,17 @@ func (p *Provider) SwitchAccount(ctx context.Context, bot, id string) (int, erro
 	}
 	switched := 0
 	for _, item := range listed.Items {
-		if item.Labels[labelToken] != "true" {
+		// The engine's filter is not trusted with what becomes a path: only a container this place
+		// made for this Bot with a token folder, under a valid workspace name, is changed.
+		if item.Labels[labelPlace] != p.cfg.Place || item.Labels[labelBotName] != bot || item.Labels[labelToken] != "true" {
 			continue
 		}
-		name := v1alpha1.Name(item.Labels[labelWorkspace])
+		name, err := v1alpha1.ParseName(item.Labels[labelWorkspace])
+		if err != nil {
+			continue
+		}
 		if err := p.placeToken(name, id, false); err != nil {
-			if errors.Is(err, fs.ErrNotExist) {
+			if errors.Is(err, errWorkspaceGone) {
 				// The workspace was deleted under the switch; there is no folder to change.
 				continue
 			}

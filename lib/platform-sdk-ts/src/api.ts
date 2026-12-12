@@ -1507,6 +1507,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/default-cluster/declarations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the declarations the signed-in person placed on their own default-cluster instance.
+         * @description The live declarations on the person's own instance of the default cluster (ADR-0249), in the order each was last written. A person who has placed nothing has no instance and reads an empty list. The route names no person: the session does.
+         */
+        get: operations["listMyDeclarations"];
+        put?: never;
+        /**
+         * Place a new declaration on the signed-in person's own default-cluster instance.
+         * @description Places the object under an identifier garam draws, as `createInstanceDeclaration` does for an organization's instance. The first placement gives the person their default-cluster installation and instance. The object must name the namespace `user-<id>` of the person, which the connector applies it in. The person is the only one who decides it.
+         */
+        post: operations["createMyDeclaration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/default-cluster/declarations/{declaration}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one live declaration the signed-in person placed. */
+        get: operations["getMyDeclaration"];
+        /**
+         * Place a declaration on the signed-in person's own instance under the identifier named, or its next generation.
+         * @description As `putInstanceDeclaration` does for an organization's instance.
+         */
+        put: operations["putMyDeclaration"];
+        post?: never;
+        /** Tombstone a declaration the signed-in person placed. */
+        delete: operations["deleteMyDeclaration"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/operators": {
         parameters: {
             query?: never;
@@ -6407,6 +6453,151 @@ export interface operations {
                 installation: components["parameters"]["installation"];
                 /** @description Instance identifier (the last GRN segment). */
                 instance: components["parameters"]["instance"];
+                /** @description A declaration's identifier: 1 to 128 letters, digits, `.`, `_` or `-`. */
+                declaration: components["parameters"]["declaration"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Declaration tombstoned. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listMyDeclarations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The person's live declarations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeclarationList"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    createMyDeclaration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclarationWrite"];
+            };
+        };
+        responses: {
+            /** @description The declaration as stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Declaration"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    getMyDeclaration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A declaration's identifier: 1 to 128 letters, digits, `.`, `_` or `-`. */
+                declaration: components["parameters"]["declaration"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The declaration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Declaration"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    putMyDeclaration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A declaration's identifier: 1 to 128 letters, digits, `.`, `_` or `-`. */
+                declaration: components["parameters"]["declaration"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclarationWrite"];
+            };
+        };
+        responses: {
+            /** @description The declaration's next generation, as stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Declaration"];
+                };
+            };
+            /** @description The declaration, placed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Declaration"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    deleteMyDeclaration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
                 /** @description A declaration's identifier: 1 to 128 letters, digits, `.`, `_` or `-`. */
                 declaration: components["parameters"]["declaration"];
             };

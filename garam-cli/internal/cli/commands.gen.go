@@ -747,6 +747,59 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listMyDeclarations", Method: "GET", Path: "/me/default-cluster/declarations",
+		Words: []string{"me", "default-cluster", "declarations"}, Verb: "list", Short: "List the declarations the signed-in person placed on their own default-cluster instance.",
+		Args: []string(nil), FromOrg: false,
+		Columns: []string{"id", "instance", "generation", "createdAt", "updatedAt"},
+		Rows:    "declarations",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyDeclarationsRequest(server)
+		},
+	},
+	{
+		ID: "createMyDeclaration", Method: "POST", Path: "/me/default-cluster/declarations",
+		Words: []string{"me", "default-cluster", "declarations"}, Verb: "create", Short: "Place a new declaration on the signed-in person's own default-cluster instance.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "object", In: "body", Kind: "json", Required: true, Help: "An object of a kind cluster-connection v1alpha1 declares (DECL-7): `apiVersion`, `kind`, `metadata.namespace`, `metadata.name`, optional `metadata.labels` and `metadata.annotations`, and `spec`."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "instance", "generation", "createdAt", "updatedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCreateMyDeclarationRequestWithBody(server, contentType, body)
+		},
+	},
+	{
+		ID: "getMyDeclaration", Method: "GET", Path: "/me/default-cluster/declarations/{declaration}",
+		Words: []string{"me", "default-cluster", "declarations"}, Verb: "get", Short: "Read one live declaration the signed-in person placed.",
+		Args: []string{"declaration"}, FromOrg: false,
+		Columns: []string{"id", "instance", "generation", "createdAt", "updatedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetMyDeclarationRequest(server, path[0])
+		},
+	},
+	{
+		ID: "putMyDeclaration", Method: "PUT", Path: "/me/default-cluster/declarations/{declaration}",
+		Words: []string{"me", "default-cluster", "declarations"}, Verb: "put", Short: "Place a declaration on the signed-in person's own instance under the identifier named, or its next generation.",
+		Args: []string{"declaration"}, FromOrg: false,
+		Fields: []apiField{
+			{Name: "object", In: "body", Kind: "json", Required: true, Help: "An object of a kind cluster-connection v1alpha1 declares (DECL-7): `apiVersion`, `kind`, `metadata.namespace`, `metadata.name`, optional `metadata.labels` and `metadata.annotations`, and `spec`."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "instance", "generation", "createdAt", "updatedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPutMyDeclarationRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "deleteMyDeclaration", Method: "DELETE", Path: "/me/default-cluster/declarations/{declaration}",
+		Words: []string{"me", "default-cluster", "declarations"}, Verb: "delete", Short: "Tombstone a declaration the signed-in person placed.",
+		Args: []string{"declaration"}, FromOrg: false,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteMyDeclarationRequest(server, path[0])
+		},
+	},
+	{
 		ID: "listOperators", Method: "GET", Path: "/orgs/{org}/operators",
 		Words: []string{"operators"}, Verb: "list", Short: "List an organization's operators. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,

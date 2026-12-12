@@ -3512,6 +3512,12 @@ type RegisterPasswordJSONRequestBody = PasswordRegistration
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = UserPatch
 
+// CreateMyDeclarationJSONRequestBody defines body for CreateMyDeclaration for application/json ContentType.
+type CreateMyDeclarationJSONRequestBody = DeclarationWrite
+
+// PutMyDeclarationJSONRequestBody defines body for PutMyDeclaration for application/json ContentType.
+type PutMyDeclarationJSONRequestBody = DeclarationWrite
+
 // UpdateMyPreferencesJSONRequestBody defines body for UpdateMyPreferences for application/json ContentType.
 type UpdateMyPreferencesJSONRequestBody = PreferencesPatch
 
@@ -3938,6 +3944,59 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /me (the `UpdateMe` operationId).
 	UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyDeclarations List the declarations the signed-in person placed on their own default-cluster instance.
+	//
+	// The live declarations on the person's own instance of the default cluster (ADR-0249), in the order each was last written. A person who has placed nothing has no instance and reads an empty list. The route names no person: the session does.
+	//
+	// Corresponds with GET /me/default-cluster/declarations (the `ListMyDeclarations` operationId).
+	ListMyDeclarations(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMyDeclarationWithBody Place a new declaration on the signed-in person's own default-cluster instance.
+	//
+	// Places the object under an identifier garam draws, as `createInstanceDeclaration` does for an organization's instance. The first placement gives the person their default-cluster installation and instance. The object must name the namespace `user-<id>` of the person, which the connector applies it in. The person is the only one who decides it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /me/default-cluster/declarations (the `CreateMyDeclaration` operationId).
+	CreateMyDeclarationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMyDeclaration Place a new declaration on the signed-in person's own default-cluster instance.
+	//
+	// Places the object under an identifier garam draws, as `createInstanceDeclaration` does for an organization's instance. The first placement gives the person their default-cluster installation and instance. The object must name the namespace `user-<id>` of the person, which the connector applies it in. The person is the only one who decides it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /me/default-cluster/declarations (the `CreateMyDeclaration` operationId).
+	CreateMyDeclaration(ctx context.Context, body CreateMyDeclarationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteMyDeclaration Tombstone a declaration the signed-in person placed.
+	//
+	// Corresponds with DELETE /me/default-cluster/declarations/{declaration} (the `DeleteMyDeclaration` operationId).
+	DeleteMyDeclaration(ctx context.Context, declarationID DeclarationID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMyDeclaration Read one live declaration the signed-in person placed.
+	//
+	// Corresponds with GET /me/default-cluster/declarations/{declaration} (the `GetMyDeclaration` operationId).
+	GetMyDeclaration(ctx context.Context, declarationID DeclarationID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMyDeclarationWithBody Place a declaration on the signed-in person's own instance under the identifier named, or its next generation.
+	//
+	// As `putInstanceDeclaration` does for an organization's instance.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /me/default-cluster/declarations/{declaration} (the `PutMyDeclaration` operationId).
+	PutMyDeclarationWithBody(ctx context.Context, declarationID DeclarationID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMyDeclaration Place a declaration on the signed-in person's own instance under the identifier named, or its next generation.
+	//
+	// As `putInstanceDeclaration` does for an organization's instance.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /me/default-cluster/declarations/{declaration} (the `PutMyDeclaration` operationId).
+	PutMyDeclaration(ctx context.Context, declarationID DeclarationID, body PutMyDeclarationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMyPreferences Read the signed-in user's preferences.
 	//
@@ -5684,6 +5743,129 @@ func (c *Client) UpdateMeWithBody(ctx context.Context, contentType string, body 
 // Corresponds with PATCH /me (the `UpdateMe` operationId).
 func (c *Client) UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateMeRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyDeclarations List the declarations the signed-in person placed on their own default-cluster instance.
+//
+// The live declarations on the person's own instance of the default cluster (ADR-0249), in the order each was last written. A person who has placed nothing has no instance and reads an empty list. The route names no person: the session does.
+//
+// Corresponds with GET /me/default-cluster/declarations (the `ListMyDeclarations` operationId).
+func (c *Client) ListMyDeclarations(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyDeclarationsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMyDeclarationWithBody Place a new declaration on the signed-in person's own default-cluster instance.
+//
+// Places the object under an identifier garam draws, as `createInstanceDeclaration` does for an organization's instance. The first placement gives the person their default-cluster installation and instance. The object must name the namespace `user-<id>` of the person, which the connector applies it in. The person is the only one who decides it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /me/default-cluster/declarations (the `CreateMyDeclaration` operationId).
+func (c *Client) CreateMyDeclarationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMyDeclarationRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMyDeclaration Place a new declaration on the signed-in person's own default-cluster instance.
+//
+// Places the object under an identifier garam draws, as `createInstanceDeclaration` does for an organization's instance. The first placement gives the person their default-cluster installation and instance. The object must name the namespace `user-<id>` of the person, which the connector applies it in. The person is the only one who decides it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /me/default-cluster/declarations (the `CreateMyDeclaration` operationId).
+func (c *Client) CreateMyDeclaration(ctx context.Context, body CreateMyDeclarationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMyDeclarationRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteMyDeclaration Tombstone a declaration the signed-in person placed.
+//
+// Corresponds with DELETE /me/default-cluster/declarations/{declaration} (the `DeleteMyDeclaration` operationId).
+func (c *Client) DeleteMyDeclaration(ctx context.Context, declarationID DeclarationID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteMyDeclarationRequest(c.Server, declarationID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMyDeclaration Read one live declaration the signed-in person placed.
+//
+// Corresponds with GET /me/default-cluster/declarations/{declaration} (the `GetMyDeclaration` operationId).
+func (c *Client) GetMyDeclaration(ctx context.Context, declarationID DeclarationID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMyDeclarationRequest(c.Server, declarationID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMyDeclarationWithBody Place a declaration on the signed-in person's own instance under the identifier named, or its next generation.
+//
+// As `putInstanceDeclaration` does for an organization's instance.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /me/default-cluster/declarations/{declaration} (the `PutMyDeclaration` operationId).
+func (c *Client) PutMyDeclarationWithBody(ctx context.Context, declarationID DeclarationID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMyDeclarationRequestWithBody(c.Server, declarationID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMyDeclaration Place a declaration on the signed-in person's own instance under the identifier named, or its next generation.
+//
+// As `putInstanceDeclaration` does for an organization's instance.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /me/default-cluster/declarations/{declaration} (the `PutMyDeclaration` operationId).
+func (c *Client) PutMyDeclaration(ctx context.Context, declarationID DeclarationID, body PutMyDeclarationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMyDeclarationRequest(c.Server, declarationID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9106,6 +9288,188 @@ func NewUpdateMeRequestWithBody(server string, contentType string, body io.Reade
 	}
 
 	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListMyDeclarationsRequest constructs an http.Request for the ListMyDeclarations method
+func NewListMyDeclarationsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/default-cluster/declarations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateMyDeclarationRequest calls the generic CreateMyDeclaration builder with application/json body
+func NewCreateMyDeclarationRequest(server string, body CreateMyDeclarationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateMyDeclarationRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateMyDeclarationRequestWithBody constructs an http.Request for the CreateMyDeclaration method, with any body, and a specified content type
+func NewCreateMyDeclarationRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/default-cluster/declarations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteMyDeclarationRequest constructs an http.Request for the DeleteMyDeclaration method
+func NewDeleteMyDeclarationRequest(server string, declarationID DeclarationID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "declaration", declarationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/default-cluster/declarations/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMyDeclarationRequest constructs an http.Request for the GetMyDeclaration method
+func NewGetMyDeclarationRequest(server string, declarationID DeclarationID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "declaration", declarationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/default-cluster/declarations/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutMyDeclarationRequest calls the generic PutMyDeclaration builder with application/json body
+func NewPutMyDeclarationRequest(server string, declarationID DeclarationID, body PutMyDeclarationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutMyDeclarationRequestWithBody(server, declarationID, "application/json", bodyReader)
+}
+
+// NewPutMyDeclarationRequestWithBody constructs an http.Request for the PutMyDeclaration method, with any body, and a specified content type
+func NewPutMyDeclarationRequestWithBody(server string, declarationID DeclarationID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "declaration", declarationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/default-cluster/declarations/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -15055,6 +15419,65 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /me (the `UpdateMe` operationId).
 	UpdateMeWithResponse(ctx context.Context, body UpdateMeJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMeResponse, error)
 
+	// ListMyDeclarationsWithResponse List the declarations the signed-in person placed on their own default-cluster instance.
+	//
+	// The live declarations on the person's own instance of the default cluster (ADR-0249), in the order each was last written. A person who has placed nothing has no instance and reads an empty list. The route names no person: the session does.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/default-cluster/declarations (the `ListMyDeclarations` operationId).
+	ListMyDeclarationsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyDeclarationsResponse, error)
+
+	// CreateMyDeclarationWithBodyWithResponse Place a new declaration on the signed-in person's own default-cluster instance.
+	//
+	// Places the object under an identifier garam draws, as `createInstanceDeclaration` does for an organization's instance. The first placement gives the person their default-cluster installation and instance. The object must name the namespace `user-<id>` of the person, which the connector applies it in. The person is the only one who decides it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/default-cluster/declarations (the `CreateMyDeclaration` operationId).
+	CreateMyDeclarationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMyDeclarationResponse, error)
+
+	// CreateMyDeclarationWithResponse Place a new declaration on the signed-in person's own default-cluster instance.
+	//
+	// Places the object under an identifier garam draws, as `createInstanceDeclaration` does for an organization's instance. The first placement gives the person their default-cluster installation and instance. The object must name the namespace `user-<id>` of the person, which the connector applies it in. The person is the only one who decides it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/default-cluster/declarations (the `CreateMyDeclaration` operationId).
+	CreateMyDeclarationWithResponse(ctx context.Context, body CreateMyDeclarationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMyDeclarationResponse, error)
+
+	// DeleteMyDeclarationWithResponse Tombstone a declaration the signed-in person placed.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /me/default-cluster/declarations/{declaration} (the `DeleteMyDeclaration` operationId).
+	DeleteMyDeclarationWithResponse(ctx context.Context, declarationID DeclarationID, reqEditors ...RequestEditorFn) (*DeleteMyDeclarationResponse, error)
+
+	// GetMyDeclarationWithResponse Read one live declaration the signed-in person placed.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/default-cluster/declarations/{declaration} (the `GetMyDeclaration` operationId).
+	GetMyDeclarationWithResponse(ctx context.Context, declarationID DeclarationID, reqEditors ...RequestEditorFn) (*GetMyDeclarationResponse, error)
+
+	// PutMyDeclarationWithBodyWithResponse Place a declaration on the signed-in person's own instance under the identifier named, or its next generation.
+	//
+	// As `putInstanceDeclaration` does for an organization's instance.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /me/default-cluster/declarations/{declaration} (the `PutMyDeclaration` operationId).
+	PutMyDeclarationWithBodyWithResponse(ctx context.Context, declarationID DeclarationID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMyDeclarationResponse, error)
+
+	// PutMyDeclarationWithResponse Place a declaration on the signed-in person's own instance under the identifier named, or its next generation.
+	//
+	// As `putInstanceDeclaration` does for an organization's instance.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /me/default-cluster/declarations/{declaration} (the `PutMyDeclaration` operationId).
+	PutMyDeclarationWithResponse(ctx context.Context, declarationID DeclarationID, body PutMyDeclarationJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMyDeclarationResponse, error)
+
 	// GetMyPreferencesWithResponse Read the signed-in user's preferences.
 	//
 	// The preferences of the user the session names, which follow the person to any computer. A person who chose nothing reads every notification as on.
@@ -17410,6 +17833,358 @@ func (r UpdateMeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateMeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyDeclarationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeclarationList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyDeclarationsResponse) GetJSON200() *DeclarationList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMyDeclarationsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyDeclarationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyDeclarationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyDeclarationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyDeclarationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateMyDeclarationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Declaration
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateMyDeclarationResponse) GetJSON201() *Declaration {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateMyDeclarationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateMyDeclarationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateMyDeclarationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateMyDeclarationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateMyDeclarationResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CreateMyDeclarationResponse) GetJSON422() *Error {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateMyDeclarationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateMyDeclarationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateMyDeclarationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateMyDeclarationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteMyDeclarationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteMyDeclarationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteMyDeclarationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteMyDeclarationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteMyDeclarationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteMyDeclarationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteMyDeclarationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteMyDeclarationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteMyDeclarationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMyDeclarationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Declaration
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMyDeclarationResponse) GetJSON200() *Declaration {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetMyDeclarationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMyDeclarationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetMyDeclarationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetMyDeclarationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMyDeclarationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMyDeclarationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMyDeclarationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMyDeclarationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutMyDeclarationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Declaration
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Declaration
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutMyDeclarationResponse) GetJSON200() *Declaration {
+	return r.JSON200
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PutMyDeclarationResponse) GetJSON201() *Declaration {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutMyDeclarationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PutMyDeclarationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PutMyDeclarationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutMyDeclarationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PutMyDeclarationResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r PutMyDeclarationResponse) GetJSON422() *Error {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r PutMyDeclarationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutMyDeclarationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutMyDeclarationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutMyDeclarationResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -25639,6 +26414,107 @@ func (c *ClientWithResponses) UpdateMeWithResponse(ctx context.Context, body Upd
 	return ParseUpdateMeResponse(rsp)
 }
 
+// ListMyDeclarationsWithResponse List the declarations the signed-in person placed on their own default-cluster instance.
+//
+// The live declarations on the person's own instance of the default cluster (ADR-0249), in the order each was last written. A person who has placed nothing has no instance and reads an empty list. The route names no person: the session does.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/default-cluster/declarations (the `ListMyDeclarations` operationId).
+func (c *ClientWithResponses) ListMyDeclarationsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyDeclarationsResponse, error) {
+	rsp, err := c.ListMyDeclarations(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyDeclarationsResponse(rsp)
+}
+
+// CreateMyDeclarationWithBodyWithResponse Place a new declaration on the signed-in person's own default-cluster instance.
+//
+// Places the object under an identifier garam draws, as `createInstanceDeclaration` does for an organization's instance. The first placement gives the person their default-cluster installation and instance. The object must name the namespace `user-<id>` of the person, which the connector applies it in. The person is the only one who decides it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/default-cluster/declarations (the `CreateMyDeclaration` operationId).
+func (c *ClientWithResponses) CreateMyDeclarationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMyDeclarationResponse, error) {
+	rsp, err := c.CreateMyDeclarationWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMyDeclarationResponse(rsp)
+}
+
+// CreateMyDeclarationWithResponse Place a new declaration on the signed-in person's own default-cluster instance.
+//
+// Places the object under an identifier garam draws, as `createInstanceDeclaration` does for an organization's instance. The first placement gives the person their default-cluster installation and instance. The object must name the namespace `user-<id>` of the person, which the connector applies it in. The person is the only one who decides it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/default-cluster/declarations (the `CreateMyDeclaration` operationId).
+func (c *ClientWithResponses) CreateMyDeclarationWithResponse(ctx context.Context, body CreateMyDeclarationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMyDeclarationResponse, error) {
+	rsp, err := c.CreateMyDeclaration(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMyDeclarationResponse(rsp)
+}
+
+// DeleteMyDeclarationWithResponse Tombstone a declaration the signed-in person placed.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /me/default-cluster/declarations/{declaration} (the `DeleteMyDeclaration` operationId).
+func (c *ClientWithResponses) DeleteMyDeclarationWithResponse(ctx context.Context, declarationID DeclarationID, reqEditors ...RequestEditorFn) (*DeleteMyDeclarationResponse, error) {
+	rsp, err := c.DeleteMyDeclaration(ctx, declarationID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteMyDeclarationResponse(rsp)
+}
+
+// GetMyDeclarationWithResponse Read one live declaration the signed-in person placed.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/default-cluster/declarations/{declaration} (the `GetMyDeclaration` operationId).
+func (c *ClientWithResponses) GetMyDeclarationWithResponse(ctx context.Context, declarationID DeclarationID, reqEditors ...RequestEditorFn) (*GetMyDeclarationResponse, error) {
+	rsp, err := c.GetMyDeclaration(ctx, declarationID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMyDeclarationResponse(rsp)
+}
+
+// PutMyDeclarationWithBodyWithResponse Place a declaration on the signed-in person's own instance under the identifier named, or its next generation.
+//
+// As `putInstanceDeclaration` does for an organization's instance.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /me/default-cluster/declarations/{declaration} (the `PutMyDeclaration` operationId).
+func (c *ClientWithResponses) PutMyDeclarationWithBodyWithResponse(ctx context.Context, declarationID DeclarationID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMyDeclarationResponse, error) {
+	rsp, err := c.PutMyDeclarationWithBody(ctx, declarationID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMyDeclarationResponse(rsp)
+}
+
+// PutMyDeclarationWithResponse Place a declaration on the signed-in person's own instance under the identifier named, or its next generation.
+//
+// As `putInstanceDeclaration` does for an organization's instance.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /me/default-cluster/declarations/{declaration} (the `PutMyDeclaration` operationId).
+func (c *ClientWithResponses) PutMyDeclarationWithResponse(ctx context.Context, declarationID DeclarationID, body PutMyDeclarationJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMyDeclarationResponse, error) {
+	rsp, err := c.PutMyDeclaration(ctx, declarationID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMyDeclarationResponse(rsp)
+}
+
 // GetMyPreferencesWithResponse Read the signed-in user's preferences.
 //
 // The preferences of the user the session names, which follow the person to any computer. A person who chose nothing reads every notification as on.
@@ -28683,6 +29559,286 @@ func ParseUpdateMeResponse(rsp *http.Response) (*UpdateMeResponse, error) {
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyDeclarationsResponse parses an HTTP response from a ListMyDeclarationsWithResponse call
+func ParseListMyDeclarationsResponse(rsp *http.Response) (*ListMyDeclarationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyDeclarationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeclarationList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateMyDeclarationResponse parses an HTTP response from a CreateMyDeclarationWithResponse call
+func ParseCreateMyDeclarationResponse(rsp *http.Response) (*CreateMyDeclarationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateMyDeclarationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Declaration
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteMyDeclarationResponse parses an HTTP response from a DeleteMyDeclarationWithResponse call
+func ParseDeleteMyDeclarationResponse(rsp *http.Response) (*DeleteMyDeclarationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteMyDeclarationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMyDeclarationResponse parses an HTTP response from a GetMyDeclarationWithResponse call
+func ParseGetMyDeclarationResponse(rsp *http.Response) (*GetMyDeclarationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMyDeclarationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Declaration
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutMyDeclarationResponse parses an HTTP response from a PutMyDeclarationWithResponse call
+func ParsePutMyDeclarationResponse(rsp *http.Response) (*PutMyDeclarationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutMyDeclarationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Declaration
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Declaration
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
 
 	}
 

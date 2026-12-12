@@ -26,6 +26,8 @@ const (
 	configPath = v1alpha1.DataPath + "/.claude"
 	// labelLogin holds the host folder a workspace's container mounts, on a container that has one.
 	labelLogin = labelPrefix + "login"
+	// labelToken marks a container that mounts a token folder of its own at TokenPath, not LoginPath.
+	labelToken = labelPrefix + "token"
 )
 
 // mountsLogin reports whether a workspace made now from image gets the place's login store.
@@ -36,11 +38,11 @@ func (p *Provider) mountsLogin(image string) bool {
 // loginEnv is what a login workspace's environment adds, beneath what its spec sets. The store is
 // named by path alone: the token reaches the harness process through the adapter, not the container
 // environment (LOGIN-7).
-func loginEnv() map[string]string {
+func loginEnv(dir string) map[string]string {
 	return map[string]string{
 		"HOME":              homePath,
 		"CLAUDE_CONFIG_DIR": configPath,
-		LoginTokenFileEnv:   LoginPath + "/" + LoginTokenFile,
+		LoginTokenFileEnv:   dir + "/" + LoginTokenFile,
 	}
 }
 
@@ -51,11 +53,12 @@ func (p *Provider) loginMount() mount.Mount {
 	return mount.Mount{Type: mount.TypeBind, Source: p.cfg.LoginDir, Target: LoginPath, ReadOnly: true}
 }
 
-// staleLogin reports whether a container mounts a login folder the place no longer names.
+// staleLogin reports whether a container mounts a login folder the place no longer names, or the
+// whole login folder where the place now gives a token folder of its own, or the reverse.
 func (p *Provider) staleLogin(labels map[string]string) bool {
 	held := labels[labelLogin]
 
-	return held != "" && held != p.cfg.LoginDir
+	return held != "" && (held != p.cfg.LoginDir || (labels[labelToken] == "true") != p.claudeAccounts())
 }
 
 // refuseLogin refuses a workspace that mounts a login folder the place no longer names, and stops

@@ -33,6 +33,14 @@ type Config struct {
 	LoginDir string
 	// LoginImage is the one image whose workspaces get LoginDir, required with it.
 	LoginImage string
+	// ClaudeAccounts is the folder of the daemon the further Claude accounts' tokens are kept in, one
+	// folder each, outside LoginDir. Set with TokenDir, a workspace made from LoginImage is not given
+	// LoginDir but a token folder of its own at TokenPath, and SwitchAccount replaces its token
+	// (bot ADR 0076). Empty, each gets LoginDir whole.
+	ClaudeAccounts string
+	// TokenDir is the folder of the daemon's account, mode 0700, on the engine's host, that the
+	// workspaces' token folders are made in. Required with ClaudeAccounts.
+	TokenDir string
 }
 
 var helperImagePattern = regexp.MustCompile(`^[^@\s]+@sha256:[0-9a-f]{64}$`)
@@ -62,6 +70,19 @@ func New(cfg Config) (*Provider, error) {
 		}
 		if cfg.LoginImage == "" {
 			return nil, errors.New("containerworkspace: a login folder needs the image whose workspaces get it")
+		}
+	}
+	if (cfg.ClaudeAccounts != "") != (cfg.TokenDir != "") {
+		return nil, errors.New("containerworkspace: the accounts folder and the token folder are set together")
+	}
+	if cfg.ClaudeAccounts != "" {
+		if cfg.LoginDir == "" {
+			return nil, errors.New("containerworkspace: the accounts folder needs a login folder")
+		}
+		for _, dir := range []string{cfg.ClaudeAccounts, cfg.TokenDir} {
+			if !path.IsAbs(dir) || path.Clean(dir) != dir || dir == "/" {
+				return nil, fmt.Errorf("containerworkspace: folder %q is not a clean absolute path below the root", dir)
+			}
 		}
 	}
 	opts := []client.Opt{client.FromEnv}

@@ -84,6 +84,13 @@ func (p *Provider) build(ctx context.Context, name v1alpha1.Name, spec v1alpha1.
 	if err := p.installHelper(ctx, name); err != nil {
 		return err
 	}
+	if p.mountsLogin(spec.Image) && p.claudeAccounts() {
+		// The engine refuses a bind whose folder is not there, and the token is the account the daemon
+		// chose for the Bot, which its label names.
+		if err := p.placeToken(name, spec.Labels[LabelAccount], true); err != nil {
+			return err
+		}
+	}
 	mode, err := p.networkMode(ctx, name, spec.Egress)
 	if err != nil {
 		return err
@@ -398,6 +405,9 @@ func (p *Provider) remove(ctx context.Context, name v1alpha1.Name) error {
 		return fmt.Errorf("remove container %s: %w", p.objectName(name), err)
 	}
 	if err := p.removeHolder(ctx, name); err != nil {
+		return err
+	}
+	if err := p.dropToken(name); err != nil {
 		return err
 	}
 

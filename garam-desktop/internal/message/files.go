@@ -3,6 +3,7 @@ package message
 import (
 	"fmt"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -27,7 +28,7 @@ func checkFiles(d Draft) ([]Upload, error) {
 	for _, f := range d.Files {
 		name := strings.TrimSpace(f.Name)
 		switch {
-		case name == "" || utf8.RuneCountInString(name) > MaxFileName || strings.ContainsAny(name, "/\\\x00"):
+		case name == "" || utf8.RuneCountInString(name) > MaxFileName || strings.ContainsAny(name, "/\\") || hasControl(name):
 			return nil, errorx.Wrap(ErrFiles, fmt.Sprintf("the file name %q", f.Name))
 		case len(f.Data) > MaxFileBytes:
 			return nil, errorx.Wrap(ErrFiles, fmt.Sprintf("%q is larger than %d bytes", name, MaxFileBytes))
@@ -43,4 +44,10 @@ func checkFiles(d Draft) ([]Upload, error) {
 		all = append(all, Upload{Name: name, Type: kind, Data: f.Data})
 	}
 	return all, nil
+}
+
+// hasControl says whether name holds a control character, a newline or
+// a NUL among them.
+func hasControl(name string) bool {
+	return strings.IndexFunc(name, unicode.IsControl) >= 0
 }

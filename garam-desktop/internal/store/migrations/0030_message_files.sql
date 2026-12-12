@@ -8,4 +8,4 @@ CREATE TABLE message_files (
   size     INTEGER NOT NULL,
   data     BLOB NOT NULL,
   PRIMARY KEY (message, position)
-) WITHOUT ROWID;
+);

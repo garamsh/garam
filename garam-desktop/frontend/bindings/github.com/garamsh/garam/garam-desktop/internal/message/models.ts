@@ -61,7 +61,7 @@ export interface Entry {
     /**
      * Files lists what the message carries: name, type and size of each
      * attached file, in the order they were attached. Their bytes are
-     * read through Service.File.
+     * read through MessageService.MessageFile.
      */
     "files"?: FileInfo[] | null;
 
@@ -214,7 +214,7 @@ export interface Mail {
     /**
      * Files lists what the message carries: name, type and size of each
      * attached file, in the order they were attached. Their bytes are
-     * read through Service.File.
+     * read through MessageService.MessageFile.
      */
     "files"?: FileInfo[] | null;
     "read": boolean;
@@ -261,7 +261,7 @@ export interface Message {
     /**
      * Files lists what the message carries: name, type and size of each
      * attached file, in the order they were attached. Their bytes are
-     * read through Service.File.
+     * read through MessageService.MessageFile.
      */
     "files"?: FileInfo[] | null;
 }
@@ -376,5 +376,11 @@ export interface Upload {
      * Type is the file's media type, empty where it is not known.
      */
     "type": string;
+
+    /**
+     * Data is the file's bytes; the Wails bindings carry it as base64, a
+     * third larger than the file, so the limits below bound the bytes
+     * and not what crosses the page's IPC.
+     */
     "data": string | null;
 }

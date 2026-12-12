@@ -63,6 +63,8 @@ func TestSend_RefusesFilesTheCoreCannotKeep(t *testing.T) {
 		"too many":      many,
 		"no name":       {{Name: "  ", Data: []byte("x")}},
 		"a path":        {{Name: "../etc/passwd", Data: []byte("x")}},
+		"a newline":     {{Name: "a\nb.txt", Data: []byte("x")}},
+		"a nul":         {{Name: "a\x00.txt", Data: []byte("x")}},
 		"a long name":   {{Name: strings.Repeat("n", message.MaxFileName+1), Data: []byte("x")}},
 		"a large file":  {{Name: "big", Data: make([]byte, message.MaxFileBytes+1)}},
 		"a large total": {{Name: "a", Data: make([]byte, message.MaxFileBytes)}, {Name: "b", Data: make([]byte, message.MaxFileBytes)}, {Name: "c", Data: make([]byte, message.MaxFileBytes)}},

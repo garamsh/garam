@@ -87,6 +87,9 @@ type Upload struct {
 	Name string `json:"name"`
 	// Type is the file's media type, empty where it is not known.
 	Type string `json:"type"`
+	// Data is the file's bytes; the Wails bindings carry it as base64, a
+	// third larger than the file, so the limits below bound the bytes
+	// and not what crosses the page's IPC.
 	Data []byte `json:"data"`
 }
 

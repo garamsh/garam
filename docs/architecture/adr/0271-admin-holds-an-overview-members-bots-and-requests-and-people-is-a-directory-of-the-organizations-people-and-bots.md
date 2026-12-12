@@ -1,4 +1,4 @@
-# ADR 0268: Admin holds an overview, members, bots and requests, and People is a directory of the organization's people and bots
+# ADR 0271: Admin holds an overview, members, bots and requests, and People is a directory of the organization's people and bots
 
 > Status: accepted
 > Date: 2026-12-13
@@ -39,29 +39,55 @@ documents, products, the Store and presence have no API (#2816 to
    registration in the `requested` state and each pending invitation,
    with the page that settles it. Every number comes from a read; a
    read garam refused or did not answer is said and its figure shown as
-   unknown, never as zero. When every read is refused the page says it
-   cannot be viewed, so a member who opens `/overview` is refused by
-   the server's answers.
-3. **People is a directory.** `/people` lists the organization's people
+   unknown, never as zero. **Recent** lists the newest five of the
+   policy service's audit records (ADR-0176): a policy written, or
+   requests it refused, with a link to the whole log; a refused read of
+   them is said. The page is Admin's: the server's policy answers
+   `iam:org.read` and `iam:org.member-list` to every member, so the
+   page reads the caller's role from the member list and refuses a
+   caller who is not an owner or an administrator, with the same
+   "You can't view" sentence, before it reads anything else. A role that
+   cannot be found is refused, as the list column fails closed; a read
+   that never answered is said as unreachable, not as a refusal.
+3. **Members is Admin's too.** `/members` gives the same refusal to a
+   caller who is not an owner or an administrator, since the member list
+   it shows is readable by every member and the list column only hides
+   the link. Its page, its invitation dialog and its pending
+   invitations are worded from the catalogue.
+4. **People is a directory,** in the content pane. `/people` lists the organization's people
    and its bots, filtered by the address to people or to bots, each
    linked to their page (`/people/{person}`, `/agents/{agent}`). It
    shows no presence and no work, since none is recorded. A link to
    Members appears where the server does not deny `iam:org.invite`.
-4. **The Bots entry lists the organization's bots** (`/agents`), with
+   It is not the list column of mockup `OPeople`: that column carries the
+   menu and an entry's items (ADR-0260), and the owner's decisions on
+   the shell (#2812) keep one column. Presence and "Working on" wait on
+   #2820.
+5. **The Bots entry lists the organization's bots** (`/agents`), with
    its creating action.
-5. **`/members` redirects no more.** The redirect from the former
+6. **`/members` redirects no more.** The redirect from the former
    Members list now covers a person's page below it
    (`/members/{person}` to `/people/{person}`) and leaves `/members`
    itself to Admin.
-6. **Every word is from the catalogue** (ADR-0256), in English and
+7. **Every word is from the catalogue** (ADR-0256), in English and
    Korean: `admin.*`, `people.*`, `shell.admin.*` and `nav.*`.
 
 ## Consequences
 
-- **Overview shows no recent activity.** garam records no activity feed;
-  the page says so rather than inventing one.
+- **Recent is the audit alone.** The audit records policy writes and
+  denials, not the organization's other activity (a member joining, a
+  bot registered), so Recent says only that. A feed of the rest is #2839.
 - **Mail everyone, and presence dots, are not built:** mail has no
-  organization-wide send, and presence is #2820.
+  organization-wide send (#2839), and presence is #2820.
+- **Where the Overview differs from the mockup, on purpose.** Two
+  header buttons, "Invite a bot" and "Invite people", where the mockup
+  has one "Invite people or bots", since each opens the page that
+  invites; a pending invitation reads "An invitation as {role} hasn't
+  been accepted" with Open, not the invitee's name with Resend, since
+  an invitation names no invitee (ADR-0006) and garam has no resend.
+- **Members is the people-only list of ADR-0116,** not the mockup's
+  list of people and bots with Groups and a Manage action; People and
+  Bots hold the bots.
 - **Old bookmarks:** `/registered-bots/requests` is now `/requests`,
   and `/people` is a directory where it was the members list.
 

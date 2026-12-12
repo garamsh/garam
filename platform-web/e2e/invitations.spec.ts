@@ -28,7 +28,9 @@ test.describe("organization mutations", () => {
     // Substring on purpose: the card link's accessible name carries the
     // org's slug beside its name, so the assertion asks only that the
     // org appears in the list.
-    await expect(page.getByRole("link", { name })).toBeVisible();
+    await expect(
+      page.getByRole("main").getByRole("link", { name }),
+    ).toBeVisible();
   });
 
   test("invites a member who accepts through the link and lands in the organization", async ({

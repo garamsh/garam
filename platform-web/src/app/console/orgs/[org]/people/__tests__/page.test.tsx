@@ -76,7 +76,7 @@ describe("the People directory", () => {
     await render();
 
     expect(
-      screen.getByText("You can't view this organization's people"),
+      screen.getByText("You can't view this organization's people and bots"),
     ).toBeInTheDocument();
   });
 
@@ -115,5 +115,34 @@ describe("the People directory", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: /사람/ }),
     ).toBeInTheDocument();
+  });
+
+  it("reads only the organization it is opened in", async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get(`${API_URL}/orgs/globex/members`, () => {
+        asked.push("globex members");
+        return HttpResponse.json([
+          {
+            userGrn: "grn:root/iam/user/stranger",
+            nickname: "Stranger",
+            role: "member",
+            since: "2026-01-02T03:04:05Z",
+          },
+        ]);
+      }),
+      http.get(`${API_URL}/orgs/globex/agents`, () => {
+        asked.push("globex agents");
+        return HttpResponse.json([]);
+      }),
+    );
+    language.value = "en";
+    await render();
+
+    expect(asked).toEqual([]);
+    expect(screen.queryByText("Stranger")).toBeNull();
+    for (const link of within(screen.getByRole("list")).getAllByRole("link")) {
+      expect(link.getAttribute("href")).toMatch(/^\/console\/orgs\/acme\//);
+    }
   });
 });

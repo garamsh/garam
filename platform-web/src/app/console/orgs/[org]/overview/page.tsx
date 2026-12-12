@@ -6,6 +6,7 @@ import { Banner } from "@garam/design/components/banner";
 import { Button } from "@garam/design/ui/button";
 import {
   getOrg,
+  listAuditRecords,
   lookupAgents,
   lookupBotCreationRequests,
   lookupBotRegistrations,
@@ -13,12 +14,14 @@ import {
   lookupPendingInvitations,
   lookupProducts,
   slugFromGrn,
+  type AuditRecord,
   type RefusableRead,
 } from "@/features/orgs";
 import { formatTime } from "@/lib/format-time";
 import { readLocale } from "@/lib/locale-server";
 import { translator, type MessageKey, type Translate } from "@/lib/messages";
 
+import { readAdminGate } from "../../../_components/admin-gate";
 import { ApiUnreachable } from "../../../_components/api-unreachable";
 import { orgHref } from "../../../_components/navigation";
 import { PageHeader } from "../../../_components/page-header";
@@ -61,26 +64,55 @@ function Stat({
   label,
   value,
   detail,
+  unknown,
 }: {
   href: string;
   label: string;
   value: number | null;
   detail: string | null;
+  unknown: string;
 }) {
   return (
-    <Card className="gap-1 p-4">
-      <Link
-        href={href}
-        className="self-start rounded-sm text-muted-foreground outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-      >
-        {label}
-      </Link>
-      <span className="text-2xl font-semibold tabular-nums">
-        {value ?? "—"}
-      </span>
-      <span className="text-sm text-muted-foreground">{detail ?? " "}</span>
+    <Card className="p-4">
+      <dl className="flex flex-col gap-1">
+        <dt>
+          <Link
+            href={href}
+            className="rounded-sm text-muted-foreground outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {label}
+          </Link>
+        </dt>
+        <dd className="text-2xl font-semibold tabular-nums">
+          {value ?? (
+            <>
+              <span aria-hidden>—</span>
+              <span className="sr-only">{unknown}</span>
+            </>
+          )}
+        </dd>
+        <dd className="text-sm text-muted-foreground">{detail ?? " "}</dd>
+      </dl>
     </Card>
   );
+}
+
+/** What one audit record says, in a sentence. */
+function recordSentence(record: AuditRecord, t: Translate): string {
+  if (record.kind === "write") return t("admin.overview.recentWrite");
+  if (record.kind === "denial-overflow") {
+    return t("admin.overview.recentOverflow");
+  }
+  return record.count > 1
+    ? t("admin.overview.recentDenialMany", {
+        subject: record.subject,
+        action: record.action,
+        count: record.count,
+      })
+    : t("admin.overview.recentDenial", {
+        subject: record.subject,
+        action: record.action,
+      });
 }
 
 /** One thing waiting on the administrator, with the page that settles it. */
@@ -97,14 +129,29 @@ type Need = {
  * on an administrator — bot applications to review and invitations no
  * one has accepted. Every figure and row is read from the API; a read
  * garam refused or never answered leaves its part out and says so,
- * rather than counting it as zero. No activity feed is shown, since
- * garam records none to read. The organization is read for itself, so
- * one the caller cannot read answers 404 (ADR-0011).
+ * rather than counting it as zero. Recent is the newest of the policy
+ * service's audit records, the one activity garam records. The page is
+ * Admin's, so a member who opens its address is refused on the server
+ * (`readAdminGate`). The organization is read for itself, so one the
+ * caller cannot read answers 404 (ADR-0011).
  */
 export default async function OverviewPage({ params }: Params) {
   const { org } = await params;
   const locale = await readLocale();
   const t = translator(locale);
+  const gate = await readAdminGate(org);
+  if (gate !== "admin") {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title={t("admin.overview.title")} />
+        {gate === "unreachable" ? (
+          <ApiUnreachable subject={t("admin.overview.subject.organization")} />
+        ) : (
+          <RefusedRead subject={t("admin.overview.subject.overview")} />
+        )}
+      </div>
+    );
+  }
   const [
     organization,
     members,
@@ -113,6 +160,7 @@ export default async function OverviewPage({ params }: Params) {
     registrations,
     asked,
     products,
+    audit,
   ] = await Promise.all([
     getOrg(org),
     lookupOrgMembers(org),
@@ -121,26 +169,27 @@ export default async function OverviewPage({ params }: Params) {
     lookupBotRegistrations(org),
     lookupBotCreationRequests(org),
     lookupProducts(org),
+    listAuditRecords(org),
   ]);
 
   if (organization.status === "unreachable") {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title={t("admin.overview.title")} />
-        <ApiUnreachable subject="this organization" />
+        <ApiUnreachable subject={t("admin.overview.subject.organization")} />
       </div>
     );
   }
 
   if (
-    [members, invitations, agents, registrations, asked, products].every(
+    [members, invitations, agents, registrations, asked, products, audit].every(
       (read) => read.status === "forbidden",
     )
   ) {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title={t("admin.overview.title")} />
-        <RefusedRead subject="this organization's overview" />
+        <RefusedRead subject={t("admin.overview.subject.overview")} />
       </div>
     );
   }
@@ -157,6 +206,8 @@ export default async function OverviewPage({ params }: Params) {
     asked.status === "ok"
       ? asked.data.filter((request) => request.state === "asked").length
       : null;
+
+  const recent = audit.status === "ok" ? audit.data.records.slice(0, 5) : [];
 
   const needs: Need[] = [
     ...(applications ?? []).map((bot) => ({
@@ -218,6 +269,7 @@ export default async function OverviewPage({ params }: Params) {
           href={orgHref(org, "members")}
           label={t("admin.overview.people")}
           value={members.status === "ok" ? members.data.length : null}
+          unknown={t("admin.overview.unknownFigure")}
           detail={
             invitations.status === "ok"
               ? t("admin.overview.peopleWaiting", {
@@ -230,6 +282,7 @@ export default async function OverviewPage({ params }: Params) {
           href={orgHref(org, "agents")}
           label={t("admin.overview.bots")}
           value={agents.status === "ok" ? agents.data.length : null}
+          unknown={t("admin.overview.unknownFigure")}
           detail={
             registered === null
               ? null
@@ -244,12 +297,14 @@ export default async function OverviewPage({ params }: Params) {
               ? applications.length + open
               : null
           }
+          unknown={t("admin.overview.unknownFigure")}
           detail={requestsDetail}
         />
         <Stat
           href={orgHref(org, "products")}
           label={t("admin.overview.products")}
           value={products.status === "ok" ? products.data.length : null}
+          unknown={t("admin.overview.unknownFigure")}
           detail={
             products.status === "ok"
               ? t("admin.overview.productsOpen", {
@@ -272,6 +327,7 @@ export default async function OverviewPage({ params }: Params) {
       />
       <Unread read={asked} subject="admin.overview.subject.requests" t={t} />
       <Unread read={products} subject="admin.overview.subject.products" t={t} />
+      <Unread read={audit} subject="admin.overview.subject.audit" t={t} />
       <Unread
         read={invitations}
         subject="admin.overview.subject.invitations"
@@ -304,9 +360,36 @@ export default async function OverviewPage({ params }: Params) {
           </ul>
         )}
       </Section>
-      <p className="text-sm text-muted-foreground">
-        {t("admin.overview.noActivity")}
-      </p>
+      <Section title={t("admin.overview.recent")} region>
+        {audit.status !== "ok" ? null : recent.length === 0 ? (
+          <p className="text-muted-foreground">
+            {t("admin.overview.recentNone")}
+          </p>
+        ) : (
+          <>
+            <ul className="flex flex-col divide-y rounded-xl border">
+              {recent.map((record) => (
+                <li
+                  key={record.id}
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3"
+                >
+                  <span className="min-w-0 flex-1">
+                    {recordSentence(record, t)}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {formatTime(record.lastAt, { locale })?.relative ?? ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <Button asChild variant="link" className="self-start">
+              <Link href={orgHref(org, "audit")}>
+                {t("admin.overview.recentMore")}
+              </Link>
+            </Button>
+          </>
+        )}
+      </Section>
     </div>
   );
 }

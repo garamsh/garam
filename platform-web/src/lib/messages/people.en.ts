@@ -1,6 +1,7 @@
 // The words of the People directory, in English. Merged into `en` in
 // en.ts.
 export const peopleEn = {
+  "people.subject": "this organization's people and bots",
   "people.title": "People",
   "people.pageTitle": "People — garam",
   "people.kinds": "Show",

@@ -3,6 +3,7 @@
 import type { peopleEn } from "./people.en";
 
 export const peopleKo: Record<keyof typeof peopleEn, string> = {
+  "people.subject": "이 조직의 사람과 봇",
   "people.title": "사람",
   "people.pageTitle": "사람 — garam",
   "people.kinds": "보기",

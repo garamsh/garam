@@ -26,7 +26,7 @@ test.describe("signed in", () => {
     // org's slug beside its name, so the assertion asks only that the
     // org appears in the list.
     await expect(
-      page.getByRole("link", { name: signedIn.orgName }),
+      page.getByRole("main").getByRole("link", { name: signedIn.orgName }),
     ).toBeVisible();
     await expect(
       page.getByText(signedIn.nickname, { exact: true }),
@@ -35,7 +35,10 @@ test.describe("signed in", () => {
 
   test("opens an organization on its Home", async ({ page, signedIn }) => {
     await page.goto("/console/orgs");
-    await page.getByRole("link", { name: signedIn.orgName }).click();
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: signedIn.orgName })
+      .click();
 
     await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}`);
     await expect(
@@ -58,7 +61,7 @@ test.describe("signed in", () => {
 
     await page.getByRole("link", { name: /back to the menu/ }).click();
     await menu.getByRole("link", { name: "Admin", exact: true }).click();
-    await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}/settings`);
+    await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}/overview`);
     const admin = page.getByRole("list", { name: "Admin", exact: true });
     await admin.getByRole("link", { name: "Groups", exact: true }).click();
     await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}/teams`);

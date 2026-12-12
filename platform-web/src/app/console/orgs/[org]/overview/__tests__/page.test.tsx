@@ -201,4 +201,116 @@ describe("Admin's overview", () => {
       screen.getByText("Mina님이 Painter 등록을 신청했어요"),
     ).toBeInTheDocument();
   });
+
+  it("shows the newest audit records as Recent, linking to the whole log", async () => {
+    language.value = "en";
+    answer();
+    server.use(
+      http.get(`${API_URL}/orgs/acme/audit-records`, () =>
+        HttpResponse.json({
+          records: [
+            {
+              id: 9,
+              kind: "denial",
+              firstAt: "2026-12-12T00:00:00Z",
+              lastAt: "2026-12-12T01:00:00Z",
+              count: 3,
+              service: "platform",
+              subject: "grn:acme/iam/user/mina",
+              action: "iam:org.delete",
+              resource: "grn:root/iam/org/acme",
+              outcome: "deny",
+              policyIds: [],
+              versionFrom: 1,
+              versionTo: 1,
+            },
+            {
+              id: 8,
+              kind: "write",
+              firstAt: "2026-12-11T00:00:00Z",
+              lastAt: "2026-12-11T00:00:00Z",
+              count: 1,
+              service: "platform",
+              subject: "grn:acme/iam/user/root",
+              action: "iam:policy.write",
+              resource: "grn:root/iam/org/acme",
+              outcome: "allow",
+              policyIds: [],
+              versionFrom: 1,
+              versionTo: 2,
+            },
+          ],
+        }),
+      ),
+    );
+    await render();
+
+    const recent = screen.getByRole("region", { name: "Recent" });
+    expect(
+      within(recent).getByText(
+        "grn:acme/iam/user/mina was refused iam:org.delete, 3 times",
+      ),
+    ).toBeInTheDocument();
+    expect(within(recent).getByText("A policy changed")).toBeInTheDocument();
+    expect(
+      within(recent).getByRole("link", { name: "All audit records" }),
+    ).toHaveAttribute("href", "/console/orgs/acme/audit");
+  });
+
+  it("says a refused audit read instead of an empty Recent", async () => {
+    language.value = "en";
+    answer();
+    server.use(
+      http.get(`${API_URL}/orgs/acme/audit-records`, () =>
+        HttpResponse.json(
+          { kind: "permission_denied", message: "no" },
+          { status: 403 },
+        ),
+      ),
+    );
+    await render();
+
+    expect(
+      screen.getByText("You can't view its audit records."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/No policy change or denial/)).toBeNull();
+  });
+
+  it("names a figure whose read failed as unknown to a screen reader", async () => {
+    language.value = "en";
+    answer();
+    server.use(
+      http.get(`${API_URL}/orgs/acme/products`, () =>
+        HttpResponse.json(
+          { kind: "permission_denied", message: "no" },
+          { status: 403 },
+        ),
+      ),
+    );
+    await render();
+
+    const card = screen.getByRole("link", { name: "Products" }).closest("dl");
+    expect(card).not.toBeNull();
+    expect(within(card as HTMLElement).getByText("unknown")).toHaveClass(
+      "sr-only",
+    );
+    expect(within(card as HTMLElement).getByText("—")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+  });
+
+  it("links only to pages of the organization it shows", async () => {
+    language.value = "en";
+    answer();
+    await render();
+
+    const hrefs = screen
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href") ?? "");
+    expect(hrefs.length).toBeGreaterThan(0);
+    for (const href of hrefs) {
+      expect(href.startsWith("/console/orgs/acme/")).toBe(true);
+    }
+  });
 });

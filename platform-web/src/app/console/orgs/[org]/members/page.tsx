@@ -11,6 +11,7 @@ import {
   type RefusableRead,
 } from "@/features/orgs";
 
+import { readAdminGate } from "../../../_components/admin-gate";
 import { ApiUnreachable } from "../../../_components/api-unreachable";
 import { EmptyState } from "../../../_components/empty-state";
 import { InactiveButton } from "../../../_components/inactive-button";
@@ -18,22 +19,22 @@ import { readMemberChoices } from "../../../_components/member-choices";
 import { MemberList, type MemberRow } from "../../../_components/member-list";
 import { orgHref } from "../../../_components/navigation";
 import { readLocale } from "@/lib/locale-server";
-import { translator } from "@/lib/messages";
+import { translator, type Translate } from "@/lib/messages";
 import { roleLabel } from "../../../_components/org-role";
 import { RefusedRead } from "../../../_components/refused-read";
 import { ListPage } from "../../../_components/templates/list-page";
 import { InviteDialog } from "./_components/invite-dialog";
 import { PendingInvitations } from "./_components/pending-invitations";
 
-/** Head metadata for the members route; Next.js reads it by name. */
-export const metadata: Metadata = { title: "Members — garam" };
+/** Head metadata for the members route, in the request's language. */
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: translator(await readLocale())("admin.members.pageTitle") };
+}
 
 type Params = {
   params: Promise<{ org: string }>;
   searchParams: Promise<{ team?: string }>;
 };
-
-const TITLE = "Members";
 
 /**
  * The invitations still pending, each inviter named from the people
@@ -44,12 +45,14 @@ function PendingPart({
   org,
   pending,
   people,
+  t,
 }: {
   org: string;
   pending: RefusableRead<PendingInvitation[]>;
   people: RefusableRead<Member[]>;
+  t: Translate;
 }) {
-  const subject = "this organization's pending invitations";
+  const subject = t("admin.members.subject.pending");
   if (pending.status === "unreachable") {
     return <ApiUnreachable subject={subject} />;
   }
@@ -86,6 +89,20 @@ function PendingPart({
 export default async function MembersPage({ params, searchParams }: Params) {
   const t = translator(await readLocale());
   const [{ org }, query] = await Promise.all([params, searchParams]);
+  const title = t("admin.members.title");
+  const subject = t("admin.members.subject.members");
+  const gate = await readAdminGate(org);
+  if (gate !== "admin") {
+    return (
+      <ListPage title={title}>
+        {gate === "unreachable" ? (
+          <ApiUnreachable subject={subject} />
+        ) : (
+          <RefusedRead subject={subject} />
+        )}
+      </ListPage>
+    );
+  }
   const [organization, people, choices] = await Promise.all([
     getOrg(org),
     lookupOrgMembers(org),
@@ -98,9 +115,9 @@ export default async function MembersPage({ params, searchParams }: Params) {
     choices.may.get("invite") === "denied" ? (
       <InactiveButton
         variant="default"
-        reason="No policy lets you invite members."
+        reason={t("admin.members.inviteReason")}
       >
-        Invite members
+        {t("admin.members.invite")}
       </InactiveButton>
     ) : (
       <InviteDialog org={org} />
@@ -111,7 +128,7 @@ export default async function MembersPage({ params, searchParams }: Params) {
       : await lookupPendingInvitations(org);
 
   const pendingPart = pending && (
-    <PendingPart org={org} pending={pending} people={people} />
+    <PendingPart org={org} pending={pending} people={people} t={t} />
   );
 
   if (
@@ -119,15 +136,15 @@ export default async function MembersPage({ params, searchParams }: Params) {
     people.status === "unreachable"
   ) {
     return (
-      <ListPage title={TITLE} primaryAction={invite}>
-        <ApiUnreachable subject="this organization's members" />
+      <ListPage title={title} primaryAction={invite}>
+        <ApiUnreachable subject={subject} />
       </ListPage>
     );
   }
   if (people.status === "forbidden") {
     return (
-      <ListPage title={TITLE} primaryAction={invite}>
-        <RefusedRead subject="this organization's members" />
+      <ListPage title={title} primaryAction={invite}>
+        <RefusedRead subject={subject} />
         {pendingPart}
       </ListPage>
     );
@@ -139,7 +156,7 @@ export default async function MembersPage({ params, searchParams }: Params) {
       kind: "person",
       grn: person.userGrn,
       identifier,
-      name: person.nickname ?? "No name on record",
+      name: person.nickname ?? t("admin.members.noName"),
       href: orgHref(org, `people/${identifier}`),
       status: { tone: "neutral", label: roleLabel(t, person.role) },
       detail: null,
@@ -152,10 +169,10 @@ export default async function MembersPage({ params, searchParams }: Params) {
   );
 
   return (
-    <ListPage title={TITLE} primaryAction={invite}>
+    <ListPage title={title} primaryAction={invite}>
       {choices.teamUnread && (
-        <RefusedRead subject="this group's members">
-          The group filter is not applied.
+        <RefusedRead subject={t("admin.members.subject.group")}>
+          {t("admin.members.groupFilterOff")}
         </RefusedRead>
       )}
       <MemberList
@@ -169,7 +186,7 @@ export default async function MembersPage({ params, searchParams }: Params) {
           runsOn: null,
         }}
         teamChoices={choices.teamChoices}
-        empty={<EmptyState icon={UserRound} title="No one matches." />}
+        empty={<EmptyState icon={UserRound} title={t("admin.members.none")} />}
       />
       {pendingPart}
     </ListPage>

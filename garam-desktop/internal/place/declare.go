@@ -334,9 +334,11 @@ func (c *Client) SetHarness(ctx context.Context, name, harness string, hosts []s
 
 // SetModel has the Bot name run model, empty for its harness's own, by
 // an update after its current task as UpdateBot's. The rest of its spec
-// stays.
+// stays. A Bot that runs model already is left alone, not restarted.
 func (c *Client) SetModel(ctx context.Context, name, model string) error {
-	return c.edit(ctx, name, nil, func(spec *declared.BotSpec) { spec.Agent.Model = model })
+	return c.editUnless(ctx, name, nil,
+		func(bot Described) bool { return bot.object.Spec.Agent.Model == model },
+		func(spec *declared.BotSpec) { spec.Agent.Model = model })
 }
 
 // edit changes the Bot name's object by change after its current task:
@@ -347,6 +349,14 @@ func (c *Client) SetModel(ctx context.Context, name, model string) error {
 // ctx ends while the task runs, or a start cancels the stop, nothing is
 // changed, and the Bot is started again on the spec it had.
 func (c *Client) edit(ctx context.Context, name string, ready func() error, change func(*declared.BotSpec)) error {
+	return c.editUnless(ctx, name, ready, nil, change)
+}
+
+// editUnless is edit that leaves the Bot alone, running, where done
+// says the Bot is as the change would make it. done reads the Bot in
+// the turn, after every change queued before this one has ended, so it
+// does not judge a Bot an earlier change is about to alter.
+func (c *Client) editUnless(ctx context.Context, name string, ready func() error, done func(Described) bool, change func(*declared.BotSpec)) error {
 	if c.guard.isDeleting(name) {
 		return errorx.Wrap(ErrBotBusy, name)
 	}
@@ -365,6 +375,9 @@ func (c *Client) edit(ctx context.Context, name string, ready func() error, chan
 	}
 	if err := before.own(); err != nil {
 		return err
+	}
+	if done != nil && done(before) {
+		return nil
 	}
 	if before.Stopping {
 		// Another stop is pending, whose Bot starting again would

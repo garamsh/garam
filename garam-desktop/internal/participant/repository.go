@@ -18,9 +18,10 @@ type Repository interface {
 	// SetHarness keeps harness as the engine of the participant id.
 	// None is ErrUnknown.
 	SetHarness(ctx context.Context, id, harness string) error
-	// Lock waits until no creation, repair or change of engine, of this
-	// process or another, holds the repository, and holds it until
-	// unlock.
+	// Lock waits until no creation, repair or reading and keeping of an
+	// engine, of this process or another, holds the repository, and
+	// holds it until unlock. It is not held while the daemon waits for a
+	// Bot's task.
 	Lock(ctx context.Context) (unlock func() error, err error)
 	// Remove forgets a participant that never came to exist.
 	Remove(ctx context.Context, id string) error

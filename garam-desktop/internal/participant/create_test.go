@@ -28,6 +28,23 @@ type bots struct {
 	set []harnessSet
 	// models is each change of model, in order, as name:model.
 	models []string
+	// waiting, where set, is told when SetHarness or SetModel has begun,
+	// and release holds it there until closed: the daemon waiting for a
+	// task.
+	waiting chan struct{}
+	release chan struct{}
+}
+
+// wait stands for the daemon waiting for the Bot's task.
+func (b *bots) wait() {
+	if b.waiting == nil {
+		return
+	}
+	select {
+	case b.waiting <- struct{}{}:
+	default:
+	}
+	<-b.release
 }
 
 // harnessSet is one SetHarness.
@@ -40,6 +57,7 @@ func (b *bots) SetHarness(_ context.Context, name, harness string, hosts []strin
 	if b.fail != nil {
 		return b.fail
 	}
+	b.wait()
 	b.set = append(b.set, harnessSet{name: name, harness: harness, hosts: hosts})
 	return nil
 }
@@ -48,6 +66,7 @@ func (b *bots) SetModel(_ context.Context, name, model string) error {
 	if b.fail != nil {
 		return b.fail
 	}
+	b.wait()
 	b.models = append(b.models, name+":"+model)
 	return nil
 }

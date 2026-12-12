@@ -71,7 +71,7 @@ func (r *Repository) List(ctx context.Context) (all []organization.Record, err e
 		}
 		if bot.Valid {
 			last := &all[len(all)-1]
-			last.Published = append(last.Published, bot.String)
+			last.Registered = append(last.Registered, bot.String)
 		}
 	}
 	return all, rows.Err()
@@ -84,8 +84,8 @@ func (r *Repository) SetRepresentative(ctx context.Context, id, bot string) erro
 	return changed(result, err, "set the representative bot")
 }
 
-// SetPublished implements organization.Repository.
-func (r *Repository) SetPublished(ctx context.Context, id string, bots []string) error {
+// SetRegistered implements organization.Repository.
+func (r *Repository) SetRegistered(ctx context.Context, id string, bots []string) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return errorx.Wrap(err, "show the bots")
@@ -116,7 +116,7 @@ func (r *Repository) SetPublished(ctx context.Context, id string, bots []string)
 }
 
 // Leave implements organization.Repository. The current organization
-// and the published bots go with the row, by their foreign keys.
+// and the registered bots go with the row, by their foreign keys.
 func (r *Repository) Leave(ctx context.Context, id string) error {
 	result, err := r.db.ExecContext(ctx, "DELETE FROM organizations WHERE id = ?", id)
 	return changed(result, err, "leave the organization")

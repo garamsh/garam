@@ -648,23 +648,25 @@ Where the ADR is silent the hub decides (#2438):
 - A PC joins an organization of the signed-in garam.sh account as a
   record of the hub, and the hub stays this PC's
   ([ADR 0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md),
-  amending ADR 0219 decision 3 in part). `internal/organization/` keeps
+  amending ADR 0219 decision 3 in part, and
+  [ADR 0249](./adr/0249-a-personal-bot-is-registered-with-an-organization-the-way-a-person-joins-it-and-its-owner-can-end-the-registration.md)
+  for registering a bot rather than publishing it). `internal/organization/` keeps
   each joined organization with garam's identifier for it, its name,
   when it was joined, the representative bot the owner chose and the
-  bots published to it, and the one organization the app works in, or
+  bots registered with it, and the one organization the app works in, or
   none for this PC only; its SQLite code is in `sqlite/`.
 - Joining reads the account's organizations at that moment and refuses
   one it does not list; it makes the joined one current. Joining one
   already joined takes its new name and keeps its settings.
 - The representative is the bot the owner chose, or else the first bot
   whose role is the default assistant role, or else the first bot, by
-  identifier; a PC with no bot has none until one is made. A published
+  identifier; a PC with no bot has none until one is made. A registered
   bot is one of this PC's bots and never the representative.
-- Leaving forgets the row, its published bots and, where it was
+- Leaving forgets the row, its registered bots and, where it was
   current, the choice; this PC's bots, chats and documents stay.
 - `internal/app/`'s `OrganizationService` binds the overview (current,
   joined, joinable while signed in), joining, choosing, the
-  representative, the published bots and leaving. It reads the account
+  representative, the registered bots, ending a bot's registration and leaving. It reads the account
   through `AccountOrganizations`, over `internal/account/`, which the
   domain package does not import.
 - `Role` answers the signed-in account's role in an organization. The
@@ -674,7 +676,7 @@ Where the ADR is silent the hub decides (#2438):
   empty role, which the app takes for a member's, and nothing is
   defaulted.
 - `internal/orgpolicy/` asks each joined organization a bot is shown to
-  (the representative or a published bot) what its policy decides of
+  (the representative or a registered bot) what its policy decides of
   the bot's tool calls, hosts and secrets, one batch through the
   platform's `permission-checks` route for a bot (platform ADR-0248),
   and keeps each answer with its time. `permission.Check` puts the

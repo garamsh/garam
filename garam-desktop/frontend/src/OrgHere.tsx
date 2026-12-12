@@ -21,10 +21,14 @@ import { usePolled } from "./usePolled";
 export function OrgHere({
   core,
   org,
+  owner,
   changed,
 }: {
   core: Core;
   org: Joined;
+  // Whose the bots are: the signed-in person, shown beside each
+  // registered bot.
+  owner: string;
   // Called once the core has changed what the organization keeps.
   changed: () => void;
 }) {
@@ -75,7 +79,7 @@ export function OrgHere({
     setFailure(undefined);
     changed();
   };
-  const published = org.published ?? [];
+  const registered = org.registered ?? [];
 
   const change = (change: Promise<unknown>) =>
     change.then(
@@ -120,20 +124,25 @@ export function OrgHere({
                   <label key={id} className="flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"
-                      checked={published.includes(id)}
+                      checked={registered.includes(id)}
                       onChange={(event) =>
                         void change(
-                          core.setPublished(
+                          core.setRegistered(
                             org.id,
                             event.target.checked
-                              ? [...published, id]
-                              : published.filter((one) => one !== id),
+                              ? [...registered, id]
+                              : registered.filter((one) => one !== id),
                           ),
                         )
                       }
                       className="size-4 accent-primary"
                     />
                     {name}
+                    {registered.includes(id) && owner && (
+                      <span className="text-xs text-muted-foreground">
+                        {t("here.ownedBy", { owner })}
+                      </span>
+                    )}
                   </label>
                 ))}
             </div>

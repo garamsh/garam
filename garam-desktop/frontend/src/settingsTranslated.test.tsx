@@ -96,15 +96,16 @@ test("This PC here is in Korean, with the leaving question", async () => {
         } as never
       }
       org={
-        { id: "o", name: "Acme", representative: "b1", published: [] } as never
+        { id: "o", name: "Acme", representative: "b1", registered: [] } as never
       }
+      owner="Sam"
       changed={vi.fn()}
     />,
   );
 
   expect(screen.getByRole("heading", { name: "이 PC" })).toBeTruthy();
   expect(await screen.findByText("대표 봇")).toBeTruthy();
-  expect(screen.getByText("조직에 보이는 봇")).toBeTruthy();
+  expect(screen.getByText("조직에 등록한 봇")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Acme 나가기" }));
   expect(await screen.findByText("Acme에서 나가시겠습니까?")).toBeTruthy();
 });

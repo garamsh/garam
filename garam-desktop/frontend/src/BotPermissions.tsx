@@ -321,9 +321,7 @@ export function BotPermissions({
                         {decisions.labels[d.target] ?? d.target}
                       </span>
                     </span>
-                    <span className="text-xs text-danger">
-                      {d.reason}
-                    </span>
+                    <span className="text-xs text-danger">{d.reason}</span>
                   </li>
                 ))}
               </ul>

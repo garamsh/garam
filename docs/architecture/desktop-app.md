@@ -74,7 +74,7 @@ joining or creating an organization.
 
 Settings is two groups of sections. The current organization's, by what
 the signed-in person is to it: for an owner or admin, This PC here (the
-main bot, the bots shown to the organization, leaving), members, groups and
+main bot, the bots registered with the organization, leaving), members, groups and
 leads, permissions and computers; for a member, This PC here and their membership. With no
 organization, Join / Create: joining one of the account's organizations,
 and a link to garam.sh, which makes accounts and organizations. The role

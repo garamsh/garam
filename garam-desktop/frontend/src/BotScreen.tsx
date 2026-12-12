@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 
 import { Automations } from "./Automations";
 import { BotConnectors } from "./BotConnectors";
+import { BotOrganizations } from "./BotOrganizations";
 import { BotPermissions } from "./BotPermissions";
 import { BotInstructions } from "./BotInstructions";
 import { BotLookSetting } from "./BotLookSetting";
@@ -150,6 +151,9 @@ export function BotScreen({
               <TabsTrigger value="permissions">
                 {t("botPermissions.title")}
               </TabsTrigger>
+              <TabsTrigger value="organizations">
+                {t("botOrganizations.title")}
+              </TabsTrigger>
             </TabsList>
             <TabsContent value="overview" className="flex flex-col gap-4">
               <BotLookSetting core={core} id={name} saved={changed} />
@@ -202,6 +206,9 @@ export function BotScreen({
             </TabsContent>
             <TabsContent value="permissions">
               <BotPermissions core={core} bot={bot} changed={changed} />
+            </TabsContent>
+            <TabsContent value="organizations">
+              <BotOrganizations core={core} bot={name} />
             </TabsContent>
           </Tabs>
           {asking === "pause" && (

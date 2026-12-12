@@ -51,10 +51,11 @@ export interface Joined {
     "chosen": boolean;
 
     /**
-     * Published are the other bots the organization sees as members,
+     * Registered are the other bots this PC's owner registered with the
+     * organization, as a person joins it: it sees them as members,
      * ordered by identifier. The representative is never among them.
      */
-    "published": string[] | null;
+    "registered": string[] | null;
 }
 
 /**
@@ -125,6 +126,13 @@ export interface Overview {
      * needs.
      */
     "signedIn": boolean;
+
+    /**
+     * Owner is the signed-in person, whose every bot on this PC is: the
+     * one an organization's screens show beside a registered bot. It is
+     * empty while nobody is signed in or garam does not answer.
+     */
+    "owner": string;
 }
 
 /**

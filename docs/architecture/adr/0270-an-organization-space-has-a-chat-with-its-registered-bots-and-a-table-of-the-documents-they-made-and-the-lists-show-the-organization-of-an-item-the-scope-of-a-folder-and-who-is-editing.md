@@ -27,8 +27,8 @@ open pull requests).
 ## Decision
 
 1. **Chat in an organization's space is the chat screen scoped to the
-   bots this PC registered with it** (its representative and the
-   registered bots), one chat with each (#2465). Its rows are direct
+   bots this PC registered with it** (ADR-0268 retired the
+   representative), one chat with each (#2465). Its rows are direct
    chats only: the organization's groups and people are not built, for
    the core has no read of them. With no bot registered, the screen says
    so in place of a chat.

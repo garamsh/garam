@@ -185,11 +185,7 @@ export function App({ core }: { core: Core }) {
     () =>
       org && {
         name: org.name,
-        bots: new Set(
-          [org.representative, ...(org.registered ?? [])].filter(
-            (one) => one !== "",
-          ),
-        ),
+        bots: new Set((org.registered ?? []).filter((one) => one !== "")),
       },
     [org],
   );

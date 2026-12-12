@@ -189,4 +189,12 @@ export const ko: Record<Word, string> = {
   "join.none": "참여할 수 있는 조직이 없습니다.",
   "join.list": "참여할 수 있는 조직",
   "join.join": "참여",
+
+  "membership.title": "내 멤버십",
+  "membership.organization": "조직",
+  "membership.role": "역할",
+  "membership.joined": "이 PC가 참여한 날",
+  "membership.owner": "소유자",
+  "membership.admin": "관리자",
+  "membership.member": "멤버",
 };

@@ -190,6 +190,14 @@ export const en = {
   "join.none": "No organization to join.",
   "join.list": "Organizations to join",
   "join.join": "Join",
+
+  "membership.title": "Your membership",
+  "membership.organization": "Organization",
+  "membership.role": "Role",
+  "membership.joined": "This PC joined",
+  "membership.owner": "Owner",
+  "membership.admin": "Admin",
+  "membership.member": "Member",
 } as const;
 
 // A word of the app.

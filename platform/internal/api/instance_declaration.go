@@ -34,8 +34,11 @@ func (s *Server) declarationCall(r *http.Request, orgSlug apigen.Org, installati
 			// The default cluster's connector applies a bot only in its
 			// organization's namespace, so a declaration naming another
 			// is refused here rather than reported conflict there.
+			// A stored instance whose organization names no namespace is the
+			// platform's fault, not the caller's.
 			if namespace, err = grn.NamespaceOf(i.Organization.String()); err != nil {
-				return grn.GRN{}, nil, "", err
+				return grn.GRN{}, nil, "", errorx.Wrap(err,
+					"the default instance's organization has no namespace", errorx.KindInternal)
 			}
 		}
 		asks, err := s.asksToHostBots(r, stores, i.Installation)

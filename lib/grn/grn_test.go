@@ -368,6 +368,8 @@ func TestNamespaceOf(t *testing.T) {
 	}
 	for _, owner := range []string{"", "acme", "grn:", "grn:Acme", "grn:-a",
 		"grn:acme/iam/instance/1", "grn:root/iam/user/alice",
+		"grn:a#x", "grn:root/iam/org/a/b", "grn:a\n", "grn:root/iam/org/a\n",
+		"grn:root/iam/org/-a", "grn:root/iam/org/a#x",
 		"grn:" + strings.Repeat("a", 80), grn.Org(strings.Repeat("a", 80)).String()} {
 		_, err := grn.NamespaceOf(owner)
 		assert.Error(t, err, owner)

@@ -49,3 +49,22 @@ func TestParseLimits_Refuses(t *testing.T) {
 		})
 	}
 }
+
+func TestParseLimits_KeysAnOrganizationInEitherFormAndRefusesTwoKeysOfOne(t *testing.T) {
+	for _, key := range []string{"grn:acme", "grn:root/iam/org/acme"} {
+		limits, err := connector.ParseLimits(strings.NewReader(
+			strings.Replace(limitsFile, `"grn:acme"`, `"`+key+`"`, 1)))
+		require.NoError(t, err, key)
+		for _, org := range []string{"grn:acme", "grn:root/iam/org/acme"} {
+			assert.EqualValues(t, 10, limits.PlanOf(org).ConcurrentBots, key+" read as "+org)
+		}
+		assert.EqualValues(t, 1, limits.PlanOf("grn:other").ConcurrentBots)
+	}
+
+	_, err := connector.ParseLimits(strings.NewReader(strings.Replace(limitsFile,
+		`"grn:acme": "team"`, `"grn:acme": "team", "grn:root/iam/org/acme": "free"`, 1)))
+	assert.ErrorContains(t, err, "more than one key")
+	_, err = connector.ParseLimits(strings.NewReader(strings.Replace(limitsFile,
+		`"grn:acme"`, `"acme"`, 1)))
+	assert.ErrorContains(t, err, "names no organization")
+}

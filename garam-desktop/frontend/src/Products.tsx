@@ -10,11 +10,13 @@ import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { useCallback, useEffect, useState } from "react";
 
+import { BotUsage } from "./BotUsage";
 import { WhoPicker } from "./Groups";
 import { type HubCore, ItemState, OWNER, type Process } from "./hub";
 import { ItemForm, ItemView } from "./ItemView";
 import { message } from "./message";
 import { nameOf, type Names } from "./names";
+import type { Core } from "./place";
 import { ProcessFlow, ProcessForm } from "./ProcessFlow";
 import { usePolled } from "./usePolled";
 
@@ -31,9 +33,12 @@ type Showing =
 // notification asks.
 export function Products({
   core,
+  org,
   opened,
 }: {
-  core: HubCore;
+  core: HubCore & Pick<Core, "botUsage">;
+  // The organization the Store is of.
+  org: string;
   opened?: { item: string };
 }) {
   const participants = usePolled(core.participants).data;
@@ -85,6 +90,7 @@ export function Products({
   return (
     <ProductList
       core={core}
+      org={org}
       open={openProduct}
       openItem={openItem}
       create={() => setShowing({ at: "writing" })}
@@ -116,11 +122,13 @@ export function WaitingCount({ count }: { count: number }) {
 
 function ProductList({
   core,
+  org,
   open,
   openItem,
   create,
 }: {
-  core: HubCore;
+  core: HubCore & Pick<Core, "botUsage">;
+  org: string;
   open: (id: string) => void;
   openItem: (id: string) => void;
   create: () => void;
@@ -135,6 +143,7 @@ function ProductList({
           New product
         </Button>
       </div>
+      <BotUsage core={core} org={org} />
       <WaitingForYou core={core} openItem={openItem} />
       {failure && (
         <p role="alert" className="text-xs text-danger">

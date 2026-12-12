@@ -22,9 +22,10 @@ var joinedAt = time.Date(2026, time.December, 11, 10, 0, 0, 0, time.UTC)
 
 // account is the account on garam.sh: signed in where it lists orgs.
 type account struct {
-	orgs []organization.Organization
-	err  error
-	role string
+	orgs  []organization.Organization
+	err   error
+	role  string
+	usage organization.BotUsage
 }
 
 func (a *account) SignedIn(context.Context) bool { return a.orgs != nil }
@@ -34,6 +35,10 @@ func (a *account) Organizations(context.Context) ([]organization.Organization, e
 }
 
 func (a *account) Role(context.Context, string) (string, error) { return a.role, a.err }
+
+func (a *account) BotUsage(context.Context, string) (organization.BotUsage, error) {
+	return a.usage, a.err
+}
 
 var (
 	acme   = organization.Organization{ID: "acme", Name: "Acme"}
@@ -275,6 +280,18 @@ func TestOverview_FailsWithAnAccountThatFailsToList(t *testing.T) {
 	assert.Equal(t, errorx.KindUnavailable, errorx.KindOf(err))
 	_, err = h.Join(t.Context(), "acme")
 	assert.Equal(t, errorx.KindUnavailable, errorx.KindOf(err))
+}
+
+func TestBotUsage_IsTheAccountsAndNeedsASignedInAccount(t *testing.T) {
+	h := newHub(t, noa)
+	h.account.usage = organization.BotUsage{Period: "2026-12-01", Hours: 85, Limit: 100, State: "warning"}
+	got, err := h.BotUsage(t.Context(), "acme")
+	require.NoError(t, err)
+	assert.Equal(t, h.account.usage, got)
+
+	h.account.orgs = nil
+	_, err = h.BotUsage(t.Context(), "acme")
+	assert.ErrorIs(t, err, organization.ErrSignedOut)
 }
 
 func TestRole_IsTheAccountsInTheOrganizationAndNeedsASignedInAccount(t *testing.T) {

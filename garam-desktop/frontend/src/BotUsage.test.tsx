@@ -1,0 +1,76 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, test } from "vitest";
+
+import { BotUsage } from "./BotUsage";
+import type { BotUsage as Usage } from "./organization";
+
+afterEach(cleanup);
+
+const usage = (over: Partial<Usage>): Usage => ({
+  period: "2026-12-01",
+  hours: 20,
+  limit: 100,
+  state: "ok",
+  notices: [],
+  ...over,
+});
+
+const show = (answer: () => Promise<Usage>) =>
+  render(<BotUsage core={{ botUsage: answer }} org="acme" />);
+
+test("shows the hours against the limit and nothing more while ok", async () => {
+  show(async () => usage({}));
+
+  expect(await screen.findByText("20 of 100 hours this month")).toBeDefined();
+  expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(
+    "20",
+  );
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByRole("list", { name: "Notices" })).toBeNull();
+});
+
+test("says so at the warning and lists what the organization was told", async () => {
+  show(async () =>
+    usage({
+      hours: 85,
+      state: "warning",
+      notices: [{ kind: "warning", at: "2026-12-05T10:00:00Z" }],
+    }),
+  );
+
+  expect((await screen.findByRole("status")).textContent).toBe(
+    "Close to the limit.",
+  );
+  const notices = screen.getByRole("list", { name: "Notices" });
+  expect(within(notices).getByText(/^Warning · /)).toBeDefined();
+});
+
+test("says the bots are stopped at the limit", async () => {
+  show(async () =>
+    usage({
+      hours: 100,
+      state: "limit",
+      notices: [
+        { kind: "limit", at: "2026-12-09T10:00:00Z" },
+        { kind: "stopped", at: "2026-12-09T10:00:01Z" },
+      ],
+    }),
+  );
+
+  expect((await screen.findByRole("status")).textContent).toContain(
+    "stay stopped",
+  );
+  expect(screen.getByText(/^Limit reached · /)).toBeDefined();
+  expect(screen.getByText(/^Bots stopped · /)).toBeDefined();
+});
+
+test("says why the usage could not be read and shows no numbers", async () => {
+  show(async () => {
+    throw new Error("forbidden");
+  });
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t read the bot usage: forbidden",
+  );
+  expect(screen.queryByRole("progressbar")).toBeNull();
+});

@@ -110,6 +110,9 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			members = append(members, map[string]any{"userGrn": "grn:user:u-1", "role": "admin", "since": time.Unix(0, 0)})
 		}
 		send(w, members)
+	case len(parts) == 3 && parts[2] == "bot-usage":
+		send(w, map[string]any{"period": "2026-12-01", "hours": 85, "limit": 100, "state": "warning",
+			"notices": []map[string]any{{"kind": "warning", "at": time.Unix(0, 0).UTC()}}})
 	case len(parts) == 3 && parts[2] == "installations":
 		out := []map[string]any{}
 		if len(f.places[parts[1]+"/connector"]) > 0 {
@@ -227,6 +230,35 @@ func TestRole_AnswersARefusalOfTheMembersAndNeverARole(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, errorx.KindPermissionDenied, errorx.KindOf(err))
 	assert.Empty(t, got)
+}
+
+func TestBotUsage_IsTheMonthsHoursAgainstTheLimit(t *testing.T) {
+	c, _ := signedIn(t, newFake())
+
+	got, err := c.BotUsage(t.Context(), "acme")
+
+	require.NoError(t, err)
+	assert.Equal(t, account.BotUsage{
+		Period: "2026-12-01", Hours: 85, Limit: 100, State: "warning",
+		Notices: []account.Notice{{Kind: "warning", At: time.Unix(0, 0).UTC()}},
+	}, got)
+}
+
+func TestBotUsage_AnswersARefusalAndNeverNumbers(t *testing.T) {
+	for status, kind := range map[int]errorx.Kind{
+		http.StatusForbidden: errorx.KindPermissionDenied,
+		http.StatusNotFound:  errorx.KindNotFound,
+	} {
+		f := newFake()
+		c, _ := signedIn(t, f)
+		f.refuse = status
+
+		got, err := c.BotUsage(t.Context(), "acme")
+
+		require.Error(t, err, status)
+		assert.Equal(t, kind, errorx.KindOf(err), status)
+		assert.Zero(t, got.Limit)
+	}
 }
 
 func TestPlaces_WalkEveryOrganizationAndInstallationAsThePerson(t *testing.T) {

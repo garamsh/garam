@@ -89,7 +89,7 @@ none of this onto any deployment kind.
 ## The images
 
 Four repositories, one tag per release
-(`.github/workflows/release.yml:28-198`). Each is built from one
+(`.github/workflows/release.yml:28-191`). Each is built from one
 Dockerfile under `deploy/local/`.
 
 | Image | Built from | Runs as | Command |

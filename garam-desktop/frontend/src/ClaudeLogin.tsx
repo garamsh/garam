@@ -8,7 +8,9 @@ import {
   useState,
 } from "react";
 
+import { useT } from "./i18n";
 import { message } from "./message";
+import type { Word } from "./messages.en";
 import type { Core, Login, LoginAnswer, LoginSession } from "./place";
 
 // How often a sign-in the daemon is still working on is read again.
@@ -20,18 +22,16 @@ const running = (session?: LoginSession) =>
   session !== undefined && RUNNING.includes(session.state);
 
 // Why the step cannot run on this PC, by the core's answer.
-const UNAVAILABLE: Partial<Record<LoginAnswer["state"], string>> = {
-  daemonOlder:
-    "The garam bot service on this PC is too old to sign bots in to Claude. Update it, then come back.",
-  none: "The garam bot service on this PC keeps no Claude login: it was started without a login folder.",
-  forbidden:
-    "The garam bot service on this PC signs bots in to Claude for another account than this one.",
+const UNAVAILABLE: Partial<Record<LoginAnswer["state"], Word>> = {
+  daemonOlder: "claude.daemonOlder",
+  none: "claude.none",
+  forbidden: "claude.forbidden",
 };
 
 // What the daemon's refusal of a start or a code means to the person.
-const REFUSALS: Partial<Record<LoginAnswer["state"], string>> = {
-  busy: "Another sign-in is running. Finish or cancel it first.",
-  notWaiting: "That sign-in no longer takes a code. Start again.",
+const REFUSALS: Partial<Record<LoginAnswer["state"], Word>> = {
+  busy: "claude.busy",
+  notWaiting: "claude.notWaiting",
 };
 
 // The step that signs the PC's bots in to Claude. It shows where the
@@ -56,6 +56,7 @@ export function ClaudeLogin({
   // is in.
   always?: boolean;
 }) {
+  const t = useT();
   const [answer, setAnswer] = useState<LoginAnswer>();
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -109,7 +110,7 @@ export function ClaudeLogin({
         const refused = REFUSALS[next.state];
         if (refused) {
           // The login itself is unchanged: read it as it now is.
-          setRefusal(refused);
+          setRefusal(t(refused));
           void read();
         } else {
           setAnswer(next);
@@ -144,7 +145,9 @@ export function ClaudeLogin({
     if (!why && !failure) return null;
     return (
       <Frame>
-        <p className="text-sm text-muted-foreground">{why ?? failure}</p>
+        <p className="text-sm text-muted-foreground">
+          {why ? t(why) : failure}
+        </p>
       </Frame>
     );
   }
@@ -160,17 +163,17 @@ export function ClaudeLogin({
       disabled={busy}
     >
       {busy
-        ? "Starting…"
+        ? t("claude.starting")
         : always && signedIn
-          ? "Sign in again"
-          : "Sign in to Claude"}
+          ? t("claude.signInAgain")
+          : t("claude.signIn")}
     </Button>
   );
   return (
     <Frame>
       {choose && signedIn && !running(session) ? (
         <fieldset className="flex flex-col gap-2 text-sm">
-          <legend className="sr-only">Claude account</legend>
+          <legend className="sr-only">{t("claude.account")}</legend>
           <label className="flex items-center gap-2">
             <input
               type="radio"
@@ -178,7 +181,7 @@ export function ClaudeLogin({
               onChange={() => setAnother(false)}
               className="accent-primary"
             />
-            Use this PC’s login
+            {t("claude.usePc")}
             {login?.account && (
               <span className="text-muted-foreground">{login.account}</span>
             )}
@@ -190,11 +193,11 @@ export function ClaudeLogin({
               onChange={() => setAnother(true)}
               className="accent-primary"
             />
-            Sign in with another account
+            {t("claude.another")}
           </label>
           {another && (
             <>
-              {session && sessionWords(session) && <Status login={login!} />}
+              {session && sessionWords(t, session) && <Status login={login!} />}
               {signIn}
             </>
           )}
@@ -205,11 +208,11 @@ export function ClaudeLogin({
       {session?.state === "waitingForCode" ? (
         <>
           <p className="text-sm">
-            Sign in on the page that opened, then paste the code it shows.
+            {t("claude.pasteCode")}
           </p>
           <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
             <label className="flex min-w-64 flex-1 flex-col gap-1 text-xs font-semibold">
-              Code from Claude
+              {t("claude.code")}
               <Input
                 value={code}
                 onChange={(event) => setCode(event.target.value)}
@@ -219,7 +222,7 @@ export function ClaudeLogin({
               />
             </label>
             <Button type="submit" disabled={busy || !code.trim()}>
-              {busy ? "Checking…" : "Sign in"}
+              {busy ? t("claude.checking") : t("claude.submit")}
             </Button>
           </form>
           <div className="flex flex-wrap gap-2">
@@ -229,17 +232,17 @@ export function ClaudeLogin({
                 size="sm"
                 onClick={() => core.openLink(session.url!)}
               >
-                Open the sign-in page again
+                {t("claude.openAgain")}
               </Button>
             )}
             <Button variant="ghost" size="sm" onClick={cancel} disabled={busy}>
-              Cancel
+              {t("claude.cancel")}
             </Button>
           </div>
         </>
       ) : running(session) ? (
         <Button variant="ghost" size="sm" onClick={cancel} disabled={busy}>
-          Cancel
+          {t("claude.cancel")}
         </Button>
       ) : (
         (!signedIn || always) && signIn
@@ -260,40 +263,40 @@ export function ClaudeLogin({
 
 // The step as part of the card a bot is made with.
 function Choice({ children }: { children: ReactNode }) {
+  const t = useT();
   return (
-    <section aria-label="Claude login" className="flex flex-col gap-2">
-      <h2 className="text-sm font-medium">Claude login</h2>
+    <section aria-label={t("claude.login")} className="flex flex-col gap-2">
+      <h2 className="text-sm font-medium">{t("claude.login")}</h2>
       {children}
-      <p className="text-xs text-muted-foreground">
-        Every bot on this PC uses the same one.
-      </p>
+      <p className="text-xs text-muted-foreground">{t("claude.shared")}</p>
     </section>
   );
 }
 
 // The step as an account in Settings: its name and where it stands.
 function Account({ children }: { children: ReactNode }) {
+  const t = useT();
   return (
     <section
-      aria-label="Claude"
+      aria-label={t("claude.name")}
       className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3"
     >
-      <h2 className="text-sm font-semibold">Claude</h2>
+      <h2 className="text-sm font-semibold">{t("claude.name")}</h2>
       {children}
     </section>
   );
 }
 
 function Step({ children }: { children: ReactNode }) {
+  const t = useT();
   return (
     <section
-      aria-label="Sign in to Claude for your bots"
+      aria-label={t("claude.step")}
       className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3"
     >
-      <h2 className="text-sm font-semibold">Sign in to Claude for your bots</h2>
+      <h2 className="text-sm font-semibold">{t("claude.step")}</h2>
       <p className="text-xs text-muted-foreground">
-        Bots on this PC use your Claude subscription. The sign-in stays with the
-        garam bot service on this PC; the app never holds it.
+        {t("claude.stepAbout")}
       </p>
       {children}
     </section>
@@ -302,43 +305,52 @@ function Step({ children }: { children: ReactNode }) {
 
 // The words of the login and its latest sign-in, as the daemon answers.
 function Status({ login }: { login: Login }) {
+  const t = useT();
   const { session } = login;
   return (
     <p role="status" className="text-sm">
-      {sessionWords(session ?? undefined) ?? loginWords(login)}
+      {sessionWords(t, session ?? undefined) ?? loginWords(t, login)}
       {session?.message ? ` ${session.message}` : ""}
     </p>
   );
 }
 
-function sessionWords(session?: LoginSession): string | undefined {
+function sessionWords(
+  t: ReturnType<typeof useT>,
+  session?: LoginSession,
+): string | undefined {
   switch (session?.state) {
     case "starting":
-      return "Starting the sign-in…";
+      return t("claude.sessionStarting");
     case "verifying":
-      return "Checking the code with Claude…";
+      return t("claude.verifying");
     case "failed":
-      return "The sign-in failed. Start again.";
+      return t("claude.failed");
     case "cancelled":
-      return "The sign-in was cancelled.";
+      return t("claude.cancelled");
     case "expired":
-      return "The sign-in expired: no code came within 10 minutes.";
+      return t("claude.expiredSession");
     default:
       return undefined;
   }
 }
 
-function loginWords({ state, account, message }: Login): string {
+function loginWords(
+  t: ReturnType<typeof useT>,
+  { state, account, message }: Login,
+): string {
   switch (state) {
     case "loggedIn":
-      return account ? `Signed in as ${account}.` : "Signed in.";
+      return account
+        ? t("claude.signedInAs", { account })
+        : t("claude.signedIn");
     case "missing":
-      return "Not signed in.";
+      return t("claude.missing");
     case "expired":
-      return "The sign-in expired.";
+      return t("claude.expired");
     default:
       return message
-        ? `Couldn’t check the sign-in: ${message}`
-        : "Couldn’t check the sign-in.";
+        ? t("claude.unchecked", { reason: message })
+        : t("claude.uncheckedPlain");
   }
 }

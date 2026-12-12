@@ -2,7 +2,9 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import { Automations } from "./Automations";
+import { ClaudeLogin } from "./ClaudeLogin";
 import { Connectors } from "./Connectors";
+import { HubSettings } from "./HubSettings";
 import { LanguageProvider } from "./i18n";
 import { Secrets } from "./Secrets";
 
@@ -84,4 +86,42 @@ test("Automations is in Korean, with its schedule in Korean words", async () => 
   expect(await screen.findByText("매주 월요일 및 금요일 09:00")).toBeTruthy();
   expect(screen.getByRole("button", { name: "끄기" })).toBeTruthy();
   expect(screen.getByText("없음")).toBeTruthy();
+});
+
+test("Bot-to-bot limits is in Korean", async () => {
+  korean(
+    <HubSettings
+      core={
+        {
+          settings: async () => ({
+            botToBot: true,
+            mailsPerHour: 5,
+            wakeDepth: 2,
+            wakes: 3,
+          }),
+        } as never
+      }
+    />,
+  );
+
+  expect(screen.getByRole("heading", { name: "봇 간 메시지 한도" })).toBeTruthy();
+  expect(await screen.findByText("봇끼리 메시지를 주고받을 수 있음")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "저장" })).toBeTruthy();
+});
+
+test("the Claude login is in Korean", async () => {
+  korean(
+    <ClaudeLogin
+      always
+      waiting={false}
+      core={
+        {
+          login: async () => ({ state: "read", login: { state: "missing" } }),
+        } as never
+      }
+    />,
+  );
+
+  expect(await screen.findByText("로그인되어 있지 않습니다.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Claude에 로그인" })).toBeTruthy();
 });

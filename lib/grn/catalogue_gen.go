@@ -8,12 +8,6 @@ var generatedTypes = map[string]map[string]TypeInfo{
 	"codehub": {
 		"repo": {Entity: "Codehub::Repo", Parents: []string{"Iam::Org"}},
 	},
-	"cowork": {
-		"artifact": {Entity: "Cowork::Artifact", Parents: []string{"Iam::Org"}},
-		"channel":  {Entity: "Cowork::Channel", Parents: []string{"Iam::Org", "Iam::Project"}},
-		"page":     {Entity: "Cowork::Page", Parents: []string{"Iam::Org"}},
-		"task":     {Entity: "Cowork::Task", Parents: []string{"Iam::Org"}},
-	},
 	"iam": {
 		"app":          {Entity: "Iam::App", Parents: []string{}},
 		"bot":          {Entity: "Iam::Bot", Parents: []string{"Iam::OrgMembers", "Iam::Org", "Iam::Team", "Iam::Project"}},
@@ -41,14 +35,6 @@ var generatedActions = []ActionInfo{
 	{Name: "codehub:repo.run", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Codehub::Repo"}},
 	{Name: "codehub:repo.write", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Codehub::Repo"}},
 	{Name: "codehub:runner.administer", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org"}},
-	{Name: "cowork:artifact.read", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Cowork::Artifact"}},
-	{Name: "cowork:artifact.write", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Cowork::Artifact"}},
-	{Name: "cowork:channel.post", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Cowork::Channel"}},
-	{Name: "cowork:channel.read", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Cowork::Channel"}},
-	{Name: "cowork:page.read", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Cowork::Page"}},
-	{Name: "cowork:page.write", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Cowork::Page"}},
-	{Name: "cowork:task.read", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Cowork::Task"}},
-	{Name: "cowork:task.write", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Cowork::Task"}},
 	{Name: "iam:app.create", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:app.delete", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:app.read", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org"}},

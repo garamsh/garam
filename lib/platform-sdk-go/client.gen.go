@@ -866,15 +866,12 @@ func (e Language) Valid() bool {
 // Defines values for LoginReturnPathApp.
 const (
 	Console LoginReturnPathApp = "console"
-	Cowork  LoginReturnPathApp = "cowork"
 )
 
 // Valid indicates whether the value is a known member of the LoginReturnPathApp enum.
 func (e LoginReturnPathApp) Valid() bool {
 	switch e {
 	case Console:
-		return true
-	case Cowork:
 		return true
 	default:
 		return false
@@ -1075,30 +1072,18 @@ func (e PermissionHolderType) Valid() bool {
 
 // Defines values for PermissionResourceType.
 const (
-	PermissionResourceTypeAgent          PermissionResourceType = "agent"
-	PermissionResourceTypeCoworkArtifact PermissionResourceType = "cowork-artifact"
-	PermissionResourceTypeCoworkChannel  PermissionResourceType = "cowork-channel"
-	PermissionResourceTypeCoworkPage     PermissionResourceType = "cowork-page"
-	PermissionResourceTypeCoworkTask     PermissionResourceType = "cowork-task"
-	PermissionResourceTypeGroup          PermissionResourceType = "group"
-	PermissionResourceTypeInstallation   PermissionResourceType = "installation"
-	PermissionResourceTypeInstance       PermissionResourceType = "instance"
-	PermissionResourceTypePolicy         PermissionResourceType = "policy"
-	PermissionResourceTypeProject        PermissionResourceType = "project"
+	PermissionResourceTypeAgent        PermissionResourceType = "agent"
+	PermissionResourceTypeGroup        PermissionResourceType = "group"
+	PermissionResourceTypeInstallation PermissionResourceType = "installation"
+	PermissionResourceTypeInstance     PermissionResourceType = "instance"
+	PermissionResourceTypePolicy       PermissionResourceType = "policy"
+	PermissionResourceTypeProject      PermissionResourceType = "project"
 )
 
 // Valid indicates whether the value is a known member of the PermissionResourceType enum.
 func (e PermissionResourceType) Valid() bool {
 	switch e {
 	case PermissionResourceTypeAgent:
-		return true
-	case PermissionResourceTypeCoworkArtifact:
-		return true
-	case PermissionResourceTypeCoworkChannel:
-		return true
-	case PermissionResourceTypeCoworkPage:
-		return true
-	case PermissionResourceTypeCoworkTask:
 		return true
 	case PermissionResourceTypeGroup:
 		return true
@@ -2024,7 +2009,7 @@ type GrnDescription struct {
 
 	// EntityType The qualified entity type the name is written as.
 	//
-	// Example: Cowork::Channel
+	// Example: Codehub::Repo
 	EntityType *string `json:"entityType,omitempty"`
 
 	// Grn The name as asked, locator included.
@@ -2038,15 +2023,15 @@ type GrnDescription struct {
 
 	// Parent The name with its last type and id pair removed. Absent for a name of one pair.
 	//
-	// Example: grn:acme/cowork/project/frontend
+	// Example: grn:acme/codehub/repo/4821
 	Parent *string `json:"parent,omitempty"`
 
-	// Service Example: cowork
+	// Service Example: codehub
 	Service *string `json:"service,omitempty"`
 
 	// Type The name's last type segment.
 	//
-	// Example: channel
+	// Example: repo
 	Type *string `json:"type,omitempty"`
 }
 
@@ -2797,7 +2782,7 @@ type PermissionCheck struct {
 	// Action Example: iam:operator.register
 	Action string `json:"action"`
 
-	// Resource A resource of the organization, named by its kind and the last segment of its identifier, as the paths under `/orgs/{org}` name it. A `cowork-page`, a `cowork-channel`, a `cowork-task` or a `cowork-artifact` is named as cowork names it (ADR-0127): garam keeps none of them, and answers only what may be done to one.
+	// Resource A resource of the organization, named by its kind and the last segment of its identifier, as the paths under `/orgs/{org}` name it.
 	Resource *PermissionResource `json:"resource,omitempty"`
 }
 
@@ -2818,7 +2803,7 @@ type PermissionCheckResult struct {
 	// Decision `allow` and `deny` are what enforcement would decide now. `unknown` is an action this operation cannot decide: a minted action whose caller check allows, leaving the delegation grant this operation does not read to decide, or an action whose enforcement this operation does not ask at all. Render the control and let the operation answer.
 	Decision PermissionDecision `json:"decision"`
 
-	// Resource A resource of the organization, named by its kind and the last segment of its identifier, as the paths under `/orgs/{org}` name it. A `cowork-page`, a `cowork-channel`, a `cowork-task` or a `cowork-artifact` is named as cowork names it (ADR-0127): garam keeps none of them, and answers only what may be done to one.
+	// Resource A resource of the organization, named by its kind and the last segment of its identifier, as the paths under `/orgs/{org}` name it.
 	Resource *PermissionResource `json:"resource,omitempty"`
 }
 
@@ -2838,7 +2823,7 @@ type PermissionExplanation struct {
 	// Grounds What the policy service names, where `basis` is `policy-service`; empty otherwise, and where nothing permits the action. The order is not stated.
 	Grounds []ExplainedGround `json:"grounds"`
 
-	// Resource A resource of the organization, named by its kind and the last segment of its identifier, as the paths under `/orgs/{org}` name it. A `cowork-page`, a `cowork-channel`, a `cowork-task` or a `cowork-artifact` is named as cowork names it (ADR-0127): garam keeps none of them, and answers only what may be done to one.
+	// Resource A resource of the organization, named by its kind and the last segment of its identifier, as the paths under `/orgs/{org}` name it.
 	Resource *PermissionResource `json:"resource,omitempty"`
 }
 
@@ -2862,7 +2847,7 @@ type PermissionHolders struct {
 	NextOffset *int `json:"nextOffset,omitempty"`
 }
 
-// PermissionResource A resource of the organization, named by its kind and the last segment of its identifier, as the paths under `/orgs/{org}` name it. A `cowork-page`, a `cowork-channel`, a `cowork-task` or a `cowork-artifact` is named as cowork names it (ADR-0127): garam keeps none of them, and answers only what may be done to one.
+// PermissionResource A resource of the organization, named by its kind and the last segment of its identifier, as the paths under `/orgs/{org}` name it.
 type PermissionResource struct {
 	// Id Example: eng
 	Id   string                 `json:"id"`
@@ -2933,7 +2918,7 @@ type Registry struct {
 type RegistryAction struct {
 	// Name The action as it is written on the wire, `<service>:<type>.<verb>`.
 	//
-	// Example: cowork:channel.post
+	// Example: codehub:repo.write
 	Name string `json:"name"`
 
 	// Principals The qualified types that may take the action.
@@ -2950,7 +2935,7 @@ type RegistryService struct {
 
 	// Name The service's one name, the `service` segment of its GRNs.
 	//
-	// Example: cowork
+	// Example: codehub
 	Name string `json:"name"`
 
 	// Types The entity types a GRN of this service names, sorted by `name`.
@@ -2961,12 +2946,12 @@ type RegistryService struct {
 type RegistryType struct {
 	// EntityType The qualified entity type the name is written as.
 	//
-	// Example: Cowork::Channel
+	// Example: Codehub::Repo
 	EntityType string `json:"entityType"`
 
 	// Name The `type` segment of a GRN of this type.
 	//
-	// Example: channel
+	// Example: repo
 	Name string `json:"name"`
 
 	// Parents The qualified types an entity of this type may be a member of.
@@ -3772,7 +3757,7 @@ type ClientInterface interface {
 
 	// LoginWithReturnPathWithBody Start the OAuth flow, landing on a path of one of garam's apps afterwards.
 	//
-	// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, an absolute path with no host for cowork, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it. A sign-in for cowork lands on the site's `/handoff` for it.
+	// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -3781,7 +3766,7 @@ type ClientInterface interface {
 
 	// LoginWithReturnPathWithFormdataBody Start the OAuth flow, landing on a path of one of garam's apps afterwards.
 	//
-	// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, an absolute path with no host for cowork, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it. A sign-in for cowork lands on the site's `/handoff` for it.
+	// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type.
 	//
@@ -5379,7 +5364,7 @@ func (c *Client) Login(ctx context.Context, provider Provider, reqEditors ...Req
 
 // LoginWithReturnPathWithBody Start the OAuth flow, landing on a path of one of garam's apps afterwards.
 //
-// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, an absolute path with no host for cowork, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it. A sign-in for cowork lands on the site's `/handoff` for it.
+// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -5398,7 +5383,7 @@ func (c *Client) LoginWithReturnPathWithBody(ctx context.Context, provider Provi
 
 // LoginWithReturnPathWithFormdataBody Start the OAuth flow, landing on a path of one of garam's apps afterwards.
 //
-// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, an absolute path with no host for cowork, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it. A sign-in for cowork lands on the site's `/handoff` for it.
+// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type.
 //
@@ -14768,7 +14753,7 @@ type ClientWithResponsesInterface interface {
 
 	// LoginWithReturnPathWithBodyWithResponse Start the OAuth flow, landing on a path of one of garam's apps afterwards.
 	//
-	// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, an absolute path with no host for cowork, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it. A sign-in for cowork lands on the site's `/handoff` for it.
+	// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -14777,7 +14762,7 @@ type ClientWithResponsesInterface interface {
 
 	// LoginWithReturnPathWithFormdataBodyWithResponse Start the OAuth flow, landing on a path of one of garam's apps afterwards.
 	//
-	// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, an absolute path with no host for cowork, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it. A sign-in for cowork lands on the site's `/handoff` for it.
+	// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -25180,7 +25165,7 @@ func (c *ClientWithResponses) LoginWithResponse(ctx context.Context, provider Pr
 
 // LoginWithReturnPathWithBodyWithResponse Start the OAuth flow, landing on a path of one of garam's apps afterwards.
 //
-// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, an absolute path with no host for cowork, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it. A sign-in for cowork lands on the site's `/handoff` for it.
+// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -25195,7 +25180,7 @@ func (c *ClientWithResponses) LoginWithReturnPathWithBodyWithResponse(ctx contex
 
 // LoginWithReturnPathWithFormdataBodyWithResponse Start the OAuth flow, landing on a path of one of garam's apps afterwards.
 //
-// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, an absolute path with no host for cowork, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it. A sign-in for cowork lands on the site's `/handoff` for it.
+// The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 //

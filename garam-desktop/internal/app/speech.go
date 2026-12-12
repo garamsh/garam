@@ -1,0 +1,109 @@
+package app
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/account"
+)
+
+// Tongue is a language the core words a notification in.
+type Tongue string
+
+const (
+	// English is the language of the app's words by default.
+	English Tongue = "en"
+	// Korean is the other language of the app's words.
+	Korean Tongue = "ko"
+)
+
+// Speech picks the language a notification is worded in: the one the
+// person chose with their account, or else the computer's. The core
+// words what it tells the person itself, since a notification is raised
+// with no page open to word it.
+type Speech struct {
+	read   func(context.Context) (account.Language, error)
+	system string
+}
+
+// NewSpeech returns a Speech that reads the person's choice by read,
+// and takes system, a locale name such as "ko_KR.UTF-8", for the
+// computer's language.
+func NewSpeech(read func(context.Context) (account.Language, error), system string) *Speech {
+	return &Speech{read: read, system: system}
+}
+
+// Tongue is the language to word a notification in now. A choice that
+// cannot be read, as when the person is signed out or the platform is
+// out of reach, falls back to the computer's language.
+func (s *Speech) Tongue(ctx context.Context) Tongue {
+	if s == nil {
+		return English
+	}
+	if s.read != nil {
+		ctx, cancel := context.WithTimeout(ctx, listWait)
+		defer cancel()
+		if chosen, err := s.read(ctx); err == nil && chosen != systemLanguage {
+			return tongueOf(string(chosen))
+		}
+	}
+	return tongueOf(s.system)
+}
+
+// systemLanguage is the choice that leaves the language to the computer.
+const systemLanguage account.Language = "system"
+
+// tongueOf is Korean for a locale name that starts with "ko", and
+// English for any other.
+func tongueOf(locale string) Tongue {
+	if strings.HasPrefix(strings.ToLower(locale), "ko") {
+		return Korean
+	}
+	return English
+}
+
+// faultWords words a Bot that stopped responding since a time.
+func faultWords(t Tongue, bot string, since time.Time) (title, body string) {
+	at := since.Local().Format("15:04")
+	if t == Korean {
+		return bot + " 응답 없음", at + " 이후 응답이 없습니다."
+	}
+	return bot + " stopped responding", "No word from it since " + at
+}
+
+// startWords words a Bot that could not start.
+func startWords(t Tongue, bot string) (title, body string) {
+	if t == Korean {
+		return bot + " 시작하지 못함", "garam을 열어 이유를 확인하세요."
+	}
+	return bot + " couldn't start", "Open garam to see why."
+}
+
+// chatWords words a chat from sender, a reply when replied.
+func chatWords(t Tongue, sender string, replied bool) (title, body string) {
+	switch {
+	case t == Korean && replied:
+		return sender + "님이 답했습니다", "garam을 열어 읽어 보세요."
+	case t == Korean:
+		return sender + "님이 메시지를 보냈습니다", "garam을 열어 읽어 보세요."
+	case replied:
+		return sender + " replied", "Open garam to read it."
+	}
+	return sender + " wrote to you", "Open garam to read it."
+}
+
+// handOffWords words an item named item that sender handed to the
+// person, item empty where its title could not be read.
+func handOffWords(t Tongue, sender, item string) (title, body string) {
+	if t == Korean {
+		if item == "" {
+			item = "항목"
+		}
+		return sender + "님이 " + item + "을(를) 넘겼습니다", "garam을 열어 확인하세요."
+	}
+	if item == "" {
+		item = "an item"
+	}
+	return sender + " handed you " + item, "Open garam to see it."
+}

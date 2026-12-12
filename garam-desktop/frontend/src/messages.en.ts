@@ -239,6 +239,7 @@ export const en = {
   "members.cancel": "Cancel",
   "members.readFailed": "Couldn’t read the members: {reason}",
   "members.changeFailed": "Couldn’t change the members: {reason}",
+  "error.internal": "The app hit an internal error. Restart it and try again.",
 } as const;
 
 // A word of the app.

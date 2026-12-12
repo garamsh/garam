@@ -40,7 +40,7 @@ func notified(t *testing.T, reads ...[]place.Bot) []app.Notification {
 		}
 		return ctx.Err()
 	}
-	app.NewNotifier(list, send, sleep).Run(ctx, func(err error) { t.Error(err) })
+	app.NewNotifier(list, send, sleep, nil).Run(ctx, func(err error) { t.Error(err) })
 	return sent
 }
 

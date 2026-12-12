@@ -50,7 +50,7 @@ func main() {
 	gate := app.NewNotifyGate(signedIn.Notifications, signedIn.SetNotification)
 	var window *application.WebviewWindow
 	var wails *application.App
-	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, titles: app.ItemTitles(hub.Products), open: func(event string, data any) {
+	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, titles: app.ItemTitles(hub.Products), speech: app.NewSpeech(signedIn.Language, systemLocale()), open: func(event string, data any) {
 		window.Show()
 		window.UnMinimise()
 		window.Focus()

@@ -34,17 +34,20 @@ type Notification struct {
 // Notifier tells the person when a Bot stops responding or fails to
 // start, once for each time it does.
 type Notifier struct {
-	list  func(context.Context) ([]place.Bot, error)
-	send  func(Notification) error
-	sleep place.Sleep
+	list   func(context.Context) ([]place.Bot, error)
+	send   func(Notification) error
+	sleep  place.Sleep
+	speech *Speech
 	// seen holds each Bot's fault as read last, nil before a first read.
 	seen map[string]place.Fault
 }
 
 // NewNotifier returns a Notifier that reads the Bots by list, tells by
-// send and waits between reads by sleep.
-func NewNotifier(list func(context.Context) ([]place.Bot, error), send func(Notification) error, sleep place.Sleep) *Notifier {
-	return &Notifier{list: list, send: send, sleep: sleep}
+// send in the language speech picks and waits between reads by sleep.
+func NewNotifier(
+	list func(context.Context) ([]place.Bot, error), send func(Notification) error, sleep place.Sleep, speech *Speech,
+) *Notifier {
+	return &Notifier{list: list, send: send, sleep: sleep, speech: speech}
 }
 
 // Run reads until ctx ends, and reports each failed send to failed. A
@@ -56,7 +59,7 @@ func (n *Notifier) Run(ctx context.Context, failed func(error)) {
 		bots, err := n.list(readCtx)
 		cancel()
 		if err == nil {
-			n.observe(bots, failed)
+			n.observe(ctx, bots, failed)
 		}
 		if n.sleep(ctx, notifyEvery) != nil {
 			return
@@ -67,25 +70,26 @@ func (n *Notifier) Run(ctx context.Context, failed func(error)) {
 // observe tells of each fault that is new since the last read. The
 // first read tells nothing: nothing changed while the app watched, and
 // the dashboard shows what it holds.
-func (n *Notifier) observe(bots []place.Bot, failed func(error)) {
+func (n *Notifier) observe(ctx context.Context, bots []place.Bot, failed func(error)) {
 	seen := make(map[string]place.Fault, len(bots))
 	for _, bot := range bots {
 		seen[bot.Name] = bot.Fault
 		if n.seen == nil || bot.Fault == place.NoFault || n.seen[bot.Name] == bot.Fault {
 			continue
 		}
-		if err := n.send(notificationOf(bot)); err != nil {
+		if err := n.send(notificationOf(bot, n.speech.Tongue(ctx))); err != nil {
 			failed(err)
 		}
 	}
 	n.seen = seen
 }
 
-// notificationOf words the fault of bot, which has one.
-func notificationOf(bot place.Bot) Notification {
+// notificationOf words the fault of bot, which has one, in t.
+func notificationOf(bot place.Bot, t Tongue) Notification {
 	if bot.Fault == place.Unresponsive {
-		since := bot.Available.Since.Local().Format("15:04")
-		return Notification{Bot: bot.Name, Title: bot.Name + " stopped responding", Body: "No word from it since " + since}
+		title, body := faultWords(t, bot.Name, bot.Available.Since)
+		return Notification{Bot: bot.Name, Title: title, Body: body}
 	}
-	return Notification{Bot: bot.Name, Title: bot.Name + " couldn't start", Body: "Open garam to see why."}
+	title, body := startWords(t, bot.Name)
+	return Notification{Bot: bot.Name, Title: title, Body: body}
 }

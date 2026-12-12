@@ -8,12 +8,14 @@ import (
 	"github.com/garamsh/garam/lib/grn"
 )
 
-// ActionDefaultClusterServe is what the operator the deployment
+// ActionDefaultClusterServe names what the operator the deployment
 // registers holds on the default instances (ADR-0246 decision 3): to
 // list them and to obtain a registration token for one. No organization
-// role holds it and no policy of an organization grants it; garam
-// decides it from the deployment's record of that operator, which a
-// route never writes.
+// role holds it and the policy schema does not declare it: a declared
+// action an Operator may hold is one an organization delegates to its
+// own operators, and this one reaches across organizations, which
+// tenant isolation forbids a decision to do. garam decides it from the
+// deployment's record of that operator, which no route writes.
 const ActionDefaultClusterServe = "iam:default-cluster.serve"
 
 // MaxDefaultInstancePage bounds the default instances one list answers.

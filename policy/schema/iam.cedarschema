@@ -186,14 +186,6 @@ namespace Iam {
   action "bot.host"
     appliesTo { principal: [Installation], resource: [Installation] };
 
-  // Serving the default cluster: listing the default instances and
-  // obtaining a registration token for one (ADR-0246 decision 3). No
-  // role holds it and no organization's policy grants it: the one
-  // operator the deployment registers holds it by that record, which
-  // reaches across organizations, so a decision cannot carry it.
-  action "default-cluster.serve"
-    appliesTo { principal: [Operator], resource: [Instance] };
-
   action "bot.rename"
     in ["role-owner", "role-admin", "role-member"]
     appliesTo { principal: [User, Bot], resource: [Org, Bot] };

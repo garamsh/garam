@@ -7361,7 +7361,7 @@ components:
     Notifications:
       type: object
       description: Which desktop notifications are raised.
-      required: [chats, handOffs, faults]
+      required: [chats, handOffs, faults, email]
       properties:
         chats:
           type: boolean
@@ -7372,6 +7372,11 @@ components:
         faults:
           type: boolean
           description: A bot stops responding or fails to start.
+        email:
+          type: boolean
+          description: >-
+            The person wants what notifies them sent to their email as
+            well. Off until they turn it on (ADR-0280).
     PreferencesPatch:
       type: object
       additionalProperties: false
@@ -7389,6 +7394,8 @@ components:
         handOffs:
           type: boolean
         faults:
+          type: boolean
+        email:
           type: boolean
     Registry:
       type: object

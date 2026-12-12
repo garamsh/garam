@@ -36,11 +36,36 @@ and its page none in its header.
    the same refusal and unreachable statements (ADR-0278 decision 10).
    One that has not reported is offline.
 
+### A member sets their notifications from the web (#2823)
+
+4. **The notification preferences gain `email`,** a boolean that says
+   the member wants what notifies them sent to their address as well.
+   It sits beside `chats`, `handOffs` and `faults` in
+   `preferences.notifications`, is off for a member who chose nothing,
+   and is read and changed by the routes that already serve the other
+   three (`GET` and `PATCH /me/preferences`). A key the stored document
+   lacks reads as its default, so no migration is needed. The `PATCH`
+   names only the kinds it changes, and the session names the member:
+   no route reads or writes another member's.
+5. **The web gear shows the four as checkboxes under Notifications,**
+   beside theme and language, in English and Korean. They are read from
+   the platform each time the menu opens and written one kind at a
+   time; a checkbox shows what the platform answered it holds. A read
+   that was refused or never answered is said, not shown as every kind
+   off, and a write that was not kept is said.
+6. **The desktop is unchanged.** It reads the same routes, ignores the
+   field it has no checkbox for, and its `PATCH` names one kind, so it
+   leaves `email` as it was.
+
 ## Consequences
 
 - **An agent is as online as its report.** Nothing reports for an agent
   that is not running its reporter; the report ages out in 90 seconds.
-- **No migration.** The agent writes the table ADR-0278 added.
+- **No migration.** The agent writes the table ADR-0278 added, and
+  `email` lives in the preferences document the user row already holds.
+- **Turning email on sends nothing yet.** The setting is stored and
+  shown; the sender, with its own bounds, is #2862. Until it lands the
+  gear's "Also by email" records a wish and no mail follows.
 - **ADR-0279 decision 3 is superseded:** an agent is shown a dot now.
 
 ## Declined

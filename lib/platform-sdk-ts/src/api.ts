@@ -3374,6 +3374,8 @@ export interface components {
             handOffs: boolean;
             /** @description A bot stops responding or fails to start. */
             faults: boolean;
+            /** @description The person wants what notifies them sent to their email as well. Off until they turn it on (ADR-0280). */
+            email: boolean;
         };
         PreferencesPatch: {
             notifications?: components["schemas"]["NotificationsPatch"];
@@ -3383,6 +3385,7 @@ export interface components {
             chats?: boolean;
             handOffs?: boolean;
             faults?: boolean;
+            email?: boolean;
         };
         Registry: {
             services: components["schemas"]["RegistryService"][];

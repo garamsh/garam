@@ -100,6 +100,8 @@ var generatedActions = []ActionInfo{
 	{Name: "iam:policy.detach", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Iam::Policy"}},
 	{Name: "iam:policy.read", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Iam::Policy"}},
 	{Name: "iam:policy.update", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Iam::Policy"}},
+	{Name: "iam:presence.read", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
+	{Name: "iam:presence.report", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:product.manage", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:product.order", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:product.read", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
@@ -111,4 +113,7 @@ var generatedActions = []ActionInfo{
 	{Name: "iam:project.member-remove", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Iam::Project"}},
 	{Name: "iam:project.read", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Iam::Project"}},
 	{Name: "iam:project.update", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Iam::Project"}},
+	{Name: "iam:work.give", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
+	{Name: "iam:work.read", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
+	{Name: "iam:work.update", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
 }

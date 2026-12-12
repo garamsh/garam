@@ -1527,6 +1527,70 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listPresence", Method: "GET", Path: "/orgs/{org}/presence",
+		Words: []string{"presence"}, Verb: "list", Short: "Who of the organization is online. Requires `iam:presence.read`.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"who", "status", "seenAt"},
+		Rows:    "entries",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListPresenceRequest(server, path[0])
+		},
+	},
+	{
+		ID: "reportPresence", Method: "PUT", Path: "/orgs/{org}/presence",
+		Words: []string{"presence"}, Verb: "report", Short: "Report a participant's status. Requires `iam:presence.report`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "status", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "who", In: "body", Kind: "string", Required: false, Help: "The GRN of an active registered bot the caller owns; absent for the caller."},
+		},
+		BodyType: "application/json",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewReportPresenceRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "listWorkItems", Method: "GET", Path: "/orgs/{org}/work-items",
+		Words: []string{"work-items"}, Verb: "list", Short: "List what a member or bot has been given. Requires `iam:work.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "assignee", In: "query", Kind: "string", Required: true, Help: "The GRN of the member or bot."},
+		},
+		Columns: []string{"id", "assignee", "givenBy", "title", "context", "state", "createdAt", "updatedAt"},
+		Rows:    "items",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListWorkItemsRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "giveWork", Method: "POST", Path: "/orgs/{org}/work-items",
+		Words: []string{"work-items"}, Verb: "give", Short: "Give work to a member or a bot. Requires `iam:work.give`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "assignee", In: "body", Kind: "string", Required: true, Help: "The GRN of a member or bot of the organization."},
+			{Name: "title", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "context", In: "body", Kind: "string", Required: false, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "assignee", "givenBy", "title", "context", "state", "createdAt", "updatedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGiveWorkRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "changeWorkItem", Method: "PATCH", Path: "/orgs/{org}/work-items/{item}",
+		Words: []string{"work-items"}, Verb: "change", Short: "Move a work item. Requires `iam:work.update`.",
+		Args: []string{"item"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "state", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "assignee", "givenBy", "title", "context", "state", "createdAt", "updatedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewChangeWorkItemRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
 		ID: "listProducts", Method: "GET", Path: "/orgs/{org}/products",
 		Words: []string{"products"}, Verb: "list", Short: "List the organization's products. Requires `iam:product.read`.",
 		Args: []string(nil), FromOrg: true,

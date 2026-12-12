@@ -2634,6 +2634,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/presence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who of the organization is online. Requires `iam:presence.read`.
+         * @description The status that holds now of every member, agent and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278).
+         */
+        get: operations["listPresence"];
+        /**
+         * Report a participant's status. Requires `iam:presence.report`.
+         * @description Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+         */
+        put: operations["reportPresence"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/work-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what a member or bot has been given. Requires `iam:work.read`.
+         * @description The work items of one participant of the organization, the open ones first and each group newest first, at most 200. Any member reads another's (ADR-0278). A participant of another organization answers 404.
+         */
+        get: operations["listWorkItems"];
+        put?: never;
+        /**
+         * Give work to a member or a bot. Requires `iam:work.give`.
+         * @description Keeps a work item for the assignee, who is a member, agent or active registered bot of the organization, in the state `working` (ADR-0278).
+         */
+        post: operations["giveWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/work-items/{item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Move a work item. Requires `iam:work.update`.
+         * @description Sets the state of a work item. Its assignee, the member who gave it and the owner of an assignee bot may; anyone else, and an item of another organization, is answered 404 alike (ADR-0278).
+         */
+        patch: operations["changeWorkItem"];
+        trace?: never;
+    };
     "/orgs/{org}/products": {
         parameters: {
             query?: never;
@@ -4745,6 +4813,53 @@ export interface components {
             introduction: string;
             /** @description The cover is read at the product's image path. */
             hasImage: boolean;
+        };
+        /** @enum {string} */
+        PresenceStatus: "online" | "away" | "offline";
+        PresenceEntry: {
+            /** @description The GRN of the member, agent or bot. */
+            who: string;
+            status: components["schemas"]["PresenceStatus"];
+            /**
+             * Format: date-time
+             * @description When the participant last reported.
+             */
+            seenAt: string;
+        };
+        PresenceList: {
+            entries: components["schemas"]["PresenceEntry"][];
+        };
+        PresenceReport: {
+            status: components["schemas"]["PresenceStatus"];
+            /** @description The GRN of an active registered bot the caller owns; absent for the caller. */
+            who?: string;
+        };
+        /** @enum {string} */
+        WorkState: "working" | "waiting" | "done";
+        WorkItem: {
+            id: string;
+            assignee: string;
+            givenBy: string;
+            title: string;
+            /** @description Where the work lives, such as a product and its process. */
+            context?: string;
+            state: components["schemas"]["WorkState"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkItemList: {
+            items: components["schemas"]["WorkItem"][];
+        };
+        WorkDraft: {
+            /** @description The GRN of a member or bot of the organization. */
+            assignee: string;
+            title: string;
+            context?: string;
+        };
+        WorkChange: {
+            state: components["schemas"]["WorkState"];
         };
         ChatDraft: {
             /** @description The GRN of a member or bot of the organization, or of a group. */
@@ -10380,6 +10495,160 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listPresence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The statuses. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresenceList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    reportPresence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresenceReport"];
+            };
+        };
+        responses: {
+            /** @description Reported. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listWorkItems: {
+        parameters: {
+            query: {
+                /** @description The GRN of the member or bot. */
+                assignee: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The work items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    giveWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkDraft"];
+            };
+        };
+        responses: {
+            /** @description The work item. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItem"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The work item's identifier. */
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkChange"];
+            };
+        };
+        responses: {
+            /** @description The work item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItem"];
+                };
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];

@@ -1,23 +1,30 @@
 import { cn } from "@garam/design/lib/utils";
 import { Separator } from "@garam/design/ui/separator";
-import { MonitorIcon } from "lucide-react";
+import { MonitorIcon, UserIcon } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 
 import { Advanced } from "./Advanced";
+import type { Person } from "./account";
 import { Automations } from "./Automations";
+import { ClaudeLogin } from "./ClaudeLogin";
 import { Connectors } from "./Connectors";
 import { Groups } from "./Groups";
 import { JoinOrg } from "./JoinOrg";
+import { Look } from "./Look";
 import { Membership } from "./Membership";
 import { OrgHere } from "./OrgHere";
 import { administers, type Joined, type Overview } from "./organization";
 import { HubSettings } from "./HubSettings";
 import { type Org, OrgBadge } from "./OrgSwitcher";
 import type { Core } from "./place";
+import { Profile } from "./Profile";
 import { Secrets } from "./Secrets";
 
 // Every section of Settings, in its words.
 const SECTIONS = {
+  profile: "Profile",
+  ai: "AI accounts",
+  look: "Look",
   here: "This PC here",
   membership: "Your membership",
   join: "Join / Create",
@@ -33,6 +40,7 @@ export type SettingsSection = keyof typeof SECTIONS;
 
 // The sections of the organization, by what the person is to it. An
 // organization that does not list the person is the member's.
+const OF_THE_PERSON: SettingsSection[] = ["profile", "ai", "look"];
 const OF_AN_ADMIN: SettingsSection[] = ["here", "groups"];
 const OF_A_MEMBER: SettingsSection[] = ["here", "membership"];
 const OF_NO_ORG: SettingsSection[] = ["join"];
@@ -53,12 +61,20 @@ export function Settings({
   org,
   overview,
   changed,
+  account,
 }: {
   core: Core;
   section: SettingsSection;
   show: (section: SettingsSection) => void;
   org?: Org;
   overview?: Overview;
+  // The signed-in person, as the app holds them.
+  account: {
+    signedIn?: boolean;
+    person?: Person;
+    signIn: () => void;
+    signOut: () => void;
+  };
   // Called once the core has changed the organizations.
   changed: () => void;
 }) {
@@ -102,7 +118,9 @@ export function Settings({
       ? asked
       : ofTheOrg[0];
   const thisPc = { label: "This PC", mark: <PcMark />, sections: OF_THIS_PC };
+  const me = { label: "Me", mark: <PersonMark />, sections: OF_THE_PERSON };
   const groups = [
+    me,
     org
       ? {
           label: `Organization · ${org.name}`,
@@ -164,6 +182,7 @@ export function Settings({
             role={known ?? ""}
             overview={overview}
             changed={changed}
+            account={account}
           />
         </div>
       </div>
@@ -179,6 +198,7 @@ function Page({
   role,
   overview,
   changed,
+  account,
 }: {
   core: Core;
   section: SettingsSection;
@@ -187,8 +207,20 @@ function Page({
   role: string;
   overview?: Overview;
   changed: () => void;
+  account: Parameters<typeof Settings>[0]["account"];
 }) {
   switch (section) {
+    case "profile":
+      return <Profile {...account} />;
+    case "ai":
+      return (
+        <section aria-label="AI accounts" className="flex flex-col gap-4 pt-2">
+          <h1 className="text-2xl font-bold tracking-tight">AI accounts</h1>
+          <ClaudeLogin core={core} waiting={false} always />
+        </section>
+      );
+    case "look":
+      return <Look />;
     case "here":
       return joined && <OrgHere core={core} org={joined} changed={changed} />;
     case "membership":
@@ -208,6 +240,17 @@ function Page({
     case "advanced":
       return <Advanced core={core} />;
   }
+}
+
+function PersonMark() {
+  return (
+    <span
+      aria-hidden
+      className="flex size-6 items-center justify-center rounded-full border bg-muted"
+    >
+      <UserIcon className="size-3.5 text-muted-foreground" />
+    </span>
+  );
 }
 
 function PcMark() {

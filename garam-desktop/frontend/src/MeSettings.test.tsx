@@ -1,0 +1,90 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { Look } from "./Look";
+import { Profile } from "./Profile";
+import { chooseTheme, followSystemTheme, storedTheme } from "./theme";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const sam = { name: "Sam", orgs: [{ id: "o1", name: "Acme" }] };
+
+test("the profile shows the name and organizations and signs out", () => {
+  const signOut = vi.fn();
+  render(<Profile signedIn person={sam} signIn={() => {}} signOut={signOut} />);
+
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Profile" }),
+  ).toBeDefined();
+  expect(screen.getByText("Sam")).toBeDefined();
+  expect(screen.getByText("Acme")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  expect(signOut).toHaveBeenCalled();
+});
+
+test("the profile of a PC with no account offers signing in", () => {
+  const signIn = vi.fn();
+  render(<Profile signedIn={false} signIn={signIn} signOut={() => {}} />);
+
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(signIn).toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+});
+
+test("the profile shows nothing before the core says whether it is signed in", () => {
+  const { container } = render(
+    <Profile signIn={() => {}} signOut={() => {}} />,
+  );
+  expect(container.textContent).toBe("");
+});
+
+function store() {
+  const kept = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+  });
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => {},
+  }));
+  return kept;
+}
+
+beforeEach(() => document.documentElement.classList.remove("dark"));
+
+test("look keeps the chosen theme and applies it at once", () => {
+  const kept = store();
+  render(<Look />);
+  const group = screen.getByRole("group", { name: "Theme" });
+  expect(
+    (within(group).getByLabelText("System") as HTMLInputElement).checked,
+  ).toBe(true);
+
+  fireEvent.click(within(group).getByLabelText("Dark"));
+
+  expect(kept.get("garam-theme")).toBe("dark");
+  expect(document.documentElement.classList.contains("dark")).toBe(true);
+  fireEvent.click(within(group).getByLabelText("Light"));
+  expect(document.documentElement.classList.contains("dark")).toBe(false);
+});
+
+test("the app starts in the theme that was kept", () => {
+  store();
+  chooseTheme("dark");
+  document.documentElement.classList.remove("dark");
+
+  followSystemTheme();
+
+  expect(storedTheme()).toBe("dark");
+  expect(document.documentElement.classList.contains("dark")).toBe(true);
+});

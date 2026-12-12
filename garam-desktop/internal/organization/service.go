@@ -60,6 +60,10 @@ type Service interface {
 	SetRepresentative(ctx context.Context, id, bot string) (Joined, error)
 	// SetPublished shows id the bots, beside the representative.
 	SetPublished(ctx context.Context, id string, bots []string) (Joined, error)
+	// Showing answers the identifiers of the joined organizations bot
+	// is shown to, as the representative or a published bot, in the
+	// order they were joined. It reads no account.
+	Showing(ctx context.Context, bot string) ([]string, error)
 	// Leave forgets id. This PC's bots and documents stay.
 	Leave(ctx context.Context, id string) error
 	// Role answers the role the signed-in account holds in id: owner,
@@ -100,6 +104,20 @@ func NewService(repository Repository, participants Participants, account Accoun
 
 func (s *service) Current(ctx context.Context) (string, error) {
 	return s.repository.Current(ctx)
+}
+
+func (s *service) Showing(ctx context.Context, bot string) ([]string, error) {
+	joined, err := s.joined(ctx)
+	if err != nil {
+		return nil, err
+	}
+	shown := []string{}
+	for _, j := range joined {
+		if j.Representative == bot || slices.Contains(j.Published, bot) {
+			shown = append(shown, j.ID)
+		}
+	}
+	return shown, nil
 }
 
 func (s *service) IDs(ctx context.Context) ([]string, error) {

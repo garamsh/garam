@@ -4,10 +4,51 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
 
 func (s *service) Check(
+	ctx context.Context, principal string, action Action, resource string, about About,
+) (Answer, error) {
+	answer, err := s.check(ctx, principal, action, resource, about)
+	if err != nil || answer == AnswerDeny || s.organizations == nil {
+		return answer, err
+	}
+	kind, ok := organizationAction(action)
+	if !ok {
+		return answer, nil
+	}
+	from, err := s.participants.Resolve(ctx, principal)
+	if err != nil {
+		return "", fmt.Errorf("check %q: %w", principal, err)
+	}
+	d, err := s.organizations.Decide(ctx, from.ID, kind, resource)
+	if err != nil {
+		return "", fmt.Errorf("check the organization's decision on %q: %w", principal, err)
+	}
+	if d.Covered && !d.Allow {
+		return AnswerDeny, nil
+	}
+	return answer, nil
+}
+
+// organizationAction is the action an organization decides for action,
+// and false for one it decides none of.
+func organizationAction(a Action) (orgpolicy.Action, bool) {
+	switch a {
+	case ActionToolCall:
+		return orgpolicy.ToolCall, true
+	case ActionSiteReach:
+		return orgpolicy.SiteReach, true
+	case ActionSecretUse:
+		return orgpolicy.SecretUse, true
+	}
+	return "", false
+}
+
+// check applies the PC's own rules.
+func (s *service) check(
 	ctx context.Context, principal string, action Action, resource string, about About,
 ) (Answer, error) {
 	if !action.valid() {
@@ -16,6 +57,9 @@ func (s *service) Check(
 	from, err := s.participants.Resolve(ctx, principal)
 	if err != nil {
 		return "", fmt.Errorf("check %q: %w", principal, err)
+	}
+	if action == ActionSiteReach {
+		return AnswerAllow, nil
 	}
 	if action == ActionToolCall || action == ActionSecretUse {
 		return s.granted(ctx, Grant{Principal: from.ID, Action: action, Resource: resource})

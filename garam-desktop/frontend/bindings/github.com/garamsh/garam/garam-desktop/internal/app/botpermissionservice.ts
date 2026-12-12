@@ -28,6 +28,17 @@ export function Allow(bot: string, sender: string): $CancellablePromise<void> {
 }
 
 /**
+ * Organizations asks the organizations bot is shown to what they decide
+ * for each connector and secret the bot is given, each host of those
+ * secrets, and each of hosts, the sites its declaration reaches. An
+ * organization garam.sh cannot reach answers its last decision, with
+ * the time it was fetched.
+ */
+export function Organizations(bot: string, hosts: string[] | null): $CancellablePromise<$models.OrganizationDecisions> {
+    return $Call.ByID(3196563669, bot, hosts);
+}
+
+/**
  * Permissions answers who may reach the bot, and the PC-wide limits
  * over them.
  */

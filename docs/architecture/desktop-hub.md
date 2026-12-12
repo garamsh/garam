@@ -673,6 +673,18 @@ Where the ADR is silent the hub decides (#2438):
   members; an organization that does not list the person answers an
   empty role, which the app takes for a member's, and nothing is
   defaulted.
+- `internal/orgpolicy/` asks each joined organization a bot is shown to
+  (the representative or a published bot) what its policy decides of
+  the bot's tool calls, hosts and secrets, one batch through the
+  platform's `permission-checks` route for a bot (platform ADR-0248),
+  and keeps each answer with its time. `permission.Check` puts the
+  decision over the PC's rule, deny winning: an organization's deny
+  overrides a PC allow and its allow lifts no PC deny. Offline the last
+  answer stands, and with none fetched the actions the organization
+  could cover are denied. An organization that holds no declaration of
+  the bot decides nothing. The bot's Permissions tab lists what is
+  denied and when it was fetched (bot ADR 0080; a declared egress host
+  is not narrowed at the daemon yet, #2762).
 - garam does not yet know a joined PC's representative, so the
   organization cannot mail it (#2501); the folders a PC shares with an
   organization wait for document folders (#2503).

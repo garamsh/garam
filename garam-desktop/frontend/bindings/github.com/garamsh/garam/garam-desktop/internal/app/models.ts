@@ -12,6 +12,9 @@ import * as connectors$0 from "../connectors/models.js";
 import * as document$0 from "../document/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as orgpolicy$0 from "../orgpolicy/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as participant$0 from "../participant/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -570,6 +573,21 @@ export interface MemoryView {
      * Detail is the core's error, where State is not read.
      */
     "detail"?: string;
+}
+
+/**
+ * OrganizationDecisions is what the organizations a bot is shown to
+ * decide of what it does on this PC, over the PC's own rules (bot ADR
+ * 0080).
+ */
+export interface OrganizationDecisions {
+    "organizations": orgpolicy$0.Organization[] | null;
+
+    /**
+     * Labels name a connector or a secret by its identifier, for the
+     * tab to show.
+     */
+    "labels": { [_ in string]?: string } | null;
 }
 
 /**

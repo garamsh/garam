@@ -25,6 +25,8 @@ import (
 	ordersqlite "github.com/garamsh/garam/garam-desktop/internal/order/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
+	orgpolicysqlite "github.com/garamsh/garam/garam-desktop/internal/orgpolicy/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	participantdaemon "github.com/garamsh/garam/garam-desktop/internal/participant/daemon"
 	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
@@ -52,6 +54,9 @@ type Hub struct {
 	Secrets    secret.Service
 	// Organizations are the organizations this PC joined (ADR-0225).
 	Organizations organization.Service
+	// Decisions are what the organizations decide about the bots shown
+	// to them (bot ADR 0080).
+	Decisions orgpolicy.Service
 	// Tools serves the bots' calls of the hub's tools over the daemon
 	// while it runs.
 	Tools *bottooldaemon.Server
@@ -84,7 +89,20 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		return Hub{}, err
 	}
 	kept := messagesqlite.New(db)
-	permissions := permission.NewService(permissionsqlite.New(db), participants, kept, parts.Now)
+	account := parts.Account
+	if account == nil {
+		account = AccountOrganizations{}
+	}
+	organizations := organization.NewService(organizationsqlite.New(db), participants, account, parts.Now)
+	// The organizations a bot is shown to decide its tools, sites and
+	// secrets over the PC's own rules (bot ADR 0080).
+	platform, ok := account.(orgpolicy.Platform)
+	if !ok {
+		platform = AccountOrganizations{}
+	}
+	decisions := orgpolicy.NewService(platform, organizations, orgpolicysqlite.New(db), parts.Now)
+	permissions := permission.NewService(permissionsqlite.New(db), participants, kept, parts.Now,
+		permission.WithOrganizations(decisions))
 	// The secrets ask the messages for a grant, so a message reads its
 	// bot's environment from them once both are made.
 	var secrets secret.Service
@@ -107,19 +125,15 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	documents := document.NewService(documentsqlite.New(db), participants, engine, parts.Now)
 	connected := connectors.NewService(connectorsqlite.New(db), parts.Keyring, permissions, messages,
 		connectormcp.New(), oauth.New(), connectors.GitHub)
-	account := parts.Account
-	if account == nil {
-		account = AccountOrganizations{}
-	}
 	secrets = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
 		agent.ReservedEnvironmentName)
-	organizations := organization.NewService(organizationsqlite.New(db), participants, account, parts.Now)
 	products := product.NewService(productsqlite.New(db), participants,
 		ProductOrganizations{Organizations: organizations}, Waker{Messages: messages}, parts.Now)
 	orders := order.NewService(ordersqlite.New(db), products, participants, parts.Now)
 	return Hub{
 		Orders:        orders,
 		Organizations: organizations,
+		Decisions:     decisions,
 		Participants:  participants,
 		Permissions:   permissions,
 		Messages:      messages,

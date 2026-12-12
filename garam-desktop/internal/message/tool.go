@@ -19,6 +19,11 @@ func (s *service) UseSecret(ctx context.Context, bot, secret string) error {
 	return s.use(ctx, bot, permission.ActionSecretUse, secret, "use")
 }
 
+// ReachSite implements Service.
+func (s *service) ReachSite(ctx context.Context, bot, host string) error {
+	return s.use(ctx, bot, permission.ActionSiteReach, host, "reach")
+}
+
 // use checks bot's action on resource, and asks the owner for the
 // grant it needs. verb names the action in an error.
 func (s *service) use(ctx context.Context, bot string, action permission.Action, resource, verb string) error {

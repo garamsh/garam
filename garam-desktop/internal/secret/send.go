@@ -42,6 +42,9 @@ func (s *service) Send(ctx context.Context, bot string, r Request) (Response, er
 	if !allows(kept.Sites, target) {
 		return Response{}, errorx.Wrap(ErrNotASite, "send to "+target.Host)
 	}
+	if err := s.requests.ReachSite(ctx, bot, strings.ToLower(target.Hostname())); err != nil {
+		return Response{}, err
+	}
 	if len(r.Body) > MaxBodyBytes {
 		return Response{}, ErrBody
 	}

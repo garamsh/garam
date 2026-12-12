@@ -34,6 +34,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
+	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
@@ -1053,4 +1054,15 @@ func TestChat_AMessagesFilesReachTheBotsDaemonWithItsTask(t *testing.T) {
 		{Name: "report.csv", Type: "text/csv", Data: []byte("a,b\n1,2\n")},
 		{Name: "blob", Type: message.DefaultFileType, Data: []byte{0, 1, 2}},
 	}, s.daemon.MessageFiles("mira", task.id), "the daemon kept the files the task was given with")
+}
+
+// CheckBot is the platform's default: the organization writes no policy
+// that forbids a tool, a site or a secret of its bots (platform
+// ADR-0248 decision 3).
+func (signedIn) CheckBot(_ context.Context, _, _ string, checks []orgpolicy.Check) ([]orgpolicy.Answer, error) {
+	answers := make([]orgpolicy.Answer, len(checks))
+	for i, c := range checks {
+		answers[i] = orgpolicy.Answer{Check: c, Allow: true}
+	}
+	return answers, nil
 }

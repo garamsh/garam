@@ -5,6 +5,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
+	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	"github.com/garamsh/garam/garam-desktop/internal/product"
 )
 
@@ -216,4 +217,30 @@ func (a AccountOrganizations) LeaveOrg(ctx context.Context, id string) error {
 		return organization.ErrSignedOut
 	}
 	return a.Client.LeaveOrg(ctx, id)
+}
+
+var _ orgpolicy.Platform = AccountOrganizations{}
+
+// CheckBot implements orgpolicy.Platform.
+func (a AccountOrganizations) CheckBot(
+	ctx context.Context, org, bot string, checks []orgpolicy.Check,
+) ([]orgpolicy.Answer, error) {
+	if a.Client == nil {
+		return nil, organization.ErrSignedOut
+	}
+	asked := make([]account.BotCheck, len(checks))
+	for i, c := range checks {
+		asked[i] = account.BotCheck{Action: string(c.Action), Target: c.Target}
+	}
+	decided, err := a.Client.CheckBot(ctx, org, bot, asked)
+	if err != nil {
+		return nil, err
+	}
+	answers := make([]orgpolicy.Answer, len(decided))
+	for i, d := range decided {
+		answers[i] = orgpolicy.Answer{
+			Check: orgpolicy.Check{Action: orgpolicy.Action(d.Action), Target: d.Target}, Allow: d.Allow,
+		}
+	}
+	return answers, nil
 }

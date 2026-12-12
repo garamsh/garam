@@ -8,6 +8,7 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
+import { Action } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/orgpolicy";
 import { BotPermissions } from "./BotPermissions";
 import { Kind } from "./hub";
 import type { BotPermissions as Read } from "./hub";
@@ -265,4 +266,57 @@ test("a failed read of the allows does not hide a failed write", async () => {
 
   expect(await screen.findByText(/Couldn’t change it/)).toBeTruthy();
   expect(screen.getByText(/Couldn’t read the permissions/)).toBeTruthy();
+});
+
+test("shows what an organization denies of the bot, with when it was fetched", async () => {
+  const fetchedAt = "2026-12-12T09:00:00Z";
+  const core = {
+    ...stubCore(),
+    botPermissions: async () => read(),
+    readBot: async () => botSettings("claude-code", {}),
+    organizationDecisions: async () => ({
+      labels: { notes: "Notes" },
+      organizations: [
+        {
+          id: "acme",
+          fetchedAt,
+          offline: true,
+          decisions: [
+            {
+              action: Action.ToolCall,
+              target: "notes",
+              known: true,
+              allow: false,
+            },
+            {
+              action: Action.SiteReach,
+              target: "ok.example",
+              known: true,
+              allow: true,
+            },
+            {
+              action: Action.SecretUse,
+              target: "key",
+              known: false,
+              allow: false,
+            },
+          ],
+        },
+      ],
+    }),
+  };
+  render(
+    <LanguageProvider
+      core={{ language: async () => "en", setLanguage: async () => "en" }}
+    >
+      <BotPermissions core={core} bot={bot} changed={() => {}} />
+    </LanguageProvider>,
+  );
+
+  await screen.findByText("Decided by acme");
+  expect(screen.getByText(/garam\.sh can’t be reached/)).toBeTruthy();
+  expect(screen.getByText("Notes")).toBeTruthy();
+  expect(screen.getByText("Denied by the organization")).toBeTruthy();
+  expect(screen.getByText("Denied until a decision is fetched")).toBeTruthy();
+  expect(screen.queryByText("ok.example")).toBeNull();
 });

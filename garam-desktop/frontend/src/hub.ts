@@ -215,6 +215,18 @@ export const hubCore = {
       others: read.others ?? [],
     };
   },
+  // What the organizations the bot is shown to decide of its tools,
+  // sites and secrets, over the PC's own rules (bot ADR 0080).
+  organizationDecisions: async (bot: string, hosts: string[]) => {
+    const read = await BotPermissionService.Organizations(bot, hosts);
+    return {
+      labels: read.labels ?? {},
+      organizations: (read.organizations ?? []).map((one) => ({
+        ...one,
+        decisions: one.decisions ?? [],
+      })),
+    };
+  },
   allowSender: async (bot: string, sender: string) => {
     await BotPermissionService.Allow(bot, sender);
   },
@@ -395,3 +407,6 @@ export const hubCore = {
 
 export type HubCore = typeof hubCore;
 export type BotPermissions = Awaited<ReturnType<HubCore["botPermissions"]>>;
+export type OrganizationDecisions = Awaited<
+  ReturnType<HubCore["organizationDecisions"]>
+>;

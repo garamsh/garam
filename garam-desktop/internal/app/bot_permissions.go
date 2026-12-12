@@ -7,8 +7,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/garamsh/garam/garam-desktop/internal/connectors"
+	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -20,12 +23,86 @@ import (
 type BotPermissionService struct {
 	permissions  permission.Service
 	participants participant.Service
+	decisions    orgpolicy.Service
+	connectors   connectors.Service
+	secrets      secret.Service
 }
 
 // NewBotPermissionService returns the service over permissions, naming
-// senders by participants.
-func NewBotPermissionService(permissions permission.Service, participants participant.Service) *BotPermissionService {
-	return &BotPermissionService{permissions: permissions, participants: participants}
+// senders by participants and reading what the organizations a bot is
+// shown to decide of the connectors and secrets it is given from
+// decisions.
+func NewBotPermissionService(
+	permissions permission.Service, participants participant.Service, decisions orgpolicy.Service,
+	connected connectors.Service, secrets secret.Service,
+) *BotPermissionService {
+	return &BotPermissionService{
+		permissions: permissions, participants: participants, decisions: decisions, connectors: connected, secrets: secrets,
+	}
+}
+
+// OrganizationDecisions is what the organizations a bot is shown to
+// decide of what it does on this PC, over the PC's own rules (bot ADR
+// 0080).
+type OrganizationDecisions struct {
+	orgpolicy.View
+	// Labels name a connector or a secret by its identifier, for the
+	// tab to show.
+	Labels map[string]string `json:"labels"`
+}
+
+// Organizations asks the organizations bot is shown to what they decide
+// for each connector and secret the bot is given, each host of those
+// secrets, and each of hosts, the sites its declaration reaches. An
+// organization garam.sh cannot reach answers its last decision, with
+// the time it was fetched.
+func (s *BotPermissionService) Organizations(ctx context.Context, bot string, hosts []string) (OrganizationDecisions, error) {
+	self, err := s.participants.Resolve(ctx, bot)
+	if err != nil {
+		return OrganizationDecisions{}, fmt.Errorf("read the organizations' decisions on %q: %w", bot, err)
+	}
+	given, err := s.connectors.List(ctx)
+	if err != nil {
+		return OrganizationDecisions{}, err
+	}
+	kept, err := s.secrets.List(ctx)
+	if err != nil {
+		return OrganizationDecisions{}, err
+	}
+	labels := map[string]string{}
+	var checks []orgpolicy.Check
+	add := func(action orgpolicy.Action, target string) {
+		c := orgpolicy.Check{Action: action, Target: target}
+		if !slices.Contains(checks, c) {
+			checks = append(checks, c)
+		}
+	}
+	for _, k := range given {
+		if slices.Contains(k.Bots, self.ID) {
+			add(orgpolicy.ToolCall, k.ID)
+			labels[k.ID] = k.Name
+		}
+	}
+	for _, k := range kept {
+		if !slices.ContainsFunc(k.Uses, func(u secret.Use) bool { return u.Bot == self.ID }) {
+			continue
+		}
+		add(orgpolicy.SecretUse, k.ID)
+		labels[k.ID] = k.Name
+		for _, site := range k.Sites {
+			if host, _, _ := strings.Cut(site, ":"); host != "" && !strings.HasPrefix(host, "*") {
+				add(orgpolicy.SiteReach, strings.ToLower(host))
+			}
+		}
+	}
+	for _, host := range hosts {
+		add(orgpolicy.SiteReach, strings.ToLower(host))
+	}
+	view, err := s.decisions.View(ctx, self.ID, checks)
+	if err != nil {
+		return OrganizationDecisions{}, err
+	}
+	return OrganizationDecisions{View: view, Labels: labels}, nil
 }
 
 // reaching are the actions a standing allow on a bot covers.

@@ -14,7 +14,6 @@ import {
   State,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 import { Action } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/permission";
-import { Chat } from "./Chat";
 import {
   type GrantRequest,
   type HubCore,
@@ -50,14 +49,6 @@ const hubOf = (over: Partial<HubCore>): HubCore => ({
   ],
   ...over,
 });
-
-// Opens the inbox of the bot whose chat is open, from the chat's menu.
-async function openInbox() {
-  fireEvent.keyDown(screen.getByRole("button", { name: "More" }), {
-    key: "Enter",
-  });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Inbox" }));
-}
 
 const chatOf = (over: Partial<HubCore>) => stubCore({ ...hubOf({}), ...over });
 
@@ -112,7 +103,7 @@ test("lists mail, marks one read as it opens and replies to it", async () => {
   render(
     <Inbox core={chatOf({ inbox: async () => all, markRead, sendMail })} />,
   );
-  const list = await screen.findByRole("list", { name: "Mail" });
+  const list = await screen.findByRole("list", { name: "Mail list" });
   expect(within(list).getAllByText("Unread")).toHaveLength(1);
 
   fireEvent.click(
@@ -146,57 +137,56 @@ test("says why a mail was not marked read", async () => {
   );
 });
 
-test("shows a bot's inbox from its conversation and mails it", async () => {
-  const inbox = vi.fn(async () => [
-    mail({ sender: "bo", recipient: "ada", body: "Lunch?" }),
-  ]);
-  const sendMail = vi.fn(async () => {});
-  const markRead = vi.fn(async () => {});
-  render(
-    <Chat
-      botSettings={() => {}}
-      newBot={() => {}}
-      core={chatOf({ inbox, sendMail, markRead })}
-    />,
+test("shows a bot's mailbox read-only and records nothing as read", async () => {
+  const inbox = vi.fn(async (who: string) =>
+    who === "ada"
+      ? [mail({ sender: "bo", recipient: "ada", body: "Lunch?" })]
+      : [],
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
+  const markRead = vi.fn(async () => {});
+  render(<Inbox core={chatOf({ inbox, markRead })} />);
 
-  await openInbox();
+  fireEvent.change(await screen.findByLabelText("Mailbox"), {
+    target: { value: "ada" },
+  });
 
   fireEvent.click(await screen.findByRole("button", { name: /Lunch\?/ }));
   expect(inbox).toHaveBeenCalledWith("ada");
   expect(markRead).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText("Mail to Ada"), {
-    target: { value: "Read this later" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Send mail" }));
-  expect(await screen.findByText("Mail sent")).toBeDefined();
-  expect(sendMail).toHaveBeenCalledWith("ada", "Read this later", "");
+  expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Needs you" })).toBeNull();
 });
 
-test("keeps the draft of a mail that was not sent and says why", async () => {
+test("filters the list to what needs the owner", async () => {
   render(
-    <Chat
-      botSettings={() => {}}
-      newBot={() => {}}
-      core={chatOf({ sendMail: refusal })}
+    <Inbox
+      core={chatOf({
+        inbox: async () => [mail({ read: true })],
+        heldMessages: async () => [held],
+      })}
     />,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
-  await openInbox();
-  const box = screen.getByLabelText<HTMLTextAreaElement>("Mail to Ada");
+  await screen.findByRole("button", { name: /The report is ready/ });
 
-  fireEvent.change(box, { target: { value: "Hello" } });
-  fireEvent.click(screen.getByRole("button", { name: "Send mail" }));
+  fireEvent.click(screen.getByRole("button", { name: "Needs you" }));
 
-  expect((await screen.findByRole("alert")).textContent).toBe(
-    "Couldn’t send the mail: denied: over the wake chain's",
-  );
-  expect(box.value).toBe("Hello");
+  expect(
+    screen.queryByRole("button", { name: /The report is ready/ }),
+  ).toBeNull();
+  expect(
+    screen.getByRole("button", { name: /wants to message Bo/ }),
+  ).toBeDefined();
+  expect(
+    screen
+      .getByRole("button", { name: "Needs you" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
 });
 
 const openHeld = async () =>
-  fireEvent.click(await screen.findByRole("button", { name: /Held/ }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: /wants to message Bo/ }),
+  );
 
 test("shows a held mail as text and allows or denies it", async () => {
   const approveMessage = vi.fn(async () => {});
@@ -212,16 +202,14 @@ test("shows a held mail as text and allows or denies it", async () => {
   );
   await openHeld();
   const opened = screen.getByRole("region", { name: "Opened mail" });
-  expect(opened.textContent).toContain("Ada to Bo");
+  expect(opened.textContent).toContain("Ada wants to message Bo");
   expect(opened.textContent).toContain(held.body);
   expect(opened.textContent).toContain("No rule allows this mail.");
   expect(opened.querySelector("img")).toBeNull();
 
   fireEvent.click(within(opened).getByRole("button", { name: "Allow once" }));
   await waitFor(() => expect(approveMessage).toHaveBeenCalledWith("h1", false));
-  await waitFor(() => expect(screen.queryByText("Allow once")).toBeNull());
 
-  await openHeld();
   fireEvent.click(screen.getByRole("button", { name: "Deny" }));
   await waitFor(() => expect(refuseMessage).toHaveBeenCalledWith("h1"));
 });
@@ -242,7 +230,9 @@ test("leaves a held mail waiting without asking the core", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Leave it" }));
 
   expect(screen.queryByText("No rule allows this mail.")).toBeNull();
-  expect(screen.getByRole("button", { name: /Held/ })).toBeDefined();
+  expect(
+    screen.getByRole("button", { name: /wants to message Bo/ }),
+  ).toBeDefined();
   expect(approveMessage).not.toHaveBeenCalled();
   expect(refuseMessage).not.toHaveBeenCalled();
 });
@@ -302,14 +292,12 @@ test("says who asks for what and grants or refuses it", async () => {
       })}
     />,
   );
-  const card = await screen.findByRole("article", {
-    name: "Grant request from Ada",
-  });
-  await waitFor(() =>
-    expect(card.textContent).toContain(
-      "Ada asks to use the connector Calendar",
-    ),
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: /Ada asks to use the connector Calendar/,
+    }),
   );
+  const card = screen.getByRole("region", { name: "Opened mail" });
 
   for (const name of ["Grant", "Refuse"]) {
     const button = within(card).getByRole<HTMLButtonElement>("button", {
@@ -341,7 +329,9 @@ test("takes a held mail off the list once it is allowed or denied", async () => 
     fireEvent.click(screen.getByRole("button", { name }));
 
     await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.queryByText(/Held/)).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByText(/wants to message Bo/)).toBeNull(),
+    );
     expect(screen.queryByText("No rule allows this mail.")).toBeNull();
     cleanup();
   }
@@ -365,7 +355,7 @@ test("says why a held mail was not denied and keeps it", async () => {
   ).toBe(false);
 });
 
-test("moves focus into an opened mail and back to its row", async () => {
+test("moves focus into an opened mail", async () => {
   render(<Inbox core={hubOf({ inbox: async () => [mail({ read: true })] })} />);
   const row = await screen.findByRole("button", {
     name: /The report is ready/,
@@ -374,15 +364,6 @@ test("moves focus into an opened mail and back to its row", async () => {
 
   const pane = screen.getByRole("region", { name: "Opened mail" });
   await waitFor(() => expect(document.activeElement).toBe(pane));
-
-  fireEvent.click(
-    screen.getByRole("button", { name: "Back to the mail list" }),
-  );
-  await waitFor(() =>
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: /The report is ready/ }),
-    ),
-  );
 });
 
 test("clears the alert about a mail not marked read once another opens", async () => {
@@ -484,4 +465,22 @@ test("says why the settings were not kept", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Couldn’t save the settings: denied: over the wake chain's",
   );
+});
+
+test("allows the two of a held mail for good", async () => {
+  const approveMessage = vi.fn(async () => {});
+  render(
+    <Inbox
+      core={chatOf({ heldMessages: async () => [held], approveMessage })}
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: /wants to message Bo/ }),
+  );
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Always allow these two" }),
+  );
+
+  await waitFor(() => expect(approveMessage).toHaveBeenCalledWith("h1", true));
 });

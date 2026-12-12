@@ -1,4 +1,10 @@
 import { Button } from "@garam/design/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@garam/design/ui/dropdown-menu";
 import { PlusIcon } from "lucide-react";
 import { Skeleton } from "@garam/design/ui/skeleton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -11,7 +17,7 @@ import { ConnectDialog } from "./ConnectDialog";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { ClusterLeftBehind } from "./ClusterLeftBehind";
 import { BotList } from "./BotList";
-import { Documents } from "./Documents";
+import { Documents, type DocumentsAsk } from "./Documents";
 import { Inbox } from "./Inbox";
 import { message } from "./message";
 import { type Participant, Kind } from "./hub";
@@ -95,6 +101,10 @@ export function App({ core }: { core: Core }) {
   // space's menu.
   // The Store, as the rail opens it, is the screen of the products.
   const [inStore, setInStore] = useState(false);
+  // Whether the Chat list is finding someone to start a chat with.
+  const [finding, setFinding] = useState(false);
+  // What the + of Documents asked for, a new object each click.
+  const [documentsAsk, setDocumentsAsk] = useState<DocumentsAsk>();
   const [column, setColumn] = useState<"menu" | "list">("list");
   // The screens kept open in the tab bar, besides the one shown.
   const [tabs, setTabs] = useState<OpenTab[]>([]);
@@ -559,6 +569,12 @@ export function App({ core }: { core: Core }) {
       <LooksContext.Provider value={looks}>
         <UpdatesProvider core={core}>
           <Shell
+            bleed={
+              (shown === "chat" ||
+                shown === "inbox" ||
+                shown === "documents") &&
+              !signingIn
+            }
             wide={
               (shown === "settings" ||
                 shown === "store" ||
@@ -625,16 +641,53 @@ export function App({ core }: { core: Core }) {
                     name: spaceName(space),
                   })}
                   action={
-                    active === "bots" && (
+                    active === "chat" ? (
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        aria-label={t("chat.newBot")}
-                        title={t("chat.newBot")}
-                        onClick={newBot}
+                        aria-label={t("chat.new")}
+                        title={t("chat.new")}
+                        aria-expanded={finding}
+                        onClick={() => setFinding(!finding)}
                       >
                         <PlusIcon aria-hidden />
                       </Button>
+                    ) : active === "documents" ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          aria-label={t("docs.new")}
+                          title={t("docs.new")}
+                          className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent"
+                        >
+                          <PlusIcon aria-hidden className="size-4" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            onSelect={() =>
+                              setDocumentsAsk({ what: "document" })
+                            }
+                          >
+                            {t("docs.newDocument")}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onSelect={() => setDocumentsAsk({ what: "folder" })}
+                          >
+                            {t("docs.newFolder")}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : (
+                      active === "bots" && (
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t("chat.newBot")}
+                          title={t("chat.newBot")}
+                          onClick={newBot}
+                        >
+                          <PlusIcon aria-hidden />
+                        </Button>
+                      )
                     )
                   }
                 />
@@ -759,6 +812,8 @@ export function App({ core }: { core: Core }) {
             ) : shown === "chat" ? (
               <Chat
                 core={core}
+                finding={finding}
+                setFinding={setFinding}
                 opened={openedChat}
                 newBot={newBot}
                 botSettings={(bot) => {
@@ -769,7 +824,11 @@ export function App({ core }: { core: Core }) {
             ) : shown === "inbox" ? (
               <Inbox core={core} />
             ) : shown === "documents" ? (
-              <Documents core={core} opened={openedDocument} />
+              <Documents
+                core={core}
+                opened={openedDocument}
+                ask={documentsAsk}
+              />
             ) : shown === "store" && org ? (
               <Products core={core} org={org.id} opened={openedItem} />
             ) : shown === "settings" ? (

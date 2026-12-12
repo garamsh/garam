@@ -8,8 +8,10 @@ package workspacelogin
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 	"regexp"
 	"strings"
 	"time"
@@ -26,9 +28,6 @@ type Execer interface {
 type Config struct {
 	// Program is Claude Code's command in the workspace; "claude" where empty.
 	Program string
-	// Dir is the folder in the workspace that holds the login's output file and FIFO, which only the
-	// workspace's user can enter; "/tmp/garam-claude-login" where empty.
-	Dir string
 	// Poll is how long Address waits between two reads of the output file; 500ms where zero.
 	Poll time.Duration
 }
@@ -47,6 +46,9 @@ type SignIn struct {
 	ex   Execer
 	name workspace.Name
 	cfg  Config
+	// dir is the folder the workspace made for this sign-in alone (mktemp -d, mode 0700): it holds the
+	// output file, the FIFO and the process id, and no credential.
+	dir string
 }
 
 func (c Config) program() string {
@@ -57,14 +59,6 @@ func (c Config) program() string {
 	return c.Program
 }
 
-func (c Config) dir() string {
-	if c.Dir == "" {
-		return "/tmp/garam-claude-login"
-	}
-
-	return c.Dir
-}
-
 func (c Config) poll() time.Duration {
 	if c.Poll > 0 {
 		return c.Poll
@@ -73,33 +67,33 @@ func (c Config) poll() time.Duration {
 	return 500 * time.Millisecond
 }
 
-// startScript makes the folder, the output file and the FIFO, and starts the login detached in its
-// own session. The login's standard input is the FIFO opened for reading and writing, so it neither
-// blocks the open nor sees an end of input between two writers.
+// startScript makes a private folder with mktemp -d, the output file and the FIFO, starts the login
+// detached as the leader of a session of its own, and answers the folder's name. The login's standard
+// input is the FIFO opened for reading and writing, so it neither blocks the open nor sees an end of
+// input between two writers.
 const startScript = `set -e
 umask 077
-dir="$1"; program="$2"
-rm -rf "$dir"
-mkdir -p "$dir"
+program="$1"
+dir=$(mktemp -d)
 mkfifo "$dir/in"
 : > "$dir/out"
 setsid nohup sh -c 'exec "$0" auth login <> "$1/in" > "$1/out" 2>&1' "$program" "$dir" >/dev/null 2>&1 &
 echo $! > "$dir/pid"
+printf '%s\n' "$dir"
 `
 
-// Start begins a sign-in in the workspace, replacing one that was begun before.
+// Start begins a sign-in in the workspace, in a folder of its own.
 func Start(ctx context.Context, ex Execer, name workspace.Name, cfg Config) (*SignIn, error) {
 	s := &SignIn{ex: ex, name: name, cfg: cfg}
-	if err := s.stop(ctx); err != nil {
-		return nil, err
-	}
-	res, err := s.run(ctx, "sh", "-c", startScript, "sh", cfg.dir(), cfg.program())
+	res, err := s.run(ctx, "sh", "-c", startScript, "sh", cfg.program())
 	if err != nil {
 		return nil, fmt.Errorf("start Claude Code's sign-in in the workspace: %w", err)
 	}
-	if res.ExitCode != 0 {
+	dir := strings.TrimSpace(string(res.Stdout))
+	if res.ExitCode != 0 || !path.IsAbs(dir) || strings.ContainsAny(dir, "\r\n") {
 		return nil, errors.New("Claude Code's sign-in could not be started in the workspace")
 	}
+	s.dir = dir
 
 	return s, nil
 }
@@ -118,7 +112,7 @@ var (
 func (s *SignIn) Address(ctx context.Context, within time.Duration) (string, error) {
 	deadline := time.Now().Add(within)
 	for {
-		res, err := s.run(ctx, "cat", s.cfg.dir()+"/out")
+		res, err := s.run(ctx, "cat", s.dir+"/out")
 		if err != nil {
 			return "", fmt.Errorf("read Claude Code's sign-in output: %w", err)
 		}
@@ -136,13 +130,18 @@ func (s *SignIn) Address(ctx context.Context, within time.Duration) (string, err
 	}
 }
 
+// writeScript refuses at once, instead of blocking on a FIFO nobody reads, when the login has ended.
+const writeScript = `[ -p "$2/in" ] && kill -0 "$(cat "$2/pid")" 2>/dev/null || exit 3
+printf '%s\n' "$1" > "$2/in"
+`
+
 // SubmitCode writes the code the person pasted, and a newline, into the login's FIFO. The code is one
 // line without control characters.
 func (s *SignIn) SubmitCode(ctx context.Context, code string) error {
 	if code == "" || len(code) > MaxCode || strings.ContainsFunc(code, func(r rune) bool { return r < ' ' || r == 0x7f }) {
 		return errors.New("a code is one line of 1 to 1024 bytes")
 	}
-	res, err := s.run(ctx, "sh", "-c", `printf '%s\n' "$1" > "$2/in"`, "sh", code, s.cfg.dir())
+	res, err := s.run(ctx, "sh", "-c", writeScript, "sh", code, s.dir)
 	if err != nil {
 		return fmt.Errorf("hand the code to Claude Code: %w", err)
 	}
@@ -153,29 +152,37 @@ func (s *SignIn) SubmitCode(ctx context.Context, code string) error {
 	return nil
 }
 
-// SignedIn asks Claude Code itself, with `claude auth status`, whether the workspace is signed in.
+// SignedIn asks Claude Code itself, with `claude auth status --json`, whether the workspace is signed
+// in: its `loggedIn` answer where it gives one, and its exit status where it does not. Which of the
+// two Claude Code gives for a signed-out folder is checked at the real sign-in (verify-on-pc).
 func (s *SignIn) SignedIn(ctx context.Context) (bool, error) {
-	res, err := s.run(ctx, s.cfg.program(), "auth", "status")
+	res, err := s.run(ctx, s.cfg.program(), "auth", "status", "--json")
 	if err != nil {
 		return false, fmt.Errorf("ask Claude Code for its sign-in status: %w", err)
+	}
+	var status struct {
+		LoggedIn *bool `json:"loggedIn"`
+	}
+	if json.Unmarshal(res.Stdout, &status) == nil && status.LoggedIn != nil {
+		return *status.LoggedIn, nil
 	}
 
 	return res.ExitCode == 0, nil
 }
 
-// Cancel ends the login and removes its folder, which holds the output and the FIFO and no credential.
-func (s *SignIn) Cancel(ctx context.Context) error { return s.stop(ctx) }
-
-const stopScript = `dir="$1"
-if [ -f "$dir/pid" ]; then kill -- "$(cat "$dir/pid")" 2>/dev/null; fi
-rm -rf "$dir"
-exit 0
-`
-
-func (s *SignIn) stop(ctx context.Context) error {
-	if _, err := s.run(ctx, "sh", "-c", stopScript, "sh", s.cfg.dir()); err != nil {
+// Cancel ends the login with its whole process group and removes its folder, which holds the output
+// and the FIFO and no credential.
+func (s *SignIn) Cancel(ctx context.Context) error {
+	if _, err := s.run(ctx, "sh", "-c", stopScript, "sh", s.dir); err != nil {
 		return fmt.Errorf("end Claude Code's sign-in in the workspace: %w", err)
 	}
 
 	return nil
 }
+
+const stopScript = `dir="$1"
+pid=$(cat "$dir/pid" 2>/dev/null)
+if [ -n "$pid" ]; then kill -- -"$pid" 2>/dev/null || kill "$pid" 2>/dev/null; fi
+rm -rf "$dir"
+exit 0
+`

@@ -53,7 +53,7 @@ read -r code
 
 func TestSignIn_ShowsTheAddressTakesTheCodeThroughTheFIFOAndAsksClaudeCodeForTheResult(t *testing.T) {
 	home := t.TempDir()
-	cfg := Config{Program: standInClaude(t, home), Dir: filepath.Join(t.TempDir(), "login"), Poll: 20 * time.Millisecond}
+	cfg := Config{Program: standInClaude(t, home), Poll: 20 * time.Millisecond}
 	ex := &hostExec{}
 	s, err := Start(t.Context(), ex, "w", cfg)
 	require.NoError(t, err)
@@ -73,13 +73,13 @@ func TestSignIn_ShowsTheAddressTakesTheCodeThroughTheFIFOAndAsksClaudeCodeForThe
 	}
 
 	require.NoError(t, s.Cancel(t.Context()))
-	assert.NoDirExists(t, cfg.Dir)
+	assert.NoDirExists(t, s.dir)
 }
 
 func TestSignIn_RefusesACodeThatIsNotOneLineAndAnAddressThatNeverComes(t *testing.T) {
 	silent := filepath.Join(t.TempDir(), "claude")
 	require.NoError(t, os.WriteFile(silent, []byte("#!/bin/sh\nsleep 30\n"), 0o755))
-	cfg := Config{Program: silent, Dir: filepath.Join(t.TempDir(), "login"), Poll: 20 * time.Millisecond}
+	cfg := Config{Program: silent, Poll: 20 * time.Millisecond}
 	s, err := Start(t.Context(), &hostExec{}, "w", cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Cancel(context.Background()) })
@@ -91,7 +91,39 @@ func TestSignIn_RefusesACodeThatIsNotOneLineAndAnAddressThatNeverComes(t *testin
 	}
 }
 
-func TestSignIn_ACodeForASignInThatIsNotRunningFails(t *testing.T) {
-	s := &SignIn{ex: &hostExec{}, name: "w", cfg: Config{Dir: filepath.Join(t.TempDir(), "none")}}
-	assert.EqualError(t, s.SubmitCode(t.Context(), "code"), "the code could not be handed to Claude Code: its sign-in is not running")
+func TestSignIn_ACodeAfterTheLoginHasEndedFailsAtOnceAndCancelEndsTheGroup(t *testing.T) {
+	pidFile := filepath.Join(t.TempDir(), "child.pid")
+	program := filepath.Join(t.TempDir(), "claude")
+	require.NoError(t, os.WriteFile(program, []byte("#!/bin/sh\nsleep 60 &\necho $! > '"+pidFile+"'\nprintf 'https://claude.ai/x\\n'\nwait\n"), 0o755))
+	s, err := Start(t.Context(), &hostExec{}, "w", Config{Program: program, Poll: 20 * time.Millisecond})
+	require.NoError(t, err)
+	_, err = s.Address(t.Context(), 5*time.Second)
+	require.NoError(t, err)
+	raw, err := os.ReadFile(pidFile)
+	require.NoError(t, err)
+	child := strings.TrimSpace(string(raw))
+	require.NoError(t, exec.Command("kill", "-0", child).Run(), "the child runs")
+	require.NoError(t, s.Cancel(t.Context()))
+	assert.Eventually(t, func() bool { return exec.Command("kill", "-0", child).Run() != nil }, 5*time.Second, 20*time.Millisecond, "the child ended with the group")
+
+	// The login is gone and its FIFO is still there: the code is refused at once, not after a timeout.
+	dead := filepath.Join(t.TempDir(), "dead")
+	require.NoError(t, os.Mkdir(dead, 0o700))
+	require.NoError(t, exec.Command("mkfifo", filepath.Join(dead, "in")).Run())
+	require.NoError(t, os.WriteFile(filepath.Join(dead, "pid"), []byte("999999\n"), 0o600))
+	started := time.Now()
+	gone := &SignIn{ex: &hostExec{}, name: "w", dir: dead}
+	assert.EqualError(t, gone.SubmitCode(t.Context(), "code"), "the code could not be handed to Claude Code: its sign-in is not running")
+	assert.Less(t, time.Since(started), 5*time.Second)
+}
+
+func TestSignIn_SignedInReadsClaudeCodesOwnAnswer(t *testing.T) {
+	for out, want := range map[string]bool{`{"loggedIn": true}`: true, `{"loggedIn": false}`: false} {
+		program := filepath.Join(t.TempDir(), "claude")
+		require.NoError(t, os.WriteFile(program, []byte("#!/bin/sh\necho '"+out+"'\nexit 0\n"), 0o755))
+		s := &SignIn{ex: &hostExec{}, name: "w", cfg: Config{Program: program}}
+		got, err := s.SignedIn(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, want, got, out)
+	}
 }

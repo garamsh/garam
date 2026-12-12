@@ -635,7 +635,7 @@ func (s *service) loginBlocksLocked(bot *declaration.Bot) bool {
 // authKindLocked is how a Bot reaches its model (OBJ-9): the place's login where the place keeps a
 // login for the Bot's harness, and the model gateway otherwise. s.mu is held.
 func (s *service) authKindLocked(bot *declaration.Bot) string {
-	if l, ok := s.logins[bot.Spec.Agent.Harness]; ok && l.harness != nil {
+	if _, ok := s.logins[bot.Spec.Agent.Harness]; ok {
 		return v1alpha1.AuthKindSubscription
 	}
 	return v1alpha1.AuthKindAPIKey

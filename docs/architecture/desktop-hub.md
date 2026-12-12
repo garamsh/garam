@@ -549,9 +549,13 @@ PC cannot close, the host's shared kernel and the host sandbox's
 developer mode, `place.IsolationOf` derives as the bot's isolation
 value. The bot's screen shows it as "isolated", "on this PC as is" or
 "unknown" with each gap beside it (a microVM kind the PC does not say it can run reads unknown, not isolated), and tells a bot that has handled
-delivered orders of more than one organization so; neither refuses
-anything, and the PC holds no record of an organization's material
-beyond its orders. The organization's list of registered bots shows it
+material of more than one organization so; neither refuses anything.
+The organization of each mail, chat message and document a bot handles
+is kept in `bot_material` (`internal/material/`: where the messages'
+repository keeps a message and where the hub's tools read or write a
+document), and the notice counts those beside the delivered orders
+([ADR-0262](./adr/0262-the-desktop-records-the-organization-of-each-mail-chat-message-and-document-a-bot-handles.md)).
+The organization's list of registered bots shows it
 once the registered bot's record carries the value (#2779;
 [ADR-0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)).
 
@@ -769,6 +773,9 @@ Where the ADR is silent the hub decides (#2438):
 - [ADR 0258](./adr/0258-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md)
   — a registered bot is a second local bot seeded with the SOUL, the
   local rule table and the trace of cross-bot opens
+- [ADR 0262](./adr/0262-the-desktop-records-the-organization-of-each-mail-chat-message-and-document-a-bot-handles.md)
+  — the organization of each mail, chat message and document a bot
+  handles, counted by the mixed-organization notice
 
 - [ADR 0219](./adr/0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)
   — the hub

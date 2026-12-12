@@ -94,9 +94,18 @@ export function CanvasEditor({
     api.updateScene({ elements: page.elements });
   }, [api, shown, reverted]);
 
-  // The images the hub keeps are given to the board once.
+  // The images the hub keeps are given to the board when it opens, and
+  // again when the page names one the hub held no image of then: one
+  // another editor put.
+  const wanted = page.elements
+    .flatMap((e) => ("fileId" in e && e.fileId ? [e.fileId] : []))
+    .filter((id) => !held.current.has(id))
+    .join(",");
+  const opened = useRef<unknown>(null);
   useEffect(() => {
     if (!api || !images) return;
+    if (opened.current === api && wanted === "") return;
+    opened.current = api;
     let current = true;
     images.list().then(
       (files) => {
@@ -109,7 +118,7 @@ export function CanvasEditor({
     return () => {
       current = false;
     };
-  }, [api, images]);
+  }, [api, images, wanted]);
 
   const revert = () => {
     known.current = "";

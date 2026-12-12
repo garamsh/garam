@@ -175,3 +175,22 @@ test("what the hub refuses does not read as a canvas, rule by rule", () => {
     canvasOf(canvas(page("a"), el("1"), page("b"), el("1"))),
   ).toBeDefined();
 });
+
+test("the hub's size limits are measured on the text it is given, not on what is written back", () => {
+  const page = '# {"id":"a","name":"A"}';
+  const el = (id: string, pad = 0) =>
+    JSON.stringify({ id, type: "rectangle", x: 0, y: 0 }) + " ".repeat(pad);
+  const canvas = (...lines: string[]) =>
+    ["garam-canvas 1", page, ...lines].join("\n");
+  // Spaces after an element are text the hub counts and encodeCanvas
+  // does not write back.
+  const padded = Array.from({ length: 130 }, (_, i) => el(`e${i}`, 1000));
+  expect(encodeCanvas(decodeCanvas(canvas(...padded.slice(0, 100))))).not.toBe(
+    canvas(...padded.slice(0, 100)),
+  );
+  expect(canvasOf(canvas(...padded.slice(0, 100)))).toBeDefined();
+  expect(canvasOf(canvas(...padded))).toBeUndefined();
+  // One line over what an element may be, by its spaces alone.
+  expect(canvasOf(canvas(el("a", 16 << 10)))).toBeUndefined();
+  expect(canvasOf(canvas(el("a", 1000)))).toBeDefined();
+});

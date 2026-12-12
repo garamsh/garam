@@ -52,6 +52,10 @@ export function encodeCanvas(canvas: readonly CanvasPage[]): string {
 // decodeCanvas reads the pages of a canvas's content. It throws for a
 // line that is not what encodeCanvas writes.
 export function decodeCanvas(content: string): CanvasPage[] {
+  // The hub measures the text it is given, not what encodeCanvas would
+  // write of it.
+  if (bytes(content) > MAX_CANVAS_BYTES)
+    throw new Error(`The canvas is over ${MAX_CANVAS_BYTES >> 10} KiB.`);
   const lines = content.split("\n");
   if (lines[0] !== SIGNATURE) throw new Error("this is not a canvas");
   const canvas: CanvasPage[] = [];
@@ -76,6 +80,8 @@ export function decodeCanvas(content: string): CanvasPage[] {
     } else {
       const page = canvas[canvas.length - 1];
       if (!page) throw new Error("an element comes before any page");
+      if (bytes(line) > MAX_ELEMENT_BYTES)
+        throw new Error(`An element is at most ${MAX_ELEMENT_BYTES} bytes.`);
       const element = JSON.parse(line) as ExcalidrawElement | null;
       if (
         typeof element !== "object" ||

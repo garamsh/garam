@@ -415,6 +415,38 @@ test("the images the hub keeps are given to the board", async () => {
   expect(canvasImages).toHaveBeenCalledWith("c1");
 });
 
+test("an image another editor adds is read from the hub and given to the board", async () => {
+  const hub = liveHub(canvas(line("e1")));
+  const stored = {
+    document: "c1",
+    id: "f2",
+    mime: "image/png",
+    data: "iVBORw0KGgo=",
+    createdAt: "2026-12-12T10:00:00Z",
+  };
+  const canvasImages = vi.fn(async () =>
+    hub.text().includes("f2") ? [stored] : [],
+  );
+  await open(hubOf(doc(canvas(line("e1"))), { canvasImages }), hub.link);
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  await waitFor(() => expect(canvasImages).toHaveBeenCalledTimes(1));
+  expect(added).toEqual([]);
+
+  hub.bot((t) =>
+    t.insert(t.length, "\n" + line("e2", { type: "image", fileId: "f2" })),
+  );
+
+  await waitFor(() => expect(added.map((f) => f.id)).toEqual(["f2"]));
+  expect(canvasImages).toHaveBeenCalledTimes(2);
+
+  // The image is held now: a later change asks the hub for nothing.
+  hub.bot((t) => t.insert(t.length, "\n" + line("e3")));
+  await waitFor(() =>
+    expect(screen.getByTestId("board").textContent).toBe("e1,e2,e3"),
+  );
+  expect(canvasImages).toHaveBeenCalledTimes(2);
+});
+
 test("an image is put in the hub before the element that names it is written", async () => {
   const hub = liveHub(canvas(line("e1")));
   const order: string[] = [];
@@ -535,6 +567,17 @@ test("a page is exported as a PNG named for it, in Read as in Edit", async () =>
   );
   expect(revoked).toHaveBeenCalledWith("blob:png");
   click.mockRestore();
+});
+
+test("a page of only deleted elements has nothing to export", async () => {
+  const text = canvas(line("e1", { isDeleted: true }));
+  const hub = liveHub(text);
+  await open(hubOf(doc(text)), hub.link);
+  await screen.findByTestId("board", {}, { timeout: 5000 });
+  expect(
+    (screen.getByRole("button", { name: "Export PNG" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
 });
 
 test("an empty page has nothing to export, and a failed export is told", async () => {

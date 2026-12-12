@@ -1,8 +1,11 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -20,14 +23,21 @@ type noted struct {
 	material.Service
 	messages  []string
 	documents []string
+	fails     error
 }
 
 func (n *noted) Message(_ context.Context, kind material.Kind, id, sender, recipient string) error {
+	if n.fails != nil {
+		return n.fails
+	}
 	n.messages = append(n.messages, string(kind)+":"+id+":"+sender+">"+recipient)
 	return nil
 }
 
 func (n *noted) Document(_ context.Context, bot, id string) error {
+	if n.fails != nil {
+		return n.fails
+	}
 	n.documents = append(n.documents, bot+":"+id)
 	return nil
 }
@@ -96,4 +106,49 @@ func TestRecordedTools_RecordsTheDocumentABotReadsWritesOrCreatesAndNotAFailedCa
 	recordedTools{Service: tools{answer: bottool.Answer{Text: "{}", Failed: true}}, material: l}.Call(t.Context(), call(bottool.ReadDocument, `{"id":"d3"}`))
 	recordedTools{Service: tools{answer: bottool.Answer{Text: `{"id":"d4"}`}}, material: l}.Call(t.Context(), call(bottool.CreateDocument, `{"title":"t"}`))
 	assert.Equal(t, []string{"ada:d1", "ada:d2", "ada:d4"}, n.documents)
+}
+
+func TestRecordedTools_RecordsTheDocumentOfADraftAndASuggestionFromTheAnswer(t *testing.T) {
+	n := &noted{}
+	l := &lateMaterial{material: n}
+	for _, c := range []struct{ tool, answer string }{
+		{bottool.ReadDraft, `{"id":"c1","document":"d5"}`},
+		{bottool.DecideDraft, `{"id":"c1","document":"d6"}`},
+		{bottool.DecideSuggestion, `{"id":"s1","document":"d7"}`},
+	} {
+		recordedTools{Service: tools{answer: bottool.Answer{Text: c.answer}}, material: l}.Call(t.Context(), call(c.tool, `{"id":"x"}`))
+	}
+	recordedTools{Service: tools{answer: bottool.Answer{Text: "{}"}}, material: l}.Call(t.Context(), call(bottool.ListSuggestions, `{"id":"d8"}`))
+	assert.Equal(t, []string{"ada:d5", "ada:d6", "ada:d7", "ada:d8"}, n.documents)
+}
+
+func TestRecordedTools_LogsAnAnswerThatNamesNoDocumentAndRecordsNothing(t *testing.T) {
+	var logged bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	n := &noted{}
+	l := &lateMaterial{material: n}
+	for _, text := range []string{"not json", `{"title":"t"}`} {
+		a := recordedTools{Service: tools{answer: bottool.Answer{Text: text}}, material: l}.Call(t.Context(), call(bottool.CreateDocument, `{"title":"t"}`))
+		assert.Equal(t, text, a.Text)
+		assert.False(t, a.Failed)
+	}
+	assert.Empty(t, n.documents)
+	assert.Equal(t, 2, bytes.Count(logged.Bytes(), []byte("level=ERROR")))
+	assert.Contains(t, logged.String(), "create_document")
+}
+
+func TestRecording_AFailingRecorderRefusesNothing(t *testing.T) {
+	n := &noted{fails: errors.New("disk full")}
+	r := keptMessages(t, n)
+	require.NoError(t, r.Add(t.Context(), draft("m1", message.KindMail, message.StateSent), ""))
+	got, err := r.Message(t.Context(), "m1")
+	require.NoError(t, err)
+	assert.Equal(t, "m1", got.ID)
+
+	a := recordedTools{Service: tools{answer: bottool.Answer{Text: "{}"}}, material: &lateMaterial{material: n}}.
+		Call(t.Context(), call(bottool.ReadDocument, `{"id":"d1"}`))
+	assert.False(t, a.Failed)
+	assert.Equal(t, "{}", a.Text)
 }

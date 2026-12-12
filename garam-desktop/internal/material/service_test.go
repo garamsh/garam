@@ -90,3 +90,15 @@ func TestMixed_TwoOrganizationsReadFromWhatWasHandled(t *testing.T) {
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"a", "b"}, got)
 }
+
+func TestDocument_OfAPersonOrAnUnknownAuthorIsOfNoOrganizationAndEndsNoRecord(t *testing.T) {
+	m := &memory{}
+	s := newService(m)
+	for _, id := range []string{"doc-person", "doc-missing"} {
+		require.NoError(t, s.Document(t.Context(), "reg-a", id))
+	}
+	assert.Empty(t, m.got)
+	got, err := s.Organizations(t.Context(), "reg-a")
+	require.NoError(t, err)
+	assert.Empty(t, got)
+}

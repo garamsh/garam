@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
@@ -33,6 +34,12 @@ func (l *lateMaterial) message(ctx context.Context, m message.Message) {
 		// a record that fails leaves the message as sent.
 		slog.WarnContext(ctx, "the organization of a message was not recorded", "error", err)
 	}
+}
+
+// unread logs a tool's answer or arguments that name no document, so the
+// document is not recorded and the call stands.
+func (l *lateMaterial) unread(ctx context.Context, tool string, err error) {
+	slog.ErrorContext(ctx, "the document a tool handled was not recorded", "tool", tool, "error", err)
 }
 
 func (l *lateMaterial) document(ctx context.Context, bot, id string) {
@@ -131,16 +138,30 @@ type recordedTools struct {
 }
 
 // documentArgument names the argument that holds the document's
-// identifier in each tool that reads or writes one.
+// identifier in each tool that takes the document itself. list_suggestions
+// and list_versions answer the content of its suggestions and versions.
 var documentArgument = map[string]string{
 	bottool.ReadDocument:     "id",
 	bottool.ChangeDocument:   "id",
 	bottool.SuggestChange:    "id",
+	bottool.ListSuggestions:  "id",
 	bottool.ReadCanvas:       "id",
 	bottool.ExportCanvasPage: "id",
 	bottool.ListVersions:     "id",
 	bottool.UndoVersion:      "id",
 	bottool.WriteDraft:       "document",
+}
+
+// documentAnswer names the member of the answer that holds the
+// document's identifier in each tool that takes a suggestion's or a
+// draft's identifier, or creates the document. list_documents is not
+// here: it answers each document's title and description, which is what
+// a bot is shown of the documents it may open and not their content.
+var documentAnswer = map[string]string{
+	bottool.CreateDocument:   "id",
+	bottool.ReadDraft:        "document",
+	bottool.DecideDraft:      "document",
+	bottool.DecideSuggestion: "document",
 }
 
 // Call implements bottool.Service.
@@ -149,22 +170,39 @@ func (t recordedTools) Call(ctx context.Context, c bottool.Call) bottool.Answer 
 	if a.Failed {
 		return a
 	}
-	if c.Name == bottool.CreateDocument {
-		var made struct {
-			ID string `json:"id"`
-		}
-		if json.Unmarshal(a.Structured, &made) != nil || made.ID == "" {
-			_ = json.Unmarshal([]byte(a.Text), &made)
-		}
-		t.material.document(ctx, c.Bot, made.ID)
-		return a
-	}
 	if name, ok := documentArgument[c.Name]; ok {
 		var args map[string]any
-		if json.Unmarshal(c.Arguments, &args) == nil {
-			id, _ := args[name].(string)
-			t.material.document(ctx, c.Bot, id)
+		if err := json.Unmarshal(c.Arguments, &args); err != nil {
+			t.material.unread(ctx, c.Name, err)
+			return a
 		}
+		id, _ := args[name].(string)
+		t.material.document(ctx, c.Bot, id)
+		return a
+	}
+	if name, ok := documentAnswer[c.Name]; ok {
+		id, err := answered(a, name)
+		if err != nil {
+			t.material.unread(ctx, c.Name, err)
+			return a
+		}
+		t.material.document(ctx, c.Bot, id)
 	}
 	return a
+}
+
+// answered reads the string member name of what a tool answered, from
+// its structured answer or else its text.
+func answered(a bottool.Answer, name string) (string, error) {
+	var members map[string]any
+	if json.Unmarshal(a.Structured, &members) != nil {
+		if err := json.Unmarshal([]byte(a.Text), &members); err != nil {
+			return "", fmt.Errorf("the answer is not an object: %w", err)
+		}
+	}
+	id, _ := members[name].(string)
+	if id == "" {
+		return "", fmt.Errorf("the answer has no %q", name)
+	}
+	return id, nil
 }

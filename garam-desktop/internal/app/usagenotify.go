@@ -7,11 +7,16 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // usageEvery is how long after one read the organizations' bot usage is
 // read again.
 const usageEvery = time.Minute
+
+// roleEvery is how long a role read is kept: a role changes rarely, and
+// the usage read is the one made each time.
+const roleEvery = 15 * time.Minute
 
 // usageStopped is the notice the platform keeps when an organization's
 // bots on the default bot cluster were stopped because the month's run
@@ -24,35 +29,49 @@ const (
 	roleAdmin = "admin"
 )
 
+// UsageTold keeps the moment of the last stop of an organization's
+// bots that the person was told of.
+type UsageTold interface {
+	// Told answers that moment, and false where the organization was
+	// never read.
+	Told(ctx context.Context, organization string) (time.Time, bool, error)
+	// SetTold keeps at as that moment.
+	SetTold(ctx context.Context, organization string, at time.Time) error
+}
+
 // UsageNotifier tells the person, where they own or administer an
 // organization, that the organization's bots on the default bot
 // cluster were stopped for the month's run time, once for each stop.
+// A stop that happened while the app was closed is told when it opens.
 type UsageNotifier struct {
 	organizations organization.Service
+	told          UsageTold
 	send          func(Notification) error
 	sleep         place.Sleep
 	speech        *Speech
-	// seen holds the stops told of or read at the first pass, by
-	// organization and the moment of the notice.
-	seen map[string]bool
-	// primed says a pass read every organization it meant to, so what
-	// the next one finds is new.
-	primed bool
+	now           func() time.Time
+	roles         map[string]cachedRole
+}
+
+type cachedRole struct {
+	role string
+	at   time.Time
 }
 
 // NewUsageNotifier returns a UsageNotifier that reads organizations,
-// tells by send in the language speech picks and waits between reads
-// by sleep.
+// keeps what it told in told, tells by send in the language speech
+// picks and waits between reads by sleep.
 func NewUsageNotifier(
-	organizations organization.Service, send func(Notification) error, sleep place.Sleep, speech *Speech,
+	organizations organization.Service, told UsageTold, send func(Notification) error, sleep place.Sleep,
+	speech *Speech,
 ) *UsageNotifier {
-	return &UsageNotifier{organizations: organizations, send: send, sleep: sleep, speech: speech}
+	return &UsageNotifier{
+		organizations: organizations, told: told, send: send, sleep: sleep, speech: speech,
+		now: time.Now, roles: map[string]cachedRole{},
+	}
 }
 
-// Run reads until ctx ends, and reports each failure to failed. The
-// first read tells nothing, as the Bots' does: the organization's page
-// shows the stops it holds, and a stop is told once for the run that
-// saw it happen.
+// Run reads until ctx ends, and reports each failure to failed.
 func (n *UsageNotifier) Run(ctx context.Context, failed func(error)) {
 	for ctx.Err() == nil {
 		n.observe(ctx, failed)
@@ -62,55 +81,84 @@ func (n *UsageNotifier) Run(ctx context.Context, failed func(error)) {
 	}
 }
 
-// observe reads each joined organization the person administers and
-// tells of the stops new since the last read. An organization that
-// could not be read keeps what was known of it.
+// observe reads each joined organization the person administers. One
+// that cannot be read is reported and leaves the others to be read.
 func (n *UsageNotifier) observe(ctx context.Context, failed func(error)) {
 	readCtx, cancel := context.WithTimeout(ctx, listWait)
 	defer cancel()
 	overview, err := n.organizations.Overview(readCtx)
 	if err != nil {
-		if ctx.Err() == nil && !errors.Is(err, organization.ErrSignedOut) {
-			failed(err)
-		}
+		n.report(ctx, err, failed)
 		return
 	}
-	if n.seen == nil {
-		n.seen = map[string]bool{}
-	}
-	complete := true
 	for _, joined := range overview.Joined {
-		role, err := n.organizations.Role(readCtx, joined.ID)
-		if err != nil {
-			complete = false
-			n.report(ctx, err, failed)
-			continue
-		}
-		if role != roleOwner && role != roleAdmin {
-			continue
-		}
-		usage, err := n.organizations.BotUsage(readCtx, joined.ID)
-		if err != nil {
-			complete = false
-			n.report(ctx, err, failed)
-			continue
-		}
-		for _, notice := range usage.Notices {
-			key := joined.ID + "|" + notice.At.Format(time.RFC3339Nano)
-			if notice.Kind != usageStopped || n.seen[key] {
-				continue
-			}
-			n.seen[key] = true
-			if !n.primed {
-				continue
-			}
-			title, body := usageStopWords(n.speech.Tongue(ctx), joined.Name)
-			if err := n.send(Notification{ID: "usage-stopped-" + key, Title: title, Body: body}); err != nil {
-				failed(err)
-			}
+		if err := n.observeOne(ctx, readCtx, joined); err != nil {
+			n.report(ctx, errorx.Wrap(err, "read the usage of "+joined.ID), failed)
 		}
 	}
-	n.primed = n.primed || complete
+}
+
+// observeOne tells of the stops of one organization after the last one
+// told. An organization read for the first time is told nothing: its
+// stops so far are on its usage page, and what is told is what comes
+// after.
+func (n *UsageNotifier) observeOne(ctx, readCtx context.Context, joined organization.Joined) error {
+	role, err := n.role(readCtx, joined.ID)
+	if err != nil {
+		return err
+	}
+	if role != roleOwner && role != roleAdmin {
+		return nil
+	}
+	usage, err := n.organizations.BotUsage(readCtx, joined.ID)
+	if err != nil {
+		if errorx.IsKind(err, errorx.KindUnavailable) {
+			return nil // the deployment meters nothing, or is out of reach
+		}
+		return err
+	}
+	last, known, err := n.told.Told(readCtx, joined.ID)
+	if err != nil {
+		return err
+	}
+	if !known {
+		last = n.now()
+		for _, notice := range usage.Notices {
+			if notice.Kind == usageStopped && notice.At.After(last) {
+				last = notice.At
+			}
+		}
+		return n.told.SetTold(readCtx, joined.ID, last)
+	}
+	for _, notice := range usage.Notices {
+		if notice.Kind != usageStopped || !notice.At.After(last) {
+			continue
+		}
+		title, body := usageStopWords(n.speech.Tongue(ctx), joined.Name)
+		id := "usage-stopped-" + joined.ID + "-" + notice.At.UTC().Format(time.RFC3339Nano)
+		if err := n.send(Notification{ID: id, Title: title, Body: body}); err != nil {
+			return err
+		}
+		if err := n.told.SetTold(readCtx, joined.ID, notice.At); err != nil {
+			return err
+		}
+		last = notice.At
+	}
+	return nil
+}
+
+// role answers the person's role in the organization, kept for
+// roleEvery.
+func (n *UsageNotifier) role(ctx context.Context, id string) (string, error) {
+	if kept, ok := n.roles[id]; ok && n.now().Sub(kept.at) < roleEvery {
+		return kept.role, nil
+	}
+	role, err := n.organizations.Role(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	n.roles[id] = cachedRole{role: role, at: n.now()}
+	return role, nil
 }
 
 // report passes err to failed unless it is only that nobody is signed

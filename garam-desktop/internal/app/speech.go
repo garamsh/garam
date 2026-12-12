@@ -123,9 +123,9 @@ func startWords(t Tongue, bot string) (title, body string) {
 // default bot cluster for the month's run time.
 func usageStopWords(t Tongue, org string) (title, body string) {
 	if t == Korean {
-		return org + " 봇 중지됨", "이번 달 실행 시간을 모두 사용해 기본 봇 클러스터의 봇이 중지되었습니다."
+		return org + " 봇 중지됨", "이번 달 실행 시간을 모두 사용해 기본 봇 클러스터의 봇이 중지되었습니다. 한도를 올리려면 운영자에게 요청하세요."
 	}
-	return org + " bots stopped", "The month's run time on the default bot cluster is used up."
+	return org + " bots stopped", "The month's run time on the default bot cluster is used up. Ask your operator to raise the limit."
 }
 
 // chatWords words a chat from sender, a reply when replied.

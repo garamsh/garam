@@ -18,7 +18,7 @@ import (
 const (
 	// labelPrefix starts the keys the provider marks its objects with. A caller's label may not
 	// start with it (LABEL-1).
-	labelPrefix = "garam-bot.garam.sh/"
+	labelPrefix = "bot.garam.sh/"
 	// labelPlace and labelWorkspace hold the place and the name of a workspace, on each of its
 	// objects. A container that lacks either is not the provider's, whatever its name.
 	labelPlace     = labelPrefix + "place"

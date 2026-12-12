@@ -19,12 +19,12 @@ import (
 const (
 	// labelWorkspace marks every object of a workspace and holds the workspace's name. A claim that
 	// lacks it is not the provider's, whatever its name.
-	labelWorkspace = "garam-bot.garam.sh/workspace"
+	labelWorkspace = "bot.garam.sh/workspace"
 	// annotationSpec holds the spec a workspace was created with, as JSON, on its claim: the claim is
 	// what outlives a stop, and Kubernetes answers an env value to whoever reads a Pod.
-	annotationSpec = "garam-bot.garam.sh/spec"
+	annotationSpec = "bot.garam.sh/spec"
 	// annotationDesired is running or stopped: what the last Create, Start or Stop asked for.
-	annotationDesired = "garam-bot.garam.sh/desired"
+	annotationDesired = "bot.garam.sh/desired"
 
 	desiredRunning = "running"
 	desiredStopped = "stopped"

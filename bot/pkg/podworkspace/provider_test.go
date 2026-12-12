@@ -376,7 +376,7 @@ func TestCreateRefusesTheProvidersOwnLabel(t *testing.T) {
 	ctx := t.Context()
 
 	control := testSpec()
-	control.Labels = map[string]string{"garam-bot.garam.sh/attachment": "main"}
+	control.Labels = map[string]string{"bot.garam.sh/attachment": "main"}
 	_, _, err := f.provider.Create(ctx, "two", control)
 	require.NoError(t, err, "a caller's label under the provider's prefix is taken")
 

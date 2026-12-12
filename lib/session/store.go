@@ -15,7 +15,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"syscall"
 	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -80,7 +79,7 @@ func (s Store) Update(change func(*File) (bool, error)) error {
 		return errorx.Wrap(err, "credentials lock")
 	}
 	defer func() { _ = lock.Close() }()
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+	if err := lockExclusive(lock); err != nil {
 		return errorx.Wrap(err, "credentials lock")
 	}
 	file, err := s.read()

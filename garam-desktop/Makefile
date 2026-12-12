@@ -13,7 +13,7 @@ include ../tooling/make/test-images.mk
 # .github/workflows/ci.yml runs it. Nothing uploads what it builds:
 # distribution waits for the owner's decision.
 
-.PHONY: ci system-deps format lint test build gen check-gen package package-deps test-package-arch
+.PHONY: ci system-deps format lint vet-cross test build gen check-gen package package-deps test-package-arch
 
 ci: system-deps format lint test build check-gen
 
@@ -36,9 +36,17 @@ system-deps:
 format:
 	$(go-format)
 
-lint:
+lint: vet-cross
 	$(go-vet)
 	$(go-tidy-check)
+
+# The app ships for Windows and macOS too, so the core is vetted for
+# each (#2659). Wails links a system web view through cgo, which a
+# Linux runner cannot cross-compile, so the vet runs as purego, the
+# build gen uses: it still compiles every file the platform selects.
+vet-cross:
+	GOOS=windows CGO_ENABLED=0 go vet -tags purego ./...
+	GOOS=darwin CGO_ENABLED=0 go vet -tags purego ./...
 
 test:
 	$(go-test)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -142,6 +143,9 @@ func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1a
 	if err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}
+	if err := p.settle(ctx, name, claim); err != nil {
+		return v1alpha1.Workspace{}, false, err
+	}
 	if claim.Labels[labelWorkspace] != string(name) {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s was made by another creator", v1alpha1.ErrConflict, name)
 	}
@@ -255,7 +259,7 @@ func (p *Provider) List(ctx context.Context) ([]v1alpha1.Workspace, error) {
 	}
 	for i := range old.Items {
 		if _, err := p.adopt(ctx, v1alpha1.Name(old.Items[i].Name), &old.Items[i]); err != nil {
-			return nil, err
+			slog.WarnContext(ctx, "adopt workspace under the current keys", "workspace", old.Items[i].Name, "error", err)
 		}
 	}
 	opts := metav1.ListOptions{LabelSelector: labelWorkspace}

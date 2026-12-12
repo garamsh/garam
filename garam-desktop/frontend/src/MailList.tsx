@@ -2,6 +2,7 @@ import { Button } from "@garam/design/ui/button";
 import { useState } from "react";
 
 import type { Mail } from "./hub";
+import { Markdown } from "./Markdown";
 import type { Names } from "./names";
 
 // An inbox's mail, newest first, one of them opened at a time.
@@ -61,9 +62,9 @@ export function MailList({
           </button>
           {open === mail.id && (
             <div className="flex flex-col items-start gap-3 px-4 pb-3">
-              <p className="text-sm break-words whitespace-pre-wrap">
-                {mail.body}
-              </p>
+              <div className="text-sm">
+                <Markdown text={mail.body} />
+              </div>
               {actions?.(mail)}
             </div>
           )}

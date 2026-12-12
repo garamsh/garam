@@ -55,8 +55,7 @@ export const en = {
   "settings.profile": "Profile",
   "settings.ai": "AI accounts",
   "aiAccounts.resting": "Resting, resumes {time}",
-  "aiAccounts.expired":
-    "Expired: sign in with the engine's own program, then run garam-bot engine-login import",
+  "aiAccounts.expired": "Expired",
   "aiAccounts.ready": "Ready",
   "aiAccounts.subscription": "Subscription",
   "aiAccounts.apiKey": "API key",
@@ -70,6 +69,32 @@ export const en = {
     "A Bot using this account moves on to the next one.",
   "aiAccounts.cancel": "Cancel",
   "aiAccounts.confirmRemove": "Remove for good",
+  "aiAccounts.add": "Add an account",
+  "aiAccounts.signInAgain": "Sign in again",
+  "accountSignIn.title": "Account sign-in",
+  "accountSignIn.starting": "Starting the sign-in…",
+  "accountSignIn.verifying": "Checking the sign-in…",
+  "accountSignIn.succeeded": "The account is signed in.",
+  "accountSignIn.failed": "The sign-in failed. Start again.",
+  "accountSignIn.cancelled": "The sign-in was cancelled.",
+  "accountSignIn.expired": "The sign-in ran out of time. Start again.",
+  "accountSignIn.userCode": "Type this code on the sign-in page:",
+  "accountSignIn.code": "Code from the sign-in page",
+  "accountSignIn.submit": "Sign in",
+  "accountSignIn.openAgain": "Open the sign-in page again",
+  "accountSignIn.cancel": "Cancel",
+  "accountSignIn.close": "Close",
+  "accountSignIn.daemonOlder":
+    "This PC’s daemon is too old to sign in another account. Update it.",
+  "accountSignIn.none": "This PC keeps no further accounts of this engine.",
+  "accountSignIn.forbidden":
+    "Only the owner of this PC can sign in an account.",
+  "accountSignIn.busy":
+    "Another sign-in is running. Finish or cancel it first.",
+  "accountSignIn.notWaiting":
+    "That sign-in no longer takes a code. Start again.",
+  "newBot.engineLogin":
+    "Sign in on this PC with “{command}”, then give the daemon that login with “garam-bot engine-login import {engine}”. Every bot on this engine uses it.",
   "settings.notifications": "Notifications",
   "settings.look": "Look and language",
   "settings.here": "This PC here",

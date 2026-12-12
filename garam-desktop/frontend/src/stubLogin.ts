@@ -7,6 +7,10 @@ export const stubLogin: Pick<
   | "startLogin"
   | "answerLogin"
   | "cancelLogin"
+  | "accountLogin"
+  | "startAccountLogin"
+  | "answerAccountLogin"
+  | "cancelAccountLogin"
   | "listAccounts"
   | "orderAccounts"
   | "renameAccount"
@@ -24,6 +28,10 @@ export const stubLogin: Pick<
   startLogin: () => new Promise(() => {}),
   answerLogin: () => new Promise(() => {}),
   cancelLogin: () => new Promise(() => {}),
+  accountLogin: () => new Promise(() => {}),
+  startAccountLogin: () => new Promise(() => {}),
+  answerAccountLogin: () => new Promise(() => {}),
+  cancelAccountLogin: () => new Promise(() => {}),
   // A place that keeps no accounts of an engine besides its own login.
   listAccounts: async () => ({
     state: AccountsState.AccountsNone,

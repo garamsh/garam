@@ -8,10 +8,17 @@ import {
   useState,
 } from "react";
 
+import { NEW_ACCOUNT } from "./AccountSignIn";
 import { useT } from "./i18n";
 import { message } from "./message";
 import type { Word } from "./messages.en";
-import type { Core, Login, LoginAnswer, LoginSession } from "./place";
+import {
+  AccountsState,
+  type Core,
+  type Login,
+  type LoginAnswer,
+  type LoginSession,
+} from "./place";
 
 // How often a sign-in the daemon is still working on is read again.
 const FOLLOW_EVERY = 2_000;
@@ -67,6 +74,9 @@ export function ClaudeLogin({
   const [refusal, setRefusal] = useState<string>();
   // Whether another account was chosen over the PC's login.
   const [another, setAnother] = useState(false);
+  // Whether the place keeps further Claude accounts, which a sign-in
+  // with another account adds to this PC's login instead of replacing it.
+  const [adds, setAdds] = useState(false);
 
   const read = useCallback(
     () =>
@@ -82,6 +92,14 @@ export function ClaudeLogin({
   useEffect(() => {
     void read();
   }, [read, waiting]);
+
+  useEffect(() => {
+    if (!choose) return;
+    void core.listAccounts("claude-code").then(
+      (accounts) => setAdds(accounts.state === AccountsState.AccountsRead),
+      () => setAdds(false),
+    );
+  }, [core, choose]);
 
   const login =
     answer?.state === "read" ? (answer.login ?? undefined) : undefined;
@@ -124,7 +142,11 @@ export function ClaudeLogin({
       .finally(() => setBusy(false));
   };
   const start = () =>
-    void act(core.startLogin).then((next) => {
+    void act(
+      choose && adds && another
+        ? () => core.startAccountLogin("claude-code", NEW_ACCOUNT)
+        : core.startLogin,
+    ).then((next) => {
       const url = next?.state === "read" && next.login?.session?.url;
       if (url) core.openLink(url);
     });

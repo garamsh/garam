@@ -131,8 +131,15 @@ export function NewBotCard({
           className="min-h-20 font-normal"
         />
       </label>
-      {signsInHere && (
+      {signsInHere ? (
         <ClaudeLogin core={core} waiting={false} choose={setNeedsSignIn} />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {t("newBot.engineLogin", {
+            command: engine.signIn.command,
+            engine: engine.id,
+          })}
+        </p>
       )}
       <BotLookPicker value={look} onChange={setLook} />
       <Button

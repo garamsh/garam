@@ -14,7 +14,14 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "./App";
 import { type HubCore, Kind, type NewBot, type Participant } from "./hub";
-import { type Bot, type Core, Fault, ListingState, LoginState } from "./place";
+import {
+  AccountsState,
+  type Bot,
+  type Core,
+  Fault,
+  ListingState,
+  LoginState,
+} from "./place";
 import { stubCore } from "./stubCore";
 import { catalog } from "./stubSettings";
 
@@ -299,6 +306,50 @@ test("offers this PC's Claude login, or signing in with another account", async 
   await act(async () => click("Sign in to Claude"));
 
   expect(startLogin).toHaveBeenCalled();
+});
+
+test("adds another Claude account to this PC's login where the place keeps accounts", async () => {
+  const startLogin = vi.fn<Core["startLogin"]>(loggedIn);
+  const startAccountLogin = vi.fn<Core["startAccountLogin"]>(async () => ({
+    state: LoginState.LoginRead,
+    detail: "",
+    login: { harness: "claude-code", state: "loggedIn" },
+  }));
+  const { core } = pc({
+    login: loggedIn,
+    startLogin,
+    startAccountLogin,
+    listAccounts: async () => ({
+      state: AccountsState.AccountsRead,
+      accounts: [],
+      detail: "",
+    }),
+  });
+  render(<App core={core} />);
+
+  await screen.findByRole("radio", { name: /Use this PC’s login/ });
+  fireEvent.click(
+    screen.getByRole("radio", { name: "Sign in with another account" }),
+  );
+  await act(async () => click("Sign in to Claude"));
+
+  expect(startAccountLogin).toHaveBeenCalledWith("claude-code", "new");
+  expect(startLogin).not.toHaveBeenCalled();
+});
+
+test("tells where a command engine's login comes from and how the daemon gets it", async () => {
+  const { core } = pc({ engines: async () => held("codex") });
+  render(<App core={core} />);
+  await heading("Make your personal assistant");
+
+  expect(
+    await screen.findByText(
+      /Sign in on this PC with “codex login”, then give the daemon that login with “garam-bot engine-login import codex”/,
+    ),
+  ).toBeDefined();
+  expect(
+    screen.queryByRole("radio", { name: /Use this PC’s login/ }),
+  ).toBeNull();
 });
 
 test("waits for a Claude sign-in where this PC has none", async () => {

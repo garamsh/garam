@@ -16,6 +16,10 @@ import (
 // (LOGIN-1 to LOGIN-9).
 const loginsSince = "0.4.0"
 
+// accountLoginsSince is the release whose sessions sign a further
+// account in, or an expired one again (ACCT-5).
+const accountLoginsSince = "0.11.0"
+
 // ClaudeCode is the harness whose login the owner signs in to Claude.
 const ClaudeCode = "claude-code"
 
@@ -47,7 +51,7 @@ type Login = v1alpha1.Login
 // loginsSince is ErrUnsupported, and a place that keeps no login for
 // harness is ErrNoLogin.
 func (c *Client) Login(ctx context.Context, harness string) (Login, error) {
-	return c.login(ctx, http.MethodGet, loginPath(harness), http.StatusOK, nil)
+	return c.login(ctx, loginsSince, http.MethodGet, loginPath(harness), http.StatusOK, nil)
 }
 
 // StartLogin starts a session of harness's login and answers the login
@@ -55,7 +59,21 @@ func (c *Client) Login(ctx context.Context, harness string) (Login, error) {
 // the address to open, or still starting, which the watch then
 // follows (LOGIN-4).
 func (c *Client) StartLogin(ctx context.Context, harness string) (Login, error) {
-	return c.login(ctx, http.MethodPost, loginPath(harness)+"/session", http.StatusCreated, nil)
+	return c.login(ctx, loginsSince, http.MethodPost, loginPath(harness)+"/session", http.StatusCreated, nil)
+}
+
+// StartAccountLogin starts a session that signs in account: v1alpha1.NewAccount
+// adds a further account of harness, and the id of a held account signs
+// that account in again (ACCT-5). A daemon older than accountLoginsSince
+// is ErrUnsupported, an id the place does not hold, or a harness it
+// keeps no accounts of, is ErrNoLogin, and a harness whose sign-in
+// cannot add one is ErrInvalid.
+func (c *Client) StartAccountLogin(ctx context.Context, harness, account string) (Login, error) {
+	body, err := json.Marshal(v1alpha1.LoginSessionStart{Account: account})
+	if err != nil {
+		return Login{}, errorx.Wrap(err, "write the sign-in's request", errorx.KindInternal)
+	}
+	return c.login(ctx, accountLoginsSince, http.MethodPost, loginPath(harness)+"/session", http.StatusCreated, body)
 }
 
 // AnswerLogin hands the session id the code the person pasted and
@@ -66,13 +84,13 @@ func (c *Client) AnswerLogin(ctx context.Context, harness, id, code string) (Log
 	if err != nil {
 		return Login{}, errorx.Wrap(err, "write the code's request", errorx.KindInternal)
 	}
-	return c.login(ctx, http.MethodPost, loginPath(harness)+"/session/code", http.StatusOK, body)
+	return c.login(ctx, loginsSince, http.MethodPost, loginPath(harness)+"/session/code", http.StatusOK, body)
 }
 
 // CancelLogin ends harness's running session as cancelled and answers
 // the login; a session that has ended is left as it is (LOGIN-8).
 func (c *Client) CancelLogin(ctx context.Context, harness string) (Login, error) {
-	return c.login(ctx, http.MethodDelete, loginPath(harness)+"/session", http.StatusOK, nil)
+	return c.login(ctx, loginsSince, http.MethodDelete, loginPath(harness)+"/session", http.StatusOK, nil)
 }
 
 func loginPath(harness string) string {
@@ -80,8 +98,8 @@ func loginPath(harness string) string {
 }
 
 // login makes one call of a login route and reads the login it answers.
-func (c *Client) login(ctx context.Context, method, path string, want int, body []byte) (Login, error) {
-	if err := c.requires(ctx, loginsSince); err != nil {
+func (c *Client) login(ctx context.Context, since, method, path string, want int, body []byte) (Login, error) {
+	if err := c.requires(ctx, since); err != nil {
 		return Login{}, err
 	}
 	a, err := sendBody(ctx, method, path, nil, nil, body)

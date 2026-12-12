@@ -343,7 +343,26 @@ order with their state, and a resting account's resume time. A daemon
 older than release 0.10.0, or a place that keeps no accounts of an
 engine, shows nothing for it. A Bot whose Available condition has the
 reason `AuthExhausted` shows the daemon's message as its sentence.
-Signing a new account in is not here yet (#2643).
+An account of an engine is signed in from there too: "Add an account"
+starts the daemon's session of that engine with the account `new`, and
+an `expired` account's "Sign in again" starts it with the account's id
+(ACCT-5, release 0.11.0). The panel opens the address the session
+answers in the system's browser, shows the one-time code of a device
+sign-in, or takes the code the sign-in page shows, which passes through
+the core in one call and is kept nowhere. A session still starting,
+verifying or waiting on a device code is read again every 2 seconds, and
+the list is read again once it succeeded. A daemon older than 0.11.0
+and a place that keeps no accounts of the engine answer why in the
+panel. The list also shows `claude-code`, where the place keeps further
+Claude accounts.
+
+On the first-run card, a place that keeps Claude accounts makes "Sign in
+with another account" add one (`new`) beside this PC's login instead of
+replacing it. For an engine the owner signs in to with its own command
+(codex, opencode), the card says the command and the
+`garam-bot engine-login import` that hands the daemon that login: the
+import writes the daemon's own folder, so the app does not run it until
+a polkit action allows it (#2702).
 
 ## Signing the bots in to Claude
 

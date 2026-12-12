@@ -1,6 +1,8 @@
 package place_test
 
 import (
+	"encoding/json"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -156,4 +158,62 @@ func TestLogin_OfADaemonOlderThanLoginsIsUnsupportedAndAsksNothing(t *testing.T)
 
 	require.ErrorIs(t, err, place.ErrDaemonOlder)
 	assert.False(t, asked)
+}
+
+// recordingStarts serves the reference daemon but for the session
+// starts, which it keeps the body of and answers as a daemon that keeps
+// accounts of the harness does (ACCT-5).
+func recordingStarts(t *testing.T) *[]string {
+	t.Helper()
+	daemon := reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}})
+	var bodies []string
+	serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || !strings.HasSuffix(r.URL.Path, "/session") {
+			daemon.Handler().ServeHTTP(w, r)
+			return
+		}
+		raw, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, string(raw))
+		var start v1alpha1.LoginSessionStart
+		_ = json.Unmarshal(raw, &start)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(v1alpha1.Login{
+			Harness: place.ClaudeCode, State: v1alpha1.LoginMissing,
+			Session: &v1alpha1.LoginSession{ID: "s1", State: v1alpha1.SessionWaitingForCode, Account: start.Account},
+		})
+	}))
+	return &bodies
+}
+
+func TestLogin_StartsASessionThatAddsAFurtherAccountOrSignsOneInAgain(t *testing.T) {
+	bodies := recordingStarts(t)
+	client := place.New(nil)
+
+	added, err := client.StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount)
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.NewAccount, added.Session.Account)
+	_, err = client.StartAccountLogin(t.Context(), place.ClaudeCode, "work-1")
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{`{"account":"new"}`, `{"account":"work-1"}`}, *bodies)
+}
+
+func TestLogin_AnAccountSessionNeedsADaemonOfTheAccountsRelease(t *testing.T) {
+	serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"versions":[{"version":"v1alpha1","specRelease":"0.10.0"}]}`))
+	}))
+
+	_, err := place.New(nil).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount)
+
+	require.ErrorIs(t, err, place.ErrUnsupported)
+}
+
+func TestLogin_AHarnessWithoutAccountsRefusesAnAccountSession(t *testing.T) {
+	serveOwned(t)
+
+	_, err := place.New(nil).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount)
+
+	require.ErrorIs(t, err, place.ErrNoLogin)
 }

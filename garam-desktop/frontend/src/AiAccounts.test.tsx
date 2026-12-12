@@ -12,6 +12,8 @@ import {
   type AccountsAnswer,
   AccountsState,
   type EngineAccount,
+  type LoginAnswer,
+  LoginState,
 } from "./place";
 import { stubCore } from "./stubCore";
 
@@ -60,7 +62,7 @@ test("lists an engine's accounts with their states and shows a resting one's tim
   expect(await screen.findByText("Codex")).toBeDefined();
   expect(screen.getByText("Work")).toBeDefined();
   expect(screen.getByText(/Resting, resumes 15:04/)).toBeDefined();
-  expect(screen.getByText(/API key · Expired: sign in with/)).toBeDefined();
+  expect(screen.getByText(/API key · Expired/)).toBeDefined();
   expect(screen.queryByText("OpenCode")).toBeNull();
 });
 
@@ -197,4 +199,146 @@ test("a second reorder waits for the first one's answer", async () => {
     ).toBe(false),
   );
   expect(orderAccounts).toHaveBeenCalledTimes(1);
+});
+
+// The daemon's answer to a sign-in whose session is in state.
+const session = (
+  state: string,
+  over: Record<string, unknown> = {},
+): LoginAnswer => ({
+  state: LoginState.LoginRead,
+  detail: "",
+  login: {
+    harness: "codex",
+    state: "missing",
+    session: { id: "s1", state, ...over },
+  } as never,
+});
+
+test("adds an account: starts the session as new, opens the address and shows the one-time code", async () => {
+  const startAccountLogin = vi.fn(async () =>
+    session("waitingForCode", {
+      url: "https://auth.example/device",
+      userCode: "ABCD-1234",
+    }),
+  );
+  const openLink = vi.fn();
+  render(
+    <AiAccounts core={core([account({})], { startAccountLogin, openLink })} />,
+  );
+
+  await screen.findByText("Owner");
+  fireEvent.click(screen.getByRole("button", { name: "Add an account" }));
+
+  expect(await screen.findByText("ABCD-1234")).toBeDefined();
+  expect(startAccountLogin).toHaveBeenCalledWith("codex", "new");
+  expect(openLink).toHaveBeenCalledWith("https://auth.example/device");
+  expect(screen.queryByLabelText("Code from the sign-in page")).toBeNull();
+});
+
+test("signs an expired account in again by its id and reads the list when it succeeds", async () => {
+  const startAccountLogin = vi.fn(async () =>
+    session("waitingForCode", { url: "https://auth.example/a", userCode: "X" }),
+  );
+  const accountLogin = vi.fn(async () => session("succeeded"));
+  let listed = 0;
+  const listAccounts = vi.fn(async (harness: string) => {
+    if (harness !== "codex")
+      return { state: AccountsState.AccountsNone, accounts: [], detail: "" };
+    listed++;
+    return listed === 1
+      ? read([account({ id: "c", label: "Old", state: "expired" })])
+      : read([account({ id: "c", label: "Old" })]);
+  });
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    render(
+      <AiAccounts
+        core={core([], { startAccountLogin, accountLogin, listAccounts })}
+      />,
+    );
+
+    await screen.findByText("Old");
+    expect(
+      screen.queryByRole("button", { name: "Sign in again" }),
+    ).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in again" }));
+    await screen.findByRole("group", { name: "Account sign-in" });
+    expect(startAccountLogin).toHaveBeenCalledWith("codex", "c");
+
+    await vi.advanceTimersByTimeAsync(2_100);
+    expect(await screen.findByText("The account is signed in.")).toBeDefined();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Sign in again" }),
+      ).toBeNull(),
+    );
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a sign-in without a device code takes the pasted code once and forgets it", async () => {
+  const startAccountLogin = async () =>
+    session("waitingForCode", { url: "https://auth.example/p" });
+  const answerAccountLogin = vi.fn(async () => session("verifying"));
+  render(
+    <AiAccounts
+      core={core([account({})], { startAccountLogin, answerAccountLogin })}
+    />,
+  );
+
+  await screen.findByText("Owner");
+  fireEvent.click(screen.getByRole("button", { name: "Add an account" }));
+  const field = await screen.findByLabelText<HTMLInputElement>(
+    "Code from the sign-in page",
+  );
+  fireEvent.change(field, { target: { value: " pasted-code " } });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+  await screen.findByText("Checking the sign-in…");
+  expect(answerAccountLogin).toHaveBeenCalledWith("codex", "s1", "pasted-code");
+  expect(screen.queryByDisplayValue("pasted-code")).toBeNull();
+});
+
+test("says why a daemon cannot sign another account in", async () => {
+  const cancelAccountLogin = vi.fn(async () => session("cancelled"));
+  const startAccountLogin = vi.fn(async () => ({
+    state: LoginState.LoginDaemonOlder,
+    detail: "",
+  }));
+  render(
+    <AiAccounts
+      core={core([account({})], { startAccountLogin, cancelAccountLogin })}
+    />,
+  );
+
+  await screen.findByText("Owner");
+  fireEvent.click(screen.getByRole("button", { name: "Add an account" }));
+  expect(
+    await screen.findByText(/too old to sign in another account/),
+  ).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+  expect(screen.getByRole("button", { name: "Add an account" })).toBeDefined();
+  expect(cancelAccountLogin).not.toHaveBeenCalled();
+});
+
+test("cancelling a running sign-in tells the daemon and closes the panel", async () => {
+  const startAccountLogin = async () =>
+    session("waitingForCode", { url: "https://auth.example/p", userCode: "Z" });
+  const cancelAccountLogin = vi.fn(async () => session("cancelled"));
+  render(
+    <AiAccounts
+      core={core([account({})], { startAccountLogin, cancelAccountLogin })}
+    />,
+  );
+
+  await screen.findByText("Owner");
+  fireEvent.click(screen.getByRole("button", { name: "Add an account" }));
+  await screen.findByText("Z");
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+  expect(cancelAccountLogin).toHaveBeenCalledWith("codex");
+  expect(screen.getByRole("button", { name: "Add an account" })).toBeDefined();
 });

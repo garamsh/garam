@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	automationsqlite "github.com/garamsh/garam/garam-desktop/internal/automation/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
@@ -107,7 +108,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if account == nil {
 		account = AccountOrganizations{}
 	}
-	secrets = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites)
+	secrets = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
+		agent.ReservedEnvironmentName)
 	return Hub{
 		Organizations: organization.NewService(organizationsqlite.New(db), participants, account, parts.Now),
 		Participants:  participants,

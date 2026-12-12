@@ -5,14 +5,13 @@ import (
 	"errors"
 	"slices"
 
-	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 )
 
 // Give keeps the bot's variable before its grant, so a variable the
 // hub cannot keep gives the bot nothing.
 func (s *service) Give(ctx context.Context, id, bot, env string) error {
-	if env != "" && (!envName.MatchString(env) || agent.ReservedEnvironmentName(env)) {
+	if env != "" && (!envName.MatchString(env) || s.reserved(env)) {
 		return ErrEnv
 	}
 	if _, err := s.repository.Get(ctx, id); err != nil {

@@ -109,7 +109,7 @@ func open(t *testing.T, path string, k *keyring, transport http.RoundTripper) hu
 	permissions := permission.NewService(permissionsqlite.New(db), participants, messagesqlite.New(db), time.Now)
 	messages := message.NewService(messagesqlite.New(db), participants, permissions, daemon{}, time.Now)
 	return hub{
-		secrets:  secret.NewService(sqlite.New(db), k, permissions, messages, transport),
+		secrets:  secret.NewService(sqlite.New(db), k, permissions, messages, transport, reservedName),
 		messages: messages,
 		keyring:  k,
 	}
@@ -246,9 +246,7 @@ func TestGive_MarksAUseByEnvironmentVariableNotProtected(t *testing.T) {
 	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann", ""))
 	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "bob", "API_KEY"))
 	require.ErrorIs(t, h.secrets.Give(t.Context(), added.ID, "bob", "API-KEY"), secret.ErrEnv)
-	for _, reserved := range []string{"PATH", "LD_PRELOAD", "ANTHROPIC_API_KEY", "CLAUDE_CONFIG_DIR", "CH_TOKEN_FILE", "HTTPS_PROXY", "http_proxy"} {
-		require.ErrorIs(t, h.secrets.Give(t.Context(), added.ID, "bob", reserved), secret.ErrEnv, reserved)
-	}
+	require.ErrorIs(t, h.secrets.Give(t.Context(), added.ID, "bob", "ANTHROPIC_API_KEY"), secret.ErrEnv, "a name the harness reserves")
 	require.ErrorIs(t, h.secrets.Give(t.Context(), "nothing", "bob", ""), secret.ErrNotFound)
 
 	listed, err := open(t, path, h.keyring, nil).secrets.List(t.Context())
@@ -584,3 +582,6 @@ func TestEnvironment_FollowsAGrantTheOwnerRevokes(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, env, "the variable goes with the grant, however it is revoked")
 }
+
+// reservedName stands for the harness's own list, which the app wiring gives.
+func reservedName(name string) bool { return strings.HasPrefix(name, "ANTHROPIC_") }

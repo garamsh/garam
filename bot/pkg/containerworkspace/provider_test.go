@@ -244,3 +244,23 @@ func TestDataDirArchive_HoldsTheDataDirectoryOpenToEveryUser(t *testing.T) {
 	assert.Equal(t, "workspace/", header.Name)
 	assert.Equal(t, int64(0o777), header.Mode)
 }
+
+func TestCheckLabels_KeepsTheProvidersKeysApartFromTheDaemonsUnderTheSamePrefix(t *testing.T) {
+	daemons := spec()
+	daemons.Labels = map[string]string{
+		"bot.garam.sh/bot-name":   "bot",
+		"bot.garam.sh/bot-uid":    "uid",
+		"bot.garam.sh/attachment": "main",
+		"bot.garam.sh/harness":    "claude-code",
+	}
+	require.NoError(t, checkLabels(daemons), "the labels the daemon's Bot attachments carry")
+
+	_, _, err := provider(t).containerFor("ws", daemons, container.NetworkMode("none"))
+	require.NoError(t, err)
+
+	for _, key := range ownLabels {
+		own := spec()
+		own.Labels = map[string]string{key: "x"}
+		assert.ErrorIs(t, checkLabels(own), v1alpha1.ErrInvalid, key)
+	}
+}

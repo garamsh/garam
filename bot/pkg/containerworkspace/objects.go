@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	// labelPrefix starts the keys the provider marks its objects with. A caller's label may not
-	// start with it (LABEL-1).
+	// labelPrefix starts the keys the provider marks its objects with. A caller may use other keys
+	// under it, as the daemon's bot.garam.sh/bot-name does, and may not use the provider's own.
 	labelPrefix = "bot.garam.sh/"
 	// labelPlace and labelWorkspace hold the place and the name of a workspace, on each of its
 	// objects. A container that lacks either is not the provider's, whatever its name.
@@ -50,11 +50,14 @@ func (p *Provider) networkName() string { return "garam-" + p.cfg.Place + ".net"
 func (p *Provider) dataVolume(name v1alpha1.Name) string   { return p.objectName(name) + "-data" }
 func (p *Provider) helperVolume(name v1alpha1.Name) string { return p.objectName(name) + "-helper" }
 
-// checkLabels refuses a spec whose labels use the provider's own keys.
+// ownLabels are the keys the provider sets itself, which a caller's label may not use (LABEL-1).
+var ownLabels = []string{labelPlace, labelWorkspace, labelSpec, labelLogin}
+
+// checkLabels refuses a spec whose labels use one of the provider's own keys.
 func checkLabels(spec v1alpha1.Spec) error {
 	for key := range spec.Labels {
-		if strings.HasPrefix(key, labelPrefix) {
-			return fmt.Errorf("%w: label %s is under %s, the provider's own", v1alpha1.ErrInvalid, key, labelPrefix)
+		if slices.Contains(ownLabels, key) {
+			return fmt.Errorf("%w: label %s is the provider's own", v1alpha1.ErrInvalid, key)
 		}
 	}
 

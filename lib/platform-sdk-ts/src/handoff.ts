@@ -32,12 +32,12 @@ export const CODE_PARAM = "code";
  * The parameter naming the app a handoff is for (ADR-0135). It names
  * the app by identifier and never by origin: the site maps each one to
  * the origin it is configured with, so no request decides where a code
- * is sent. Absent, it is the console, as before cowork was handed to.
+ * is sent. Absent, it is the console.
  */
 export const APP_PARAM = "app";
 
 /** The apps the site hands a sign-in to. */
-export const HANDOFF_APPS = ["console", "cowork"] as const;
+export const HANDOFF_APPS = ["console"] as const;
 
 export type HandoffApp = (typeof HANDOFF_APPS)[number];
 

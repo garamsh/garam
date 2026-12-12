@@ -1,5 +1,5 @@
 -- An organization's products, the processes that chain and branch
--- after one another and the items that move along them (ADR-0263).
+-- after one another and the items that move along them (ADR-0266).
 -- The model is the desktop hub's (ADR-0219 decisions 14 and 15,
 -- ADR-0234): a product has a manager, a process an owner, and an item
 -- is in one process; a sub-item names its parent. A manager or an

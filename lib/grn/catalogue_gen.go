@@ -99,6 +99,7 @@ var generatedActions = []ActionInfo{
 	{Name: "iam:policy.read", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Iam::Policy"}},
 	{Name: "iam:policy.update", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Iam::Policy"}},
 	{Name: "iam:product.manage", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
+	{Name: "iam:product.order", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:product.read", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:product.work", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
 	{Name: "iam:project.create", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Iam::Project"}},

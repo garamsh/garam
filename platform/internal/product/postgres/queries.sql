@@ -132,3 +132,84 @@ SELECT p.manager_grn, x.owner_grn FROM product_items i
 JOIN product_processes x ON x.id = i.process_id
 JOIN products p ON p.id = i.product_id
 WHERE p.org_grn = @org_grn AND i.id = @id;
+
+-- name: Catalogue :many
+SELECT p.id, p.org_grn, o.name AS org_name, p.name, p.manager_grn, p.promotion_title, p.promotion_summary, p.promotion_intro,
+       p.image_type, (p.image IS NOT NULL)::boolean AS has_image, p.published, p.created_at,
+       (SELECT count(*) FROM product_processes x WHERE x.product_id = p.id)::int AS processes,
+       (SELECT count(*) FROM product_items i WHERE i.product_id = p.id AND i.state <> 'done')::int AS open_items
+FROM products p JOIN orgs o ON o.grn = p.org_grn
+WHERE p.published
+  AND (@query::text = ''
+       OR position(lower(@query::text) in lower(p.promotion_title)) > 0
+       OR position(lower(@query::text) in lower(p.promotion_summary)) > 0
+       OR position(lower(@query::text) in lower(o.name)) > 0)
+ORDER BY p.created_at DESC, p.id
+LIMIT @max;
+
+-- name: Offered :one
+SELECT p.id, p.org_grn, o.name AS org_name, p.name, p.manager_grn, p.promotion_title, p.promotion_summary, p.promotion_intro,
+       p.image_type, (p.image IS NOT NULL)::boolean AS has_image, p.published, p.created_at,
+       (SELECT count(*) FROM product_processes x WHERE x.product_id = p.id)::int AS processes,
+       (SELECT count(*) FROM product_items i WHERE i.product_id = p.id AND i.state <> 'done')::int AS open_items
+FROM products p JOIN orgs o ON o.grn = p.org_grn
+WHERE p.published AND p.id = @id;
+
+-- name: OfferedImage :one
+SELECT image_type, image FROM products WHERE published AND id = @id AND image IS NOT NULL;
+
+-- name: OwnsBot :one
+SELECT EXISTS (SELECT 1 FROM registered_bots b WHERE b.grn = @bot AND b.owner_grn = @owner AND b.state = 'active')::boolean AS owns;
+
+-- name: LockPublished :one
+SELECT id, org_grn, name FROM products WHERE published AND id = @id FOR SHARE;
+
+-- name: InsertOrder :one
+INSERT INTO store_orders (product_id, item_id, maker_org_grn, product_name, placed_by_grn, for_kind, for_grn, title, request)
+VALUES (@product_id, @item_id, @maker_org_grn, @product_name, @placed_by_grn, @for_kind, @for_grn, @title, @request)
+RETURNING id, placed_at;
+
+-- name: PlacedOrders :many
+SELECT id, product_id, item_id, maker_org_grn, product_name, placed_by_grn, for_kind, for_grn, title, request, state, result, placed_at, delivered_at
+FROM store_orders WHERE placed_by_grn = @placed_by ORDER BY placed_at DESC, id LIMIT @max;
+
+-- name: ReceivedOrders :many
+SELECT id, product_id, item_id, maker_org_grn, product_name, placed_by_grn, for_kind, for_grn, title, request, state, result, placed_at, delivered_at
+FROM store_orders
+WHERE maker_org_grn = @org_grn AND (sqlc.narg('product_id')::uuid IS NULL OR product_id = sqlc.narg('product_id')::uuid)
+ORDER BY placed_at DESC, id LIMIT @max;
+
+-- name: GetOrder :one
+SELECT id, product_id, item_id, maker_org_grn, product_name, placed_by_grn, for_kind, for_grn, title, request, state, result, placed_at, delivered_at
+FROM store_orders WHERE id = @id;
+
+-- name: LockOrder :one
+SELECT id, product_id, item_id, maker_org_grn, product_name, placed_by_grn, for_kind, for_grn, title, request, state, result, placed_at, delivered_at
+FROM store_orders WHERE id = @id FOR UPDATE;
+
+-- name: OrderSteps :many
+SELECT m.moved_at,
+       COALESCE((SELECT array_agg(x.name ORDER BY array_position(m.to_processes, x.id))
+                 FROM product_processes x WHERE x.id = ANY (m.to_processes)), '{}')::text[] AS names
+FROM store_orders o JOIN product_moves m ON m.item_id = o.item_id
+WHERE o.id = @id ORDER BY m.moved_at, m.id;
+
+-- name: InsertOrderMessage :one
+INSERT INTO store_order_messages (order_id, author_grn, side, kind, body)
+VALUES (@order_id, @author_grn, @side, @kind, @body) RETURNING id, at;
+
+-- name: OrderMessages :many
+SELECT id, author_grn, side, kind, body, at FROM store_order_messages WHERE order_id = @order_id ORDER BY at, id LIMIT @max;
+
+-- name: DeliverOrderOfItem :exec
+UPDATE store_orders SET state = 'delivered', result = @result, delivered_at = now()
+WHERE item_id = @item_id AND state = 'open';
+
+-- name: ReopenOrder :exec
+UPDATE store_orders SET state = 'open', delivered_at = NULL WHERE id = @id;
+
+-- name: WithdrawOrder :exec
+UPDATE store_orders SET state = 'withdrawn' WHERE id = @id;
+
+-- name: ReopenItem :exec
+UPDATE product_items SET state = 'open', changed_at = now() WHERE id = @id AND state = 'done';

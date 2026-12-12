@@ -1,6 +1,6 @@
 // Package product owns an organization's products: a product with its
 // manager, the processes that chain and branch after one another, and
-// the items that move along them and split into sub-items (ADR-0263).
+// the items that move along them and split into sub-items (ADR-0266).
 //
 // The model and its words are the desktop hub's (ADR-0219 decisions 14
 // and 15, ADR-0234), so the hub and garam.sh agree on what a product,

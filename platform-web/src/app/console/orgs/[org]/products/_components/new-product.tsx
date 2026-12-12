@@ -14,7 +14,7 @@ const initialState: RegistrationState = { status: "idle" };
 /** A member who may manage a product, by GRN and the name shown. */
 export type ManagerChoice = { grn: string; label: string };
 
-/** Makes a product: its name and the member who manages it (ADR-0263). */
+/** Makes a product: its name and the member who manages it (ADR-0266). */
 export function NewProduct({
   org,
   members,

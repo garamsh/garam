@@ -165,4 +165,37 @@ describe("products section", () => {
     expect(screen.getByLabelText("Title in the Store")).toBeVisible();
     expect(screen.getByRole("button", { name: "Show in Store" })).toBeVisible();
   });
+
+  it("lists the orders a product received with their states", async () => {
+    board();
+    server.use(
+      http.get(`${API_URL}/orgs/acme/products/${PRODUCT}/orders`, () =>
+        HttpResponse.json({
+          orders: [
+            {
+              id: "o-1",
+              product: PRODUCT,
+              productName: "Mug",
+              maker: "acme",
+              placedBy: alice.grn,
+              for: "organization",
+              forSubject: acme.grn,
+              title: "Twelve mugs",
+              request: "Blue, please",
+              state: "delivered",
+              result: "Shipped Monday",
+              placedAt: "2026-12-13T00:00:00Z",
+              deliveredAt: "2026-12-14T00:00:00Z",
+            },
+          ],
+        }),
+      ),
+    );
+    await renderServerComponent(ProductPage(params({ tab: "orders" })));
+
+    expect(screen.getByText("Twelve mugs")).toBeVisible();
+    expect(screen.getByText("Delivered")).toBeVisible();
+    expect(screen.getByText("for an organization")).toBeVisible();
+    expect(screen.getByText(/Shipped Monday/)).toBeVisible();
+  });
 });

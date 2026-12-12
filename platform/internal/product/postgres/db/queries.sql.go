@@ -11,6 +11,78 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const catalogue = `-- name: Catalogue :many
+SELECT p.id, p.org_grn, o.name AS org_name, p.name, p.manager_grn, p.promotion_title, p.promotion_summary, p.promotion_intro,
+       p.image_type, (p.image IS NOT NULL)::boolean AS has_image, p.published, p.created_at,
+       (SELECT count(*) FROM product_processes x WHERE x.product_id = p.id)::int AS processes,
+       (SELECT count(*) FROM product_items i WHERE i.product_id = p.id AND i.state <> 'done')::int AS open_items
+FROM products p JOIN orgs o ON o.grn = p.org_grn
+WHERE p.published
+  AND ($1::text = ''
+       OR position(lower($1::text) in lower(p.promotion_title)) > 0
+       OR position(lower($1::text) in lower(p.promotion_summary)) > 0
+       OR position(lower($1::text) in lower(o.name)) > 0)
+ORDER BY p.created_at DESC, p.id
+LIMIT $2
+`
+
+type CatalogueParams struct {
+	Query string
+	Max   int32
+}
+
+type CatalogueRow struct {
+	ID               pgtype.UUID
+	OrgGrn           string
+	OrgName          string
+	Name             string
+	ManagerGrn       string
+	PromotionTitle   string
+	PromotionSummary string
+	PromotionIntro   string
+	ImageType        string
+	HasImage         bool
+	Published        bool
+	CreatedAt        pgtype.Timestamptz
+	Processes        int32
+	OpenItems        int32
+}
+
+func (q *Queries) Catalogue(ctx context.Context, arg CatalogueParams) ([]CatalogueRow, error) {
+	rows, err := q.db.Query(ctx, catalogue, arg.Query, arg.Max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CatalogueRow
+	for rows.Next() {
+		var i CatalogueRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrgGrn,
+			&i.OrgName,
+			&i.Name,
+			&i.ManagerGrn,
+			&i.PromotionTitle,
+			&i.PromotionSummary,
+			&i.PromotionIntro,
+			&i.ImageType,
+			&i.HasImage,
+			&i.Published,
+			&i.CreatedAt,
+			&i.Processes,
+			&i.OpenItems,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const clearNext = `-- name: ClearNext :exec
 DELETE FROM product_process_next WHERE process_id = $1
 `
@@ -62,6 +134,21 @@ func (q *Queries) DeleteProduct(ctx context.Context, arg DeleteProductParams) (i
 	return result.RowsAffected(), nil
 }
 
+const deliverOrderOfItem = `-- name: DeliverOrderOfItem :exec
+UPDATE store_orders SET state = 'delivered', result = $1, delivered_at = now()
+WHERE item_id = $2 AND state = 'open'
+`
+
+type DeliverOrderOfItemParams struct {
+	Result string
+	ItemID pgtype.UUID
+}
+
+func (q *Queries) DeliverOrderOfItem(ctx context.Context, arg DeliverOrderOfItemParams) error {
+	_, err := q.db.Exec(ctx, deliverOrderOfItem, arg.Result, arg.ItemID)
+	return err
+}
+
 const getItem = `-- name: GetItem :one
 SELECT i.id, i.product_id, i.process_id, i.parent_id, i.title, i.content, i.state, i.changed_at
 FROM product_items i JOIN products p ON p.id = i.product_id
@@ -96,6 +183,33 @@ func (q *Queries) GetItem(ctx context.Context, arg GetItemParams) (GetItemRow, e
 		&i.Content,
 		&i.State,
 		&i.ChangedAt,
+	)
+	return i, err
+}
+
+const getOrder = `-- name: GetOrder :one
+SELECT id, product_id, item_id, maker_org_grn, product_name, placed_by_grn, for_kind, for_grn, title, request, state, result, placed_at, delivered_at
+FROM store_orders WHERE id = $1
+`
+
+func (q *Queries) GetOrder(ctx context.Context, id pgtype.UUID) (StoreOrder, error) {
+	row := q.db.QueryRow(ctx, getOrder, id)
+	var i StoreOrder
+	err := row.Scan(
+		&i.ID,
+		&i.ProductID,
+		&i.ItemID,
+		&i.MakerOrgGrn,
+		&i.ProductName,
+		&i.PlacedByGrn,
+		&i.ForKind,
+		&i.ForGrn,
+		&i.Title,
+		&i.Request,
+		&i.State,
+		&i.Result,
+		&i.PlacedAt,
+		&i.DeliveredAt,
 	)
 	return i, err
 }
@@ -249,6 +363,77 @@ type InsertNextParams struct {
 func (q *Queries) InsertNext(ctx context.Context, arg InsertNextParams) error {
 	_, err := q.db.Exec(ctx, insertNext, arg.ProcessID, arg.NextID, arg.Position)
 	return err
+}
+
+const insertOrder = `-- name: InsertOrder :one
+INSERT INTO store_orders (product_id, item_id, maker_org_grn, product_name, placed_by_grn, for_kind, for_grn, title, request)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING id, placed_at
+`
+
+type InsertOrderParams struct {
+	ProductID   pgtype.UUID
+	ItemID      pgtype.UUID
+	MakerOrgGrn string
+	ProductName string
+	PlacedByGrn string
+	ForKind     string
+	ForGrn      string
+	Title       string
+	Request     string
+}
+
+type InsertOrderRow struct {
+	ID       pgtype.UUID
+	PlacedAt pgtype.Timestamptz
+}
+
+func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) (InsertOrderRow, error) {
+	row := q.db.QueryRow(ctx, insertOrder,
+		arg.ProductID,
+		arg.ItemID,
+		arg.MakerOrgGrn,
+		arg.ProductName,
+		arg.PlacedByGrn,
+		arg.ForKind,
+		arg.ForGrn,
+		arg.Title,
+		arg.Request,
+	)
+	var i InsertOrderRow
+	err := row.Scan(&i.ID, &i.PlacedAt)
+	return i, err
+}
+
+const insertOrderMessage = `-- name: InsertOrderMessage :one
+INSERT INTO store_order_messages (order_id, author_grn, side, kind, body)
+VALUES ($1, $2, $3, $4, $5) RETURNING id, at
+`
+
+type InsertOrderMessageParams struct {
+	OrderID   pgtype.UUID
+	AuthorGrn string
+	Side      string
+	Kind      string
+	Body      string
+}
+
+type InsertOrderMessageRow struct {
+	ID pgtype.UUID
+	At pgtype.Timestamptz
+}
+
+func (q *Queries) InsertOrderMessage(ctx context.Context, arg InsertOrderMessageParams) (InsertOrderMessageRow, error) {
+	row := q.db.QueryRow(ctx, insertOrderMessage,
+		arg.OrderID,
+		arg.AuthorGrn,
+		arg.Side,
+		arg.Kind,
+		arg.Body,
+	)
+	var i InsertOrderMessageRow
+	err := row.Scan(&i.ID, &i.At)
+	return i, err
 }
 
 const insertProcess = `-- name: InsertProcess :one
@@ -427,6 +612,33 @@ func (q *Queries) LockItem(ctx context.Context, id pgtype.UUID) (LockItemRow, er
 	return i, err
 }
 
+const lockOrder = `-- name: LockOrder :one
+SELECT id, product_id, item_id, maker_org_grn, product_name, placed_by_grn, for_kind, for_grn, title, request, state, result, placed_at, delivered_at
+FROM store_orders WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockOrder(ctx context.Context, id pgtype.UUID) (StoreOrder, error) {
+	row := q.db.QueryRow(ctx, lockOrder, id)
+	var i StoreOrder
+	err := row.Scan(
+		&i.ID,
+		&i.ProductID,
+		&i.ItemID,
+		&i.MakerOrgGrn,
+		&i.ProductName,
+		&i.PlacedByGrn,
+		&i.ForKind,
+		&i.ForGrn,
+		&i.Title,
+		&i.Request,
+		&i.State,
+		&i.Result,
+		&i.PlacedAt,
+		&i.DeliveredAt,
+	)
+	return i, err
+}
+
 const lockProduct = `-- name: LockProduct :one
 SELECT published FROM products WHERE org_grn = $1 AND id = $2 FOR UPDATE
 `
@@ -441,6 +653,23 @@ func (q *Queries) LockProduct(ctx context.Context, arg LockProductParams) (bool,
 	var published bool
 	err := row.Scan(&published)
 	return published, err
+}
+
+const lockPublished = `-- name: LockPublished :one
+SELECT id, org_grn, name FROM products WHERE published AND id = $1 FOR SHARE
+`
+
+type LockPublishedRow struct {
+	ID     pgtype.UUID
+	OrgGrn string
+	Name   string
+}
+
+func (q *Queries) LockPublished(ctx context.Context, id pgtype.UUID) (LockPublishedRow, error) {
+	row := q.db.QueryRow(ctx, lockPublished, id)
+	var i LockPublishedRow
+	err := row.Scan(&i.ID, &i.OrgGrn, &i.Name)
+	return i, err
 }
 
 const lockSiblings = `-- name: LockSiblings :many
@@ -477,6 +706,209 @@ func (q *Queries) LockSiblings(ctx context.Context, parentID pgtype.UUID) ([]Loc
 			&i.Content,
 			&i.State,
 			&i.ChangedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const offered = `-- name: Offered :one
+SELECT p.id, p.org_grn, o.name AS org_name, p.name, p.manager_grn, p.promotion_title, p.promotion_summary, p.promotion_intro,
+       p.image_type, (p.image IS NOT NULL)::boolean AS has_image, p.published, p.created_at,
+       (SELECT count(*) FROM product_processes x WHERE x.product_id = p.id)::int AS processes,
+       (SELECT count(*) FROM product_items i WHERE i.product_id = p.id AND i.state <> 'done')::int AS open_items
+FROM products p JOIN orgs o ON o.grn = p.org_grn
+WHERE p.published AND p.id = $1
+`
+
+type OfferedRow struct {
+	ID               pgtype.UUID
+	OrgGrn           string
+	OrgName          string
+	Name             string
+	ManagerGrn       string
+	PromotionTitle   string
+	PromotionSummary string
+	PromotionIntro   string
+	ImageType        string
+	HasImage         bool
+	Published        bool
+	CreatedAt        pgtype.Timestamptz
+	Processes        int32
+	OpenItems        int32
+}
+
+func (q *Queries) Offered(ctx context.Context, id pgtype.UUID) (OfferedRow, error) {
+	row := q.db.QueryRow(ctx, offered, id)
+	var i OfferedRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrgGrn,
+		&i.OrgName,
+		&i.Name,
+		&i.ManagerGrn,
+		&i.PromotionTitle,
+		&i.PromotionSummary,
+		&i.PromotionIntro,
+		&i.ImageType,
+		&i.HasImage,
+		&i.Published,
+		&i.CreatedAt,
+		&i.Processes,
+		&i.OpenItems,
+	)
+	return i, err
+}
+
+const offeredImage = `-- name: OfferedImage :one
+SELECT image_type, image FROM products WHERE published AND id = $1 AND image IS NOT NULL
+`
+
+type OfferedImageRow struct {
+	ImageType string
+	Image     []byte
+}
+
+func (q *Queries) OfferedImage(ctx context.Context, id pgtype.UUID) (OfferedImageRow, error) {
+	row := q.db.QueryRow(ctx, offeredImage, id)
+	var i OfferedImageRow
+	err := row.Scan(&i.ImageType, &i.Image)
+	return i, err
+}
+
+const orderMessages = `-- name: OrderMessages :many
+SELECT id, author_grn, side, kind, body, at FROM store_order_messages WHERE order_id = $1 ORDER BY at, id LIMIT $2
+`
+
+type OrderMessagesParams struct {
+	OrderID pgtype.UUID
+	Max     int32
+}
+
+type OrderMessagesRow struct {
+	ID        pgtype.UUID
+	AuthorGrn string
+	Side      string
+	Kind      string
+	Body      string
+	At        pgtype.Timestamptz
+}
+
+func (q *Queries) OrderMessages(ctx context.Context, arg OrderMessagesParams) ([]OrderMessagesRow, error) {
+	rows, err := q.db.Query(ctx, orderMessages, arg.OrderID, arg.Max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OrderMessagesRow
+	for rows.Next() {
+		var i OrderMessagesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AuthorGrn,
+			&i.Side,
+			&i.Kind,
+			&i.Body,
+			&i.At,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const orderSteps = `-- name: OrderSteps :many
+SELECT m.moved_at,
+       COALESCE((SELECT array_agg(x.name ORDER BY array_position(m.to_processes, x.id))
+                 FROM product_processes x WHERE x.id = ANY (m.to_processes)), '{}')::text[] AS names
+FROM store_orders o JOIN product_moves m ON m.item_id = o.item_id
+WHERE o.id = $1 ORDER BY m.moved_at, m.id
+`
+
+type OrderStepsRow struct {
+	MovedAt pgtype.Timestamptz
+	Names   []string
+}
+
+func (q *Queries) OrderSteps(ctx context.Context, id pgtype.UUID) ([]OrderStepsRow, error) {
+	rows, err := q.db.Query(ctx, orderSteps, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OrderStepsRow
+	for rows.Next() {
+		var i OrderStepsRow
+		if err := rows.Scan(&i.MovedAt, &i.Names); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ownsBot = `-- name: OwnsBot :one
+SELECT EXISTS (SELECT 1 FROM registered_bots b WHERE b.grn = $1 AND b.owner_grn = $2 AND b.state = 'active')::boolean AS owns
+`
+
+type OwnsBotParams struct {
+	Bot   string
+	Owner string
+}
+
+func (q *Queries) OwnsBot(ctx context.Context, arg OwnsBotParams) (bool, error) {
+	row := q.db.QueryRow(ctx, ownsBot, arg.Bot, arg.Owner)
+	var owns bool
+	err := row.Scan(&owns)
+	return owns, err
+}
+
+const placedOrders = `-- name: PlacedOrders :many
+SELECT id, product_id, item_id, maker_org_grn, product_name, placed_by_grn, for_kind, for_grn, title, request, state, result, placed_at, delivered_at
+FROM store_orders WHERE placed_by_grn = $1 ORDER BY placed_at DESC, id LIMIT $2
+`
+
+type PlacedOrdersParams struct {
+	PlacedBy string
+	Max      int32
+}
+
+func (q *Queries) PlacedOrders(ctx context.Context, arg PlacedOrdersParams) ([]StoreOrder, error) {
+	rows, err := q.db.Query(ctx, placedOrders, arg.PlacedBy, arg.Max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StoreOrder
+	for rows.Next() {
+		var i StoreOrder
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProductID,
+			&i.ItemID,
+			&i.MakerOrgGrn,
+			&i.ProductName,
+			&i.PlacedByGrn,
+			&i.ForKind,
+			&i.ForGrn,
+			&i.Title,
+			&i.Request,
+			&i.State,
+			&i.Result,
+			&i.PlacedAt,
+			&i.DeliveredAt,
 		); err != nil {
 			return nil, err
 		}
@@ -660,6 +1092,72 @@ func (q *Queries) ProductProcesses(ctx context.Context, productID pgtype.UUID) (
 	return items, nil
 }
 
+const receivedOrders = `-- name: ReceivedOrders :many
+SELECT id, product_id, item_id, maker_org_grn, product_name, placed_by_grn, for_kind, for_grn, title, request, state, result, placed_at, delivered_at
+FROM store_orders
+WHERE maker_org_grn = $1 AND ($2::uuid IS NULL OR product_id = $2::uuid)
+ORDER BY placed_at DESC, id LIMIT $3
+`
+
+type ReceivedOrdersParams struct {
+	OrgGrn    string
+	ProductID pgtype.UUID
+	Max       int32
+}
+
+func (q *Queries) ReceivedOrders(ctx context.Context, arg ReceivedOrdersParams) ([]StoreOrder, error) {
+	rows, err := q.db.Query(ctx, receivedOrders, arg.OrgGrn, arg.ProductID, arg.Max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StoreOrder
+	for rows.Next() {
+		var i StoreOrder
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProductID,
+			&i.ItemID,
+			&i.MakerOrgGrn,
+			&i.ProductName,
+			&i.PlacedByGrn,
+			&i.ForKind,
+			&i.ForGrn,
+			&i.Title,
+			&i.Request,
+			&i.State,
+			&i.Result,
+			&i.PlacedAt,
+			&i.DeliveredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reopenItem = `-- name: ReopenItem :exec
+UPDATE product_items SET state = 'open', changed_at = now() WHERE id = $1 AND state = 'done'
+`
+
+func (q *Queries) ReopenItem(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, reopenItem, id)
+	return err
+}
+
+const reopenOrder = `-- name: ReopenOrder :exec
+UPDATE store_orders SET state = 'open', delivered_at = NULL WHERE id = $1
+`
+
+func (q *Queries) ReopenOrder(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, reopenOrder, id)
+	return err
+}
+
 const resolvesParticipant = `-- name: ResolvesParticipant :one
 SELECT (
     EXISTS (SELECT 1 FROM org_members m WHERE m.org_grn = $1 AND m.user_grn = $2)
@@ -806,5 +1304,14 @@ func (q *Queries) UpsertItem(ctx context.Context, arg UpsertItemParams) error {
 		arg.State,
 		arg.ChangedAt,
 	)
+	return err
+}
+
+const withdrawOrder = `-- name: WithdrawOrder :exec
+UPDATE store_orders SET state = 'withdrawn' WHERE id = $1
+`
+
+func (q *Queries) WithdrawOrder(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, withdrawOrder, id)
 	return err
 }

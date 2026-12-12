@@ -5,11 +5,14 @@ import type { components } from "@garam/platform-sdk-ts/api";
 
 import { orgPath, refusableRead, type RefusableRead } from "./orgs";
 
-/** An organization's product, its process and an item on its board (ADR-0263). */
+/** An organization's product, its process and an item on its board (ADR-0266). */
 export type Product = components["schemas"]["Product"];
 export type ProductProcess = components["schemas"]["ProductProcess"];
 export type ProductItem = components["schemas"]["ProductItem"];
 export type ProductBoard = components["schemas"]["ProductBoard"];
+
+/** An order a product of the organization received (ADR-0267). */
+export type ProductOrder = components["schemas"]["Order"];
 
 type ProductList = components["schemas"]["ProductList"];
 
@@ -91,5 +94,40 @@ export function lookupProductBoard(
       `/orgs/${orgPath(org)}/products/${encodeURIComponent(product)}/board`,
       ProductBoardParser,
     ),
+  );
+}
+
+const OrderParser = parserFor<ProductOrder>()(
+  z.object({
+    id: z.string(),
+    product: z.string().optional(),
+    productName: z.string(),
+    maker: z.string(),
+    placedBy: z.string(),
+    for: z.enum(["me", "organization", "bot"]),
+    forSubject: z.string(),
+    title: z.string(),
+    request: z.string(),
+    state: z.enum(["open", "delivered", "withdrawn"]),
+    result: z.string(),
+    placedAt: z.string(),
+    deliveredAt: z.string().optional(),
+  }),
+);
+
+const OrderListParser = parserFor<components["schemas"]["OrderList"]>()(
+  z.object({ orders: z.array(OrderParser) }),
+);
+
+/** The orders a product received, newest first (`iam:product.read`). */
+export function lookupProductOrders(
+  org: string,
+  product: string,
+): Promise<RefusableRead<ProductOrder[]>> {
+  return refusableRead(
+    garamFetchAuthenticated(
+      `/orgs/${orgPath(org)}/products/${encodeURIComponent(product)}/orders`,
+      OrderListParser,
+    ).then((list) => list.orders),
   );
 }

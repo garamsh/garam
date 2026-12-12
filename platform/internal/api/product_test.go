@@ -26,6 +26,10 @@ type memoryProducts struct {
 	processes []*product.Process
 	items     []*product.Item
 	known     map[string]bool
+	orders    []*product.Order
+	messages  map[string][]product.Message
+	bots      map[string]string
+	itemOf    map[string]string
 }
 
 func (m *memoryProducts) id(kind string, n int) string { return kind + "-" + strconv.Itoa(n) }
@@ -303,7 +307,9 @@ func (m *memoryProducts) Finish(_ context.Context, _ grn.GRN, by, id string) (pr
 	if err != nil {
 		return product.Item{}, err
 	}
-	return m.apply(c, id), nil
+	done := m.apply(c, id)
+	m.deliver(done)
+	return done, nil
 }
 
 type productFixture struct {
@@ -314,10 +320,10 @@ type productFixture struct {
 func newProductFixture(t *testing.T) *productFixture {
 	t.Helper()
 	f := newRegistrationFixture(t)
-	store := &memoryProducts{known: map[string]bool{
+	store := &memoryProducts{messages: map[string][]product.Message{}, bots: map[string]string{}, itemOf: map[string]string{}, known: map[string]bool{
 		userGRNOf("member-sub").String(): true, userGRNOf("reader-sub").String(): true, userGRNOf("admin-sub").String(): true,
 	}}
-	f.server.WithProducts(store)
+	f.server.WithProducts(store).WithMarket(store)
 	for _, sub := range []string{"admin-sub", "member-sub", "reader-sub"} {
 		f.allowed[permission{userGRNOf(sub), org.ActionProductRead}] = true
 	}
@@ -325,6 +331,7 @@ func newProductFixture(t *testing.T) *productFixture {
 		f.allowed[permission{userGRNOf(sub), org.ActionProductWork}] = true
 	}
 	f.allowed[permission{userGRNOf("admin-sub"), org.ActionProductManage}] = true
+	f.allowed[permission{userGRNOf("admin-sub"), org.ActionProductOrder}] = true
 	f.answers(func(q policydecision.Question) (bool, error) { return f.allowed[permission{q.Subject, q.Action}], nil })
 	return &productFixture{registrationFixture: f, store: store}
 }
@@ -388,7 +395,7 @@ func TestProducts_AnItemFlowsAlongTheBoardForItsOwnerAndTheManager(t *testing.T)
 	rec = f.do(t, "POST", f.path("/product-items"), `{"process":"`+plan.Id+`","title":"0.1 scope"}`, f.member)
 	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
 	item := decodeBody[apigen.ProductItem](t, rec)
-	assert.Equal(t, apigen.Open, item.State)
+	assert.Equal(t, apigen.ProductItemStateOpen, item.State)
 	// a reader holds no permission to work the board, whoever owns the process.
 	rec = f.do(t, "POST", f.path("/product-items"), `{"process":"`+review.Id+`","title":"x"}`, f.reader)
 	assert.Equal(t, http.StatusForbidden, rec.Code)
@@ -404,7 +411,7 @@ func TestProducts_AnItemFlowsAlongTheBoardForItsOwnerAndTheManager(t *testing.T)
 	assert.Equal(t, http.StatusForbidden, f.do(t, "POST", f.path("/product-items/"+item.Id+"/finish"), "", f.reader).Code)
 	rec = f.do(t, "POST", f.path("/product-items/"+item.Id+"/finish"), "", f.admin)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-	assert.Equal(t, apigen.Done, decodeBody[apigen.ProductItem](t, rec).State)
+	assert.Equal(t, apigen.ProductItemStateDone, decodeBody[apigen.ProductItem](t, rec).State)
 	assert.Equal(t, http.StatusConflict, f.do(t, "PATCH", f.path("/product-items/"+item.Id), `{"title":"again"}`, f.admin).Code, "a done item is not changed")
 
 	rec = f.do(t, "GET", f.path("/products/"+p.Id+"/board"), "", f.reader)

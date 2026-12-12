@@ -160,9 +160,11 @@ export {
 } from "./api/bot-requests";
 export {
   lookupProductBoard,
+  lookupProductOrders,
   lookupProducts,
   type Product,
   type ProductBoard,
+  type ProductOrder,
   type ProductItem,
   type ProductProcess,
 } from "./api/products";

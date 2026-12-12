@@ -1,4 +1,4 @@
-// The words of an organization's Products screens (ADR-0263), in
+// The words of an organization's Products screens (ADR-0266), in
 // English. Merged into `en` in en.ts.
 export const productsEn = {
   "products.title": "Products",
@@ -22,6 +22,16 @@ export const productsEn = {
   "products.tabs": "Product",
   "products.tab.work": "Work",
   "products.tab.about": "About",
+  "products.tab.orders": "Orders",
+  "products.orders.empty": "No order yet.",
+  "products.orders.for.me": "for a person",
+  "products.orders.for.organization": "for an organization",
+  "products.orders.for.bot": "for a bot",
+  "products.orders.state.open": "Open",
+  "products.orders.state.delivered": "Delivered",
+  "products.orders.state.withdrawn": "Withdrawn",
+  "products.orders.request": "Request",
+  "products.orders.result": "Result",
   "products.state.open": "Working",
   "products.state.waiting": "Waiting",
   "products.state.done": "Done",

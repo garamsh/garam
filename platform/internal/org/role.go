@@ -163,14 +163,17 @@ const (
 	// The member's own answer is theirs and asks nothing of it.
 	ActionBotRequest = "iam:bot.request"
 
-	// The organization's products (ADR-0263). Reading them, their board
+	// The organization's products (ADR-0266). Reading them, their board
 	// and the orders they received is ActionProductRead and working the
 	// board is ActionProductWork, both a member's; making, changing,
 	// publishing and removing a product and its processes is
-	// ActionProductManage, an administrator's.
+	// ActionProductManage, an administrator's. Ordering from the Store
+	// in the organization's name is ActionProductOrder, also an
+	// administrator's (ADR-0267).
 	ActionProductRead   = "iam:product.read"
 	ActionProductWork   = "iam:product.work"
 	ActionProductManage = "iam:product.manage"
+	ActionProductOrder  = "iam:product.order"
 
 	// Reading the agents an org holds and watching one work. The org
 	// owns the constants for the reason it owns the policy ones: the
@@ -269,7 +272,7 @@ var actions = []string{
 	ActionInstallationDelete,
 	ActionInstanceRead, ActionInstanceRegister, ActionInstanceUpdate,
 	ActionInstanceReissue, ActionInstanceDelete, ActionBotPlace, ActionBotRead, ActionBotRegister, ActionBotRequest,
-	ActionProductRead, ActionProductWork, ActionProductManage,
+	ActionProductRead, ActionProductWork, ActionProductManage, ActionProductOrder,
 	ActionAgentWatch, ActionAgentRename, ActionAgentCreate,
 	ActionAgentConfigure, ActionAgentRecover, ActionAgentEnroll, ActionAgentReplace,
 	ActionAgentTemplateRead, ActionAgentTemplatePublish,
@@ -336,6 +339,7 @@ var machineActions = []struct {
 	{ActionProductRead, false},
 	{ActionProductWork, false},
 	{ActionProductManage, false},
+	{ActionProductOrder, false},
 	{ActionAgentRename, true},
 	{ActionAgentCreate, true},
 	{ActionAgentConfigure, false},

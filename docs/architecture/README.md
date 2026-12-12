@@ -2208,3 +2208,9 @@ ADRs:
   along them and a promotion; `iam:product.read`, `.work` and `.manage`
   decide who reads, works and manages; the console shows them under
   Products; accepted (#2818)
+- [0267](./adr/0267-the-store-lists-published-products-and-an-order-is-an-item-on-the-makers-board-placed-for-a-person-an-organization-or-a-bot.md)
+  — the Store lists every published product to any signed-in person; an
+  order is an item at the product's first process placed for a person,
+  an organization (`iam:product.order`) or a bot, delivered with the
+  item's content, reopened by an ask for changes, with a conversation;
+  accepted (#2819, #2818)

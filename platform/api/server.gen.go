@@ -1222,6 +1222,105 @@ func (e OperatorKeyState) Valid() bool {
 	}
 }
 
+// Defines values for OrderFor.
+const (
+	OrderForBot          OrderFor = "bot"
+	OrderForMe           OrderFor = "me"
+	OrderForOrganization OrderFor = "organization"
+)
+
+// Valid indicates whether the value is a known member of the OrderFor enum.
+func (e OrderFor) Valid() bool {
+	switch e {
+	case OrderForBot:
+		return true
+	case OrderForMe:
+		return true
+	case OrderForOrganization:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrderState.
+const (
+	OrderStateDelivered OrderState = "delivered"
+	OrderStateOpen      OrderState = "open"
+	OrderStateWithdrawn OrderState = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the OrderState enum.
+func (e OrderState) Valid() bool {
+	switch e {
+	case OrderStateDelivered:
+		return true
+	case OrderStateOpen:
+		return true
+	case OrderStateWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrderDraftFor.
+const (
+	OrderDraftForBot          OrderDraftFor = "bot"
+	OrderDraftForMe           OrderDraftFor = "me"
+	OrderDraftForOrganization OrderDraftFor = "organization"
+)
+
+// Valid indicates whether the value is a known member of the OrderDraftFor enum.
+func (e OrderDraftFor) Valid() bool {
+	switch e {
+	case OrderDraftForBot:
+		return true
+	case OrderDraftForMe:
+		return true
+	case OrderDraftForOrganization:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrderMessageKind.
+const (
+	Change  OrderMessageKind = "change"
+	Message OrderMessageKind = "message"
+)
+
+// Valid indicates whether the value is a known member of the OrderMessageKind enum.
+func (e OrderMessageKind) Valid() bool {
+	switch e {
+	case Change:
+		return true
+	case Message:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrderMessageSide.
+const (
+	Maker   OrderMessageSide = "maker"
+	Orderer OrderMessageSide = "orderer"
+)
+
+// Valid indicates whether the value is a known member of the OrderMessageSide enum.
+func (e OrderMessageSide) Valid() bool {
+	switch e {
+	case Maker:
+		return true
+	case Orderer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PermissionBasis.
 const (
 	BasisOperation       PermissionBasis = "operation"
@@ -1332,19 +1431,19 @@ func (e PolicyStatus) Valid() bool {
 
 // Defines values for ProductItemState.
 const (
-	Done    ProductItemState = "done"
-	Open    ProductItemState = "open"
-	Waiting ProductItemState = "waiting"
+	ProductItemStateDone    ProductItemState = "done"
+	ProductItemStateOpen    ProductItemState = "open"
+	ProductItemStateWaiting ProductItemState = "waiting"
 )
 
 // Valid indicates whether the value is a known member of the ProductItemState enum.
 func (e ProductItemState) Valid() bool {
 	switch e {
-	case Done:
+	case ProductItemStateDone:
 		return true
-	case Open:
+	case ProductItemStateOpen:
 		return true
-	case Waiting:
+	case ProductItemStateWaiting:
 		return true
 	default:
 		return false
@@ -1413,22 +1512,22 @@ func (e ReportConnectorMode) Valid() bool {
 
 // Defines values for ReportedObjectKind.
 const (
-	Bot            ReportedObjectKind = "Bot"
-	BotPool        ReportedObjectKind = "BotPool"
-	Workspace      ReportedObjectKind = "Workspace"
-	WorkspaceClass ReportedObjectKind = "WorkspaceClass"
+	ReportedObjectKindBot            ReportedObjectKind = "Bot"
+	ReportedObjectKindBotPool        ReportedObjectKind = "BotPool"
+	ReportedObjectKindWorkspace      ReportedObjectKind = "Workspace"
+	ReportedObjectKindWorkspaceClass ReportedObjectKind = "WorkspaceClass"
 )
 
 // Valid indicates whether the value is a known member of the ReportedObjectKind enum.
 func (e ReportedObjectKind) Valid() bool {
 	switch e {
-	case Bot:
+	case ReportedObjectKindBot:
 		return true
-	case BotPool:
+	case ReportedObjectKindBotPool:
 		return true
-	case Workspace:
+	case ReportedObjectKindWorkspace:
 		return true
-	case WorkspaceClass:
+	case ReportedObjectKindWorkspaceClass:
 		return true
 	default:
 		return false
@@ -3144,6 +3243,89 @@ type OperatorRegistration struct {
 	Name *OperatorName `json:"name,omitempty"`
 }
 
+// Order defines model for Order.
+type Order struct {
+	DeliveredAt *time.Time `json:"deliveredAt,omitempty"`
+	For         OrderFor   `json:"for"`
+
+	// ForSubject The GRN the order is placed in the name of.
+	ForSubject string `json:"forSubject"`
+	Id         string `json:"id"`
+
+	// Maker The maker organization's identifier.
+	Maker    string    `json:"maker"`
+	PlacedAt time.Time `json:"placedAt"`
+
+	// PlacedBy The GRN of the person who placed it.
+	PlacedBy string `json:"placedBy"`
+
+	// Product The product ordered; left out once its maker removed it.
+	Product     *string    `json:"product,omitempty"`
+	ProductName string     `json:"productName"`
+	Request     string     `json:"request"`
+	Result      string     `json:"result"`
+	State       OrderState `json:"state"`
+	Title       string     `json:"title"`
+}
+
+// OrderFor defines model for Order.For.
+type OrderFor string
+
+// OrderState defines model for Order.State.
+type OrderState string
+
+// OrderDetail defines model for OrderDetail.
+type OrderDetail struct {
+	Messages []OrderMessage `json:"messages"`
+	Order    Order          `json:"order"`
+	Steps    []OrderStep    `json:"steps"`
+}
+
+// OrderDraft defines model for OrderDraft.
+type OrderDraft struct {
+	For     OrderDraftFor `json:"for"`
+	Request *string       `json:"request,omitempty"`
+
+	// Subject The organization's identifier or the bot's GRN the order is placed for; left out for `me`.
+	Subject *string `json:"subject,omitempty"`
+	Title   string  `json:"title"`
+}
+
+// OrderDraftFor defines model for OrderDraft.For.
+type OrderDraftFor string
+
+// OrderList defines model for OrderList.
+type OrderList struct {
+	Orders []Order `json:"orders"`
+}
+
+// OrderMessage defines model for OrderMessage.
+type OrderMessage struct {
+	At     time.Time        `json:"at"`
+	Author string           `json:"author"`
+	Body   string           `json:"body"`
+	Id     string           `json:"id"`
+	Kind   OrderMessageKind `json:"kind"`
+	Side   OrderMessageSide `json:"side"`
+}
+
+// OrderMessageKind defines model for OrderMessage.Kind.
+type OrderMessageKind string
+
+// OrderMessageSide defines model for OrderMessage.Side.
+type OrderMessageSide string
+
+// OrderMessageDraft defines model for OrderMessageDraft.
+type OrderMessageDraft struct {
+	Body string `json:"body"`
+}
+
+// OrderStep defines model for OrderStep.
+type OrderStep struct {
+	At      time.Time `json:"at"`
+	Process string    `json:"process"`
+}
+
 // OrgConsent One organization's view of a cross-organization consent relation (ADR-0035), from the side the path names: `orgGrn` is the other organization, and each half says whether that side's grant stands. `stands` is both halves at once — the only state under which a message crosses.
 type OrgConsent struct {
 	// GrantedHere The path organization's half stands.
@@ -3740,6 +3922,28 @@ type SessionToken struct {
 // SessionTokenTokenType defines model for SessionToken.TokenType.
 type SessionTokenTokenType string
 
+// StoreProduct defines model for StoreProduct.
+type StoreProduct struct {
+	CreatedAt time.Time `json:"createdAt"`
+	HasImage  bool      `json:"hasImage"`
+	Id        string    `json:"id"`
+
+	// Introduction The introduction; the listing leaves it empty.
+	Introduction string `json:"introduction"`
+	Name         string `json:"name"`
+
+	// Org The maker organization's identifier.
+	Org     string `json:"org"`
+	OrgName string `json:"orgName"`
+	Summary string `json:"summary"`
+	Title   string `json:"title"`
+}
+
+// StoreProductList defines model for StoreProductList.
+type StoreProductList struct {
+	Products []StoreProduct `json:"products"`
+}
+
 // TokenExchangeRequest RFC 8693's token exchange request (ADR-0141).
 type TokenExchangeRequest struct {
 	// Audience The one service the token is for.
@@ -3845,6 +4049,9 @@ type Offset = int
 
 // OperatorSlug defines model for operator.
 type OperatorSlug = string
+
+// OrderID defines model for order.
+type OrderID = string
 
 // Org defines model for org.
 type Org = string
@@ -4088,6 +4295,12 @@ type DescribeGrnParams struct {
 	Grn string `form:"grn" json:"grn"`
 }
 
+// ListStoreProductsParams defines parameters for ListStoreProducts.
+type ListStoreProductsParams struct {
+	// Q Words the title, short intro or organization name holds.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
 // OauthFormCallbackFormdataRequestBody defines body for OauthFormCallback for application/x-www-form-urlencoded ContentType.
 type OauthFormCallbackFormdataRequestBody = OAuthFormCallback
 
@@ -4250,6 +4463,9 @@ type ChangeProductItemJSONRequestBody = ProductItemText
 // HandOnProductItemJSONRequestBody defines body for HandOnProductItem for application/json ContentType.
 type HandOnProductItemJSONRequestBody = ProductHandOn
 
+// SayToOrdererJSONRequestBody defines body for SayToOrderer for application/json ContentType.
+type SayToOrdererJSONRequestBody = OrderMessageDraft
+
 // ChangeProductProcessJSONRequestBody defines body for ChangeProductProcess for application/json ContentType.
 type ChangeProductProcessJSONRequestBody = ProductProcessDraft
 
@@ -4306,6 +4522,15 @@ type ReviseBotSoulJSONRequestBody = BotSoul
 
 // TransferOrgOwnershipJSONRequestBody defines body for TransferOrgOwnership for application/json ContentType.
 type TransferOrgOwnershipJSONRequestBody = OwnershipTransfer
+
+// AskOrderChangesJSONRequestBody defines body for AskOrderChanges for application/json ContentType.
+type AskOrderChangesJSONRequestBody = OrderMessageDraft
+
+// SayToMakerJSONRequestBody defines body for SayToMaker for application/json ContentType.
+type SayToMakerJSONRequestBody = OrderMessageDraft
+
+// PlaceOrderJSONRequestBody defines body for PlaceOrder for application/json ContentType.
+type PlaceOrderJSONRequestBody = OrderDraft
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -4759,6 +4984,12 @@ type ServerInterface interface {
 	// HandOnProductItem Hand an item on to the next process, or split it across several. Requires `iam:product.work`.
 	// (POST /orgs/{org}/product-items/{item}/hand-on)
 	HandOnProductItem(w http.ResponseWriter, r *http.Request, org Org, productItemID ProductItemID)
+	// GetReceivedOrder Read an order the organization received. Requires `iam:product.read`.
+	// (GET /orgs/{org}/product-orders/{order})
+	GetReceivedOrder(w http.ResponseWriter, r *http.Request, org Org, orderID OrderID)
+	// SayToOrderer Write to the orderer of an order the organization received. Requires `iam:product.work`.
+	// (POST /orgs/{org}/product-orders/{order}/messages)
+	SayToOrderer(w http.ResponseWriter, r *http.Request, org Org, orderID OrderID)
 	// RemoveProductProcess Remove a process. Requires `iam:product.manage`.
 	// (DELETE /orgs/{org}/product-processes/{process})
 	RemoveProductProcess(w http.ResponseWriter, r *http.Request, org Org, productProcessID ProductProcessID)
@@ -4786,6 +5017,9 @@ type ServerInterface interface {
 	// GetProductImage Read a product's cover image. Requires `iam:product.read`.
 	// (GET /orgs/{org}/products/{product}/image)
 	GetProductImage(w http.ResponseWriter, r *http.Request, org Org, productID ProductID)
+	// ListReceivedOrders List the orders a product received. Requires `iam:product.read`.
+	// (GET /orgs/{org}/products/{product}/orders)
+	ListReceivedOrders(w http.ResponseWriter, r *http.Request, org Org, productID ProductID)
 	// AddProductProcess Add a process to a product. Requires `iam:product.manage`.
 	// (POST /orgs/{org}/products/{product}/processes)
 	AddProductProcess(w http.ResponseWriter, r *http.Request, org Org, productID ProductID)
@@ -4882,6 +5116,33 @@ type ServerInterface interface {
 	// DescribeGrn Describe a GRN's service, type, parent and actions. Requires a signed-in caller.
 	// (GET /registry/grn)
 	DescribeGrn(w http.ResponseWriter, r *http.Request, params DescribeGrnParams)
+	// ListMyOrders List the orders the caller placed. Requires a signed-in person.
+	// (GET /store/orders)
+	ListMyOrders(w http.ResponseWriter, r *http.Request)
+	// GetMyOrder Read an order the caller placed. Requires a signed-in person.
+	// (GET /store/orders/{order})
+	GetMyOrder(w http.ResponseWriter, r *http.Request, orderID OrderID)
+	// AskOrderChanges Ask for changes to a delivered order. Requires a signed-in person.
+	// (POST /store/orders/{order}/changes)
+	AskOrderChanges(w http.ResponseWriter, r *http.Request, orderID OrderID)
+	// SayToMaker Write to the maker of an order the caller placed. Requires a signed-in person.
+	// (POST /store/orders/{order}/messages)
+	SayToMaker(w http.ResponseWriter, r *http.Request, orderID OrderID)
+	// WithdrawOrder Withdraw an order the maker has not delivered. Requires a signed-in person.
+	// (POST /store/orders/{order}/withdrawal)
+	WithdrawOrder(w http.ResponseWriter, r *http.Request, orderID OrderID)
+	// ListStoreProducts List the published products. Requires a signed-in person.
+	// (GET /store/products)
+	ListStoreProducts(w http.ResponseWriter, r *http.Request, params ListStoreProductsParams)
+	// GetStoreProduct Read a published product. Requires a signed-in person.
+	// (GET /store/products/{product})
+	GetStoreProduct(w http.ResponseWriter, r *http.Request, productID ProductID)
+	// GetStoreProductImage Read a published product's cover image. Requires a signed-in person.
+	// (GET /store/products/{product}/image)
+	GetStoreProductImage(w http.ResponseWriter, r *http.Request, productID ProductID)
+	// PlaceOrder Order a published product. Requires a signed-in person.
+	// (POST /store/products/{product}/orders)
+	PlaceOrder(w http.ResponseWriter, r *http.Request, productID ProductID)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -10009,6 +10270,76 @@ func (siw *ServerInterfaceWrapper) HandOnProductItem(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetReceivedOrder operation middleware
+func (siw *ServerInterfaceWrapper) GetReceivedOrder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "order" -------------
+	var orderID OrderID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "order", r.PathValue("order"), &orderID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetReceivedOrder(w, r, org, orderID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SayToOrderer operation middleware
+func (siw *ServerInterfaceWrapper) SayToOrderer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "order" -------------
+	var orderID OrderID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "order", r.PathValue("order"), &orderID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SayToOrderer(w, r, org, orderID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RemoveProductProcess operation middleware
 func (siw *ServerInterfaceWrapper) RemoveProductProcess(w http.ResponseWriter, r *http.Request) {
 
@@ -10297,6 +10628,41 @@ func (siw *ServerInterfaceWrapper) GetProductImage(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetProductImage(w, r, org, productID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListReceivedOrders operation middleware
+func (siw *ServerInterfaceWrapper) ListReceivedOrders(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "product" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product", r.PathValue("product"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListReceivedOrders(w, r, org, productID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11470,6 +11836,235 @@ func (siw *ServerInterfaceWrapper) DescribeGrn(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListMyOrders operation middleware
+func (siw *ServerInterfaceWrapper) ListMyOrders(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyOrders(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyOrder operation middleware
+func (siw *ServerInterfaceWrapper) GetMyOrder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "order" -------------
+	var orderID OrderID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "order", r.PathValue("order"), &orderID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyOrder(w, r, orderID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AskOrderChanges operation middleware
+func (siw *ServerInterfaceWrapper) AskOrderChanges(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "order" -------------
+	var orderID OrderID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "order", r.PathValue("order"), &orderID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AskOrderChanges(w, r, orderID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SayToMaker operation middleware
+func (siw *ServerInterfaceWrapper) SayToMaker(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "order" -------------
+	var orderID OrderID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "order", r.PathValue("order"), &orderID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SayToMaker(w, r, orderID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WithdrawOrder operation middleware
+func (siw *ServerInterfaceWrapper) WithdrawOrder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "order" -------------
+	var orderID OrderID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "order", r.PathValue("order"), &orderID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WithdrawOrder(w, r, orderID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListStoreProducts operation middleware
+func (siw *ServerInterfaceWrapper) ListStoreProducts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListStoreProductsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListStoreProducts(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetStoreProduct operation middleware
+func (siw *ServerInterfaceWrapper) GetStoreProduct(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product", r.PathValue("product"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStoreProduct(w, r, productID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetStoreProductImage operation middleware
+func (siw *ServerInterfaceWrapper) GetStoreProductImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product", r.PathValue("product"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStoreProductImage(w, r, productID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PlaceOrder operation middleware
+func (siw *ServerInterfaceWrapper) PlaceOrder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product", r.PathValue("product"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PlaceOrder(w, r, productID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -11773,6 +12368,18 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/products/{product}/promotion", wrapper.PromoteProduct)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/products/{product}/publication", wrapper.PublishProduct)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/products/{product}/image", wrapper.GetProductImage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/store/products", wrapper.ListStoreProducts)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/store/products/{product}", wrapper.GetStoreProduct)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/store/products/{product}/image", wrapper.GetStoreProductImage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/store/products/{product}/orders", wrapper.PlaceOrder)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/store/orders", wrapper.ListMyOrders)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/store/orders/{order}", wrapper.GetMyOrder)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/store/orders/{order}/messages", wrapper.SayToMaker)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/store/orders/{order}/changes", wrapper.AskOrderChanges)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/store/orders/{order}/withdrawal", wrapper.WithdrawOrder)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/products/{product}/orders", wrapper.ListReceivedOrders)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/product-orders/{order}", wrapper.GetReceivedOrder)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/product-orders/{order}/messages", wrapper.SayToOrderer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/products/{product}/board", wrapper.GetProductBoard)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/products/{product}/processes", wrapper.AddProductProcess)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/product-processes/{process}", wrapper.RemoveProductProcess)

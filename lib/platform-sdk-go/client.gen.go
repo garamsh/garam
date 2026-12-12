@@ -1223,6 +1223,105 @@ func (e OperatorKeyState) Valid() bool {
 	}
 }
 
+// Defines values for OrderFor.
+const (
+	OrderForBot          OrderFor = "bot"
+	OrderForMe           OrderFor = "me"
+	OrderForOrganization OrderFor = "organization"
+)
+
+// Valid indicates whether the value is a known member of the OrderFor enum.
+func (e OrderFor) Valid() bool {
+	switch e {
+	case OrderForBot:
+		return true
+	case OrderForMe:
+		return true
+	case OrderForOrganization:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrderState.
+const (
+	OrderStateDelivered OrderState = "delivered"
+	OrderStateOpen      OrderState = "open"
+	OrderStateWithdrawn OrderState = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the OrderState enum.
+func (e OrderState) Valid() bool {
+	switch e {
+	case OrderStateDelivered:
+		return true
+	case OrderStateOpen:
+		return true
+	case OrderStateWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrderDraftFor.
+const (
+	OrderDraftForBot          OrderDraftFor = "bot"
+	OrderDraftForMe           OrderDraftFor = "me"
+	OrderDraftForOrganization OrderDraftFor = "organization"
+)
+
+// Valid indicates whether the value is a known member of the OrderDraftFor enum.
+func (e OrderDraftFor) Valid() bool {
+	switch e {
+	case OrderDraftForBot:
+		return true
+	case OrderDraftForMe:
+		return true
+	case OrderDraftForOrganization:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrderMessageKind.
+const (
+	Change  OrderMessageKind = "change"
+	Message OrderMessageKind = "message"
+)
+
+// Valid indicates whether the value is a known member of the OrderMessageKind enum.
+func (e OrderMessageKind) Valid() bool {
+	switch e {
+	case Change:
+		return true
+	case Message:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrderMessageSide.
+const (
+	Maker   OrderMessageSide = "maker"
+	Orderer OrderMessageSide = "orderer"
+)
+
+// Valid indicates whether the value is a known member of the OrderMessageSide enum.
+func (e OrderMessageSide) Valid() bool {
+	switch e {
+	case Maker:
+		return true
+	case Orderer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PermissionBasis.
 const (
 	BasisOperation       PermissionBasis = "operation"
@@ -1333,19 +1432,19 @@ func (e PolicyStatus) Valid() bool {
 
 // Defines values for ProductItemState.
 const (
-	Done    ProductItemState = "done"
-	Open    ProductItemState = "open"
-	Waiting ProductItemState = "waiting"
+	ProductItemStateDone    ProductItemState = "done"
+	ProductItemStateOpen    ProductItemState = "open"
+	ProductItemStateWaiting ProductItemState = "waiting"
 )
 
 // Valid indicates whether the value is a known member of the ProductItemState enum.
 func (e ProductItemState) Valid() bool {
 	switch e {
-	case Done:
+	case ProductItemStateDone:
 		return true
-	case Open:
+	case ProductItemStateOpen:
 		return true
-	case Waiting:
+	case ProductItemStateWaiting:
 		return true
 	default:
 		return false
@@ -1414,22 +1513,22 @@ func (e ReportConnectorMode) Valid() bool {
 
 // Defines values for ReportedObjectKind.
 const (
-	Bot            ReportedObjectKind = "Bot"
-	BotPool        ReportedObjectKind = "BotPool"
-	Workspace      ReportedObjectKind = "Workspace"
-	WorkspaceClass ReportedObjectKind = "WorkspaceClass"
+	ReportedObjectKindBot            ReportedObjectKind = "Bot"
+	ReportedObjectKindBotPool        ReportedObjectKind = "BotPool"
+	ReportedObjectKindWorkspace      ReportedObjectKind = "Workspace"
+	ReportedObjectKindWorkspaceClass ReportedObjectKind = "WorkspaceClass"
 )
 
 // Valid indicates whether the value is a known member of the ReportedObjectKind enum.
 func (e ReportedObjectKind) Valid() bool {
 	switch e {
-	case Bot:
+	case ReportedObjectKindBot:
 		return true
-	case BotPool:
+	case ReportedObjectKindBotPool:
 		return true
-	case Workspace:
+	case ReportedObjectKindWorkspace:
 		return true
-	case WorkspaceClass:
+	case ReportedObjectKindWorkspaceClass:
 		return true
 	default:
 		return false
@@ -3145,6 +3244,89 @@ type OperatorRegistration struct {
 	Name *OperatorName `json:"name,omitempty"`
 }
 
+// Order defines model for Order.
+type Order struct {
+	DeliveredAt *time.Time `json:"deliveredAt,omitempty"`
+	For         OrderFor   `json:"for"`
+
+	// ForSubject The GRN the order is placed in the name of.
+	ForSubject string `json:"forSubject"`
+	Id         string `json:"id"`
+
+	// Maker The maker organization's identifier.
+	Maker    string    `json:"maker"`
+	PlacedAt time.Time `json:"placedAt"`
+
+	// PlacedBy The GRN of the person who placed it.
+	PlacedBy string `json:"placedBy"`
+
+	// Product The product ordered; left out once its maker removed it.
+	Product     *string    `json:"product,omitempty"`
+	ProductName string     `json:"productName"`
+	Request     string     `json:"request"`
+	Result      string     `json:"result"`
+	State       OrderState `json:"state"`
+	Title       string     `json:"title"`
+}
+
+// OrderFor defines model for Order.For.
+type OrderFor string
+
+// OrderState defines model for Order.State.
+type OrderState string
+
+// OrderDetail defines model for OrderDetail.
+type OrderDetail struct {
+	Messages []OrderMessage `json:"messages"`
+	Order    Order          `json:"order"`
+	Steps    []OrderStep    `json:"steps"`
+}
+
+// OrderDraft defines model for OrderDraft.
+type OrderDraft struct {
+	For     OrderDraftFor `json:"for"`
+	Request *string       `json:"request,omitempty"`
+
+	// Subject The organization's identifier or the bot's GRN the order is placed for; left out for `me`.
+	Subject *string `json:"subject,omitempty"`
+	Title   string  `json:"title"`
+}
+
+// OrderDraftFor defines model for OrderDraft.For.
+type OrderDraftFor string
+
+// OrderList defines model for OrderList.
+type OrderList struct {
+	Orders []Order `json:"orders"`
+}
+
+// OrderMessage defines model for OrderMessage.
+type OrderMessage struct {
+	At     time.Time        `json:"at"`
+	Author string           `json:"author"`
+	Body   string           `json:"body"`
+	Id     string           `json:"id"`
+	Kind   OrderMessageKind `json:"kind"`
+	Side   OrderMessageSide `json:"side"`
+}
+
+// OrderMessageKind defines model for OrderMessage.Kind.
+type OrderMessageKind string
+
+// OrderMessageSide defines model for OrderMessage.Side.
+type OrderMessageSide string
+
+// OrderMessageDraft defines model for OrderMessageDraft.
+type OrderMessageDraft struct {
+	Body string `json:"body"`
+}
+
+// OrderStep defines model for OrderStep.
+type OrderStep struct {
+	At      time.Time `json:"at"`
+	Process string    `json:"process"`
+}
+
 // OrgConsent One organization's view of a cross-organization consent relation (ADR-0035), from the side the path names: `orgGrn` is the other organization, and each half says whether that side's grant stands. `stands` is both halves at once — the only state under which a message crosses.
 type OrgConsent struct {
 	// GrantedHere The path organization's half stands.
@@ -3741,6 +3923,28 @@ type SessionToken struct {
 // SessionTokenTokenType defines model for SessionToken.TokenType.
 type SessionTokenTokenType string
 
+// StoreProduct defines model for StoreProduct.
+type StoreProduct struct {
+	CreatedAt time.Time `json:"createdAt"`
+	HasImage  bool      `json:"hasImage"`
+	Id        string    `json:"id"`
+
+	// Introduction The introduction; the listing leaves it empty.
+	Introduction string `json:"introduction"`
+	Name         string `json:"name"`
+
+	// Org The maker organization's identifier.
+	Org     string `json:"org"`
+	OrgName string `json:"orgName"`
+	Summary string `json:"summary"`
+	Title   string `json:"title"`
+}
+
+// StoreProductList defines model for StoreProductList.
+type StoreProductList struct {
+	Products []StoreProduct `json:"products"`
+}
+
 // TokenExchangeRequest RFC 8693's token exchange request (ADR-0141).
 type TokenExchangeRequest struct {
 	// Audience The one service the token is for.
@@ -3846,6 +4050,9 @@ type Offset = int
 
 // OperatorSlug defines model for operator.
 type OperatorSlug = string
+
+// OrderID defines model for order.
+type OrderID = string
 
 // Org defines model for org.
 type Org = string
@@ -4089,6 +4296,12 @@ type DescribeGrnParams struct {
 	Grn string `form:"grn" json:"grn"`
 }
 
+// ListStoreProductsParams defines parameters for ListStoreProducts.
+type ListStoreProductsParams struct {
+	// Q Words the title, short intro or organization name holds.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
 // OauthFormCallbackFormdataRequestBody defines body for OauthFormCallback for application/x-www-form-urlencoded ContentType.
 type OauthFormCallbackFormdataRequestBody = OAuthFormCallback
 
@@ -4251,6 +4464,9 @@ type ChangeProductItemJSONRequestBody = ProductItemText
 // HandOnProductItemJSONRequestBody defines body for HandOnProductItem for application/json ContentType.
 type HandOnProductItemJSONRequestBody = ProductHandOn
 
+// SayToOrdererJSONRequestBody defines body for SayToOrderer for application/json ContentType.
+type SayToOrdererJSONRequestBody = OrderMessageDraft
+
 // ChangeProductProcessJSONRequestBody defines body for ChangeProductProcess for application/json ContentType.
 type ChangeProductProcessJSONRequestBody = ProductProcessDraft
 
@@ -4307,6 +4523,15 @@ type ReviseBotSoulJSONRequestBody = BotSoul
 
 // TransferOrgOwnershipJSONRequestBody defines body for TransferOrgOwnership for application/json ContentType.
 type TransferOrgOwnershipJSONRequestBody = OwnershipTransfer
+
+// AskOrderChangesJSONRequestBody defines body for AskOrderChanges for application/json ContentType.
+type AskOrderChangesJSONRequestBody = OrderMessageDraft
+
+// SayToMakerJSONRequestBody defines body for SayToMaker for application/json ContentType.
+type SayToMakerJSONRequestBody = OrderMessageDraft
+
+// PlaceOrderJSONRequestBody defines body for PlaceOrder for application/json ContentType.
+type PlaceOrderJSONRequestBody = OrderDraft
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -6066,6 +6291,25 @@ type ClientInterface interface {
 	// Corresponds with POST /orgs/{org}/product-items/{item}/hand-on (the `HandOnProductItem` operationId).
 	HandOnProductItem(ctx context.Context, org Org, productItemID ProductItemID, body HandOnProductItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetReceivedOrder Read an order the organization received. Requires `iam:product.read`.
+	//
+	// Corresponds with GET /orgs/{org}/product-orders/{order} (the `GetReceivedOrder` operationId).
+	GetReceivedOrder(ctx context.Context, org Org, orderID OrderID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SayToOrdererWithBody Write to the orderer of an order the organization received. Requires `iam:product.work`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/product-orders/{order}/messages (the `SayToOrderer` operationId).
+	SayToOrdererWithBody(ctx context.Context, org Org, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SayToOrderer Write to the orderer of an order the organization received. Requires `iam:product.work`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/product-orders/{order}/messages (the `SayToOrderer` operationId).
+	SayToOrderer(ctx context.Context, org Org, orderID OrderID, body SayToOrdererJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// RemoveProductProcess Remove a process. Requires `iam:product.manage`.
 	//
 	// A process that holds an item, or that another names as next, is not removed (409), nor is the last process of a published product.
@@ -6089,7 +6333,7 @@ type ClientInterface interface {
 
 	// ListProducts List the organization's products. Requires `iam:product.read`.
 	//
-	// Every product of the organization, oldest first, at most 1000, with how many processes and open items each holds (ADR-0263).
+	// Every product of the organization, oldest first, at most 1000, with how many processes and open items each holds (ADR-0266).
 	//
 	// Corresponds with GET /orgs/{org}/products (the `ListProducts` operationId).
 	ListProducts(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -6147,6 +6391,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/products/{product}/image (the `GetProductImage` operationId).
 	GetProductImage(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListReceivedOrders List the orders a product received. Requires `iam:product.read`.
+	//
+	// Newest first. The maker organization's members read them; an order's orderer is named by GRN.
+	//
+	// Corresponds with GET /orgs/{org}/products/{product}/orders (the `ListReceivedOrders` operationId).
+	ListReceivedOrders(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AddProductProcessWithBody Add a process to a product. Requires `iam:product.manage`.
 	//
@@ -6539,6 +6790,96 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /registry/grn (the `DescribeGrn` operationId).
 	DescribeGrn(ctx context.Context, params *DescribeGrnParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyOrders List the orders the caller placed. Requires a signed-in person.
+	//
+	// Newest first. An order placed for an organization or a bot is the placing person's to read.
+	//
+	// Corresponds with GET /store/orders (the `ListMyOrders` operationId).
+	ListMyOrders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMyOrder Read an order the caller placed. Requires a signed-in person.
+	//
+	// The order with the places its item has been and the conversation with the maker. An order another person placed is not found.
+	//
+	// Corresponds with GET /store/orders/{order} (the `GetMyOrder` operationId).
+	GetMyOrder(ctx context.Context, orderID OrderID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AskOrderChangesWithBody Ask for changes to a delivered order. Requires a signed-in person.
+	//
+	// The order opens again, its item is reopened where the product's last process holds it, and the ask is a line of the conversation.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /store/orders/{order}/changes (the `AskOrderChanges` operationId).
+	AskOrderChangesWithBody(ctx context.Context, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AskOrderChanges Ask for changes to a delivered order. Requires a signed-in person.
+	//
+	// The order opens again, its item is reopened where the product's last process holds it, and the ask is a line of the conversation.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /store/orders/{order}/changes (the `AskOrderChanges` operationId).
+	AskOrderChanges(ctx context.Context, orderID OrderID, body AskOrderChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SayToMakerWithBody Write to the maker of an order the caller placed. Requires a signed-in person.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /store/orders/{order}/messages (the `SayToMaker` operationId).
+	SayToMakerWithBody(ctx context.Context, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SayToMaker Write to the maker of an order the caller placed. Requires a signed-in person.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /store/orders/{order}/messages (the `SayToMaker` operationId).
+	SayToMaker(ctx context.Context, orderID OrderID, body SayToMakerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WithdrawOrder Withdraw an order the maker has not delivered. Requires a signed-in person.
+	//
+	// A delivered order is not withdrawn; changes are asked for instead.
+	//
+	// Corresponds with POST /store/orders/{order}/withdrawal (the `WithdrawOrder` operationId).
+	WithdrawOrder(ctx context.Context, orderID OrderID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListStoreProducts List the published products. Requires a signed-in person.
+	//
+	// The products every organization shows in the Store, newest first, each with what it promises and who makes it.
+	//
+	// Corresponds with GET /store/products (the `ListStoreProducts` operationId).
+	ListStoreProducts(ctx context.Context, params *ListStoreProductsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetStoreProduct Read a published product. Requires a signed-in person.
+	//
+	// The product's promotion, with its introduction. A product that is not published is not found.
+	//
+	// Corresponds with GET /store/products/{product} (the `GetStoreProduct` operationId).
+	GetStoreProduct(ctx context.Context, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetStoreProductImage Read a published product's cover image. Requires a signed-in person.
+	//
+	// Corresponds with GET /store/products/{product}/image (the `GetStoreProductImage` operationId).
+	GetStoreProductImage(ctx context.Context, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PlaceOrderWithBody Order a published product. Requires a signed-in person.
+	//
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the maker organization counts it on its plan.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /store/products/{product}/orders (the `PlaceOrder` operationId).
+	PlaceOrderWithBody(ctx context.Context, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PlaceOrder Order a published product. Requires a signed-in person.
+	//
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the maker organization counts it on its plan.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /store/products/{product}/orders (the `PlaceOrder` operationId).
+	PlaceOrder(ctx context.Context, productID ProductID, body PlaceOrderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetIssuerConfiguration Read garam's issuer metadata.
@@ -10265,6 +10606,55 @@ func (c *Client) HandOnProductItem(ctx context.Context, org Org, productItemID P
 	return c.Client.Do(req)
 }
 
+// GetReceivedOrder Read an order the organization received. Requires `iam:product.read`.
+//
+// Corresponds with GET /orgs/{org}/product-orders/{order} (the `GetReceivedOrder` operationId).
+func (c *Client) GetReceivedOrder(ctx context.Context, org Org, orderID OrderID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetReceivedOrderRequest(c.Server, org, orderID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SayToOrdererWithBody Write to the orderer of an order the organization received. Requires `iam:product.work`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/product-orders/{order}/messages (the `SayToOrderer` operationId).
+func (c *Client) SayToOrdererWithBody(ctx context.Context, org Org, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSayToOrdererRequestWithBody(c.Server, org, orderID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SayToOrderer Write to the orderer of an order the organization received. Requires `iam:product.work`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/product-orders/{order}/messages (the `SayToOrderer` operationId).
+func (c *Client) SayToOrderer(ctx context.Context, org Org, orderID OrderID, body SayToOrdererJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSayToOrdererRequest(c.Server, org, orderID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // RemoveProductProcess Remove a process. Requires `iam:product.manage`.
 //
 // A process that holds an item, or that another names as next, is not removed (409), nor is the last process of a published product.
@@ -10318,7 +10708,7 @@ func (c *Client) ChangeProductProcess(ctx context.Context, org Org, productProce
 
 // ListProducts List the organization's products. Requires `iam:product.read`.
 //
-// Every product of the organization, oldest first, at most 1000, with how many processes and open items each holds (ADR-0263).
+// Every product of the organization, oldest first, at most 1000, with how many processes and open items each holds (ADR-0266).
 //
 // Corresponds with GET /orgs/{org}/products (the `ListProducts` operationId).
 func (c *Client) ListProducts(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -10457,6 +10847,23 @@ func (c *Client) GetProductBoard(ctx context.Context, org Org, productID Product
 // Corresponds with GET /orgs/{org}/products/{product}/image (the `GetProductImage` operationId).
 func (c *Client) GetProductImage(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetProductImageRequest(c.Server, org, productID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListReceivedOrders List the orders a product received. Requires `iam:product.read`.
+//
+// Newest first. The maker organization's members read them; an order's orderer is named by GRN.
+//
+// Corresponds with GET /orgs/{org}/products/{product}/orders (the `ListReceivedOrders` operationId).
+func (c *Client) ListReceivedOrders(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListReceivedOrdersRequest(c.Server, org, productID)
 	if err != nil {
 		return nil, err
 	}
@@ -11329,6 +11736,216 @@ func (c *Client) GetRegistry(ctx context.Context, reqEditors ...RequestEditorFn)
 // Corresponds with GET /registry/grn (the `DescribeGrn` operationId).
 func (c *Client) DescribeGrn(ctx context.Context, params *DescribeGrnParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDescribeGrnRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyOrders List the orders the caller placed. Requires a signed-in person.
+//
+// Newest first. An order placed for an organization or a bot is the placing person's to read.
+//
+// Corresponds with GET /store/orders (the `ListMyOrders` operationId).
+func (c *Client) ListMyOrders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyOrdersRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMyOrder Read an order the caller placed. Requires a signed-in person.
+//
+// The order with the places its item has been and the conversation with the maker. An order another person placed is not found.
+//
+// Corresponds with GET /store/orders/{order} (the `GetMyOrder` operationId).
+func (c *Client) GetMyOrder(ctx context.Context, orderID OrderID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMyOrderRequest(c.Server, orderID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AskOrderChangesWithBody Ask for changes to a delivered order. Requires a signed-in person.
+//
+// The order opens again, its item is reopened where the product's last process holds it, and the ask is a line of the conversation.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /store/orders/{order}/changes (the `AskOrderChanges` operationId).
+func (c *Client) AskOrderChangesWithBody(ctx context.Context, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAskOrderChangesRequestWithBody(c.Server, orderID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AskOrderChanges Ask for changes to a delivered order. Requires a signed-in person.
+//
+// The order opens again, its item is reopened where the product's last process holds it, and the ask is a line of the conversation.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /store/orders/{order}/changes (the `AskOrderChanges` operationId).
+func (c *Client) AskOrderChanges(ctx context.Context, orderID OrderID, body AskOrderChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAskOrderChangesRequest(c.Server, orderID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SayToMakerWithBody Write to the maker of an order the caller placed. Requires a signed-in person.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /store/orders/{order}/messages (the `SayToMaker` operationId).
+func (c *Client) SayToMakerWithBody(ctx context.Context, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSayToMakerRequestWithBody(c.Server, orderID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SayToMaker Write to the maker of an order the caller placed. Requires a signed-in person.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /store/orders/{order}/messages (the `SayToMaker` operationId).
+func (c *Client) SayToMaker(ctx context.Context, orderID OrderID, body SayToMakerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSayToMakerRequest(c.Server, orderID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WithdrawOrder Withdraw an order the maker has not delivered. Requires a signed-in person.
+//
+// A delivered order is not withdrawn; changes are asked for instead.
+//
+// Corresponds with POST /store/orders/{order}/withdrawal (the `WithdrawOrder` operationId).
+func (c *Client) WithdrawOrder(ctx context.Context, orderID OrderID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWithdrawOrderRequest(c.Server, orderID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListStoreProducts List the published products. Requires a signed-in person.
+//
+// The products every organization shows in the Store, newest first, each with what it promises and who makes it.
+//
+// Corresponds with GET /store/products (the `ListStoreProducts` operationId).
+func (c *Client) ListStoreProducts(ctx context.Context, params *ListStoreProductsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListStoreProductsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetStoreProduct Read a published product. Requires a signed-in person.
+//
+// The product's promotion, with its introduction. A product that is not published is not found.
+//
+// Corresponds with GET /store/products/{product} (the `GetStoreProduct` operationId).
+func (c *Client) GetStoreProduct(ctx context.Context, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetStoreProductRequest(c.Server, productID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetStoreProductImage Read a published product's cover image. Requires a signed-in person.
+//
+// Corresponds with GET /store/products/{product}/image (the `GetStoreProductImage` operationId).
+func (c *Client) GetStoreProductImage(ctx context.Context, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetStoreProductImageRequest(c.Server, productID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PlaceOrderWithBody Order a published product. Requires a signed-in person.
+//
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the maker organization counts it on its plan.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /store/products/{product}/orders (the `PlaceOrder` operationId).
+func (c *Client) PlaceOrderWithBody(ctx context.Context, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPlaceOrderRequestWithBody(c.Server, productID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PlaceOrder Order a published product. Requires a signed-in person.
+//
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the maker organization counts it on its plan.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /store/products/{product}/orders (the `PlaceOrder` operationId).
+func (c *Client) PlaceOrder(ctx context.Context, productID ProductID, body PlaceOrderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPlaceOrderRequest(c.Server, productID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -18322,6 +18939,101 @@ func NewHandOnProductItemRequestWithBody(server string, org Org, productItemID P
 	return req, nil
 }
 
+// NewGetReceivedOrderRequest constructs an http.Request for the GetReceivedOrder method
+func NewGetReceivedOrderRequest(server string, org Org, orderID OrderID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-orders/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSayToOrdererRequest calls the generic SayToOrderer builder with application/json body
+func NewSayToOrdererRequest(server string, org Org, orderID OrderID, body SayToOrdererJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSayToOrdererRequestWithBody(server, org, orderID, "application/json", bodyReader)
+}
+
+// NewSayToOrdererRequestWithBody constructs an http.Request for the SayToOrderer method, with any body, and a specified content type
+func NewSayToOrdererRequestWithBody(server string, org Org, orderID OrderID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-orders/" + pathParam1 + "/messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewRemoveProductProcessRequest constructs an http.Request for the RemoveProductProcess method
 func NewRemoveProductProcessRequest(server string, org Org, productProcessID ProductProcessID) (*http.Request, error) {
 	var err error
@@ -18699,6 +19411,47 @@ func NewGetProductImageRequest(server string, org Org, productID ProductID) (*ht
 	}
 
 	operationPath := "/orgs/" + pathParam0 + "/products/" + pathParam1 + "/image"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListReceivedOrdersRequest constructs an http.Request for the ListReceivedOrders method
+func NewListReceivedOrdersRequest(server string, org Org, productID ProductID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "product", productID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/products/" + pathParam1 + "/orders"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -20339,6 +21092,364 @@ func NewDescribeGrnRequest(server string, params *DescribeGrnParams) (*http.Requ
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewListMyOrdersRequest constructs an http.Request for the ListMyOrders method
+func NewListMyOrdersRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/orders"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMyOrderRequest constructs an http.Request for the GetMyOrder method
+func NewGetMyOrderRequest(server string, orderID OrderID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/orders/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAskOrderChangesRequest calls the generic AskOrderChanges builder with application/json body
+func NewAskOrderChangesRequest(server string, orderID OrderID, body AskOrderChangesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAskOrderChangesRequestWithBody(server, orderID, "application/json", bodyReader)
+}
+
+// NewAskOrderChangesRequestWithBody constructs an http.Request for the AskOrderChanges method, with any body, and a specified content type
+func NewAskOrderChangesRequestWithBody(server string, orderID OrderID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/orders/" + pathParam0 + "/changes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSayToMakerRequest calls the generic SayToMaker builder with application/json body
+func NewSayToMakerRequest(server string, orderID OrderID, body SayToMakerJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSayToMakerRequestWithBody(server, orderID, "application/json", bodyReader)
+}
+
+// NewSayToMakerRequestWithBody constructs an http.Request for the SayToMaker method, with any body, and a specified content type
+func NewSayToMakerRequestWithBody(server string, orderID OrderID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/orders/" + pathParam0 + "/messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewWithdrawOrderRequest constructs an http.Request for the WithdrawOrder method
+func NewWithdrawOrderRequest(server string, orderID OrderID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/orders/" + pathParam0 + "/withdrawal"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListStoreProductsRequest constructs an http.Request for the ListStoreProducts method
+func NewListStoreProductsRequest(server string, params *ListStoreProductsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/products"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetStoreProductRequest constructs an http.Request for the GetStoreProduct method
+func NewGetStoreProductRequest(server string, productID ProductID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "product", productID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/products/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetStoreProductImageRequest constructs an http.Request for the GetStoreProductImage method
+func NewGetStoreProductImageRequest(server string, productID ProductID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "product", productID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/products/" + pathParam0 + "/image"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPlaceOrderRequest calls the generic PlaceOrder builder with application/json body
+func NewPlaceOrderRequest(server string, productID ProductID, body PlaceOrderJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPlaceOrderRequestWithBody(server, productID, "application/json", bodyReader)
+}
+
+// NewPlaceOrderRequestWithBody constructs an http.Request for the PlaceOrder method, with any body, and a specified content type
+func NewPlaceOrderRequestWithBody(server string, productID ProductID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "product", productID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/products/" + pathParam0 + "/orders"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -22263,6 +23374,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /orgs/{org}/product-items/{item}/hand-on (the `HandOnProductItem` operationId).
 	HandOnProductItemWithResponse(ctx context.Context, org Org, productItemID ProductItemID, body HandOnProductItemJSONRequestBody, reqEditors ...RequestEditorFn) (*HandOnProductItemResponse, error)
 
+	// GetReceivedOrderWithResponse Read an order the organization received. Requires `iam:product.read`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/product-orders/{order} (the `GetReceivedOrder` operationId).
+	GetReceivedOrderWithResponse(ctx context.Context, org Org, orderID OrderID, reqEditors ...RequestEditorFn) (*GetReceivedOrderResponse, error)
+
+	// SayToOrdererWithBodyWithResponse Write to the orderer of an order the organization received. Requires `iam:product.work`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/product-orders/{order}/messages (the `SayToOrderer` operationId).
+	SayToOrdererWithBodyWithResponse(ctx context.Context, org Org, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SayToOrdererResponse, error)
+
+	// SayToOrdererWithResponse Write to the orderer of an order the organization received. Requires `iam:product.work`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/product-orders/{order}/messages (the `SayToOrderer` operationId).
+	SayToOrdererWithResponse(ctx context.Context, org Org, orderID OrderID, body SayToOrdererJSONRequestBody, reqEditors ...RequestEditorFn) (*SayToOrdererResponse, error)
+
 	// RemoveProductProcessWithResponse Remove a process. Requires `iam:product.manage`.
 	//
 	// A process that holds an item, or that another names as next, is not removed (409), nor is the last process of a published product.
@@ -22288,7 +23420,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListProductsWithResponse List the organization's products. Requires `iam:product.read`.
 	//
-	// Every product of the organization, oldest first, at most 1000, with how many processes and open items each holds (ADR-0263).
+	// Every product of the organization, oldest first, at most 1000, with how many processes and open items each holds (ADR-0266).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -22356,6 +23488,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/products/{product}/image (the `GetProductImage` operationId).
 	GetProductImageWithResponse(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*GetProductImageResponse, error)
+
+	// ListReceivedOrdersWithResponse List the orders a product received. Requires `iam:product.read`.
+	//
+	// Newest first. The maker organization's members read them; an order's orderer is named by GRN.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/products/{product}/orders (the `ListReceivedOrders` operationId).
+	ListReceivedOrdersWithResponse(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*ListReceivedOrdersResponse, error)
 
 	// AddProductProcessWithBodyWithResponse Add a process to a product. Requires `iam:product.manage`.
 	//
@@ -22780,6 +23921,108 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /registry/grn (the `DescribeGrn` operationId).
 	DescribeGrnWithResponse(ctx context.Context, params *DescribeGrnParams, reqEditors ...RequestEditorFn) (*DescribeGrnResponse, error)
+
+	// ListMyOrdersWithResponse List the orders the caller placed. Requires a signed-in person.
+	//
+	// Newest first. An order placed for an organization or a bot is the placing person's to read.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /store/orders (the `ListMyOrders` operationId).
+	ListMyOrdersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyOrdersResponse, error)
+
+	// GetMyOrderWithResponse Read an order the caller placed. Requires a signed-in person.
+	//
+	// The order with the places its item has been and the conversation with the maker. An order another person placed is not found.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /store/orders/{order} (the `GetMyOrder` operationId).
+	GetMyOrderWithResponse(ctx context.Context, orderID OrderID, reqEditors ...RequestEditorFn) (*GetMyOrderResponse, error)
+
+	// AskOrderChangesWithBodyWithResponse Ask for changes to a delivered order. Requires a signed-in person.
+	//
+	// The order opens again, its item is reopened where the product's last process holds it, and the ask is a line of the conversation.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /store/orders/{order}/changes (the `AskOrderChanges` operationId).
+	AskOrderChangesWithBodyWithResponse(ctx context.Context, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AskOrderChangesResponse, error)
+
+	// AskOrderChangesWithResponse Ask for changes to a delivered order. Requires a signed-in person.
+	//
+	// The order opens again, its item is reopened where the product's last process holds it, and the ask is a line of the conversation.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /store/orders/{order}/changes (the `AskOrderChanges` operationId).
+	AskOrderChangesWithResponse(ctx context.Context, orderID OrderID, body AskOrderChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*AskOrderChangesResponse, error)
+
+	// SayToMakerWithBodyWithResponse Write to the maker of an order the caller placed. Requires a signed-in person.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /store/orders/{order}/messages (the `SayToMaker` operationId).
+	SayToMakerWithBodyWithResponse(ctx context.Context, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SayToMakerResponse, error)
+
+	// SayToMakerWithResponse Write to the maker of an order the caller placed. Requires a signed-in person.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /store/orders/{order}/messages (the `SayToMaker` operationId).
+	SayToMakerWithResponse(ctx context.Context, orderID OrderID, body SayToMakerJSONRequestBody, reqEditors ...RequestEditorFn) (*SayToMakerResponse, error)
+
+	// WithdrawOrderWithResponse Withdraw an order the maker has not delivered. Requires a signed-in person.
+	//
+	// A delivered order is not withdrawn; changes are asked for instead.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /store/orders/{order}/withdrawal (the `WithdrawOrder` operationId).
+	WithdrawOrderWithResponse(ctx context.Context, orderID OrderID, reqEditors ...RequestEditorFn) (*WithdrawOrderResponse, error)
+
+	// ListStoreProductsWithResponse List the published products. Requires a signed-in person.
+	//
+	// The products every organization shows in the Store, newest first, each with what it promises and who makes it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /store/products (the `ListStoreProducts` operationId).
+	ListStoreProductsWithResponse(ctx context.Context, params *ListStoreProductsParams, reqEditors ...RequestEditorFn) (*ListStoreProductsResponse, error)
+
+	// GetStoreProductWithResponse Read a published product. Requires a signed-in person.
+	//
+	// The product's promotion, with its introduction. A product that is not published is not found.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /store/products/{product} (the `GetStoreProduct` operationId).
+	GetStoreProductWithResponse(ctx context.Context, productID ProductID, reqEditors ...RequestEditorFn) (*GetStoreProductResponse, error)
+
+	// GetStoreProductImageWithResponse Read a published product's cover image. Requires a signed-in person.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /store/products/{product}/image (the `GetStoreProductImage` operationId).
+	GetStoreProductImageWithResponse(ctx context.Context, productID ProductID, reqEditors ...RequestEditorFn) (*GetStoreProductImageResponse, error)
+
+	// PlaceOrderWithBodyWithResponse Order a published product. Requires a signed-in person.
+	//
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the maker organization counts it on its plan.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /store/products/{product}/orders (the `PlaceOrder` operationId).
+	PlaceOrderWithBodyWithResponse(ctx context.Context, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PlaceOrderResponse, error)
+
+	// PlaceOrderWithResponse Order a published product. Requires a signed-in person.
+	//
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the maker organization counts it on its plan.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /store/products/{product}/orders (the `PlaceOrder` operationId).
+	PlaceOrderWithResponse(ctx context.Context, productID ProductID, body PlaceOrderJSONRequestBody, reqEditors ...RequestEditorFn) (*PlaceOrderResponse, error)
 }
 
 type GetIssuerConfigurationResponse struct {
@@ -32978,6 +34221,158 @@ func (r HandOnProductItemResponse) ContentType() string {
 	return ""
 }
 
+type GetReceivedOrderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrderDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetReceivedOrderResponse) GetJSON200() *OrderDetail {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetReceivedOrderResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetReceivedOrderResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetReceivedOrderResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetReceivedOrderResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetReceivedOrderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetReceivedOrderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetReceivedOrderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetReceivedOrderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SayToOrdererResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *OrderMessage
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r SayToOrdererResponse) GetJSON201() *OrderMessage {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SayToOrdererResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SayToOrdererResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SayToOrdererResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SayToOrdererResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SayToOrdererResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SayToOrdererResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SayToOrdererResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SayToOrdererResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SayToOrdererResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SayToOrdererResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RemoveProductProcessResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -33600,6 +34995,75 @@ func (r GetProductImageResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetProductImageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListReceivedOrdersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrderList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListReceivedOrdersResponse) GetJSON200() *OrderList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListReceivedOrdersResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListReceivedOrdersResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListReceivedOrdersResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListReceivedOrdersResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListReceivedOrdersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListReceivedOrdersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListReceivedOrdersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListReceivedOrdersResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -35864,6 +37328,599 @@ func (r DescribeGrnResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DescribeGrnResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyOrdersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrderList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyOrdersResponse) GetJSON200() *OrderList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMyOrdersResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListMyOrdersResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyOrdersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyOrdersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyOrdersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyOrdersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMyOrderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrderDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMyOrderResponse) GetJSON200() *OrderDetail {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMyOrderResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetMyOrderResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetMyOrderResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMyOrderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMyOrderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMyOrderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMyOrderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AskOrderChangesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Order
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AskOrderChangesResponse) GetJSON200() *Order {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AskOrderChangesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AskOrderChangesResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AskOrderChangesResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AskOrderChangesResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r AskOrderChangesResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AskOrderChangesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AskOrderChangesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AskOrderChangesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AskOrderChangesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SayToMakerResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *OrderMessage
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r SayToMakerResponse) GetJSON201() *OrderMessage {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SayToMakerResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SayToMakerResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SayToMakerResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SayToMakerResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SayToMakerResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SayToMakerResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SayToMakerResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SayToMakerResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SayToMakerResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type WithdrawOrderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Order
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r WithdrawOrderResponse) GetJSON200() *Order {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r WithdrawOrderResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r WithdrawOrderResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r WithdrawOrderResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r WithdrawOrderResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r WithdrawOrderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r WithdrawOrderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WithdrawOrderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r WithdrawOrderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListStoreProductsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *StoreProductList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListStoreProductsResponse) GetJSON200() *StoreProductList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListStoreProductsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListStoreProductsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListStoreProductsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListStoreProductsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListStoreProductsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListStoreProductsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListStoreProductsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetStoreProductResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *StoreProduct
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetStoreProductResponse) GetJSON200() *StoreProduct {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetStoreProductResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetStoreProductResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetStoreProductResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetStoreProductResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetStoreProductResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetStoreProductResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetStoreProductResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetStoreProductImageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetStoreProductImageResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetStoreProductImageResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetStoreProductImageResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetStoreProductImageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetStoreProductImageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetStoreProductImageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetStoreProductImageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PlaceOrderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Order
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PlaceOrderResponse) GetJSON201() *Order {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PlaceOrderResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PlaceOrderResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PlaceOrderResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PlaceOrderResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PlaceOrderResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PlaceOrderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PlaceOrderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PlaceOrderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PlaceOrderResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -38970,6 +41027,45 @@ func (c *ClientWithResponses) HandOnProductItemWithResponse(ctx context.Context,
 	return ParseHandOnProductItemResponse(rsp)
 }
 
+// GetReceivedOrderWithResponse Read an order the organization received. Requires `iam:product.read`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/product-orders/{order} (the `GetReceivedOrder` operationId).
+func (c *ClientWithResponses) GetReceivedOrderWithResponse(ctx context.Context, org Org, orderID OrderID, reqEditors ...RequestEditorFn) (*GetReceivedOrderResponse, error) {
+	rsp, err := c.GetReceivedOrder(ctx, org, orderID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetReceivedOrderResponse(rsp)
+}
+
+// SayToOrdererWithBodyWithResponse Write to the orderer of an order the organization received. Requires `iam:product.work`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/product-orders/{order}/messages (the `SayToOrderer` operationId).
+func (c *ClientWithResponses) SayToOrdererWithBodyWithResponse(ctx context.Context, org Org, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SayToOrdererResponse, error) {
+	rsp, err := c.SayToOrdererWithBody(ctx, org, orderID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSayToOrdererResponse(rsp)
+}
+
+// SayToOrdererWithResponse Write to the orderer of an order the organization received. Requires `iam:product.work`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/product-orders/{order}/messages (the `SayToOrderer` operationId).
+func (c *ClientWithResponses) SayToOrdererWithResponse(ctx context.Context, org Org, orderID OrderID, body SayToOrdererJSONRequestBody, reqEditors ...RequestEditorFn) (*SayToOrdererResponse, error) {
+	rsp, err := c.SayToOrderer(ctx, org, orderID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSayToOrdererResponse(rsp)
+}
+
 // RemoveProductProcessWithResponse Remove a process. Requires `iam:product.manage`.
 //
 // A process that holds an item, or that another names as next, is not removed (409), nor is the last process of a published product.
@@ -39013,7 +41109,7 @@ func (c *ClientWithResponses) ChangeProductProcessWithResponse(ctx context.Conte
 
 // ListProductsWithResponse List the organization's products. Requires `iam:product.read`.
 //
-// Every product of the organization, oldest first, at most 1000, with how many processes and open items each holds (ADR-0263).
+// Every product of the organization, oldest first, at most 1000, with how many processes and open items each holds (ADR-0266).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -39134,6 +41230,21 @@ func (c *ClientWithResponses) GetProductImageWithResponse(ctx context.Context, o
 		return nil, err
 	}
 	return ParseGetProductImageResponse(rsp)
+}
+
+// ListReceivedOrdersWithResponse List the orders a product received. Requires `iam:product.read`.
+//
+// Newest first. The maker organization's members read them; an order's orderer is named by GRN.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/products/{product}/orders (the `ListReceivedOrders` operationId).
+func (c *ClientWithResponses) ListReceivedOrdersWithResponse(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*ListReceivedOrdersResponse, error) {
+	rsp, err := c.ListReceivedOrders(ctx, org, productID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListReceivedOrdersResponse(rsp)
 }
 
 // AddProductProcessWithBodyWithResponse Add a process to a product. Requires `iam:product.manage`.
@@ -39846,6 +41957,180 @@ func (c *ClientWithResponses) DescribeGrnWithResponse(ctx context.Context, param
 		return nil, err
 	}
 	return ParseDescribeGrnResponse(rsp)
+}
+
+// ListMyOrdersWithResponse List the orders the caller placed. Requires a signed-in person.
+//
+// Newest first. An order placed for an organization or a bot is the placing person's to read.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /store/orders (the `ListMyOrders` operationId).
+func (c *ClientWithResponses) ListMyOrdersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyOrdersResponse, error) {
+	rsp, err := c.ListMyOrders(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyOrdersResponse(rsp)
+}
+
+// GetMyOrderWithResponse Read an order the caller placed. Requires a signed-in person.
+//
+// The order with the places its item has been and the conversation with the maker. An order another person placed is not found.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /store/orders/{order} (the `GetMyOrder` operationId).
+func (c *ClientWithResponses) GetMyOrderWithResponse(ctx context.Context, orderID OrderID, reqEditors ...RequestEditorFn) (*GetMyOrderResponse, error) {
+	rsp, err := c.GetMyOrder(ctx, orderID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMyOrderResponse(rsp)
+}
+
+// AskOrderChangesWithBodyWithResponse Ask for changes to a delivered order. Requires a signed-in person.
+//
+// The order opens again, its item is reopened where the product's last process holds it, and the ask is a line of the conversation.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /store/orders/{order}/changes (the `AskOrderChanges` operationId).
+func (c *ClientWithResponses) AskOrderChangesWithBodyWithResponse(ctx context.Context, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AskOrderChangesResponse, error) {
+	rsp, err := c.AskOrderChangesWithBody(ctx, orderID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAskOrderChangesResponse(rsp)
+}
+
+// AskOrderChangesWithResponse Ask for changes to a delivered order. Requires a signed-in person.
+//
+// The order opens again, its item is reopened where the product's last process holds it, and the ask is a line of the conversation.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /store/orders/{order}/changes (the `AskOrderChanges` operationId).
+func (c *ClientWithResponses) AskOrderChangesWithResponse(ctx context.Context, orderID OrderID, body AskOrderChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*AskOrderChangesResponse, error) {
+	rsp, err := c.AskOrderChanges(ctx, orderID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAskOrderChangesResponse(rsp)
+}
+
+// SayToMakerWithBodyWithResponse Write to the maker of an order the caller placed. Requires a signed-in person.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /store/orders/{order}/messages (the `SayToMaker` operationId).
+func (c *ClientWithResponses) SayToMakerWithBodyWithResponse(ctx context.Context, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SayToMakerResponse, error) {
+	rsp, err := c.SayToMakerWithBody(ctx, orderID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSayToMakerResponse(rsp)
+}
+
+// SayToMakerWithResponse Write to the maker of an order the caller placed. Requires a signed-in person.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /store/orders/{order}/messages (the `SayToMaker` operationId).
+func (c *ClientWithResponses) SayToMakerWithResponse(ctx context.Context, orderID OrderID, body SayToMakerJSONRequestBody, reqEditors ...RequestEditorFn) (*SayToMakerResponse, error) {
+	rsp, err := c.SayToMaker(ctx, orderID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSayToMakerResponse(rsp)
+}
+
+// WithdrawOrderWithResponse Withdraw an order the maker has not delivered. Requires a signed-in person.
+//
+// A delivered order is not withdrawn; changes are asked for instead.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /store/orders/{order}/withdrawal (the `WithdrawOrder` operationId).
+func (c *ClientWithResponses) WithdrawOrderWithResponse(ctx context.Context, orderID OrderID, reqEditors ...RequestEditorFn) (*WithdrawOrderResponse, error) {
+	rsp, err := c.WithdrawOrder(ctx, orderID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWithdrawOrderResponse(rsp)
+}
+
+// ListStoreProductsWithResponse List the published products. Requires a signed-in person.
+//
+// The products every organization shows in the Store, newest first, each with what it promises and who makes it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /store/products (the `ListStoreProducts` operationId).
+func (c *ClientWithResponses) ListStoreProductsWithResponse(ctx context.Context, params *ListStoreProductsParams, reqEditors ...RequestEditorFn) (*ListStoreProductsResponse, error) {
+	rsp, err := c.ListStoreProducts(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListStoreProductsResponse(rsp)
+}
+
+// GetStoreProductWithResponse Read a published product. Requires a signed-in person.
+//
+// The product's promotion, with its introduction. A product that is not published is not found.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /store/products/{product} (the `GetStoreProduct` operationId).
+func (c *ClientWithResponses) GetStoreProductWithResponse(ctx context.Context, productID ProductID, reqEditors ...RequestEditorFn) (*GetStoreProductResponse, error) {
+	rsp, err := c.GetStoreProduct(ctx, productID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetStoreProductResponse(rsp)
+}
+
+// GetStoreProductImageWithResponse Read a published product's cover image. Requires a signed-in person.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /store/products/{product}/image (the `GetStoreProductImage` operationId).
+func (c *ClientWithResponses) GetStoreProductImageWithResponse(ctx context.Context, productID ProductID, reqEditors ...RequestEditorFn) (*GetStoreProductImageResponse, error) {
+	rsp, err := c.GetStoreProductImage(ctx, productID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetStoreProductImageResponse(rsp)
+}
+
+// PlaceOrderWithBodyWithResponse Order a published product. Requires a signed-in person.
+//
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the maker organization counts it on its plan.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /store/products/{product}/orders (the `PlaceOrder` operationId).
+func (c *ClientWithResponses) PlaceOrderWithBodyWithResponse(ctx context.Context, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PlaceOrderResponse, error) {
+	rsp, err := c.PlaceOrderWithBody(ctx, productID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePlaceOrderResponse(rsp)
+}
+
+// PlaceOrderWithResponse Order a published product. Requires a signed-in person.
+//
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the maker organization counts it on its plan.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /store/products/{product}/orders (the `PlaceOrder` operationId).
+func (c *ClientWithResponses) PlaceOrderWithResponse(ctx context.Context, productID ProductID, body PlaceOrderJSONRequestBody, reqEditors ...RequestEditorFn) (*PlaceOrderResponse, error) {
+	rsp, err := c.PlaceOrder(ctx, productID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePlaceOrderResponse(rsp)
 }
 
 // ParseGetIssuerConfigurationResponse parses an HTTP response from a GetIssuerConfigurationWithResponse call
@@ -48097,6 +50382,128 @@ func ParseHandOnProductItemResponse(rsp *http.Response) (*HandOnProductItemRespo
 	return response, nil
 }
 
+// ParseGetReceivedOrderResponse parses an HTTP response from a GetReceivedOrderWithResponse call
+func ParseGetReceivedOrderResponse(rsp *http.Response) (*GetReceivedOrderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetReceivedOrderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrderDetail
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSayToOrdererResponse parses an HTTP response from a SayToOrdererWithResponse call
+func ParseSayToOrdererResponse(rsp *http.Response) (*SayToOrdererResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SayToOrdererResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest OrderMessage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseRemoveProductProcessResponse parses an HTTP response from a RemoveProductProcessWithResponse call
 func ParseRemoveProductProcessResponse(rsp *http.Response) (*RemoveProductProcessResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -48563,6 +50970,60 @@ func ParseGetProductImageResponse(rsp *http.Response) (*GetProductImageResponse,
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListReceivedOrdersResponse parses an HTTP response from a ListReceivedOrdersWithResponse call
+func ParseListReceivedOrdersResponse(rsp *http.Response) (*ListReceivedOrdersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListReceivedOrdersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrderList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -50392,6 +52853,464 @@ func ParseDescribeGrnResponse(rsp *http.Response) (*DescribeGrnResponse, error) 
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyOrdersResponse parses an HTTP response from a ListMyOrdersWithResponse call
+func ParseListMyOrdersResponse(rsp *http.Response) (*ListMyOrdersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyOrdersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrderList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMyOrderResponse parses an HTTP response from a GetMyOrderWithResponse call
+func ParseGetMyOrderResponse(rsp *http.Response) (*GetMyOrderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMyOrderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrderDetail
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAskOrderChangesResponse parses an HTTP response from a AskOrderChangesWithResponse call
+func ParseAskOrderChangesResponse(rsp *http.Response) (*AskOrderChangesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AskOrderChangesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Order
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSayToMakerResponse parses an HTTP response from a SayToMakerWithResponse call
+func ParseSayToMakerResponse(rsp *http.Response) (*SayToMakerResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SayToMakerResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest OrderMessage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWithdrawOrderResponse parses an HTTP response from a WithdrawOrderWithResponse call
+func ParseWithdrawOrderResponse(rsp *http.Response) (*WithdrawOrderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WithdrawOrderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Order
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListStoreProductsResponse parses an HTTP response from a ListStoreProductsWithResponse call
+func ParseListStoreProductsResponse(rsp *http.Response) (*ListStoreProductsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListStoreProductsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest StoreProductList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetStoreProductResponse parses an HTTP response from a GetStoreProductWithResponse call
+func ParseGetStoreProductResponse(rsp *http.Response) (*GetStoreProductResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetStoreProductResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest StoreProduct
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetStoreProductImageResponse parses an HTTP response from a GetStoreProductImageWithResponse call
+func ParseGetStoreProductImageResponse(rsp *http.Response) (*GetStoreProductImageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetStoreProductImageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePlaceOrderResponse parses an HTTP response from a PlaceOrderWithResponse call
+func ParsePlaceOrderResponse(rsp *http.Response) (*PlaceOrderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PlaceOrderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Order
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

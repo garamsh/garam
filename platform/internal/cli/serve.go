@@ -177,7 +177,8 @@ func serveAPI(cmd *cobra.Command) error {
 		WithBotUsage(bots, usagePolicy).
 		WithRegistrations(registrationpg.New(pool)).
 		WithBotRequests(botrequestpg.New(pool)).
-		WithProducts(productpg.New(pool))
+		WithProducts(productpg.New(pool)).
+		WithMarket(productpg.New(pool))
 
 	gate, stopDelivery, err := startPolicyDelivery(ctx, pool, obs.logger, obs.registry)
 	if err != nil {

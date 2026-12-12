@@ -2579,7 +2579,7 @@ export interface paths {
         };
         /**
          * List the organization's products. Requires `iam:product.read`.
-         * @description Every product of the organization, oldest first, at most 1000, with how many processes and open items each holds (ADR-0263).
+         * @description Every product of the organization, oldest first, at most 1000, with how many processes and open items each holds (ADR-0266).
          */
         get: operations["listProducts"];
         put?: never;
@@ -2664,6 +2664,234 @@ export interface paths {
         get: operations["getProductImage"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the published products. Requires a signed-in person.
+         * @description The products every organization shows in the Store, newest first, each with what it promises and who makes it.
+         */
+        get: operations["listStoreProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/products/{product}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a published product. Requires a signed-in person.
+         * @description The product's promotion, with its introduction. A product that is not published is not found.
+         */
+        get: operations["getStoreProduct"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/products/{product}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a published product's cover image. Requires a signed-in person. */
+        get: operations["getStoreProductImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/products/{product}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Order a published product. Requires a signed-in person.
+         * @description The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the maker organization counts it on its plan.
+         */
+        post: operations["placeOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the orders the caller placed. Requires a signed-in person.
+         * @description Newest first. An order placed for an organization or a bot is the placing person's to read.
+         */
+        get: operations["listMyOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/orders/{order}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an order the caller placed. Requires a signed-in person.
+         * @description The order with the places its item has been and the conversation with the maker. An order another person placed is not found.
+         */
+        get: operations["getMyOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/orders/{order}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write to the maker of an order the caller placed. Requires a signed-in person. */
+        post: operations["sayToMaker"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/orders/{order}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for changes to a delivered order. Requires a signed-in person.
+         * @description The order opens again, its item is reopened where the product's last process holds it, and the ask is a line of the conversation.
+         */
+        post: operations["askOrderChanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/orders/{order}/withdrawal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw an order the maker has not delivered. Requires a signed-in person.
+         * @description A delivered order is not withdrawn; changes are asked for instead.
+         */
+        post: operations["withdrawOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/products/{product}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the orders a product received. Requires `iam:product.read`.
+         * @description Newest first. The maker organization's members read them; an order's orderer is named by GRN.
+         */
+        get: operations["listReceivedOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/product-orders/{order}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an order the organization received. Requires `iam:product.read`. */
+        get: operations["getReceivedOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/product-orders/{order}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write to the orderer of an order the organization received. Requires `iam:product.work`. */
+        post: operations["sayToOrderer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4523,6 +4751,81 @@ export interface components {
             processes: components["schemas"]["ProductProcess"][];
             items: components["schemas"]["ProductItem"][];
         };
+        StoreProduct: {
+            id: string;
+            /** @description The maker organization's identifier. */
+            org: string;
+            orgName: string;
+            name: string;
+            title: string;
+            summary: string;
+            /** @description The introduction; the listing leaves it empty. */
+            introduction: string;
+            hasImage: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        StoreProductList: {
+            products: components["schemas"]["StoreProduct"][];
+        };
+        OrderDraft: {
+            title: string;
+            request?: string;
+            /** @enum {string} */
+            for: "me" | "organization" | "bot";
+            /** @description The organization's identifier or the bot's GRN the order is placed for; left out for `me`. */
+            subject?: string;
+        };
+        Order: {
+            id: string;
+            /** @description The product ordered; left out once its maker removed it. */
+            product?: string;
+            productName: string;
+            /** @description The maker organization's identifier. */
+            maker: string;
+            /** @description The GRN of the person who placed it. */
+            placedBy: string;
+            /** @enum {string} */
+            for: "me" | "organization" | "bot";
+            /** @description The GRN the order is placed in the name of. */
+            forSubject: string;
+            title: string;
+            request: string;
+            /** @enum {string} */
+            state: "open" | "delivered" | "withdrawn";
+            result: string;
+            /** Format: date-time */
+            placedAt: string;
+            /** Format: date-time */
+            deliveredAt?: string;
+        };
+        OrderList: {
+            orders: components["schemas"]["Order"][];
+        };
+        OrderStep: {
+            process: string;
+            /** Format: date-time */
+            at: string;
+        };
+        OrderMessageDraft: {
+            body: string;
+        };
+        OrderMessage: {
+            id: string;
+            author: string;
+            /** @enum {string} */
+            side: "orderer" | "maker";
+            /** @enum {string} */
+            kind: "message" | "change";
+            body: string;
+            /** Format: date-time */
+            at: string;
+        };
+        OrderDetail: {
+            order: components["schemas"]["Order"];
+            steps: components["schemas"]["OrderStep"][];
+            messages: components["schemas"]["OrderMessage"][];
+        };
     };
     responses: {
         /** @description RFC 6749's error response of the device grant's endpoints. */
@@ -4563,6 +4866,8 @@ export interface components {
         registeredBotMailId: string;
         /** @description A product's identifier. */
         product: string;
+        /** @description An order's identifier. */
+        order: string;
         /** @description A product process's identifier. */
         productProcess: string;
         /** @description A product item's identifier. */
@@ -10091,6 +10396,351 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listStoreProducts: {
+        parameters: {
+            query?: {
+                /** @description Words the title, short intro or organization name holds. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The products. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreProductList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getStoreProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A product's identifier. */
+                product: components["parameters"]["product"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The product. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreProduct"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getStoreProductImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A product's identifier. */
+                product: components["parameters"]["product"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image bytes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/webp": string;
+                    "image/gif": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    placeOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A product's identifier. */
+                product: components["parameters"]["product"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderDraft"];
+            };
+        };
+        responses: {
+            /** @description The order. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The orders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getMyOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An order's identifier. */
+                order: components["parameters"]["order"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    sayToMaker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An order's identifier. */
+                order: components["parameters"]["order"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderMessageDraft"];
+            };
+        };
+        responses: {
+            /** @description The message. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderMessage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    askOrderChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An order's identifier. */
+                order: components["parameters"]["order"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderMessageDraft"];
+            };
+        };
+        responses: {
+            /** @description The order, open again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    withdrawOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An order's identifier. */
+                order: components["parameters"]["order"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listReceivedOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A product's identifier. */
+                product: components["parameters"]["product"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The orders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getReceivedOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An order's identifier. */
+                order: components["parameters"]["order"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    sayToOrderer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An order's identifier. */
+                order: components["parameters"]["order"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderMessageDraft"];
+            };
+        };
+        responses: {
+            /** @description The message. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderMessage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

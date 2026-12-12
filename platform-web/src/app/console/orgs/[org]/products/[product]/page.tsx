@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   lookupOrgMembers,
   lookupProductBoard,
+  lookupProductOrders,
   slugFromGrn,
   type ProductBoard,
 } from "@/features/orgs";
@@ -39,9 +40,10 @@ export default async function ProductPage({ params, searchParams }: Params) {
   const { tab } = await searchParams;
   const locale = await readLocale();
   const t = translator(locale);
-  const [board, people] = await Promise.all([
+  const [board, people, orders] = await Promise.all([
     lookupProductBoard(org, product),
     lookupOrgMembers(org),
+    tab === "orders" ? lookupProductOrders(org, product) : null,
   ]);
 
   if (board.status === "unreachable") {
@@ -73,6 +75,13 @@ export default async function ProductPage({ params, searchParams }: Params) {
           {t("products.tab.work")}
         </Link>
         <Link
+          href={`${base}?tab=orders`}
+          aria-current={tab === "orders" ? "page" : undefined}
+          className={tab === "orders" ? "font-medium" : "text-muted-foreground"}
+        >
+          {t("products.tab.orders")}
+        </Link>
+        <Link
           href={`${base}?tab=about`}
           aria-current={about ? "page" : undefined}
           className={about ? "font-medium" : "text-muted-foreground"}
@@ -80,7 +89,52 @@ export default async function ProductPage({ params, searchParams }: Params) {
           {t("products.tab.about")}
         </Link>
       </nav>
-      {about ? (
+      {tab === "orders" ? (
+        orders === null || orders.status === "unreachable" ? (
+          <ApiUnreachable subject={t("products.subject")} />
+        ) : orders.status === "forbidden" ? (
+          <RefusedRead subject={t("products.subject")} />
+        ) : orders.data.length === 0 ? (
+          <p className="text-muted-foreground">{t("products.orders.empty")}</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {orders.data.map((order) => (
+              <li
+                key={order.id}
+                className="flex flex-col gap-1 rounded-md border p-3"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium wrap-anywhere">
+                    {order.title}
+                  </span>
+                  <Badge variant="secondary">
+                    {t(`products.orders.state.${order.state}`)}
+                  </Badge>
+                  <span className="text-muted-foreground">
+                    {t(`products.orders.for.${order.for}`)}
+                  </span>
+                </div>
+                {order.request && (
+                  <p className="wrap-anywhere">
+                    <span className="text-muted-foreground">
+                      {t("products.orders.request")}:{" "}
+                    </span>
+                    {order.request}
+                  </p>
+                )}
+                {order.result && (
+                  <p className="wrap-anywhere">
+                    <span className="text-muted-foreground">
+                      {t("products.orders.result")}:{" "}
+                    </span>
+                    {order.result}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        )
+      ) : about ? (
         <AboutForm
           org={org}
           product={product}

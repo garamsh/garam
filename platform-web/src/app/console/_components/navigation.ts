@@ -88,7 +88,7 @@ export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
     items: {},
   },
   {
-    // The products an organization makes and sells (ADR-0263).
+    // The products an organization makes and sells (ADR-0266).
     segment: "products",
     label: "nav.products",
     icon: Package,

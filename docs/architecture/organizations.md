@@ -223,3 +223,24 @@ that are open, waiting or done, and a promotion the Store shows.
 - `platform/api/openapi.yaml` (tag `product`) is authoritative for the
   routes, and `platform/migrations/000114_org_products.up.sql` for the
   tables.
+
+### The Store and orders
+
+A published product is listed to every signed-in person in the Store, and
+an order against it is an item at its first process plus a record
+([ADR-0267](./adr/0267-the-store-lists-published-products-and-an-order-is-an-item-on-the-makers-board-placed-for-a-person-an-organization-or-a-bot.md)).
+
+- An order is placed for the person, for an organization they belong to
+  and hold `iam:product.order` in (owners and administrators), or for an
+  active registered bot they own; there is no payment, and the maker
+  organization is the one whose plan counts it.
+- Finishing the item delivers the order with the item's content; asking
+  for changes reopens both; an open order is withdrawn, a delivered one is
+  not.
+- The orderer reads the orders they placed, with steps and the
+  conversation; the maker's organization reads the orders of its products
+  with `iam:product.read` and writes with `iam:product.work`.
+- An order outlives the product it was placed against.
+- `platform/api/openapi.yaml` (tag `product`) is authoritative for the
+  routes under `/store` and `/orgs/{org}/product-orders`, and
+  `platform/migrations/000115_store_orders.up.sql` for the tables.

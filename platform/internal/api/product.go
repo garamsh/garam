@@ -11,7 +11,7 @@ import (
 )
 
 // WithProducts gives the server the store of the organizations'
-// products (ADR-0263). A server without it answers those routes
+// products (ADR-0266). A server without it answers those routes
 // unavailable.
 func (s *Server) WithProducts(store product.Store) *Server {
 	s.products = store

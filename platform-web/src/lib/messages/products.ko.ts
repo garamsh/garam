@@ -1,4 +1,4 @@
-// The words of an organization's products screens (ADR-0263), in
+// The words of an organization's products screens (ADR-0266), in
 // Korean: a record of every English word, so one missing here fails the
 // type check.
 import type { productsEn } from "./products.en";
@@ -25,6 +25,16 @@ export const productsKo: Record<keyof typeof productsEn, string> = {
   "products.tabs": "제품",
   "products.tab.work": "작업",
   "products.tab.about": "소개",
+  "products.tab.orders": "주문",
+  "products.orders.empty": "아직 주문이 없어요.",
+  "products.orders.for.me": "개인 주문",
+  "products.orders.for.organization": "조직 주문",
+  "products.orders.for.bot": "봇 주문",
+  "products.orders.state.open": "진행 중",
+  "products.orders.state.delivered": "전달함",
+  "products.orders.state.withdrawn": "취소됨",
+  "products.orders.request": "요청",
+  "products.orders.result": "결과",
   "products.state.open": "진행 중",
   "products.state.waiting": "기다림",
   "products.state.done": "끝남",

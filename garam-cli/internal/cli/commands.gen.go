@@ -1565,6 +1565,138 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listStoreProducts", Method: "GET", Path: "/store/products",
+		Words: []string{"store", "products"}, Verb: "list", Short: "List the published products. Requires a signed-in person.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "q", In: "query", Kind: "string", Required: false, Help: "Words the title, short intro or organization name holds."},
+		},
+		Columns: []string{"id", "org", "orgName", "name", "title", "summary", "introduction", "hasImage", "createdAt"},
+		Rows:    "products",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListStoreProductsRequest(server, nil)
+		},
+	},
+	{
+		ID: "getStoreProduct", Method: "GET", Path: "/store/products/{product}",
+		Words: []string{"store", "products"}, Verb: "get", Short: "Read a published product. Requires a signed-in person.",
+		Args: []string{"product"}, FromOrg: false,
+		Columns: []string{"id", "org", "orgName", "name", "title", "summary", "introduction", "hasImage", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetStoreProductRequest(server, path[0])
+		},
+	},
+	{
+		ID: "getStoreProductImage", Method: "GET", Path: "/store/products/{product}/image",
+		Words: []string{"store", "products", "image"}, Verb: "get", Short: "Read a published product's cover image. Requires a signed-in person.",
+		Args: []string{"product"}, FromOrg: false,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetStoreProductImageRequest(server, path[0])
+		},
+	},
+	{
+		ID: "placeOrder", Method: "POST", Path: "/store/products/{product}/orders",
+		Words: []string{"store", "products", "orders"}, Verb: "place", Short: "Order a published product. Requires a signed-in person.",
+		Args: []string{"product"}, FromOrg: false,
+		Fields: []apiField{
+			{Name: "title", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "request", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "for", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "subject", In: "body", Kind: "string", Required: false, Help: "The organization's identifier or the bot's GRN the order is placed for; left out for `me`."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "product", "productName", "maker", "placedBy", "for", "forSubject", "title", "request", "state", "result", "placedAt", "deliveredAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPlaceOrderRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "listMyOrders", Method: "GET", Path: "/store/orders",
+		Words: []string{"store", "orders"}, Verb: "list", Short: "List the orders the caller placed. Requires a signed-in person.",
+		Args: []string(nil), FromOrg: false,
+		Columns: []string{"id", "product", "productName", "maker", "placedBy", "for", "forSubject", "title", "request", "state", "result", "placedAt", "deliveredAt"},
+		Rows:    "orders",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyOrdersRequest(server)
+		},
+	},
+	{
+		ID: "getMyOrder", Method: "GET", Path: "/store/orders/{order}",
+		Words: []string{"store", "orders"}, Verb: "get", Short: "Read an order the caller placed. Requires a signed-in person.",
+		Args: []string{"order"}, FromOrg: false,
+		Columns: []string{"order.id", "order.product", "order.productName", "order.maker", "order.placedBy", "order.for", "order.forSubject", "order.title", "order.request", "order.state", "order.result", "order.placedAt", "order.deliveredAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetMyOrderRequest(server, path[0])
+		},
+	},
+	{
+		ID: "sayToMaker", Method: "POST", Path: "/store/orders/{order}/messages",
+		Words: []string{"store", "orders", "messages"}, Verb: "say", Short: "Write to the maker of an order the caller placed. Requires a signed-in person.",
+		Args: []string{"order"}, FromOrg: false,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "author", "side", "kind", "body", "at"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSayToMakerRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "askOrderChanges", Method: "POST", Path: "/store/orders/{order}/changes",
+		Words: []string{"store", "orders", "changes"}, Verb: "ask", Short: "Ask for changes to a delivered order. Requires a signed-in person.",
+		Args: []string{"order"}, FromOrg: false,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "product", "productName", "maker", "placedBy", "for", "forSubject", "title", "request", "state", "result", "placedAt", "deliveredAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewAskOrderChangesRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "withdrawOrder", Method: "POST", Path: "/store/orders/{order}/withdrawal",
+		Words: []string{"store", "orders", "withdrawal"}, Verb: "withdraw", Short: "Withdraw an order the maker has not delivered. Requires a signed-in person.",
+		Args: []string{"order"}, FromOrg: false,
+		Columns: []string{"id", "product", "productName", "maker", "placedBy", "for", "forSubject", "title", "request", "state", "result", "placedAt", "deliveredAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewWithdrawOrderRequest(server, path[0])
+		},
+	},
+	{
+		ID: "listReceivedOrders", Method: "GET", Path: "/orgs/{org}/products/{product}/orders",
+		Words: []string{"products", "orders"}, Verb: "list", Short: "List the orders a product received. Requires `iam:product.read`.",
+		Args: []string{"product"}, FromOrg: true,
+		Columns: []string{"id", "product", "productName", "maker", "placedBy", "for", "forSubject", "title", "request", "state", "result", "placedAt", "deliveredAt"},
+		Rows:    "orders",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListReceivedOrdersRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "getReceivedOrder", Method: "GET", Path: "/orgs/{org}/product-orders/{order}",
+		Words: []string{"product-orders"}, Verb: "get", Short: "Read an order the organization received. Requires `iam:product.read`.",
+		Args: []string{"order"}, FromOrg: true,
+		Columns: []string{"order.id", "order.product", "order.productName", "order.maker", "order.placedBy", "order.for", "order.forSubject", "order.title", "order.request", "order.state", "order.result", "order.placedAt", "order.deliveredAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetReceivedOrderRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "sayToOrderer", Method: "POST", Path: "/orgs/{org}/product-orders/{order}/messages",
+		Words: []string{"product-orders", "messages"}, Verb: "say", Short: "Write to the orderer of an order the organization received. Requires `iam:product.work`.",
+		Args: []string{"order"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "author", "side", "kind", "body", "at"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSayToOrdererRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
 		ID: "getProductBoard", Method: "GET", Path: "/orgs/{org}/products/{product}/board",
 		Words: []string{"products", "board"}, Verb: "get", Short: "Read a product's process board. Requires `iam:product.read`.",
 		Args: []string{"product"}, FromOrg: true,

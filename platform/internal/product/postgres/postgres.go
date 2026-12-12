@@ -644,7 +644,16 @@ func (s *Store) Finish(ctx context.Context, org grn.GRN, by, iid string) (produc
 			return err
 		}
 		out, err = s.apply(ctx, q, c, iid)
-		return err
+		if err != nil {
+			return err
+		}
+		// An item an order carries delivers it: what the item holds
+		// once it is done is the result the orderer receives.
+		iu, _ := id(iid, product.ErrItemNotFound)
+		if err := q.DeliverOrderOfItem(ctx, db.DeliverOrderOfItemParams{ItemID: iu, Result: out.Content}); err != nil {
+			return pgxerr.Classify(err, "deliver order", nil, nil)
+		}
+		return nil
 	})
 	return out, err
 }

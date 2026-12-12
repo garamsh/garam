@@ -11,7 +11,7 @@ import (
 	productpg "github.com/garamsh/garam/platform/internal/product/postgres"
 )
 
-// TestProductStore_AnItemFlowsAndSplitsAgainstTheSchema holds ADR-0263
+// TestProductStore_AnItemFlowsAndSplitsAgainstTheSchema holds ADR-0266
 // against the schema: a product keeps its processes in order, an item
 // moves along them and splits into sub-items that join, a process that
 // holds an item or is named as next is kept, and removing the product
@@ -131,4 +131,107 @@ func TestProductStore_ACoverIsKeptAsItsBytes(t *testing.T) {
 	p, err = store.Promote(ctx, w.org, p.ID, product.Promotion{})
 	require.NoError(t, err)
 	assert.False(t, p.Promotion.HasImage)
+}
+
+// TestStoreOrders_AnOrderIsPlacedDeliveredAndReopenedAgainstTheSchema
+// holds ADR-0267 against the schema: only a published product is
+// offered and ordered, an order enters the product's first process as
+// an item, finishing the item delivers the order with the item's
+// content, asking for changes reopens both, and the orderer keeps the
+// order after the maker removes the product.
+func TestStoreOrders_AnOrderIsPlacedDeliveredAndReopenedAgainstTheSchema(t *testing.T) {
+	ctx := context.Background()
+	w := newRegistrationWorld(t, "storeorders")
+	store := productpg.New(w.pool)
+	maker := w.owner.String()
+	orderer := grnOf("user", "orderer").String()
+
+	p, err := store.Create(ctx, w.org, product.Draft{Name: "mugs", Manager: maker})
+	require.NoError(t, err)
+	_, err = store.Offered(ctx, p.ID)
+	assert.ErrorIs(t, err, product.ErrNotFound, "an unpublished product is not offered")
+	_, err = store.Place(ctx, p.ID, orderer, product.OrderDraft{Title: "A mug", For: product.ForMe}, orderer)
+	assert.ErrorIs(t, err, product.ErrNotFound, "nor ordered")
+
+	last, err := store.AddProcess(ctx, w.org, p.ID, product.ProcessDraft{Name: "Ship", Owner: maker})
+	require.NoError(t, err)
+	first, err := store.AddProcess(ctx, w.org, p.ID, product.ProcessDraft{Name: "Make", Owner: maker, Next: []string{last.ID}})
+	require.NoError(t, err)
+	_, err = store.Promote(ctx, w.org, p.ID, product.Promotion{Title: "Blue mugs", Summary: "Made to order"})
+	require.NoError(t, err)
+	_, err = store.Publish(ctx, w.org, p.ID, true)
+	require.NoError(t, err)
+
+	found, err := store.Catalogue(ctx, "blue", 10)
+	require.NoError(t, err)
+	require.Len(t, found, 1)
+	assert.Equal(t, w.org, found[0].Organization)
+	none, err := store.Catalogue(ctx, "zebra", 10)
+	require.NoError(t, err)
+	assert.Empty(t, none)
+
+	o, err := store.Place(ctx, p.ID, orderer, product.OrderDraft{Title: "A mug", Request: "Blue", For: product.ForMe}, orderer)
+	require.NoError(t, err)
+	assert.Equal(t, product.OrderOpen, o.State)
+	assert.Equal(t, w.org, o.Maker)
+	received, err := store.Received(ctx, w.org, p.ID)
+	require.NoError(t, err)
+	require.Len(t, received, 1)
+
+	board, err := store.Board(ctx, w.org, p.ID)
+	require.NoError(t, err)
+	require.Len(t, board.Items, 1)
+	item := board.Items[0]
+	assert.Equal(t, first.ID, item.Process, "the order enters the first process, which no other names")
+	assert.Equal(t, "Blue", item.Content)
+
+	_, err = store.AskChanges(ctx, o.ID, orderer, "Red")
+	assert.ErrorIs(t, err, product.ErrOrderOpen)
+	_, err = store.ChangeItem(ctx, w.org, item.ID, "A mug", "A blue mug.")
+	require.NoError(t, err)
+	_, err = store.HandOn(ctx, w.org, maker, item.ID, []string{last.ID})
+	require.NoError(t, err)
+	_, err = store.Finish(ctx, w.org, maker, item.ID)
+	require.NoError(t, err)
+
+	o, err = store.Order(ctx, o.ID)
+	require.NoError(t, err)
+	assert.Equal(t, product.OrderDelivered, o.State)
+	assert.Equal(t, "A blue mug.", o.Result)
+	assert.False(t, o.DeliveredAt.IsZero())
+	steps, err := store.Steps(ctx, o.ID)
+	require.NoError(t, err)
+	names := []string{}
+	for _, s := range steps {
+		names = append(names, s.Process)
+	}
+	assert.Equal(t, []string{"Make", "Ship"}, names)
+	_, err = store.Withdraw(ctx, o.ID)
+	assert.ErrorIs(t, err, product.ErrOrderDone)
+
+	_, err = store.Say(ctx, o.ID, product.Message{Author: maker, Side: product.Maker, Kind: product.KindMessage, Body: "Here it is."})
+	require.NoError(t, err)
+	o, err = store.AskChanges(ctx, o.ID, orderer, "Make it red.")
+	require.NoError(t, err)
+	assert.Equal(t, product.OrderOpen, o.State)
+	board, err = store.Board(ctx, w.org, p.ID)
+	require.NoError(t, err)
+	assert.Equal(t, product.StateOpen, board.Items[0].State, "the item is open again, where it was done")
+	messages, err := store.Messages(ctx, o.ID)
+	require.NoError(t, err)
+	require.Len(t, messages, 2)
+	assert.Equal(t, product.KindChange, messages[1].Kind)
+
+	w2, err := store.Withdraw(ctx, o.ID)
+	require.NoError(t, err)
+	assert.Equal(t, product.OrderWithdrawn, w2.State)
+	_, err = store.Say(ctx, o.ID, product.Message{Author: orderer, Side: product.Orderer, Kind: product.KindMessage, Body: "Never mind."})
+	assert.ErrorIs(t, err, product.ErrOrderClosed)
+
+	require.NoError(t, store.Remove(ctx, w.org, p.ID))
+	kept, err := store.Placed(ctx, orderer)
+	require.NoError(t, err)
+	require.Len(t, kept, 1)
+	assert.Empty(t, kept[0].Product, "the order outlives the product")
+	assert.Equal(t, "mugs", kept[0].ProductName)
 }

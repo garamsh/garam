@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 type Params = { params: Promise<{ org: string }> };
 
 /**
- * The organization's products (ADR-0263), each with how many items are
+ * The organization's products (ADR-0266), each with how many items are
  * open on it and whether the Store shows it. Making one is offered to
  * whoever the server does not deny `iam:product.manage`.
  */

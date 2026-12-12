@@ -63,6 +63,7 @@ type Server struct {
 	registrations registration.Store
 	botRequests   botrequest.Store
 	products      product.Store
+	market        product.Market
 	cfg           Config
 	// keysPerOperator and keysPerProcess bound the keys this process
 	// issues (ADR-0102).

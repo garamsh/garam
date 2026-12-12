@@ -81,7 +81,7 @@ tags:
   - name: product
     description: >-
       An organization's products, their process board, the orders they
-      received and the Store that lists the published ones (ADR-0263).
+      received and the Store that lists the published ones (ADR-0266).
   - name: registration
     description: >-
       The personal bots a member registers with an organization by their
@@ -5673,7 +5673,7 @@ paths:
       summary: List the organization's products. Requires `iam:product.read`.
       description: >-
         Every product of the organization, oldest first, at most 1000, with how many
-        processes and open items each holds (ADR-0263).
+        processes and open items each holds (ADR-0266).
       parameters:
         - $ref: '#/components/parameters/org'
       responses:
@@ -5884,6 +5884,316 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /store/products:
+    get:
+      operationId: listStoreProducts
+      tags: [product]
+      summary: List the published products. Requires a signed-in person.
+      description: >-
+        The products every organization shows in the Store, newest first, each with what it promises and who makes it.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Words the title, short intro or organization name holds.
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        '200':
+          description: The products.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StoreProductList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /store/products/{product}:
+    get:
+      operationId: getStoreProduct
+      tags: [product]
+      summary: Read a published product. Requires a signed-in person.
+      description: >-
+        The product's promotion, with its introduction. A product that is not published is not found.
+      parameters:
+        - $ref: '#/components/parameters/product'
+      responses:
+        '200':
+          description: The product.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StoreProduct'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /store/products/{product}/image:
+    get:
+      operationId: getStoreProductImage
+      tags: [product]
+      summary: Read a published product's cover image. Requires a signed-in person.
+      parameters:
+        - $ref: '#/components/parameters/product'
+      responses:
+        '200':
+          description: The image bytes.
+          content:
+            image/png: {schema: {type: string, format: binary}}
+            image/jpeg: {schema: {type: string, format: binary}}
+            image/webp: {schema: {type: string, format: binary}}
+            image/gif: {schema: {type: string, format: binary}}
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /store/products/{product}/orders:
+    post:
+      operationId: placeOrder
+      tags: [product]
+      summary: Order a published product. Requires a signed-in person.
+      description: >-
+        The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the maker organization counts it on its plan.
+      parameters:
+        - $ref: '#/components/parameters/product'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderDraft'
+      responses:
+        '201':
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /store/orders:
+    get:
+      operationId: listMyOrders
+      tags: [product]
+      summary: List the orders the caller placed. Requires a signed-in person.
+      description: >-
+        Newest first. An order placed for an organization or a bot is the placing person's to read.
+      responses:
+        '200':
+          description: The orders.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /store/orders/{order}:
+    get:
+      operationId: getMyOrder
+      tags: [product]
+      summary: Read an order the caller placed. Requires a signed-in person.
+      description: >-
+        The order with the places its item has been and the conversation with the maker. An order another person placed is not found.
+      parameters:
+        - $ref: '#/components/parameters/order'
+      responses:
+        '200':
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /store/orders/{order}/messages:
+    post:
+      operationId: sayToMaker
+      tags: [product]
+      summary: Write to the maker of an order the caller placed. Requires a signed-in person.
+      parameters:
+        - $ref: '#/components/parameters/order'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderMessageDraft'
+      responses:
+        '201':
+          description: The message.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderMessage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /store/orders/{order}/changes:
+    post:
+      operationId: askOrderChanges
+      tags: [product]
+      summary: Ask for changes to a delivered order. Requires a signed-in person.
+      description: >-
+        The order opens again, its item is reopened where the product's last process holds it, and the ask is a line of the conversation.
+      parameters:
+        - $ref: '#/components/parameters/order'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderMessageDraft'
+      responses:
+        '200':
+          description: The order, open again.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /store/orders/{order}/withdrawal:
+    post:
+      operationId: withdrawOrder
+      tags: [product]
+      summary: Withdraw an order the maker has not delivered. Requires a signed-in person.
+      description: >-
+        A delivered order is not withdrawn; changes are asked for instead.
+      parameters:
+        - $ref: '#/components/parameters/order'
+      responses:
+        '200':
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/products/{product}/orders:
+    get:
+      operationId: listReceivedOrders
+      tags: [product]
+      summary: List the orders a product received. Requires `iam:product.read`.
+      description: >-
+        Newest first. The maker organization's members read them; an order's orderer is named by GRN.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/product'
+      responses:
+        '200':
+          description: The orders.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/product-orders/{order}:
+    get:
+      operationId: getReceivedOrder
+      tags: [product]
+      summary: Read an order the organization received. Requires `iam:product.read`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/order'
+      responses:
+        '200':
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/product-orders/{order}/messages:
+    post:
+      operationId: sayToOrderer
+      tags: [product]
+      summary: Write to the orderer of an order the organization received. Requires `iam:product.work`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/order'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderMessageDraft'
+      responses:
+        '201':
+          description: The message.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderMessage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -6165,6 +6475,14 @@ components:
       required: true
       description: A product's identifier.
       x-go-name: ProductID
+      schema:
+        type: string
+    order:
+      name: order
+      in: path
+      required: true
+      description: An order's identifier.
+      x-go-name: OrderID
       schema:
         type: string
     productProcess:
@@ -9551,6 +9869,115 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProductItem'
+    StoreProduct:
+      type: object
+      required: [id, org, orgName, name, title, summary, introduction, hasImage, createdAt]
+      properties:
+        id: {type: string}
+        org: {type: string, description: The maker organization's identifier.}
+        orgName: {type: string}
+        name: {type: string}
+        title: {type: string}
+        summary: {type: string}
+        introduction:
+          type: string
+          description: The introduction; the listing leaves it empty.
+        hasImage: {type: boolean}
+        createdAt: {type: string, format: date-time}
+    StoreProductList:
+      type: object
+      required: [products]
+      properties:
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/StoreProduct'
+    OrderDraft:
+      type: object
+      required: [title, for]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 200}
+        request:
+          type: string
+          maxLength: 131072
+        for:
+          type: string
+          enum: [me, organization, bot]
+        subject:
+          type: string
+          description: >-
+            The organization's identifier or the bot's GRN the order is
+            placed for; left out for `me`.
+    Order:
+      type: object
+      required: [id, productName, maker, placedBy, for, forSubject, title, request, state, result, placedAt]
+      properties:
+        id: {type: string}
+        product:
+          type: string
+          description: The product ordered; left out once its maker removed it.
+        productName: {type: string}
+        maker: {type: string, description: The maker organization's identifier.}
+        placedBy: {type: string, description: The GRN of the person who placed it.}
+        for:
+          type: string
+          enum: [me, organization, bot]
+        forSubject: {type: string, description: The GRN the order is placed in the name of.}
+        title: {type: string}
+        request: {type: string}
+        state:
+          type: string
+          enum: [open, delivered, withdrawn]
+        result: {type: string}
+        placedAt: {type: string, format: date-time}
+        deliveredAt: {type: string, format: date-time}
+    OrderList:
+      type: object
+      required: [orders]
+      properties:
+        orders:
+          type: array
+          items:
+            $ref: '#/components/schemas/Order'
+    OrderStep:
+      type: object
+      required: [process, at]
+      properties:
+        process: {type: string}
+        at: {type: string, format: date-time}
+    OrderMessageDraft:
+      type: object
+      required: [body]
+      properties:
+        body: {type: string, minLength: 1, maxLength: 10000}
+    OrderMessage:
+      type: object
+      required: [id, author, side, kind, body, at]
+      properties:
+        id: {type: string}
+        author: {type: string}
+        side:
+          type: string
+          enum: [orderer, maker]
+        kind:
+          type: string
+          enum: [message, change]
+        body: {type: string}
+        at: {type: string, format: date-time}
+    OrderDetail:
+      type: object
+      required: [order, steps, messages]
+      properties:
+        order:
+          $ref: '#/components/schemas/Order'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderStep'
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderMessage'
   headers:
     NoStore:
       description: An answer carrying a credential is never cached (RFC 6749 §5.1).

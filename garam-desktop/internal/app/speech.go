@@ -119,6 +119,15 @@ func startWords(t Tongue, bot string) (title, body string) {
 	return bot + " couldn't start", "Open garam to see why."
 }
 
+// usageStopWords words the stop of an organization's bots on the
+// default bot cluster for the month's run time.
+func usageStopWords(t Tongue, org string) (title, body string) {
+	if t == Korean {
+		return org + " 봇 중지됨", "이번 달 실행 시간을 모두 사용해 기본 봇 클러스터의 봇이 중지되었습니다."
+	}
+	return org + " bots stopped", "The month's run time on the default bot cluster is used up."
+}
+
 // chatWords words a chat from sender, a reply when replied.
 func chatWords(t Tongue, sender string, replied bool) (title, body string) {
 	switch {

@@ -61,7 +61,7 @@ test("says the bots are stopped at the limit", async () => {
     "stay stopped",
   );
   expect(screen.getByText(/^Limit reached · /)).toBeDefined();
-  expect(screen.getByText(/^Bots stopped · /)).toBeDefined();
+  expect(screen.getByText(/^Bots stopped: the month’s run time was used up · /)).toBeDefined();
 });
 
 test("says why the usage could not be read and shows no numbers", async () => {

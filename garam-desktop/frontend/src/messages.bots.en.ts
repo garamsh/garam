@@ -24,7 +24,7 @@ export const botsEn = {
   "usage.notices": "Notices",
   "usage.warning": "Warning",
   "usage.limit": "Limit reached",
-  "usage.stopped": "Bots stopped",
+  "usage.stopped": "Bots stopped: the month’s run time was used up",
   "usage.readFailed": "Couldn’t read the bot usage: {reason}",
 
   "botConnectors.title": "Connectors",

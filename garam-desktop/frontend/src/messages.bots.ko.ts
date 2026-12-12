@@ -26,7 +26,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "usage.notices": "알림",
   "usage.warning": "경고",
   "usage.limit": "한도에 도달함",
-  "usage.stopped": "봇이 중지됨",
+  "usage.stopped": "봇 중지됨: 이번 달 실행 시간을 모두 사용함",
   "usage.readFailed": "봇 사용량을 읽지 못했습니다: {reason}",
 
   "botConnectors.title": "커넥터",

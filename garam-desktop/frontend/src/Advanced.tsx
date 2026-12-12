@@ -10,7 +10,10 @@ import { useUpdates } from "./updates";
 export function Advanced({
   core,
 }: {
-  core: Pick<Core, "openLink" | "daemonStatus" | "startService">;
+  core: Pick<
+    Core,
+    "openLink" | "daemonStatus" | "startService" | "setDeveloperMode"
+  >;
 }) {
   const t = useT();
   const { checks, setChecks, checked, checkNow } = useUpdates();

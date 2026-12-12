@@ -22,6 +22,7 @@ import { workspaceCore } from "./workspaceKind";
 // are the page's names for them.
 export {
   AdmitOutcome,
+  DeveloperOutcome,
   ListingState,
   AccountsState,
   LoginState,
@@ -37,6 +38,7 @@ export type Listing = app.Listing;
 export type DaemonStatus = app.DaemonStatus;
 export type DaemonStart = app.DaemonStart;
 export type DaemonAdmit = app.DaemonAdmit;
+export type DaemonDeveloperMode = app.DaemonDeveloperMode;
 export type StopAnswer = app.StopAnswer;
 // A Bot of the place read whole, which a change is written from.
 export type BotSettings = place.Described;
@@ -98,6 +100,10 @@ export const core = {
   daemonStatus: async () => await PlaceService.Daemon(),
   startService: async () => await DaemonService.Start(),
   admit: async () => await DaemonService.Admit(),
+  // Asks, with the person's password, for the daemon to run in developer
+  // mode or no longer, and restarts it.
+  setDeveloperMode: async (on: boolean) =>
+    await DaemonService.SetDeveloperMode(on),
   // Calls open with the Bot a clicked notification names, and answers
   // what ends that.
   onOpenBot: (open: (name: string) => void) =>

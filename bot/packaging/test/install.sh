@@ -77,6 +77,16 @@ grep -q "exec.path -> /usr/bin/garam-bot$" /tmp/action || fail "$action names an
 grep -q "exec.argv1 -> admit$" /tmp/action || fail "$action is not bound to the admit subcommand"
 grep -q "implicit active: *auth_admin$" /tmp/action || fail "$action does not ask for an administrator"
 
+# The action that sets developer mode is bound to "garam-bot developer-mode" alone, and the start
+# script adds the flag where the file exists.
+mode_action=sh.garam.bot.developer-mode
+pkaction --action-id "$mode_action" --verbose >/tmp/mode-action || fail "polkit does not list $mode_action"
+grep -q "exec.path -> /usr/bin/garam-bot$" /tmp/mode-action || fail "$mode_action names another program"
+grep -q "exec.argv1 -> developer-mode$" /tmp/mode-action || fail "$mode_action is not bound to the developer-mode subcommand"
+grep -q "implicit active: *auth_admin$" /tmp/mode-action || fail "$mode_action does not ask for an administrator"
+daemon_args() { tr '\0' ' ' <"/proc/$(systemctl show -p MainPID --value "$unit")/cmdline"; }
+! daemon_args | grep -q -- --sandbox-developer-mode || fail "the daemon starts in developer mode with no file"
+
 # A process of person's, running before the admission, reaches the socket once admitted, with no
 # restart of it or of the daemon.
 pid=$(systemctl show -p MainPID --value "$unit")
@@ -100,13 +110,17 @@ answered 000
 # action, so its success shows that pkexec picks that action for "garam-bot admit".
 cat >/etc/polkit-1/rules.d/10-install-test.rules <<RULES
 polkit.addRule(function(action, subject) {
-	if (action.id == "$action" && subject.user == "outsider") return polkit.Result.YES;
+	if ((action.id == "$action" || action.id == "$mode_action") && subject.user == "outsider") return polkit.Result.YES;
 });
 RULES
 sleep 2
 runuser -u outsider -- pkexec garam-bot admit "$uid" || fail "pkexec garam-bot admit failed"
 [ -f "/etc/garam-bot/admit.d/$uid" ] || fail "no admission file for $uid"
 answered 200
+runuser -u outsider -- pkexec garam-bot developer-mode on || fail "pkexec garam-bot developer-mode on failed"
+[ -e /etc/garam-bot/developer-mode ] || fail "no developer mode file after turning it on"
+systemctl is-active --quiet "$unit" || fail "$unit is not active after turning developer mode on"
+daemon_args | grep -q -- --sandbox-developer-mode || fail "the restarted daemon is not in developer mode"
 ! versions outsider >/dev/null 2>&1 || fail "admitting person let outsider reach the socket"
 ! runuser -u outsider -- pkexec garam-bot daemon --help >/dev/null 2>&1 ||
 	fail "the action lets pkexec run another subcommand"
@@ -148,6 +162,7 @@ case $package in
 esac
 ! systemctl is-active --quiet "$unit" || fail "$unit still runs after the removal"
 [ ! -e /usr/bin/garam-bot ] || fail "/usr/bin/garam-bot is left after the removal"
+[ ! -e /etc/garam-bot/developer-mode ] || fail "developer mode is left after the removal: a reinstall would start with no sandbox"
 case $package in
 *.deb)
 	[ -f "/etc/garam-bot/admit.d/$uid" ] || fail "a removal without purge forgot who was admitted"

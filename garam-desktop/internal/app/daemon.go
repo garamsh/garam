@@ -114,8 +114,31 @@ type DaemonAdmit struct {
 	Detail string `json:"detail"`
 }
 
+// DeveloperOutcome says what asking for the daemon's developer mode
+// to change came to.
+type DeveloperOutcome string
+
+// The outcomes of a change of developer mode.
+const (
+	DeveloperChanged DeveloperOutcome = "changed"
+	// DeveloperNoPkexec is a PC without pkexec, so nothing was asked.
+	DeveloperNoPkexec DeveloperOutcome = "noPkexec"
+	// DeveloperRefused is a password not given or not accepted.
+	DeveloperRefused DeveloperOutcome = "refused"
+	// DeveloperFailed is a change that was allowed and did not work.
+	DeveloperFailed DeveloperOutcome = "failed"
+)
+
+// DaemonDeveloperMode is the answer of a change of developer mode.
+type DaemonDeveloperMode struct {
+	Outcome DeveloperOutcome `json:"outcome"`
+	// Detail is what the programs said, where Outcome is failed.
+	Detail string `json:"detail"`
+}
+
 // DaemonService starts the PC's daemon, which its client cannot reach
-// while it is down, and admits this account to it.
+// while it is down, admits this account to it, and sets whether it runs
+// the host sandbox's workspaces in developer mode.
 type DaemonService struct {
 	runner Runner
 }
@@ -158,5 +181,30 @@ func (s *DaemonService) Admit(ctx context.Context) DaemonAdmit {
 		return DaemonAdmit{Outcome: AdmitRefused}
 	default:
 		return DaemonAdmit{Outcome: AdmitFailed, Detail: detail}
+	}
+}
+
+// SetDeveloperMode asks the system to start the daemon in developer
+// mode, or no longer, and to restart it, through pkexec, which asks the
+// person for their password. The daemon's own command writes the file
+// its start script reads and restarts the unit, under a polkit action
+// bound to it alone (garam-bot ADR 0078); a restart ends the processes
+// of the host sandbox's workspaces, which start again.
+func (s *DaemonService) SetDeveloperMode(ctx context.Context, on bool) DaemonDeveloperMode {
+	state := "off"
+	if on {
+		state = "on"
+	}
+	output, err := s.runner.Run(ctx, "pkexec", daemonCommand, "developer-mode", state)
+	result, detail := classify(output, err)
+	switch result {
+	case askRan:
+		return DaemonDeveloperMode{Outcome: DeveloperChanged}
+	case askNoPkexec:
+		return DaemonDeveloperMode{Outcome: DeveloperNoPkexec}
+	case askRefused:
+		return DaemonDeveloperMode{Outcome: DeveloperRefused}
+	default:
+		return DaemonDeveloperMode{Outcome: DeveloperFailed, Detail: detail}
 	}
 }

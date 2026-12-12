@@ -20,6 +20,12 @@ import (
 // providers, which the reference daemon lists none of.
 func serveProviders(t *testing.T, providers ...v1alpha1.Provider) *reference.Server {
 	t.Helper()
+	return servePlace(t, func(held *v1alpha1.Place) { held.Providers = providers })
+}
+
+// servePlace serves the reference daemon with its place's answer changed by change.
+func servePlace(t *testing.T, change func(*v1alpha1.Place)) *reference.Server {
+	t.Helper()
 	daemon := reference.New(reference.Options{Admitted: []int{os.Getuid()}})
 	inner := daemon.Handler()
 	serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -34,7 +40,7 @@ func serveProviders(t *testing.T, providers ...v1alpha1.Provider) *reference.Ser
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		held.Providers = providers
+		change(&held)
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(held)
 	}))
@@ -158,5 +164,36 @@ func TestDaemon_AnswersTheDaemonsOwnReleaseAndProviders(t *testing.T) {
 		Version:   "reference",
 		Kind:      v1alpha1.PlacePC,
 		Providers: []v1alpha1.Provider{{Name: "host-sandbox", Ready: true}},
+		// The reference daemon serves the release that answers it, and runs with it off.
+		DeveloperModeKnown: true,
 	}, status)
+}
+
+func TestDaemon_AnswersWhetherTheDaemonRunsInDeveloperMode(t *testing.T) {
+	servePlace(t, func(held *v1alpha1.Place) { held.DeveloperMode = true })
+
+	status, err := place.New(nil).Daemon(t.Context())
+
+	require.NoError(t, err)
+	assert.True(t, status.DeveloperModeKnown)
+	assert.True(t, status.DeveloperMode)
+}
+
+func TestDaemon_DoesNotReadAnEarlierDaemonAsHavingDeveloperModeOff(t *testing.T) {
+	inner := reference.New(reference.Options{Admitted: []int{os.Getuid()}}).Handler()
+	serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != v1alpha1.VersionsPath {
+			inner.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(v1alpha1.Versions{
+			Versions: []v1alpha1.ServedVersion{{Version: v1alpha1.Version, SpecRelease: "0.12.0"}},
+		})
+	}))
+
+	status, err := place.New(nil).Daemon(t.Context())
+
+	require.NoError(t, err)
+	assert.False(t, status.DeveloperModeKnown)
 }

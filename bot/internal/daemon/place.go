@@ -38,7 +38,7 @@ func (s *service) placeLocked() v1alpha1.Place {
 	}
 	return v1alpha1.Place{
 		ID: s.placeID, Kind: s.opts.Kind, Namespace: s.opts.Namespace,
-		Providers: providers, Host: s.host,
+		Providers: providers, Host: s.host, DeveloperMode: s.opts.DeveloperMode,
 	}
 }
 

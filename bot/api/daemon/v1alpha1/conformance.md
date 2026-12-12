@@ -44,6 +44,7 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/transport/answers-an-error-with-its-code` | T-8 |
 | `server/versions/discovery-names-v1alpha1` | VER-1, VER-2 |
 | `server/place/answers-the-place` | PLACE-1 |
+| `server/place/answers-developer-mode` | PLACE-2: the answer holds `developerMode` as a bool, and it is `false` for a daemon started without developer mode |
 | `server/objects/put-creates-then-replaces` | OBJ-1, OBJ-2 |
 | `server/objects/lists-sorted-by-kind-then-name` | OBJ-1 |
 | `server/objects/refuses-a-body-the-path-does-not-name` | OBJ-2 |

@@ -3,6 +3,8 @@
 set -eu
 
 rm -rf /etc/garam-bot/admit.d
+# Developer mode (ADR 0078) does not outlast the package: a reinstall starts with the sandbox on.
+rm -f /etc/garam-bot/developer-mode
 rmdir /etc/garam-bot/bindings /etc/garam-bot 2>/dev/null || true
 
 if [ -d /run/systemd/system ]; then

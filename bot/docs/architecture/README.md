@@ -117,6 +117,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0075` — A chat message carries files the daemon keeps and puts in the Bot's workspace for its task
 - `0076` — A container claude-code workspace reads its Claude token from a folder of its own, which the daemon replaces whole
 - `0077` — A Claude account is a Claude Code configuration folder the person signs in to, and the daemon never reads or copies a token
+- `0078` — The place answers whether the host sandbox runs in developer mode, and an administrator sets it through a polkit action of its own
 
 ### Modules
 

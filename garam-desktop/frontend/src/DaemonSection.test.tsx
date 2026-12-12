@@ -8,7 +8,12 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 
 import { DaemonSection } from "./DaemonSection";
-import { type DaemonStatus, ListingState, StartOutcome } from "./place";
+import {
+  type DaemonStatus,
+  DeveloperOutcome,
+  ListingState,
+  StartOutcome,
+} from "./place";
 
 afterEach(cleanup);
 
@@ -17,6 +22,8 @@ const answer = (over: Partial<DaemonStatus> = {}): DaemonStatus => ({
   status: {
     version: "0.1.0",
     kind: "pc",
+    developerModeKnown: true,
+    developerMode: false,
     providers: [
       { name: "host-sandbox", ready: true },
       {
@@ -36,6 +43,10 @@ const core = (status: () => Promise<DaemonStatus>) => ({
   daemonStatus: vi.fn(status),
   startService: vi.fn(async () => ({
     outcome: StartOutcome.Started,
+    detail: "",
+  })),
+  setDeveloperMode: vi.fn(async () => ({
+    outcome: DeveloperOutcome.DeveloperChanged,
     detail: "",
   })),
 });
@@ -58,6 +69,8 @@ it("does not print an empty reason for a provider that gave none", async () => {
       version: "0.1.0",
       kind: "pc",
       providers: [{ name: "mvmd", ready: false }],
+      developerModeKnown: true,
+      developerMode: false,
     },
   });
   render(<DaemonSection core={core(async () => status)} />);

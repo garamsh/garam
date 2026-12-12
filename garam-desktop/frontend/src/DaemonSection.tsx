@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useT } from "./i18n";
 import { message } from "./message";
 import { type Core, type DaemonStatus, ListingState } from "./place";
+import { DeveloperMode } from "./DeveloperMode";
 import { whyNot } from "./PlaceState";
 
 const START_READS = 6;
@@ -14,7 +15,7 @@ const START_READ_GAP = 1000;
 export function DaemonSection({
   core,
 }: {
-  core: Pick<Core, "daemonStatus" | "startService">;
+  core: Pick<Core, "daemonStatus" | "startService" | "setDeveloperMode">;
 }) {
   const t = useT();
   // Absent until the core answers.
@@ -71,6 +72,14 @@ export function DaemonSection({
         </p>
       ) : (
         <Answer status={status} />
+      )}
+      {status?.state === ListingState.ListingRead && (
+        <DeveloperMode
+          known={status.status.developerModeKnown}
+          on={status.status.developerMode}
+          core={core}
+          read={setStatus}
+        />
       )}
       {status?.state === ListingState.ListingDown && !starting && (
         <Button disabled={starting} onClick={() => void start()}>

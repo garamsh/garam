@@ -108,7 +108,7 @@ overrides:
     recommends:
       - "bubblewrap: run a bot's workspace in the host sandbox"
       - "docker: run a bot's workspace in a container"
-      - "polkit: let a desktop admit a person through pkexec"
+      - "polkit: let a desktop admit a person, or set developer mode, through pkexec"
     # pacman calls post_install on a first install alone and post_upgrade on an
     # upgrade, so the base scripts' Debian- and rpm-shaped arguments do not reach
     # them; these split the first install and the upgrade as pacman does.

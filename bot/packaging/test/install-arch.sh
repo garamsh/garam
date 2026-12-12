@@ -68,7 +68,13 @@ systemd-analyze verify "$unit" || fail "$unit does not verify with $dropin"
 # daemon.env as installed again, so that the removal leaves no .pacsave.
 sed -i 's|^DAEMON_WORKSPACE_FLAGS=|#DAEMON_WORKSPACE_FLAGS=|' /etc/garam-bot/daemon.env
 
+grep -q 'id="sh.garam.bot.developer-mode"' /usr/share/polkit-1/actions/sh.garam.bot.admit.policy ||
+	fail "the polkit policy holds no action sh.garam.bot.developer-mode"
+grep -q -- '--sandbox-developer-mode' /usr/lib/garam-bot/daemon-start || fail "daemon-start does not add the developer mode flag"
+# Developer mode does not outlast the package: a reinstall starts with the sandbox on.
+touch /etc/garam-bot/developer-mode
 pacman -R --noconfirm garam-bot-daemon
+[ ! -e /etc/garam-bot/developer-mode ] || fail "developer mode is left after the removal"
 [ ! -e /usr/bin/garam-bot ] || fail "/usr/bin/garam-bot is left after the removal"
 [ ! -e /etc/garam-bot ] || fail "/etc/garam-bot is left after the removal"
 

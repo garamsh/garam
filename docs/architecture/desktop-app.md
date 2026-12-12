@@ -522,9 +522,15 @@ a one-minute lifetime
   itself (`PlaceService.Daemon`): its release and how each workspace
   provider stands, or why it says nothing (down, this account not
   admitted, no release in common), and starts it where it is down. The
-  daemon reports no developer mode and the app cannot turn it on, since
-  it is a start flag in a file only root writes, so Advanced has no
-  switch for it.
+  daemon reports whether it runs the host sandbox in developer mode
+  (interface 12 release 0.14.0, PLACE-2; an earlier daemon is shown as
+  unable to say, not as off). Advanced switches it after a confirmation
+  that says it opens every file and address of the daemon's account to
+  each bot and restarts the daemon, through `pkexec garam-bot
+  developer-mode on|off` under a polkit action of its own, which asks
+  for the person's password (garam-bot ADR 0078). The app reads the
+  daemon again after the restart and says so where it still runs in
+  developer mode because `daemon.env` gives the flag.
 - Updates come from the package source or the AppImage's update
   information, which names the repository's latest release and its
   `.zsync` file; a pre-release is not the latest. Flatpak, Snap and

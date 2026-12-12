@@ -1,5 +1,10 @@
 import type { Core } from "./place";
-import { AdmitOutcome, ListingState, StartOutcome } from "./place";
+import {
+  AdmitOutcome,
+  DeveloperOutcome,
+  ListingState,
+  StartOutcome,
+} from "./place";
 import { stubAccount } from "./stubAccount";
 import { stubHub } from "./stubHub";
 import { stubLogin } from "./stubLogin";
@@ -24,13 +29,23 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
   }),
   daemonStatus: async () => ({
     state: ListingState.ListingRead,
-    status: { version: "0.1.0", kind: "pc", providers: [] },
+    status: {
+      version: "0.1.0",
+      kind: "pc",
+      providers: [],
+      developerModeKnown: true,
+      developerMode: false,
+    },
     detail: "",
     user: "",
     daemonOlder: false,
   }),
   startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
+  setDeveloperMode: async () => ({
+    outcome: DeveloperOutcome.DeveloperChanged,
+    detail: "",
+  }),
   onOpenBot: () => () => {},
   onOpenChat: () => () => {},
   onOpenItem: () => () => {},

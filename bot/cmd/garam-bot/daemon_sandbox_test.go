@@ -110,3 +110,16 @@ func TestHostEngines_RunTheACPAdapterWithTheHarnessAndKeepEachLoginApart(t *test
 		assert.Nil(t, e.Login, "no login folder, no login")
 	}
 }
+
+func TestDaemonOptions_ReportsDeveloperModeOnlyWhereTheHostSandboxIsLinked(t *testing.T) {
+	cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
+	cfg.options.StateDir = filepath.Join(t.TempDir(), "state")
+	opts, err := daemonOptions(cfg)
+	require.NoError(t, err)
+	assert.False(t, opts.DeveloperMode, "off unless the flag is given")
+
+	cfg.sandbox.developerMode = true
+	opts, err = daemonOptions(cfg)
+	require.NoError(t, err)
+	assert.True(t, opts.DeveloperMode, "--sandbox-developer-mode reaches the place's answer (PLACE-2)")
+}

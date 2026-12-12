@@ -93,6 +93,18 @@ export interface DaemonStatus {
      * Providers are the workspace providers the daemon links.
      */
     "providers": v1alpha1$0.Provider[] | null;
+
+    /**
+     * DeveloperModeKnown says the daemon serves a release that answers
+     * DeveloperMode; an earlier one is not read as having it off.
+     */
+    "developerModeKnown": boolean;
+
+    /**
+     * DeveloperMode is whether the host sandbox's workspaces run with
+     * no sandbox (PLACE-2), where DeveloperModeKnown.
+     */
+    "developerMode": boolean;
 }
 
 /**

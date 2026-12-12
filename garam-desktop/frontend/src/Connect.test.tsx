@@ -17,6 +17,7 @@ import {
 import { App } from "./App";
 import {
   AdmitOutcome,
+  DeveloperOutcome,
   type Bot,
   type Core,
   Fault,
@@ -84,13 +85,23 @@ const coreOf = (over: Partial<Core> = {}, bots: Bot[] = []): Core => ({
   }),
   daemonStatus: async () => ({
     state: ListingState.ListingRead,
-    status: { version: "0.1.0", kind: "pc", providers: [] },
+    status: {
+      version: "0.1.0",
+      kind: "pc",
+      providers: [],
+      developerModeKnown: true,
+      developerMode: false,
+    },
     detail: "",
     user: "",
     daemonOlder: false,
   }),
   startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
+  setDeveloperMode: async () => ({
+    outcome: DeveloperOutcome.DeveloperChanged,
+    detail: "",
+  }),
   onOpenBot: () => () => {},
   onOpenChat: () => () => {},
   onOpenItem: () => () => {},

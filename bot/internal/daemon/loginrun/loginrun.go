@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -315,6 +316,18 @@ func Digest(token string) string {
 // token it prints is captured by the session and written to the store only once the harness's
 // authenticated call verifies it (LOGIN-6, LOGIN-7).
 func (h *harness) SignIn(ctx context.Context) (daemon.LoginSignIn, error) {
+	return h.signIn(ctx, nil)
+}
+
+// SignInAccount is SignIn for a further Claude account (ACCT-5, bot ADR 0073): the token the harness
+// prints is verified as the place's own is, and then handed to keep in a private folder as
+// `oauth-token` instead of written to the place's login store, which stays as it was. The session
+// answers an empty digest, since no token of the place's own login changed.
+func (h *harness) SignInAccount(ctx context.Context, keep func(dir string) error) (daemon.LoginSignIn, error) {
+	return h.signIn(ctx, keep)
+}
+
+func (h *harness) signIn(ctx context.Context, keep func(dir string) error) (daemon.LoginSignIn, error) {
 	proc, err := h.engine.start(ctx, spec{
 		image: h.cfg.Image, user: harnessUser,
 		command: h.cfg.LoginCommand,
@@ -334,7 +347,7 @@ func (h *harness) SignIn(ctx context.Context) (daemon.LoginSignIn, error) {
 		return nil, err
 	}
 	s := &signIn{
-		harness: h, proc: proc, url: make(chan string, 1), done: make(chan struct{}),
+		harness: h, proc: proc, keep: keep, url: make(chan string, 1), done: make(chan struct{}),
 		tokenSeen: make(chan struct{}),
 		temp:      tokenName + "." + randomHex(8) + ".new",
 	}
@@ -413,6 +426,8 @@ type signIn struct {
 	address string
 	// temp is the temporary file name the token is written under, its own alone.
 	temp string
+	// keep, where the session signs in a further account, takes the folder holding the verified token.
+	keep func(dir string) error
 
 	url       chan string
 	done      chan struct{}
@@ -521,11 +536,34 @@ func (s *signIn) Code(code string) (string, error) {
 		return "", errCancelled
 	}
 	defer s.stop(false)
+	if s.keep != nil {
+		if err := keepAccount(s.keep, token); err != nil {
+			s.harness.log().Error("keep the further Claude account", "error", err)
+			return "", err
+		}
+		return "", nil
+	}
 	if err := s.harness.writeToken(ctx, s.temp, token); err != nil {
 		s.harness.log().Error("write the place's login token", "error", err)
 		return "", errors.New("the token could not be written to the store")
 	}
 	return Digest(token), nil
+}
+
+// keepAccount hands keep the token in a folder of its own, mode 0700, with the token as `oauth-token`
+// mode 0600, and removes the folder whatever keep answers. The token is in no error: the error is
+// keep's own display text.
+func keepAccount(keep func(dir string) error, token string) error {
+	dir, err := os.MkdirTemp("", "claude-account-")
+	if err != nil {
+		return errors.New("the token could not be kept")
+	}
+	defer os.RemoveAll(dir)
+	if err := os.WriteFile(filepath.Join(dir, tokenName), []byte(token), 0o600); err != nil {
+		return errors.New("the token could not be kept")
+	}
+
+	return keep(dir)
 }
 
 // errCancelled is a session's error after its end.

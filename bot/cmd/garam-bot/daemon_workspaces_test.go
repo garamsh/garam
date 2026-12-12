@@ -113,3 +113,19 @@ func TestWorkspacesOf_LinksAProviderWithNoNetworkBesideOneWhoseNetworkIsOn(t *te
 	assert.False(t, caps.PublicNetwork, "the provider beside the one whose network is on has no network")
 	assert.NoError(t, closeOn())
 }
+
+func TestLoginImageOf_TakesClaudeAccountsWhereTheHostSignsTheLoginInAlone(t *testing.T) {
+	cfg := daemonConfig{userLoginDir: "/var/lib/login", claudeAccountsDir: "/var/lib/claude-accounts"}
+	cfg.options.Kind = "pc"
+	_, err := loginImageOf(cfg, 0)
+	assert.NoError(t, err, "the host sandbox signs the login in at a pc")
+
+	cfg.sandbox.off = true
+	_, err = loginImageOf(cfg, 3)
+	assert.ErrorContains(t, err, "--claude-accounts-dir needs --user-login-dir at a pc", "a container workspace is given the whole login folder")
+
+	cfg = daemonConfig{claudeAccountsDir: "/var/lib/claude-accounts"}
+	cfg.options.Kind = "pc"
+	_, err = loginImageOf(cfg, 0)
+	assert.ErrorContains(t, err, "--claude-accounts-dir needs --user-login-dir", "no login folder")
+}

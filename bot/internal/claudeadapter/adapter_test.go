@@ -732,3 +732,21 @@ func TestAdapter_GivesTheHarnessTheTasksEnvironmentAlone(t *testing.T) {
 	assert.NotContains(t, env, "API_KEY", "the next task, given none, has none")
 
 }
+
+func TestAdapter_RunsATaskOnItsOwnModelAndTheNextOnTheSessions(t *testing.T) {
+	r := newRig(t)
+	r.spec.Model.Name = "session-model"
+	r.start("s")
+	modelOf := func(task v1alpha1.TaskRequest) string {
+		var seen harnessSeen
+		require.NoError(t, json.Unmarshal([]byte(said(t, r.runWith("s", task))), &seen))
+		return flagValue(seen.Args, "--model")
+	}
+	ask := []v1alpha1.Input{{Text: askEnv}}
+
+	assert.Equal(t, "task-model", modelOf(v1alpha1.TaskRequest{ID: "one", Input: ask, Model: "task-model"}), "the task's model is the harness's (WMODEL-1)")
+	assert.Equal(t, "session-model", modelOf(v1alpha1.TaskRequest{ID: "two", Input: ask}), "the next task, given none, runs on the session's")
+
+	status, _ := r.do(http.MethodPost, "sessions/s/tasks", v1alpha1.TaskRequest{ID: "bad", Input: ask, Model: "a b"})
+	assert.Equal(t, http.StatusBadRequest, status, "a malformed model is refused")
+}

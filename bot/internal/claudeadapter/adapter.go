@@ -13,6 +13,7 @@
 package claudeadapter
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -210,8 +211,8 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	} else {
 		args = append(args, "--session-id", claudeID)
 	}
-	if s.spec.Model.Name != "" {
-		args = append(args, "--model", s.spec.Model.Name)
+	if model := cmp.Or(task.Model, s.spec.Model.Name); model != "" {
+		args = append(args, "--model", model)
 	}
 	if s.spec.Instructions != "" {
 		args = append(args, "--append-system-prompt", s.spec.Instructions)

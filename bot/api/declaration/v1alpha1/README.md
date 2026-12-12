@@ -127,6 +127,12 @@ A service is reached by the bot's workspace directly, with the service's own cli
 - **MODEL-1.** An empty or absent `model` means the harness's own default. A reader MUST pass a non-empty `model` to the harness as the session's model name, and MUST refuse to start a session whose harness cannot choose a model, with an error naming the harness, rather than run on another model or ignore the field.
 - **MODEL-2.** The declaration does not list the models a harness knows. A model the harness does not accept fails when the session starts, with the harness's own error.
 
+## Worker model
+
+`spec.agent.workerModel` names the model the harness runs for a task, the one a worker starts (ADR 0071). Release 0.8.0.
+
+- **WMODEL-1.** An empty or absent `workerModel` means a task runs on the session's model (MODEL-1). A reader MUST pass a non-empty `workerModel` to the harness as the model of each task it gives, and MUST NOT give it to an adapter that takes no task model, the task being rejected rather than run on another model. A harness that cannot choose a model refuses the task, with an error naming the harness and the model.
+
 ## Accounts
 
 `spec.agent.accounts` and `spec.agent.paidKeys` choose which of the place's AI accounts a Bot's harness uses (ADR 0070). Release 0.8.0.
@@ -168,7 +174,7 @@ The file form is one object in one file, as YAML or JSON, with the same schema a
 
 ## Versioning and compatibility
 
-- **A release of `v1alpha1` may add** an optional field, a kind, a value to an enum, or a reader obligation that every conforming reader already meets. Each leaves every object admitted before admitted, with the same meaning. A `tools` entry's `server`, `secretRef` and `federated` are such fields (release 0.2.0): TOOL-1's rules bind only an entry that names them. So is `permissions.services` (release 0.6.0): SVC-1's rules bind only an entry of it. So is `agent.model` (release 0.7.0): MODEL-1 binds only a Bot that names it. So are `agent.accounts` and `agent.paidKeys` (release 0.8.0): ACCT-1 and ACCT-2 bind only a Bot that names them.
+- **A release of `v1alpha1` may add** an optional field, a kind, a value to an enum, or a reader obligation that every conforming reader already meets. Each leaves every object admitted before admitted, with the same meaning. A `tools` entry's `server`, `secretRef` and `federated` are such fields (release 0.2.0): TOOL-1's rules bind only an entry that names them. So is `permissions.services` (release 0.6.0): SVC-1's rules bind only an entry of it. So is `agent.model` (release 0.7.0): MODEL-1 binds only a Bot that names it. So are `agent.accounts` and `agent.paidKeys` (release 0.8.0): ACCT-1 and ACCT-2 bind only a Bot that names them. So is `agent.workerModel` (release 0.8.0): WMODEL-1 binds only a Bot that names it.
 - **A new version is required** to remove or rename a field or a kind, make an optional field required, tighten a constraint, change a default, or change what a field means.
 - **VER-1. Releases are numbered per version and visible.** Each release of `v1alpha1` has a number, `SpecRelease` in this package, from `0.1.0`. Each CustomResourceDefinition MUST carry it under a key of this version's own, `bot.garam.sh/spec-release.v1alpha1`, so a definition that also serves a later version carries that version's release under its own key beside it. The `api/` module's tag, `api/vX.Y.Z`, is the module's own semver: every release of any version package in it moves the tag, and the tag equals no one version's release.
 - **Skew between a writer and what a cluster installed.** The group and version string is the same across releases, so it does not tell a writer which release a cluster serves:

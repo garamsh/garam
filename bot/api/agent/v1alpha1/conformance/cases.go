@@ -58,6 +58,7 @@ func Cases() []Case {
 		{Requirement: "SVC-2", Name: "a session names only services info presents", run: servicesPresented},
 		{Requirement: "ENV-1", Name: "a task whose environment breaks a rule is refused naming no value", run: environmentRefused},
 		{Requirement: "ENV-1", Name: "a task given again with another environment is the same task", run: environmentSameTask},
+		{Requirement: "WMODEL-1", Name: "a task whose model is malformed is refused", run: taskModelRefused},
 		{Requirement: "ENV-2", Name: "no answer or event holds a value of a task's environment", run: environmentKept},
 	}
 }
@@ -88,6 +89,15 @@ func environmentRefused(t *testing.T, s *Subject) {
 		if strings.Contains(string(r.body), envValue) {
 			t.Fatalf("the refusal of a task with %s holds the value: %s", name, r.body)
 		}
+	}
+}
+
+func taskModelRefused(t *testing.T, s *Subject) {
+	s.session(t, "modelrefused")
+	for _, model := range []string{"claude haiku", "-claude", strings.Repeat("m", 129)} {
+		body := task("bad", "Reply with the word ready.")
+		body.Model = model
+		s.call(t, http.MethodPost, "sessions/modelrefused/tasks", body).want(t, "POST a task with the model "+model, http.StatusBadRequest, v1alpha1.CodeInvalid)
 	}
 }
 

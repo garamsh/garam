@@ -29,6 +29,8 @@ const (
 	fakeNoSystemPrompt = "FAKE_NO_SYSTEM_PROMPT"
 	// fakeNoModel has it offer no model to choose.
 	fakeNoModel = "FAKE_NO_MODEL"
+	// fakeNoDefault has its model option name no current value.
+	fakeNoDefault = "FAKE_NO_DEFAULT"
 	// fakeNeedsLogin has it answer session/new that a login is required.
 	fakeNeedsLogin = "FAKE_NEEDS_LOGIN"
 	// fakeBase and fakeKey are the model's base URL and key, which the test profile's gateway
@@ -204,7 +206,11 @@ func (f *fakeAgent) request(m fakeMessage) {
 		f.mu.Unlock()
 		options := []any{map[string]any{"id": "mode", "category": "mode"}}
 		if os.Getenv(fakeNoModel) == "" {
-			options = append(options, map[string]any{"id": "the-model", "category": "model"})
+			option := map[string]any{"id": "the-model", "category": "model"}
+			if os.Getenv(fakeNoDefault) == "" {
+				option["currentValue"] = "fake-default"
+			}
+			options = append(options, option)
 		}
 		// An update outside a prompt, as an agent's greeting is, which no task reports.
 		f.say("greeting outside a prompt")

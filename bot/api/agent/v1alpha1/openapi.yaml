@@ -250,6 +250,13 @@ components:
             The variables the task's harness process is given, values the bot's owner gave the
             bot; names and values together at most 65536 bytes, no value holding a NUL (ENV-1).
             Kept in memory for the task alone (ENV-2). Added in release 0.8.0.
+        model:
+          type: string
+          maxLength: 128
+          pattern: "^[A-Za-z0-9][A-Za-z0-9._:/\\[\\]-]*$"
+          description: >-
+            The model the harness runs this task on, in place of the session's model.name; empty, the
+            session's (WMODEL-1). Added in release 0.8.0.
     Input:
       type: object
       required: [text]

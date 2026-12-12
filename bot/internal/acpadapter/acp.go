@@ -88,6 +88,9 @@ type newSessionResult struct {
 type configOption struct {
 	ID       string `json:"id"`
 	Category string `json:"category"`
+	// CurrentValue is the option's value when the session starts: for the model option, the agent's
+	// own default.
+	CurrentValue string `json:"currentValue,omitempty"`
 }
 
 type setConfigOptionParams struct {

@@ -1,6 +1,10 @@
 -- Restores the cowork app as 000097 wrote it, and its installation in
 -- every organization. Keys registered for it and instances of its
 -- installations are not restored: they were deleted with the app.
+-- The slug stayed reserved when the app went (000099); the app takes it
+-- back.
+DELETE FROM app_slugs WHERE slug = 'cowork';
+
 INSERT INTO apps (grn, slug, org_grn, name, description, visibility, requested_actions,
                   requests_bot_hosting, instances, delivery, machine_operations,
                   issuer_audiences, automatic_install, introspects_own, fixed_policies)

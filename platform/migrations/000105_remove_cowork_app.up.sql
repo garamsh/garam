@@ -11,3 +11,5 @@
 -- installed app, is untouched, and an organization created later is
 -- installed only the apps that remain flagged for it.
 DELETE FROM apps WHERE grn = 'grn:root/iam/app/cowork';
+-- The slug `cowork` stays in app_slugs, where 000099 keeps every slug
+-- ever taken, so no app is registered under the name.

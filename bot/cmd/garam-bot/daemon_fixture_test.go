@@ -584,9 +584,9 @@ func (f *fixturePlace) putMemory(ctx context.Context, bot, file string, content 
 	if fifo {
 		// The path is one stat names a FIFO of size 0, as it does a link to /dev/zero (MEM-3).
 		if f.homes.special == nil {
-			f.homes.special = map[string]bool{}
+			f.homes.special = map[homeFile]bool{}
 		}
-		f.homes.special[at] = true
+		f.homes.special[homeFile{name, at}] = true
 	}
 	return f.homes.WriteFile(ctx, name, at, content)
 }
@@ -595,15 +595,21 @@ func (f *fixturePlace) putMemory(ctx context.Context, bot, file string, content 
 // -c %s -- FILE, which sizes a file as a workspace image's stat does (MEM-3).
 type homeProvider struct {
 	*workspacefake.Provider
-	// special is the paths stat names a FIFO of size 0 (MEM-3).
-	special map[string]bool
+	// special is the files stat names a FIFO of size 0 (MEM-3), each in the home it was made in.
+	special map[homeFile]bool
+}
+
+// homeFile is a path in the workspace of one Bot's home.
+type homeFile struct {
+	workspace workspace.Name
+	path      string
 }
 
 func (h *homeProvider) Exec(ctx context.Context, name workspace.Name, req workspace.ExecRequest) (workspace.ExecResult, error) {
 	if len(req.Command) != 8 || req.Command[0] != "env" || req.Command[1] != "LC_ALL=C" || req.Command[2] != "stat" {
 		return h.Provider.Exec(ctx, name, req)
 	}
-	if h.special[req.Command[7]] {
+	if h.special[homeFile{name, req.Command[7]}] {
 		return workspace.ExecResult{Stdout: []byte("fifo|0\n")}, nil
 	}
 	data, err := h.Provider.ReadFile(ctx, name, req.Command[7])

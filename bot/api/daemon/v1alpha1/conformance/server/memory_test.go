@@ -4,6 +4,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
@@ -116,8 +117,9 @@ func memoryHome(t *testing.T, files map[string]string) string {
 		`"metadata":{"name":"standard"},"spec":{"provider":"container","resources":{"cpu":"1","memory":"1Gi","disk":"1Gi"}}}`))
 	require.Contains(t, []int{http.StatusOK, http.StatusCreated}, class.status, class.raw)
 	name := unique("memory")
-	put := api(t, http.MethodPut, "/objects/Bot/"+name, bot(name, "", "Helper",
-		`,"workspaces":[{"name":"main","template":{"class":"standard","lifetime":"Bot"}}]`))
+	put := api(t, http.MethodPut, "/objects/Bot/"+name, []byte(fmt.Sprintf(
+		`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":%q},"spec":{"persona":{"role":"Helper"},`+
+			`"agent":{"harness":"claude-code"},"workspaces":[{"name":"main","template":{"class":"standard","lifetime":"Bot"}}]}}`, name)))
 	require.Equal(t, http.StatusCreated, put.status, put.raw)
 	for file, content := range files {
 		runFile(t, []byte(content), "memory", "put", name, file)

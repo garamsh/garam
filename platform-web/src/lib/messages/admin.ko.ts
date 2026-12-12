@@ -14,6 +14,8 @@ export const adminKo: Record<keyof typeof adminEn, string> = {
   "admin.overview.requests": "요청",
   "admin.overview.requestsDetail":
     "등록 신청 {applications}건, 생성 요청 {asked}건",
+  "admin.overview.products": "제품",
+  "admin.overview.productsOpen": "진행 중인 항목 {count}개",
   "admin.overview.needs": "확인이 필요해요",
   "admin.overview.needsNone": "기다리는 일이 없어요.",
   "admin.overview.applied": "{owner}님이 {bot} 등록을 신청했어요",
@@ -30,6 +32,7 @@ export const adminKo: Record<keyof typeof adminEn, string> = {
   "admin.overview.subject.bots": "봇",
   "admin.overview.subject.registrations": "봇 등록 내역",
   "admin.overview.subject.requests": "봇 생성 요청",
+  "admin.overview.subject.products": "제품",
   "admin.overview.noActivity":
     "garam은 아직 활동 기록을 남기지 않아 여기에 표시하지 않아요.",
 };

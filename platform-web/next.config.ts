@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
   // Old URLs a bookmark may hold. People and Agents were one Members
   // list until ADR-0116, and Operators and Hosts one Places list from
   // ADR-0204; a query such as `?connect` carries over. `/members` alone is
-  // Admin's list of members (ADR-0263), so only a person's page below it
+  // Admin's list of members (ADR-0268), so only a person's page below it
   // is redirected.
   async redirects() {
     return [

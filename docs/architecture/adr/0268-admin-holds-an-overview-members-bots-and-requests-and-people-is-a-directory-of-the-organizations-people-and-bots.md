@@ -1,4 +1,4 @@
-# ADR 0263: Admin holds an overview, members, bots and requests, and People is a directory of the organization's people and bots
+# ADR 0268: Admin holds an overview, members, bots and requests, and People is a directory of the organization's people and bots
 
 > Status: accepted
 > Date: 2026-12-13
@@ -31,10 +31,11 @@ documents, products, the Store and presence have no API (#2816 to
    | Bots     | `/registered-bots` | the registered bots (ADR-0251), no longer under the Bots entry                                |
    | Requests | `/requests`        | the bots the organization asked members to create (ADR-0257), was `/registered-bots/requests` |
 
-2. **Overview shows three figures and what waits on an administrator.**
+2. **Overview shows four figures and what waits on an administrator.**
    People (members, and how many invitations wait), Bots (agents, and
    how many members registered) and Requests (applications to review
-   and creation requests asked). Under "Needs you" it lists each bot
+   and creation requests asked) and Products (the products, and how many
+   items are open on them, linking to Products, ADR-0266). Under "Needs you" it lists each bot
    registration in the `requested` state and each pending invitation,
    with the page that settles it. Every number comes from a read; a
    read garam refused or did not answer is said and its figure shown as

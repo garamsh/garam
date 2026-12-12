@@ -11,6 +11,7 @@ import {
   lookupBotRegistrations,
   lookupOrgMembers,
   lookupPendingInvitations,
+  lookupProducts,
   slugFromGrn,
   type RefusableRead,
 } from "@/features/orgs";
@@ -92,7 +93,7 @@ type Need = {
 };
 
 /**
- * Admin's overview: the organization in three figures and what waits
+ * Admin's overview: the organization in four figures and what waits
  * on an administrator — bot applications to review and invitations no
  * one has accepted. Every figure and row is read from the API; a read
  * garam refused or never answered leaves its part out and says so,
@@ -104,15 +105,23 @@ export default async function OverviewPage({ params }: Params) {
   const { org } = await params;
   const locale = await readLocale();
   const t = translator(locale);
-  const [organization, members, invitations, agents, registrations, asked] =
-    await Promise.all([
-      getOrg(org),
-      lookupOrgMembers(org),
-      lookupPendingInvitations(org),
-      lookupAgents(org),
-      lookupBotRegistrations(org),
-      lookupBotCreationRequests(org),
-    ]);
+  const [
+    organization,
+    members,
+    invitations,
+    agents,
+    registrations,
+    asked,
+    products,
+  ] = await Promise.all([
+    getOrg(org),
+    lookupOrgMembers(org),
+    lookupPendingInvitations(org),
+    lookupAgents(org),
+    lookupBotRegistrations(org),
+    lookupBotCreationRequests(org),
+    lookupProducts(org),
+  ]);
 
   if (organization.status === "unreachable") {
     return (
@@ -124,7 +133,7 @@ export default async function OverviewPage({ params }: Params) {
   }
 
   if (
-    [members, invitations, agents, registrations, asked].every(
+    [members, invitations, agents, registrations, asked, products].every(
       (read) => read.status === "forbidden",
     )
   ) {
@@ -203,7 +212,7 @@ export default async function OverviewPage({ params }: Params) {
 
       <section
         aria-label={t("admin.overview.stats")}
-        className="grid gap-4 sm:grid-cols-3"
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
         <Stat
           href={orgHref(org, "members")}
@@ -237,6 +246,21 @@ export default async function OverviewPage({ params }: Params) {
           }
           detail={requestsDetail}
         />
+        <Stat
+          href={orgHref(org, "products")}
+          label={t("admin.overview.products")}
+          value={products.status === "ok" ? products.data.length : null}
+          detail={
+            products.status === "ok"
+              ? t("admin.overview.productsOpen", {
+                  count: products.data.reduce(
+                    (sum, product) => sum + product.openItems,
+                    0,
+                  ),
+                })
+              : null
+          }
+        />
       </section>
 
       <Unread read={members} subject="admin.overview.subject.members" t={t} />
@@ -247,6 +271,7 @@ export default async function OverviewPage({ params }: Params) {
         t={t}
       />
       <Unread read={asked} subject="admin.overview.subject.requests" t={t} />
+      <Unread read={products} subject="admin.overview.subject.products" t={t} />
       <Unread
         read={invitations}
         subject="admin.overview.subject.invitations"

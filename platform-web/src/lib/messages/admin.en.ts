@@ -11,6 +11,8 @@ export const adminEn = {
   "admin.overview.botsRegistered": "{count} registered by members",
   "admin.overview.requests": "Requests",
   "admin.overview.requestsDetail": "{applications} applications, {asked} asked",
+  "admin.overview.products": "Products",
+  "admin.overview.productsOpen": "{count} items open",
   "admin.overview.needs": "Needs you",
   "admin.overview.needsNone": "Nothing is waiting on you.",
   "admin.overview.applied": "{owner} applied to register {bot}",
@@ -26,6 +28,7 @@ export const adminEn = {
   "admin.overview.subject.bots": "its bots",
   "admin.overview.subject.registrations": "its bot registrations",
   "admin.overview.subject.requests": "its bot requests",
+  "admin.overview.subject.products": "its products",
   "admin.overview.noActivity":
     "garam records no activity feed yet, so none is shown here.",
 } as const;

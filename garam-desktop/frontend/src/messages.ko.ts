@@ -28,6 +28,12 @@ export const ko: Record<Word, string> = {
   "shell.tabs": "열린 화면",
   "shell.closeTab": "{name} 닫기",
   "shell.newTab": "새 탭",
+  "commands.title": "명령",
+  "commands.find": "명령 찾기",
+  "commands.none": "찾는 명령이 없어요",
+  "commands.closeTab": "탭 닫기",
+  "commands.list": "명령 목록 보기",
+  "commands.open": "{name} 열기",
 
   "dock.chats": "채팅",
   "dock.back": "채팅 목록으로",

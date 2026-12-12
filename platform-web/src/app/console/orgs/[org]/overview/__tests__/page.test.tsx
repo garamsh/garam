@@ -45,6 +45,17 @@ const ASKED = {
   createdAt: "2026-12-13T00:00:00Z",
   expiresAt: "2027-01-12T00:00:00Z",
 };
+const PRODUCT = {
+  id: "p-1",
+  org: "acme",
+  name: "Release notes",
+  manager: "grn:root/iam/user/mina",
+  promotion: { title: "", summary: "", introduction: "", hasImage: false },
+  published: true,
+  processes: 2,
+  openItems: 2,
+  createdAt: "2026-12-01T00:00:00Z",
+};
 const INVITATION = {
   id: "inv-1",
   role: "member",
@@ -57,8 +68,17 @@ function answer({
   bots = [REQUESTED, ACTIVE],
   requests = [ASKED],
   invitations = [INVITATION],
-}: { bots?: unknown[]; requests?: unknown[]; invitations?: unknown[] } = {}) {
+  products = [PRODUCT],
+}: {
+  bots?: unknown[];
+  requests?: unknown[];
+  invitations?: unknown[];
+  products?: unknown[];
+} = {}) {
   server.use(
+    http.get(`${API_URL}/orgs/acme/products`, () =>
+      HttpResponse.json({ products }),
+    ),
     http.get(`${API_URL}/orgs/acme/bot-registrations`, () =>
       HttpResponse.json({ bots }),
     ),
@@ -92,6 +112,20 @@ describe("Admin's overview", () => {
     expect(
       within(stats).getByText("1 applications, 1 asked"),
     ).toBeInTheDocument();
+  });
+
+  it("counts the products and their open items, and links to Products", async () => {
+    language.value = "en";
+    answer();
+    await render();
+
+    const stats = screen.getByRole("region", {
+      name: "The organization in numbers",
+    });
+    expect(within(stats).getByText("2 items open")).toBeInTheDocument();
+    expect(
+      within(stats).getByRole("link", { name: "Products" }),
+    ).toHaveAttribute("href", "/console/orgs/acme/products");
   });
 
   it("lists a bot application and an unaccepted invitation, each with the page that settles it", async () => {

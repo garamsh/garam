@@ -34,6 +34,7 @@ import {
   type Core,
   Fault,
   ListingState,
+  MemoryState,
   type OpenedChat,
   StartOutcome,
 } from "./place";
@@ -120,6 +121,9 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   stop: async () => ({ afterCurrentUnsupported: false }),
   start: async () => {},
   restart: async () => {},
+  deleteBot: async () => ({ deleted: true, afterCurrentUnsupported: false }),
+  memory: async () => ({ state: MemoryState.MemoryRead, lines: [], files: [] }),
+  forgetMemory: async () => ({ state: MemoryState.MemoryDone }),
   openLink: () => {},
 });
 
@@ -164,18 +168,14 @@ test("lists a bot left on the default cluster that this PC no longer holds", asy
   ).toBeNull();
 });
 
-test("lists each bot with its role and one state word", async () => {
+test("lists each bot with one state word", async () => {
   await show([
     bot("reviewer", { role: "Code review", activity: working("PR #412") }),
     bot("helper"),
     bot("scribe", { stopped: true, available: down("Stopped") }),
   ]);
 
-  expect(rows()).toEqual([
-    "reviewerCode reviewWorking",
-    "helperReady",
-    "scribePaused",
-  ]);
+  expect(rows()).toEqual(["reviewerWorking", "helperReady", "scribePaused"]);
 });
 
 test("words a bot not responding or failed to start in its row", async () => {
@@ -363,9 +363,7 @@ test("opens the chat with no account, where this PC holds no bot", async () => {
   expect(await screen.findByRole("button", { name: "New bot" })).toBeDefined();
 
   toMenu("Inbox");
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Inbox" }),
-  ).toBeDefined();
+  expect(await screen.findByRole("list", { name: "Mail list" })).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: "Settings" }));
   fireEvent.click(screen.getByRole("button", { name: "Bot-to-bot limits" }));
@@ -577,7 +575,7 @@ test("opens the chat a clicked chat names at its message, from any screen", asyn
     />,
   );
   toMenu("Inbox");
-  await screen.findByRole("heading", { level: 1, name: "Inbox" });
+  await screen.findByRole("list", { name: "Mail list" });
 
   act(() => openChat({ participant: "ada", message: "m2" }));
 
@@ -585,9 +583,7 @@ test("opens the chat a clicked chat names at its message, from any screen", asyn
     (await screen.findByRole("heading", { level: 1, name: "Ada" })).textContent,
   ).toBe("Ada");
   // The read is an effect, which may run after the heading shows.
-  await waitFor(() =>
-    expect(conversation).toHaveBeenCalledWith("ada", "default"),
-  );
+  await waitFor(() => expect(conversation).toHaveBeenCalledWith("ada"));
   expect(
     screen.getByRole("tab", { name: /Chat/ }).getAttribute("aria-selected"),
   ).toBe("true");

@@ -18,6 +18,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.signOut": "로그아웃",
   "shell.menu.bots": "봇",
   "shell.menu.people": "사람",
+  "shell.menu.products": "제품",
   "shell.menu.admin": "관리",
   "shell.admin.overview": "개요",
   "shell.admin.members": "구성원",
@@ -33,4 +34,5 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.admin.settings": "설정",
   "shell.bots.bots": "봇",
   "shell.bots.new": "새 봇",
+  "shell.products.products": "제품",
 };

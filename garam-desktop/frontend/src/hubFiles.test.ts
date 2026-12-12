@@ -18,24 +18,13 @@ describe("hubCore attachments", () => {
     service.MessageFile.mockReset();
   });
 
-  it("sends the files with the chat in the default conversation", async () => {
+  it("sends the files with the chat", async () => {
     const files = [{ name: "a.csv", type: "text/csv", data: "YSxi" }];
     await hubCore.sendWithFiles("mira", "look", files);
     expect(service.SendMessageWithFiles).toHaveBeenCalledWith(
       "mira",
-      "default",
       "look",
       files,
-    );
-  });
-
-  it("sends the files into a topic", async () => {
-    await hubCore.sendWithFiles("mira", "look", [], "topic-1");
-    expect(service.SendMessageWithFiles).toHaveBeenCalledWith(
-      "mira",
-      "topic-1",
-      "look",
-      [],
     );
   });
 

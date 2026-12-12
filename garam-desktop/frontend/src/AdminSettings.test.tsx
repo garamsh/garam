@@ -7,48 +7,30 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { Settings } from "./Settings";
+import { OrgAdmin } from "./OrgAdmin";
 import { stubCore } from "./stubCore";
 
 afterEach(cleanup);
 
 const acme = { id: "o1", name: "Acme" };
 
+const SECTIONS = { permissions: "settings", computers: "bots" } as const;
+
 function show(
-  section: Parameters<typeof Settings>[0]["section"],
+  section: keyof typeof SECTIONS,
   role: string,
   over: Parameters<typeof stubCore>[0] = {},
 ) {
   const core = stubCore({ organizationRole: async () => role, ...over });
   render(
-    <Settings
+    <OrgAdmin
       core={core}
-      section={section}
+      org={{ ...acme, joinedAt: "2026-12-11T10:00:00Z", registered: [] }}
+      role={role}
+      section={SECTIONS[section]}
       show={() => {}}
-      org={acme}
-      overview={{
-        current: "o1",
-        joined: [
-          {
-            ...acme,
-            joinedAt: "2026-12-11T10:00:00Z",
-            representative: "",
-            chosen: false,
-            registered: [],
-          },
-        ],
-        joinable: [],
-        signedIn: true,
-        owner: "Sam",
-      }}
+      products={() => {}}
       changed={() => {}}
-      account={{
-        signedIn: true,
-        person: { name: "Sam", orgs: [] },
-        signIn: () => {},
-        signOut: () => {},
-        rename: async () => {},
-      }}
     />,
   );
   return core;
@@ -189,12 +171,26 @@ test("Computers says so where the organization holds none, and what failed", asy
   );
 });
 
-test("a member is never shown Permissions or Computers", async () => {
-  show("permissions", "member");
+test("Admin opens the sections an administrator manages", async () => {
+  const core = stubCore({ organizationRole: async () => "admin" });
+  render(
+    <OrgAdmin
+      core={core}
+      org={{ ...acme, joinedAt: "2026-12-11T10:00:00Z", registered: [] }}
+      role="admin"
+      section="overview"
+      show={() => {}}
+      products={() => {}}
+      changed={() => {}}
+    />,
+  );
 
   expect(
-    await screen.findByRole("heading", { level: 1, name: "This PC here" }),
+    await screen.findByRole("heading", { level: 1, name: "Acme" }),
   ).toBeDefined();
-  expect(screen.queryByRole("button", { name: "Permissions" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Computers" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Members ›" })).toBeDefined();
+  expect(
+    screen.getByRole("button", { name: "Bots and clusters ›" }),
+  ).toBeDefined();
+  expect(await screen.findByText("0 on this PC")).toBeDefined();
 });

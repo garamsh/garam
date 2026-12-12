@@ -144,28 +144,27 @@ func TestJoin_MakesTheOrganizationCurrentAndShowsItNoBot(t *testing.T) {
 	assert.Equal(t, []organization.Organization{globex}, o.Joinable)
 }
 
-func TestJoin_NoBotIsTheRepresentativeByDefault(t *testing.T) {
+func TestJoin_ShowsNoBotOfTheOwner(t *testing.T) {
 	h := newHub(t, ori, mira)
 	j, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
-	assert.Empty(t, j.Representative)
-	assert.False(t, j.Chosen)
+	assert.Empty(t, j.Registered)
 	shown, err := h.Showing(t.Context(), "mira")
 	require.NoError(t, err)
 	assert.Empty(t, shown, "joining shows an organization none of the owner's bots")
 }
 
-func TestJoin_ABotMadeAfterwardsIsNoRepresentative(t *testing.T) {
+func TestJoin_ABotMadeAfterwardsIsNotShown(t *testing.T) {
 	h := newHub(t)
 	j, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
-	assert.Empty(t, j.Representative)
+	assert.Empty(t, j.Registered)
 
 	require.NoError(t, participantsqlite.New(h.db).Add(t.Context(),
 		participant.Participant{ID: "noa", Kind: participant.KindBot, Name: "Noa", Role: participant.DefaultRole}))
 	o, err := h.Overview(t.Context())
 	require.NoError(t, err)
-	assert.Empty(t, o.Joined[0].Representative)
+	assert.Empty(t, o.Joined[0].Registered)
 }
 
 func TestJoin_RefusesSignedOutAndOrganizationsTheAccountIsNotIn(t *testing.T) {
@@ -187,7 +186,7 @@ func TestJoin_AgainKeepsTheSettingsAndTakesTheNewName(t *testing.T) {
 	h := newHub(t, mira, noa)
 	_, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
-	_, err = h.SetRepresentative(t.Context(), "acme", "mira")
+	_, err = h.SetRegistered(t.Context(), "acme", []string{"mira"})
 	require.NoError(t, err)
 	require.NoError(t, h.Choose(t.Context(), ""))
 
@@ -195,8 +194,7 @@ func TestJoin_AgainKeepsTheSettingsAndTakesTheNewName(t *testing.T) {
 	j, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
 	assert.Equal(t, "Acme Corp", j.Name)
-	assert.Equal(t, "mira", j.Representative)
-	assert.True(t, j.Chosen)
+	assert.Equal(t, []string{"mira"}, j.Registered)
 	o, err := h.Overview(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, "acme", o.Current)
@@ -225,28 +223,7 @@ func TestChoose_SwitchesBetweenThisPCAndJoinedOrganizations(t *testing.T) {
 	assert.Equal(t, "", current())
 }
 
-func TestSetRepresentative_IsChosenAndReturnsToNone(t *testing.T) {
-	h := newHub(t, mira, noa)
-	_, err := h.Join(t.Context(), "acme")
-	require.NoError(t, err)
-
-	j, err := h.SetRepresentative(t.Context(), "acme", "mira")
-	require.NoError(t, err)
-	assert.Equal(t, "mira", j.Representative)
-	assert.True(t, j.Chosen)
-
-	j, err = h.SetRepresentative(t.Context(), "acme", "")
-	require.NoError(t, err)
-	assert.Empty(t, j.Representative)
-	assert.False(t, j.Chosen)
-
-	_, err = h.SetRepresentative(t.Context(), "acme", participant.OwnerID)
-	assert.ErrorIs(t, err, organization.ErrBot)
-	_, err = h.SetRepresentative(t.Context(), "globex", "mira")
-	assert.ErrorIs(t, err, organization.ErrUnknown)
-}
-
-func TestSetRegistered_KeepsThisPCsBotsSortedOnceAndNeverTheRepresentative(t *testing.T) {
+func TestSetRegistered_KeepsThisPCsBotsSortedOnce(t *testing.T) {
 	h := newHub(t, mira, noa, ori)
 	_, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
@@ -254,10 +231,6 @@ func TestSetRegistered_KeepsThisPCsBotsSortedOnceAndNeverTheRepresentative(t *te
 	j, err := h.SetRegistered(t.Context(), "acme", []string{"ori", "noa", "mira", "ori"})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"mira", "noa", "ori"}, j.Registered)
-
-	j, err = h.SetRepresentative(t.Context(), "acme", "ori")
-	require.NoError(t, err)
-	assert.Equal(t, []string{"mira", "noa"}, j.Registered)
 
 	_, err = h.SetRegistered(t.Context(), "acme", []string{"mira", participant.OwnerID})
 	assert.ErrorIs(t, err, organization.ErrBot)
@@ -283,7 +256,6 @@ func TestEndRegistration_TheOrganizationNoLongerListsTheBotAndTheOwnerKeepsIt(t 
 	j, err := h.EndRegistration(t.Context(), "acme", "mira")
 	require.NoError(t, err)
 	assert.Equal(t, []string{"ori"}, j.Registered)
-	assert.Empty(t, j.Representative)
 
 	o, err := h.Overview(t.Context())
 	require.NoError(t, err)

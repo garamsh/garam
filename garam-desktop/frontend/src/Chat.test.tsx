@@ -26,6 +26,7 @@ import { type Bot, type Core, Fault, ListingState, SignInKind } from "./place";
 import { stubCore } from "./stubCore";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
+import { stubRegisteredBots } from "./stubRegisteredBots";
 import { WorkspaceKind } from "./workspaceKind";
 
 afterEach(() => {
@@ -94,6 +95,7 @@ const hubOf = (over: Partial<Core>) =>
   stubCore({
     ...stubHub,
     ...stubOrganization,
+    ...stubRegisteredBots,
     participants: async () => [ada, owner],
     ...over,
   });

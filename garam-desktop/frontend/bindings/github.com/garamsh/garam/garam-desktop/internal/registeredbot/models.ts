@@ -35,6 +35,12 @@ export interface Registration {
     "isolation": string;
 
     /**
+     * WorkspaceKind is the kind of workspace the owner chose for the bot,
+     * empty where it follows the PC's default.
+     */
+    "workspaceKind": string;
+
+    /**
      * Removed says the bot was deleted from this PC after the
      * registration ended.
      */

@@ -24,13 +24,13 @@ func New(db *sql.DB) *Repository {
 	return &Repository{db: db}
 }
 
-const columns = "id, organization, slug, name, soul, soul_version, state, started_by, COALESCE(bot, ''), has_credential, isolation, removed, created_at, ended_at"
+const columns = "id, organization, slug, name, soul, soul_version, state, started_by, COALESCE(bot, ''), has_credential, isolation, workspace_kind, removed, created_at, ended_at"
 
 // Add implements registeredbot.Repository.
 func (r *Repository) Add(ctx context.Context, g registeredbot.Registration) error {
 	_, err := r.db.ExecContext(ctx, "INSERT INTO registered_bots "+
-		"(id, organization, slug, name, soul, soul_version, state, started_by, isolation, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		g.ID, g.Organization, g.Slug, g.Name, g.SOUL, g.SoulVersion, string(g.State), g.StartedBy, g.Isolation, g.CreatedAt.UnixNano())
+		"(id, organization, slug, name, soul, soul_version, state, started_by, isolation, workspace_kind, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		g.ID, g.Organization, g.Slug, g.Name, g.SOUL, g.SoulVersion, string(g.State), g.StartedBy, g.Isolation, g.WorkspaceKind, g.CreatedAt.UnixNano())
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return errorx.Wrap(registeredbot.ErrState, "this PC keeps that registration already")
@@ -91,8 +91,8 @@ func (r *Repository) Save(ctx context.Context, g registeredbot.Registration) err
 		ended = g.EndedAt.UnixNano()
 	}
 	res, err := r.db.ExecContext(ctx, "UPDATE registered_bots SET name = ?, soul = ?, soul_version = ?, state = ?, "+
-		"bot = ?, has_credential = ?, isolation = ?, removed = ?, ended_at = ? WHERE id = ?",
-		g.Name, g.SOUL, g.SoulVersion, string(g.State), bot, g.Credentialed, g.Isolation, g.Removed, ended, g.ID)
+		"bot = ?, has_credential = ?, isolation = ?, workspace_kind = ?, removed = ?, ended_at = ? WHERE id = ?",
+		g.Name, g.SOUL, g.SoulVersion, string(g.State), bot, g.Credentialed, g.Isolation, g.WorkspaceKind, g.Removed, ended, g.ID)
 	if err != nil {
 		return errorx.Wrap(err, "keep the registration")
 	}
@@ -162,7 +162,7 @@ func scan(s scanner) (registeredbot.Registration, error) {
 		removed int
 	)
 	if err := s.Scan(&g.ID, &g.Organization, &g.Slug, &g.Name, &g.SOUL, &g.SoulVersion, &state, &g.StartedBy,
-		&g.Bot, &hasCred, &g.Isolation, &removed, &created, &ended); err != nil {
+		&g.Bot, &hasCred, &g.Isolation, &g.WorkspaceKind, &removed, &created, &ended); err != nil {
 		return registeredbot.Registration{}, err
 	}
 	g.State, g.Credentialed, g.Removed = registeredbot.State(state), hasCred != 0, removed != 0

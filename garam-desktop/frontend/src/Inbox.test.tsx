@@ -28,6 +28,7 @@ import { Inbox } from "./Inbox";
 import { stubCore } from "./stubCore";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
+import { stubRegisteredBots } from "./stubRegisteredBots";
 
 afterEach(cleanup);
 
@@ -42,6 +43,7 @@ const who = (id: string, kind: Participant["kind"], name: string) => ({
 const hubOf = (over: Partial<HubCore>): HubCore => ({
   ...stubHub,
   ...stubOrganization,
+  ...stubRegisteredBots,
   participants: async () => [
     who("owner", Kind.KindPerson, "Sam"),
     who("ada", Kind.KindBot, "Ada"),

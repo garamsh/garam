@@ -41,8 +41,10 @@ var _ registeredbot.Hub = registeredHub{}
 // CreateBot implements registeredbot.Hub: a bot of its own, whose only
 // seed is the SOUL; it takes the PC's defaults for engine and workspace
 // and none of the owner's bot's settings.
-func (h registeredHub) CreateBot(ctx context.Context, name, soul string) (string, error) {
-	bot, err := h.participants.CreateBot(ctx, participant.NewBot{Name: name, Role: RegisteredBotRole, SOUL: soul})
+func (h registeredHub) CreateBot(ctx context.Context, name, soul, kind string) (string, error) {
+	bot, err := h.participants.CreateBot(ctx, participant.NewBot{
+		Name: name, Role: RegisteredBotRole, SOUL: soul, WorkspaceKind: participant.WorkspaceKind(kind),
+	})
 	if err != nil {
 		return "", err
 	}
@@ -333,6 +335,8 @@ type RegisteredBotService struct {
 	registered registeredbot.Service
 	access     botaccess.Service
 	isolation  func(ctx context.Context) string
+	// isolationOf says how a bot working in a kind is isolated.
+	isolationOf func(ctx context.Context, kind participant.WorkspaceKind) string
 }
 
 // NewRegisteredBotService returns the service. isolation says how the
@@ -340,8 +344,9 @@ type RegisteredBotService struct {
 // organization reads with the offer.
 func NewRegisteredBotService(
 	registered registeredbot.Service, access botaccess.Service, isolation func(ctx context.Context) string,
+	isolationOf func(ctx context.Context, kind participant.WorkspaceKind) string,
 ) *RegisteredBotService {
-	return &RegisteredBotService{registered: registered, access: access, isolation: isolation}
+	return &RegisteredBotService{registered: registered, access: access, isolation: isolation, isolationOf: isolationOf}
 }
 
 // Offer is what the owner gives to register a bot: its name and the
@@ -349,6 +354,10 @@ func NewRegisteredBotService(
 type Offer struct {
 	Name string `json:"name"`
 	SOUL string `json:"soul"`
+	// WorkspaceKind is where the registered bot works, which the person
+	// chooses among the kinds this PC can run. Empty follows the PC's
+	// default.
+	WorkspaceKind string `json:"workspaceKind"`
 }
 
 // Request offers a bot to the organization by its SOUL. An
@@ -399,7 +408,11 @@ func (s *RegisteredBotService) AccessStatus(ctx context.Context, bot string) (bo
 }
 
 func (s *RegisteredBotService) offer(ctx context.Context, o Offer) registeredbot.Offer {
-	return registeredbot.Offer{Name: o.Name, SOUL: o.SOUL, Isolation: s.isolation(ctx)}
+	isolation := s.isolation(ctx)
+	if o.WorkspaceKind != "" && s.isolationOf != nil {
+		isolation = s.isolationOf(ctx, participant.WorkspaceKind(o.WorkspaceKind))
+	}
+	return registeredbot.Offer{Name: o.Name, SOUL: o.SOUL, Isolation: isolation, WorkspaceKind: o.WorkspaceKind}
 }
 
 // DefaultIsolation is how a bot made on this PC would be isolated:

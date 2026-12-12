@@ -33,14 +33,6 @@ export function Choose(id: string): $CancellablePromise<void> {
 }
 
 /**
- * EndRegistration ends a bot's registration with the organization; the
- * bot and its memory stay with this PC.
- */
-export function EndRegistration(id: string, bot: string): $CancellablePromise<organization$0.Joined> {
-    return $Call.ByID(2332229030, id, bot);
-}
-
-/**
  * Join joins one of the signed-in account's organizations and makes it
  * current.
  */
@@ -103,21 +95,6 @@ export function Role(id: string): $CancellablePromise<string> {
  */
 export function SetMemberRole(id: string, member: string, role: string): $CancellablePromise<void> {
     return $Call.ByID(3708704208, id, member, role);
-}
-
-/**
- * SetRegistered registers the bots with the organization beside the representative.
- */
-export function SetRegistered(id: string, bots: string[] | null): $CancellablePromise<organization$0.Joined> {
-    return $Call.ByID(1267558814, id, bots);
-}
-
-/**
- * SetRepresentative makes bot the one this PC is to the organization,
- * whose inbox takes its mail. An empty bot returns to the default.
- */
-export function SetRepresentative(id: string, bot: string): $CancellablePromise<organization$0.Joined> {
-    return $Call.ByID(1248747803, id, bot);
 }
 
 /**

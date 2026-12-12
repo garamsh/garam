@@ -11,9 +11,6 @@ export const stubOrganization: Pick<
   | "chooseOrganization"
   | "leaveOrganization"
   | "leaveMembership"
-  | "setRepresentative"
-  | "setRegistered"
-  | "endRegistration"
   | "organizationRole"
   | "botUsage"
   | "members"
@@ -33,37 +30,11 @@ export const stubOrganization: Pick<
     id,
     name: id,
     joinedAt: "2026-12-11T10:00:00Z",
-    representative: "",
-    chosen: false,
     registered: [],
   }),
   chooseOrganization: async () => {},
   leaveOrganization: async () => {},
   leaveMembership: async () => {},
-  setRepresentative: async (id, bot) => ({
-    id,
-    name: id,
-    joinedAt: "2026-12-11T10:00:00Z",
-    representative: bot,
-    chosen: bot !== "",
-    registered: [],
-  }),
-  endRegistration: async (id) => ({
-    id,
-    name: id,
-    joinedAt: "2026-12-11T10:00:00Z",
-    representative: "",
-    chosen: false,
-    registered: [],
-  }),
-  setRegistered: async (id, bots) => ({
-    id,
-    name: id,
-    joinedAt: "2026-12-11T10:00:00Z",
-    representative: "",
-    chosen: false,
-    registered: bots,
-  }),
   organizationRole: async () => "",
   botUsage: async () => ({
     period: "2026-12-01",
@@ -94,8 +65,6 @@ export function organizationsOf(
       joined: joined.map((one) => ({
         ...one,
         joinedAt: "2026-12-11T10:00:00Z",
-        representative: "",
-        chosen: false,
         registered: [],
       })),
       joinable: [],

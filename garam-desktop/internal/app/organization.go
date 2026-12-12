@@ -42,23 +42,6 @@ func (s *OrganizationService) Choose(ctx context.Context, id string) error {
 	return s.organizations.Choose(ctx, id)
 }
 
-// SetRepresentative makes bot the one this PC is to the organization,
-// whose inbox takes its mail. An empty bot returns to the default.
-func (s *OrganizationService) SetRepresentative(ctx context.Context, id, bot string) (organization.Joined, error) {
-	return s.organizations.SetRepresentative(ctx, id, bot)
-}
-
-// EndRegistration ends a bot's registration with the organization; the
-// bot and its memory stay with this PC.
-func (s *OrganizationService) EndRegistration(ctx context.Context, id, bot string) (organization.Joined, error) {
-	return s.organizations.EndRegistration(ctx, id, bot)
-}
-
-// SetRegistered registers the bots with the organization beside the representative.
-func (s *OrganizationService) SetRegistered(ctx context.Context, id string, bots []string) (organization.Joined, error) {
-	return s.organizations.SetRegistered(ctx, id, bots)
-}
-
 // Leave forgets the organization on this PC. Its bots and documents
 // stay.
 func (s *OrganizationService) Leave(ctx context.Context, id string) error {

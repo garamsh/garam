@@ -11,6 +11,7 @@ import { stubCluster } from "./stubCluster";
 import { stubHub } from "./stubHub";
 import { stubLogin } from "./stubLogin";
 import { stubOrganization } from "./stubOrganization";
+import { stubRegisteredBots } from "./stubRegisteredBots";
 import { stubSettings } from "./stubSettings";
 import { stubWorkspace } from "./workspaceKind";
 
@@ -21,6 +22,7 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
   ...stubSettings,
   ...stubHub,
   ...stubOrganization,
+  ...stubRegisteredBots,
   ...stubCluster,
   ...stubWorkspace,
   listBots: async () => ({

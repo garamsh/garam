@@ -14,6 +14,7 @@ import { JoinOrg } from "./JoinOrg";
 import { useT } from "./i18n";
 import { Look } from "./Look";
 import type { Word } from "./messages.en";
+import { Members } from "./Members";
 import { Membership } from "./Membership";
 import { Notifications } from "./Notifications";
 import { OrgHere } from "./OrgHere";
@@ -34,6 +35,7 @@ const SECTIONS = {
   look: "settings.look",
   here: "settings.here",
   membership: "settings.membership",
+  members: "settings.members",
   join: "settings.join",
   groups: "settings.groups",
   permissions: "settings.permissions",
@@ -53,6 +55,7 @@ export type SettingsSection = keyof typeof SECTIONS;
 const OF_THE_PERSON: SettingsSection[] = ["profile", "ai", "notifications", "look"];
 const OF_AN_ADMIN: SettingsSection[] = [
   "here",
+  "members",
   "groups",
   "permissions",
   "computers",
@@ -255,6 +258,8 @@ function Page({
       return joined && <OrgHere core={core} org={joined} changed={changed} />;
     case "membership":
       return joined && org && <Membership org={joined} role={role} />;
+    case "members":
+      return org && <Members core={core} org={org.id} role={role} />;
     case "join":
       return <JoinOrg core={core} overview={overview} changed={changed} />;
     case "groups":

@@ -58,6 +58,33 @@ export interface Joined {
 }
 
 /**
+ * Member is one person of an organization, as it lists them
+ * (ADR-0241).
+ */
+export interface Member {
+    /**
+     * ID is what the organization's paths name the member by.
+     */
+    "id": string;
+
+    /**
+     * Name is the member's nickname, empty where garam holds none.
+     */
+    "name": string;
+
+    /**
+     * Role is owner, admin or member.
+     */
+    "role": string;
+    "since": string;
+
+    /**
+     * You says the member is the signed-in account.
+     */
+    "you": boolean;
+}
+
+/**
  * Organization is one of the signed-in account's organizations, as
  * garam answers it.
  */

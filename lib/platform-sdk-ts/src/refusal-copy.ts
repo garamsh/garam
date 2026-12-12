@@ -168,6 +168,8 @@ const BY_REASON: Record<string, () => string> = {
     "This invitation has expired. Ask an admin of the organization to send you a new one.",
   key_issuance_unconfigured: () =>
     "This garam doesn't issue operator keys: its machine token URL isn't set. Whoever runs garam sets it.",
+  last_owner: () =>
+    "An organization keeps at least one owner. Make another member an owner first, or delete the organization.",
 };
 
 /** The reasons this file writes a sentence for. */

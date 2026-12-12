@@ -22,10 +22,14 @@ var joinedAt = time.Date(2026, time.December, 11, 10, 0, 0, 0, time.UTC)
 
 // account is the account on garam.sh: signed in where it lists orgs.
 type account struct {
-	orgs  []organization.Organization
-	err   error
-	role  string
-	usage organization.BotUsage
+	orgs    []organization.Organization
+	err     error
+	role    string
+	usage   organization.BotUsage
+	members []organization.Member
+	// changes records what the member calls asked, as "verb org member
+	// argument".
+	changes []string
 }
 
 func (a *account) SignedIn(context.Context) bool { return a.orgs != nil }
@@ -38,6 +42,25 @@ func (a *account) Role(context.Context, string) (string, error) { return a.role,
 
 func (a *account) BotUsage(context.Context, string) (organization.BotUsage, error) {
 	return a.usage, a.err
+}
+
+func (a *account) Members(context.Context, string) ([]organization.Member, error) {
+	return a.members, a.err
+}
+
+func (a *account) SetMemberRole(_ context.Context, id, member, role string) error {
+	a.changes = append(a.changes, "role "+id+" "+member+" "+role)
+	return a.err
+}
+
+func (a *account) RemoveMember(_ context.Context, id, member string) error {
+	a.changes = append(a.changes, "remove "+id+" "+member)
+	return a.err
+}
+
+func (a *account) TransferOwnership(_ context.Context, id, member string) error {
+	a.changes = append(a.changes, "transfer "+id+" "+member)
+	return a.err
 }
 
 var (
@@ -292,6 +315,36 @@ func TestBotUsage_IsTheAccountsAndNeedsASignedInAccount(t *testing.T) {
 	h.account.orgs = nil
 	_, err = h.BotUsage(t.Context(), "acme")
 	assert.ErrorIs(t, err, organization.ErrSignedOut)
+}
+
+func TestMembers_AreTheAccountsAndNeedASignedInAccount(t *testing.T) {
+	h := newHub(t, noa)
+	h.account.members = []organization.Member{{ID: "grn:user:u-1", Name: "Sam", Role: "owner", You: true}}
+	got, err := h.Members(t.Context(), "acme")
+	require.NoError(t, err)
+	assert.Equal(t, h.account.members, got)
+
+	h.account.orgs = nil
+	_, err = h.Members(t.Context(), "acme")
+	assert.ErrorIs(t, err, organization.ErrSignedOut)
+}
+
+func TestMemberChanges_GoToTheAccountAndNeedASignedInAccount(t *testing.T) {
+	h := newHub(t, noa)
+	require.NoError(t, h.SetMemberRole(t.Context(), "acme", "grn:user:u-2", "admin"))
+	require.NoError(t, h.RemoveMember(t.Context(), "acme", "grn:user:u-3"))
+	require.NoError(t, h.TransferOwnership(t.Context(), "acme", "grn:user:u-4"))
+	assert.Equal(t, []string{
+		"role acme grn:user:u-2 admin",
+		"remove acme grn:user:u-3",
+		"transfer acme grn:user:u-4",
+	}, h.account.changes)
+
+	h.account.orgs, h.account.changes = nil, nil
+	assert.ErrorIs(t, h.SetMemberRole(t.Context(), "acme", "grn:user:u-2", "admin"), organization.ErrSignedOut)
+	assert.ErrorIs(t, h.RemoveMember(t.Context(), "acme", "grn:user:u-3"), organization.ErrSignedOut)
+	assert.ErrorIs(t, h.TransferOwnership(t.Context(), "acme", "grn:user:u-4"), organization.ErrSignedOut)
+	assert.Empty(t, h.account.changes, "nothing reaches the account while signed out")
 }
 
 func TestRole_IsTheAccountsInTheOrganizationAndNeedsASignedInAccount(t *testing.T) {

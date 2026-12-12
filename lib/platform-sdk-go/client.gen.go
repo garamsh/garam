@@ -1896,7 +1896,7 @@ type Error struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `message`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. The same reason answers a grant or a withdrawal of an organization's consent when the policy service has not applied it in that time: the half is stored and stays so, and until the service applies it the policy service decides by the consents it last held. Repeating the request changes nothing. The answer names the organization that granted or withdrew in `resource`. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `message`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. The same reason answers a grant or a withdrawal of an organization's consent when the policy service has not applied it in that time: the half is stored and stays so, and until the service applies it the policy service decides by the consents it last held. Repeating the request changes nothing. The answer names the organization that granted or withdrew in `resource`. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into, deleted, or granted or withdrew consent for, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -2385,6 +2385,11 @@ type MemberRef struct {
 	MemberGrn string `json:"memberGrn"`
 }
 
+// MemberUpdate defines model for MemberUpdate.
+type MemberUpdate struct {
+	Role Role `json:"role"`
+}
+
 // OAuthError RFC 6749's error response, with RFC 8628's codes (ADR-0120).
 type OAuthError struct {
 	// Error `invalid_request` for a missing or malformed parameter; `invalid_client` for a `client_id` other than `garam-cli`; `invalid_grant` for a device code or refresh token garam holds nothing live for; `unsupported_grant_type` for any other grant; RFC 8628 §3.5's four while a device code is polled; and RFC 8693's `invalid_target` for an `audience` the issuer holds no service by (ADR-0141).
@@ -2656,6 +2661,12 @@ type OrganizationCreate struct {
 // OrganizationPatch defines model for OrganizationPatch.
 type OrganizationPatch struct {
 	Name *string `json:"name,omitempty"`
+}
+
+// OwnershipTransfer defines model for OwnershipTransfer.
+type OwnershipTransfer struct {
+	// To GRN of the member who becomes an owner.
+	To string `json:"to"`
 }
 
 // PasswordLogin defines model for PasswordLogin.
@@ -3386,6 +3397,9 @@ type PutInstanceDeclarationJSONRequestBody = DeclarationWrite
 // CreateInvitationJSONRequestBody defines body for CreateInvitation for application/json ContentType.
 type CreateInvitationJSONRequestBody = InvitationCreate
 
+// UpdateOrgMemberJSONRequestBody defines body for UpdateOrgMember for application/json ContentType.
+type UpdateOrgMemberJSONRequestBody = MemberUpdate
+
 // MintOperationAuthorityJSONRequestBody defines body for MintOperationAuthority for application/json ContentType.
 type MintOperationAuthorityJSONRequestBody = OperationAuthorityRequest
 
@@ -3421,6 +3435,9 @@ type UpdateProjectJSONRequestBody = ProjectPatch
 
 // AddProjectMemberJSONRequestBody defines body for AddProjectMember for application/json ContentType.
 type AddProjectMemberJSONRequestBody = MemberRef
+
+// TransferOrgOwnershipJSONRequestBody defines body for TransferOrgOwnership for application/json ContentType.
+type TransferOrgOwnershipJSONRequestBody = OwnershipTransfer
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -4462,10 +4479,42 @@ type ClientInterface interface {
 	// Corresponds with DELETE /orgs/{org}/invitations/{invitation} (the `RevokeInvitation` operationId).
 	RevokeInvitation(ctx context.Context, org Org, invitationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// LeaveOrg Leave the organization. Requires membership.
+	//
+	// Removes the caller's own membership as `removeOrgMember` removes one, and asks for no role beyond membership. The last owner cannot leave: 409 `last_owner`, until another member is made an owner or the organization is deleted.
+	//
+	// Corresponds with POST /orgs/{org}/leave (the `LeaveOrg` operationId).
+	LeaveOrg(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListOrgMembers List members of an organization. Requires the `member` role.
 	//
 	// Corresponds with GET /orgs/{org}/members (the `ListOrgMembers` operationId).
 	ListOrgMembers(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveOrgMember Remove a member from the organization. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+	//
+	// Deletes the membership and the member's group and project memberships in this organization in one transaction, so the member loses access on the next authorization check. Their sessions and their memberships in other organizations stand. A policy attached to the member stays. Removing the last owner is refused with 409 `last_owner`; a member leaves with `leaveOrg`.
+	//
+	// Corresponds with DELETE /orgs/{org}/members/{member} (the `RemoveOrgMember` operationId).
+	RemoveOrgMember(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateOrgMemberWithBody Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
+	//
+	// An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
+	UpdateOrgMemberWithBody(ctx context.Context, org Org, memberGrn MemberGrn, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateOrgMember Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
+	//
+	// An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
+	UpdateOrgMember(ctx context.Context, org Org, memberGrn MemberGrn, body UpdateOrgMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MintOperationAuthorityWithBody Hand a delegated operator one operation. Requires the operation's action, decided now.
 	//
@@ -4837,6 +4886,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/send-events (the `ListSendEvents` operationId).
 	ListSendEvents(ctx context.Context, org Org, params *ListSendEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TransferOrgOwnershipWithBody Hand the caller's ownership to another member. Requires `iam:org.delete`.
+	//
+	// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. A member who already owns the organization is 409: there is nothing to hand over. The answer waits until the policy service holds both roles.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/transfer-ownership (the `TransferOrgOwnership` operationId).
+	TransferOrgOwnershipWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TransferOrgOwnership Hand the caller's ownership to another member. Requires `iam:org.delete`.
+	//
+	// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. A member who already owns the organization is 409: there is nothing to hand over. The answer waits until the policy service holds both roles.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/transfer-ownership (the `TransferOrgOwnership` operationId).
+	TransferOrgOwnership(ctx context.Context, org Org, body TransferOrgOwnershipJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetRegistry List the services, their types and their actions. Requires a signed-in caller.
 	//
@@ -7029,11 +7096,83 @@ func (c *Client) RevokeInvitation(ctx context.Context, org Org, invitationID ope
 	return c.Client.Do(req)
 }
 
+// LeaveOrg Leave the organization. Requires membership.
+//
+// Removes the caller's own membership as `removeOrgMember` removes one, and asks for no role beyond membership. The last owner cannot leave: 409 `last_owner`, until another member is made an owner or the organization is deleted.
+//
+// Corresponds with POST /orgs/{org}/leave (the `LeaveOrg` operationId).
+func (c *Client) LeaveOrg(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLeaveOrgRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListOrgMembers List members of an organization. Requires the `member` role.
 //
 // Corresponds with GET /orgs/{org}/members (the `ListOrgMembers` operationId).
 func (c *Client) ListOrgMembers(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListOrgMembersRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveOrgMember Remove a member from the organization. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+//
+// Deletes the membership and the member's group and project memberships in this organization in one transaction, so the member loses access on the next authorization check. Their sessions and their memberships in other organizations stand. A policy attached to the member stays. Removing the last owner is refused with 409 `last_owner`; a member leaves with `leaveOrg`.
+//
+// Corresponds with DELETE /orgs/{org}/members/{member} (the `RemoveOrgMember` operationId).
+func (c *Client) RemoveOrgMember(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveOrgMemberRequest(c.Server, org, memberGrn)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateOrgMemberWithBody Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
+//
+// An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
+func (c *Client) UpdateOrgMemberWithBody(ctx context.Context, org Org, memberGrn MemberGrn, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateOrgMemberRequestWithBody(c.Server, org, memberGrn, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateOrgMember Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
+//
+// An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
+func (c *Client) UpdateOrgMember(ctx context.Context, org Org, memberGrn MemberGrn, body UpdateOrgMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateOrgMemberRequest(c.Server, org, memberGrn, body)
 	if err != nil {
 		return nil, err
 	}
@@ -7805,6 +7944,44 @@ func (c *Client) SearchOrg(ctx context.Context, org Org, params *SearchOrgParams
 // Corresponds with GET /orgs/{org}/send-events (the `ListSendEvents` operationId).
 func (c *Client) ListSendEvents(ctx context.Context, org Org, params *ListSendEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListSendEventsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TransferOrgOwnershipWithBody Hand the caller's ownership to another member. Requires `iam:org.delete`.
+//
+// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. A member who already owns the organization is 409: there is nothing to hand over. The answer waits until the policy service holds both roles.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/transfer-ownership (the `TransferOrgOwnership` operationId).
+func (c *Client) TransferOrgOwnershipWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTransferOrgOwnershipRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TransferOrgOwnership Hand the caller's ownership to another member. Requires `iam:org.delete`.
+//
+// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. A member who already owns the organization is 409: there is nothing to hand over. The answer waits until the policy service holds both roles.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/transfer-ownership (the `TransferOrgOwnership` operationId).
+func (c *Client) TransferOrgOwnership(ctx context.Context, org Org, body TransferOrgOwnershipJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTransferOrgOwnershipRequest(c.Server, org, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12103,6 +12280,40 @@ func NewRevokeInvitationRequest(server string, org Org, invitationID openapi_typ
 	return req, nil
 }
 
+// NewLeaveOrgRequest constructs an http.Request for the LeaveOrg method
+func NewLeaveOrgRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/leave"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListOrgMembersRequest constructs an http.Request for the ListOrgMembers method
 func NewListOrgMembersRequest(server string, org Org) (*http.Request, error) {
 	var err error
@@ -12133,6 +12344,101 @@ func NewListOrgMembersRequest(server string, org Org) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewRemoveOrgMemberRequest constructs an http.Request for the RemoveOrgMember method
+func NewRemoveOrgMemberRequest(server string, org Org, memberGrn MemberGrn) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "member", memberGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/members/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateOrgMemberRequest calls the generic UpdateOrgMember builder with application/json body
+func NewUpdateOrgMemberRequest(server string, org Org, memberGrn MemberGrn, body UpdateOrgMemberJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateOrgMemberRequestWithBody(server, org, memberGrn, "application/json", bodyReader)
+}
+
+// NewUpdateOrgMemberRequestWithBody constructs an http.Request for the UpdateOrgMember method, with any body, and a specified content type
+func NewUpdateOrgMemberRequestWithBody(server string, org Org, memberGrn MemberGrn, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "member", memberGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/members/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -13694,6 +14000,53 @@ func NewListSendEventsRequest(server string, org Org, params *ListSendEventsPara
 	return req, nil
 }
 
+// NewTransferOrgOwnershipRequest calls the generic TransferOrgOwnership builder with application/json body
+func NewTransferOrgOwnershipRequest(server string, org Org, body TransferOrgOwnershipJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewTransferOrgOwnershipRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewTransferOrgOwnershipRequestWithBody constructs an http.Request for the TransferOrgOwnership method, with any body, and a specified content type
+func NewTransferOrgOwnershipRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/transfer-ownership"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetRegistryRequest constructs an http.Request for the GetRegistry method
 func NewGetRegistryRequest(server string) (*http.Request, error) {
 	var err error
@@ -14903,12 +15256,48 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /orgs/{org}/invitations/{invitation} (the `RevokeInvitation` operationId).
 	RevokeInvitationWithResponse(ctx context.Context, org Org, invitationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*RevokeInvitationResponse, error)
 
+	// LeaveOrgWithResponse Leave the organization. Requires membership.
+	//
+	// Removes the caller's own membership as `removeOrgMember` removes one, and asks for no role beyond membership. The last owner cannot leave: 409 `last_owner`, until another member is made an owner or the organization is deleted.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/leave (the `LeaveOrg` operationId).
+	LeaveOrgWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*LeaveOrgResponse, error)
+
 	// ListOrgMembersWithResponse List members of an organization. Requires the `member` role.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /orgs/{org}/members (the `ListOrgMembers` operationId).
 	ListOrgMembersWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListOrgMembersResponse, error)
+
+	// RemoveOrgMemberWithResponse Remove a member from the organization. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+	//
+	// Deletes the membership and the member's group and project memberships in this organization in one transaction, so the member loses access on the next authorization check. Their sessions and their memberships in other organizations stand. A policy attached to the member stays. Removing the last owner is refused with 409 `last_owner`; a member leaves with `leaveOrg`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /orgs/{org}/members/{member} (the `RemoveOrgMember` operationId).
+	RemoveOrgMemberWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*RemoveOrgMemberResponse, error)
+
+	// UpdateOrgMemberWithBodyWithResponse Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
+	//
+	// An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
+	UpdateOrgMemberWithBodyWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateOrgMemberResponse, error)
+
+	// UpdateOrgMemberWithResponse Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
+	//
+	// An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
+	UpdateOrgMemberWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, body UpdateOrgMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrgMemberResponse, error)
 
 	// MintOperationAuthorityWithBodyWithResponse Hand a delegated operator one operation. Requires the operation's action, decided now.
 	//
@@ -15312,6 +15701,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/send-events (the `ListSendEvents` operationId).
 	ListSendEventsWithResponse(ctx context.Context, org Org, params *ListSendEventsParams, reqEditors ...RequestEditorFn) (*ListSendEventsResponse, error)
+
+	// TransferOrgOwnershipWithBodyWithResponse Hand the caller's ownership to another member. Requires `iam:org.delete`.
+	//
+	// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. A member who already owns the organization is 409: there is nothing to hand over. The answer waits until the policy service holds both roles.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/transfer-ownership (the `TransferOrgOwnership` operationId).
+	TransferOrgOwnershipWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TransferOrgOwnershipResponse, error)
+
+	// TransferOrgOwnershipWithResponse Hand the caller's ownership to another member. Requires `iam:org.delete`.
+	//
+	// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. A member who already owns the organization is 409: there is nothing to hand over. The answer waits until the policy service holds both roles.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/transfer-ownership (the `TransferOrgOwnership` operationId).
+	TransferOrgOwnershipWithResponse(ctx context.Context, org Org, body TransferOrgOwnershipJSONRequestBody, reqEditors ...RequestEditorFn) (*TransferOrgOwnershipResponse, error)
 
 	// GetRegistryWithResponse List the services, their types and their actions. Requires a signed-in caller.
 	//
@@ -21254,6 +21661,68 @@ func (r RevokeInvitationResponse) ContentType() string {
 	return ""
 }
 
+type LeaveOrgResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r LeaveOrgResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r LeaveOrgResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r LeaveOrgResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r LeaveOrgResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r LeaveOrgResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LeaveOrgResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LeaveOrgResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LeaveOrgResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListOrgMembersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -21310,6 +21779,151 @@ func (r ListOrgMembersResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListOrgMembersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveOrgMemberResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RemoveOrgMemberResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RemoveOrgMemberResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RemoveOrgMemberResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RemoveOrgMemberResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RemoveOrgMemberResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveOrgMemberResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveOrgMemberResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveOrgMemberResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveOrgMemberResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateOrgMemberResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Member
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateOrgMemberResponse) GetJSON200() *Member {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdateOrgMemberResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateOrgMemberResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UpdateOrgMemberResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateOrgMemberResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r UpdateOrgMemberResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateOrgMemberResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateOrgMemberResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateOrgMemberResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateOrgMemberResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -23437,6 +24051,75 @@ func (r ListSendEventsResponse) ContentType() string {
 	return ""
 }
 
+type TransferOrgOwnershipResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r TransferOrgOwnershipResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r TransferOrgOwnershipResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r TransferOrgOwnershipResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r TransferOrgOwnershipResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r TransferOrgOwnershipResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r TransferOrgOwnershipResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TransferOrgOwnershipResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TransferOrgOwnershipResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TransferOrgOwnershipResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetRegistryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -25354,6 +26037,21 @@ func (c *ClientWithResponses) RevokeInvitationWithResponse(ctx context.Context, 
 	return ParseRevokeInvitationResponse(rsp)
 }
 
+// LeaveOrgWithResponse Leave the organization. Requires membership.
+//
+// Removes the caller's own membership as `removeOrgMember` removes one, and asks for no role beyond membership. The last owner cannot leave: 409 `last_owner`, until another member is made an owner or the organization is deleted.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/leave (the `LeaveOrg` operationId).
+func (c *ClientWithResponses) LeaveOrgWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*LeaveOrgResponse, error) {
+	rsp, err := c.LeaveOrg(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLeaveOrgResponse(rsp)
+}
+
 // ListOrgMembersWithResponse List members of an organization. Requires the `member` role.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -25365,6 +26063,51 @@ func (c *ClientWithResponses) ListOrgMembersWithResponse(ctx context.Context, or
 		return nil, err
 	}
 	return ParseListOrgMembersResponse(rsp)
+}
+
+// RemoveOrgMemberWithResponse Remove a member from the organization. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+//
+// Deletes the membership and the member's group and project memberships in this organization in one transaction, so the member loses access on the next authorization check. Their sessions and their memberships in other organizations stand. A policy attached to the member stays. Removing the last owner is refused with 409 `last_owner`; a member leaves with `leaveOrg`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /orgs/{org}/members/{member} (the `RemoveOrgMember` operationId).
+func (c *ClientWithResponses) RemoveOrgMemberWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*RemoveOrgMemberResponse, error) {
+	rsp, err := c.RemoveOrgMember(ctx, org, memberGrn, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveOrgMemberResponse(rsp)
+}
+
+// UpdateOrgMemberWithBodyWithResponse Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
+//
+// An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
+func (c *ClientWithResponses) UpdateOrgMemberWithBodyWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateOrgMemberResponse, error) {
+	rsp, err := c.UpdateOrgMemberWithBody(ctx, org, memberGrn, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateOrgMemberResponse(rsp)
+}
+
+// UpdateOrgMemberWithResponse Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
+//
+// An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
+func (c *ClientWithResponses) UpdateOrgMemberWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, body UpdateOrgMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrgMemberResponse, error) {
+	rsp, err := c.UpdateOrgMember(ctx, org, memberGrn, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateOrgMemberResponse(rsp)
 }
 
 // MintOperationAuthorityWithBodyWithResponse Hand a delegated operator one operation. Requires the operation's action, decided now.
@@ -26008,6 +26751,36 @@ func (c *ClientWithResponses) ListSendEventsWithResponse(ctx context.Context, or
 		return nil, err
 	}
 	return ParseListSendEventsResponse(rsp)
+}
+
+// TransferOrgOwnershipWithBodyWithResponse Hand the caller's ownership to another member. Requires `iam:org.delete`.
+//
+// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. A member who already owns the organization is 409: there is nothing to hand over. The answer waits until the policy service holds both roles.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/transfer-ownership (the `TransferOrgOwnership` operationId).
+func (c *ClientWithResponses) TransferOrgOwnershipWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TransferOrgOwnershipResponse, error) {
+	rsp, err := c.TransferOrgOwnershipWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTransferOrgOwnershipResponse(rsp)
+}
+
+// TransferOrgOwnershipWithResponse Hand the caller's ownership to another member. Requires `iam:org.delete`.
+//
+// Swaps the caller's role with the named member's in one transaction: the member becomes an owner and the caller takes the role the member held. Other owners are untouched. The named member must belong to the organization and not be the caller. A member who already owns the organization is 409: there is nothing to hand over. The answer waits until the policy service holds both roles.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/transfer-ownership (the `TransferOrgOwnership` operationId).
+func (c *ClientWithResponses) TransferOrgOwnershipWithResponse(ctx context.Context, org Org, body TransferOrgOwnershipJSONRequestBody, reqEditors ...RequestEditorFn) (*TransferOrgOwnershipResponse, error) {
+	rsp, err := c.TransferOrgOwnership(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTransferOrgOwnershipResponse(rsp)
 }
 
 // GetRegistryWithResponse List the services, their types and their actions. Requires a signed-in caller.
@@ -30738,6 +31511,56 @@ func ParseRevokeInvitationResponse(rsp *http.Response) (*RevokeInvitationRespons
 	return response, nil
 }
 
+// ParseLeaveOrgResponse parses an HTTP response from a LeaveOrgWithResponse call
+func ParseLeaveOrgResponse(rsp *http.Response) (*LeaveOrgResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LeaveOrgResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListOrgMembersResponse parses an HTTP response from a ListOrgMembersWithResponse call
 func ParseListOrgMembersResponse(rsp *http.Response) (*ListOrgMembersResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -30779,6 +31602,124 @@ func ParseListOrgMembersResponse(rsp *http.Response) (*ListOrgMembersResponse, e
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveOrgMemberResponse parses an HTTP response from a RemoveOrgMemberWithResponse call
+func ParseRemoveOrgMemberResponse(rsp *http.Response) (*RemoveOrgMemberResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveOrgMemberResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateOrgMemberResponse parses an HTTP response from a UpdateOrgMemberWithResponse call
+func ParseUpdateOrgMemberResponse(rsp *http.Response) (*UpdateOrgMemberResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateOrgMemberResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Member
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
@@ -32621,6 +33562,63 @@ func ParseListSendEventsResponse(rsp *http.Response) (*ListSendEventsResponse, e
 			return nil, err
 		}
 		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTransferOrgOwnershipResponse parses an HTTP response from a TransferOrgOwnershipWithResponse call
+func ParseTransferOrgOwnershipResponse(rsp *http.Response) (*TransferOrgOwnershipResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TransferOrgOwnershipResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 

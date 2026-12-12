@@ -40,6 +40,13 @@ export function OrderForm({
         <span>{t("store.order.need")}</span>
         <Textarea name="request" rows={6} maxLength={131072} />
       </label>
+      <label className="flex flex-col gap-1">
+        <span>{t("store.order.attach")}</span>
+        <Input name="files" type="file" multiple />
+        <span className="text-muted-foreground">
+          {t("store.order.attachHint")}
+        </span>
+      </label>
       <div className="flex flex-col gap-1">
         <span id="order-as">{t("store.order.as")}</span>
         <input type="hidden" name="as" value={as} />

@@ -168,12 +168,14 @@ export {
   shareDocument,
 } from "./api/document-writes";
 export {
+  addOrderResult,
   addProductItem,
   addProductProcess,
   createProduct,
   moveProductItem,
   promoteProduct,
   publishProduct,
+  removeOrderResult,
   sayToOrderer,
 } from "./api/product-writes";
 export {

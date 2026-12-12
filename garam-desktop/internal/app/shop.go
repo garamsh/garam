@@ -10,7 +10,7 @@ import (
 // platform keeps them (ADR-0266, ADR-0267): the signed-in account
 // reads and writes them as the person.
 type Shop interface {
-	StoreProducts(ctx context.Context, query string) ([]account.StoreProduct, error)
+	StoreProducts(ctx context.Context, query, kind string) ([]account.StoreProduct, error)
 	StoreProduct(ctx context.Context, id string) (account.StoreProduct, error)
 	StoreCover(ctx context.Context, id string) (string, error)
 	PlaceOrder(ctx context.Context, product string, draft account.OrderDraft) (account.Order, error)
@@ -20,6 +20,7 @@ type Shop interface {
 	SayToMaker(ctx context.Context, id, body string) error
 	AskChanges(ctx context.Context, id, body string) error
 	Withdraw(ctx context.Context, id string) error
+	MyOrderFile(ctx context.Context, order, file string) (account.FileContent, error)
 
 	OrgProducts(ctx context.Context, org string) ([]account.MakerProduct, error)
 	ProductBoard(ctx context.Context, org, product string) (account.Board, error)
@@ -29,6 +30,9 @@ type Shop interface {
 	FinishItem(ctx context.Context, org, item string) error
 	Promote(ctx context.Context, org, product string, p account.Promotion) (account.MakerProduct, error)
 	Publish(ctx context.Context, org, product string, shown bool) (account.MakerProduct, error)
+	ReceivedOrderFile(ctx context.Context, org, order, file string) (account.FileContent, error)
+	AddOrderResult(ctx context.Context, org, order string, f account.FileUpload) (account.OrderFile, error)
+	RemoveOrderResult(ctx context.Context, org, order, file string) error
 }
 
 var _ Shop = (*account.Client)(nil)
@@ -41,9 +45,10 @@ type ShopService struct{ shop Shop }
 // NewShopService returns the service over shop.
 func NewShopService(shop Shop) *ShopService { return &ShopService{shop: shop} }
 
-// Products lists the published products, narrowed by query.
-func (s *ShopService) Products(ctx context.Context, query string) ([]account.StoreProduct, error) {
-	return s.shop.StoreProducts(ctx, query)
+// Products lists the published products, narrowed by query and by
+// kind where one is named.
+func (s *ShopService) Products(ctx context.Context, query, kind string) ([]account.StoreProduct, error) {
+	return s.shop.StoreProducts(ctx, query, kind)
 }
 
 // Product answers one published product with its introduction.
@@ -93,6 +98,12 @@ func (s *ShopService) Withdraw(ctx context.Context, id string) error {
 	return s.shop.Withdraw(ctx, id)
 }
 
+// File reads a document the person attached to an order or a file the
+// maker handed over.
+func (s *ShopService) File(ctx context.Context, order, file string) (account.FileContent, error) {
+	return s.shop.MyOrderFile(ctx, order, file)
+}
+
 // MakerService is an organization's products as its members work on
 // them: the work board, the orders received and what the Store shows
 // (ADR-0266).
@@ -139,4 +150,20 @@ func (s *MakerService) Promote(ctx context.Context, org, product string, p accou
 // Publish shows the product in the Store, or takes it out.
 func (s *MakerService) Publish(ctx context.Context, org, product string, shown bool) (account.MakerProduct, error) {
 	return s.shop.Publish(ctx, org, product, shown)
+}
+
+// File reads a document the orderer attached to an order the
+// organization received, or a result file it handed over.
+func (s *MakerService) File(ctx context.Context, org, order, file string) (account.FileContent, error) {
+	return s.shop.ReceivedOrderFile(ctx, org, order, file)
+}
+
+// AddResult hands a file over with the result of a received order.
+func (s *MakerService) AddResult(ctx context.Context, org, order string, f account.FileUpload) (account.OrderFile, error) {
+	return s.shop.AddOrderResult(ctx, org, order, f)
+}
+
+// RemoveResult takes a result file back from a received order.
+func (s *MakerService) RemoveResult(ctx context.Context, org, order, file string) error {
+	return s.shop.RemoveOrderResult(ctx, org, order, file)
 }

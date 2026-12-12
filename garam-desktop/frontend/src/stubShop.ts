@@ -22,6 +22,10 @@ export const stubShop: Pick<
   | "sayToOrderer"
   | "promoteProduct"
   | "publishProduct"
+  | "myOrderFile"
+  | "receivedOrderFile"
+  | "addOrderResult"
+  | "removeOrderResult"
 > = {
   storeProducts: async () => [],
   storeProduct: async (id) => ({
@@ -33,6 +37,10 @@ export const stubShop: Pick<
     summary: "",
     introduction: "",
     hasImage: false,
+    kind: "other",
+    durationHours: 0,
+    chain: [],
+    maker: null,
     createdAt: "2026-12-13T00:00:00Z",
   }),
   storeCover: async () => "",
@@ -49,6 +57,7 @@ export const stubShop: Pick<
     request: draft.request,
     state: "open",
     result: "",
+    turn: "maker",
     placedAt: "2026-12-13T00:00:00Z",
     deliveredAt: null,
   }),
@@ -66,11 +75,13 @@ export const stubShop: Pick<
       request: "",
       state: "open",
       result: "",
+      turn: "maker",
       placedAt: "2026-12-13T00:00:00Z",
       deliveredAt: null,
     },
     steps: [],
     messages: [],
+    files: [],
   }),
   sayToMaker: async () => {},
   askChanges: async () => {},
@@ -82,7 +93,14 @@ export const stubShop: Pick<
       org: "",
       name: "",
       manager: "",
-      promotion: { title: "", summary: "", introduction: "", hasImage: false },
+      promotion: {
+        title: "",
+        summary: "",
+        introduction: "",
+        hasImage: false,
+        kind: "other",
+        durationHours: 0,
+      },
       published: false,
       processes: 0,
       openItems: 0,
@@ -106,13 +124,26 @@ export const stubShop: Pick<
       request: "",
       state: "open",
       result: "",
+      turn: "maker",
       placedAt: "2026-12-13T00:00:00Z",
       deliveredAt: null,
     },
     steps: [],
     messages: [],
+    files: [],
   }),
   sayToOrderer: async () => {},
+  myOrderFile: async () => ({ mediaType: "", data: "" }),
+  receivedOrderFile: async () => ({ mediaType: "", data: "" }),
+  addOrderResult: async (_org, _order, upload) => ({
+    id: "f-1",
+    name: upload.name,
+    mediaType: "",
+    size: 0,
+    role: "result",
+    createdAt: "2026-12-13T00:00:00Z",
+  }),
+  removeOrderResult: async () => {},
   promoteProduct: async (org, product, about) => ({
     id: product,
     org,
@@ -129,7 +160,14 @@ export const stubShop: Pick<
     org,
     name: "",
     manager: "",
-    promotion: { title: "", summary: "", introduction: "", hasImage: false },
+    promotion: {
+      title: "",
+      summary: "",
+      introduction: "",
+      hasImage: false,
+      kind: "other",
+      durationHours: 0,
+    },
     published: shown,
     processes: 0,
     openItems: 0,

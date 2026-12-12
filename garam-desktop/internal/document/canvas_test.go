@@ -11,6 +11,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 const (
@@ -159,4 +160,13 @@ func TestCanvas_DoesNotDrawADeletedElement(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.NotContains(t, svg, "#e03131")
+}
+
+func TestCanvas_NamesTheLineItCannotRead(t *testing.T) {
+	_, err := newHub(t).Create(t.Context(), "mira", canvasDraft(canvas(boxLine, "{not json")))
+	require.ErrorIs(t, err, document.ErrCanvas)
+	code, params, ok := errorx.CodeOf(err)
+	require.True(t, ok)
+	assert.Equal(t, "document.canvas_line", code)
+	assert.Equal(t, map[string]string{"line": "4"}, params)
 }

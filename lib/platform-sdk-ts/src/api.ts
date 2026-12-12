@@ -1573,13 +1573,101 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Read the mail waiting for the registered bot. Presents the bot's credential.
+         * @description The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+         */
+        get: operations["listRegisteredBotMail"];
         put?: never;
         /**
          * Mail a registered bot. Requires the `member` role.
          * @description Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
          */
         post: operations["sendRegisteredBotMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}/credential": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue the credential a registered bot acts with. Requires the registration's owner.
+         * @description For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
+         */
+        post: operations["issueRegisteredBotCredential"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}/mail/{mail}/taking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark mail the registered bot read as taken. Presents the bot's credential.
+         * @description Taking mail twice changes nothing. Mail of another bot, or a reply, is not found.
+         */
+        post: operations["takeRegisteredBotMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}/mail/{mail}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer mail as the registered bot. Presents the bot's credential.
+         * @description Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+         */
+        post: operations["replyRegisteredBotMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read who opened a registered bot's mailbox or chat. Requires the `admin` role.
+         * @description Newest first, at most 100; a caller reaches older entries by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, so the administrators who accepted the bot read it and its owner does not. Entries stay after the registration ends.
+         */
+        get: operations["listRegisteredBotAccess"];
+        put?: never;
+        /**
+         * Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
+         * @description The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
+         */
+        post: operations["recordRegisteredBotAccess"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3499,6 +3587,11 @@ export interface components {
              * @description When where the bot runs or its isolation last changed while active.
              */
             placeChangedAt?: string;
+            /**
+             * Format: date-time
+             * @description When the bot's access record first refused an entry for being full, so the organization sees it is full and not quiet.
+             */
+            traceFullAt?: string;
             /** Format: date-time */
             endedAt?: string;
         };
@@ -3520,6 +3613,38 @@ export interface components {
             inReplyTo?: string;
             /** Format: date-time */
             createdAt: string;
+        };
+        RegisteredBotCredential: {
+            /** @description The registered bot's GRN. */
+            bot: string;
+            /** @description The credential, presented as `Authorization: Bearer <token>` on the bot's mail and access routes. Answered once. */
+            token: string;
+        };
+        BotAccessBody: {
+            /** @enum {string} */
+            actor: "owner" | "personal_bot";
+            /** @enum {string} */
+            target: "mailbox" | "chat";
+            /**
+             * Format: date-time
+             * @description When the desktop opened it. It may not be later than now.
+             */
+            openedAt: string;
+        };
+        BotAccess: {
+            id: string;
+            bot: string;
+            /** @enum {string} */
+            actor: "owner" | "personal_bot";
+            /** @enum {string} */
+            target: "mailbox" | "chat" | "credential";
+            /** Format: date-time */
+            openedAt: string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        BotAccessList: {
+            entries: components["schemas"]["BotAccess"][];
         };
         BotMailList: {
             mail: components["schemas"]["BotMail"][];
@@ -3784,6 +3909,8 @@ export interface components {
         contractVersion: string;
         /** @description Authentication provider name (`google`, `apple`). */
         provider: string;
+        /** @description A registered bot's mail identifier. */
+        registeredBotMailId: string;
         /** @description A registered bot's identifier (the last GRN segment). */
         registeredBotSlug: string;
         /** @description Organization identifier (the last GRN segment). */
@@ -6837,6 +6964,34 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    listRegisteredBotMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The waiting mail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotMailList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     sendRegisteredBotMail: {
         parameters: {
             query?: never;
@@ -6867,6 +7022,168 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    issueRegisteredBotCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The credential. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredBotCredential"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    takeRegisteredBotMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A registered bot's mail identifier. */
+                mail: components["parameters"]["registeredBotMailId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    replyRegisteredBotMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A registered bot's mail identifier. */
+                mail: components["parameters"]["registeredBotMailId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotMailBody"];
+            };
+        };
+        responses: {
+            /** @description The reply, stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotMail"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listRegisteredBotAccess: {
+        parameters: {
+            query?: {
+                /** @description Only entries opened before this time. */
+                before?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotAccessList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    recordRegisteredBotAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotAccessBody"];
+            };
+        };
+        responses: {
+            /** @description The entry, stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotAccess"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             429: components["responses"]["Error"];

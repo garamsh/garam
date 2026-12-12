@@ -10,6 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import * as Y from "yjs";
 
 import { Documents } from "./Documents";
+import { LanguageProvider, translate } from "./i18n";
 import type { DocumentLink, DocumentUpdated } from "./documentSync";
 import {
   DocumentFormat,
@@ -530,6 +531,95 @@ test("an image of a type the hub does not keep is not sent", async () => {
   );
   expect(putCanvasImage).not.toHaveBeenCalled();
   expect(hub.text()).toBe(canvas(line("e1")));
+});
+
+test("an image the page refuses is told in Korean where the language is Korean", async () => {
+  window.localStorage.setItem("garam-desktop:language", "ko");
+  try {
+    const hub = liveHub(canvas(line("e1")));
+    const putCanvasImage = vi.fn(async () => {});
+    render(
+      <LanguageProvider
+        core={{
+          language: async () => "ko",
+          setLanguage: async (kept: string) => kept,
+        }}
+      >
+        <Documents
+          core={hubOf(doc(canvas(line("e1"))), { putCanvasImage })}
+          link={hub.link}
+        />
+      </LanguageProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Logo" }));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: translate("ko", "docs.view.edit"),
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("board").textContent).toBe("e1"),
+    );
+
+    report!(
+      [el("e1"), el("e2", { type: "image", fileId: "f2" })],
+      { newElement: null },
+      { f2: file("f2", "data:image/svg+xml;base64,PHN2Zy8+") },
+    );
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "이미지는 2 MiB 이하의 png, jpeg, gif 또는 webp여야 합니다.",
+    );
+    expect(putCanvasImage).not.toHaveBeenCalled();
+  } finally {
+    window.localStorage.removeItem("garam-desktop:language");
+  }
+});
+
+test("a coded refusal of the hub while an image is put is told in Korean", async () => {
+  window.localStorage.setItem("garam-desktop:language", "ko");
+  try {
+    const hub = liveHub(canvas(line("e1")));
+    const putCanvasImage = vi.fn(async () => {
+      throw new Error("an image of a canvas is a png", {
+        cause: { code: "document.image_mismatch" },
+      });
+    });
+    render(
+      <LanguageProvider
+        core={{
+          language: async () => "ko",
+          setLanguage: async (kept: string) => kept,
+        }}
+      >
+        <Documents
+          core={hubOf(doc(canvas(line("e1"))), { putCanvasImage })}
+          link={hub.link}
+        />
+      </LanguageProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Logo" }));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: translate("ko", "docs.view.edit"),
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("board").textContent).toBe("e1"),
+    );
+
+    report!(
+      [el("e1"), el("e2", { type: "image", fileId: "f1" })],
+      { newElement: null },
+      { f1: file("f1") },
+    );
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "이미지 내용이 표시된 형식과 다릅니다. 파일을 다시 고르세요.",
+    );
+  } finally {
+    window.localStorage.removeItem("garam-desktop:language");
+  }
 });
 
 test("a page is exported as a PNG named for it, in Read as in Edit", async () => {

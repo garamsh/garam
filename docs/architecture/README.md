@@ -2144,7 +2144,15 @@ ADRs:
   directory over other bots' folders, and the isolation value (shared
   kernel, developer mode) is derived for the bot's status; adds to 0250;
   accepted (#2778; display #2779, owner's access #2781)
-- [0255](./adr/0255-platform-web-takes-its-language-from-one-cookie-then-the-browser-and-words-its-screens-from-one-catalogue.md)
+- [0255](./adr/0255-a-registered-bot-reads-and-answers-its-mail-with-a-credential-of-its-own-and-the-organization-reads-who-opened-it.md)
+  — a registered bot reads, takes and answers its mail with a credential
+  of its own (`garam_rbt_`, garam keeps its hash, the owner collects it
+  once after acceptance), refused to every session, ended with the
+  registration and with its registrant, a rotation written to the trace the organization reads; the desktop writes who opened
+  the bot's mailbox or chat with it and an administrator reads it;
+  completes 0251 decisions 9 and 12; accepted (#2775; desktop #2776,
+  #2781)
+- [0256](./adr/0256-platform-web-takes-its-language-from-one-cookie-then-the-browser-and-words-its-screens-from-one-catalogue.md)
   — platform-web takes its language from the `garam-locale` cookie, then
   `Accept-Language`, then English, and words its screens from one
   catalogue of English and Korean keys in the desktop's style; the

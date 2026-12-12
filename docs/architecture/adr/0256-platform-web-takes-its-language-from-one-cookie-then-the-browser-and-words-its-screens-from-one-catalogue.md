@@ -1,4 +1,4 @@
-# ADR 0255: platform-web takes its language from one cookie, then the browser, and words its screens from one catalogue
+# ADR 0256: platform-web takes its language from one cookie, then the browser, and words its screens from one catalogue
 
 > Status: accepted
 > Date: 2026-12-13

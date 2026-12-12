@@ -355,3 +355,20 @@ func TestOrgPattern_ScopesToTheOrganizationByPrefix(t *testing.T) {
 	assert.True(t, strings.HasPrefix(grn.New("acme", "user", "alice").String(), prefix))
 	assert.False(t, strings.HasPrefix(grn.New("acme2", "user", "alice").String(), prefix))
 }
+
+func TestNamespaceOf(t *testing.T) {
+	name, err := grn.NamespaceOf("grn:acme-1")
+	require.NoError(t, err)
+	assert.Equal(t, "org-acme-1", name)
+	for _, owner := range []string{"", "acme", "grn:", "grn:Acme", "grn:-a",
+		"grn:acme/iam/instance/1", "grn:" + strings.Repeat("a", 80)} {
+		_, err := grn.NamespaceOf(owner)
+		assert.Error(t, err, owner)
+	}
+}
+
+func TestOwnerOf(t *testing.T) {
+	name, err := grn.NamespaceOf(grn.OwnerOf("acme"))
+	require.NoError(t, err)
+	assert.Equal(t, "org-acme", name)
+}

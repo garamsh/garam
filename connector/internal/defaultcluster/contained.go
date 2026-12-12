@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"sync"
 
@@ -16,12 +15,10 @@ import (
 	"github.com/garamsh/garam/connector"
 	"github.com/garamsh/garam/connector/internal/declaration"
 	"github.com/garamsh/garam/connector/internal/report"
-	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/grn"
 )
 
 const (
-	// namespacePrefix opens the name of every organization's namespace.
-	namespacePrefix = "org-"
 	// quotaBots and quotaStorage are the ResourceQuota's hard limits:
 	// the count of Bot objects, and the storage the cap's machines add
 	// up to (ADR-0246 decision 5).
@@ -31,23 +28,16 @@ const (
 )
 
 var (
-	// organization is what follows `grn:` in an organization's GRN.
-	organization = regexp.MustCompile(`^grn:([a-z0-9]([-a-z0-9]*[a-z0-9])?)$`)
 	// errPods is why a BotPool, and a Bot naming one, are refused: no
 	// pod runs a user's code (ADR-0246 decision 4).
 	errPods = "a pod does not run a bot on the default cluster; its process runs in a machine"
 )
 
-// NamespaceOf answers the namespace of the organization: `org-` and the
-// organization's identifier, the name garam's declarations for the
-// organization's default instance carry.
+// NamespaceOf answers the namespace of the organization: the rule
+// garam's declarations for the organization's default instance carry
+// (grn.NamespaceOf), which the platform writes by too.
 func NamespaceOf(org string) (string, error) {
-	match := organization.FindStringSubmatch(org)
-	if match == nil || len(namespacePrefix+match[1]) > 63 {
-		return "", errorx.New(errorx.KindInvalidArgument,
-			"the organization "+org+" has no namespace name")
-	}
-	return namespacePrefix + match[1], nil
+	return grn.NamespaceOf(org)
 }
 
 // Contained is the Applier of the default cluster: each organization's

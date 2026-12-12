@@ -313,6 +313,13 @@ func (s *Store) add(harness, from, label string, replace bool, want string) (Acc
 	if held, err := s.defaultAccount(harness); err == nil && held == account {
 		id = DefaultID
 	}
+	if want != "" && harness == hostworkspace.ClaudeHarness {
+		// A Claude token is a new token each time `claude setup-token` runs, so a token proves no
+		// account and the account to replace is the one the person named: its folder takes the new
+		// token under the same id. A token the place already holds, as the default or under another
+		// id, is refused, so one token is never two accounts.
+		return s.replaceClaude(harness, want, id, from)
+	}
 	if want != "" && id != want {
 		return Account{}, fmt.Errorf("%w: the login is of another account than the one signed in again", ErrInvalid)
 	}
@@ -353,6 +360,48 @@ func (s *Store) add(harness, from, label string, replace bool, want string) (Acc
 	}
 	for _, a := range list {
 		if a.ID == id {
+			return a, nil
+		}
+	}
+
+	return Account{}, ErrNotFound
+}
+
+// replaceClaude puts the token in from under the id want, an account of the place that is not the
+// default, and makes it ready with its label and place in the order kept. found is the id the token's
+// digest gives. s.mu is held.
+func (s *Store) replaceClaude(harness, want, found, from string) (Account, error) {
+	if want == DefaultID {
+		return Account{}, fmt.Errorf("%w: the default account is signed in again with its own sign-in", ErrInvalid)
+	}
+	if want == "" || want != filepath.Base(want) || strings.Contains(want, ".") {
+		return Account{}, ErrNotFound
+	}
+	if _, err := os.Lstat(filepath.Join(s.Dir(harness), want)); err != nil {
+		return Account{}, fmt.Errorf("%w: the account %q was removed", ErrNotFound, want)
+	}
+	if found == DefaultID {
+		return Account{}, ErrDuplicate
+	}
+	if found != want {
+		if _, err := os.Lstat(filepath.Join(s.Dir(harness), found)); err == nil {
+			return Account{}, ErrDuplicate
+		}
+	}
+	if err := hostworkspace.ImportAccount(harness, from, s.Dir(harness), want); err != nil {
+		return Account{}, err
+	}
+	m := s.readMeta(harness, want)
+	m.State, m.RestUntil = StateReady, nil
+	if err := s.writeMeta(harness, want, m); err != nil {
+		return Account{}, err
+	}
+	list, err := s.listLocked(harness)
+	if err != nil {
+		return Account{}, err
+	}
+	for _, a := range list {
+		if a.ID == want {
 			return a, nil
 		}
 	}

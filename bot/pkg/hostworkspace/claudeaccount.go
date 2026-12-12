@@ -35,6 +35,18 @@ func AccountHarness(harness string) bool {
 // token is the same account, whichever folder holds it. The file is read without following a link,
 // as a regular file of bounded size, and the token appears in no error.
 func ClaudeAccount(dir string) (string, error) {
+	token, err := readClaudeToken(dir)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256([]byte(token))
+
+	return "claude/" + hex.EncodeToString(sum[:]), nil
+}
+
+// readClaudeToken reads the token of dir once and answers it trimmed, refusing a file that is no token
+// of the shape `claude setup-token` prints. It is the one place a token is read and checked.
+func readClaudeToken(dir string) (string, error) {
 	files, err := loginFiles(dir, []string{claudeTokenFile})
 	if err != nil {
 		return "", err
@@ -43,9 +55,8 @@ func ClaudeAccount(dir string) (string, error) {
 	if len(token) > maxClaudeToken || !claudeTokenShape.MatchString(token) {
 		return "", errors.New("the folder holds no Claude token of the shape `claude setup-token` prints")
 	}
-	sum := sha256.Sum256([]byte(token))
 
-	return "claude/" + hex.EncodeToString(sum[:]), nil
+	return token, nil
 }
 
 // trimToken drops the line ends and spaces around a token file's content.
@@ -66,12 +77,9 @@ func isTokenSpace(b byte) bool { return b == ' ' || b == '\t' || b == '\r' || b 
 // importClaudeTo makes the account folder store hold the token of from and nothing else: the folder
 // 0700, the token 0600 with no refresh token and no account record, replaced whole.
 func importClaudeTo(from, store string) error {
-	if _, err := ClaudeAccount(from); err != nil {
-		return fmt.Errorf("%s holds no Claude token: %w", from, err)
-	}
-	files, err := loginFiles(from, []string{claudeTokenFile})
+	token, err := readClaudeToken(from)
 	if err != nil {
-		return err
+		return fmt.Errorf("%s holds no Claude token: %w", from, err)
 	}
 	if err := os.MkdirAll(filepath.Dir(store), 0o700); err != nil {
 		return err
@@ -80,7 +88,7 @@ func importClaudeTo(from, store string) error {
 	if err := os.RemoveAll(staged); err != nil {
 		return err
 	}
-	if err := writeLoginDir(staged, map[string][]byte{claudeTokenFile: []byte(trimToken(files[claudeTokenFile]))}); err != nil {
+	if err := writeLoginDir(staged, map[string][]byte{claudeTokenFile: []byte(token)}); err != nil {
 		_ = os.RemoveAll(staged)
 		return err
 	}

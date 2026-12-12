@@ -210,9 +210,11 @@ func TestRest_RefusesAResetThatIsNotInTheFuture(t *testing.T) {
 	assert.ErrorIs(t, s.Rest("codex", "nope", t0.Add(time.Hour)), ErrNotFound)
 }
 
-var (
-	claudeA = "sk-ant-oat01-" + strings.Repeat("Aa1_-", 8)
-	claudeB = "sk-ant-oat01-" + strings.Repeat("Bb2_-", 8)
+const (
+	claudeA = "sk-ant-oat01-Aa1_-Aa1_-Aa1_-Aa1_-Aa1_-Aa1_-Aa1_-Aa1_-"
+	claudeB = "sk-ant-oat01-Bb2_-Bb2_-Bb2_-Bb2_-Bb2_-Bb2_-Bb2_-Bb2_-"
+	claudeC = "sk-ant-oat01-Cc3_-Cc3_-Cc3_-Cc3_-Cc3_-Cc3_-Cc3_-Cc3_-"
+	claudeD = "sk-ant-oat01-Dd4_-Dd4_-Dd4_-Dd4_-Dd4_-Dd4_-Dd4_-Dd4_-"
 )
 
 func claudeFolder(t *testing.T, token string) string {
@@ -270,12 +272,35 @@ func TestClaudeStore_KeepsTokensAsAccountsByDigestAndTheLoginFolderAsTheDefault(
 	assert.ErrorIs(t, s.Remove("claude-code", DefaultID), ErrDefault)
 }
 
-func TestClaudeStore_ReplaceAccountRefusesAnotherTokenAndKeepsNothingOfEnginesWithoutTheirFolder(t *testing.T) {
+func TestClaudeStore_ReplaceAccountPutsANewTokenUnderTheNamedIdAndRefusesOnesThePlaceHolds(t *testing.T) {
 	s, _ := aClaudePlace(t)
-	a, err := s.Add("claude-code", claudeFolder(t, claudeB), "")
+	a, err := s.Add("claude-code", claudeFolder(t, claudeB), "Work")
 	require.NoError(t, err)
+	other, err := s.Add("claude-code", claudeFolder(t, claudeC), "Other")
+	require.NoError(t, err)
+	require.NoError(t, s.SetOrder("claude-code", []string{DefaultID, a.ID, other.ID}))
+	require.NoError(t, s.Expire("claude-code", a.ID))
+
 	_, err = s.ReplaceAccount("claude-code", a.ID, claudeFolder(t, claudeA))
-	assert.ErrorIs(t, err, ErrInvalid, "a sign-in of one account cannot overwrite another")
+	assert.ErrorIs(t, err, ErrDuplicate, "the default's token is not a second account")
+	_, err = s.ReplaceAccount("claude-code", a.ID, claudeFolder(t, claudeC))
+	assert.ErrorIs(t, err, ErrDuplicate, "another account's token is not a second account")
+	_, err = s.ReplaceAccount("claude-code", DefaultID, claudeFolder(t, claudeD))
+	assert.ErrorIs(t, err, ErrInvalid, "the default is signed in with its own sign-in")
+	_, err = s.ReplaceAccount("claude-code", "nobody", claudeFolder(t, claudeD))
+	assert.ErrorIs(t, err, ErrNotFound)
+
+	got, err := s.ReplaceAccount("claude-code", a.ID, claudeFolder(t, claudeD))
+	require.NoError(t, err)
+	assert.Equal(t, a.ID, got.ID, "the id the person named stays")
+	assert.Equal(t, StateReady, got.State)
+	assert.Equal(t, "Work", got.Label)
+	list, err := s.List("claude-code")
+	require.NoError(t, err)
+	assert.Equal(t, []string{DefaultID, a.ID, other.ID}, ids(list), "the order is kept")
+	raw, err := os.ReadFile(filepath.Join(s.Dir("claude-code"), a.ID, "oauth-token"))
+	require.NoError(t, err)
+	assert.Equal(t, claudeD, string(raw))
 
 	assert.False(t, s.Keeps("codex"), "no engines folder, no engine accounts")
 	_, err = s.List("codex")

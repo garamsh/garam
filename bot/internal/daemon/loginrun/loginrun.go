@@ -98,6 +98,9 @@ type Config struct {
 	// EngineHost is the container engine's socket, as --container-host names it; empty, the
 	// environment decides as the docker CLI's does.
 	EngineHost string
+	// Scratch is a folder of the daemon's, mode 0700, that the private folder of a further account's
+	// token is made in; the system's temporary folder where empty.
+	Scratch string
 	// Logger receives what a run reports; slog.Default() where nil.
 	Logger *slog.Logger
 	// LoginCommand is the harness's own sign-in command, `claude setup-token` where empty.
@@ -537,7 +540,7 @@ func (s *signIn) Code(code string) (string, error) {
 	}
 	defer s.stop(false)
 	if s.keep != nil {
-		if err := keepAccount(s.keep, token); err != nil {
+		if err := keepAccount(s.harness.cfg.Scratch, s.keep, token); err != nil {
 			s.harness.log().Error("keep the further Claude account", "error", err)
 			return "", err
 		}
@@ -553,8 +556,13 @@ func (s *signIn) Code(code string) (string, error) {
 // keepAccount hands keep the token in a folder of its own, mode 0700, with the token as `oauth-token`
 // mode 0600, and removes the folder whatever keep answers. The token is in no error: the error is
 // keep's own display text.
-func keepAccount(keep func(dir string) error, token string) error {
-	dir, err := os.MkdirTemp("", "claude-account-")
+func keepAccount(scratch string, keep func(dir string) error, token string) error {
+	if scratch != "" {
+		if err := os.MkdirAll(scratch, 0o700); err != nil {
+			return errors.New("the token could not be kept")
+		}
+	}
+	dir, err := os.MkdirTemp(scratch, "claude-account-")
 	if err != nil {
 		return errors.New("the token could not be kept")
 	}

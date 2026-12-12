@@ -300,17 +300,21 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 	}
 	// The host sandbox's engines are signed in with the engine's own device login, into the folder
 	// --engine-login-dir names (ADR 0068).
+	if cfg.claudeAccountsDir != "" {
+		if err := checkClaudeAccountsDir(cfg.claudeAccountsDir); err != nil {
+			return daemon.Options{}, err
+		}
+	}
 	if sandbox && (cfg.sandbox.engineLoginDir != "" || cfg.claudeAccountsDir != "") {
 		opts.Accounts = accounts.Open(cfg.sandbox.engineLoginDir, nil).WithClaude(cfg.userLoginDir, cfg.claudeAccountsDir)
-		for _, h := range engineLoginHarnesses {
-			if cfg.sandbox.engineLoginDir == "" {
-				break
+		if cfg.sandbox.engineLoginDir != "" {
+			for _, h := range engineLoginHarnesses {
+				runner, err := engineLoginRunner(cfg, h)
+				if err != nil {
+					return daemon.Options{}, err
+				}
+				opts.LoginHarnesses = append(opts.LoginHarnesses, runner)
 			}
-			runner, err := engineLoginRunner(cfg, h)
-			if err != nil {
-				return daemon.Options{}, err
-			}
-			opts.LoginHarnesses = append(opts.LoginHarnesses, runner)
 		}
 	}
 	opts.LoginChecks = len(opts.LoginHarnesses) > 0
@@ -407,4 +411,24 @@ func switchersOf(linked []daemon.WorkspaceProvider) []daemon.AccountSwitcher {
 	}
 
 	return switchers
+}
+
+// checkClaudeAccountsDir makes the folder of the further Claude accounts if it is not there, mode 0700,
+// and refuses one that is a link, no folder, or open to another account: the ids in it are digests of
+// tokens, and a token's file must not be reachable by a workspace's account.
+func checkClaudeAccountsDir(dir string) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("--claude-accounts-dir: %w", err)
+	}
+	info, err := os.Lstat(dir)
+	switch {
+	case err != nil:
+		return fmt.Errorf("--claude-accounts-dir: %w", err)
+	case !info.IsDir():
+		return fmt.Errorf("--claude-accounts-dir %s is not a folder (a link is not followed)", dir)
+	case info.Mode().Perm()&0o077 != 0:
+		return fmt.Errorf("--claude-accounts-dir %s is mode %04o: make it 0700, the daemon's account's alone", dir, info.Mode().Perm())
+	}
+
+	return nil
 }

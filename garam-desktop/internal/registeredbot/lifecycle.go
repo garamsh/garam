@@ -18,6 +18,7 @@ func (s *service) Request(ctx context.Context, org string, o Offer) (Registratio
 		return Registration{}, err
 	}
 	r := s.kept(org, remote, o.SOUL)
+	r.Isolation = o.Isolation
 	return r, s.repository.Add(ctx, r)
 }
 
@@ -84,7 +85,7 @@ func (s *service) Answer(ctx context.Context, id string, o Offer) (Registration,
 	if err != nil {
 		return Registration{}, err
 	}
-	r.Name, r.State, r.SoulVersion, r.SOUL = o.Name, remote.State, remote.SoulVersion, o.SOUL
+	r.Name, r.State, r.SoulVersion, r.SOUL, r.Isolation = o.Name, remote.State, remote.SoulVersion, o.SOUL, o.Isolation
 	return r, s.repository.Save(ctx, r)
 }
 
@@ -96,6 +97,12 @@ func (s *service) Sync(ctx context.Context) error {
 	var failed error
 	for _, r := range all {
 		if r.State == StateEnded {
+			// An end whose clean-up did not finish is finished again.
+			if !r.Removed {
+				if err := s.finish(ctx, r); err != nil {
+					failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("remove the ended bot %q", r.Name)))
+				}
+			}
 			continue
 		}
 		if err := s.sync(ctx, r); err != nil {
@@ -120,6 +127,27 @@ func (s *service) sync(ctx context.Context, r Registration) error {
 		return s.activate(ctx, r, remote)
 	}
 	r.State, r.SoulVersion = remote.State, remote.SoulVersion
+	return s.repository.Save(ctx, r)
+}
+
+// isolate tells the organization how the bot is isolated here when that
+// is not what it was last told. A bot runs on a member's PC, which does
+// not change, so the isolation is all there is to tell.
+func (s *service) isolate(ctx context.Context, r Registration) error {
+	if r.Bot == "" || r.State != StateActive {
+		return nil
+	}
+	now, err := s.hub.Isolation(ctx, r.Bot)
+	if err != nil {
+		return err
+	}
+	if now == r.Isolation {
+		return nil
+	}
+	if err := s.platform.SetIsolation(ctx, r.Organization, r.Slug, now); err != nil {
+		return err
+	}
+	r.Isolation = now
 	return s.repository.Save(ctx, r)
 }
 
@@ -154,12 +182,33 @@ func (s *service) activate(ctx context.Context, r Registration, remote Remote) e
 		}
 		r.Credentialed = true
 	}
-	return s.repository.Save(ctx, r)
+	if err := s.repository.Save(ctx, r); err != nil {
+		return err
+	}
+	return s.isolate(ctx, r)
 }
 
-// unlink ends the link on this PC: the tag and the credential go, the
-// bot stays, and its memory is merged into no other bot.
+// unlink ends the registration on this PC. The state goes first, so the
+// bot has no standing at once: it is none of the owner's personal bots
+// and the table lets it open nothing. Then the tag, the credential and
+// the bot go, and the owner is told that what the bot built belongs to
+// the organization. A step that fails is repeated by the next Sync.
 func (s *service) unlink(ctx context.Context, r Registration) error {
+	r.State, r.Credentialed, r.EndedAt = StateEnded, false, s.now().UTC()
+	r.Removed = r.Bot == ""
+	if err := s.repository.Save(ctx, r); err != nil {
+		return err
+	}
+	if err := s.finish(ctx, r); err != nil {
+		return err
+	}
+	s.hub.Ended(ctx, r.Organization, r.Name)
+	return nil
+}
+
+// finish takes an ended registration's tag, credential and bot away.
+// Each step answers nothing when it was done already.
+func (s *service) finish(ctx context.Context, r Registration) error {
 	if r.Bot != "" {
 		if err := s.hub.Untag(ctx, r.Organization, r.Bot); err != nil {
 			return err
@@ -168,7 +217,12 @@ func (s *service) unlink(ctx context.Context, r Registration) error {
 	if err := s.credentials.Delete(ctx, r.ID); err != nil {
 		return err
 	}
-	r.State, r.Credentialed, r.EndedAt = StateEnded, false, s.now().UTC()
+	if r.Bot != "" {
+		if err := s.hub.Remove(ctx, r.Bot); err != nil {
+			return err
+		}
+	}
+	r.Removed = true
 	return s.repository.Save(ctx, r)
 }
 

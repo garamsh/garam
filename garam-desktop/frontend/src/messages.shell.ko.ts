@@ -8,6 +8,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.accessNotice":
     "내 봇이 {organization}에 등록된 봇의 우편함을 열었습니다. 해당 조직에서 이 기록을 볼 수 있습니다.",
   "shell.accessNoticeDismiss": "닫기",
+  "shell.registrationEnded":
+    "{organization}에서 {name}의 등록을 끝냈습니다. 이 봇은 이 PC에서 제거되었고, 봇이 만든 것은 {organization}의 것입니다.",
   "shell.undoFailed": "되돌리지 못했습니다: {reason}",
   "shell.checkFailedTitle": "이 PC의 봇을 확인하지 못했습니다",
   "shell.checkFailedNow": "지금은 확인하지 못했습니다: {reason}",

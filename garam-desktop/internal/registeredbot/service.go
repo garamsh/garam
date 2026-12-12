@@ -40,9 +40,11 @@ type Service interface {
 	// registered bot's inbox, and the bot's replies back, with the bot's
 	// own credential. A registration that fails does not stop the others.
 	Deliver(ctx context.Context) error
-	// Registered answers the organization bot is registered with, as a
-	// principal of its own, and whether it is.
-	Registered(ctx context.Context, bot string) (string, bool, error)
+	// Standing answers the organization bot is registered with and the
+	// state of that registration, and whether the bot is one at all. An
+	// ended registration is a standing: its bot is none of the owner's
+	// personal bots.
+	Standing(ctx context.Context, bot string) (organization string, state State, found bool, err error)
 	// Trace tells the organization of e, with the bot's credential.
 	botaccess.Tracer
 }
@@ -80,12 +82,12 @@ func (s *service) List(ctx context.Context) ([]Registration, error) {
 	return s.repository.List(ctx)
 }
 
-func (s *service) Registered(ctx context.Context, bot string) (string, bool, error) {
+func (s *service) Standing(ctx context.Context, bot string) (string, State, bool, error) {
 	r, ok, err := s.repository.ByBot(ctx, bot)
-	if err != nil || !ok || r.State != StateActive {
-		return "", false, err
+	if err != nil || !ok {
+		return "", "", false, err
 	}
-	return r.Organization, true, nil
+	return r.Organization, r.State, true, nil
 }
 
 // kept makes the registration of remote, which this PC keeps under

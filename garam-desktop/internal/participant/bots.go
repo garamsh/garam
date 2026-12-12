@@ -34,6 +34,9 @@ type Bots interface {
 	// Declare writes a new Bot. A name already held is ErrTaken, and
 	// nothing is written.
 	Declare(ctx context.Context, d Declaration) error
+	// Remove stops the Bot name at once and deletes it. A Bot not held
+	// is removed already.
+	Remove(ctx context.Context, name string) error
 	// Holds reports whether the Bot named d.Name is the one d wrote.
 	// Where d has no ID, it is one defined as d is.
 	Holds(ctx context.Context, d Declaration) (bool, error)

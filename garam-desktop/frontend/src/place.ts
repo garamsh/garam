@@ -60,6 +60,7 @@ export type EngineAccount = place.EngineAccount;
 // cmd/garam-desktop spells too.
 const OPEN_BOT = "open-bot";
 const ACCESS_NOTICE = "botaccess:notice";
+const REGISTRATION_ENDED = "registeredbot:ended";
 // The event the core sends when a chat's notification is clicked, with
 // an OpenedChat.
 const OPEN_CHAT = "open-chat";
@@ -117,6 +118,18 @@ export const core = {
     Events.On(ACCESS_NOTICE, (event) => {
       const notice = event.data as { organization?: string } | undefined;
       if (notice?.organization) told(notice.organization);
+    }),
+  // Calls ended with the organization and name of a registered bot whose
+  // registration ended and was removed from this PC, and answers what
+  // ends that.
+  onRegistrationEnded: (
+    ended: (registration: { organization: string; name: string }) => void,
+  ) =>
+    Events.On(REGISTRATION_ENDED, (event) => {
+      const notice = event.data as
+        { organization?: string; name?: string } | undefined;
+      if (notice?.organization)
+        ended({ organization: notice.organization, name: notice.name ?? "" });
     }),
   // Calls open with the chat a clicked notification names, and answers
   // what ends that.

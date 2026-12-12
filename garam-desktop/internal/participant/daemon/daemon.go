@@ -50,6 +50,11 @@ func (b *Bots) SetModel(ctx context.Context, name, model string) error {
 	return b.client.SetModel(ctx, name, model)
 }
 
+// Remove implements participant.Bots.
+func (b *Bots) Remove(ctx context.Context, name string) error {
+	return b.client.DeleteNow(ctx, name)
+}
+
 // Declare implements participant.Bots.
 func (b *Bots) Declare(ctx context.Context, d participant.Declaration) error {
 	settings := place.Settings{

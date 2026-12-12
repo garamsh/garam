@@ -32,6 +32,15 @@ export function AccessRecord(bot: string): $CancellablePromise<botaccess$0.Entry
 }
 
 /**
+ * AccessStatus answers where telling the bot's organization who opened
+ * it has got to, so a send failing for long shows on the bot and not
+ * only in the log.
+ */
+export function AccessStatus(bot: string): $CancellablePromise<botaccess$0.Queue> {
+    return $Call.ByID(3272314868, bot);
+}
+
+/**
  * Answer answers an invitation with the SOUL of a bot.
  */
 export function Answer(id: string, o: $models.Offer): $CancellablePromise<registeredbot$0.Registration> {
@@ -39,8 +48,8 @@ export function Answer(id: string, o: $models.Offer): $CancellablePromise<regist
 }
 
 /**
- * End ends the registration with the organization. The bot stays on this
- * PC, unlinked, with its own memory.
+ * End ends the registration with the organization. The bot is removed
+ * from this PC: what it built belongs to the organization.
  */
 export function End(id: string): $CancellablePromise<void> {
     return $Call.ByID(928447645, id);

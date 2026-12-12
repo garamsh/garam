@@ -29,6 +29,8 @@ type bots struct {
 	set []harnessSet
 	// models is each change of model, in order, as name:model.
 	models []string
+	// removed is each Bot removed, in order.
+	removed []string
 	// waiting, where set, is told when SetHarness or SetModel has begun,
 	// and release holds it there until closed: the daemon waiting for a
 	// task.
@@ -106,6 +108,12 @@ func (b *bots) SetModel(_ context.Context, name, model string) error {
 	b.wait()
 	b.models = append(b.models, name+":"+model)
 	return nil
+}
+
+func (b *bots) Remove(_ context.Context, name string) error {
+	b.removed = append(b.removed, name)
+	delete(b.held, name)
+	return b.fail
 }
 
 func (b *bots) Holds(_ context.Context, d participant.Declaration) (bool, error) {
@@ -262,4 +270,24 @@ func TestCreateBot_RefusesABotOnAnEngineWithNoHostsWhenGivenNone(t *testing.T) {
 	all, err := s.List(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, "opencode", all[0].Harness, "the hub keeps the engine with the bot")
+}
+
+func TestRetire_RemovesTheBotAndKeepsTheParticipant(t *testing.T) {
+	daemon := &bots{held: map[string]bool{}}
+	s := serviceOver(t, daemon)
+	bot, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Scout"})
+	require.NoError(t, err)
+
+	require.NoError(t, s.Retire(t.Context(), bot.ID))
+
+	assert.Equal(t, []string{bot.ID}, daemon.removed, "its Bot was removed")
+	all, err := s.List(t.Context())
+	require.NoError(t, err)
+	ids := []string{}
+	for _, p := range all {
+		ids = append(ids, p.ID)
+	}
+	assert.Contains(t, ids, bot.ID, "the participant stays as the record of what it did")
+	assert.ErrorIs(t, s.Retire(t.Context(), participant.OwnerID), participant.ErrNotBot, "a person is none to retire")
+	assert.ErrorIs(t, s.Retire(t.Context(), "nobody"), participant.ErrUnknown)
 }

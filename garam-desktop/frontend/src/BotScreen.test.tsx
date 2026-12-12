@@ -117,6 +117,7 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
     }),
     onOpenBot: () => () => {},
     onAccessNotice: () => () => {},
+    onRegistrationEnded: () => () => {},
     onOpenChat: () => () => {},
     onOpenItem: () => () => {},
     copy: vi.fn(async () => {}),

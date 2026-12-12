@@ -24,6 +24,11 @@ type registeredHub struct {
 	participants  participant.Service
 	organizations organization.Service
 	messages      message.Service
+	// isolation says how a bot working in a kind is isolated; nil says
+	// on_this_pc.
+	isolation func(ctx context.Context, kind participant.WorkspaceKind) string
+	// ended shows the owner that a registration ended; nil shows none.
+	ended func(EndedNotice)
 }
 
 var _ registeredbot.Hub = registeredHub{}
@@ -37,6 +42,44 @@ func (h registeredHub) CreateBot(ctx context.Context, name, soul string) (string
 		return "", err
 	}
 	return bot.ID, nil
+}
+
+// Remove implements registeredbot.Hub: the bot stops at once and is
+// deleted, so an ended bot can run nothing.
+func (h registeredHub) Remove(ctx context.Context, bot string) error {
+	return h.participants.Retire(ctx, bot)
+}
+
+// Isolation implements registeredbot.Hub: where the bot works, which is
+// the PC's default where it names none.
+func (h registeredHub) Isolation(ctx context.Context, bot string) (string, error) {
+	if h.isolation == nil {
+		return "on_this_pc", nil
+	}
+	all, err := h.participants.List(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, p := range all {
+		if p.ID != bot {
+			continue
+		}
+		kind := p.WorkspaceKind
+		if kind == "" {
+			if kind, err = h.participants.WorkspaceDefault(ctx); err != nil {
+				return "", err
+			}
+		}
+		return h.isolation(ctx, kind), nil
+	}
+	return "", participant.ErrUnknown
+}
+
+// Ended implements registeredbot.Hub.
+func (h registeredHub) Ended(_ context.Context, org, name string) {
+	if h.ended != nil {
+		h.ended(EndedNotice{Organization: org, Name: name})
+	}
 }
 
 // Tag implements registeredbot.Hub.
@@ -171,6 +214,9 @@ func (signedOutPlatform) Answer(context.Context, string, string, registeredbot.O
 	return registeredbot.Remote{}, errSignedOut
 }
 func (signedOutPlatform) End(context.Context, string, string) error { return errSignedOut }
+func (signedOutPlatform) SetIsolation(context.Context, string, string, string) error {
+	return errSignedOut
+}
 func (signedOutPlatform) Issue(context.Context, string, string) (string, error) {
 	return "", errSignedOut
 }
@@ -196,9 +242,22 @@ type accessPrincipals struct {
 
 var _ botaccess.Principals = accessPrincipals{}
 
-// Registered implements botaccess.Principals.
-func (p accessPrincipals) Registered(ctx context.Context, bot string) (string, bool, error) {
-	return p.registered.Registered(ctx, bot)
+// Standing implements botaccess.Principals.
+func (p accessPrincipals) Standing(ctx context.Context, bot string) (string, botaccess.Standing, error) {
+	org, state, found, err := p.registered.Standing(ctx, bot)
+	switch {
+	case err != nil:
+		return "", "", err
+	case !found:
+		return "", botaccess.NotRegistered, nil
+	case state == registeredbot.StateActive:
+		return org, botaccess.Registered, nil
+	case state == registeredbot.StateEnded:
+		return org, botaccess.Ended, nil
+	}
+	// A registration still waiting is no principal yet: its bot is not
+	// made.
+	return org, botaccess.NotRegistered, nil
 }
 
 // Showing implements botaccess.Principals.
@@ -259,8 +318,8 @@ func (s *RegisteredBotService) Refresh(ctx context.Context) error {
 	return s.registered.Sync(ctx)
 }
 
-// End ends the registration with the organization. The bot stays on this
-// PC, unlinked, with its own memory.
+// End ends the registration with the organization. The bot is removed
+// from this PC: what it built belongs to the organization.
 func (s *RegisteredBotService) End(ctx context.Context, id string) error {
 	return s.registered.End(ctx, id)
 }
@@ -271,6 +330,13 @@ func (s *RegisteredBotService) AccessRecord(ctx context.Context, bot string) ([]
 	return s.access.Record(ctx, bot)
 }
 
+// AccessStatus answers where telling the bot's organization who opened
+// it has got to, so a send failing for long shows on the bot and not
+// only in the log.
+func (s *RegisteredBotService) AccessStatus(ctx context.Context, bot string) (botaccess.Queue, error) {
+	return s.access.Queue(ctx, bot)
+}
+
 func (s *RegisteredBotService) offer(ctx context.Context, o Offer) registeredbot.Offer {
 	return registeredbot.Offer{Name: o.Name, SOUL: o.SOUL, Isolation: s.isolation(ctx)}
 }
@@ -279,11 +345,21 @@ func (s *RegisteredBotService) offer(ctx context.Context, o Offer) registeredbot
 // isolated where the PC's default workspace is a microVM it can run, and
 // on_this_pc otherwise. It never refuses (ADR-0251 decision 7).
 func DefaultIsolation(client *place.Client, participants participant.Service) func(ctx context.Context) string {
+	of := IsolationOf(client)
 	return func(ctx context.Context) string {
 		kind, err := participants.WorkspaceDefault(ctx)
 		if err != nil {
 			return "on_this_pc"
 		}
+		return of(ctx, kind)
+	}
+}
+
+// IsolationOf is how a bot working in kind is isolated on this PC:
+// isolated where kind is a microVM the PC can run, and on_this_pc
+// otherwise.
+func IsolationOf(client *place.Client) func(ctx context.Context, kind participant.WorkspaceKind) string {
+	return func(ctx context.Context, kind participant.WorkspaceKind) string {
 		ctx, cancel := context.WithTimeout(ctx, listWait)
 		defer cancel()
 		daemon, err := client.Daemon(ctx)

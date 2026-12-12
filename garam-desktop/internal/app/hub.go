@@ -96,6 +96,11 @@ type HubParts struct {
 	// Notify shows a notice on the screen: a personal bot opened a bot
 	// of an organization that is none of its own. Nil shows none.
 	Notify func(Notice)
+	// NotifyEnded shows that a registration ended. Nil shows none.
+	NotifyEnded func(EndedNotice)
+	// Isolation says how a bot working in a kind is isolated on this PC.
+	// Nil says on_this_pc.
+	Isolation func(ctx context.Context, kind participant.WorkspaceKind) string
 	// DecisionMaxAge is how long an organization's decision fetched
 	// stands while garam.sh cannot be reached; zero is
 	// orgpolicy.DefaultMaxAge.
@@ -163,7 +168,10 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		platform2 = signedOutPlatform{}
 	}
 	registered := registeredbot.NewService(registeredbotsqlite.New(db), platform2, keyringCredentials{values: parts.Values},
-		registeredHub{participants: participants, organizations: organizations, messages: messages}, organizations, parts.Now)
+		registeredHub{
+			participants: participants, organizations: organizations, messages: messages,
+			isolation: parts.Isolation, ended: parts.NotifyEnded,
+		}, organizations, parts.Now)
 	access := botaccess.NewService(botaccesssqlite.New(db),
 		accessPrincipals{registered: registered, organizations: organizations}, registered, parts.Now)
 	opens := Opens{Access: access, Participants: participants, Notify: parts.Notify}

@@ -23,6 +23,9 @@ type Platform interface {
 	Answer(ctx context.Context, org, slug string, o Offer) (Remote, error)
 	// End ends the registration.
 	End(ctx context.Context, org, slug string) error
+	// SetIsolation tells the organization how the bot is isolated on
+	// this PC now, isolated or on_this_pc.
+	SetIsolation(ctx context.Context, org, slug, isolation string) error
 	// Issue collects the bot's credential, which is answered once.
 	Issue(ctx context.Context, org, slug string) (string, error)
 	// Mail lists the mail waiting for the bot, as the bot.

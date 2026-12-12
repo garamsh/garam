@@ -78,6 +78,7 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     }),
     onOpenBot: () => () => {},
     onAccessNotice: () => () => {},
+    onRegistrationEnded: () => () => {},
     onOpenChat: () => () => {},
     onOpenItem: () => () => {},
     copy: async () => {},

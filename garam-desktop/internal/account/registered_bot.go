@@ -112,6 +112,26 @@ func (p RegisteredBots) End(ctx context.Context, org, slug string) error {
 	return nil
 }
 
+// SetIsolation implements registeredbot.Platform.
+func (p RegisteredBots) SetIsolation(ctx context.Context, org, slug, isolation string) error {
+	api, err := p.Client.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	value := platformsdk.OnThisPc
+	if isolation == string(platformsdk.Isolated) {
+		value = platformsdk.Isolated
+	}
+	resp, err := api.SetBotIsolationWithResponse(ctx, org, slug, platformsdk.BotIsolationBody{Isolation: value})
+	if err != nil {
+		return errorx.Wrap(err, "tell the organization where the bot runs", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return refusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
 // Issue implements registeredbot.Platform.
 func (p RegisteredBots) Issue(ctx context.Context, org, slug string) (string, error) {
 	api, err := p.Client.session.SignedIn(ctx)

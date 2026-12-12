@@ -13,6 +13,8 @@ CREATE TABLE registered_bots (
     started_by TEXT NOT NULL CHECK (started_by IN ('owner', 'organization')),
     bot TEXT UNIQUE REFERENCES participants (id),
     has_credential INTEGER NOT NULL DEFAULT 0,
+    isolation TEXT NOT NULL DEFAULT '',
+    removed INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     ended_at INTEGER,
     UNIQUE (organization, slug)

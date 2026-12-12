@@ -45,10 +45,17 @@ func main() {
 	}
 	local := place.New(nil)
 	var wails *application.App
-	db, hub, err := openHub(context.Background(), local, signedIn, func(n app.Notice) {
-		if wails != nil {
-			wails.Event.Emit(app.NoticeEvent, n)
-		}
+	db, hub, err := openHub(context.Background(), local, signedIn, notices{
+		opened: func(n app.Notice) {
+			if wails != nil {
+				wails.Event.Emit(app.NoticeEvent, n)
+			}
+		},
+		ended: func(n app.EndedNotice) {
+			if wails != nil {
+				wails.Event.Emit(app.EndedEvent, n)
+			}
+		},
 	})
 	if err != nil {
 		log.Fatal(err)
@@ -131,9 +138,16 @@ func windowOptions() application.WebviewWindowOptions {
 	}
 }
 
+// notices are what the core shows on the screen: a personal bot opening
+// a registered bot's mailbox, and a registration that ended.
+type notices struct {
+	opened func(app.Notice)
+	ended  func(app.EndedNotice)
+}
+
 // openHub opens the hub's database and wires the hub over it, with the
 // operating system's user as the owner.
-func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, notify func(app.Notice)) (*sql.DB, app.Hub, error) {
+func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, notify notices) (*sql.DB, app.Hub, error) {
 	path, err := store.Path(os.Getenv, os.UserHomeDir)
 	if err != nil {
 		return nil, app.Hub{}, err
@@ -153,7 +167,8 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
-		Registered: account.RegisteredBots{Client: signedIn}, Notify: notify,
+		Registered: account.RegisteredBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
+		Isolation: app.IsolationOf(local),
 	})
 	if err != nil {
 		return nil, app.Hub{}, err

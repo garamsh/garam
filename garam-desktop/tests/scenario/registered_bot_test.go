@@ -37,6 +37,8 @@ type orgServer struct {
 	bearers []string
 	offers  []registeredbot.Offer
 	ended   bool
+	// isolations is each isolation the organization was told, in order.
+	isolations []string
 }
 
 var _ registeredbot.Platform = (*orgServer)(nil)
@@ -75,6 +77,13 @@ func (o *orgServer) End(context.Context, string, string) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.ended, o.state = true, registeredbot.StateEnded
+	return nil
+}
+
+func (o *orgServer) SetIsolation(_ context.Context, _, _, isolation string) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.isolations = append(o.isolations, isolation)
 	return nil
 }
 
@@ -169,15 +178,24 @@ func (k *keyring) Delete(_ context.Context, ref string) error {
 }
 
 func beginRegistered(t *testing.T) (*story, *orgServer, *keyring, *[]app.Notice) {
+	s, org, ring, notices, _ := beginRegisteredEnded(t)
+	return s, org, ring, notices
+}
+
+// beginRegisteredEnded is beginRegistered that also hands back what the
+// owner was told when a registration ended.
+func beginRegisteredEnded(t *testing.T) (*story, *orgServer, *keyring, *[]app.Notice, *[]app.EndedNotice) {
 	t.Helper()
+	ended := &[]app.EndedNotice{}
 	org := &orgServer{replies: map[string]string{}}
 	ring := &keyring{values: map[string]secret.Value{}}
 	notices := &[]app.Notice{}
 	s := beginWith(t, func(p *app.HubParts) {
 		p.Registered, p.Values = org, ring
 		p.Notify = func(n app.Notice) { *notices = append(*notices, n) }
+		p.NotifyEnded = func(n app.EndedNotice) { *ended = append(*ended, n) }
 	})
-	return s, org, ring, notices
+	return s, org, ring, notices, ended
 }
 
 func TestRegisteredBot_ASecondLocalBotIsSeededWithTheSOULAndTheOwnersBotIsUntouched(t *testing.T) {
@@ -240,10 +258,11 @@ func TestRegisteredBot_ASecondLocalBotIsSeededWithTheSOULAndTheOwnersBotIsUntouc
 
 		assert.Equal(t, 1, org.issued)
 		assert.Equal(t, secret.Value(org.token), ring.values["registered-bot/"+list[0].ID])
-		org2, ok, err := s.hub.Registered.Registered(ctx, made)
+		org2, state, ok, err := s.hub.Registered.Standing(ctx, made)
 		require.NoError(t, err)
 		assert.True(t, ok)
 		assert.Equal(t, "acme", org2)
+		assert.Equal(t, registeredbot.StateActive, state)
 	})
 }
 
@@ -298,8 +317,8 @@ func TestRegisteredBot_TheCarrierDeliversMailToItsInboxWithItsOwnCredentialAndCa
 	assert.Len(t, org.replies, 1)
 }
 
-func TestRegisteredBot_EndingUnlinksItAndKeepsTheBot(t *testing.T) {
-	s, org, ring, _ := beginRegistered(t)
+func TestRegisteredBot_EndingRemovesTheBotFromThisPCAndItOpensNothing(t *testing.T) {
+	s, org, ring, _, ended := beginRegisteredEnded(t)
 	ctx := t.Context()
 	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
 	require.NoError(t, err)
@@ -314,12 +333,14 @@ func TestRegisteredBot_EndingUnlinksItAndKeepsTheBot(t *testing.T) {
 	showing, err := s.hub.Organizations.Showing(ctx, bot)
 	require.NoError(t, err)
 	assert.Empty(t, showing, "untagged")
-	all, err := s.hub.Participants.List(ctx)
+	_, err = place.New(nil).Describe(ctx, bot)
+	assert.Error(t, err, "the bot is gone from this PC; it never became a personal bot")
+	assert.Equal(t, []app.EndedNotice{{Organization: "acme", Name: "Scout"}}, *ended, "the owner is told")
+
+	_, state, ok, err := s.hub.Registered.Standing(ctx, bot)
 	require.NoError(t, err)
-	assert.Len(t, bots(all), 1, "the bot stays on this PC, and no other bot took its memory")
-	_, ok, err := s.hub.Registered.Registered(ctx, bot)
-	require.NoError(t, err)
-	assert.False(t, ok)
+	assert.True(t, ok)
+	assert.Equal(t, registeredbot.StateEnded, state)
 
 	org.waiting = []registeredbot.Mail{{ID: "m9", Person: "grn:/iam/user/bea", Body: "Still there?"}}
 	require.NoError(t, s.hub.Registered.Deliver(ctx))
@@ -327,19 +348,46 @@ func TestRegisteredBot_EndingUnlinksItAndKeepsTheBot(t *testing.T) {
 	assert.Empty(t, inbox, "an ended registration is carried no mail")
 }
 
-func TestRegisteredBot_TheOrganizationEndingItIsReadOnTheNextSync(t *testing.T) {
-	s, org, _, _ := beginRegistered(t)
+func TestRegisteredBot_TheOrganizationIsToldWhenTheBotsIsolationChangesAndNotAgain(t *testing.T) {
+	org := &orgServer{replies: map[string]string{}}
+	ring := &keyring{values: map[string]secret.Value{}}
+	isolation := "isolated"
+	s := beginWith(t, func(p *app.HubParts) {
+		p.Registered, p.Values = org, ring
+		p.Isolation = func(context.Context, participant.WorkspaceKind) string { return isolation }
+	})
 	ctx := t.Context()
 	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
 	require.NoError(t, err)
 	org.state = registeredbot.StateActive
 	require.NoError(t, s.hub.Registered.Sync(ctx))
-	org.state = registeredbot.StateEnded
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	assert.Empty(t, org.isolations, "nothing changed, nothing is told")
+
+	isolation = "on_this_pc"
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	assert.Equal(t, []string{"on_this_pc"}, org.isolations, "told once, when it changed")
+}
+
+func TestRegisteredBot_TheOrganizationEndingItIsReadOnTheNextSync(t *testing.T) {
+	s, org, _, _, ended := beginRegisteredEnded(t)
+	ctx := t.Context()
+	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	list, _ := s.hub.Registered.List(ctx)
+	bot := list[0].Bot
+	org.state = registeredbot.StateEnded
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	list, _ = s.hub.Registered.List(ctx)
 	assert.Equal(t, registeredbot.StateEnded, list[0].State)
-	showing, _ := s.hub.Organizations.Showing(ctx, list[0].Bot)
+	showing, _ := s.hub.Organizations.Showing(ctx, bot)
 	assert.Empty(t, showing)
+	_, err = place.New(nil).Describe(ctx, bot)
+	assert.Error(t, err, "removed from this PC")
+	assert.Len(t, *ended, 1)
 }
 
 func TestAccess_EveryOpenOfAnotherBotIsWrittenAndTheOrganizationReadsThoseOfItsBot(t *testing.T) {

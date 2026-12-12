@@ -24,6 +24,7 @@ type noBots struct{}
 
 func (noBots) Declare(context.Context, participant.Declaration) error           { return nil }
 func (noBots) Holds(context.Context, participant.Declaration) (bool, error)     { return false, nil }
+func (noBots) Remove(context.Context, string) error                             { return nil }
 func (noBots) SetHarness(context.Context, string, string, []string) error       { return nil }
 func (noBots) SetModel(context.Context, string, string) error                   { return nil }
 func (noBots) Kinds(context.Context) ([]participant.KindStatus, error)          { return nil, nil }

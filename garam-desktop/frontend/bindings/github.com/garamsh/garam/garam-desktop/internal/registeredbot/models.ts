@@ -29,6 +29,18 @@ export interface Registration {
     "endedAt": string;
 
     /**
+     * Isolation is the isolation the organization was last told, isolated
+     * or on_this_pc, empty before it was told.
+     */
+    "isolation": string;
+
+    /**
+     * Removed says the bot was deleted from this PC after the
+     * registration ended.
+     */
+    "removed": boolean;
+
+    /**
      * Credentialed says the bot's own credential is in the keyring.
      */
     "credentialed": boolean;

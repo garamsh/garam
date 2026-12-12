@@ -51,6 +51,12 @@ type Registration struct {
 	// SOUL is the text the organization holds, which the local bot is
 	// seeded with. It is not shown in lists.
 	SOUL string `json:"-"`
+	// Isolation is the isolation the organization was last told, isolated
+	// or on_this_pc, empty before it was told.
+	Isolation string `json:"isolation"`
+	// Removed says the bot was deleted from this PC after the
+	// registration ended.
+	Removed bool `json:"removed"`
 	// Credentialed says the bot's own credential is in the keyring.
 	Credentialed bool `json:"credentialed"`
 }

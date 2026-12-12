@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -11,6 +12,16 @@ import (
 // NoticeEvent is the event the page shows a notice on: a personal bot
 // opened a bot of an organization that is none of its own.
 const NoticeEvent = "botaccess:notice"
+
+// EndedEvent is the event the page shows that a registration ended on.
+const EndedEvent = "registeredbot:ended"
+
+// EndedNotice is what the page says of an ended registration: the bot is
+// gone from this PC and what it built belongs to the organization.
+type EndedNotice struct {
+	Organization string `json:"organization"`
+	Name         string `json:"name"`
+}
 
 // Notice is what the page says of such an open.
 type Notice struct {
@@ -36,8 +47,15 @@ type Opens struct {
 // open.
 func (o Opens) open(ctx context.Context, actor, recipient string, target botaccess.Target) error {
 	to, err := o.Participants.Resolve(ctx, recipient)
-	if err != nil || to.Kind != participant.KindBot || to.ID == actor {
-		// An unknown recipient is the message service's to refuse.
+	switch {
+	case errors.Is(err, participant.ErrUnknown):
+		// A recipient that is none is the message service's to refuse.
+		return nil
+	case err != nil:
+		// A lookup that failed is no answer: the open is refused rather
+		// than let past the table.
+		return err
+	case to.Kind != participant.KindBot || to.ID == actor:
 		return nil
 	}
 	opened, err := o.Access.Open(ctx, botaccess.Request{Actor: actor, Bot: to.ID, Target: target})

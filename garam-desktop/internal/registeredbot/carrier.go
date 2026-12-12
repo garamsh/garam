@@ -108,7 +108,10 @@ func (s *service) Trace(ctx context.Context, e botaccess.Entry) error {
 	if err != nil {
 		return err
 	}
-	if !ok || r.State != StateActive || !r.Credentialed {
+	if !ok || r.State == StateEnded {
+		return botaccess.ErrEnded
+	}
+	if r.State != StateActive || !r.Credentialed {
 		return ErrNoCredential
 	}
 	token, err := s.credentials.Get(ctx, r.ID)

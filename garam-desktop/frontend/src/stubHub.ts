@@ -100,6 +100,10 @@ export const stubHub: HubCore = {
     throw new Error("no hub");
   },
   documentSuggestions: async () => [],
+  documentSuggestionSet: async () => ({
+    snapshot: undefined,
+    suggestions: [],
+  }),
   suggestDocumentChange: async () => {
     throw new Error("no hub");
   },

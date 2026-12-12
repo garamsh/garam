@@ -18,6 +18,10 @@ type Content interface {
 	// StateVector answers the state vector of the state: which edits
 	// of each client it holds, in Yjs's encoding.
 	StateVector() ([]byte, error)
+	// Snapshot answers the state's Yjs snapshot as encoded: its state
+	// vector and its delete set, which together tell which units of
+	// text it holds.
+	Snapshot() ([]byte, error)
 	// Text answers the content as text.
 	Text() (string, error)
 	// Edit applies delta in one step and answers the update it made.

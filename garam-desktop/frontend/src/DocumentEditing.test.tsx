@@ -61,6 +61,13 @@ const hubOf = (over: Partial<HubCore> = {}): HubCore => ({
   documents: async () => [doc],
   document: async () => doc,
   documentHtml: async () => "<p>Ship it now.</p>",
+  // Without a checkpoint vector, a place stands as the hub answered it.
+  documentSuggestionSet: async (id: string) => ({
+    snapshot: undefined,
+    suggestions: await (
+      over.documentSuggestions ?? stubHub.documentSuggestions
+    )(id),
+  }),
   ...over,
 });
 
@@ -343,7 +350,7 @@ test("a replacement follows the text a concurrent edit moved, and is hidden wher
   expect(screen.queryByRole("button", { name: /^Accept/ })).toBeNull();
 }, 20000);
 
-test("an insertion is never drawn in the text", async () => {
+test("an insertion stands in the text, to accept or refuse there", async () => {
   const hub = liveHub("Ship it now.");
   const decide = vi.fn(async () => suggestion({}));
   await open(
@@ -358,10 +365,41 @@ test("an insertion is never drawn in the text", async () => {
   view("Edit");
 
   const editor = await editorOf();
-  await screen.findByText("1 suggestion is not shown here. See Suggestions.");
-  expect(editor.dom.querySelector("ins")).toBeNull();
-  expect(screen.queryByRole("button", { name: /^Accept/ })).toBeNull();
-  expect(decide).not.toHaveBeenCalled();
+  const accept = await screen.findByRole("button", {
+    name: "Accept the suggestion from Ada",
+  });
+  expect(editor.dom.querySelector("ins")?.textContent).toBe(" really");
+  expect(editor.dom.querySelector(".line-through")).toBeNull();
+  expect(screen.queryByText(/not shown here/)).toBeNull();
+  fireEvent.click(accept);
+  await waitFor(() => expect(decide).toHaveBeenCalledWith("s1", true));
+});
+
+test("an insertion is placed through the edits the hub had not seen", async () => {
+  const hub = liveHub("Ship it now.");
+  const checkpoint = new Uint8Array(Y.encodeSnapshot(Y.snapshot(hub.held)));
+  // The page holds an edit the checkpoint did not: the place the hub
+  // answered is in the text before it.
+  hub.held.getText("content").insert(0, "# ");
+  await open(
+    hubOf({
+      documentSuggestionSet: async () => ({
+        snapshot: checkpoint,
+        suggestions: [
+          suggestion({ old: "", new: " really", place: { start: 7, end: 7 } }),
+        ],
+      }),
+    }),
+    hub.link,
+  );
+  view("Edit");
+
+  const editor = await editorOf();
+  await screen.findByRole("button", { name: "Accept the suggestion from Ada" });
+  expect(editor.state.doc.toString()).toBe("# Ship it now.");
+  expect(editor.dom.querySelector(".cm-line")?.textContent).toMatch(
+    /^# Ship it really.* now\.$/,
+  );
 });
 
 test("a suggestion whose place was deleted, or that another covers, is told as not shown", async () => {

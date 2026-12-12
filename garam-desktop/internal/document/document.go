@@ -249,8 +249,12 @@ type Suggestion struct {
 // text at that checkpoint and StateVector its Yjs state vector, so a
 // page maps each place through the updates it holds beyond them.
 type SuggestionSet struct {
-	Version     int          `json:"version"`
-	StateVector []byte       `json:"stateVector"`
+	Version     int    `json:"version"`
+	StateVector []byte `json:"stateVector"`
+	// Snapshot is the encoded Yjs snapshot of the same text: the state
+	// vector with the delete set, so a page knows the units a deletion
+	// since removed were held at the checkpoint.
+	Snapshot    []byte       `json:"snapshot"`
 	Suggestions []Suggestion `json:"suggestions"`
 }
 

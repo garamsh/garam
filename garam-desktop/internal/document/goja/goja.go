@@ -30,7 +30,7 @@ type Engine struct {
 var _ document.Engine = (*Engine)(nil)
 
 // functions are the functions the bundle defines on globalThis.engine.
-var functions = []string{"open", "close", "apply", "state", "stateVector", "text", "edit"}
+var functions = []string{"open", "close", "apply", "state", "stateVector", "snapshot", "text", "edit"}
 
 // New loads the bundle into a fresh runtime.
 func New() (*Engine, error) {
@@ -144,6 +144,16 @@ func (c *content) StateVector() ([]byte, error) {
 	c.e.mu.Lock()
 	defer c.e.mu.Unlock()
 	v, err := c.e.call("stateVector", c.handle)
+	if err != nil {
+		return nil, err
+	}
+	return append([]byte(nil), bytesOf(c.e.vm, v)...), nil
+}
+
+func (c *content) Snapshot() ([]byte, error) {
+	c.e.mu.Lock()
+	defer c.e.mu.Unlock()
+	v, err := c.e.call("snapshot", c.handle)
 	if err != nil {
 		return nil, err
 	}

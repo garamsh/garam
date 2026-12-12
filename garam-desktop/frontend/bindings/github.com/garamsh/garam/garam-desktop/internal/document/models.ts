@@ -401,6 +401,13 @@ export interface Suggestion {
 export interface SuggestionSet {
     "version": number;
     "stateVector": string | null;
+
+    /**
+     * Snapshot is the encoded Yjs snapshot of the same text: the state
+     * vector with the delete set, so a page knows the units a deletion
+     * since removed were held at the checkpoint.
+     */
+    "snapshot": string | null;
     "suggestions": Suggestion[] | null;
 }
 

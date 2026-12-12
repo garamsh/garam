@@ -103,8 +103,6 @@ export const en = {
     "Sign in on this PC with “{command}”, then give the daemon that login with “garam-bot engine-login import {engine}”. Every bot on this engine uses it.",
   "settings.notifications": "Notifications",
   "settings.look": "Look and language",
-  "settings.here": "This PC here",
-  "settings.membership": "Your membership",
   "settings.join": "Join / Create",
   "settings.groups": "Groups and leads",
   "settings.permissions": "Permissions",
@@ -119,8 +117,6 @@ export const en = {
   "settings.me": "Me",
   "settings.thisPc": "This PC",
   "settings.organization": "Organization",
-  "settings.organizationNamed": "Organization · {name}",
-  "settings.roleFailed": "Couldn’t read your role, so this is the member view.",
 
   "look.theme": "Theme",
   "look.system": "System",

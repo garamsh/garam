@@ -103,8 +103,6 @@ export const ko: Record<Word, string> = {
     "이 PC에서 “{command}”로 로그인한 뒤 “garam-bot engine-login import {engine}”로 데몬에 그 로그인을 넘기세요. 이 엔진을 쓰는 모든 봇이 같은 로그인을 사용합니다.",
   "settings.notifications": "알림",
   "settings.look": "화면과 언어",
-  "settings.here": "이 PC의 조직 설정",
-  "settings.membership": "내 멤버십",
   "settings.join": "참여 / 만들기",
   "settings.groups": "그룹과 리드",
   "settings.permissions": "권한",
@@ -119,8 +117,6 @@ export const ko: Record<Word, string> = {
   "settings.me": "나",
   "settings.thisPc": "이 PC",
   "settings.organization": "조직",
-  "settings.organizationNamed": "조직 · {name}",
-  "settings.roleFailed": "역할을 읽지 못해 멤버 화면으로 보여 드립니다.",
 
   "look.theme": "테마",
   "look.system": "시스템",

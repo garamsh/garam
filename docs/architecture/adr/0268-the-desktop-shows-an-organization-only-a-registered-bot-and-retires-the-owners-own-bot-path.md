@@ -32,7 +32,7 @@ only bot an organization sees of a PC is a second bot made from a SOUL.
 1. **No screen or binding shows an organization one of the owner's own
    bots.** `OrganizationService.SetRepresentative` and
    `OrganizationService.SetRegistered` are removed with their
-   bindings. `organization.Service.SetRepresentative`, the repository's
+   bindings; no binding of the page can tag or untag a bot. `organization.Service.SetRepresentative`, the repository's
    and `Joined.Representative` and `Joined.Chosen` go with them. The
    page's Organizations tab of a bot's screen, which listed the owner's
    own bot beside an organization, is replaced by the offer of a bot to
@@ -41,14 +41,20 @@ only bot an organization sees of a PC is a second bot made from a SOUL.
    it.** `organization.Service.Showing` answers the organizations a bot
    is registered with. `Joined.Registered` lists the registered bots of
    an organization. The registration handshake itself, which tags a
-   registered bot when it is made, is the core's own use of
-   `SetRegistered` and is not bound to the page.
-3. **The stored choice is cleared and the column stays.** Migration
-   `0040_retire_representative.sql` sets `organizations.representative`
-   to NULL, so no row holds a reference to a bot that is retired later.
-   SQLite cannot drop a column that carries a foreign key without
-   rebuilding the table and everything that references it, so the
-   column stays and nothing reads it.
+   registered bot when it is made, is the core's own use of the service's
+   internal `Tag` and `Untag`, which are the handshake's and are not
+   bound to the page.
+3. **The old tags and the stored choice are cleared.** Migration
+   `0040_retire_representative.sql` deletes every `organization_bots`
+   row that no active registration backs, so the owner's own bots,
+   which the retired tick had shown to an organization, no longer show
+   as that organization's bots, and sets `organizations.representative`
+   to NULL. The bots themselves are untouched. SQLite cannot drop a
+   column that carries a foreign key without rebuilding the table and
+   everything that references it, so the column stays and nothing reads
+   it. The migration is tested on rows shaped like the old ones: an
+   owner's bot shown to two organizations, an active registered bot and
+   an ended one.
 4. **`orgpolicy` asks about registered bots alone.** It already did
    (ADR-0259): the rule table asks the organization of an active
    registered bot and of no other. Nothing in it read the

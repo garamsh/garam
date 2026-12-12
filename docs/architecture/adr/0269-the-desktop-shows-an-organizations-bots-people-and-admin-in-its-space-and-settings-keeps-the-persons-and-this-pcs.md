@@ -31,17 +31,27 @@ Decided for garamsh/garam#2808 (the organization space of mockup 8),
    from this PC and the bot it was offered from is not touched. An
    invitation is answered with one of the owner's bots, whose name and
    SOUL cross and nothing else. The header's + offers a bot to the
-   organization. A request to create a bot shows its name and its SOUL,
+   organization. **The person chooses where the bot works** when they
+   offer it and when they accept an invitation: one of the workspace
+   kinds this PC can run, or the PC's default (ADR-0253). The kind is
+   kept with the registration (migration
+   `0041_registered_bot_workspace_kind.sql`), the bot is made in it, and
+   the organization is told whether that place is isolated or on this
+   PC. This was a fork in #2798 and the PM decided it. A request to create a bot shows its name and its SOUL,
    which never change, and is accepted or refused through
    `BotRequestService`.
 2. **People is who is in the organization.** The members with their
-   roles, and the person's own membership with leaving. An owner or
-   admin is offered the way to Admin's members. It lists people only: a
-   directory of the organization's bots would need the organization's
-   routes a member may not read.
+   roles, and the person's own membership with leaving, filtered to All,
+   People or Bots. The bots it lists are the organization's active
+   registered bots on this PC, each with a Bot badge: a directory of
+   every bot of the organization would need organization routes a
+   member may not read. An owner or admin is offered the way to
+   Admin's members at the foot of the column.
 3. **Admin is for an owner or admin and holds an overview, members,
    groups, bots and clusters, and settings.** The overview counts the
-   people and the bots and links to the organization's Products, which
+   people and the bots, says how many bots work on this PC, shows the
+   month's bot-hours against the limit (`getBotUsage`, which the core
+   binds), and links to the organization's Products, which
    Admin has no tab of its own for (#2460). Members and groups are the
    screens ADR-0241 gave, moved here. Settings holds leaving the
    organization and the permission rules.
@@ -54,9 +64,13 @@ Decided for garamsh/garam#2808 (the organization space of mockup 8),
 ## Consequences
 
 - The organization's screens are reachable only from its space.
-- Requests, the access log and the invitations of an organization are
-  not on Admin: each needs organization routes the desktop core does not
-  bind yet, and each is its own issue.
+- Bot usage is on Admin's overview and on Bots, because the core binds
+  `getBotUsage`. Requests, the access log and the invitations of an
+  organization are not on Admin: each needs `AccountAdministration`
+  methods and bindings the desktop core does not have yet (#2838).
+- The Bots detail shows the registration and opens the bot in the You
+  space, where its chat, work and settings are; it does not embed them,
+  because the bot screen needs the You space's undo of a pause.
 - A person who accepts a request to create a bot makes the platform
   create it for the organization. Hosting it on this PC, with its own
   keys, needs an enrollment the desktop does not have; that is its own

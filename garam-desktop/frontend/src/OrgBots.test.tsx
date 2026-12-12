@@ -261,3 +261,68 @@ test("answers an invitation into the workspace kind the person chose", async () 
     ),
   );
 });
+
+test("shows the bot an organization ended no more, and says when the registrations could not be read", async () => {
+  const core = stubCore({
+    registrations: async () => [
+      registrationOf({
+        id: "e",
+        name: "Gone",
+        state: RegistrationState.StateEnded,
+      }),
+    ],
+  });
+  render(
+    <OrgBots
+      core={core}
+      org={org}
+      offering={false}
+      setOffering={() => {}}
+      openBot={() => {}}
+    />,
+  );
+  expect((await screen.findAllByText("No bots yet.")).length).toBeGreaterThan(
+    0,
+  );
+  expect(screen.queryByText("Gone")).toBeNull();
+});
+
+test("says so when the registrations could not be read", async () => {
+  const core = stubCore({
+    registrations: async () => {
+      throw new Error("refused");
+    },
+  });
+  render(
+    <OrgBots
+      core={core}
+      org={org}
+      offering={false}
+      setOffering={() => {}}
+      openBot={() => {}}
+    />,
+  );
+  expect((await screen.findByRole("alert")).textContent).toContain("refused");
+});
+
+test("shows the organization's bot usage", async () => {
+  const core = stubCore({
+    botUsage: async () => ({
+      period: "2026-12-01",
+      hours: 12,
+      limit: 100,
+      state: "ok",
+      notices: [],
+    }),
+  });
+  render(
+    <OrgBots
+      core={core}
+      org={org}
+      offering={false}
+      setOffering={() => {}}
+      openBot={() => {}}
+    />,
+  );
+  expect(await screen.findByRole("progressbar")).toBeDefined();
+});

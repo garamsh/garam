@@ -171,12 +171,26 @@ test("Computers says so where the organization holds none, and what failed", asy
   );
 });
 
-test("a member is never shown Permissions or Computers", async () => {
-  show("permissions", "member");
+test("Admin opens the sections an administrator manages", async () => {
+  const core = stubCore({ organizationRole: async () => "admin" });
+  render(
+    <OrgAdmin
+      core={core}
+      org={{ ...acme, joinedAt: "2026-12-11T10:00:00Z", registered: [] }}
+      role="admin"
+      section="overview"
+      show={() => {}}
+      products={() => {}}
+      changed={() => {}}
+    />,
+  );
 
   expect(
-    await screen.findByRole("heading", { level: 1, name: "This PC here" }),
+    await screen.findByRole("heading", { level: 1, name: "Acme" }),
   ).toBeDefined();
-  expect(screen.queryByRole("button", { name: "Permissions" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Computers" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Members ›" })).toBeDefined();
+  expect(
+    screen.getByRole("button", { name: "Bots and clusters ›" }),
+  ).toBeDefined();
+  expect(await screen.findByText("0 on this PC")).toBeDefined();
 });

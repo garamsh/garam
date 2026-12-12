@@ -119,6 +119,29 @@ test("lists People and no Admin to a member, and People shows their membership",
   expect(tabs().at(-1)).toEqual(["AAcme · People", "true"]);
 });
 
+test("lists no Admin while the role is unread, or when it could not be read", async () => {
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1"),
+      organizationRole: () => new Promise<string>(() => {}),
+    }),
+  );
+  click("Back to the Acme menu");
+  expect(screen.queryByRole("button", { name: "Admin" })).toBeNull();
+  cleanup();
+
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1"),
+      organizationRole: async () => {
+        throw new Error("refused");
+      },
+    }),
+  );
+  click("Back to the Acme menu");
+  expect(screen.queryByRole("button", { name: "Admin" })).toBeNull();
+});
+
 test("drills down into a menu's list and back to the menu", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
 

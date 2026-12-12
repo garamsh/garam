@@ -52,7 +52,7 @@ test("People lists who is in the organization and what each is", async () => {
   expect(await screen.findByRole("heading", { name: "Ada" })).toBeDefined();
   expect(screen.getAllByText("Member").length).toBeGreaterThan(0);
   expect(
-    screen.queryByRole("button", { name: "Invite or manage members" }),
+    screen.queryByRole("button", { name: "Invite or manage members ›" }),
   ).toBeNull();
   expect(screen.queryByRole("button", { name: "Members" })).toBeNull();
 });
@@ -70,7 +70,7 @@ test("People shows an administrator the way to manage the members", async () => 
     />,
   );
   fireEvent.click(
-    await screen.findByRole("button", { name: "Invite or manage members" }),
+    await screen.findByRole("button", { name: "Invite or manage members ›" }),
   );
   expect(manage).toHaveBeenCalled();
 });

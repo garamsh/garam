@@ -9,6 +9,7 @@ import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { type FormEvent, useCallback, useState } from "react";
 
+import { BotUsage } from "./BotUsage";
 import { HubAvatar } from "./HubAvatar";
 import { WorkspaceKindChoice } from "./WorkspaceKindChoice";
 import { useT } from "./i18n";
@@ -68,7 +69,11 @@ export function OrgBots({
     offering || chosenRequest
       ? undefined
       : (here.find((r) => r.id === selected) ?? here[0]);
+  // The bots registrations made: not the owner's to offer or to answer
+  // with.
+  const taken = (data ?? []).map((r) => r.bot).filter(Boolean);
   const choose = (id: string) => {
+    setNotice(undefined);
     setOffering(false);
     setSelected(id);
   };
@@ -112,6 +117,7 @@ export function OrgBots({
         </nav>
       </InColumn>
       <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
+        <BotUsage core={core} org={org.id} />
         {(failure || invited.failure) && (
           <p role="alert" className="text-xs text-danger">
             {t("orgBots.readFailed", {
@@ -128,7 +134,7 @@ export function OrgBots({
           <OfferForm
             core={core}
             org={org}
-            taken={(data ?? []).map((r) => r.bot).filter(Boolean)}
+            taken={taken}
             close={() => setOffering(false)}
             sent={(r) => {
               done();
@@ -160,6 +166,7 @@ export function OrgBots({
             core={core}
             org={org}
             registration={chosen}
+            taken={taken}
             changed={done}
             openBot={openBot}
           />
@@ -316,12 +323,14 @@ function Card({
   core,
   org,
   registration: r,
+  taken,
   changed,
   openBot,
 }: {
   core: Core;
   org: { id: string; name: string };
   registration: Registration;
+  taken: string[];
   changed: () => void;
   openBot: (bot: string) => void;
 }) {
@@ -360,6 +369,7 @@ function Card({
           core={core}
           registration={r}
           org={org}
+          taken={taken}
           changed={changed}
           decline={end}
           working={working}
@@ -445,6 +455,7 @@ function Answer({
   core,
   registration: r,
   org,
+  taken,
   changed,
   decline,
   working: declining,
@@ -452,6 +463,7 @@ function Answer({
   core: Core;
   registration: Registration;
   org: { id: string; name: string };
+  taken: string[];
   changed: () => void;
   decline: () => void;
   working: boolean;
@@ -462,7 +474,7 @@ function Answer({
   const [working, setWorking] = useState(false);
   const [failure, setFailure] = useState<string>();
   const listing = useRead(core.listBots);
-  const mine = ownBots(listing.data?.bots);
+  const mine = ownBots(listing.data?.bots, taken);
   const chosen = bot || mine[0] || "";
   const send = async (event: FormEvent) => {
     event.preventDefault();

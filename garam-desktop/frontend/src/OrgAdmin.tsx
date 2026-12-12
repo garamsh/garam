@@ -1,6 +1,7 @@
 import { Button } from "@garam/design/ui/button";
 import { useCallback } from "react";
 
+import { BotUsage } from "./BotUsage";
 import { Computers } from "./Computers";
 import { Groups } from "./Groups";
 import { useT } from "./i18n";
@@ -10,6 +11,7 @@ import type { Word } from "./messages.en";
 import { OrgHere } from "./OrgHere";
 import type { Joined } from "./organization";
 import type { Core } from "./place";
+import { RegistrationState } from "./registeredBots";
 import { Permissions } from "./Permissions";
 import { useRead } from "./useRead";
 
@@ -105,16 +107,24 @@ function Overview({
   const held = useRead(
     useCallback(() => core.computers(org.id), [core, org.id]),
   );
+  // The bots of this organization that work on this PC.
+  const registered = useRead(core.registrations);
+  const here = (registered.data ?? []).filter(
+    (r) =>
+      r.organization === org.id && r.state === RegistrationState.StateActive,
+  ).length;
   const failure = people.failure ?? held.failure;
   const card = (
     title: string,
     value: string,
     open: () => void,
     label: string,
+    line = "",
   ) => (
     <div className="flex flex-col gap-1 rounded-xl border bg-card p-4">
       <h2 className="text-xs font-semibold text-muted-foreground">{title}</h2>
       {value && <p className="text-2xl font-bold">{value}</p>}
+      {line && <p className="text-xs text-muted-foreground">{line}</p>}
       <Button
         variant="ghost"
         size="sm"
@@ -148,9 +158,11 @@ function Overview({
           held.data ? String(held.data.bots?.length ?? 0) : "–",
           () => show("bots"),
           t("admin.openBots"),
+          registered.data ? t("admin.botsHere", { count: String(here) }) : "",
         )}
         {card(t("menu.products"), "", products, t("admin.openProducts"))}
       </div>
+      <BotUsage core={core} org={org.id} />
     </section>
   );
 }

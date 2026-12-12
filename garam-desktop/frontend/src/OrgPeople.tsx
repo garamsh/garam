@@ -8,6 +8,7 @@ import type { Word } from "./messages.en";
 import { OrgHere } from "./OrgHere";
 import type { Joined } from "./organization";
 import type { Core } from "./place";
+import { RegistrationState } from "./registeredBots";
 import { useRead } from "./useRead";
 
 const ROLES = {
@@ -43,8 +44,18 @@ export function OrgPeople({
     useCallback(() => core.members(org.id), [core, org.id]),
   );
   const [selected, setSelected] = useState<string>();
-  const people = data ?? [];
+  const [filter, setFilter] = useState<"all" | "people" | "bots">("all");
+  // The bots of this organization that work on this PC; the bots of
+  // other people are not listed by any route the app can read.
+  const registered = useRead(core.registrations);
+  const bots = (registered.data ?? []).filter(
+    (r) =>
+      r.organization === org.id && r.state === RegistrationState.StateActive,
+  );
+  const people = filter === "bots" ? [] : (data ?? []);
+  const shownBots = filter === "people" ? [] : bots;
   const chosen = people.find((m) => m.id === selected);
+  const chosenBot = shownBots.find((r) => r.id === selected);
   return (
     <div className="flex min-h-0 flex-1">
       <InColumn>
@@ -55,11 +66,29 @@ export function OrgPeople({
           <button
             type="button"
             onClick={() => setSelected(undefined)}
-            aria-current={!chosen || undefined}
-            className={`rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-muted/50 ${chosen ? "" : "bg-muted"}`}
+            aria-current={!chosen && !chosenBot ? true : undefined}
+            className={`rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-muted/50 ${chosen || chosenBot ? "" : "bg-muted"}`}
           >
             {t("orgPeople.mine")}
           </button>
+          <div
+            role="group"
+            aria-label={t("orgPeople.filter")}
+            className="flex gap-1 px-1 py-1"
+          >
+            {(["all", "people", "bots"] as const).map((one) => (
+              <Button
+                key={one}
+                type="button"
+                size="sm"
+                variant={filter === one ? "secondary" : "ghost"}
+                aria-pressed={filter === one}
+                onClick={() => setFilter(one)}
+              >
+                {t(`orgPeople.filter.${one}` as const)}
+              </Button>
+            ))}
+          </div>
           <ul className="flex flex-col gap-0.5">
             {people.map((m) => (
               <li key={m.id}>
@@ -81,7 +110,34 @@ export function OrgPeople({
                 </button>
               </li>
             ))}
+            {shownBots.map((r) => (
+              <li key={r.id}>
+                <button
+                  type="button"
+                  onClick={() => setSelected(r.id)}
+                  aria-current={r.id === chosenBot?.id || undefined}
+                  className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-muted/50 ${r.id === chosenBot?.id ? "bg-muted" : ""}`}
+                >
+                  <span className="min-w-0 flex-1 truncate text-sm">
+                    {r.name}
+                  </span>
+                  <span className="rounded-full border px-2 text-xs text-muted-foreground">
+                    {t("orgPeople.bot")}
+                  </span>
+                </button>
+              </li>
+            ))}
           </ul>
+          {admin && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mt-2 self-start"
+              onClick={manage}
+            >
+              {t("orgPeople.manage")}
+            </Button>
+          )}
         </nav>
       </InColumn>
       <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
@@ -90,17 +146,21 @@ export function OrgPeople({
             {t("orgPeople.readFailed", { reason: failure })}
           </p>
         )}
-        {admin && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start"
-            onClick={manage}
-          >
-            {t("orgPeople.manage")}
-          </Button>
-        )}
-        {chosen ? (
+        {chosenBot ? (
+          <section className="flex max-w-xl flex-col gap-3">
+            <h1 className="text-xl font-bold">{chosenBot.name}</h1>
+            <dl className="divide-y rounded-xl border bg-card text-sm">
+              <div className="flex justify-between gap-3 px-4 py-3">
+                <dt className="font-semibold">{t("orgBots.isolation")}</dt>
+                <dd>
+                  {chosenBot.isolation === "isolated"
+                    ? t("orgBots.isolated")
+                    : t("orgBots.onThisPc")}
+                </dd>
+              </div>
+            </dl>
+          </section>
+        ) : chosen ? (
           <section className="flex max-w-xl flex-col gap-3">
             <h1 className="text-xl font-bold">{chosen.name || chosen.id}</h1>
             <dl className="divide-y rounded-xl border bg-card text-sm">

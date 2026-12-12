@@ -111,7 +111,8 @@ func (s *service) declare(ctx context.Context, p Participant, bot NewBot) error 
 		Name:         p.ID,
 		ID:           rand.Text(),
 		Role:         p.Role,
-		Instructions: instructions(p.SOUL),
+		Soul:         strings.TrimSpace(bot.SOUL),
+		Instructions: MemoryNote,
 		Harness:      bot.Harness,
 		Model:        bot.Model,
 		WorkerModel:  bot.WorkerModel,
@@ -151,13 +152,6 @@ func (s *service) placeIn(ctx context.Context, bot *NewBot) error {
 		return nil
 	}
 	return s.ready(ctx, bot.kind)
-}
-
-func instructions(soul string) string {
-	if soul = strings.TrimSpace(soul); soul == "" {
-		return MemoryNote
-	}
-	return soul + "\n\n" + MemoryNote
 }
 
 // Slug makes an identifier of a display name: lowercase ASCII letters,

@@ -1118,6 +1118,57 @@ func TestDriver_SendsTheBotsHomeToAnAdapterOfRelease0_9_0AndItsInstructionsToAnE
 	}
 }
 
+func TestDriver_FillsTheHomeWithTheSoulInstructionsAndConfigTheBotDeclares(t *testing.T) {
+	p := startAdapter(t)
+	release := "0.9.0"
+	p.release.Store(&release)
+	bot := driverBot(agentfake.Harness)
+	bot.Spec.Persona.Soul = "Calm and exact."
+	bot.Spec.Persona.Config = []v1alpha1.ConfigFile{
+		{Path: "CLAUDE.md", Content: "Answer in English."},
+		{Path: "skills/review/SKILL.md", Content: "Review the diff."},
+	}
+	runDriver(t, p, bot, t.TempDir(), &sleeps{}, &logs{})
+
+	require.Eventually(t, func() bool { _, ok := p.session(); return ok }, 5*time.Second, time.Millisecond)
+	session, _ := p.session()
+	assert.Equal(t, &agent.Home{
+		Soul:         "Calm and exact.",
+		Instructions: "Keep the release notes short.",
+		Config: []agent.HomeFile{
+			{Path: "CLAUDE.md", Content: "Answer in English."},
+			{Path: "skills/review/SKILL.md", Content: "Review the diff."},
+		},
+	}, session.Spec.Home)
+}
+
+func TestDriver_GivesAnAdapterBefore090TheSoulAheadOfTheInstructions(t *testing.T) {
+	p := startAdapter(t)
+	release := "0.8.0"
+	p.release.Store(&release)
+	bot := driverBot(agentfake.Harness)
+	bot.Spec.Persona.Soul = "Calm and exact."
+	runDriver(t, p, bot, t.TempDir(), &sleeps{}, &logs{})
+
+	require.Eventually(t, func() bool { _, ok := p.session(); return ok }, 5*time.Second, time.Millisecond)
+	session, _ := p.session()
+	assert.Nil(t, session.Spec.Home)
+	assert.Equal(t, "Calm and exact.\n\nKeep the release notes short.", session.Spec.Instructions)
+}
+
+func TestDriver_OpensNoSessionAtAnAdapterBefore090ForABotThatDeclaresConfig(t *testing.T) {
+	p := startAdapter(t)
+	release := "0.8.0"
+	p.release.Store(&release)
+	b := driverBot(agentfake.Harness)
+	b.Spec.Persona.Config = []v1alpha1.ConfigFile{{Path: "CLAUDE.md", Content: "Answer in English."}}
+	driver := runDriver(t, p, b, t.TempDir(), &sleeps{}, &logs{})
+
+	require.Eventually(t, func() bool { return driver.Status().Reason == bot.ReasonAdapterUnavailable }, 5*time.Second, time.Millisecond)
+	_, opened := p.session()
+	assert.False(t, opened, "the Bot does not run without its configuration")
+}
+
 func TestDriver_RejectsAMessageAnAdapterBefore080CannotGiveAWorkerModel(t *testing.T) {
 	p := startAdapter(t)
 	release := "0.7.0"

@@ -24,8 +24,8 @@ const OwnerID = "owner"
 // organization is the organization the hub's identifiers compose into.
 const organization = "local"
 
-// MemoryNote follows a bot's SOUL in its declared instructions
-// (ADR-0219 decision 6). Its hand-off carries a conversation across a
+// MemoryNote is a bot's declared instructions, apart from the SOUL its
+// owner edits (ADR-0219 decision 6, bot ADR 0074 decision 6). Its hand-off carries a conversation across a
 // change of engine (ADR-0226).
 const MemoryNote = "Keep your memory in /workspace/MEMORY.md and in files under /workspace/memory/, " +
 	"and read it before you work. " +
@@ -44,7 +44,9 @@ type Participant struct {
 	Kind Kind   `json:"kind"`
 	Name string `json:"name"`
 	Role string `json:"role"`
-	// SOUL says who a bot is. The owner has none.
+	// SOUL is what the bot was created with. The hub reads nothing in
+	// it: the Bot's declared persona.soul is the bot's SOUL (bot ADR
+	// 0074 decision 5). The owner has none.
 	SOUL string `json:"soul"`
 	// Harness is the engine a bot runs on, by its catalog ID, which
 	// its Bot declares as spec.agent.harness. The owner has none.

@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -260,6 +261,12 @@ func (d *Driver) serve(ctx context.Context, progressed func()) error {
 		d.setReason(ReasonAdapterUnavailable)
 		return fmt.Errorf("the adapter of release %q takes no user's login, added in 0.4.0", info.SpecRelease)
 	}
+	// An adapter before 0.9.0 has no home to write the declared configuration into, and the Bot does
+	// not run without it (DEF-2, ADR 0074 decision 4).
+	if len(d.cfg.Bot.Spec.Persona.Config) > 0 && !releaseAtLeast(info.SpecRelease, 0, 9) {
+		d.setReason(ReasonAdapterUnavailable)
+		return fmt.Errorf("the adapter of release %q writes no harness configuration, added in 0.9.0", info.SpecRelease)
+	}
 	d.release = info.SpecRelease
 	space, ready := d.cfg.Place.Session()
 	if !ready {
@@ -282,6 +289,16 @@ func (d *Driver) serve(ctx context.Context, progressed func()) error {
 	}
 }
 
+// home is the definition persona declares, which the adapter writes into the Bot's home.
+func home(persona v1alpha1.Persona) *agent.Home {
+	h := &agent.Home{Soul: persona.Soul, Instructions: persona.Instructions}
+	for _, f := range persona.Config {
+		h.Config = append(h.Config, agent.HomeFile{Path: f.Path, Content: f.Content})
+	}
+
+	return h
+}
+
 // spec is the session's spec: the Bot, its instructions, and the model and tools the workspace reaches,
 // each with the token file the workspace's tokens are written to. Where the place gives the model's or
 // a tool's trust, its file is named to an adapter that knows the member, of release 0.2.0 or later for
@@ -297,11 +314,14 @@ func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec
 		Model:        agent.Model{BaseURL: space.Model.BaseURL, TokenFile: ModelTokenPath, Name: bot.Spec.Agent.Model},
 	}
 	if releaseAtLeast(info.SpecRelease, 0, 9) {
-		// The Bot's home: its instructions are INSTRUCTIONS.md of it, and the session carries none of
-		// its own (HOME-1, ADR 0059 decision 4). Until the declaration's definition files are
-		// carried (garam-bot#1450 item 2), the member holds the instructions alone.
-		spec.Home = &agent.Home{Instructions: bot.Spec.Persona.Instructions}
+		// The Bot's home holds its whole definition, as its declaration states it, and the session
+		// carries no instructions of its own (HOME-1, ADR 0059 decision 4, ADR 0074).
+		spec.Home = home(bot.Spec.Persona)
 		spec.Instructions = ""
+	} else if soul := bot.Spec.Persona.Soul; soul != "" {
+		// An earlier adapter has no home to write the SOUL into, so its instructions begin with it
+		// (DEF-1, ADR 0074 decision 3).
+		spec.Instructions = strings.TrimSpace(soul + "\n\n" + spec.Instructions)
 	}
 	if space.Model.Trust != "" && releaseAtLeast(info.SpecRelease, 0, 2) {
 		spec.Model.TrustFile = ModelTrustPath
@@ -339,10 +359,15 @@ func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec
 // and holds no task, so the current task is given to it again: after a workspace restart, a task runs
 // a second time.
 func (d *Driver) open(ctx context.Context, spec agent.SessionSpec) error {
-	body, err := json.Marshal(spec)
-	if err != nil {
+	// Without HTML escaping a string of the declaration's definition is at most twice its UTF-8 in
+	// the body, which keeps the spec under the adapter's 1 MiB (ADR 0074 decision 2).
+	var encoded bytes.Buffer
+	encoder := json.NewEncoder(&encoded)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(spec); err != nil {
 		return err
 	}
+	body := bytes.TrimSuffix(encoded.Bytes(), []byte("\n"))
 	status, err := d.client.call(ctx, http.MethodPut, "sessions/"+sessionID, body, nil)
 	var refused *adapterRefusal
 	if errors.As(err, &refused) && refused.Code == agent.CodeConflict {

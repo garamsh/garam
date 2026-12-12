@@ -39,14 +39,14 @@ func TestDeclare_WritesTheBotAndRefusesAHeldName(t *testing.T) {
 	client := place.New(nil)
 	bots := daemon.New(client)
 	declaration := participant.Declaration{
-		Name: "mira", Role: "Lead", Instructions: "You lead.", Harness: "claude-code",
+		Name: "mira", Role: "Lead", Soul: "Calm and exact.", Instructions: "You lead.", Harness: "claude-code",
 	}
 
 	require.NoError(t, bots.Declare(t.Context(), declaration))
 
 	got, err := client.Describe(t.Context(), "mira")
 	require.NoError(t, err)
-	assert.Equal(t, place.Definition{Role: "Lead", Instructions: "You lead.", Harness: "claude-code"},
+	assert.Equal(t, place.Definition{Role: "Lead", Soul: "Calm and exact.", Instructions: "You lead.", Harness: "claude-code"},
 		got.Settings.Definition)
 	assert.Equal(t, place.StandardClass, got.Settings.Environment.Size)
 	assert.Equal(t, declared.LifetimeBot, got.Settings.Environment.Files)

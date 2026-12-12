@@ -101,6 +101,17 @@ export interface DaemonStatus {
  */
 export interface Definition {
     "role": string;
+
+    /**
+     * Soul is who the bot is and how it works, the text its owner
+     * edits: the Bot's persona.soul (bot ADR 0074).
+     */
+    "soul": string;
+
+    /**
+     * Instructions are the Bot's standing instructions; a bot the app
+     * made holds the app's memory note there.
+     */
     "instructions": string;
     "harness": string;
 

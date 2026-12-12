@@ -33,7 +33,7 @@ const bot: Bot = {
   fault: Fault.NoFault,
 };
 
-test("saves the instructions through the place", async () => {
+test("saves the SOUL through the place and keeps the memory note apart", async () => {
   const updateBot = vi.fn(async () => ({ afterCurrentUnsupported: false }));
   const changed = vi.fn();
   const core: Core = {
@@ -44,7 +44,8 @@ test("saves the instructions through the place", async () => {
           ...botSettings().settings,
           definition: {
             role: "",
-            instructions: "Be brief.",
+            soul: "Be brief.",
+            instructions: "Keep your memory.",
             harness: "claude-code",
             model: "",
             workerModel: "",
@@ -66,7 +67,8 @@ test("saves the instructions through the place", async () => {
     "ada",
     expect.objectContaining({
       definition: expect.objectContaining({
-        instructions: "Be brief and kind.",
+        soul: "Be brief and kind.",
+        instructions: "Keep your memory.",
       }),
     }),
   );

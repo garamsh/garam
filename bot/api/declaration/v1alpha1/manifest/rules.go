@@ -34,6 +34,23 @@ var rules = map[string]func(self any) bool{
 
 		return !strings.HasSuffix(ref, "/.") && !strings.HasSuffix(ref, "/..")
 	},
+	"!has(self.config) || self.config.map(f, size(bytes(f.content))).sum() <= 196608": func(self any) bool {
+		object, _ := self.(map[string]any)
+		files, _ := object["config"].([]any)
+		total := 0
+		for _, file := range files {
+			entry, _ := file.(map[string]any)
+			content, _ := entry["content"].(string)
+			total += len(content)
+		}
+
+		return total <= 196608
+	},
+	"size(bytes(self)) <= 65536": func(self any) bool {
+		text, _ := self.(string)
+
+		return len(text) <= 65536
+	},
 	"!has(self.pool) || !has(self.placement) || self.placement != 'Dedicated'": func(self any) bool {
 		object, _ := self.(map[string]any)
 		_, pool := object["pool"]

@@ -41,7 +41,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   and listing to the page.
 - Creating a bot keeps the participant, which reserves its identifier,
   with the Bot it is to be, and then declares the Bot, with the SOUL
-  followed by the memory note. A name the hub or the daemon holds gets
+  as `persona.soul` and the memory note as `persona.instructions`. The
+  declaration is the one source of a bot's definition, read and written
+  through the place (bot ADR 0074); the hub reads no SOUL of its own,
+  and the one it still stores at creation goes with #2685. A name the hub or the daemon holds gets
   the next suffix; a failed declaration removes the participant.
 - `internal/engine/` holds the catalog of engines a bot runs on
   (ADR-0226): Claude Code, Codex, opencode, Google Antigravity and pi,
@@ -479,8 +482,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
 ## A bot
 
 - A bot is a participant and a Bot declared at the PC's daemon under
-  the same name. Its SOUL is the declared instructions; it writes its
-  own memory on its data volume (decision 6).
+  the same name. Its SOUL is the declared `persona.soul`, which the
+  owner edits on the Bots screen; the memory note is the declared
+  `persona.instructions`, which the app writes and keeps on every save
+  (bot ADR 0074). A Bot declared before then, whose instructions are
+  the SOUL followed by the note, is read as the two apart. It writes
+  its own memory on its data volume (decision 6).
 - Its memory, `MEMORY.md` and the files of `memory/`, is read through
   the daemon, and the owner changes or forgets one line of it by asking
   the daemon, which writes the file the bot reads next; the hub writes

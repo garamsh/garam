@@ -37,7 +37,7 @@ func (b *Bots) Holds(ctx context.Context, d participant.Declaration) (bool, erro
 }
 
 func definition(d participant.Declaration) place.Definition {
-	return place.Definition{Role: d.Role, Instructions: d.Instructions, Harness: d.Harness, Model: d.Model, WorkerModel: d.WorkerModel}
+	return place.Definition{Role: d.Role, Soul: d.Soul, Instructions: d.Instructions, Harness: d.Harness, Model: d.Model, WorkerModel: d.WorkerModel}
 }
 
 // SetHarness implements participant.Bots.

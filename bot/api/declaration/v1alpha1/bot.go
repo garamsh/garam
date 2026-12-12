@@ -14,7 +14,7 @@ import (
 // +kubebuilder:printcolumn:name="Placement",type=string,JSONPath=`.spec.placement`
 // +kubebuilder:printcolumn:name="Running",type=string,JSONPath=`.status.conditions[?(@.type=="Running")].status`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
-// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.8.0"
+// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.9.0"
 type Bot struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
@@ -54,7 +54,10 @@ type BotSpec struct {
 	Pool string `json:"pool,omitempty"`
 }
 
-// Persona is who the bot is.
+// Persona is who the bot is: its whole definition, which the place writes into its home at every
+// task's start (ADR 0074).
+//
+// +kubebuilder:validation:XValidation:rule="!has(self.config) || self.config.map(f, size(bytes(f.content))).sum() <= 196608",message="the config's files hold at most 192 KiB of UTF-8 together"
 type Persona struct {
 	// Role is the bot's role in its organization, in a few words.
 	// +kubebuilder:validation:MinLength=1
@@ -65,6 +68,39 @@ type Persona struct {
 	// +optional
 	// +kubebuilder:validation:MaxLength=65536
 	Instructions string `json:"instructions,omitempty"`
+
+	// Soul is the bot's identity and way of working, as text, written as SOUL.md in its home: at most
+	// 64 KiB of UTF-8, with no control character but tab, line feed and carriage return (DEF-1).
+	// Added in release 0.9.0.
+	// +optional
+	// +kubebuilder:validation:MaxLength=65536
+	// +kubebuilder:validation:Pattern=`^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F]*$`
+	// +kubebuilder:validation:XValidation:rule="size(bytes(self)) <= 65536",message="the soul holds at most 64 KiB of UTF-8"
+	Soul string `json:"soul,omitempty"`
+
+	// Config is files of the declared harness's own configuration, each by its path relative to the
+	// harness's configuration folder, in that harness's format (DEF-2). Added in release 0.9.0.
+	// +optional
+	// +listType=map
+	// +listMapKey=path
+	// +kubebuilder:validation:MaxItems=64
+	Config []ConfigFile `json:"config,omitempty"`
+}
+
+// ConfigFile is one file of a Persona's Config.
+type ConfigFile struct {
+	// Path is relative to the harness's configuration folder; no component of it starts with a dot.
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=256
+	// +kubebuilder:validation:Pattern=`^[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*$`
+	Path string `json:"path"`
+
+	// Content is the file's text: at most 64 KiB of UTF-8, with no control character but tab, line
+	// feed and carriage return.
+	// +kubebuilder:validation:MaxLength=65536
+	// +kubebuilder:validation:Pattern=`^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F]*$`
+	// +kubebuilder:validation:XValidation:rule="size(bytes(self)) <= 65536",message="a config file holds at most 64 KiB of UTF-8"
+	Content string `json:"content"`
 }
 
 // Agent is the harness the bot works with.

@@ -1,6 +1,8 @@
 package manifest_test
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -65,4 +67,68 @@ spec:
   agent: {harness: claude-code}
 `))
 	require.ErrorIs(t, err, manifest.ErrInvalid)
+}
+
+// persona is mira with a persona holding soul and instructions and the given config files, each
+// of content.
+func persona(soul, instructions, content string, paths ...string) string {
+	files := ""
+	for _, path := range paths {
+		files += fmt.Sprintf("    - {path: %q, content: %q}\n", path, content)
+	}
+	if files != "" {
+		files = "    config:\n" + files
+	}
+
+	return "apiVersion: bot.garam.sh/v1alpha1\nkind: Bot\nmetadata: {name: mira}\nspec:\n" +
+		"  agent: {harness: claude-code}\n  persona:\n    role: Game Lead\n" +
+		fmt.Sprintf("    soul: %q\n    instructions: %q\n", soul, instructions) + files
+}
+
+// hangul is n bytes of UTF-8, three to a character, plus one ASCII byte where n is not a multiple.
+func hangul(n int) string {
+	return strings.Repeat("가", n/3) + strings.Repeat("a", n%3)
+}
+
+func TestParse_AdmitsAPersonaWithItsSoulAndConfigWithinTheBound(t *testing.T) {
+	// Three files of 64 KiB are the config's bound exactly, and 64 KiB the soul's, in UTF-8 bytes.
+	object, err := manifest.Parse([]byte(persona(hangul(65536), "Be brief.", hangul(65536),
+		"CLAUDE.md", "skills/review/SKILL.md", "agents/critic.md")))
+	require.NoError(t, err)
+	bot, ok := object.(*v1alpha1.Bot)
+	require.True(t, ok, "Parse returned %T", object)
+	assert.Len(t, bot.Spec.Persona.Soul, 65536)
+	require.Len(t, bot.Spec.Persona.Config, 3)
+	assert.Equal(t, "skills/review/SKILL.md", bot.Spec.Persona.Config[1].Path)
+}
+
+func TestParse_RefusesAPersonaPastItsBounds(t *testing.T) {
+	many := make([]string, 65)
+	for i := range many {
+		many[i] = fmt.Sprintf("skills/s%d.md", i)
+	}
+	for name, data := range map[string]string{
+		// Each of these is under its bound in characters and over it in bytes.
+		"a multibyte soul over 64 KiB":          persona(hangul(65537), "", "x", "CLAUDE.md"),
+		"a multibyte file over 64 KiB":          persona("", "", hangul(65537), "CLAUDE.md"),
+		"multibyte files over 192 KiB together": persona("", "", hangul(65536), "CLAUDE.md", "skills/a.md", "agents/b.md", "commands/c.md"),
+		"ASCII files over 192 KiB together":     persona("", "", strings.Repeat("a", 65536), "CLAUDE.md", "skills/a.md", "agents/b.md", "commands/c.md"),
+		"a soul over 64 Ki characters":          persona(strings.Repeat("a", 65537), "", "x", "CLAUDE.md"),
+		"instructions over 64 Ki characters":    persona("", strings.Repeat("a", 65537), "x", "CLAUDE.md"),
+		"65 files":                              persona("", "", "x", many...),
+		"a control character in the soul":       persona("a\x1bb", "", "x", "CLAUDE.md"),
+		"a control character in a file":         persona("", "", "a\x00b", "CLAUDE.md"),
+		"a parent component":                    persona("", "", "x", "skills/../settings.json"),
+		"a hidden component":                    persona("", "", "x", "skills/.hidden"),
+		"an absolute path":                      persona("", "", "x", "/etc/passwd"),
+		"a path named twice":                    persona("", "", "x", "CLAUDE.md", "CLAUDE.md"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := manifest.Parse([]byte(data))
+			require.ErrorIs(t, err, manifest.ErrInvalid)
+		})
+	}
+	// The control: tab, line feed and carriage return are text, and 64 files are admitted.
+	_, err := manifest.Parse([]byte(persona("a\tb\nc\r\n", "", "x", many[:64]...)))
+	require.NoError(t, err)
 }

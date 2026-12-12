@@ -147,6 +147,7 @@ test("says where the open bot runs and whether it works", async () => {
           settings: {
             definition: {
               role: "",
+              soul: "",
               instructions: "",
               harness: "",
               model: "",

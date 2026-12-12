@@ -166,7 +166,10 @@ func TestCreateBot_SuffixesAHeldIdentifierAndDeclaresTheSOUL(t *testing.T) {
 
 	assert.Equal(t, "mira", first.ID)
 	assert.Equal(t, "mira-3", second.ID)
-	assert.Equal(t, "You lead.\n\n"+participant.MemoryNote, daemon.declared[0].Instructions)
+	// The owner's SOUL and the app's note are declared apart.
+	assert.Equal(t, "You lead.", daemon.declared[0].Soul)
+	assert.Equal(t, participant.MemoryNote, daemon.declared[0].Instructions)
+	assert.Empty(t, daemon.declared[1].Soul)
 	assert.Equal(t, participant.MemoryNote, daemon.declared[1].Instructions)
 	all, err := s.List(t.Context())
 	require.NoError(t, err)

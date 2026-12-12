@@ -89,9 +89,13 @@ func (h *harness) Info() v1alpha1.Info {
 }
 
 // Check refuses a session whose way to the model the agent has not: the user's login with no home
-// to find it in, or the gateway where the profile cannot point the agent at one (MODEL-1).
+// to find it in, or the gateway where the profile cannot point the agent at one (MODEL-1). It also
+// refuses a home that names configuration files, which no profile writes yet: the Bot does not run
+// without them (ADR 0074 decision 4, garam#2686).
 func (h *harness) Check(spec v1alpha1.SessionSpec) error {
 	switch {
+	case spec.Home != nil && len(spec.Home.Config) > 0:
+		return fmt.Errorf("home.config: the harness %s is given no configuration files yet", h.cfg.Profile.Harness)
 	case spec.Model.UserLogin && !hasUserHome():
 		return errors.New("model.userLogin: the adapter has no user's home directory to find a login in")
 	case !spec.Model.UserLogin && h.cfg.Profile.Gateway == nil:

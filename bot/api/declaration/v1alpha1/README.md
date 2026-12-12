@@ -120,6 +120,13 @@ A service is reached by the bot's workspace directly, with the service's own cli
   - **A reader MUST NOT write any other credential for the service** into a workspace, nor send the token anywhere but into the bot's workspace.
   - **The controller decides what it issues.** Whether the controller issues a token for `audience`, and what the deployment allows the bot, is the controller's and the deployment's, not this declaration's.
 
+## Definition
+
+`spec.persona` is the Bot's whole definition: its `role`, its `instructions`, and, from release 0.9.0, its `soul` and its harness's `config` (ADR 0074). A reader that runs a Bot writes the definition into its home at every task's start (interface 2's HOME-1).
+
+- **DEF-1.** `soul` is the Bot's identity and way of working, at most 64 KiB of UTF-8 and holding no control character but tab, line feed and carriage return, and `instructions` its standing instructions, at most 65536 characters. A reader MUST give both to the harness as the declaration states them, the SOUL first, and MUST NOT take either from anywhere but the declaration.
+- **DEF-2.** `config` is at most 64 files of the declared harness's own configuration, each a `path` relative to that harness's configuration folder, unique, at most 256 characters of components that do not start with `.`, and a `content` of at most 64 KiB of UTF-8 holding no control character but tab, line feed and carriage return; the contents together hold at most 192 KiB of UTF-8. The files are in the format of the harness `agent.harness` names, and a reader MUST NOT translate them for another harness. Admission checks a path's form alone: whether the declared harness takes it is the harness's adapter's to answer when the session opens. A reader whose adapter for the harness writes no configuration MUST fail the Bot's session rather than run it without the files.
+
 ## Model
 
 `spec.agent.model` names the model the harness runs (ADR 0067). Release 0.7.0.
@@ -174,7 +181,7 @@ The file form is one object in one file, as YAML or JSON, with the same schema a
 
 ## Versioning and compatibility
 
-- **A release of `v1alpha1` may add** an optional field, a kind, a value to an enum, or a reader obligation that every conforming reader already meets. Each leaves every object admitted before admitted, with the same meaning. A `tools` entry's `server`, `secretRef` and `federated` are such fields (release 0.2.0): TOOL-1's rules bind only an entry that names them. So is `permissions.services` (release 0.6.0): SVC-1's rules bind only an entry of it. So is `agent.model` (release 0.7.0): MODEL-1 binds only a Bot that names it. So are `agent.accounts` and `agent.paidKeys` (release 0.8.0): ACCT-1 and ACCT-2 bind only a Bot that names them. So is `agent.workerModel` (release 0.8.0): WMODEL-1 binds only a Bot that names it.
+- **A release of `v1alpha1` may add** an optional field, a kind, a value to an enum, or a reader obligation that every conforming reader already meets. Each leaves every object admitted before admitted, with the same meaning. A `tools` entry's `server`, `secretRef` and `federated` are such fields (release 0.2.0): TOOL-1's rules bind only an entry that names them. So is `permissions.services` (release 0.6.0): SVC-1's rules bind only an entry of it. So is `agent.model` (release 0.7.0): MODEL-1 binds only a Bot that names it. So are `agent.accounts` and `agent.paidKeys` (release 0.8.0): ACCT-1 and ACCT-2 bind only a Bot that names them. So is `agent.workerModel` (release 0.8.0): WMODEL-1 binds only a Bot that names it. So are `persona.soul` and `persona.config` (release 0.9.0): DEF-1 and DEF-2 bind only a Bot that names them.
 - **A new version is required** to remove or rename a field or a kind, make an optional field required, tighten a constraint, change a default, or change what a field means.
 - **VER-1. Releases are numbered per version and visible.** Each release of `v1alpha1` has a number, `SpecRelease` in this package, from `0.1.0`. Each CustomResourceDefinition MUST carry it under a key of this version's own, `bot.garam.sh/spec-release.v1alpha1`, so a definition that also serves a later version carries that version's release under its own key beside it. The `api/` module's tag, `api/vX.Y.Z`, is the module's own semver: every release of any version package in it moves the tag, and the tag equals no one version's release.
 - **Skew between a writer and what a cluster installed.** The group and version string is the same across releases, so it does not tell a writer which release a cluster serves:

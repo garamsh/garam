@@ -122,7 +122,7 @@ test("a bot's instructions are in Korean", async () => {
         {
           readBot: async () => ({
             owner: "other",
-            settings: { definition: { instructions: "Be kind." } },
+            settings: { definition: { soul: "Be kind." } },
           }),
         } as never
       }
@@ -131,7 +131,11 @@ test("a bot's instructions are in Korean", async () => {
     />,
   );
 
-  expect(screen.getByText("이 PC에 저장된 지침입니다.")).toBeTruthy();
+  expect(
+    screen.getByText(
+      "이 PC에 선언된 봇의 정체성과 일하는 방식입니다. 앱의 메모리 안내는 따로 보관합니다.",
+    ),
+  ).toBeTruthy();
   expect(await screen.findByRole("textbox", { name: "지침" })).toBeTruthy();
 });
 

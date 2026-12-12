@@ -144,7 +144,9 @@ export interface Participant {
     "role": string;
 
     /**
-     * SOUL says who a bot is. The owner has none.
+     * SOUL is what the bot was created with. The hub reads nothing in
+     * it: the Bot's declared persona.soul is the bot's SOUL (bot ADR
+     * 0074 decision 5). The owner has none.
      */
     "soul": string;
 

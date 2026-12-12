@@ -89,6 +89,18 @@ func acceptsReport(t *testing.T) {
 	assert.ElementsMatch(t, []string{"a", "made-here"}, names(t, kept, "objects", "name"))
 }
 
+// acceptsRefusedOutcome requires a report whose declaration is refused to be accepted and kept (DECL-12).
+func acceptsRefusedOutcome(t *testing.T) {
+	record, bearer := target.Connect(t)
+	id := target.MustDeclare(t, record.Cluster, "", bot("a"))
+
+	got := target.Post(t, reportsPath, bearer, report(time.Now(),
+		[]map[string]any{{"id": id, "generation": 1, "outcome": "refused", "message": "the plan's cap is reached"}}, nil))
+
+	assert.Equal(t, http.StatusNoContent, got.Status, string(got.Body))
+	assert.Equal(t, []string{id}, names(t, latest(t, record.Cluster), "declarations", "id"))
+}
+
 // keepsLastReceived requires the report accepted last to be kept, whatever its observedAt, so that a
 // replacement Pod whose clock is behind is not ignored.
 func keepsLastReceived(t *testing.T) {

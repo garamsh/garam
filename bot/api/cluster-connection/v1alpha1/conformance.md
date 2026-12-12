@@ -100,6 +100,7 @@ The suites are built under `conformance/` beside this file, as Go tests behind t
 | `server/reports/refuses-contact-interval-out-of-range` | REP-11 (the member's range) |
 | `server/reports/refuses-secret-kind` | REP-7 |
 | `server/reports/refuses-undeclared-kind` | REP-7 |
+| `server/reports/accepts-refused-outcome` | DECL-12 |
 | `server/reports/ignores-foreign-declaration-id` | REP-8 |
 | `server/reports/spec-is-never-a-declaration` | REP-9 |
 | `server/transport/ignores-unknown-members` | T-4 |

@@ -23,6 +23,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/connector"
+	"github.com/garamsh/garam/connector/internal/defaultcluster/clustertest"
 	"github.com/garamsh/garam/connector/internal/report"
 )
 
@@ -73,7 +74,11 @@ func (g *garam) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.bearers = append(g.bearers, bearer)
 		_ = json.NewEncoder(w).Encode(map[string]any{"cursor": "c1", "changes": []map[string]any{{
 			"op": "apply", "id": "bot-1", "generation": 2,
-			"object": map[string]string{"kind": "Bot"}}}})
+			"object": map[string]any{"apiVersion": "bot.garam.sh/v1alpha1",
+				"kind": "Bot", "metadata": map[string]string{"name": "bot-1",
+					"namespace": "org-acme"},
+				"spec": map[string]any{"persona": map[string]string{"role": "r"},
+					"agent": map[string]string{"harness": "claude-code"}}}}}})
 	case strings.HasSuffix(r.URL.Path, "/reports"):
 		var got report.Report
 		if assert.NoError(g.t, json.NewDecoder(r.Body).Decode(&got)) {
@@ -85,7 +90,7 @@ func (g *garam) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func TestRun_RegistersTheInstanceAndReportsItsDeclarationsNotApplied(t *testing.T) {
+func TestRun_RegistersTheInstanceAndAppliesItsDeclarationInItsOrganizationsNamespace(t *testing.T) {
 	fake := &garam{t: t}
 	server := httptest.NewTLSServer(fake)
 	t.Cleanup(server.Close)
@@ -107,10 +112,16 @@ func TestRun_RegistersTheInstanceAndReportsItsDeclarationsNotApplied(t *testing.
 	t.Setenv(connector.EnvStateDir, state)
 	t.Setenv(connector.EnvOperator, operatorGRN)
 	t.Setenv(connector.EnvOperatorKeyFile, keyFile)
+	limits := filepath.Join(dir, "limits.json")
+	require.NoError(t, os.WriteFile(limits, []byte(`{"workspaceProvider": "mvmd",
+		"defaultPlan": "free", "plans": {"free": {"concurrentBots": 1,
+		"cpu": "1", "memory": "2Gi", "disk": "10Gi"}}}`), 0o600))
+	t.Setenv(connector.EnvLimitsFile, limits)
+	kube := clustertest.New()
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
-		done <- run(ctx, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		done <- run(ctx, slog.New(slog.NewTextHandler(io.Discard, nil)), kube)
 	}()
 
 	require.Eventually(t, func() bool {
@@ -128,8 +139,10 @@ func TestRun_RegistersTheInstanceAndReportsItsDeclarationsNotApplied(t *testing.
 	got := fake.reported[0]
 	require.Len(t, got.Declarations, 1)
 	assert.Equal(t, "bot-1", got.Declarations[0].ID)
-	assert.Equal(t, "namespaceNotWatched", got.Declarations[0].Outcome)
-	assert.Contains(t, got.Declarations[0].Message, "NotApplied: ")
+	assert.Equal(t, "applied", got.Declarations[0].Outcome)
+	assert.Equal(t, "apply", got.Connector.Mode)
+	assert.Equal(t, []string{"org-acme"}, got.Connector.Namespaces)
+	assert.Equal(t, 1, kube.Count("org-acme", "Bot"))
 	info, err := os.Stat(filepath.Join(state, "default-cluster.json"))
 	require.NoError(t, err)
 	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())

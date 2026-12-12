@@ -235,7 +235,7 @@ const DeclarationOutcomeParser = parserFor<DeclarationOutcome>()(
   z.object({
     id: z.string(),
     generation: z.number(),
-    outcome: z.enum(["applied", "conflict", "invalid", "namespaceNotWatched"]),
+    outcome: z.enum(["applied", "conflict", "invalid", "namespaceNotWatched", "refused"]),
   }),
 );
 

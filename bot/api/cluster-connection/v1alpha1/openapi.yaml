@@ -218,7 +218,7 @@ components:
       properties:
         id: { type: string }
         generation: { type: integer, minimum: 1 }
-        outcome: { enum: [applied, conflict, invalid, namespaceNotWatched] }
+        outcome: { enum: [applied, conflict, invalid, namespaceNotWatched, refused] }
         message: { type: string, maxLength: 1024 }
     ReportedObject:
       type: object

@@ -82,7 +82,7 @@ func TestNewOperatorIdentity_RefusesAFileThatHoldsNoKey(t *testing.T) {
 }
 
 func TestNotApplied_AppliesNothingAndTakesBackNothing(t *testing.T) {
-	notApplied := defaultcluster.NotApplied{Reason: "why"}
+	notApplied := NotApplied{Reason: "why"}
 
 	outcome, err := notApplied.Apply(t.Context(), a,
 		declaration.Change{ID: "bot", Generation: 5})

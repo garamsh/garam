@@ -142,6 +142,8 @@ type DefaultConfig struct {
 	// OperatorTokenURL is the endpoint the operator's client assertion
 	// is exchanged at.
 	OperatorTokenURL string
+	// LimitsFile holds the plans (LoadLimits reads it).
+	LimitsFile string
 }
 
 // LoadDefault reads the default cluster connector's configuration from
@@ -176,6 +178,11 @@ func LoadDefault(getenv func(string) string) (DefaultConfig, error) {
 		token.Scheme != "https" || token.Host == "" {
 		return DefaultConfig{}, invalid(EnvOperatorTokenURL +
 			" must be an https URL")
+	}
+	cfg.LimitsFile = getenv(EnvLimitsFile)
+	if !filepath.IsAbs(cfg.LimitsFile) {
+		return DefaultConfig{}, invalid(EnvLimitsFile +
+			" must be an absolute path")
 	}
 	return cfg, nil
 }

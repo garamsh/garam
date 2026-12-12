@@ -47,6 +47,10 @@ const (
 	Conflict            Result = "conflict"
 	Invalid             Result = "invalid"
 	NamespaceNotWatched Result = "namespaceNotWatched"
+	// Refused is a declaration the connector will not carry out for a
+	// reason of the place it serves: a plan's cap, or a workspace
+	// provider that cannot host the bot.
+	Refused Result = "refused"
 )
 
 // Outcome is one declaration's result at a generation.

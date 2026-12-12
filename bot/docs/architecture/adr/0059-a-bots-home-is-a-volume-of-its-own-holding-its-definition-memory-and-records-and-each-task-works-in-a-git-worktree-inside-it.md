@@ -1,6 +1,6 @@
 # ADR 0059: A Bot's home is a volume of its own, holding its definition, memory and records, and each task works in a git worktree inside it
 
-> Status: accepted; amends ADR 0056's write path and its login at mvmd
+> Status: accepted; amends ADR 0056's write path and its login at mvmd; decision 4's definition filled by ADR 0074
 > Date: 2026-12-08
 
 ## Context
@@ -41,7 +41,7 @@ The lead settled the points those left open (garam-bot#1450 part 4): the worktre
 4. **The definition is written at every task's start, from the declaration.** The definition's content is carried in interface 2's `home` session member (decision 10). At each conversation's start the adapter writes it into the home, replacing a link at any of its paths rather than following it, and builds the system prompt from the session, not from the files on disk.
    - **What it replaces.** `SOUL.md` and `INSTRUCTIONS.md`, and every path the harness loads as its own configuration. For the `claude-code` harness these are `settings.json`, `CLAUDE.md`, `skills/`, `agents/` and `commands/` in its configuration folder, each replaced whole by the definition's, and empty where it names none. The harness's own state there, its sessions, transcripts and `.claude.json`, is not touched.
    - **A change of the definition goes through the declaration.** A Bot that changes its SOUL, its settings or its skills in a task keeps the change until the next task's start, and no longer. The owner changes the definition by changing the declaration. A Bot may propose a change in its result, for the owner to apply there.
-   - garam-bot#1450 item 2 fills the member from the declaration's definition files. Until it is built, the member carries `persona.instructions` as `INSTRUCTIONS.md` and nothing else, and a Bot has no `SOUL.md`.
+   - The member is filled from the declaration's `persona.soul`, `persona.instructions` and `persona.config` (ADR 0074).
 5. **Each task starts a new conversation in its own worktree, from its SOUL and its memory.** The adapter does it, in the workspace, where the session carries `home`:
    - It makes `/workspace/repo` the first time, a repository with one empty commit on `main`.
    - **The task's path and branch are its identifier.** For each task it makes `/workspace/tasks/<task-id>`, a worktree on a new branch `task/<task-id>` from `main`, and runs the harness there. Under `home` a task identifier is one that TASK-1 admits and that is also a safe path component and branch name: it does not begin with `.` or `-`, holds no `..`, and does not end in `.` or `.lock`. The adapter refuses any other with 400 `invalid`, and `internal/bot` rejects such a message before it gives it, as it rejects a message whose identifier TASK-1 does not admit.

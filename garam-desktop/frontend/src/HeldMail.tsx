@@ -1,4 +1,5 @@
 import { Button } from "@garam/design/ui/button";
+import { ArrowRightIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 
 import type { HubCore, Sent } from "./hub";
@@ -44,48 +45,75 @@ export function HeldMail({
   };
 
   return (
-    <div className="flex flex-col items-start gap-3">
-      <p className="text-sm">
-        {t("held.fromTo", {
+    <div className="flex flex-col items-start gap-4">
+      <h1 className="text-2xl font-bold tracking-tight break-words">
+        {t("held.wants", {
           sender: names(held.sender),
           recipient: names(held.recipient),
         })}
+      </h1>
+      <p className="text-[15px] leading-relaxed break-words whitespace-pre-wrap">
+        {held.body}
       </p>
-      <p className="text-sm break-words whitespace-pre-wrap">{held.body}</p>
-      <p className="text-sm text-muted-foreground">{t("held.noRule")}</p>
-      <Context core={core} held={held} names={names} />
-      {failure && (
-        <p role="alert" className="text-xs text-danger">
-          {failure}
+      <div className="flex w-full max-w-2xl flex-col items-start gap-3 rounded-xl border bg-card p-4">
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          <Chip>{names(held.sender)}</Chip>
+          <ArrowRightIcon aria-hidden className="size-4" />
+          <Chip>{names(held.recipient)}</Chip>
         </p>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          disabled={busy}
-          onClick={() =>
-            answer("held.allowFailed", () =>
-              core.approveMessage(held.id, false),
-            )
-          }
-        >
-          {t("held.allowOnce")}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={busy}
-          onClick={() =>
-            answer("held.denyFailed", () => core.refuseMessage(held.id))
-          }
-        >
-          {t("held.deny")}
-        </Button>
-        <Button variant="ghost" size="sm" disabled={busy} onClick={leave}>
-          {t("held.leave")}
-        </Button>
+        <p className="text-sm text-muted-foreground">{t("held.noRule")}</p>
+        {failure && (
+          <p role="alert" className="text-xs text-danger">
+            {failure}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            disabled={busy}
+            onClick={() =>
+              answer("held.allowFailed", () =>
+                core.approveMessage(held.id, false),
+              )
+            }
+          >
+            {t("held.allowOnce")}
+          </Button>
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              answer("held.allowFailed", () =>
+                core.approveMessage(held.id, true),
+              )
+            }
+          >
+            {t("held.allowAlways")}
+          </Button>
+          <Button
+            variant="outline"
+            className="text-danger"
+            disabled={busy}
+            onClick={() =>
+              answer("held.denyFailed", () => core.refuseMessage(held.id))
+            }
+          >
+            {t("held.deny")}
+          </Button>
+          <Button variant="ghost" disabled={busy} onClick={leave}>
+            {t("held.leave")}
+          </Button>
+        </div>
       </div>
+      <Context core={core} held={held} names={names} />
     </div>
+  );
+}
+
+function Chip({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="rounded-md bg-muted px-2 py-0.5 font-semibold">
+      {children}
+    </span>
   );
 }
 

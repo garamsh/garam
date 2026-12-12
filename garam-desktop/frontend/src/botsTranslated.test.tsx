@@ -4,7 +4,6 @@ import { afterEach, expect, test, vi } from "vitest";
 import { BotCluster } from "./BotCluster";
 import { BotConnectors } from "./BotConnectors";
 import { BotConversations } from "./BotConversations";
-import { BotInbox } from "./BotInbox";
 import { BotInstructions } from "./BotInstructions";
 import { BotLookSetting } from "./BotLookSetting";
 import { BotList } from "./BotList";
@@ -99,21 +98,6 @@ test("a mail's date is in Korean", () => {
   );
 
   expect(screen.getByText(/2026\. 3\. 4\./)).toBeTruthy();
-});
-
-test("a bot's inbox is in Korean", async () => {
-  korean(
-    <BotInbox
-      core={{ inbox: async () => [] } as never}
-      bot={{ id: "b", name: "Ada" } as never}
-      names={() => "Ada"}
-      back={vi.fn()}
-    />,
-  );
-
-  expect(screen.getByText("Ada의 받은편지함")).toBeTruthy();
-  expect(await screen.findByText("아직 메일이 없습니다.")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "뒤로" })).toBeTruthy();
 });
 
 test("a bot's instructions are in Korean", async () => {

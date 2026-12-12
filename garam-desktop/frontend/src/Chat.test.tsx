@@ -21,7 +21,6 @@ import {
   Kind,
   type Participant,
   TaskState,
-  type Thread,
 } from "./hub";
 import { type Bot, type Core, Fault, ListingState, SignInKind } from "./place";
 import { stubCore } from "./stubCore";
@@ -99,14 +98,33 @@ const hubOf = (over: Partial<Core>) =>
     ...over,
   });
 
+// What the owner has said with each of the bots, the latest first.
+const said = (...ids: string[]) =>
+  vi.fn(async (who: string) =>
+    who === "owner"
+      ? ids.map((id) => ({
+          with: id,
+          last: entry({
+            id: `last-${id}`,
+            sender: id,
+            recipient: "owner",
+            body: `Hi from ${id}`,
+          }),
+        }))
+      : [],
+  );
+
 test("lists the bots by name, a green dot on the one working, and opens the first", async () => {
   const bo = who("bo", Kind.KindBot, "Bo");
   render(
     <Chat
+      finding={false}
+      setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
       core={hubOf({
         participants: async () => [ada, bo, owner],
+        conversations: said("ada", "bo"),
         listBots: async () => ({
           state: ListingState.ListingRead,
           bots: [placeBot("bo", true)],
@@ -120,10 +138,10 @@ test("lists the bots by name, a green dot on the one working, and opens the firs
 
   const list = await screen.findByRole("list", { name: "Chats" });
 
-  expect([...list.children].map((row) => row.textContent)).toEqual([
-    "Ada",
-    "Bo",
-  ]);
+  // A row is the name, when the last message went and what it said.
+  await waitFor(() => expect(list.children).toHaveLength(2));
+  expect(list.children[0].textContent).toMatch(/^Ada.*Hi from ada$/);
+  expect(list.children[1].textContent).toMatch(/^Bo.*Hi from bo$/);
   expect(within(list).getAllByRole("img", { name: "Working" })).toHaveLength(1);
   expect(
     within(list.children[1] as HTMLElement).getByRole("img", {
@@ -138,6 +156,8 @@ test("lists the bots by name, a green dot on the one working, and opens the firs
 test("says where the open bot runs and whether it works", async () => {
   render(
     <Chat
+      finding={false}
+      setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
       core={hubOf({
@@ -169,223 +189,21 @@ test("says where the open bot runs and whether it works", async () => {
   expect(await screen.findByText("Idle · container")).toBeDefined();
 });
 
-test("finds a bot in New by name and opens a topic with it", async () => {
-  const bo = who("bo", Kind.KindBot, "Bo");
-  let made: Thread[] = [];
-  const createThread = vi.fn(async (bot: string, title: string) => {
-    made = [topic("t1", bot, title)];
-    return made[0];
-  });
-  render(
-    <Chat
-      botSettings={() => {}}
-      newBot={() => {}}
-      core={hubOf({
-        participants: async () => [ada, bo, owner],
-        threads: async (bot) => [
-          main(bot),
-          ...made.filter((one) => one.bot === bot),
-        ],
-        createThread,
-      })}
-    />,
-  );
-  await screen.findByRole("heading", { level: 1, name: "Ada" });
-
-  fireEvent.click(screen.getByRole("button", { name: "New" }));
-  fireEvent.change(screen.getByLabelText("Find a bot"), {
-    target: { value: "bo" },
-  });
-  const found = screen.getByRole("list", { name: "Bots" });
-  expect([...found.children].map((row) => row.textContent)).toEqual([
-    "BoThis PC",
-  ]);
-  fireEvent.click(within(found).getByRole("button"));
-
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Bo · New topic" }),
-  ).toBeDefined();
-  expect(createThread).toHaveBeenCalledWith("bo", "New topic");
-  expect(screen.queryByLabelText("Find a bot")).toBeNull();
-});
-
-const topic = (id: string, bot: string, title: string): Thread => ({
-  id,
-  bot,
-  title,
-  createdAt: "2026-12-12T09:00:00Z",
-  closed: false,
-});
-const main = (bot: string): Thread => ({
-  id: "default",
-  bot,
-  title: "",
-  createdAt: "",
-  closed: false,
-});
-
-test("lists a bot's topics under its row and keeps each conversation apart", async () => {
-  const said = new Map<string, Entry[]>([
-    ["default", [entry({ id: "d", body: "In the default" })]],
-    ["t1", [entry({ id: "t", body: "In the trip" })]],
-  ]);
-  const sent: string[][] = [];
-  render(
-    <Chat
-      botSettings={() => {}}
-      newBot={() => {}}
-      core={hubOf({
-        threads: async (bot) => [main(bot), topic("t1", bot, "Trip")],
-        conversation: async (_bot, thread) =>
-          said.get(thread ?? "default") ?? [],
-        send: async (bot, body, thread) => {
-          sent.push([bot, body, thread ?? ""]);
-        },
-      })}
-    />,
-  );
-  await screen.findByText("In the default");
-  const rows = screen.getByRole("list", { name: "Ada" });
-  expect([...rows.children].map((row) => row.textContent)).toEqual([
-    "Ada",
-    "Trip",
-  ]);
-
-  fireEvent.change(screen.getByLabelText("Message to Ada"), {
-    target: { value: "unsent default" },
-  });
-  fireEvent.click(within(rows).getByRole("button", { name: "Trip" }));
-
-  expect(await screen.findByText("In the trip")).toBeDefined();
-  expect(screen.queryByText("In the default")).toBeNull();
-  expect(
-    screen.getByRole("heading", { level: 1, name: "Ada · Trip" }),
-  ).toBeDefined();
-  const box = screen.getByLabelText("Message to Ada") as HTMLTextAreaElement;
-  expect(box.value).toBe("");
-  fireEvent.change(box, { target: { value: "to the trip" } });
-  await act(async () => void fireEvent.keyDown(box, { key: "Enter" }));
-  expect(sent).toEqual([["ada", "to the trip", "t1"]]);
-
-  fireEvent.click(within(rows).getByRole("button", { name: "Ada" }));
-  await screen.findByText("In the default");
-  expect(
-    (screen.getByLabelText("Message to Ada") as HTMLTextAreaElement).value,
-  ).toBe("unsent default");
-});
-
-test("renames and closes a topic from the header menu", async () => {
-  let list = [main("ada"), topic("t1", "ada", "Trip")];
-  const renameThread = vi.fn(async (_thread: string, title: string) => {
-    list = [main("ada"), topic("t1", "ada", title)];
-  });
-  const closeThread = vi.fn(async () => {
-    list = [main("ada")];
-  });
-  render(
-    <Chat
-      botSettings={() => {}}
-      newBot={() => {}}
-      core={hubOf({ threads: async () => list, renameThread, closeThread })}
-    />,
-  );
-  const rows = await screen.findByRole("list", { name: "Ada" });
-  fireEvent.click(await within(rows).findByRole("button", { name: "Trip" }));
-
-  fireEvent.pointerDown(screen.getByLabelText("More"), { button: 0 });
-  fireEvent.click(
-    await screen.findByRole("menuitem", { name: "Rename topic" }),
-  );
-  const title = screen.getByLabelText("Topic title");
-  fireEvent.change(title, { target: { value: "Busan" } });
-  fireEvent.submit(title.closest("form") as HTMLFormElement);
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Ada · Busan" }),
-  ).toBeDefined();
-  expect(renameThread).toHaveBeenCalledWith("t1", "Busan");
-
-  fireEvent.pointerDown(screen.getByLabelText("More"), { button: 0 });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Close topic" }));
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Ada" }),
-  ).toBeDefined();
-  expect(closeThread).toHaveBeenCalledWith("t1");
-  expect([...rows.children].map((row) => row.textContent)).toEqual(["Ada"]);
-});
-
-test("a topic whose list can no longer be read shows the error and is never the default conversation", async () => {
-  let failing = false;
-  const sent: string[] = [];
-  const renameThread = vi.fn(async () => {
-    failing = true;
-  });
-  render(
-    <Chat
-      botSettings={() => {}}
-      newBot={() => {}}
-      core={hubOf({
-        threads: async (bot) => {
-          if (failing) throw new Error("hub offline");
-          return [main(bot), topic("t1", bot, "Trip")];
-        },
-        conversation: async (_bot, thread) => [
-          entry({ id: thread ?? "d", body: `In ${thread ?? "default"}` }),
-        ],
-        send: async (_bot, body) => {
-          sent.push(body);
-        },
-        renameThread,
-      })}
-    />,
-  );
-  const rows = await screen.findByRole("list", { name: "Ada" });
-  fireEvent.click(await within(rows).findByRole("button", { name: "Trip" }));
-  await screen.findByText("In t1");
-
-  fireEvent.pointerDown(screen.getByLabelText("More"), { button: 0 });
-  fireEvent.click(
-    await screen.findByRole("menuitem", { name: "Rename topic" }),
-  );
-  const title = screen.getByLabelText("Topic title");
-  fireEvent.change(title, { target: { value: "Busan" } });
-  fireEvent.submit(title.closest("form") as HTMLFormElement);
-
-  expect(
-    await screen.findByText("Couldn’t read this topic: hub offline"),
-  ).toBeDefined();
-  expect(screen.queryByLabelText("Message to Ada")).toBeNull();
-  expect(screen.queryByText("In default")).toBeNull();
-  expect(sent).toEqual([]);
-});
-
-test("says why a topic could not be started", async () => {
-  render(
-    <Chat
-      botSettings={() => {}}
-      newBot={() => {}}
-      core={hubOf({
-        createThread: async () => {
-          throw new Error("disk full");
-        },
-      })}
-    />,
-  );
-  await screen.findByRole("heading", { level: 1, name: "Ada" });
-  fireEvent.click(screen.getByRole("button", { name: "New" }));
-  fireEvent.click(
-    within(screen.getByRole("list", { name: "Bots" })).getByRole("button"),
-  );
-
-  expect((await screen.findByRole("alert")).textContent).toContain(
-    "Couldn’t start a topic with Ada: disk full",
-  );
-});
-
 test("opens the bot's settings from the header", async () => {
   const botSettings = vi.fn();
-  render(<Chat newBot={() => {}} botSettings={botSettings} core={hubOf({})} />);
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      newBot={() => {}}
+      botSettings={botSettings}
+      core={hubOf({})}
+    />,
+  );
 
-  fireEvent.click(await screen.findByRole("button", { name: "Bot settings" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "What it is doing" }),
+  );
 
   expect(botSettings).toHaveBeenCalledWith("ada");
 });
@@ -395,6 +213,8 @@ test("sends the draft as a mail where Mail is chosen, and names the engine", asy
   const sendMail = vi.fn(async () => {});
   render(
     <Chat
+      finding={false}
+      setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
       core={hubOf({
@@ -434,6 +254,8 @@ test("sends the draft as a mail where Mail is chosen, and names the engine", asy
 test("lists the tools the bot used and the answers of other bots", async () => {
   render(
     <Chat
+      finding={false}
+      setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
       core={hubOf({
@@ -490,6 +312,8 @@ test("sends a message, waits and shows the reply as it arrives", async () => {
   });
   render(
     <Chat
+      finding={false}
+      setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
       core={hubOf({ send, conversation: async () => said })}
@@ -525,6 +349,8 @@ test("says which message got no answer", async () => {
   const conversation = async () => [entry({ task: TaskState.TaskFailed })];
   render(
     <Chat
+      finding={false}
+      setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
       core={hubOf({ conversation })}
@@ -541,7 +367,13 @@ test("keeps the draft of a message that was not sent", async () => {
     throw new Error("a message is empty or longer than the daemon takes");
   };
   render(
-    <Chat botSettings={() => {}} newBot={() => {}} core={hubOf({ send })} />,
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      botSettings={() => {}}
+      newBot={() => {}}
+      core={hubOf({ send })}
+    />,
   );
   fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
   const box = screen.getByLabelText<HTMLTextAreaElement>("Message to Ada");
@@ -559,7 +391,13 @@ test("keeps what was typed while a message was being sent", async () => {
   let sent = () => {};
   const send = () => new Promise<void>((resolve) => (sent = resolve));
   render(
-    <Chat botSettings={() => {}} newBot={() => {}} core={hubOf({ send })} />,
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      botSettings={() => {}}
+      newBot={() => {}}
+      core={hubOf({ send })}
+    />,
   );
   fireEvent.click(await screen.findByRole("button", { name: "Ada" }));
   const box = screen.getByLabelText<HTMLTextAreaElement>("Message to Ada");
@@ -574,19 +412,27 @@ test("keeps what was typed while a message was being sent", async () => {
 
 test("shows a bot's chats with other bots, which the owner only reads", async () => {
   const bo = who("bo", Kind.KindBot, "Bo");
-  const conversations = vi.fn(async () => [
-    {
-      with: "bo",
-      last: { ...entry({ sender: "bo", recipient: "ada", body: "Done" }) },
-    },
-    { with: "owner", last: entry({}) },
-  ]);
+  const conversations = vi.fn(async (who: string) =>
+    who === "owner"
+      ? []
+      : [
+          {
+            with: "bo",
+            last: {
+              ...entry({ sender: "bo", recipient: "ada", body: "Done" }),
+            },
+          },
+          { with: "owner", last: entry({}) },
+        ],
+  );
   const conversationBetween = vi.fn(async () => [
     entry({ sender: "ada", recipient: "bo", body: "Check the report" }),
     entry({ id: "2", sender: "bo", recipient: "ada", body: "Done" }),
   ]);
   render(
     <Chat
+      finding={false}
+      setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
       core={hubOf({
@@ -631,6 +477,8 @@ test("opens the chat a click names at its message, and at the end once another a
   ];
   render(
     <Chat
+      finding={false}
+      setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
       core={hubOf({ conversation: async () => said })}
@@ -662,6 +510,8 @@ test("opens the chat a click names at its message, and at the end once another a
 test("says so and lists everybody where a click names a bot not here", async () => {
   render(
     <Chat
+      finding={false}
+      setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
       core={hubOf({})}
@@ -676,7 +526,10 @@ test("says so and lists everybody where a click names a bot not here", async () 
 });
 
 const bo = who("bo", Kind.KindBot, "Bo");
-const two = { participants: async () => [ada, bo, owner] };
+const two = {
+  participants: async () => [ada, bo, owner],
+  conversations: said("ada", "bo"),
+};
 
 test("says what could not be read about one bot and keeps the others", async () => {
   const readBot = async (name: string) => {
@@ -685,6 +538,8 @@ test("says what could not be read about one bot and keeps the others", async () 
   };
   render(
     <Chat
+      finding={false}
+      setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
       core={hubOf({ ...two, readBot })}
@@ -694,13 +549,15 @@ test("says what could not be read about one bot and keeps the others", async () 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Couldn’t read where the bots run: daemon down",
   );
-  fireEvent.click(screen.getByRole("button", { name: "Bo" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Bo/ }));
   expect(await screen.findByText("Idle · This PC")).toBeDefined();
 });
 
 test("says the engines could not be read", async () => {
   render(
     <Chat
+      finding={false}
+      setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
       core={hubOf({
@@ -719,6 +576,8 @@ test("says the engines could not be read", async () => {
 test("shows no Idle where the place could not say which bots work", async () => {
   render(
     <Chat
+      finding={false}
+      setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
       core={hubOf({
@@ -743,6 +602,8 @@ test("says a mail was sent, or why not", async () => {
   };
   render(
     <Chat
+      finding={false}
+      setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
       core={hubOf({ sendMail })}
@@ -768,6 +629,8 @@ test("says a mail was sent, or why not", async () => {
 test("keeps a draft per conversation and follows the bot chosen", async () => {
   render(
     <Chat
+      finding={false}
+      setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
       core={hubOf({
@@ -787,7 +650,7 @@ test("keeps a draft per conversation and follows the bot chosen", async () => {
   });
   expect(await screen.findByText("Idle · This PC")).toBeDefined();
 
-  fireEvent.click(screen.getByRole("button", { name: /^Bo(Working)?$/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Bo/ }));
 
   expect(
     await screen.findByRole("heading", { level: 1, name: "Bo" }),
@@ -797,21 +660,153 @@ test("keeps a draft per conversation and follows the bot chosen", async () => {
     screen.getByLabelText<HTMLTextAreaElement>("Message to Bo").value,
   ).toBe("");
 
-  fireEvent.click(screen.getByRole("button", { name: "Ada" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Ada/ }));
 
   expect(
     (await screen.findByLabelText<HTMLTextAreaElement>("Message to Ada")).value,
   ).toBe("For Ada");
 });
 
-test("says no bot matches what New was asked for", async () => {
-  render(<Chat botSettings={() => {}} newBot={() => {}} core={hubOf({})} />);
+test("says no bot matches what finding was asked for", async () => {
+  render(
+    <Chat
+      finding={true}
+      setFinding={() => {}}
+      botSettings={() => {}}
+      newBot={() => {}}
+      core={hubOf({})}
+    />,
+  );
   await screen.findByRole("heading", { level: 1, name: "Ada" });
 
-  fireEvent.click(screen.getByRole("button", { name: "New" }));
   fireEvent.change(screen.getByLabelText("Find a bot"), {
     target: { value: "zzz" },
   });
 
   expect(screen.getByText("No bot matches")).toBeDefined();
+});
+
+test("starts a chat with whom finding names, a person or a bot", async () => {
+  const setFinding = vi.fn();
+  render(
+    <Chat
+      finding={true}
+      setFinding={setFinding}
+      botSettings={() => {}}
+      newBot={() => {}}
+      core={hubOf({
+        participants: async () => [
+          owner,
+          ada,
+          bo,
+          who("kim", Kind.KindPerson, "Kim"),
+        ],
+      })}
+    />,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+  const bots = screen.getByRole("list", { name: "Bots" });
+
+  fireEvent.click(within(bots).getByRole("button", { name: /Kim/ }));
+
+  expect(setFinding).toHaveBeenCalledWith(false);
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Kim" }),
+  ).toBeDefined();
+});
+
+test("sends a file with the message", async () => {
+  const sendWithFiles = vi.fn(async () => {});
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      botSettings={() => {}}
+      newBot={() => {}}
+      core={hubOf({ sendWithFiles })}
+    />,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+  const file = new File(["hi"], "notes.txt", { type: "text/plain" });
+
+  fireEvent.change(
+    document.querySelector<HTMLInputElement>("input[type=file]")!,
+    {
+      target: { files: [file] },
+    },
+  );
+  expect(await screen.findByText("notes.txt")).toBeDefined();
+  fireEvent.change(screen.getByLabelText("Message to Ada"), {
+    target: { value: "See this" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  await waitFor(() => expect(sendWithFiles).toHaveBeenCalledTimes(1));
+  const [bot, body, files, thread] = sendWithFiles.mock.calls[0] as unknown as [
+    string,
+    string,
+    { name: string; type: string; data: string }[],
+    string,
+  ];
+  expect([bot, body, thread]).toEqual(["ada", "See this", "default"]);
+  expect(files).toEqual([
+    { name: "notes.txt", type: "text/plain", data: btoa("hi") },
+  ]);
+});
+
+test("has no topics to open, rename or close", async () => {
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      botSettings={() => {}}
+      newBot={() => {}}
+      core={hubOf({})}
+    />,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+
+  expect(screen.queryByRole("button", { name: /topic/i })).toBeNull();
+});
+
+test("sends no mail with files or without words, and says so", async () => {
+  const sendMail = vi.fn(async () => {});
+  const sendWithFiles = vi.fn(async () => {});
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      botSettings={() => {}}
+      newBot={() => {}}
+      core={hubOf({ sendMail, sendWithFiles })}
+    />,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+  const file = new File(["hi"], "notes.txt", { type: "text/plain" });
+  fireEvent.change(
+    document.querySelector<HTMLInputElement>("input[type=file]")!,
+    { target: { files: [file] } },
+  );
+  await screen.findByText("notes.txt");
+
+  fireEvent.click(screen.getByRole("button", { name: "Mail" }));
+  fireEvent.change(screen.getByLabelText("Mail to Ada"), {
+    target: { value: "Read this" },
+  });
+
+  expect(screen.getByRole("status").textContent).toBe(
+    "A mail carries no files. Leave them out, or send as Chat.",
+  );
+  const send = screen.getByRole<HTMLButtonElement>("button", { name: "Send" });
+  expect(send.disabled).toBe(true);
+
+  fireEvent.click(screen.getByRole("button", { name: "Leave out notes.txt" }));
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(send.disabled).toBe(false);
+  fireEvent.change(screen.getByLabelText("Mail to Ada"), {
+    target: { value: " " },
+  });
+  expect(send.disabled).toBe(true);
+  expect(sendMail).not.toHaveBeenCalled();
+  expect(sendWithFiles).not.toHaveBeenCalled();
 });

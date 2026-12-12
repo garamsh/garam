@@ -1,23 +1,16 @@
 import { Button } from "@garam/design/ui/button";
-import {
-  type SetStateAction,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { BotConversations } from "./BotConversations";
 import { useFormat, useT } from "./i18n";
-import { BotInbox } from "./BotInbox";
 import { ChatList } from "./ChatList";
 import { Conversation } from "./Conversation";
 import {
   DEFAULT_THREAD,
   type HubCore,
+  OWNER,
   type Participant,
-  type Thread,
+  type Sent,
 } from "./hub";
 import { message } from "./message";
 import { nameOf } from "./names";
@@ -29,20 +22,25 @@ import { usePolled } from "./usePolled";
 // work, where each runs and on which engine.
 export type ChatCore = HubCore & Pick<Core, "listBots" | "readBot" | "engines">;
 
-// The list of the bots' conversations and the one opened. opened is a
-// chat to open at its message, as a clicked notification asks, a new
-// object each click. botSettings opens a bot's settings.
+// The chats of the owner, one with each bot or person, and the one
+// opened. opened is a chat to open at its message, as a clicked
+// notification asks, a new object each click. botSettings opens a bot's
+// screen. finding shows the list of everyone to start a chat with.
 export function Chat({
   core,
   opened,
   botSettings,
   newBot,
+  finding,
+  setFinding,
 }: {
   core: ChatCore;
   opened?: OpenedChat;
   botSettings: (bot: string) => void;
   // Asks for the card a bot is made with.
   newBot: () => void;
+  finding: boolean;
+  setFinding: (finding: boolean) => void;
 }) {
   const t = useT();
   const format = useFormat();
@@ -50,24 +48,13 @@ export function Chat({
   const [all, setAll] = useState<Participant[]>();
   const [failure, setFailure] = useState<string>();
   const [open, setOpen] = useState<Participant>();
-  // The open conversation of that bot: DEFAULT_THREAD or a topic's id.
-  const [threadId, setThreadId] = useState(DEFAULT_THREAD);
-  // Each bot's open conversations, by bot id.
-  const [threads, setThreads] = useState<ReadonlyMap<string, Thread[]>>(
-    new Map(),
-  );
-  const [threadFailure, setThreadFailure] = useState<string>();
-  // The bots whose thread list could not be read, with why.
-  const [unread, setUnread] = useState<ReadonlyMap<string, string>>(new Map());
-  const [createFailure, setCreateFailure] = useState<string>();
+  const [query, setQuery] = useState("");
   // The message of the open chat a click asked to show.
   const [shown, setShown] = useState<OpenedChat>();
   // The participant a click named whom the hub does not hold.
   const [missing, setMissing] = useState<string>();
-  // What was typed in each conversation and not sent, by bot id and
-  // conversation.
+  // What was typed in each chat and not sent, by id.
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
-  const [mailing, setMailing] = useState(false);
   const [reading, setReading] = useState(false);
   // The opened last acted on, so a later read of the participants
   // does not open it again.
@@ -79,12 +66,17 @@ export function Chat({
     new Map(),
   );
   const listing = usePolled(core.listBots);
+  const chatsRead = usePolled(
+    useCallback(() => core.conversations(OWNER), [core]),
+  );
 
   const read = useCallback(() => {
     setFailure(undefined);
     core.participants().then(setAll, (error) => setFailure(message(error)));
   }, [core]);
   useEffect(read, [read]);
+  // Everyone the owner can chat with: the bots, and the people.
+  const others = useMemo(() => all?.filter((one) => one.id !== OWNER), [all]);
   const bots = useMemo(() => all?.filter((one) => one.kind === "bot"), [all]);
   // What the core could not say about where the bots run or which
   // engines there are.
@@ -126,54 +118,26 @@ export function Chat({
       (error) => setEnginesFailure(message(error)),
     );
   }, [core]);
-  const readThreads = useCallback(async () => {
-    if (!bots) return;
-    const results = await Promise.allSettled(
-      bots.map(async (bot) => [bot.id, await core.threads(bot.id)] as const),
-    );
-    setThreads(
-      new Map(
-        results.flatMap((one) =>
-          one.status === "fulfilled" ? [one.value] : [],
-        ),
-      ),
-    );
-    const failed = results.find((one) => one.status === "rejected");
-    setThreadFailure(failed && message(failed.reason));
-    setUnread(
-      new Map(
-        results.flatMap((one, index) =>
-          one.status === "rejected"
-            ? [[bots[index].id, message(one.reason)] as const]
-            : [],
-        ),
-      ),
-    );
-  }, [core, bots]);
-  useEffect(() => {
-    void readThreads();
-  }, [readThreads]);
-  const topics = useMemo(
+  // The latest message of each chat, which the list shows and orders
+  // by. A chat has one conversation: what an older version kept in
+  // topics is not shown.
+  const last = useMemo(
     () =>
-      new Map(
-        [...threads].map(([bot, list]) => [
-          bot,
-          list.filter((one) => one.id !== DEFAULT_THREAD),
-        ]),
+      new Map<string, Sent>(
+        (chatsRead.data ?? [])
+          .filter((one) => !one.thread || one.thread === DEFAULT_THREAD)
+          .map((one) => [one.with, one.last] as const),
       ),
-    [threads],
+    [chatsRead.data],
   );
-  const topic =
-    threadId === DEFAULT_THREAD
-      ? undefined
-      : open && topics.get(open.id)?.find((one) => one.id === threadId);
-  // A topic that is no longer listed, as one closed, shows the bot's
-  // default conversation.
-  useEffect(() => {
-    if (open && threadId !== DEFAULT_THREAD && threads.has(open.id) && !topic) {
-      setThreadId(DEFAULT_THREAD);
-    }
-  }, [open, threadId, threads, topic]);
+  const chats = useMemo(() => {
+    const had = [...last.keys()]
+      .map((id) => others?.find((one) => one.id === id))
+      .filter((one) => one !== undefined);
+    return open && !had.some((one) => one.id === open.id)
+      ? [open, ...had]
+      : had;
+  }, [last, others, open]);
   const working = useMemo(
     () =>
       new Set(
@@ -187,67 +151,35 @@ export function Chat({
       ),
     [listing.data, t, format],
   );
-  // With nothing named, the first bot's conversation shows.
+  // With nothing named, the latest chat shows, or the first bot where
+  // there is none yet.
   useEffect(() => {
-    if (!open && !opened && bots?.[0]) setOpen(bots[0]);
-  }, [open, opened, bots]);
+    if (open || opened || !others || !chatsRead.data) return;
+    const first = chats[0] ?? others[0];
+    if (first) setOpen(first);
+  }, [open, opened, others, chatsRead.data, chats]);
   useEffect(() => {
     if (!opened || !all || acted.current === opened) return;
     acted.current = opened;
     const other = all.find(
-      (one) => one.kind === "bot" && one.id === opened.participant,
+      (one) => one.id !== OWNER && one.id === opened.participant,
     );
-    setMailing(false);
     setReading(false);
     setOpen(other);
-    setThreadId(DEFAULT_THREAD);
     setShown(other && opened);
     setMissing(other ? undefined : opened.participant);
   }, [opened, all]);
   // Opens one as the owner chooses, with no message a click named.
-  const choose = (one?: Participant, thread = DEFAULT_THREAD) => {
+  const choose = (one: Participant) => {
     setShown(undefined);
     setMissing(undefined);
+    setReading(false);
     setOpen(one);
-    setThreadId(thread);
+    setFinding(false);
+    setQuery("");
   };
-  // Opens a topic with the bot, named New topic until it is renamed.
-  const create = (bot: Participant) => {
-    setCreateFailure(undefined);
-    core.createThread(bot.id, t("chat.newTopic")).then(
-      (made) => {
-        void readThreads().then(() => {
-          setMailing(false);
-          setReading(false);
-          choose(bot, made.id);
-        });
-      },
-      (error) =>
-        setCreateFailure(
-          t("chat.topicFailed", { bot: bot.name, reason: message(error, t) }),
-        ),
-    );
-  };
-
-  const draftKey = (bot: string) => `${bot}/${threadId}`;
-  const draftOf = (id: string) => (next: SetStateAction<string>) =>
-    setDrafts((all) => ({
-      ...all,
-      [id]: typeof next === "function" ? next(all[id] ?? "") : next,
-    }));
 
   const pane = () => {
-    if (open && mailing) {
-      return (
-        <BotInbox
-          key={open.id}
-          core={core}
-          bot={open}
-          names={nameOf(all)}
-          back={() => setMailing(false)}
-        />
-      );
-    }
     if (open && reading) {
       return (
         <BotConversations
@@ -260,53 +192,38 @@ export function Chat({
         />
       );
     }
-    // A topic whose list could not be read is not the default
-    // conversation, so nothing is read from or sent to that.
-    const unreadTopic =
-      open && threadId !== DEFAULT_THREAD && !topic
-        ? unread.get(open.id)
-        : undefined;
-    if (open && unreadTopic !== undefined) {
-      return (
-        <p role="alert" className="text-xs text-danger">
-          {t("chat.topicUnread", { reason: unreadTopic })}
-        </p>
-      );
-    }
     if (open) {
       return (
         <Conversation
-          key={draftKey(open.id)}
+          key={open.id}
           core={core}
           other={open}
-          thread={topic || undefined}
-          rename={async (title) => {
-            if (!topic) return;
-            await core.renameThread(topic.id, title);
-            await readThreads();
-          }}
-          close={async () => {
-            if (!topic) return;
-            await core.closeThread(topic.id);
-            await readThreads();
-            setThreadId(DEFAULT_THREAD);
-          }}
           shown={shown}
           // Unknown until the place has answered once.
-          working={listing.data ? working.has(open.id) : undefined}
-          draft={drafts[draftKey(open.id)] ?? ""}
-          setDraft={draftOf(draftKey(open.id))}
+          working={
+            open.kind !== "bot" || !listing.data
+              ? undefined
+              : working.has(open.id)
+          }
+          draft={drafts[open.id] ?? ""}
+          setDraft={(next) =>
+            setDrafts((now) => ({
+              ...now,
+              [open.id]:
+                typeof next === "function" ? next(now[open.id] ?? "") : next,
+            }))
+          }
           where={where.get(open.id)}
           engine={open.harness ? engines.get(open.harness) : undefined}
-          settings={() => botSettings(open.id)}
-          mail={() => setMailing(true)}
-          bots={() => setReading(true)}
+          doing={open.kind === "bot" ? () => botSettings(open.id) : undefined}
+          bots={open.kind === "bot" ? () => setReading(true) : undefined}
+          sent={chatsRead.refresh}
         />
       );
     }
     if (bots?.length === 0) {
       return (
-        <div className="flex items-start">
+        <div className="flex items-start p-7">
           <Button onClick={newBot}>{t("chat.newBot")}</Button>
         </div>
       );
@@ -314,24 +231,22 @@ export function Chat({
     return null;
   };
   return (
-    <div className="flex gap-4">
+    <>
       <ChatList
-        bots={bots ?? []}
-        topics={topics}
+        chats={chats}
+        everyone={others ?? []}
+        last={last}
         open={open?.id}
-        openThread={threadId}
         working={working}
         where={where}
-        choose={(bot, thread) => {
-          setMailing(false);
-          setReading(false);
-          choose(bot, thread);
-        }}
-        create={create}
+        finding={finding}
+        query={query}
+        setQuery={setQuery}
+        choose={choose}
       />
-      <div className="flex min-w-0 flex-1 flex-col gap-4">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {missing && (
-          <p role="alert" className="text-xs text-danger">
+          <p role="alert" className="px-7 pt-3 text-xs text-danger">
             {t("chat.missing", { name: missing })}
           </p>
         )}
@@ -340,21 +255,21 @@ export function Chat({
           enginesFailure && t("chat.enginesFailed", { reason: enginesFailure }),
           listing.failure &&
             t("chat.workingFailed", { reason: listing.failure }),
-          threadFailure && t("chat.topicsFailed", { reason: threadFailure }),
+          chatsRead.failure &&
+            t("chat.chatsFailed", { reason: chatsRead.failure }),
         ]
           .filter((line) => line)
           .map((line) => (
-            <p key={line} role="alert" className="text-xs text-danger">
+            <p
+              key={line}
+              role="alert"
+              className="px-7 pt-3 text-xs text-danger"
+            >
               {line}
             </p>
           ))}
-        {createFailure && (
-          <p role="alert" className="text-xs text-danger">
-            {createFailure}
-          </p>
-        )}
         {failure && (
-          <div className="flex flex-col items-start gap-2">
+          <div className="flex flex-col items-start gap-2 px-7 pt-3">
             <p role="alert" className="text-xs text-danger">
               {t("chat.hereFailed", { reason: failure })}
             </p>
@@ -365,6 +280,6 @@ export function Chat({
         )}
         {pane()}
       </div>
-    </div>
+    </>
   );
 }

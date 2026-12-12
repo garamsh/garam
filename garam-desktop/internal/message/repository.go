@@ -2,6 +2,7 @@ package message
 
 import (
 	"context"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 )
@@ -79,8 +80,8 @@ type Repository interface {
 	// Heads answers each bot's one task that has not ended: the given
 	// one, or else the oldest pending one.
 	Heads(ctx context.Context) ([]Task, error)
-	// Given records that the daemon holds the task id.
-	Given(ctx context.Context, id string) error
+	// Given records that the daemon holds the task id since at, or at no known time when at is zero.
+	Given(ctx context.Context, id string, at time.Time) error
 	// Finish ends the task id in state and keeps reply, where there is
 	// one, in one step. It reports false, and keeps nothing, for a task
 	// that had ended.

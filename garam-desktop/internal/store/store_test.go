@@ -232,7 +232,7 @@ func TestOpen_KeepsWhatReferToADocumentWhenItsFormatCheckGainsCanvas(t *testing.
 	}
 	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", len(files)-1))
 	require.NoError(t, err)
-	_, err = db.Exec(`INSERT INTO participants VALUES ('owner', 'person', 'Ada', '', '', '', '')`)
+	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role, soul) VALUES ('owner', 'person', 'Ada', '', '')`)
 	require.NoError(t, err)
 	_, err = db.Exec(`INSERT INTO documents (id, title, description, format, content, author, editor, created_at, changed_at)
 		VALUES ('d1', 'Plan', '', 'md', '# Plan', 'owner', 'owner', 1, 1)`)
@@ -371,4 +371,40 @@ func TestOpen_KeepsOrdersAcrossARestartAndRefusesAnOrdererThatIsNobody(t *testin
 	require.NoError(t, db.QueryRow("SELECT request, result FROM orders WHERE id = 'o1'").Scan(&request, &result))
 	assert.Equal(t, "Three pages.", request)
 	assert.False(t, result.Valid, "an order has no result until it is delivered")
+}
+
+func TestOpen_KeepsATaskGivenBeforeItsStartWasKeptWithNoStart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	before := slices.Index(files, filepath.Join("migrations", "0029_task_given_at.sql"))
+	require.Positive(t, before)
+	for _, file := range files[:before] {
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		_, err = db.Exec(string(statements))
+		require.NoError(t, err, file)
+	}
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role, soul) VALUES
+		('owner', 'person', 'Ada', '', ''), ('mira', 'bot', 'mira', 'Writer', '')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO messages (id, sender, recipient, body, sent_at) VALUES ('m1', 'owner', 'mira', 'hi', 1)`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO tasks (message, bot, state) VALUES ('m1', 'mira', 'given')`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	db, err = store.Open(t.Context(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	var state string
+	var givenAt sql.NullInt64
+	require.NoError(t, db.QueryRow("SELECT state, given_at FROM tasks WHERE message = 'm1'").Scan(&state, &givenAt))
+	assert.Equal(t, "given", state)
+	assert.False(t, givenAt.Valid, "a task given before the column has no start")
 }

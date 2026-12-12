@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
@@ -50,10 +51,14 @@ func TestEvents_ShowAnotherBotsAnswerIntoTheChain(t *testing.T) {
 	_, err = h.act(t, asked, message.KindChat, "mira", "done it", "")
 	require.NoError(t, err)
 
-	got := h.events(t, "mira", "")
+	var got []message.Event
+	for _, e := range h.events(t, "mira", "") {
+		if e.Kind == message.EventAnswer {
+			got = append(got, e)
+		}
+	}
 
 	require.Len(t, got, 1)
-	assert.Equal(t, message.EventAnswer, got[0].Kind)
 	assert.Equal(t, "noor", got[0].Sender)
 	assert.Equal(t, "done it", got[0].Body)
 	assert.Equal(t, start.ID, got[0].Task)
@@ -98,4 +103,60 @@ func TestEvents_AnswerTheNewestOnly(t *testing.T) {
 	require.Len(t, got, message.MaxEvents)
 	assert.Equal(t, "answer 003", got[0].Body)
 	assert.Equal(t, fmt.Sprintf("answer %03d", message.MaxEvents+2), got[len(got)-1].Body)
+}
+
+func TestEvents_ShowTheWorkerStartingTheTask(t *testing.T) {
+	h := team(t)
+	start, err := h.ask(t, "mira", "start")
+	require.NoError(t, err)
+	assert.Empty(t, h.events(t, "mira", ""), "a task nobody has taken up has no start")
+
+	h.deliver(t)
+	got := h.events(t, "mira", "")
+
+	require.Len(t, got, 1)
+	assert.Equal(t, message.EventWorkerStart, got[0].Kind)
+	assert.Equal(t, "mira", got[0].Sender)
+	assert.Equal(t, start.ID, got[0].Task)
+	assert.False(t, got[0].At.IsZero())
+	assert.Empty(t, h.events(t, "mira", "other"), "another thread has none of them")
+	assert.Empty(t, h.events(t, "noor", ""), "another bot's conversation has none of them")
+}
+
+func TestEvents_ShowNoStartForATaskTheDaemonAlreadyHeld(t *testing.T) {
+	h := team(t)
+	h.lost = 1
+	_, err := h.ask(t, "mira", "start")
+	require.NoError(t, err)
+
+	h.deliver(t)
+	h.deliver(t)
+
+	assert.Empty(t, h.events(t, "mira", ""), "a start nobody saw is not given the time it was found")
+}
+
+func TestEvents_AnswerTheNewestWhenThereAreMoreThanTheCap(t *testing.T) {
+	h := team(t)
+	first, err := h.ask(t, "mira", "first")
+	require.NoError(t, err)
+	for range message.MaxToolUses {
+		require.NoError(t, h.RecordToolUse(t.Context(), "mira", first.ID, "read_mail"))
+	}
+	h.deliver(t)
+	last := first
+	for i := range message.MaxEvents - message.MaxToolUses + 5 {
+		next, err := h.ask(t, "mira", fmt.Sprintf("task %d", i))
+		require.NoError(t, err)
+		require.NoError(t, h.api.FinishMessage("mira", last.ID, v1alpha1.OutcomeDone, ""))
+		h.deliver(t)
+		h.deliver(t)
+		last = next
+	}
+
+	got := h.events(t, "mira", "")
+
+	require.Len(t, got, message.MaxEvents)
+	assert.Equal(t, message.EventToolUse, got[0].Kind, "the oldest events are the ones dropped")
+	assert.Equal(t, message.EventWorkerStart, got[len(got)-1].Kind)
+	assert.Equal(t, last.ID, got[len(got)-1].Task, "the newest start is kept")
 }

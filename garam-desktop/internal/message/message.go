@@ -210,15 +210,19 @@ const (
 	// EventAnswer is a message another bot sent the bot in answer to
 	// what the task made it ask, in the wake chain the task started.
 	EventAnswer EventKind = "answer"
+	// EventWorkerStart is the bot's worker starting the task a message
+	// gave it: the hub gave the task to the bot's daemon.
+	EventWorkerStart EventKind = "workerStart"
 )
 
 // Event is one thing that happened in a conversation: a tool a bot
-// used in a task, or another bot's answer to the bot.
+// used in a task, a worker starting a task, or another bot's answer to
+// the bot.
 type Event struct {
 	ID   string    `json:"id"`
 	Kind EventKind `json:"kind"`
-	// Sender is the bot that used the tool, or the other bot that
-	// answered.
+	// Sender is the bot that used the tool or started the task, or the
+	// other bot that answered.
 	Sender string `json:"sender"`
 	// Task is the message of the conversation the event came of.
 	Task string `json:"task"`

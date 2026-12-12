@@ -85,6 +85,10 @@ export const en = {
   "notifications.kept": "Kept with your account, so it follows you to any computer.",
   "notifications.readFailed": "Couldn’t read the notification settings: {reason}",
   "notifications.changeFailed": "Couldn’t change the notifications: {reason}",
+  "conversation.activity": "Activity",
+  "conversation.usedTool": "{name} used {tool}",
+  "conversation.startedWorking": "{name} started working",
+  "conversation.answered": "{name}: {body}",
 } as const;
 
 // A word of the app.

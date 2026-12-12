@@ -90,9 +90,12 @@ const afterCurrentSince = "0.2.0"
 type Sleep func(ctx context.Context, d time.Duration) error
 
 // Client reads and drives the daemon at the socket T-2 names. It
-// keeps no connection and no state between calls.
+// keeps no connection between calls, and no state but the order of the
+// changes it makes to one Bot.
 type Client struct {
 	sleep Sleep
+	// guard orders the changes of one Bot within this process.
+	guard guard
 }
 
 // New returns a Client that waits between its attempts by sleep, or by

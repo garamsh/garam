@@ -11,14 +11,17 @@ export function PauseDialog({
   stop,
   close,
   paused,
+  initial = StopMode.StopAfterCurrent,
 }: {
   bot: Bot;
   now: number;
   stop: (mode: StopMode) => Promise<StopAnswer>;
   close: () => void;
   paused: (done: Undoable) => void;
+  // The choice the dialog opens on.
+  initial?: StopMode;
 }) {
-  const [mode, setMode] = useState<StopMode>(StopMode.StopAfterCurrent);
+  const [mode, setMode] = useState<StopMode>(initial);
   const [working, setWorking] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [tooOld, setTooOld] = useState(false);

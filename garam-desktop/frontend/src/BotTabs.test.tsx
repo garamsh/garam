@@ -267,3 +267,27 @@ test("says why the connectors could not be read or given", async () => {
     "Couldn’t read the connectors: down",
   );
 });
+
+test("refuses to save, and says why, while the bot is pausing", async () => {
+  const updateBot = vi.fn(async () => ({ afterCurrentUnsupported: false }));
+  const core: Core = { ...stubCore(), updateBot };
+  render(
+    <BotInstructions
+      core={core}
+      bot={{ ...bot, stopping: true }}
+      changed={() => {}}
+    />,
+  );
+
+  const box = await screen.findByLabelText("Instructions");
+  fireEvent.change(box, { target: { value: "Changed." } });
+
+  expect(
+    screen.getByText(/The bot is pausing, so it can’t be changed now/),
+  ).toBeTruthy();
+  expect(screen.queryByText(/Saving waits/)).toBeNull();
+  const save = screen.getByRole("button", { name: "Save" });
+  expect(save.hasAttribute("disabled")).toBe(true);
+  fireEvent.click(save);
+  expect(updateBot).not.toHaveBeenCalled();
+});

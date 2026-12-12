@@ -12,7 +12,7 @@ import {
   TabsTrigger,
 } from "@garam/design/ui/tabs";
 import { EllipsisIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Automations } from "./Automations";
 import { BotConnectors } from "./BotConnectors";
@@ -25,7 +25,7 @@ import { HubAvatar } from "./HubAvatar";
 import { message } from "./message";
 import { ModelSetting } from "./ModelSetting";
 import { PauseDialog } from "./PauseDialog";
-import type { Bot, Core, FinishedTask } from "./place";
+import { type Bot, type Core, type FinishedTask, StopMode } from "./place";
 import { RestartDialog } from "./RestartDialog";
 import { StarButton } from "./StarButton";
 import { age, clock, stateOf, waitsForModel, WORDS } from "./state";
@@ -59,8 +59,23 @@ export function BotScreen({
   changed: () => void;
   paused: (done: Undoable) => void;
 }) {
-  const [asking, setAsking] = useState<"pause" | "restart">();
+  const [asking, setAsking] = useState<"pause" | "stop-now" | "restart">();
   const [failure, setFailure] = useState<string>();
+  // A change of the bot waits for its task, as the core holds it.
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    core.changePending(name).then(setPending, () => setPending(false));
+  }, [core, name, bot]);
+  const cancelChange = () => {
+    setFailure(undefined);
+    core.cancelChange(name).then(
+      () => {
+        setPending(false);
+        changed();
+      },
+      (error: unknown) => setFailure(message(error)),
+    );
+  };
   const close = () => setAsking(undefined);
   const start = () => {
     setFailure(undefined);
@@ -118,7 +133,14 @@ export function BotScreen({
             </TabsList>
             <TabsContent value="overview" className="flex flex-col gap-4">
               <BotLookSetting core={core} id={name} saved={changed} />
-              <Now bot={bot} now={now} resume={start} />
+              <Now
+                bot={bot}
+                now={now}
+                resume={start}
+                pending={pending}
+                cancelChange={cancelChange}
+                stopNow={() => setAsking("stop-now")}
+              />
               {waitsForModel(bot) && <ClaudeLogin core={core} waiting />}
               <EngineSetting
                 key={name}
@@ -161,6 +183,16 @@ export function BotScreen({
               paused={paused}
             />
           )}
+          {asking === "stop-now" && (
+            <PauseDialog
+              bot={bot}
+              now={now}
+              stop={(mode) => core.stop(name, mode)}
+              close={close}
+              paused={paused}
+              initial={StopMode.StopNow}
+            />
+          )}
           {asking === "restart" && (
             <RestartDialog
               bot={bot}
@@ -189,10 +221,17 @@ function Now({
   bot,
   now,
   resume,
+  pending,
+  cancelChange,
+  stopNow,
 }: {
   bot: Bot;
   now: number;
   resume: () => void;
+  // A change of the bot waits for this task to end.
+  pending: boolean;
+  cancelChange: () => void;
+  stopNow: () => void;
 }) {
   const state = stateOf(bot);
   const { current } = bot.activity;
@@ -215,6 +254,25 @@ function Now({
         <p className="text-xs text-muted-foreground">
           Current task: {current.summary}
         </p>
+      )}
+      {state.kind === "pausing" && current && (
+        <div className="flex items-center gap-2">
+          {pending && (
+            <p className="text-xs text-muted-foreground">
+              A change to the bot waits for this task to end.
+            </p>
+          )}
+          <div className="ml-auto flex gap-2">
+            {pending && (
+              <Button size="sm" variant="outline" onClick={cancelChange}>
+                Cancel the change
+              </Button>
+            )}
+            <Button size="sm" variant="outline" onClick={stopNow}>
+              Stop the task now…
+            </Button>
+          </div>
+        </div>
       )}
       {bot.stopped && (
         <Button size="sm" className="mt-1 self-start" onClick={resume}>

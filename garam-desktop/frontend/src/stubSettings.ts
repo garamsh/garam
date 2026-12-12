@@ -73,8 +73,16 @@ export const catalog: Engine[] = [
 
 export const stubSettings: Pick<
   Core,
-  "readBot" | "updateBot" | "engines" | "setEngine" | "setModel"
+  | "readBot"
+  | "updateBot"
+  | "engines"
+  | "setEngine"
+  | "setModel"
+  | "changePending"
+  | "cancelChange"
 > = {
+  changePending: async () => false,
+  cancelChange: async () => {},
   engines: async () => catalog,
   setEngine: async () => {},
   setModel: async () => {},

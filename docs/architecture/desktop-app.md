@@ -197,14 +197,23 @@ without actions can report a dismissal as a click.
   garam's, is refused. The `standard` WorkspaceClass is created when
   the place holds none, and one it holds, from a file or from the app,
   is left as it is. A change asks for a stop after the current
-  task, then replaces the Bot at the revision it then has (the pending
-  stop moved it) without waiting, and starts it again; the host
-  restarts the Bot on the new spec and the task in hand is cancelled
-  (garamsh/garam#2514). A Bot that was stopped stays so. The page lists
+  task, waits until the Bot has stopped, which is when the task has
+  ended, then replaces the Bot at the revision it then has (the
+  pending stop moved it) and starts it again, so the task in hand is
+  not cancelled (garamsh/garam#2514). A start while it waits cancels the
+  stop and the Bot is left unchanged, as is a Bot whose wait the app's
+  quitting ends, which the app starts again on the spec it had. Changes
+  of one Bot run one after another; one asked of a Bot that is being
+  deleted, or is stopping for a pause, is refused, so it never undoes
+  either: the forms of a pausing Bot are disabled and say so. While a
+  change waits (`PlaceService.ChangePending`), the Bot's screen says so
+  and offers to cancel it (`PlaceService.CancelChange`, which leaves
+  the task running and the Bot on its old spec) apart from stopping
+  the task now. A Bot that was stopped stays so. The page lists
   the engines of the catalog, each with what this PC lacks to run it,
   changes a bot's engine through `ParticipantService.SetEngine` so the
   hub's record follows, and asks before the change, saying it restarts
-  the bot and stops its current task. The New bot card offers the
+  the bot after its current task. The New bot card offers the
   engines this PC holds under More settings. A delete stops
   the Bot after its task and deletes it once stopped; a start before
   then undoes it, and an app that quits first leaves the Bot stopped.

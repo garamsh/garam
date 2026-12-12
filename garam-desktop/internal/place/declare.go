@@ -49,6 +49,11 @@ const deletePoll = 2 * time.Second
 var ErrNoClass = errorx.New(errorx.KindInvalidArgument,
 	"the place holds no WorkspaceClass of that name")
 
+// ErrStartedMeanwhile is a Bot that was started again while it waited
+// to stop for a change, which cancelled the stop and left it unchanged.
+var ErrStartedMeanwhile = errorx.New(errorx.KindAborted,
+	"the bot was started again while it waited for its task to end, so it was not changed")
+
 // Definition is the part of a bot that says who it is and how it
 // thinks (garam-bot#1450).
 type Definition struct {
@@ -281,10 +286,13 @@ func (d Described) own() error {
 }
 
 // UpdateBot replaces the Bot name's settings after its current task:
-// it stops the Bot after the task, replaces the object at the revision
-// it then has, and starts it again. A Bot that was stopped stays so. A
-// daemon too old to wait for the task is ErrUnsupported and the Bot is
-// left alone. Whatever fails after the stop starts the Bot again.
+// it stops the Bot after the task, waits until the task has ended,
+// replaces the object at the revision it then has, and starts it again.
+// Changes of one Bot run one after another. A Bot that is being deleted,
+// or is stopping already, is ErrBotBusy. A Bot that was stopped stays so.
+// A daemon too old to wait for the task is ErrUnsupported and the Bot is
+// left alone. Whatever fails after the stop, ctx ending while the task
+// runs among it, starts the Bot again on the spec it had.
 func (c *Client) UpdateBot(ctx context.Context, name string, s Settings) error {
 	return c.edit(ctx, name, func() error { return c.ensureClass(ctx, s.Environment.Size) },
 		func(spec *declared.BotSpec) { apply(spec, s) })
@@ -333,15 +341,35 @@ func (c *Client) SetModel(ctx context.Context, name, model string) error {
 
 // edit changes the Bot name's object by change after its current task:
 // it refuses a Bot the app may not write, runs ready where it is given,
-// stops the Bot after the task, changes the object at the revision it
-// then has, and starts it again. A Bot that was stopped stays so.
+// stops the Bot after the task, waits until the Bot has stopped, which
+// is when the task has ended, changes the object at the revision it
+// then has, and starts it again. A Bot that was stopped stays so. Where
+// ctx ends while the task runs, or a start cancels the stop, nothing is
+// changed, and the Bot is started again on the spec it had.
 func (c *Client) edit(ctx context.Context, name string, ready func() error, change func(*declared.BotSpec)) error {
+	if c.guard.isDeleting(name) {
+		return errorx.Wrap(ErrBotBusy, name)
+	}
+	end, err := c.guard.turn(ctx, name)
+	if err != nil {
+		return err
+	}
+	defer end()
+	// A delete asked while this change queued is not undone by it.
+	if c.guard.isDeleting(name) {
+		return errorx.Wrap(ErrBotBusy, name)
+	}
 	before, err := c.Describe(ctx, name)
 	if err != nil {
 		return err
 	}
 	if err := before.own(); err != nil {
 		return err
+	}
+	if before.Stopping {
+		// Another stop is pending, whose Bot starting again would
+		// cancel it.
+		return errorx.Wrap(ErrBotBusy, name)
 	}
 	if ready != nil {
 		if err := ready(); err != nil {
@@ -352,6 +380,12 @@ func (c *Client) edit(ctx context.Context, name string, ready func() error, chan
 		if _, err := c.Stop(ctx, name, StopAfterCurrent); err != nil {
 			return err
 		}
+		if err := c.wait(ctx, name); err != nil {
+			// The Bot goes on as it was, on its old spec: the stop
+			// pending is cancelled by a start that the end of ctx
+			// does not stop.
+			return errors.Join(err, c.resume(ctx, name))
+		}
 	}
 	err = c.replaceBot(ctx, name, change)
 	if before.Stopped {
@@ -361,6 +395,73 @@ func (c *Client) edit(ctx context.Context, name string, ready func() error, chan
 		err = errors.Join(err, fmt.Errorf("%s is stopped and was not started again: %w", name, startErr))
 	}
 	return err
+}
+
+// wait is awaitStopped as a change that can be dropped: while it runs,
+// ChangePending is true and CancelChange ends it with ErrChangeCancelled.
+func (c *Client) wait(ctx context.Context, name string) error {
+	waitCtx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	defer c.guard.waiting(name, cancel)()
+	err := c.awaitStopped(waitCtx, name)
+	if err != nil && ctx.Err() == nil && errors.Is(context.Cause(waitCtx), ErrChangeCancelled) {
+		return errorx.Wrap(ErrChangeCancelled, name)
+	}
+	return err
+}
+
+// ChangePending reports whether a change of the Bot name waits for its
+// current task to end.
+func (c *Client) ChangePending(name string) bool {
+	return c.guard.isWaiting(name)
+}
+
+// CancelChange drops the change of the Bot name that waits for its
+// task, which the change's caller is told by ErrChangeCancelled, and
+// returns once the Bot runs on its old spec again. A Bot with no change
+// waiting is ErrNoChange. The task is not stopped.
+func (c *Client) CancelChange(ctx context.Context, name string) error {
+	if !c.guard.cancelWait(name) {
+		return errorx.Wrap(ErrNoChange, name)
+	}
+	end, err := c.guard.turn(ctx, name)
+	if err != nil {
+		return err
+	}
+	end()
+	return nil
+}
+
+// resume starts the Bot name again after a wait that failed, unless
+// the Bot is gone or someone started it. It is not cut off by ctx.
+func (c *Client) resume(ctx context.Context, name string) error {
+	ctx = context.WithoutCancel(ctx)
+	if _, err := c.Start(ctx, name); err != nil && !errors.Is(err, ErrNotFound) {
+		return fmt.Errorf("%s is stopping and was not started again: %w", name, err)
+	}
+	return nil
+}
+
+// awaitStopped waits until the Bot name has stopped, which a stop after
+// the current task does once the task has ended. A Bot started again
+// meanwhile is ErrStartedMeanwhile, one deleted is ErrNotFound, and ctx
+// ending leaves the stop pending.
+func (c *Client) awaitStopped(ctx context.Context, name string) error {
+	for {
+		bot, err := c.Describe(ctx, name)
+		if err != nil {
+			return err
+		}
+		switch {
+		case bot.Stopped:
+			return nil
+		case !bot.Stopping:
+			return errorx.Wrap(ErrStartedMeanwhile, name)
+		}
+		if err := c.sleep(ctx, deletePoll); err != nil {
+			return fmt.Errorf("%s is stopping and was not changed: %w", name, err)
+		}
+	}
 }
 
 // replaceBot reads the Bot again, since a pending stop changed its
@@ -393,6 +494,14 @@ const (
 // does, the Bot stays stopped and is not deleted. A daemon too old to
 // wait for the task is ErrUnsupported and the Bot is left alone.
 func (c *Client) DeleteAfterTask(ctx context.Context, name string) (Deletion, error) {
+	// A change of the Bot that runs now ends first; one asked after
+	// this is refused rather than starting the Bot again.
+	defer c.guard.deletes(name)()
+	end, err := c.guard.turn(ctx, name)
+	if err != nil {
+		return "", err
+	}
+	defer end()
 	bot, err := c.Describe(ctx, name)
 	if err != nil {
 		return "", err

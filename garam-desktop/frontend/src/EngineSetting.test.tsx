@@ -106,7 +106,7 @@ test("names the choice Engine and describes what a change does", async () => {
 
   const hint = select().getAttribute("aria-describedby")!;
   expect(document.getElementById(hint)?.textContent).toBe(
-    "Changing it restarts the bot and stops its current task.",
+    "Changing it waits for the bot’s current task, then restarts the bot.",
   );
 });
 
@@ -185,7 +185,7 @@ test.each([
   [
     "busy",
     busy,
-    "Changing the engine restarts the bot and stops this task.",
+    "Changing the engine waits for this task to end, then restarts the bot.",
     "Reviewing PR #412",
   ],
   ["idle", idle, "Changing the engine restarts the bot.", "no task"],
@@ -248,5 +248,15 @@ test("says why the engine could not be read", async () => {
 
   expect(screen.getByRole("alert").textContent).toBe(
     "Couldn’t read the engine: the place is down",
+  );
+});
+
+test("cannot be changed while the bot is pausing, and says why", async () => {
+  await open(fake(botSettings()).core, { ...busy, stopping: true });
+
+  expect(select().disabled).toBe(true);
+  const hint = select().getAttribute("aria-describedby")!;
+  expect(document.getElementById(hint)?.textContent).toContain(
+    "The bot is pausing, so it can’t be changed now.",
   );
 });

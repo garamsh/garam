@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -116,12 +117,15 @@ var tools = append([]Tool{
 }, slices.Concat(secretTools[:], documentTools[:], productTools[:], orderTools[:])...)
 
 func (s *service) Call(ctx context.Context, c Call) Answer {
-	if c.Task != "" {
-		// The use is kept for the conversation to show; a call is no less
-		// made where the keeping fails, so its error ends here.
-		_ = s.messages.RecordToolUse(ctx, c.Bot, c.Task, c.Name)
+	answer := s.call(ctx, c)
+	// Only a call that was made is a use: a refused or failed one is
+	// not shown. A use that cannot be kept leaves the answer as it is.
+	if c.Task != "" && !answer.Failed {
+		if err := s.messages.RecordToolUse(ctx, c.Bot, c.Task, c.Name); err != nil {
+			slog.WarnContext(ctx, "the tool use was not kept", "bot", c.Bot, "task", c.Task, "tool", c.Name, "error", err)
+		}
 	}
-	return s.call(ctx, c)
+	return answer
 }
 
 func (s *service) call(ctx context.Context, c Call) Answer {

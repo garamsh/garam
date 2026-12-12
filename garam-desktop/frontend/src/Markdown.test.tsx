@@ -83,3 +83,15 @@ test("a refused copy leaves the button as it was and raises nothing", async () =
   expect(writeText).toHaveBeenCalledWith("x");
   expect(screen.getByRole("button", { name: "Copy code" })).toBeDefined();
 });
+
+test("a copy that throws at once leaves the button as it was and raises nothing", async () => {
+  const writeText = vi.fn(() => {
+    throw new Error("no clipboard");
+  });
+  Object.assign(navigator, { clipboard: { writeText } });
+  render(<Markdown text={"```\nx\n```"} />);
+  fireEvent.click(screen.getByRole("button", { name: "Copy code" }));
+  await Promise.resolve();
+  expect(writeText).toHaveBeenCalledWith("x");
+  expect(screen.getByRole("button", { name: "Copy code" })).toBeDefined();
+});

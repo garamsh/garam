@@ -236,15 +236,26 @@ export function Conversation({
         />
       )}
       {events && events.length > 0 && (
-        <ul aria-label="Activity" className="flex flex-col gap-1">
-          {events.map((event) => (
-            <li key={event.id} className="text-xs text-muted-foreground">
-              {event.kind === EventKind.EventToolUse
-                ? `${names(event.sender)} used ${event.tool}`
-                : `${names(event.sender)}: ${event.body}`}
-            </li>
-          ))}
-        </ul>
+        <section className="flex flex-col gap-1">
+          <h2 className="text-xs font-semibold text-muted-foreground">
+            Activity
+          </h2>
+          <ul aria-label="Activity" className="flex flex-col gap-1">
+            {events.map((event) => (
+              <li key={event.id} className="text-xs text-muted-foreground">
+                <time dateTime={event.at}>
+                  {new Date(event.at).toLocaleTimeString(undefined, {
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                </time>{" "}
+                {event.kind === EventKind.EventToolUse
+                  ? `${names(event.sender)} used ${event.tool}`
+                  : `${names(event.sender)}: ${event.body}`}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {waiting && (
         <p role="status" className="text-xs text-muted-foreground">

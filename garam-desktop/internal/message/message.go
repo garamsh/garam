@@ -229,6 +229,13 @@ type Event struct {
 	At   time.Time `json:"at"`
 }
 
+// MaxToolUses is how many tool uses are kept for one conversation: the
+// newest, the older ones are dropped as a new one is kept.
+const MaxToolUses = 100
+
+// MaxEvents is how many events Events answers: the newest.
+const MaxEvents = 200
+
 // ToolUse is a bot's call of a tool in a task, as kept.
 type ToolUse struct {
 	ID   string

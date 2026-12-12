@@ -1,5 +1,5 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { BotUsage } from "./BotUsage";
 import type { BotUsage as Usage } from "./organization";
@@ -73,4 +73,21 @@ test("says why the usage could not be read and shows no numbers", async () => {
     "Couldn’t read the bot usage: forbidden",
   );
   expect(screen.queryByRole("progressbar")).toBeNull();
+});
+
+test("lists two notices of one kind, told on different days, each once", async () => {
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  show(async () =>
+    usage({
+      state: "warning",
+      notices: [
+        { kind: "warning", at: "2026-12-05T10:00:00Z" },
+        { kind: "warning", at: "2026-12-09T10:00:00Z" },
+      ],
+    }),
+  );
+  const notices = await screen.findByRole("list", { name: "Notices" });
+  expect(within(notices).getAllByText(/^Warning · /)).toHaveLength(2);
+  expect(error).not.toHaveBeenCalled();
+  error.mockRestore();
 });

@@ -458,6 +458,11 @@ test("lists the tools the bot used and the answers of other bots", async () => {
 
   expect(list.textContent).toContain("Ada used send_chat");
   expect(list.textContent).toContain("bo: Done it");
+  expect(screen.getByRole("heading", { name: "Activity" })).toBeDefined();
+  expect(list.querySelectorAll("time")).toHaveLength(2);
+  expect(list.querySelector("time")?.getAttribute("datetime")).toBe(
+    "2026-12-12T10:00:00Z",
+  );
 });
 
 test("sends a message, waits and shows the reply as it arrives", async () => {

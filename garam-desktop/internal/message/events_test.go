@@ -1,6 +1,7 @@
 package message_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -56,4 +57,45 @@ func TestEvents_ShowAnotherBotsAnswerIntoTheChain(t *testing.T) {
 	assert.Equal(t, "noor", got[0].Sender)
 	assert.Equal(t, "done it", got[0].Body)
 	assert.Equal(t, start.ID, got[0].Task)
+}
+
+func TestRecordToolUse_KeepsTheNewestOfAConversation(t *testing.T) {
+	h := team(t)
+	start, err := h.ask(t, "mira", "start")
+	require.NoError(t, err)
+	other, err := h.ask(t, "noor", "start")
+	require.NoError(t, err)
+	require.NoError(t, h.RecordToolUse(t.Context(), "noor", other.ID, "kept_elsewhere"))
+	for i := range message.MaxToolUses + 5 {
+		require.NoError(t, h.RecordToolUse(t.Context(), "mira", start.ID, fmt.Sprintf("tool_%03d", i)))
+	}
+
+	got := h.events(t, "mira", "")
+
+	require.Len(t, got, message.MaxToolUses)
+	assert.Equal(t, "tool_005", got[0].Tool, "the oldest five were dropped")
+	assert.Equal(t, fmt.Sprintf("tool_%03d", message.MaxToolUses+4), got[len(got)-1].Tool)
+	assert.Len(t, h.events(t, "noor", ""), 1, "another conversation keeps its own")
+}
+
+func TestEvents_AnswerTheNewestOnly(t *testing.T) {
+	h := team(t)
+	h.limits(t, permission.Settings{BotToBot: true, MailsPerHour: 1000, WakeDepth: 8, Wakes: 1000})
+	h.grant(t, "mira", permission.ActionChatSend, "noor")
+	h.grant(t, "noor", permission.ActionChatSend, "mira")
+	start, err := h.ask(t, "mira", "start")
+	require.NoError(t, err)
+	asked, err := h.act(t, start, message.KindChat, "noor", "do it", "")
+	require.NoError(t, err)
+	h.deliver(t)
+	for i := range message.MaxEvents + 3 {
+		_, err = h.act(t, asked, message.KindChat, "mira", fmt.Sprintf("answer %03d", i), "")
+		require.NoError(t, err)
+	}
+
+	got := h.events(t, "mira", "")
+
+	require.Len(t, got, message.MaxEvents)
+	assert.Equal(t, "answer 003", got[0].Body)
+	assert.Equal(t, fmt.Sprintf("answer %03d", message.MaxEvents+2), got[len(got)-1].Body)
 }

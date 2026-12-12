@@ -3,7 +3,8 @@
 export const settingsEn = {
   "secrets.title": "Secrets",
   "secrets.new": "New secret",
-  "secrets.kept": "Values stay in your computer’s keyring and are never shown again.",
+  "secrets.kept":
+    "Values stay in your computer’s keyring and are never shown again.",
   "secrets.unreadable": "Couldn’t read the secrets: {reason}",
   "secrets.none": "No secrets yet.",
   "secrets.noKeyring":
@@ -105,7 +106,8 @@ export const settingsEn = {
   "schedule.week": "Every {days} at {at}",
   "automations.title": "Automations",
   "automations.new": "New automation",
-  "automations.needBot": "An automation is for a bot. Create one in Chat first.",
+  "automations.needBot":
+    "An automation is for a bot. Create one in Chat first.",
   "automations.unreadable": "Couldn’t read the automations: {reason}",
   "automations.turnOnFailed": "Couldn’t turn the automation on: {reason}",
   "automations.turnOffFailed": "Couldn’t turn the automation off: {reason}",
@@ -182,7 +184,8 @@ export const settingsEn = {
   "claude.verifying": "Checking the code with Claude…",
   "claude.failed": "The sign-in failed. Start again.",
   "claude.cancelled": "The sign-in was cancelled.",
-  "claude.expiredSession": "The sign-in expired: no code came within 10 minutes.",
+  "claude.expiredSession":
+    "The sign-in expired: no code came within 10 minutes.",
   "claude.signedInAs": "Signed in as {account}.",
   "claude.signedIn": "Signed in.",
   "claude.missing": "Not signed in.",

@@ -63,17 +63,14 @@ export function HubSettings({ core }: { core: HubCore }) {
       })
       .then(
         () => setSaved(true),
-        (error) =>
-          setFailure(t("hub.saveFailed", { reason: message(error) })),
+        (error) => setFailure(t("hub.saveFailed", { reason: message(error) })),
       )
       .finally(() => setSaving(false));
   };
 
   return (
     <form onSubmit={save} className="flex flex-col gap-4 pt-2">
-      <h1 className="text-2xl font-bold tracking-tight">
-        {t("hub.title")}
-      </h1>
+      <h1 className="text-2xl font-bold tracking-tight">{t("hub.title")}</h1>
       {readFailure && (
         <div className="flex flex-col items-start gap-2">
           <p role="alert" className="text-xs text-danger">

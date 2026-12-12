@@ -70,15 +70,15 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "connectors.addServer": "MCP 서버 추가",
   "connectors.serverUrl": "서버 URL",
   "connectors.token": "토큰 (선택)",
-  "connectors.tokenKept":
-    "이 컴퓨터의 키링에 보관되며 이 서버로만 전송됩니다.",
+  "connectors.tokenKept": "이 컴퓨터의 키링에 보관되며 이 서버로만 전송됩니다.",
   "connectors.add": "커넥터 추가",
   "connectors.signInAgainTo": "{service}에 다시 로그인",
   "connectors.connect": "{service} 연결",
   "connectors.startFailed": "{service} 로그인을 시작하지 못했습니다: {reason}",
   "connectors.starting": "시작하는 중…",
   "connectors.refusedAt": "{service}에서 로그인을 거부했습니다.",
-  "connectors.expired": "코드를 입력하기 전에 만료되었습니다. 다시 시도해 주세요.",
+  "connectors.expired":
+    "코드를 입력하기 전에 만료되었습니다. 다시 시도해 주세요.",
   "connectors.connected": "{name}을(를) 연결했습니다.",
   "connectors.signInFailed": "{service}에 로그인하지 못했습니다: {reason}",
   "connectors.cancelFailed": "취소하지 못했습니다: {reason}",
@@ -161,7 +161,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "claude.forbidden":
     "이 PC의 garam 봇 서비스는 이 계정이 아닌 다른 계정으로 봇을 Claude에 로그인시킵니다.",
   "claude.busy": "다른 로그인이 진행 중입니다. 먼저 끝내거나 취소해 주세요.",
-  "claude.notWaiting": "해당 로그인은 더 이상 코드를 받지 않습니다. 다시 시작해 주세요.",
+  "claude.notWaiting":
+    "해당 로그인은 더 이상 코드를 받지 않습니다. 다시 시작해 주세요.",
   "claude.starting": "시작하는 중…",
   "claude.signInAgain": "다시 로그인",
   "claude.signIn": "Claude에 로그인",
@@ -185,7 +186,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "claude.verifying": "Claude에서 코드를 확인하는 중…",
   "claude.failed": "로그인에 실패했습니다. 다시 시작해 주세요.",
   "claude.cancelled": "로그인이 취소되었습니다.",
-  "claude.expiredSession": "로그인이 만료되었습니다. 10분 안에 코드가 오지 않았습니다.",
+  "claude.expiredSession":
+    "로그인이 만료되었습니다. 10분 안에 코드가 오지 않았습니다.",
   "claude.signedInAs": "{account}(으)로 로그인되어 있습니다.",
   "claude.signedIn": "로그인되어 있습니다.",
   "claude.missing": "로그인되어 있지 않습니다.",
@@ -248,7 +250,6 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
     "작업이 실행되는 곳입니다. 변경하면 봇의 현재 작업이 끝나기를 기다린 뒤 봇이 다시 시작됩니다.",
   "workspace.askTitle": "{name}을(를) {kind}(으)로 옮길까요?",
   "workspace.change": "작업 공간 변경",
-  "workspace.askWaits":
-    "이 작업이 끝나기를 기다린 뒤 봇이 다시 시작됩니다.",
+  "workspace.askWaits": "이 작업이 끝나기를 기다린 뒤 봇이 다시 시작됩니다.",
   "workspace.askRestarts": "작업하는 곳을 변경하면 봇이 다시 시작됩니다.",
 };

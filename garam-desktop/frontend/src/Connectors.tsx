@@ -65,9 +65,7 @@ export function Connectors({ core }: { core: ConnectorsCore }) {
       <h1 className="pt-2 text-2xl font-bold tracking-tight">
         {t("connectors.title")}
       </h1>
-      <p className="text-sm text-muted-foreground">
-        {t("connectors.about")}
-      </p>
+      <p className="text-sm text-muted-foreground">{t("connectors.about")}</p>
       {failure && (
         <p role="alert" className="text-xs text-danger">
           {t("connectors.unreadable", { reason: failure })}
@@ -183,7 +181,9 @@ function ConnectorCard({
       >
         <h3 className="text-xs font-semibold">{t("connectors.givenTo")}</h3>
         {given.length === 0 && (
-          <p className="text-xs text-muted-foreground">{t("connectors.noBot")}</p>
+          <p className="text-xs text-muted-foreground">
+            {t("connectors.noBot")}
+          </p>
         )}
         {given.length > 0 && (
           <ul className="flex flex-col gap-1">
@@ -425,7 +425,10 @@ function Advanced({ core, added }: { core: HubCore; added: () => void }) {
   };
 
   return (
-    <section aria-label={t("connectors.advancedLabel")} className="flex flex-col gap-3 pt-2">
+    <section
+      aria-label={t("connectors.advancedLabel")}
+      className="flex flex-col gap-3 pt-2"
+    >
       <Button
         type="button"
         variant="ghost"
@@ -634,15 +637,12 @@ function SignInWaiting({
         );
         return;
       case SignInState.SignInFailed:
-        end(
-          t("connectors.signInFailed", { service, reason: progress.detail }),
-        );
+        end(t("connectors.signInFailed", { service, reason: progress.detail }));
         return;
-      default:
-        {
-          const ending = ENDINGS[progress.state];
-          end(ending && t(ending, { service }));
-        }
+      default: {
+        const ending = ENDINGS[progress.state];
+        end(ending && t(ending, { service }));
+      }
     }
     // end is called once, as the state leaves waiting.
   }, [state]);
@@ -652,7 +652,9 @@ function SignInWaiting({
     core.cancelConnectorSignIn(signIn.id).then(
       () => end(),
       (error) =>
-        setCancelFailure(t("connectors.cancelFailed", { reason: message(error) })),
+        setCancelFailure(
+          t("connectors.cancelFailed", { reason: message(error) }),
+        ),
     );
   };
 
@@ -661,9 +663,7 @@ function SignInWaiting({
       aria-label={t("connectors.signingIn", { service })}
       className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3"
     >
-      <p className="text-sm">
-        {t("connectors.enterCode", { service })}
-      </p>
+      <p className="text-sm">{t("connectors.enterCode", { service })}</p>
       <p className="font-mono text-2xl font-semibold tracking-widest">
         {signIn.userCode}
       </p>

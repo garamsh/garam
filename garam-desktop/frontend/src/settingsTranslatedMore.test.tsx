@@ -76,7 +76,12 @@ test("Automations is in Korean, with its schedule in Korean words", async () => 
               bot: "b",
               text: "Hi",
               on: true,
-              schedule: { every: "weekly", interval: 0, at: "09:00", days: [1, 5] },
+              schedule: {
+                every: "weekly",
+                interval: 0,
+                at: "09:00",
+                days: [1, 5],
+              },
               lastFiredAt: "",
               nextAt: "",
             },
@@ -108,8 +113,12 @@ test("Bot-to-bot limits is in Korean", async () => {
     />,
   );
 
-  expect(screen.getByRole("heading", { name: "봇 간 메시지 한도" })).toBeTruthy();
-  expect(await screen.findByText("봇끼리 메시지를 주고받을 수 있음")).toBeTruthy();
+  expect(
+    screen.getByRole("heading", { name: "봇 간 메시지 한도" }),
+  ).toBeTruthy();
+  expect(
+    await screen.findByText("봇끼리 메시지를 주고받을 수 있음"),
+  ).toBeTruthy();
   expect(screen.getByRole("button", { name: "저장" })).toBeTruthy();
 });
 
@@ -176,13 +185,17 @@ test("the model and engine settings are in Korean", async () => {
   expect(await screen.findByText("모델")).toBeTruthy();
   expect(screen.getByText("변경하면 봇이 다시 시작됩니다.")).toBeTruthy();
   expect(screen.getByText("엔진")).toBeTruthy();
-  expect(screen.getByRole("option", { name: "Other (설치되지 않음)" })).toBeTruthy();
+  expect(
+    screen.getByRole("option", { name: "Other (설치되지 않음)" }),
+  ).toBeTruthy();
 });
 
 test("the default workspace is in Korean", async () => {
   korean(<WorkspaceDefault core={stubWorkspace} />);
 
-  expect(screen.getByRole("heading", { name: "봇이 작업하는 곳" })).toBeTruthy();
+  expect(
+    screen.getByRole("heading", { name: "봇이 작업하는 곳" }),
+  ).toBeTruthy();
   expect(await screen.findByLabelText("기본 작업 공간")).toBeTruthy();
   expect(screen.getByRole("option", { name: "컨테이너" })).toBeTruthy();
 });

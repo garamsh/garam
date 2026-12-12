@@ -62,9 +62,7 @@ export function Secrets({ core }: { core: HubCore }) {
           </Button>
         )}
       </div>
-      <p className="text-sm text-muted-foreground">
-        {t("secrets.kept")}
-      </p>
+      <p className="text-sm text-muted-foreground">{t("secrets.kept")}</p>
       {failure && (
         <p role="alert" className="text-xs text-danger">
           {t("secrets.unreadable", { reason: failure })}
@@ -300,7 +298,9 @@ function SecretCard({
               {names(use.bot)}
               {!use.protected && (
                 <>
-                  <Badge variant="destructive">{t("secrets.notProtected")}</Badge>
+                  <Badge variant="destructive">
+                    {t("secrets.notProtected")}
+                  </Badge>
                   <span className="font-mono text-xs text-muted-foreground">
                     {use.env}
                   </span>

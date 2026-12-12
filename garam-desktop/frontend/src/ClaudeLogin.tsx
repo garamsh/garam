@@ -207,9 +207,7 @@ export function ClaudeLogin({
       )}
       {session?.state === "waitingForCode" ? (
         <>
-          <p className="text-sm">
-            {t("claude.pasteCode")}
-          </p>
+          <p className="text-sm">{t("claude.pasteCode")}</p>
           <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
             <label className="flex min-w-64 flex-1 flex-col gap-1 text-xs font-semibold">
               {t("claude.code")}
@@ -295,9 +293,7 @@ function Step({ children }: { children: ReactNode }) {
       className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3"
     >
       <h2 className="text-sm font-semibold">{t("claude.step")}</h2>
-      <p className="text-xs text-muted-foreground">
-        {t("claude.stepAbout")}
-      </p>
+      <p className="text-xs text-muted-foreground">{t("claude.stepAbout")}</p>
       {children}
     </section>
   );

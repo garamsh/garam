@@ -105,9 +105,7 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
         </p>
       )}
       {all?.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          {t("automations.none")}
-        </p>
+        <p className="text-sm text-muted-foreground">{t("automations.none")}</p>
       )}
       {all && all.length > 0 && (
         <ul
@@ -159,22 +157,26 @@ function Row({
       <div className="flex items-center gap-2">
         <span className="truncate text-sm font-semibold">{names(one.bot)}</span>
         {!one.on && <Badge variant="secondary">{t("automations.off")}</Badge>}
-        <span className="ml-auto text-sm">{scheduleWords(t, one.schedule)}</span>
+        <span className="ml-auto text-sm">
+          {scheduleWords(t, one.schedule)}
+        </span>
       </div>
       <p className="line-clamp-3 text-sm whitespace-pre-wrap text-muted-foreground">
         {one.text}
       </p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-xs">
-        <dt className="text-muted-foreground">
-          {t("automations.lastFired")}
-        </dt>
-        <dd>{one.lastFiredAt
+        <dt className="text-muted-foreground">{t("automations.lastFired")}</dt>
+        <dd>
+          {one.lastFiredAt
             ? moment(format, one.lastFiredAt)
-            : t("automations.never")}</dd>
+            : t("automations.never")}
+        </dd>
         <dt className="text-muted-foreground">{t("automations.next")}</dt>
-        <dd>{one.nextAt
+        <dd>
+          {one.nextAt
             ? moment(format, one.nextAt)
-            : t("automations.noneWhileOff")}</dd>
+            : t("automations.noneWhileOff")}
+        </dd>
       </dl>
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="outline" onClick={edit}>

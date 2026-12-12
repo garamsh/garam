@@ -137,7 +137,9 @@ export function AutomationForm({
         )}
         {every === "weekly" && (
           <fieldset className="flex flex-col gap-1.5">
-            <legend className="text-sm font-medium">{t("automations.on")}</legend>
+            <legend className="text-sm font-medium">
+              {t("automations.on")}
+            </legend>
             <div className="flex flex-wrap gap-x-4 gap-y-2">
               {WEEKDAYS.map(([day, name]) => (
                 <label key={day} className="flex items-center gap-2 text-sm">

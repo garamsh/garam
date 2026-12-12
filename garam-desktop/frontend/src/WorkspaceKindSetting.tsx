@@ -49,8 +49,7 @@ export function WorkspaceKindSetting({
         setHeld(one !== undefined);
         setOwn(one?.workspaceKind ?? WorkspaceKind.$zero);
       },
-      (error: unknown) =>
-        setUnread(message(error)),
+      (error: unknown) => setUnread(message(error)),
     );
     core.workspaceDefault().then(setFallback, () => {});
     // Without what this PC can run, every kind is offered and the

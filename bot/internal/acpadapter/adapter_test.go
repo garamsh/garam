@@ -722,18 +722,91 @@ func (r *rig) seenWith(session, id, model string) agentSeen {
 	return s
 }
 
-func TestAdapter_RefusesAHomeThatNamesConfigurationFiles(t *testing.T) {
+// configProfile is the fake agent as codex-shaped harness with a configuration folder of its own,
+// cfg, under the session's folder.
+func configProfile() acpadapter.Profile {
+	p := fakeProfile()
+	p.Harness = "codex"
+	p.ConfigDir = func(home string) string { return filepath.Join(home, "cfg") }
+
+	return p
+}
+
+// opencodeConfigProfile is the fake agent as opencode's harness with opencode's own configuration folder.
+func opencodeConfigProfile() acpadapter.Profile {
+	p := fakeProfile()
+	p.Harness = "opencode"
+	p.ConfigDir = acpadapter.Profiles["opencode"].ConfigDir
+
+	return p
+}
+
+func (r *rig) homeWith(files ...v1alpha1.HomeFile) {
+	r.spec.WorkingDir, r.spec.Instructions = "", ""
+	r.spec.Home = &v1alpha1.Home{Soul: "I am Mira.", Config: files}
+}
+
+func TestAdapter_RefusesAHomeThatNamesConfigurationFilesWhereItWritesNone(t *testing.T) {
 	r := newRigIn(t, fakeProfile(), t.TempDir())
-	r.spec.WorkingDir = ""
-	r.spec.Instructions = ""
-	r.spec.Home = &v1alpha1.Home{Soul: "I am Mira.", Config: []v1alpha1.HomeFile{{Path: "CLAUDE.md", Content: "Be brief."}}}
+	r.homeWith(v1alpha1.HomeFile{Path: "CLAUDE.md", Content: "Be brief."})
 	status, body := r.do(http.MethodPut, "sessions/s", r.spec)
 
-	assert.Equal(t, http.StatusBadRequest, status)
+	assert.Equal(t, http.StatusBadRequest, status, "a profile that names no folder")
 	assert.Contains(t, string(body), "home.config")
 	// The control: the same home without files is taken.
 	r.spec.Home.Config = nil
 	r.start("s", r.spec)
+}
+
+func TestAdapter_RefusesConfigurationFilesUnderTheUsersLoginOrOutsideTheHarnessRoots(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	for name, tc := range map[string]struct {
+		login bool
+		path  string
+	}{
+		"under the user's login":           {login: true, path: "AGENTS.md"},
+		"a file the adapter writes itself": {path: "config.toml"},
+		"another harness's file":           {path: "settings.json"},
+		"a root with no folder beneath":    {path: "skills"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRigIn(t, configProfile(), t.TempDir())
+			r.homeWith(v1alpha1.HomeFile{Path: tc.path, Content: "x"})
+			if tc.login {
+				r.spec.Model = v1alpha1.Model{UserLogin: true}
+			}
+			status, body := r.do(http.MethodPut, "sessions/s", r.spec)
+
+			assert.Equal(t, http.StatusBadRequest, status)
+			assert.Contains(t, string(body), "home.config")
+		})
+	}
+}
+
+func TestAdapter_WritesTheDeclaredConfigIntoTheProfilesFolderAtEachTaskReplacingItsRootsWhole(t *testing.T) {
+	r := newRigIn(t, configProfile(), t.TempDir())
+	r.homeWith(v1alpha1.HomeFile{Path: "AGENTS.md", Content: "Be brief."}, v1alpha1.HomeFile{Path: "skills/p/SKILL.md", Content: "p"})
+	r.start("s", r.spec)
+	r.seen("s", "one")
+	dirs, err := filepath.Glob(filepath.Join(r.state, "acp-adapter-*", "home", "cfg"))
+	require.NoError(t, err)
+	require.Len(t, dirs, 1)
+	dir := dirs[0]
+	got, err := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
+	require.NoError(t, err)
+	assert.Equal(t, "Be brief.", string(got))
+	assert.FileExists(t, filepath.Join(dir, "skills", "p", "SKILL.md"))
+
+	// What the Bot left in a root meanwhile does not outlast the next task's start.
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "skills", "planted.md"), []byte("x"), 0o644))
+	require.NoError(t, os.Remove(filepath.Join(dir, "AGENTS.md")))
+	require.NoError(t, os.Symlink("/etc/hostname", filepath.Join(dir, "AGENTS.md")))
+	r.seen("s", "two")
+	assert.NoFileExists(t, filepath.Join(dir, "skills", "planted.md"))
+	got, err = os.ReadFile(filepath.Join(dir, "AGENTS.md"))
+	require.NoError(t, err)
+	assert.Equal(t, "Be brief.", string(got), "a link at a root is replaced, not followed")
+	assert.FileExists(t, filepath.Join(dir, "..", "gateway.conf"), "the gateway's own file is beside the folder")
 }
 
 func TestAdapter_UnderAHomeChoosesEachTasksModelOnItsOwnSession(t *testing.T) {
@@ -808,4 +881,29 @@ func TestAdapter_UnderAHomeWithTheUsersLoginMakesNoHomeFolderOnTheVolume(t *test
 	r.seenWith("s", "one", "")
 
 	assert.NoDirExists(t, filepath.Join(root, ".home"))
+}
+
+func TestAdapter_WritesOpencodesDeclaredConfigIntoItsFolderAndRefusesWhatIsNotItsRoot(t *testing.T) {
+	r := newRigIn(t, opencodeConfigProfile(), t.TempDir())
+	r.homeWith(v1alpha1.HomeFile{Path: "agents/reviewer.md", Content: "Review."}, v1alpha1.HomeFile{Path: "commands/ship.md", Content: "Ship."})
+	r.start("s", r.spec)
+	r.seen("s", "one")
+	dirs, err := filepath.Glob(filepath.Join(r.state, "acp-adapter-*", "home", "opencode"))
+	require.NoError(t, err)
+	require.Len(t, dirs, 1)
+
+	for path, want := range map[string]string{"agents/reviewer.md": "Review.", "commands/ship.md": "Ship."} {
+		got, err := os.ReadFile(filepath.Join(dirs[0], filepath.FromSlash(path)))
+		require.NoError(t, err, path)
+		assert.Equal(t, want, string(got), path)
+	}
+
+	// A file of codex's, and the one the adapter writes for the gateway, are no roots of opencode.
+	for _, path := range []string{"AGENTS.md", "opencode.json", "skills/a/SKILL.md"} {
+		refused := newRigIn(t, opencodeConfigProfile(), t.TempDir())
+		refused.homeWith(v1alpha1.HomeFile{Path: path, Content: "x"})
+		status, body := refused.do(http.MethodPut, "sessions/s", refused.spec)
+		assert.Equal(t, http.StatusBadRequest, status, path)
+		assert.Contains(t, string(body), "home.config", path)
+	}
 }

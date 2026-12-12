@@ -52,13 +52,26 @@ func CheckSession(id string, spec SessionSpec) error {
 	return checkHome(spec)
 }
 
-// HomeConfigRoots are the paths of a harness's configuration folder that a Home's Config may name
-// and that a session replaces whole (HOME-2): two files and three folders.
-var HomeConfigRoots = []string{"settings.json", "CLAUDE.md", "skills", "agents", "commands"}
+// ConfigRoot is a path of a harness's configuration folder that a Home's Config may name: a file, or
+// a directory whose files lie beneath it.
+type ConfigRoot struct {
+	Name string
+	Dir  bool
+}
+
+// HomeConfigRoots are, by harness name, the roots of its configuration folder that a Home's Config
+// may name and that a session replaces whole (HOME-2). A harness not named has none, and its adapter
+// refuses a Config. A file the adapter writes itself to reach the model gateway is no root: codex's
+// config.toml and opencode's opencode.json.
+var HomeConfigRoots = map[string][]ConfigRoot{
+	"claude-code": {{Name: "settings.json"}, {Name: "CLAUDE.md"}, {Name: "skills", Dir: true}, {Name: "agents", Dir: true}, {Name: "commands", Dir: true}},
+	"codex":       {{Name: "AGENTS.md"}, {Name: "skills", Dir: true}},
+	"opencode":    {{Name: "agents", Dir: true}, {Name: "commands", Dir: true}},
+}
 
 // checkHome holds a session's home to HOME-1: it names no working directory and no instructions of
-// its own, and each file of its config is a clean relative path under a root of HomeConfigRoots,
-// named once.
+// its own, and each file of its config is a clean relative path, named once. Which roots the paths
+// may lie under is the harness's, which CheckConfig answers.
 func checkHome(spec SessionSpec) error {
 	home := spec.Home
 	if home == nil {
@@ -72,12 +85,9 @@ func checkHome(spec SessionSpec) error {
 	}
 	paths := map[string]bool{}
 	for _, f := range home.Config {
-		root, _, nested := strings.Cut(f.Path, "/")
 		switch {
-		case f.Path == "" || path.IsAbs(f.Path) || path.Clean(f.Path) != f.Path || f.Path == "." || f.Path == ".." || strings.HasPrefix(f.Path, "../"):
+		case !cleanRelative(f.Path):
 			return fmt.Errorf("home.config path %q is not a clean relative path", f.Path)
-		case !slices.Contains(HomeConfigRoots, root) || (nested && (root == "settings.json" || root == "CLAUDE.md")) || (!nested && root != "settings.json" && root != "CLAUDE.md"):
-			return fmt.Errorf("home.config path %q is not under one of %v", f.Path, HomeConfigRoots)
 		case paths[f.Path]:
 			return fmt.Errorf("home.config path %q is repeated", f.Path)
 		}
@@ -85,6 +95,48 @@ func checkHome(spec SessionSpec) error {
 	}
 
 	return nil
+}
+
+// cleanRelative reports whether p is a relative path that path.Clean leaves as it is and that does not
+// leave the folder it is relative to.
+func cleanRelative(p string) bool {
+	return p != "" && !path.IsAbs(p) && path.Clean(p) == p && p != "." && p != ".." && !strings.HasPrefix(p, "../")
+}
+
+// CheckConfig returns an error for the first file of the home's config that lies outside the
+// configuration roots of harness (HomeConfigRoots): a file root is named alone, a directory root has
+// its files beneath it. Each path is also held to be clean and relative here, since an adapter's write does not rely on an earlier check. A home with no config is taken.
+func (h *Home) CheckConfig(harness string) error {
+	if h == nil || len(h.Config) == 0 {
+		return nil
+	}
+	roots := HomeConfigRoots[harness]
+	if len(roots) == 0 {
+		return fmt.Errorf("home.config: the harness %s is given no configuration files", harness)
+	}
+	for _, f := range h.Config {
+		if !cleanRelative(f.Path) {
+			return fmt.Errorf("home.config path %q is not a clean relative path", f.Path)
+		}
+		root, _, nested := strings.Cut(f.Path, "/")
+		if !slices.ContainsFunc(roots, func(r ConfigRoot) bool { return r.Name == root && r.Dir == nested }) {
+			return fmt.Errorf("home.config path %q is not under a root of the harness %s: %v", f.Path, harness, rootNames(roots))
+		}
+	}
+
+	return nil
+}
+
+// RootNames are the names of the roots of harness, in order.
+func RootNames(harness string) []string { return rootNames(HomeConfigRoots[harness]) }
+
+func rootNames(roots []ConfigRoot) []string {
+	names := make([]string, len(roots))
+	for i, r := range roots {
+		names[i] = r.Name
+	}
+
+	return names
 }
 
 // CheckHome returns the first rule of HOME-3 the task's identifier breaks under a session with a

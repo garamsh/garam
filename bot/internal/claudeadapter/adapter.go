@@ -111,6 +111,9 @@ func (h *harness) Info() v1alpha1.Info {
 }
 
 func (h *harness) Check(spec v1alpha1.SessionSpec) error {
+	if err := spec.Home.CheckConfig(Harness); err != nil {
+		return err
+	}
 	if spec.Model.UserLogin {
 		if _, err := userLoginToken(); err != nil {
 			return errors.New("model.userLogin: " + err.Error())
@@ -204,7 +207,7 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	var home agenthome.Task
 	if s.spec.Home != nil {
 		var err error
-		home, err = agenthome.Prepare(s.cfg.DefaultDir, s.configDir(), s.spec.Home, task.ID)
+		home, err = agenthome.Prepare(s.cfg.DefaultDir, agenthome.ConfigFolder{Dir: s.configDir(), Harness: Harness}, s.spec.Home, task.ID)
 		if err != nil {
 			return failed("the home cannot be made ready: " + err.Error())
 		}

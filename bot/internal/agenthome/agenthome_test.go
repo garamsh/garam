@@ -21,6 +21,10 @@ func home() *v1alpha1.Home {
 	}}
 }
 
+func folder(dir string) agenthome.ConfigFolder {
+	return agenthome.ConfigFolder{Dir: dir, Harness: "claude-code"}
+}
+
 func read(t *testing.T, path string) string {
 	t.Helper()
 	b, err := os.ReadFile(path)
@@ -34,7 +38,7 @@ func TestPrepare_WritesDefinitionWorktreeAndMemoryPrompt(t *testing.T) {
 	require.NoError(t, os.MkdirAll(root, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "MEMORY.md"), []byte("- likes tea"), 0o644))
 
-	task, err := agenthome.Prepare(root, cfg, home(), "t1")
+	task, err := agenthome.Prepare(root, folder(cfg), home(), "t1")
 	require.NoError(t, err)
 
 	assert.Equal(t, filepath.Join(root, "tasks", "t1"), task.Dir)
@@ -51,13 +55,13 @@ func TestPrepare_WritesDefinitionWorktreeAndMemoryPrompt(t *testing.T) {
 
 func TestPrepare_ATaskGivenAgainKeepsItsWorktreeAndAnotherGetsItsOwn(t *testing.T) {
 	root, cfg := filepath.Join(t.TempDir(), "w"), filepath.Join(t.TempDir(), "cfg")
-	first, err := agenthome.Prepare(root, cfg, home(), "t1")
+	first, err := agenthome.Prepare(root, folder(cfg), home(), "t1")
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(first.Dir, "note"), []byte("x"), 0o644))
 
-	again, err := agenthome.Prepare(root, cfg, home(), "t1")
+	again, err := agenthome.Prepare(root, folder(cfg), home(), "t1")
 	require.NoError(t, err)
-	other, err := agenthome.Prepare(root, cfg, home(), "t2")
+	other, err := agenthome.Prepare(root, folder(cfg), home(), "t2")
 	require.NoError(t, err)
 
 	assert.Equal(t, first.Dir, again.Dir)
@@ -78,7 +82,7 @@ func TestPrepare_ReplacesALinkAtADefinitionPathAndEmptiesWhatItNamesNot(t *testi
 	require.NoError(t, os.WriteFile(filepath.Join(cfg, "agents", "old.md"), []byte("old"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(cfg, ".claude.json"), []byte("state"), 0o644))
 
-	_, err := agenthome.Prepare(root, cfg, home(), "t1")
+	_, err := agenthome.Prepare(root, folder(cfg), home(), "t1")
 	require.NoError(t, err)
 
 	assert.Equal(t, "keep", read(t, outside), "the link's target is not written")
@@ -95,14 +99,14 @@ func TestPrepare_MemoryIsNotFollowedThroughALinkOrShownPastTheBound(t *testing.T
 	require.NoError(t, os.MkdirAll(root, 0o755))
 	require.NoError(t, os.Symlink(secret, filepath.Join(root, "MEMORY.md")))
 
-	task, err := agenthome.Prepare(root, cfg, home(), "t1")
+	task, err := agenthome.Prepare(root, folder(cfg), home(), "t1")
 	require.NoError(t, err)
 	assert.NotContains(t, task.Prompt, "TOPSECRET")
 	assert.Contains(t, task.Prompt, "is a link", "the harness is told it is not shown")
 
 	require.NoError(t, os.Remove(filepath.Join(root, "MEMORY.md")))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "MEMORY.md"), []byte(strings.Repeat("a", agenthome.MaxMemoryFile+1)), 0o644))
-	task, err = agenthome.Prepare(root, cfg, home(), "t2")
+	task, err = agenthome.Prepare(root, folder(cfg), home(), "t2")
 	require.NoError(t, err)
 	assert.Contains(t, task.Prompt, "too large")
 	assert.NotContains(t, task.Prompt, "aaaa")
@@ -111,7 +115,7 @@ func TestPrepare_MemoryIsNotFollowedThroughALinkOrShownPastTheBound(t *testing.T
 func TestPrepare_RefusesAnUnsafeTaskIdentifier(t *testing.T) {
 	root, cfg := filepath.Join(t.TempDir(), "w"), filepath.Join(t.TempDir(), "cfg")
 	for _, id := range []string{"../x", "a..b", ".hidden", "-f", "x.lock", "a/b", ""} {
-		_, err := agenthome.Prepare(root, cfg, home(), id)
+		_, err := agenthome.Prepare(root, folder(cfg), home(), id)
 		assert.Error(t, err, "%q", id)
 	}
 	assert.NoDirExists(t, filepath.Join(root, "tasks"), "nothing is made for a refused task")
@@ -126,9 +130,54 @@ func TestPrepare_FailsATaskWhoseMemoryCannotBeRead(t *testing.T) {
 		t.Skip("the file is readable whatever its mode, as for root")
 	}
 
-	_, err := agenthome.Prepare(root, cfg, home(), "t1")
+	_, err := agenthome.Prepare(root, folder(cfg), home(), "t1")
 	assert.ErrorContains(t, err, "reading MEMORY.md")
 
-	_, err = agenthome.Prepare(filepath.Join(t.TempDir(), "none"), cfg, home(), "t1")
+	_, err = agenthome.Prepare(filepath.Join(t.TempDir(), "none"), folder(cfg), home(), "t1")
 	assert.NoError(t, err, "control: no MEMORY.md is no error")
+}
+
+func TestPrepare_WritesAHarnessOwnRootsAndLeavesWhatTheAdapterWroteItself(t *testing.T) {
+	root, dir := filepath.Join(t.TempDir(), "w"), filepath.Join(t.TempDir(), "codex")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "config.toml"), []byte("gateway"), 0o600))
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "skills"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "skills", "old.md"), []byte("old"), 0o644))
+	given := &v1alpha1.Home{Soul: "I am Mira.", Config: []v1alpha1.HomeFile{
+		{Path: "AGENTS.md", Content: "Be brief."},
+	}}
+
+	_, err := agenthome.Prepare(root, agenthome.ConfigFolder{Dir: dir, Harness: "codex"}, given, "t1")
+	require.NoError(t, err)
+
+	assert.Equal(t, "Be brief.", read(t, filepath.Join(dir, "AGENTS.md")))
+	assert.Equal(t, "gateway", read(t, filepath.Join(dir, "config.toml")), "the file the adapter wrote to reach the gateway stays")
+	assert.NoDirExists(t, filepath.Join(dir, "skills"), "a root the definition names not is emptied")
+}
+
+func TestPrepare_RefusesConfigOutsideTheHarnessRootsOrWithNoFolderBeforeWritingAnything(t *testing.T) {
+	root, dir := filepath.Join(t.TempDir(), "w"), filepath.Join(t.TempDir(), "codex")
+	given := func(path string) *v1alpha1.Home {
+		return &v1alpha1.Home{Soul: "I am Mira.", Config: []v1alpha1.HomeFile{{Path: path, Content: "x"}}}
+	}
+	for _, path := range []string{"config.toml", "settings.json", "../escape", "skills", "auth.json", "skills/../../x", "skills//a", "./AGENTS.md", "/AGENTS.md", "skills/a/../../../x"} {
+		_, err := agenthome.Prepare(root, agenthome.ConfigFolder{Dir: dir, Harness: "codex"}, given(path), "t1")
+		assert.Error(t, err, "%q", path)
+	}
+	_, err := agenthome.Prepare(root, agenthome.ConfigFolder{Harness: "codex"}, given("AGENTS.md"), "t1")
+	assert.Error(t, err, "no folder to write in")
+	assert.NoDirExists(t, root, "nothing is made for a refused home")
+	assert.NoDirExists(t, dir)
+}
+
+func TestPrepare_RefusesAConfigFolderThatIsALinkWithoutFollowingIt(t *testing.T) {
+	root, outside := filepath.Join(t.TempDir(), "w"), t.TempDir()
+	dir := filepath.Join(t.TempDir(), "codex")
+	require.NoError(t, os.Symlink(outside, dir))
+	given := &v1alpha1.Home{Soul: "I am Mira.", Config: []v1alpha1.HomeFile{{Path: "AGENTS.md", Content: "Be brief."}}}
+
+	_, err := agenthome.Prepare(root, agenthome.ConfigFolder{Dir: dir, Harness: "codex"}, given, "t1")
+
+	assert.ErrorContains(t, err, "not a directory")
+	assert.NoFileExists(t, filepath.Join(outside, "AGENTS.md"), "the link is not followed")
 }

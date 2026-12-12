@@ -152,10 +152,45 @@ func TestCheckSession_HOME1(t *testing.T) {
 	withInstructions.Instructions = "again"
 	assert.Error(t, v1alpha1.CheckSession("one", withInstructions), "a home and instructions of the session's own")
 
-	for _, path := range []string{"", "/settings.json", "../settings.json", "skills/../../x", "skills//a", "./settings.json", "other.json", "skills", "settings.json/x", "CLAUDE.md/x", ".claude.json", "commands/"} {
+	for _, path := range []string{"", "/settings.json", "../settings.json", "skills/../../x", "skills//a", "./settings.json", "commands/"} {
 		assert.Error(t, v1alpha1.CheckSession("one", home(file(path))), "path %q", path)
 	}
 	assert.Error(t, v1alpha1.CheckSession("one", home(file("settings.json"), file("settings.json"))), "a repeated path")
+}
+
+func TestHomeCheckConfig_HOME1PerHarness(t *testing.T) {
+	config := func(paths ...string) *v1alpha1.Home {
+		h := &v1alpha1.Home{}
+		for _, p := range paths {
+			h.Config = append(h.Config, v1alpha1.HomeFile{Path: p, Content: "x"})
+		}
+		return h
+	}
+	accepted := map[string][]string{
+		"claude-code": {"settings.json", "CLAUDE.md", "skills/tidy/SKILL.md", "agents/a.md", "commands/c.md"},
+		"codex":       {"AGENTS.md", "skills/tidy/SKILL.md"},
+		"opencode":    {"agents/a.md", "commands/c.md"},
+	}
+	for harness, paths := range accepted {
+		require.NoError(t, config(paths...).CheckConfig(harness), harness)
+	}
+	refused := map[string][]string{
+		"claude-code": {"other.json", "skills", "settings.json/x", "CLAUDE.md/x", ".claude.json", "AGENTS.md"},
+		"codex":       {"config.toml", "auth.json", "skills", "AGENTS.md/x", "settings.json", "sessions/a"},
+		"opencode":    {"opencode.json", "AGENTS.md", "skills/a/SKILL.md", "agents", "settings.json"},
+		"antigravity": {"settings.json", "AGENTS.md"},
+	}
+	for harness, paths := range refused {
+		for _, p := range paths {
+			assert.Error(t, config(p).CheckConfig(harness), "%s: %q", harness, p)
+		}
+	}
+	assert.NoError(t, config().CheckConfig("antigravity"), "a harness with no roots takes a home without config")
+	for _, p := range []string{"skills/../../x", "skills//a", "./AGENTS.md", "/AGENTS.md", "skills/a/../b", "../AGENTS.md"} {
+		assert.Error(t, config(p).CheckConfig("codex"), "unclean: %q", p)
+	}
+	var none *v1alpha1.Home
+	assert.NoError(t, none.CheckConfig("codex"), "no home")
 }
 
 func TestTaskCheckHome_HOME3(t *testing.T) {

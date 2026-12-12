@@ -29,11 +29,21 @@ type Task struct {
 	Prompt string
 }
 
-// Prepare writes the definition into root and configDir (none where configDir is empty: the harness's
-// configuration folder is one the adapter knows no layout of), makes root/repo and the task's worktree
-// under root/tasks, and builds the prompt. It replaces a link at any path it writes rather than
-// following it, so a link the Bot planted cannot send a write elsewhere.
-func Prepare(root, configDir string, home *v1alpha1.Home, taskID string) (Task, error) {
+// ConfigFolder is the harness's configuration folder an adapter gives a session: where the home's
+// config files are written, and whose roots they may lie under (v1alpha1.HomeConfigRoots).
+type ConfigFolder struct {
+	// Dir is the folder. Empty, the adapter has no folder of the Bot's own for the harness, and a
+	// home that names config files is refused.
+	Dir string
+	// Harness names the roots the files may lie under.
+	Harness string
+}
+
+// Prepare writes the definition into root and the config folder, makes root/repo and the task's
+// worktree under root/tasks, and builds the prompt. It replaces a link at any path it writes rather
+// than following it, so a link the Bot planted cannot send a write elsewhere. A config file outside
+// the harness's roots, or any where the adapter has no folder, fails before anything is written.
+func Prepare(root string, config ConfigFolder, home *v1alpha1.Home, taskID string) (Task, error) {
 	if home == nil {
 		return Task{}, errors.New("the session carries no home")
 	}
@@ -46,6 +56,12 @@ func Prepare(root, configDir string, home *v1alpha1.Home, taskID string) (Task, 
 	if err := task.CheckHome(); err != nil {
 		return Task{}, err
 	}
+	if config.Dir == "" && len(home.Config) > 0 {
+		return Task{}, errors.New("the session has no configuration folder to write the home's config files in")
+	}
+	if err := home.CheckConfig(config.Harness); err != nil {
+		return Task{}, err
+	}
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return Task{}, err
 	}
@@ -54,8 +70,8 @@ func Prepare(root, configDir string, home *v1alpha1.Home, taskID string) (Task, 
 			return Task{}, err
 		}
 	}
-	if configDir != "" {
-		if err := writeConfig(configDir, home.Config); err != nil {
+	if config.Dir != "" {
+		if err := writeConfig(config.Dir, v1alpha1.RootNames(config.Harness), home.Config); err != nil {
 			return Task{}, err
 		}
 	}
@@ -119,11 +135,16 @@ func replaceDir(path string) error {
 
 // writeConfig replaces each path the harness loads as configuration with the definition's, empty
 // where it names none (ADR 0059 decision 4). The harness's own state beside them is untouched.
-func writeConfig(configDir string, files []v1alpha1.HomeFile) error {
+func writeConfig(configDir string, roots []string, files []v1alpha1.HomeFile) error {
+	// The folder is the adapter's own, so a link or a file at it is not followed or replaced: it is
+	// refused, which keeps what the adapter wrote there (the gateway's configuration).
+	if info, err := os.Lstat(configDir); err == nil && !info.IsDir() {
+		return fmt.Errorf("the configuration folder %s is not a directory", configDir)
+	}
 	if err := os.MkdirAll(configDir, 0o755); err != nil {
 		return err
 	}
-	for _, name := range v1alpha1.HomeConfigRoots {
+	for _, name := range roots {
 		if err := os.RemoveAll(filepath.Join(configDir, name)); err != nil {
 			return err
 		}

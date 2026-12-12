@@ -30,6 +30,12 @@ type Profile struct {
 	// the key it gives the agent is placeholderKey, which the proxy replaces. Nil, the agent cannot
 	// be pointed at a base URL, and a session through the gateway is refused (MODEL-1).
 	Gateway func(home, base, model string) ([]string, error)
+	// ConfigDir is the agent's configuration folder under home, the session's own folder, where a
+	// Bot's declared config files are written at each task's start, replacing each root of
+	// v1alpha1.HomeConfigRoots for Harness whole. It is the folder Gateway points the agent at, and
+	// so is not the volume's, which the Bot keeps. Nil, the agent has no folder of the Bot's own, and
+	// a session with config files is refused (ADR 0074 decision 4).
+	ConfigDir func(home string) string
 	// Prepare makes the agent read the user's login the daemon seeded in the agent's home, before the
 	// agent starts, with the environment the agent is given. Nil, the agent reads the login where the
 	// daemon wrote it. Its error carries no part of a credential.
@@ -51,14 +57,21 @@ var Profiles = map[string]Profile{
 	"antigravity": antigravity,
 }
 
+// codexHome is the CODEX_HOME of a session through the gateway.
+func codexHome(home string) string { return filepath.Join(home, ".codex") }
+
+// opencodeConfigDir is the OPENCODE_CONFIG_DIR of a session through the gateway, beside opencode.json.
+func opencodeConfigDir(home string) string { return filepath.Join(home, "opencode") }
+
 // codex is Codex through @agentclientprotocol/codex-acp. Through the gateway, its configuration
 // names a provider of OpenAI's Responses API at the proxy, its key read from keyEnv.
 var codex = Profile{
-	Harness:  "codex",
-	Command:  []string{"codex-acp"},
-	LoginEnv: []string{"CODEX_HOME"},
+	Harness:   "codex",
+	Command:   []string{"codex-acp"},
+	LoginEnv:  []string{"CODEX_HOME"},
+	ConfigDir: codexHome,
 	Gateway: func(home, base, _ string) ([]string, error) {
-		dir := filepath.Join(home, ".codex")
+		dir := codexHome(home)
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return nil, err
 		}
@@ -82,10 +95,11 @@ var codex = Profile{
 // provider model.name names, provider/model, with its base URL at the proxy, and no project's
 // configuration is read, since one could name another provider (MODEL-1).
 var opencode = Profile{
-	Harness: "opencode",
-	Command: []string{"opencode", "acp"},
-	Prepare: prepareOpencodeLogin,
-	Env:     []string{"OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_MODELS_FETCH=1", "OPENCODE_DISABLE_LSP_DOWNLOAD=1"},
+	Harness:   "opencode",
+	Command:   []string{"opencode", "acp"},
+	Prepare:   prepareOpencodeLogin,
+	ConfigDir: opencodeConfigDir,
+	Env:       []string{"OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_MODELS_FETCH=1", "OPENCODE_DISABLE_LSP_DOWNLOAD=1"},
 	Gateway: func(home, base, model string) ([]string, error) {
 		provider, _, ok := strings.Cut(model, "/")
 		if !ok || provider == "" {
@@ -105,7 +119,7 @@ var opencode = Profile{
 		if err := os.WriteFile(path, config, 0o600); err != nil {
 			return nil, err
 		}
-		return []string{"OPENCODE_CONFIG=" + path, "OPENCODE_DISABLE_PROJECT_CONFIG=1"}, nil
+		return []string{"OPENCODE_CONFIG=" + path, "OPENCODE_CONFIG_DIR=" + opencodeConfigDir(home), "OPENCODE_DISABLE_PROJECT_CONFIG=1"}, nil
 	},
 }
 

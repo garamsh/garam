@@ -1,6 +1,6 @@
 # ADR 0073: A claude-code workspace reads its Claude token from a folder of its own, so the daemon can keep more than one
 
-> Status: accepted; follows ADR 0070 and ADR 0058
+> Status: accepted; follows ADR 0070 and ADR 0058; superseded in part by ADR 0077 (decisions 1 to 4 and 6 to 8: the daemon keeps no Claude token, and an account is a Claude Code configuration folder the person signs in to)
 > Date: 2026-12-12
 
 ## Context

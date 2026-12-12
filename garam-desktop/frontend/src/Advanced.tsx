@@ -5,11 +5,6 @@ import { useT } from "./i18n";
 import type { Core } from "./place";
 import { useUpdates } from "./updates";
 
-// What a downloaded package is checked against: the fingerprint garam.sh
-// publishes beside the download, not one this app holds.
-export const VERIFY_HELP =
-  "Before installing, check the package against the key fingerprint shown on the download page: run gpg --show-keys on its signing-key.asc and compare the fingerprint, then gpg --verify on the package’s signature.";
-
 // Settings › This PC › Advanced: whether the app looks for a newer
 // release, and what it found.
 export function Advanced({
@@ -68,7 +63,7 @@ export function Advanced({
                 {t("advanced.download")}
               </Button>
               <p className="max-w-prose text-xs text-muted-foreground">
-                {VERIFY_HELP}
+                {t("update.verify")}
               </p>
             </>
           )}

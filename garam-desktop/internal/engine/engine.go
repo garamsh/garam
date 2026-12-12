@@ -63,11 +63,11 @@ type Engine struct {
 }
 
 // ErrUnknown is an engine the catalog does not hold.
-var ErrUnknown = errorx.New(errorx.KindInvalidArgument, "garam supports no such engine")
+var ErrUnknown = errorx.NewWithCode(errorx.KindInvalidArgument, "engine.unknown", "garam supports no such engine", nil)
 
 // ErrUnknownModel is a model the engine's catalog entry does not hold.
-var ErrUnknownModel = errorx.New(errorx.KindInvalidArgument,
-	"the engine does not offer that model")
+var ErrUnknownModel = errorx.NewWithCode(errorx.KindInvalidArgument, "engine.unknown_model",
+	"the engine does not offer that model", nil)
 
 // HasModel reports whether model is empty, the engine's own, or one of
 // the engine's models.

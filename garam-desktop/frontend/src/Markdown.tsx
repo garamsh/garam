@@ -2,6 +2,8 @@ import { Check, Copy } from "lucide-react";
 import { Lexer, type Token, type Tokens } from "marked";
 import { type ReactNode, useState } from "react";
 
+import { useT } from "./i18n";
+
 // A body as Markdown. The text is parsed into tokens and each becomes
 // an element; a body's HTML is shown as the text it is and never
 // becomes markup, so there is nothing to sanitize afterwards.
@@ -68,6 +70,7 @@ function inline(tokens: Token[] | undefined): ReactNode[] {
 }
 
 function Code({ text }: { text: string }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <div className="relative">
@@ -76,7 +79,7 @@ function Code({ text }: { text: string }) {
       </pre>
       <button
         type="button"
-        aria-label="Copy code"
+        aria-label={t("markdown.copyCode")}
         className="absolute top-1.5 right-1.5 rounded p-1 text-muted-foreground hover:text-foreground"
         onClick={() => {
           // A copy that throws at once and one that is refused later

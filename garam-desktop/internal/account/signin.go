@@ -49,7 +49,7 @@ func (c *Client) FinishSignIn(ctx context.Context) error {
 	code := c.flow.code
 	c.flow.mu.Unlock()
 	if code == nil {
-		return errorx.New(errorx.KindFailedPrecondition, "no sign-in has been started")
+		return errorx.NewWithCode(errorx.KindFailedPrecondition, "sign_in.not_started", "no sign-in has been started", nil)
 	}
 	if err := c.session.Wait(ctx, code); err != nil {
 		return err

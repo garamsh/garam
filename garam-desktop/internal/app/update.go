@@ -115,11 +115,11 @@ func (s *UpdateService) CheckUpdate(ctx context.Context) (Update, error) {
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return found, errorx.Wrap(err, "read the release list", errorx.KindUnavailable)
+		return found, errorx.WrapWithCode(err, "update.unreadable", "read the release list", nil, errorx.KindUnavailable)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return found, errorx.New(errorx.KindUnavailable, "read the release list: the storage answered "+resp.Status)
+		return found, errorx.NewWithCode(errorx.KindUnavailable, "update.unreadable", "read the release list: the storage answered "+resp.Status, nil)
 	}
 	var list struct {
 		Releases []struct {
@@ -130,7 +130,7 @@ func (s *UpdateService) CheckUpdate(ctx context.Context) (Update, error) {
 		} `json:"releases"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxReleases)).Decode(&list); err != nil {
-		return found, errorx.Wrap(err, "read the release list", errorx.KindUnavailable)
+		return found, errorx.WrapWithCode(err, "update.unreadable", "read the release list", nil, errorx.KindUnavailable)
 	}
 	var best version
 	for _, release := range list.Releases {

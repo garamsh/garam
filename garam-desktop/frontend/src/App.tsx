@@ -26,7 +26,7 @@ import { type MenuId, parsePrefs, type SidebarPrefs } from "./sidebarPrefs";
 import { SignIn } from "./SignIn";
 import { type Star, StarsContext, useStoredStars } from "./stars";
 
-import { useLanguage } from "./i18n";
+import { useLanguage, useT } from "./i18n";
 import { moveStored, useStored } from "./stored";
 import { Toast, type Undoable } from "./Toast";
 import { UpdateNotice } from "./UpdateNotice";
@@ -55,6 +55,7 @@ type View = MenuId | "settings" | "new" | "first";
 // or the sign-in.
 export function App({ core }: { core: Core }) {
   const { refresh: refreshLanguage, forget: forgetLanguage } = useLanguage();
+  const t = useT();
   const { listBots, participants } = core;
   // Absent until the first reads say which screen to open on.
   const [view, setView] = useState<View>();
@@ -153,7 +154,7 @@ export function App({ core }: { core: Core }) {
             setState((state) => ({
               ...state,
               blocked: undefined,
-              failure: message(error),
+              failure: message(error, t),
               busy: false,
             })),
         )
@@ -201,7 +202,9 @@ export function App({ core }: { core: Core }) {
 
   useEffect(() => {
     core.signedIn().then(setSignedIn, (error: unknown) => {
-      setAccountFailure(`Couldn’t read your sign-in: ${message(error)}`);
+      setAccountFailure(
+        t("shell.readSignInFailed", { reason: message(error, t) }),
+      );
     });
   }, [core]);
   useEffect(() => {
@@ -217,7 +220,9 @@ export function App({ core }: { core: Core }) {
         },
         (error: unknown) => {
           if (!current) return;
-          setPersonFailure(`Couldn’t read who is signed in: ${message(error)}`);
+          setPersonFailure(
+            t("shell.readPersonFailed", { reason: message(error, t) }),
+          );
           next = setTimeout(read, REFRESH_MS);
         },
       );
@@ -275,7 +280,9 @@ export function App({ core }: { core: Core }) {
         connection.reset();
       },
       (error: unknown) => {
-        setAccountFailure(`Couldn’t sign out: ${message(error)}`);
+        setAccountFailure(
+          t("shell.signOutFailed", { reason: message(error, t) }),
+        );
       },
     );
   };
@@ -361,7 +368,7 @@ export function App({ core }: { core: Core }) {
     setUndo(undefined);
     setUndoFailure(undefined);
     core.start(name).then(retry, (error: unknown) => {
-      setUndoFailure(`Couldn’t undo: ${message(error)}`);
+      setUndoFailure(t("shell.undoFailed", { reason: message(error, t) }));
     });
   };
 
@@ -534,6 +541,7 @@ function Content({
   admitAsked: { current: boolean };
   newBot: () => void;
 }) {
+  const t = useT();
   if (blocked) {
     const again = { retry, busy, detail: blocked.detail };
     if (blocked.state === "down") return <ServiceDown {...again} core={core} />;
@@ -553,13 +561,13 @@ function Content({
     return (
       <div className="flex flex-col items-start gap-3 pt-8">
         <h1 className="text-2xl font-bold tracking-tight">
-          Couldn’t check the bots on this PC
+          {t("shell.checkFailedTitle")}
         </h1>
         <p role="alert" className="text-sm text-muted-foreground">
           {failure}
         </p>
         <Button onClick={retry} disabled={busy}>
-          {busy ? "Checking…" : "Try again"}
+          {busy ? t("shell.checking") : t("shell.tryAgain")}
         </Button>
       </div>
     );
@@ -568,15 +576,14 @@ function Content({
   const registered =
     connected || (at.step === "held" && at.registration.state === "Registered");
   const empty = registered
-    ? { detail: "This PC is connected. Put a bot on it from garam." }
+    ? { detail: t("shell.emptyConnected") }
     : {
-        detail: "Connect this PC to garam, then put a bot on it from garam",
+        detail: t("shell.emptyNotConnected"),
         action: signedIn && connected === false && (
           <div className="flex flex-col items-start gap-2">
-            <Button onClick={connect}>Connect this PC</Button>
+            <Button onClick={connect}>{t("shell.connectPc")}</Button>
             <p className="text-xs text-muted-foreground">
-              Already connected this PC? Don’t connect it again; put a bot on it
-              from garam.
+              {t("shell.alreadyConnected")}
             </p>
           </div>
         ),
@@ -585,7 +592,7 @@ function Content({
     <>
       {failure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t check just now: {failure}
+          {t("shell.checkFailedNow", { reason: failure })}
         </p>
       )}
       <ClaudeLogin core={core} waiting={read.bots.some(waitsForModel)} />
@@ -613,9 +620,10 @@ function Content({
 }
 
 function Loading() {
+  const t = useT();
   return (
     <div role="status" aria-busy className="flex flex-col gap-4 pt-2">
-      <span className="sr-only">Checking the bots on this PC</span>
+      <span className="sr-only">{t("shell.checkingBots")}</span>
       <div className="flex items-center gap-4">
         <Skeleton className="size-11 rounded-full" />
         <Skeleton className="h-8 w-64" />

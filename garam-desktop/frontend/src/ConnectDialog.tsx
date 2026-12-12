@@ -16,6 +16,8 @@ import {
   RegistrationState,
 } from "./account";
 import { Disclosure } from "./Disclosure";
+import { useT } from "./i18n";
+import type { Word } from "./messages.en";
 import { message } from "./message";
 import type { Core } from "./place";
 import type { PcConnection } from "./useConnection";
@@ -31,6 +33,7 @@ export function ConnectDialog({
   connection: PcConnection;
   close: () => void;
 }) {
+  const t = useT();
   // The name asked for, said while the place is being created.
   const [asked, setAsked] = useState("");
   const send = (org: string, name: string) => {
@@ -45,8 +48,8 @@ export function ConnectDialog({
     ended || at.step === "form"
       ? undefined
       : at.step === "held"
-        ? `Setting up ${at.place} on this PC…`
-        : `Creating ${asked || "this PC"} in garam…`;
+        ? t("connect.settingUp", { place: at.place })
+        : t("connect.creating", { name: asked || t("connect.thisPc") });
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent className="gap-3 p-6 sm:max-w-lg" showCloseButton={false}>
@@ -102,15 +105,15 @@ function Heading({ title, children }: { title: string; children: ReactNode }) {
 }
 
 const REFUSALS = {
-  noOrg: {
-    title: "You’re not in an organization yet",
-    body: "A PC is connected to an organization, and you aren’t in one yet. Create one in garam, or ask someone to invite you, then try again.",
+  [OrgsState.OrgsNone]: {
+    title: "connect.noOrgTitle",
+    body: "connect.noOrgBody",
   },
-  notAllowed: {
-    title: "You can’t connect a PC",
-    body: "None of your organizations lets you run bots on your own PC. Ask an owner of one to allow it, then try again.",
+  [OrgsState.OrgsNotAllowed]: {
+    title: "connect.notAllowedTitle",
+    body: "connect.notAllowedBody",
   },
-};
+} as const;
 
 function Form({
   core,
@@ -123,6 +126,7 @@ function Form({
   connect: (org: string, name: string) => void;
   close: () => void;
 }) {
+  const t = useT();
   const [orgs, setOrgs] = useState<Orgs>();
   const [unread, setUnread] = useState<string>();
   const [attempt, setAttempt] = useState(0);
@@ -135,7 +139,7 @@ function Form({
     setOrgs(undefined);
     core.orgs().then(
       (answer) => current && setOrgs(answer),
-      (error: unknown) => current && setUnread(message(error)),
+      (error: unknown) => current && setUnread(message(error, t)),
     );
     // Without a host name the field stays empty, which the core reads
     // as the host name.
@@ -157,9 +161,9 @@ function Form({
     const { title, body } = REFUSALS[orgs.state];
     return (
       <>
-        <Heading title={title}>{body}</Heading>
-        <Buttons close={close} dismiss="Cancel">
-          <Button onClick={again}>Try again</Button>
+        <Heading title={t(title)}>{t(body)}</Heading>
+        <Buttons close={close} dismiss="cancel">
+          <Button onClick={again}>{t("connect.tryAgain")}</Button>
         </Buttons>
       </>
     );
@@ -171,29 +175,26 @@ function Form({
   };
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <Heading title="Connect this PC">
-        Bots you put here run on this PC and use its CPU and memory while it is
-        on.
-      </Heading>
+      <Heading title={t("connect.title")}>{t("connect.about")}</Heading>
       {unread ? (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read your organizations: {unread}
+          {t("connect.orgsFailed", { reason: unread })}
         </p>
       ) : orgs?.orgs?.length === 1 ? (
         <p className="flex flex-col gap-1.5 text-sm font-medium">
-          Organization
+          {t("connect.organization")}
           <span className="font-normal">{orgs.orgs[0]!.name}</span>
         </p>
       ) : (
         <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Organization
+          {t("connect.organization")}
           <select
             value={chosen ?? ""}
             onChange={(event) => setOrg(event.target.value)}
             disabled={!orgs}
             className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
           >
-            {!orgs && <option value="">Loading…</option>}
+            {!orgs && <option value="">{t("connect.loading")}</option>}
             {orgs?.orgs?.map(({ id, name }) => (
               <option key={id} value={id}>
                 {name}
@@ -203,30 +204,30 @@ function Form({
         </label>
       )}
       <label className="flex flex-col gap-1.5 text-sm font-medium">
-        Name of this PC
+        {t("connect.name")}
         <Input
           value={name}
           onChange={(event) => setName(event.target.value)}
-          placeholder="This PC’s host name"
+          placeholder={t("connect.namePlaceholder")}
           className="font-normal"
         />
       </label>
       {failure && (
         <div className="flex flex-col gap-1">
           <p role="alert" className="text-sm text-danger">
-            Couldn’t connect this PC. Try again.
+            {t("connect.failed")}
           </p>
-          <Disclosure label="Details">{failure}</Disclosure>
+          <Disclosure label={t("connect.details")}>{failure}</Disclosure>
         </div>
       )}
-      <Buttons close={close} dismiss="Cancel">
+      <Buttons close={close} dismiss="cancel">
         {unread ? (
           <Button type="button" onClick={again}>
-            Try again
+            {t("connect.tryAgain")}
           </Button>
         ) : (
           <Button type="submit" disabled={chosen === undefined}>
-            Connect
+            {t("connect.connect")}
           </Button>
         )}
       </Buttons>
@@ -236,18 +237,19 @@ function Form({
 
 function Buttons({
   close,
-  dismiss = "Close",
+  dismiss = "close",
   children,
 }: {
   close: () => void;
   // The word of the button that closes the dialog.
-  dismiss?: "Close" | "Cancel";
+  dismiss?: "close" | "cancel";
   children?: ReactNode;
 }) {
+  const t = useT();
   return (
     <div className="flex justify-end gap-2">
       <Button type="button" variant="outline" onClick={close}>
-        {dismiss}
+        {t(dismiss === "close" ? "connect.close" : "connect.cancel")}
       </Button>
       {children}
     </div>
@@ -265,9 +267,10 @@ function Waiting({
   again: () => void;
   close: () => void;
 }) {
+  const t = useT();
   return (
     <>
-      <Heading title="Connecting this PC">
+      <Heading title={t("connect.connecting")}>
         <span role="status" className="flex items-center gap-2">
           <LoaderCircleIcon
             aria-hidden
@@ -278,38 +281,36 @@ function Waiting({
       </Heading>
       {failure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t check just now: {failure}
+          {t("connect.checkFailed", { reason: failure })}
         </p>
       )}
       <Buttons close={close}>
-        {failure && <Button onClick={again}>Try again</Button>}
+        {failure && <Button onClick={again}>{t("connect.tryAgain")}</Button>}
       </Buttons>
     </>
   );
 }
 
 // The title and sentence of each state that ends the waiting.
-function words(state: Ending, place: string) {
+function words(
+  state: Ending,
+  place: string,
+  t: (word: Word, values?: Record<string, string>) => string,
+) {
   switch (state) {
     case RegistrationState.RegistrationRegistered:
-      return ["This PC is connected", `Put a bot on ${place} from garam.`];
+      return [
+        t("connect.connectedTitle"),
+        t("connect.connectedBody", { place }),
+      ];
     case RegistrationState.RegistrationFailed:
-      return [
-        "Couldn’t connect this PC",
-        "Check the garam bot service on this PC, then try again.",
-      ];
+      return [t("connect.failedTitle"), t("connect.failedBody")];
     case RegistrationState.RegistrationExpired:
-      return [
-        "The request ran out of time",
-        "Nothing on this PC picked it up. Check that the garam bot service is running, then try again.",
-      ];
+      return [t("connect.expiredTitle"), t("connect.expiredBody")];
     case RegistrationState.RegistrationUnknown:
     // Go's zero value, which the daemon never answers.
     case RegistrationState.$zero:
-      return [
-        "Still connecting",
-        "The garam bot service reports a step this app does not know. Updating garam may show it.",
-      ];
+      return [t("connect.unknownTitle"), t("connect.unknownBody")];
     default:
       return state satisfies never;
   }
@@ -330,24 +331,27 @@ function Ended({
   again: () => void;
   close: () => void;
 }) {
-  const [title, body] = words(state, place);
+  const t = useT();
+  const [title, body] = words(state, place, t);
   const over = state === "Failed" || state === "Expired";
   const openGaram = () => void core.web().then(core.openLink);
   return (
     <>
       <Heading title={title!}>{body}</Heading>
       {said && state !== "Registered" && (
-        <Disclosure label="Details">{said}</Disclosure>
+        <Disclosure label={t("connect.details")}>{said}</Disclosure>
       )}
       {failure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t check just now: {failure}
+          {t("connect.checkFailed", { reason: failure })}
         </p>
       )}
       <Buttons close={close}>
-        {(over || failure) && <Button onClick={again}>Try again</Button>}
+        {(over || failure) && (
+          <Button onClick={again}>{t("connect.tryAgain")}</Button>
+        )}
         {state === "Registered" && (
-          <Button onClick={openGaram}>Open garam</Button>
+          <Button onClick={openGaram}>{t("connect.openGaram")}</Button>
         )}
       </Buttons>
     </>

@@ -139,6 +139,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "place.starting": "시작하는 중…",
   "place.start": "서비스 시작",
   "place.whatHappened": "무슨 일이 있었나요?",
+  "place.passwordOnce": "비밀번호를 한 번 묻습니다.",
   "place.asksPassword": "비밀번호를 한 번 요청합니다.",
   "place.startFromTerminal": "{reason} 터미널에서 직접 시작할 수 있습니다:",
   "place.noPkexec": "이 PC에서는 비밀번호를 요청할 수 없습니다.",

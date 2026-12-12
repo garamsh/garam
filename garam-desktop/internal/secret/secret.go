@@ -113,33 +113,33 @@ type Response struct {
 var (
 	// ErrNoName is a secret without a name, or one longer than
 	// MaxNameRunes.
-	ErrNoName = errorx.New(errorx.KindInvalidArgument, "a secret needs a name of at most 200 characters")
+	ErrNoName = errorx.NewWithCode(errorx.KindInvalidArgument, "secret.name_required", "a secret needs a name of at most 200 characters", nil)
 	// ErrNoValue is a secret added without a value, or with one longer
 	// than MaxValueBytes.
-	ErrNoValue = errorx.New(errorx.KindInvalidArgument, "a secret needs a value of at most 16 KiB")
+	ErrNoValue = errorx.NewWithCode(errorx.KindInvalidArgument, "secret.value_required", "a secret needs a value of at most 16 KiB", nil)
 	// ErrSite is a site that is not a host, or *. and a domain, with an
 	// optional port, or more sites than MaxSites.
-	ErrSite = errorx.New(errorx.KindInvalidArgument,
-		"a site is a host name or address, or *. and a domain, with :port where it is not 443; at most 64")
+	ErrSite = errorx.NewWithCode(errorx.KindInvalidArgument, "secret.site",
+		"a site is a host name or address, or *. and a domain, with :port where it is not 443; at most 64", nil)
 	// ErrEnv is an environment variable's name that is not a letter or
 	// _ and then letters, digits or _, at most 128, or that the bot's
 	// harness reserves (ENV-1 of interface 2).
 	ErrEnv = errorx.New(errorx.KindInvalidArgument,
 		"an environment variable is named by a letter or _, then letters, digits or _, at most 128, and is not one the harness reserves")
 	// ErrNotFound is a secret the hub does not hold.
-	ErrNotFound = errorx.New(errorx.KindNotFound, "no such secret")
+	ErrNotFound = errorx.NewWithCode(errorx.KindNotFound, "secret.not_found", "no such secret", nil)
 	// ErrTaken is an identifier another secret holds.
-	ErrTaken = errorx.New(errorx.KindAlreadyExists, "the identifier is taken")
+	ErrTaken = errorx.NewWithCode(errorx.KindAlreadyExists, "secret.taken", "the identifier is taken", nil)
 
 	// ErrNoKeyring is a computer where no Secret Service keyring
 	// answers, which keeps no secret.
-	ErrNoKeyring = errorx.New(errorx.KindUnavailable,
-		"no Secret Service keyring answers on this computer, and a secret is kept only with one")
+	ErrNoKeyring = errorx.NewWithCode(errorx.KindUnavailable, "secret.no_keyring",
+		"no Secret Service keyring answers on this computer, and a secret is kept only with one", nil)
 	// ErrKeyringLocked is a keyring that stayed locked.
-	ErrKeyringLocked = errorx.New(errorx.KindUnavailable, "the Secret Service keyring is locked")
+	ErrKeyringLocked = errorx.NewWithCode(errorx.KindUnavailable, "secret.keyring_locked", "the Secret Service keyring is locked", nil)
 	// ErrKeyring is a keyring that refused to keep, read or delete a
 	// value.
-	ErrKeyring = errorx.New(errorx.KindUnavailable, "the Secret Service keyring refused")
+	ErrKeyring = errorx.NewWithCode(errorx.KindUnavailable, "secret.keyring_refused", "the Secret Service keyring refused", nil)
 	// ErrValueGone is a secret whose value the keyring no longer holds.
 	ErrValueGone = errorx.New(errorx.KindFailedPrecondition,
 		"the keyring no longer holds the secret's value; the owner sets it again")

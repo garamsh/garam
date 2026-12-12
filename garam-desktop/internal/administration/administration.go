@@ -12,7 +12,7 @@ import (
 
 // ErrSignedOut is no account signed in, which has no organization to
 // read.
-var ErrSignedOut = errorx.New(errorx.KindUnauthenticated, "sign in to read the organization")
+var ErrSignedOut = errorx.NewWithCode(errorx.KindUnauthenticated, "organization.signed_out", "sign in to read the organization", nil)
 
 // Policy is one permission rule of the organization.
 type Policy struct {

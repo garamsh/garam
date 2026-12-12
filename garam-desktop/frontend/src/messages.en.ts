@@ -3,6 +3,7 @@ import { inboxEn } from "./messages.inbox.en";
 import { settingsEn } from "./messages.settings.en";
 import { botsEn } from "./messages.bots.en";
 import { chatEn } from "./messages.chat.en";
+import { shellEn } from "./messages.shell.en";
 
 // The app's words in English, the language every other is written from.
 // A key is where the word is used; {name} is filled in by the caller.
@@ -278,6 +279,7 @@ export const en = {
   ...botsEn,
   ...docsEn,
   ...inboxEn,
+  ...shellEn,
 } as const;
 
 // A word of the app.

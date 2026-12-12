@@ -137,6 +137,7 @@ export const botsEn = {
   "place.starting": "Starting…",
   "place.start": "Start the service",
   "place.whatHappened": "What happened?",
+  "place.passwordOnce": "Asks for your password once.",
   "place.asksPassword": "Asks for your password once.",
   "place.startFromTerminal": "{reason} You can start it from a terminal:",
   "place.noPkexec": "This PC can’t ask for your password here.",

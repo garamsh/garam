@@ -88,6 +88,8 @@ type errorx struct {
 	message string
 	cause   error
 	reason  Reason
+	code    string
+	params  map[string]string
 }
 
 // Reason is a stable, documented code a client may branch on, where the
@@ -132,6 +134,53 @@ func ReasonOf(err error) (Reason, bool) {
 		err = errors.Unwrap(err)
 	}
 	return Reason{}, false
+}
+
+// NewWithCode constructs an error with a fixed kind and message that
+// also carries a code: a stable name (lower case, dot-separated, such as
+// "secret.taken") a client words in its own language where it has words
+// for it. The message stays the English text of an error no client
+// words. params fill the placeholders of the client's words and are
+// read as they were given.
+//
+// A code and its params leave the process for the page as they are:
+// params never hold a secret, a token or a password, nor text the
+// person has not seen.
+func NewWithCode(kind Kind, code, message string, params map[string]string) Error {
+	return &errorx{kind: kind, message: message, code: code, params: params}
+}
+
+// WrapWithCode is Wrap for an error that carries a code of its own:
+// the cause stays in the chain and the kind is taken from it unless
+// given. The same care applies to params as in [NewWithCode]. It
+// returns nil for a nil err.
+func WrapWithCode(err error, code, message string, params map[string]string, kind ...Kind) Error {
+	if err == nil {
+		return nil
+	}
+	k := KindOf(err)
+	if len(kind) > 0 {
+		k = kind[0]
+	}
+	return &errorx{kind: k, message: message, cause: err, code: code, params: params}
+}
+
+// CodeOf returns the code, and the params, of the first error in the
+// chain carrying one, and false where none does. Wrapping an error
+// keeps its code, so a caller's context does not hide it. It reads
+// through errors.Join and wrappers of several errors too.
+func CodeOf(err error) (string, map[string]string, bool) {
+	for err != nil {
+		var e *errorx
+		if !errors.As(err, &e) {
+			return "", nil, false
+		}
+		if e.code != "" {
+			return e.code, e.params, true
+		}
+		err = e.cause
+	}
+	return "", nil, false
 }
 
 // Wrap appends a context message to an error chain. Kind is taken

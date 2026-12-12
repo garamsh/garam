@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 
+import { useT } from "./i18n";
+
 // A pause just asked for, which Start takes back.
 export interface Undoable {
   name: string;
@@ -17,6 +19,7 @@ export function Toast({
   undo: (name: string) => void;
   dismiss: () => void;
 }) {
+  const t = useT();
   useEffect(() => {
     const gone = setTimeout(dismiss, STAYS_MS);
     return () => clearTimeout(gone);
@@ -32,7 +35,7 @@ export function Toast({
         onClick={() => undo(done.name)}
         className="font-semibold underline-offset-4 hover:underline"
       >
-        Undo
+        {t("toast.undo")}
       </button>
     </div>
   );

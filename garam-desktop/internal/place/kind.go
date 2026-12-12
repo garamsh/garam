@@ -31,11 +31,11 @@ const (
 var Kinds = []WorkspaceKind{KindHostSandbox, KindContainer, KindMvmd}
 
 // ErrNoKind is a kind that is none of Kinds.
-var ErrNoKind = errorx.New(errorx.KindInvalidArgument, "that is not a kind of workspace")
+var ErrNoKind = errorx.NewWithCode(errorx.KindInvalidArgument, "workspace.kind_unknown", "that is not a kind of workspace", nil)
 
 // ErrKindNotReady is a kind whose provider the place does not hold, or
 // holds and cannot run.
-var ErrKindNotReady = errorx.New(errorx.KindFailedPrecondition, "this PC cannot run that kind of workspace")
+var ErrKindNotReady = errorx.NewWithCode(errorx.KindFailedPrecondition, "workspace.kind_not_ready", "this PC cannot run that kind of workspace", nil)
 
 // Valid reports whether k is one of Kinds.
 func (k WorkspaceKind) Valid() bool { return slices.Contains(Kinds, k) }

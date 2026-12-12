@@ -434,3 +434,101 @@ func TestCreateRefusesAnImageThatRunsAsRoot(t *testing.T) {
 	_, err = f.provider.Get(t.Context(), "one")
 	assert.ErrorIs(t, err, v1alpha1.ErrNotFound, "a refused Create leaves nothing behind")
 }
+
+// legacyWorkspace makes a workspace and rewrites its objects to the keys the provider wrote before
+// #2600, as a cluster that predates the rename holds it.
+func legacyWorkspace(t *testing.T, f *fixture, name v1alpha1.Name) {
+	t.Helper()
+	ctx := t.Context()
+	_, _, err := f.provider.Create(ctx, name, testSpec())
+	require.NoError(t, err)
+	claims := f.kube.CoreV1().PersistentVolumeClaims(testNamespace)
+	claim, err := claims.Get(ctx, string(name), metav1.GetOptions{})
+	require.NoError(t, err)
+	claim.Labels = map[string]string{legacyLabelWorkspace: string(name)}
+	claim.Annotations = map[string]string{
+		legacyAnnotationSpec:    claim.Annotations[annotationSpec],
+		legacyAnnotationDesired: claim.Annotations[annotationDesired],
+	}
+	_, err = claims.Update(ctx, claim, metav1.UpdateOptions{})
+	require.NoError(t, err)
+	pod, err := f.kube.CoreV1().Pods(testNamespace).Get(ctx, string(name), metav1.GetOptions{})
+	require.NoError(t, err)
+	pod.Labels = map[string]string{legacyLabelWorkspace: string(name)}
+	_, err = f.kube.CoreV1().Pods(testNamespace).Update(ctx, pod, metav1.UpdateOptions{})
+	require.NoError(t, err)
+	policies := f.kube.NetworkingV1().NetworkPolicies(testNamespace)
+	policy, err := policies.Get(ctx, string(name), metav1.GetOptions{})
+	require.NoError(t, err)
+	policy.Spec.PodSelector.MatchLabels = map[string]string{legacyLabelWorkspace: string(name)}
+	_, err = policies.Update(ctx, policy, metav1.UpdateOptions{})
+	require.NoError(t, err)
+}
+
+func TestCreateAdoptsAWorkspaceMadeUnderTheOldKeys(t *testing.T) {
+	f := newFixture(t, false, false)
+	ctx := t.Context()
+	legacyWorkspace(t, f, "old")
+
+	ws, created, err := f.provider.Create(ctx, "old", testSpec())
+	require.NoError(t, err)
+	assert.False(t, created)
+	assert.Equal(t, v1alpha1.Name("old"), ws.Name)
+
+	claim, err := f.kube.CoreV1().PersistentVolumeClaims(testNamespace).Get(ctx, "old", metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{labelWorkspace: "old"}, claim.Labels)
+	assert.Equal(t, desiredRunning, claim.Annotations[annotationDesired])
+	assert.NotEmpty(t, claim.Annotations[annotationSpec])
+	assert.NotContains(t, claim.Annotations, legacyAnnotationSpec)
+	assert.NotContains(t, claim.Annotations, legacyAnnotationDesired)
+	pod, err := f.kube.CoreV1().Pods(testNamespace).Get(ctx, "old", metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{labelWorkspace: "old"}, pod.Labels)
+	policy, err := f.kube.NetworkingV1().NetworkPolicies(testNamespace).Get(ctx, "old", metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Equal(t, workspaceLabels("old"), policy.Spec.PodSelector.MatchLabels)
+
+	_, created, err = f.provider.Create(ctx, "old", testSpec())
+	require.NoError(t, err)
+	assert.False(t, created)
+}
+
+func TestListAdoptsWorkspacesMadeUnderTheOldKeys(t *testing.T) {
+	f := newFixture(t, false, false)
+	legacyWorkspace(t, f, "old")
+
+	list, err := f.provider.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	assert.Equal(t, v1alpha1.Name("old"), list[0].Name)
+}
+
+func TestCreateStillRefusesAClaimOfAnotherCreator(t *testing.T) {
+	for name, labels := range map[string]map[string]string{
+		"no label":              nil,
+		"old label of a name":   {legacyLabelWorkspace: "someone-else"},
+		"new label of a name":   {labelWorkspace: "someone-else"},
+		"unrelated label":       {"app": "other"},
+		"old label, other name": {legacyLabelWorkspace: "x"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t, false, false)
+			ctx := t.Context()
+			foreign := &corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{
+				Name: "taken", Namespace: testNamespace, Labels: labels,
+				Annotations: map[string]string{legacyAnnotationSpec: "{}"},
+			}}
+			_, err := f.kube.CoreV1().PersistentVolumeClaims(testNamespace).Create(ctx, foreign, metav1.CreateOptions{})
+			require.NoError(t, err)
+
+			_, _, err = f.provider.Create(ctx, "taken", testSpec())
+			require.ErrorIs(t, err, v1alpha1.ErrConflict)
+			assert.Contains(t, err.Error(), "another creator")
+
+			got, err := f.kube.CoreV1().PersistentVolumeClaims(testNamespace).Get(ctx, "taken", metav1.GetOptions{})
+			require.NoError(t, err)
+			assert.Equal(t, labels, got.Labels, "a foreign claim is left as it was")
+		})
+	}
+}

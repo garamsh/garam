@@ -88,7 +88,7 @@ func (p *Provider) GetSnapshot(ctx context.Context, name v1alpha1.Name) (v1alpha
 
 		return v1alpha1.Snapshot{}, fmt.Errorf("get snapshot %s: %w", name, err)
 	}
-	if object.GetLabels()[labelWorkspace] == "" {
+	if workspaceOfLabels(object.GetLabels()) == "" {
 		return v1alpha1.Snapshot{}, fmt.Errorf("%w: snapshot %s", v1alpha1.ErrNotFound, name)
 	}
 
@@ -149,7 +149,7 @@ func snapshotOf(object *unstructured.Unstructured) v1alpha1.Snapshot {
 	disk, _ := strconv.ParseUint(object.GetAnnotations()[annotationDiskBytes], 10, 64)
 	snap := v1alpha1.Snapshot{
 		Name:      v1alpha1.Name(object.GetName()),
-		Workspace: v1alpha1.Name(object.GetLabels()[labelWorkspace]),
+		Workspace: v1alpha1.Name(workspaceOfLabels(object.GetLabels())),
 		DiskBytes: disk,
 		Phase:     v1alpha1.SnapshotPending,
 	}

@@ -5,6 +5,7 @@ import * as AccountService from "./accountservice.js";
 import * as AdministrationService from "./administrationservice.js";
 import * as AutomationService from "./automationservice.js";
 import * as BotPermissionService from "./botpermissionservice.js";
+import * as BotRequestService from "./botrequestservice.js";
 import * as BotStatusService from "./botstatusservice.js";
 import * as ClusterService from "./clusterservice.js";
 import * as ConnectorService from "./connectorservice.js";
@@ -30,6 +31,7 @@ export {
     AdministrationService,
     AutomationService,
     BotPermissionService,
+    BotRequestService,
     BotStatusService,
     ClusterService,
     ConnectorService,

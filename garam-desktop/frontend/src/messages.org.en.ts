@@ -41,4 +41,14 @@ export const orgEn = {
   "offer.noOrganization": "Join an organization to offer a bot.",
   "offer.failed": "Couldn’t offer the bot: {reason}",
   "offer.sent": "Offered to {organization}. It waits for an administrator.",
+  "orgBots.asked":
+    "{requester} of {organization} asks you to create a bot named {name}.",
+  "orgBots.soul": "What it starts from",
+  "orgBots.accept": "Accept",
+  "orgBots.refuse": "Refuse",
+  "orgBots.acceptFailed": "Couldn’t accept the request: {reason}",
+  "orgBots.refuseFailed": "Couldn’t refuse the request: {reason}",
+  "orgBots.accepted":
+    "Accepted. {name} belongs to {organization}; hosting it on this PC is not available yet.",
+  "orgBots.state.asked": "Asked",
 } as const;

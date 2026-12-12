@@ -48,6 +48,33 @@ export interface Bot {
 }
 
 /**
+ * BotRequest is a bot an organization asked a person to create: the
+ * name and the SOUL it starts from, which never change (#2794).
+ */
+export interface BotRequest {
+    "id": string;
+
+    /**
+     * Organization is the organization's slug.
+     */
+    "organization": string;
+    "name": string;
+    "soul": string;
+
+    /**
+     * RequestedBy is the name of the administrator who asked.
+     */
+    "requestedBy": string;
+
+    /**
+     * State is asked, accepted, refused, withdrawn or lapsed.
+     */
+    "state": string;
+    "createdAt": string;
+    "expiresAt": string;
+}
+
+/**
  * Cluster names a place the person's bots are placed: the default
  * cluster, which is the zero value, or a cluster the person registered
  * as an installation of their own (ADR-0254).

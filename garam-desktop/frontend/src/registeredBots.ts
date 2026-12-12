@@ -1,9 +1,14 @@
-import { RegisteredBotService } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import {
+  BotRequestService,
+  RegisteredBotService,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import type { BotRequest as BotRequestOf } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/account";
 import type * as registeredbot from "../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
 
 // The types of what the registered bots take and answer are generated
 // from the core's Go types (make -C garam-desktop gen); these are the
 // page's names for them.
+export type BotRequest = BotRequestOf;
 export type Registration = registeredbot.Registration;
 export { State as RegistrationState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
 
@@ -29,6 +34,12 @@ export const registeredBotCore = {
   refreshRegistrations: async () => {
     await RegisteredBotService.Refresh();
   },
+  // The bots organizations asked the person to create, which wait for
+  // an answer (#2794).
+  botRequests: async () => (await BotRequestService.List()) ?? [],
+  // Accepts a request: the bot belongs to the organization.
+  acceptBotRequest: async (id: string) => await BotRequestService.Accept(id),
+  refuseBotRequest: async (id: string) => await BotRequestService.Refuse(id),
   // Ends a registration with the organization. The registered bot is
   // removed from this PC; a bot of the owner's that was its SOUL is
   // not touched.

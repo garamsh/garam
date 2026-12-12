@@ -14,7 +14,11 @@ import { useT } from "./i18n";
 import { InColumn } from "./ListColumn";
 import { message } from "./message";
 import type { Core } from "./place";
-import { type Registration, RegistrationState } from "./registeredBots";
+import {
+  type BotRequest,
+  type Registration,
+  RegistrationState,
+} from "./registeredBots";
 import { useRead } from "./useRead";
 import { usePolled } from "./usePolled";
 
@@ -45,6 +49,10 @@ export function OrgBots({
   // Reading the invitations stores the invited ones, so the next read of
   // the registrations lists them.
   const invited = useRead(core.invitations);
+  // The bots this organization asked the person to create.
+  const requested = useRead(core.botRequests);
+  const asked = (requested.data ?? []).filter((q) => q.organization === org.id);
+  const [notice, setNotice] = useState<string>();
   const [selected, setSelected] = useState<string>();
   const here = (data ?? []).filter(
     (r) =>
@@ -52,9 +60,13 @@ export function OrgBots({
   );
   const active = here.filter((r) => r.state === RegistrationState.StateActive);
   const waiting = here.filter((r) => r.state !== RegistrationState.StateActive);
-  const chosen = offering
+  const chosenRequest = offering
     ? undefined
-    : (here.find((r) => r.id === selected) ?? here[0]);
+    : asked.find((q) => q.id === selected);
+  const chosen =
+    offering || chosenRequest
+      ? undefined
+      : (here.find((r) => r.id === selected) ?? here[0]);
   const choose = (id: string) => {
     setOffering(false);
     setSelected(id);
@@ -62,6 +74,7 @@ export function OrgBots({
   const done = () => {
     refresh();
     invited.refresh();
+    requested.refresh();
   };
   return (
     <div className="flex min-h-0 flex-1">
@@ -72,17 +85,25 @@ export function OrgBots({
         >
           <Group
             title={t("orgBots.active", { name: org.name })}
-            rows={active}
+            rows={active.map(row)}
             chosen={chosen?.id}
             choose={choose}
           />
           <Group
             title={t("orgBots.waiting")}
-            rows={waiting}
-            chosen={chosen?.id}
+            rows={[
+              ...asked.map((q) => ({
+                id: q.id,
+                name: q.name,
+                avatar: q.name,
+                word: "orgBots.state.asked" as const,
+              })),
+              ...waiting.map(row),
+            ]}
+            chosen={chosenRequest?.id ?? chosen?.id}
             choose={choose}
           />
-          {here.length === 0 && (
+          {here.length + asked.length === 0 && (
             <p className="px-2 text-sm text-muted-foreground">
               {t("orgBots.none")}
             </p>
@@ -97,6 +118,11 @@ export function OrgBots({
             })}
           </p>
         )}
+        {notice && (
+          <p role="status" className="text-sm">
+            {notice}
+          </p>
+        )}
         {offering ? (
           <OfferForm
             core={core}
@@ -107,6 +133,24 @@ export function OrgBots({
               done();
               setOffering(false);
               setSelected(r.id);
+            }}
+          />
+        ) : chosenRequest ? (
+          <RequestCard
+            key={chosenRequest.id}
+            core={core}
+            org={org}
+            request={chosenRequest}
+            decided={(accepted) => {
+              setNotice(
+                accepted
+                  ? t("orgBots.accepted", {
+                      name: chosenRequest.name,
+                      organization: org.name,
+                    })
+                  : undefined,
+              );
+              done();
             }}
           />
         ) : chosen ? (
@@ -126,6 +170,20 @@ export function OrgBots({
   );
 }
 
+type Row = {
+  id: string;
+  name: string;
+  avatar: string;
+  word: ReturnType<typeof stateWord> | "orgBots.state.asked";
+};
+
+const row = (r: Registration): Row => ({
+  id: r.id,
+  name: r.name,
+  avatar: r.bot || r.slug,
+  word: stateWord(r.state),
+});
+
 function Group({
   title,
   rows,
@@ -133,7 +191,7 @@ function Group({
   choose,
 }: {
   title: string;
-  rows: Registration[];
+  rows: Row[];
   chosen?: string;
   choose: (id: string) => void;
 }) {
@@ -153,13 +211,11 @@ function Group({
               aria-current={r.id === chosen || undefined}
               className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-muted/50 ${r.id === chosen ? "bg-muted" : ""}`}
             >
-              <HubAvatar id={r.bot || r.slug} size={28} />
+              <HubAvatar id={r.avatar} size={28} />
               <span className="min-w-0 flex-1 truncate text-sm font-semibold">
                 {r.name}
               </span>
-              <span className="text-xs text-muted-foreground">
-                {t(stateWord(r.state))}
-              </span>
+              <span className="text-xs text-muted-foreground">{t(r.word)}</span>
             </button>
           </li>
         ))}
@@ -176,6 +232,83 @@ const stateWord = (state: RegistrationState) =>
       : state === RegistrationState.StateActive
         ? "orgBots.state.active"
         : "orgBots.state.ended";
+
+// A bot the organization asked the person to create: its name and SOUL,
+// which never change, and the answer.
+function RequestCard({
+  core,
+  org,
+  request: q,
+  decided,
+}: {
+  core: Core;
+  org: { id: string; name: string };
+  request: BotRequest;
+  decided: (accepted: boolean) => void;
+}) {
+  const t = useT();
+  const [working, setWorking] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const answer = (accept: boolean) => {
+    setWorking(true);
+    setFailure(undefined);
+    (accept ? core.acceptBotRequest(q.id) : core.refuseBotRequest(q.id)).then(
+      () => {
+        setWorking(false);
+        decided(accept);
+      },
+      (error: unknown) => {
+        setFailure(
+          t(accept ? "orgBots.acceptFailed" : "orgBots.refuseFailed", {
+            reason: message(error, t),
+          }),
+        );
+        setWorking(false);
+      },
+    );
+  };
+  return (
+    <section className="flex max-w-xl flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <HubAvatar id={q.name} size={40} />
+        <h1 className="min-w-0 truncate text-xl font-bold">{q.name}</h1>
+      </div>
+      <p className="text-sm">
+        {t("orgBots.asked", {
+          requester: q.requestedBy,
+          organization: org.name,
+          name: q.name,
+        })}
+      </p>
+      <div className="flex flex-col gap-1">
+        <h2 className="text-xs font-semibold text-muted-foreground">
+          {t("orgBots.soul")}
+        </h2>
+        <p className="whitespace-pre-wrap rounded-md border p-3 text-sm">
+          {q.soul}
+        </p>
+      </div>
+      <div className="flex gap-2">
+        <Button size="sm" disabled={working} onClick={() => answer(true)}>
+          {t("orgBots.accept")}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={working}
+          onClick={() => answer(false)}
+        >
+          {t("orgBots.refuse")}
+        </Button>
+      </div>
+      {failure && (
+        <p role="alert" className="text-xs text-danger">
+          {failure}
+        </p>
+      )}
+    </section>
+  );
+}
 
 // One registration: where it stands, and what its owner can do with it.
 function Card({

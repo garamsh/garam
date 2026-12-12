@@ -11,7 +11,7 @@ import { OrgBots } from "./OrgBots";
 import type { Bot } from "./place";
 import { RegistrationState } from "./registeredBots";
 import { stubCore } from "./stubCore";
-import { registrationOf } from "./stubRegisteredBots";
+import { botRequestOf, registrationOf } from "./stubRegisteredBots";
 
 afterEach(cleanup);
 
@@ -109,7 +109,8 @@ test("offers a bot with its name and SOUL", async () => {
       openBot={() => {}}
     />,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Offer" }));
+  await screen.findByRole("option", { name: "mira" });
+  fireEvent.click(screen.getByRole("button", { name: "Offer" }));
   await waitFor(() =>
     expect(offerBot).toHaveBeenCalledWith("o1", "mira", "Paint."),
   );
@@ -141,10 +142,47 @@ test("answers an invitation with one of the owner's bots, or declines it", async
       openBot={() => {}}
     />,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+  // The bots of this PC are read before the answer can be sent.
+  await screen.findByRole("option", { name: "mira" });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
   await waitFor(() =>
     expect(answerInvitation).toHaveBeenCalledWith("i1", "Painter", "Paint."),
   );
   fireEvent.click(screen.getByRole("button", { name: "Decline" }));
   await waitFor(() => expect(endRegistered).toHaveBeenCalledWith("i1"));
+});
+
+test("shows the bot an organization asked for with its SOUL, and accepts or refuses it", async () => {
+  const acceptBotRequest = vi.fn(async (id: string) =>
+    botRequestOf({ id, state: "accepted" }),
+  );
+  const refuseBotRequest = vi.fn(async (id: string) =>
+    botRequestOf({ id, state: "refused" }),
+  );
+  const core = stubCore({
+    botRequests: async () => [
+      botRequestOf({ id: "q1", name: "Painter", soul: "Paint walls." }),
+      botRequestOf({ id: "q2", name: "Elsewhere", organization: "o2" }),
+    ],
+    acceptBotRequest,
+    refuseBotRequest,
+  });
+  render(
+    <OrgBots
+      core={core}
+      org={org}
+      offering={false}
+      setOffering={() => {}}
+      openBot={() => {}}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: /Painter/ }));
+  expect(screen.getByText("Paint walls.")).toBeTruthy();
+  expect(screen.queryByText("Elsewhere")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+  await waitFor(() => expect(acceptBotRequest).toHaveBeenCalledWith("q1"));
+  expect(await screen.findByRole("status")).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: /Painter/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Refuse" }));
+  await waitFor(() => expect(refuseBotRequest).toHaveBeenCalledWith("q1"));
 });

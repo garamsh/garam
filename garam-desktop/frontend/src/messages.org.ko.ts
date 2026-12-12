@@ -42,4 +42,14 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "offer.noOrganization": "봇을 제안하려면 조직에 참여하세요.",
   "offer.failed": "봇을 제안하지 못했습니다: {reason}",
   "offer.sent": "{organization}에 제안했습니다. 관리자를 기다리는 중입니다.",
+  "orgBots.asked":
+    "{organization}의 {requester} 님이 {name}(이)라는 봇을 만들어 달라고 요청했습니다.",
+  "orgBots.soul": "시작할 때의 SOUL",
+  "orgBots.accept": "수락",
+  "orgBots.refuse": "거절",
+  "orgBots.acceptFailed": "요청을 수락하지 못했습니다: {reason}",
+  "orgBots.refuseFailed": "요청을 거절하지 못했습니다: {reason}",
+  "orgBots.accepted":
+    "수락했습니다. {name}은(는) {organization}의 봇이며, 이 PC에서 직접 운영하는 기능은 아직 없습니다.",
+  "orgBots.state.asked": "요청받음",
 };

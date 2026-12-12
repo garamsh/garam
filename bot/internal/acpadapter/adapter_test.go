@@ -275,7 +275,7 @@ func TestAdapter_AnswersInfoWithTheProfilesHarness(t *testing.T) {
 	require.Equal(t, http.StatusOK, status)
 	var info v1alpha1.Info
 	require.NoError(t, json.Unmarshal(body, &info))
-	assert.Equal(t, v1alpha1.Info{Harness: "fake", Version: "9.9.9", SpecRelease: v1alpha1.SpecRelease, Services: []string{"codehub"}}, info)
+	assert.Equal(t, v1alpha1.Info{Harness: "fake", Version: "9.9.9", SpecRelease: "0.8.0", Services: []string{"codehub"}}, info)
 }
 
 // TestAdapter_GivesTheAgentEachToolAsALoopbackServerWithNoHeader holds ADR 0048 decision 4: the ACP

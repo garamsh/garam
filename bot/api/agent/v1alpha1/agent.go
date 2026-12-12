@@ -3,7 +3,7 @@ package v1alpha1
 import "encoding/json"
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.8.0"
+const SpecRelease = "0.9.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -48,6 +48,31 @@ type SessionSpec struct {
 	// Services are the services the harness reaches with its own client and a token file (SVC-1).
 	// Added in release 0.5.0.
 	Services []Service `json:"services,omitempty"`
+	// Home carries the Bot's definition and has the adapter work in the Bot's home: a worktree and a
+	// new conversation for each task, from the Bot's SOUL and memory (HOME-1). With it, Instructions
+	// and WorkingDir are empty. Added in release 0.9.0.
+	Home *Home `json:"home,omitempty"`
+}
+
+// Home is the definition the adapter writes into the Bot's home at every task's start, replacing
+// what the Bot or its tasks changed there (HOME-2).
+type Home struct {
+	// Soul is the Bot's identity and way of working, written as SOUL.md at the home's root.
+	Soul string `json:"soul,omitempty"`
+	// Instructions are the Bot's instructions, written as INSTRUCTIONS.md at the home's root.
+	Instructions string `json:"instructions,omitempty"`
+	// Config is the harness's own configuration the definition names, each file by its path relative
+	// to the harness's configuration folder. A path the harness loads as configuration that Config
+	// does not name is emptied (HOME-2).
+	Config []HomeFile `json:"config,omitempty"`
+}
+
+// HomeFile is one file of a Home's Config.
+type HomeFile struct {
+	// Path is relative and clean, and is settings.json, CLAUDE.md, or under skills/, agents/ or
+	// commands/.
+	Path    string `json:"path"`
+	Content string `json:"content"`
 }
 
 // Bot names the bot a session runs for.

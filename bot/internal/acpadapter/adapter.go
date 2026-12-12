@@ -83,14 +83,20 @@ type harness struct {
 	cfg Config
 }
 
+// specRelease is the release of interface 2 this adapter holds: 0.8.0. It makes no home (release
+// 0.9.0), so it answers 0.8.0 and internal/bot sends it no `home`.
+const specRelease = "0.8.0"
+
 func (h *harness) Info() v1alpha1.Info {
-	return v1alpha1.Info{Harness: h.cfg.Profile.Harness, Version: h.cfg.Version, SpecRelease: v1alpha1.SpecRelease, Services: v1alpha1.ServiceNames}
+	return v1alpha1.Info{Harness: h.cfg.Profile.Harness, Version: h.cfg.Version, SpecRelease: specRelease, Services: v1alpha1.ServiceNames}
 }
 
 // Check refuses a session whose way to the model the agent has not: the user's login with no home
 // to find it in, or the gateway where the profile cannot point the agent at one (MODEL-1).
 func (h *harness) Check(spec v1alpha1.SessionSpec) error {
 	switch {
+	case spec.Home != nil:
+		return errors.New("home: this adapter holds release 0.8.0 and makes no home")
 	case spec.Model.UserLogin && !hasUserHome():
 		return errors.New("model.userLogin: the adapter has no user's home directory to find a login in")
 	case !spec.Model.UserLogin && h.cfg.Profile.Gateway == nil:

@@ -49,6 +49,54 @@ func CheckSession(id string, spec SessionSpec) error {
 		return fmt.Errorf("workingDir %q is not an absolute, clean path", spec.WorkingDir)
 	}
 
+	return checkHome(spec)
+}
+
+// HomeConfigRoots are the paths of a harness's configuration folder that a Home's Config may name
+// and that a session replaces whole (HOME-2): two files and three folders.
+var HomeConfigRoots = []string{"settings.json", "CLAUDE.md", "skills", "agents", "commands"}
+
+// checkHome holds a session's home to HOME-1: it names no working directory and no instructions of
+// its own, and each file of its config is a clean relative path under a root of HomeConfigRoots,
+// named once.
+func checkHome(spec SessionSpec) error {
+	home := spec.Home
+	if home == nil {
+		return nil
+	}
+	if spec.WorkingDir != "" {
+		return errors.New("home and workingDir are both named: the task's worktree is the working directory")
+	}
+	if spec.Instructions != "" {
+		return errors.New("home and instructions are both named: home.instructions are the Bot's")
+	}
+	paths := map[string]bool{}
+	for _, f := range home.Config {
+		root, _, nested := strings.Cut(f.Path, "/")
+		switch {
+		case f.Path == "" || path.IsAbs(f.Path) || path.Clean(f.Path) != f.Path || f.Path == "." || f.Path == ".." || strings.HasPrefix(f.Path, "../"):
+			return fmt.Errorf("home.config path %q is not a clean relative path", f.Path)
+		case !slices.Contains(HomeConfigRoots, root) || (nested && (root == "settings.json" || root == "CLAUDE.md")) || (!nested && root != "settings.json" && root != "CLAUDE.md"):
+			return fmt.Errorf("home.config path %q is not under one of %v", f.Path, HomeConfigRoots)
+		case paths[f.Path]:
+			return fmt.Errorf("home.config path %q is repeated", f.Path)
+		}
+		paths[f.Path] = true
+	}
+
+	return nil
+}
+
+// CheckHome returns the first rule of HOME-3 the task's identifier breaks under a session with a
+// home: it is also a safe path component and branch name, which is the task's worktree and branch.
+// It does not begin with ".", or "-", holds no "..", and does not end in "." or ".lock".
+func (t TaskRequest) CheckHome() error {
+	id := t.ID
+	if strings.HasPrefix(id, ".") || strings.HasPrefix(id, "-") || strings.Contains(id, "..") ||
+		strings.HasSuffix(id, ".") || strings.HasSuffix(id, ".lock") {
+		return fmt.Errorf("task id %q is no safe worktree name: it begins with . or -, holds .., or ends in . or .lock", id)
+	}
+
 	return nil
 }
 

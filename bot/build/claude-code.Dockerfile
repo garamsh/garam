@@ -42,8 +42,9 @@ RUN npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.329 
 COPY --from=build /out/claude-adapter /usr/local/bin/claude-adapter
 COPY --from=ch /ch /usr/local/bin/ch
 # `ch` verifies codehub and its object store against the system's roots, which the base lacks.
+# git makes the Bot's repository and its worktree for each task (interface 2, HOME-2).
 RUN apt-get update \
- && apt-get install --yes --no-install-recommends ca-certificates \
+ && apt-get install --yes --no-install-recommends ca-certificates git \
  && rm -rf /var/lib/apt/lists/*
 
 # The directory the Bot's process writes its token files under (interface 3, FILE-4: the file helper

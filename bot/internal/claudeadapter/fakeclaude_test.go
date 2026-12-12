@@ -38,6 +38,7 @@ const (
 // harnessSeen is what the fake harness reports of its run for askEnv.
 type harnessSeen struct {
 	Args []string `json:"args"`
+	Dir  string   `json:"dir"`
 	Env  []string `json:"env"`
 	MCP  string   `json:"mcp"`
 }
@@ -54,7 +55,7 @@ func fakeClaude(args []string, in io.Reader, out, errOut io.Writer) int {
 		time.Sleep(time.Hour)
 	case prompt == askEnv:
 		mcp, _ := os.ReadFile(flagValue(args, "--mcp-config"))
-		seen, _ := json.Marshal(harnessSeen{Args: args, Env: os.Environ(), MCP: string(mcp)})
+		seen, _ := json.Marshal(harnessSeen{Args: args, Dir: cwd(), Env: os.Environ(), MCP: string(mcp)})
 		say(string(seen))
 	case prompt == askGateway:
 		say(post(base+"/v1/messages", message, http.Header{"X-Api-Key": {"the harness's own key"}, "Authorization": {"Bearer the harness's own token"}}))
@@ -176,4 +177,10 @@ func probe(base, foreign string) string {
 	}
 
 	return strings.Join(statuses, " ")
+}
+
+func cwd() string {
+	dir, _ := os.Getwd()
+
+	return dir
 }

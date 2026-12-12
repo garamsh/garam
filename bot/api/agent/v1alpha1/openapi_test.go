@@ -12,6 +12,8 @@ func TestOpenAPI_MatchesTheGoTypes(t *testing.T) {
 	c := openapicheck.Load(t, "openapi.yaml")
 	c.Struct("Info", v1alpha1.Info{})
 	c.Struct("SessionSpec", v1alpha1.SessionSpec{})
+	c.Struct("Home", v1alpha1.Home{})
+	c.Struct("HomeFile", v1alpha1.HomeFile{})
 	c.Struct("Bot", v1alpha1.Bot{})
 	c.Struct("Model", v1alpha1.Model{})
 	c.Struct("Tool", v1alpha1.Tool{})

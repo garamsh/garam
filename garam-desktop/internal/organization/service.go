@@ -14,6 +14,9 @@ import (
 type Account interface {
 	// SignedIn reports whether an account is signed in.
 	SignedIn(ctx context.Context) bool
+	// Owner answers the signed-in person's name, empty where garam holds
+	// none or does not answer.
+	Owner(ctx context.Context) string
 	// Organizations answers the signed-in account's organizations.
 	Organizations(ctx context.Context) ([]Organization, error)
 	// Role answers the role the account holds in id, empty while the
@@ -58,10 +61,16 @@ type Service interface {
 	// SetRepresentative makes bot the representative of id, empty for
 	// the default.
 	SetRepresentative(ctx context.Context, id, bot string) (Joined, error)
-	// SetPublished shows id the bots, beside the representative.
-	SetPublished(ctx context.Context, id string, bots []string) (Joined, error)
+	// SetRegistered registers exactly bots with id, beside the
+	// representative.
+	SetRegistered(ctx context.Context, id string, bots []string) (Joined, error)
+	// EndRegistration ends bot's registration with id, which its owner
+	// may do at any time: the organization no longer lists it, and the
+	// bot, its chats and its memory stay on this PC. A bot not
+	// registered is left as it is.
+	EndRegistration(ctx context.Context, id, bot string) (Joined, error)
 	// Showing answers the identifiers of the joined organizations bot
-	// is shown to, as the representative or a published bot, in the
+	// is shown to, as the representative or a registered bot, in the
 	// order they were joined. It reads no account.
 	Showing(ctx context.Context, bot string) ([]string, error)
 	// Leave forgets id. This PC's bots and documents stay.
@@ -113,7 +122,7 @@ func (s *service) Showing(ctx context.Context, bot string) ([]string, error) {
 	}
 	shown := []string{}
 	for _, j := range joined {
-		if j.Representative == bot || slices.Contains(j.Published, bot) {
+		if j.Representative == bot || slices.Contains(j.Registered, bot) {
 			shown = append(shown, j.ID)
 		}
 	}
@@ -195,6 +204,7 @@ func (s *service) Overview(ctx context.Context) (Overview, error) {
 		return o, nil
 	}
 	o.SignedIn = true
+	o.Owner = s.account.Owner(ctx)
 	orgs, err := s.account.Organizations(ctx)
 	if err != nil {
 		return Overview{}, err
@@ -246,13 +256,13 @@ func (s *service) SetRepresentative(ctx context.Context, id, bot string) (Joined
 	return s.one(ctx, id)
 }
 
-func (s *service) SetPublished(ctx context.Context, id string, published []string) (Joined, error) {
+func (s *service) SetRegistered(ctx context.Context, id string, registered []string) (Joined, error) {
 	bots, err := s.bots(ctx)
 	if err != nil {
 		return Joined{}, err
 	}
 	kept := []string{}
-	for _, bot := range published {
+	for _, bot := range registered {
 		if !slices.ContainsFunc(bots, func(p participant.Participant) bool { return p.ID == bot }) {
 			return Joined{}, ErrBot
 		}
@@ -261,7 +271,14 @@ func (s *service) SetPublished(ctx context.Context, id string, published []strin
 		}
 	}
 	slices.Sort(kept)
-	if err := s.repository.SetPublished(ctx, id, kept); err != nil {
+	if err := s.repository.SetRegistered(ctx, id, kept); err != nil {
+		return Joined{}, err
+	}
+	return s.one(ctx, id)
+}
+
+func (s *service) EndRegistration(ctx context.Context, id, bot string) (Joined, error) {
+	if err := s.repository.EndRegistered(ctx, id, bot); err != nil {
 		return Joined{}, err
 	}
 	return s.one(ctx, id)
@@ -285,7 +302,7 @@ func (s *service) one(ctx context.Context, id string) (Joined, error) {
 }
 
 // joined answers every joined organization, each with its
-// representative settled and without it among the published bots.
+// representative settled and without it among the registered bots.
 func (s *service) joined(ctx context.Context) ([]Joined, error) {
 	records, err := s.repository.List(ctx)
 	if err != nil {
@@ -304,11 +321,11 @@ func (s *service) joined(ctx context.Context) ([]Joined, error) {
 		if !j.Chosen {
 			j.Representative = representative(bots)
 		}
-		j.Published = slices.DeleteFunc(slices.Clone(r.Published), func(bot string) bool {
+		j.Registered = slices.DeleteFunc(slices.Clone(r.Registered), func(bot string) bool {
 			return bot == j.Representative
 		})
-		if j.Published == nil {
-			j.Published = []string{}
+		if j.Registered == nil {
+			j.Registered = []string{}
 		}
 		joined = append(joined, j)
 	}

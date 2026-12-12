@@ -30,7 +30,7 @@ const joined = (over: Partial<Joined> = {}): Joined => ({
   joinedAt: "2026-12-11T10:00:00Z",
   representative: "ada",
   chosen: false,
-  published: [],
+  registered: [],
   ...over,
 });
 
@@ -39,6 +39,7 @@ const overviewOf = (over: Partial<Overview> = {}): Overview => ({
   joined: [joined()],
   joinable: [],
   signedIn: true,
+  owner: "Sam",
   ...over,
 });
 
@@ -162,10 +163,10 @@ test("shows no admin section until the role is known", async () => {
   ).toBeDefined();
 });
 
-test("chooses the main bot and the bots shown to the organization", async () => {
+test("chooses the main bot and the bots registered with the organization", async () => {
   const setRepresentative = vi.fn(async () => joined({ representative: "bo" }));
-  const setPublished = vi.fn(async () => joined({ published: ["bo"] }));
-  const { changed } = show("here", { setRepresentative, setPublished });
+  const setRegistered = vi.fn(async () => joined({ registered: ["bo"] }));
+  const { changed } = show("here", { setRepresentative, setRegistered });
 
   const main = await screen.findByRole("combobox", { name: "Main bot" });
   expect((main as HTMLSelectElement).value).toBe("ada");
@@ -174,9 +175,10 @@ test("chooses the main bot and the bots shown to the organization", async () => 
       .getAllByRole("option")
       .map((one) => one.textContent),
   ).toEqual(["Ada", "Bo"]);
+  expect(screen.queryByText("Owner: Sam")).toBeNull();
   fireEvent.click(screen.getByRole("checkbox", { name: "Bo" }));
   await vi.waitFor(() =>
-    expect(setPublished).toHaveBeenCalledWith("o1", ["bo"]),
+    expect(setRegistered).toHaveBeenCalledWith("o1", ["bo"]),
   );
   fireEvent.change(main, { target: { value: "bo" } });
 

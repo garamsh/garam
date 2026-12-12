@@ -48,9 +48,15 @@ func (s *OrganizationService) SetRepresentative(ctx context.Context, id, bot str
 	return s.organizations.SetRepresentative(ctx, id, bot)
 }
 
-// SetPublished shows the organization bots beside the representative.
-func (s *OrganizationService) SetPublished(ctx context.Context, id string, bots []string) (organization.Joined, error) {
-	return s.organizations.SetPublished(ctx, id, bots)
+// EndRegistration ends a bot's registration with the organization; the
+// bot and its memory stay with this PC.
+func (s *OrganizationService) EndRegistration(ctx context.Context, id, bot string) (organization.Joined, error) {
+	return s.organizations.EndRegistration(ctx, id, bot)
+}
+
+// SetRegistered registers the bots with the organization beside the representative.
+func (s *OrganizationService) SetRegistered(ctx context.Context, id string, bots []string) (organization.Joined, error) {
+	return s.organizations.SetRegistered(ctx, id, bots)
 }
 
 // Leave forgets the organization on this PC. Its bots and documents
@@ -133,6 +139,18 @@ var _ organization.Account = AccountOrganizations{}
 // SignedIn implements organization.Account.
 func (a AccountOrganizations) SignedIn(ctx context.Context) bool {
 	return a.Client != nil && a.Client.SignedIn(ctx)
+}
+
+// Owner implements organization.Account.
+func (a AccountOrganizations) Owner(ctx context.Context) string {
+	if a.Client == nil {
+		return ""
+	}
+	me, err := a.Client.Me(ctx)
+	if err != nil {
+		return ""
+	}
+	return me.Name
 }
 
 // Organizations implements organization.Account.

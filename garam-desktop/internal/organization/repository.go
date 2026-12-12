@@ -14,9 +14,13 @@ type Repository interface {
 	// SetRepresentative keeps bot as the representative of id, empty
 	// for the default. An id not joined is ErrUnknown.
 	SetRepresentative(ctx context.Context, id, bot string) error
-	// SetPublished keeps bots as the bots id is shown, in place of
-	// those it was. An id not joined is ErrUnknown.
-	SetPublished(ctx context.Context, id string, bots []string) error
+	// SetRegistered keeps bots as the bots registered with id, in place
+	// of those it was. An id not joined is ErrUnknown.
+	SetRegistered(ctx context.Context, id string, bots []string) error
+	// EndRegistered removes bot from the bots registered with id in one
+	// statement, so a concurrent change of the others is not lost. A bot
+	// not registered is left alone. An id not joined is ErrUnknown.
+	EndRegistered(ctx context.Context, id, bot string) error
 	// Leave forgets id, and makes this PC only current where id was.
 	// An id not joined is ErrUnknown.
 	Leave(ctx context.Context, id string) error

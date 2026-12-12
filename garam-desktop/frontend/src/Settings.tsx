@@ -269,7 +269,16 @@ function Page({
     case "look":
       return <Look />;
     case "here":
-      return joined && <OrgHere core={core} org={joined} changed={changed} />;
+      return (
+        joined && (
+          <OrgHere
+            core={core}
+            org={joined}
+            owner={overview?.owner ?? ""}
+            changed={changed}
+          />
+        )
+      );
     case "membership":
       return joined && org && <Membership org={joined} role={role} />;
     case "members":

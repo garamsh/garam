@@ -26,6 +26,7 @@ type account struct {
 	orgs    []organization.Organization
 	err     error
 	role    string
+	owner   string
 	usage   organization.BotUsage
 	members []organization.Member
 	// changes records what the member calls asked, as "verb org member
@@ -34,6 +35,8 @@ type account struct {
 }
 
 func (a *account) SignedIn(context.Context) bool { return a.orgs != nil }
+
+func (a *account) Owner(context.Context) string { return a.owner }
 
 func (a *account) Organizations(context.Context) ([]organization.Organization, error) {
 	return a.orgs, a.err
@@ -94,7 +97,7 @@ func newHub(t *testing.T, bots ...participant.Participant) *hub {
 		b.Kind = participant.KindBot
 		require.NoError(t, people.Add(t.Context(), b))
 	}
-	h := &hub{db: db, account: &account{orgs: []organization.Organization{globex, acme}}}
+	h := &hub{db: db, account: &account{owner: "Ada", orgs: []organization.Organization{globex, acme}}}
 	h.Service = organization.NewService(organizationsqlite.New(db), people, h.account,
 		func() time.Time { return joinedAt })
 	return h
@@ -112,7 +115,7 @@ func TestOverview_BeforeJoiningIsThisPCOnly(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, organization.Overview{
 		Current: "", Joined: []organization.Joined{},
-		Joinable: []organization.Organization{acme, globex}, SignedIn: true,
+		Joinable: []organization.Organization{acme, globex}, SignedIn: true, Owner: "Ada",
 	}, o)
 }
 
@@ -131,7 +134,7 @@ func TestJoin_MakesTheOrganizationCurrentWithTheAssistantRepresenting(t *testing
 	j, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
 	assert.Equal(t, organization.Joined{
-		ID: "acme", Name: "Acme", JoinedAt: joinedAt, Representative: "noa", Published: []string{},
+		ID: "acme", Name: "Acme", JoinedAt: joinedAt, Representative: "noa", Registered: []string{},
 	}, j)
 
 	o, err := h.Overview(t.Context())
@@ -240,34 +243,70 @@ func TestSetRepresentative_IsChosenAndReturnsToTheDefault(t *testing.T) {
 	assert.ErrorIs(t, err, organization.ErrUnknown)
 }
 
-func TestSetPublished_KeepsThisPCsBotsSortedOnceAndNeverTheRepresentative(t *testing.T) {
+func TestSetRegistered_KeepsThisPCsBotsSortedOnceAndNeverTheRepresentative(t *testing.T) {
 	h := newHub(t, mira, noa, ori)
 	_, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
 
-	j, err := h.SetPublished(t.Context(), "acme", []string{"ori", "noa", "mira", "ori"})
+	j, err := h.SetRegistered(t.Context(), "acme", []string{"ori", "noa", "mira", "ori"})
 	require.NoError(t, err)
-	assert.Equal(t, []string{"mira", "ori"}, j.Published)
+	assert.Equal(t, []string{"mira", "ori"}, j.Registered)
 
 	j, err = h.SetRepresentative(t.Context(), "acme", "ori")
 	require.NoError(t, err)
-	assert.Equal(t, []string{"mira", "noa"}, j.Published)
+	assert.Equal(t, []string{"mira", "noa"}, j.Registered)
 
-	_, err = h.SetPublished(t.Context(), "acme", []string{"mira", participant.OwnerID})
+	_, err = h.SetRegistered(t.Context(), "acme", []string{"mira", participant.OwnerID})
 	assert.ErrorIs(t, err, organization.ErrBot)
-	_, err = h.SetPublished(t.Context(), "globex", []string{"mira"})
+	_, err = h.SetRegistered(t.Context(), "globex", []string{"mira"})
 	assert.ErrorIs(t, err, organization.ErrUnknown)
 
-	j, err = h.SetPublished(t.Context(), "acme", nil)
+	j, err = h.SetRegistered(t.Context(), "acme", nil)
 	require.NoError(t, err)
-	assert.Equal(t, []string{}, j.Published)
+	assert.Equal(t, []string{}, j.Registered)
+}
+
+func TestEndRegistration_TheOrganizationNoLongerListsTheBotAndTheOwnerKeepsIt(t *testing.T) {
+	h := newHub(t, mira, noa, ori)
+	_, err := h.Join(t.Context(), "acme")
+	require.NoError(t, err)
+	_, err = h.Join(t.Context(), "globex")
+	require.NoError(t, err)
+	for _, id := range []string{"acme", "globex"} {
+		_, err = h.SetRegistered(t.Context(), id, []string{"mira", "ori"})
+		require.NoError(t, err)
+	}
+
+	j, err := h.EndRegistration(t.Context(), "acme", "mira")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"ori"}, j.Registered)
+	assert.Equal(t, "noa", j.Representative)
+
+	o, err := h.Overview(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "Ada", o.Owner)
+	assert.Equal(t, []string{"ori"}, o.Joined[0].Registered, "acme lists the one left")
+	assert.Equal(t, []string{"mira", "ori"}, o.Joined[1].Registered, "another organization keeps its registration")
+	people, err := participantsqlite.New(h.db).List(t.Context())
+	require.NoError(t, err)
+	ids := make([]string, 0, len(people))
+	for _, p := range people {
+		ids = append(ids, p.ID)
+	}
+	assert.Contains(t, ids, "mira", "the bot stays with its owner")
+
+	again, err := h.EndRegistration(t.Context(), "acme", "mira")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"ori"}, again.Registered, "ending it twice changes nothing")
+	_, err = h.EndRegistration(t.Context(), "initech", "mira")
+	assert.ErrorIs(t, err, organization.ErrUnknown)
 }
 
 func TestLeave_ForgetsTheOrganizationAndKeepsThePCsBots(t *testing.T) {
 	h := newHub(t, mira, noa)
 	_, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
-	_, err = h.SetPublished(t.Context(), "acme", []string{"mira"})
+	_, err = h.SetRegistered(t.Context(), "acme", []string{"mira"})
 	require.NoError(t, err)
 
 	require.NoError(t, h.Leave(t.Context(), "acme"))
@@ -280,9 +319,9 @@ func TestLeave_ForgetsTheOrganizationAndKeepsThePCsBots(t *testing.T) {
 	bots, err := participantsqlite.New(h.db).List(t.Context())
 	require.NoError(t, err)
 	assert.Len(t, bots, 3)
-	var published int
-	require.NoError(t, h.db.QueryRowContext(t.Context(), "SELECT count(*) FROM organization_bots").Scan(&published))
-	assert.Zero(t, published)
+	var registered int
+	require.NoError(t, h.db.QueryRowContext(t.Context(), "SELECT count(*) FROM organization_bots").Scan(&registered))
+	assert.Zero(t, registered)
 
 	assert.ErrorIs(t, h.Leave(t.Context(), "acme"), organization.ErrUnknown)
 }

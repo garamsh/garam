@@ -39,6 +39,16 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botConnectors.takeBackFailed": "회수하지 못했습니다: {reason}",
   "botConnectors.readFailed": "커넥터를 읽지 못했습니다: {reason}",
 
+  "botOrganizations.title": "조직",
+  "botOrganizations.none": "이 봇은 어느 조직에도 등록되어 있지 않습니다.",
+  "botOrganizations.registered": "{name}에 등록됨. 소유자: {owner}.",
+  "botOrganizations.representative": "{name}의 대표 봇. 소유자: {owner}.",
+  "botOrganizations.you": "나",
+  "botOrganizations.end": "{name} 등록 끊기",
+  "botOrganizations.changeMain":
+    "조직의 대표 봇에서 빠지려면 설정 > 이 PC에서 다른 봇을 고르세요.",
+  "botOrganizations.keeps":
+    "등록을 끊으면 봇이 조직 구성원에서 빠집니다. 봇과 그 기억은 나에게 남습니다.",
   "botPermissions.title": "권한",
   "botPermissions.senders": "{name}에게 닿을 수 있는 대상",
   "botPermissions.noSenders": "상시 허용한 대상이 아직 없습니다.",

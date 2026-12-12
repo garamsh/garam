@@ -1,6 +1,6 @@
 // Package organization owns the organizations this PC joined and what
 // each of them sees of it: one representative bot, whose inbox takes
-// the organization's mail, and the bots the owner shows it. It also
+// the organization's mail, and the bots the owner registered with it. It also
 // keeps which organization the app works in now, or none (ADR-0225,
 // #2465).
 //
@@ -37,9 +37,10 @@ type Joined struct {
 	// Chosen says whether the owner chose the representative, rather
 	// than it being the default.
 	Chosen bool `json:"chosen"`
-	// Published are the other bots the organization sees as members,
+	// Registered are the other bots this PC's owner registered with the
+	// organization, as a person joins it: it sees them as members,
 	// ordered by identifier. The representative is never among them.
-	Published []string `json:"published"`
+	Registered []string `json:"registered"`
 }
 
 // Overview is what the app shows of organizations: where it works now,
@@ -58,6 +59,10 @@ type Overview struct {
 	// SignedIn says whether an account is signed in, which joining
 	// needs.
 	SignedIn bool `json:"signedIn"`
+	// Owner is the signed-in person, whose every bot on this PC is: the
+	// one an organization's screens show beside a registered bot. It is
+	// empty while nobody is signed in or garam does not answer.
+	Owner string `json:"owner"`
 }
 
 // BotUsage is an organization's month of the default bot cluster
@@ -101,7 +106,7 @@ type Record struct {
 	JoinedAt time.Time
 	// Representative is the bot the owner chose, empty for the default.
 	Representative string
-	Published      []string
+	Registered     []string
 }
 
 var (
@@ -113,7 +118,7 @@ var (
 		"the signed-in account does not belong to that organization; join it on garam.sh first")
 	// ErrUnknown is an organization this PC has not joined.
 	ErrUnknown = errorx.New(errorx.KindNotFound, "this PC has not joined that organization")
-	// ErrBot is a representative or a published bot that is not one of
+	// ErrBot is a representative or a registered bot that is not one of
 	// this PC's bots.
-	ErrBot = errorx.New(errorx.KindInvalidArgument, "only this PC's bots can be shown to an organization")
+	ErrBot = errorx.New(errorx.KindInvalidArgument, "only this PC's bots can be registered with an organization")
 )

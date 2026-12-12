@@ -1,6 +1,6 @@
 -- The organizations this PC joined and what each sees of it (ADR-0225).
 -- representative is the bot the owner chose, NULL for the default.
--- Leaving deletes the row, which takes its published bots with it and
+-- Leaving deletes the row, which takes its registered bots with it and
 -- leaves this PC's bots and documents as they are.
 CREATE TABLE organizations (
 	seq            INTEGER PRIMARY KEY,

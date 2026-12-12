@@ -5,6 +5,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
@@ -24,7 +25,8 @@ import {
   ListingState,
   StartOutcome,
 } from "./place";
-import { NotAdmitted } from "./PlaceState";
+import { LanguageProvider } from "./i18n";
+import { NotAdmitted, ServiceDown, Unsupported } from "./PlaceState";
 
 afterEach(cleanup);
 
@@ -311,4 +313,75 @@ test("opens the screen of the bot a notification names", async () => {
   act(() => open("tester"));
 
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("tester");
+});
+
+const inKorean = (view: ReactNode) =>
+  render(
+    <LanguageProvider
+      core={
+        {
+          language: async () => "ko",
+          setLanguage: async (kept: string) => kept,
+        } as never
+      }
+    >
+      {view}
+    </LanguageProvider>,
+  );
+
+test("says the service is down, and why it did not start, in Korean", async () => {
+  const core = coreOf(DOWN, {
+    startService: async () => ({ outcome: StartOutcome.Refused, detail: "" }),
+  });
+  inKorean(<ServiceDown core={core} detail="" busy={false} retry={() => {}} />);
+
+  expect(
+    await screen.findByRole("heading", {
+      name: "이 PC의 봇이 실행되고 있지 않습니다",
+    }),
+  ).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "서비스 시작" }));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "비밀번호가 받아들여지지 않았습니다. 터미널에서 직접 시작할 수 있습니다:",
+  );
+  expect(screen.getByRole("button", { name: "복사" })).toBeDefined();
+});
+
+test("says an account that is not allowed, in Korean", async () => {
+  inKorean(
+    <NotAdmitted
+      core={coreOf(DOWN, {
+        admit: async () => ({
+          outcome: AdmitOutcome.AdmitFailed,
+          detail: "x.",
+        }),
+      })}
+      user="mira"
+      detail=""
+      busy={false}
+      retry={() => {}}
+      asked={{ current: false }}
+    />,
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "계정을 허용하지 못했습니다: x.",
+  );
+  expect(screen.getByRole("button", { name: "다시 시도" })).toBeDefined();
+  expect(screen.getByText(/mira 계정을 허용해 주세요/)).toBeDefined();
+});
+
+test("says which package to update, around its name, in Korean", async () => {
+  inKorean(<Unsupported daemonOlder detail="" busy={false} retry={() => {}} />);
+
+  expect(
+    await screen.findByRole("heading", {
+      name: "이 PC를 보려면 garam 봇 서비스를 업데이트해 주세요",
+    }),
+  ).toBeDefined();
+  expect(screen.getByText("garam-bot-daemon").tagName).toBe("CODE");
+  expect(screen.getByText("garam-bot-daemon").parentElement?.textContent).toBe(
+    "이 앱을 설치한 방법 그대로 더 새로운 garam-bot-daemon 패키지를 설치한 뒤, 서비스를 다시 시작해 주세요.",
+  );
+  expect(screen.getByRole("button", { name: "다시 확인" })).toBeDefined();
 });

@@ -22,22 +22,24 @@ import { ClaudeLogin } from "./ClaudeLogin";
 import { Dot } from "./Dot";
 import { EngineSetting } from "./EngineSetting";
 import { HubAvatar } from "./HubAvatar";
+import { useFormat, useT } from "./i18n";
 import { message } from "./message";
 import { ModelSetting } from "./ModelSetting";
 import { PauseDialog } from "./PauseDialog";
 import { type Bot, type Core, type FinishedTask, StopMode } from "./place";
 import { RestartDialog } from "./RestartDialog";
 import { StarButton } from "./StarButton";
-import { age, clock, stateOf, waitsForModel, WORDS } from "./state";
+import { age, clock, stateOf, waitsForModel } from "./state";
 import { TaskSummary } from "./TaskSummary";
+import type { Word } from "./messages.en";
 import type { Undoable } from "./Toast";
 import { WorkspaceKindSetting } from "./WorkspaceKindSetting";
 
-const OUTCOMES: Record<FinishedTask["outcome"], string> = {
-  done: "Done",
-  failed: "Failed",
-  cancelled: "Cancelled",
-  unknown: "Ended",
+const OUTCOMES: Record<FinishedTask["outcome"], Word> = {
+  done: "botScreen.done",
+  failed: "botScreen.failed",
+  cancelled: "botScreen.cancelled",
+  unknown: "botScreen.ended",
 };
 
 // One Bot of this PC: what it does now, what it did in the last 24
@@ -60,6 +62,7 @@ export function BotScreen({
   changed: () => void;
   paused: (done: Undoable) => void;
 }) {
+  const t = useT();
   const [asking, setAsking] = useState<"pause" | "stop-now" | "restart">();
   const [failure, setFailure] = useState<string>();
   // A change of the bot waits for its task, as the core holds it.
@@ -91,28 +94,32 @@ export function BotScreen({
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-2xl font-bold tracking-tight">{name}</h1>
           <p className="text-sm text-muted-foreground">
-            {[bot?.role, "on this PC"].filter(Boolean).join(" · ")}
+            {[bot?.role, t("botScreen.onThisPc")].filter(Boolean).join(" · ")}
           </p>
         </div>
         <StarButton kind="bot" id={name} name={name} />
         {bot && !bot.stopped && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" aria-label="Actions">
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label={t("botScreen.actions")}
+              >
                 <EllipsisIcon aria-hidden />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
               {bot.stopping && (
                 <DropdownMenuItem onSelect={start}>
-                  Don’t pause
+                  {t("botScreen.dontPause")}
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem onSelect={() => setAsking("pause")}>
-                Pause…
+                {t("botScreen.pause")}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setAsking("restart")}>
-                Restart…
+                {t("botScreen.restart")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -127,10 +134,18 @@ export function BotScreen({
         <>
           <Tabs defaultValue="overview" className="gap-4">
             <TabsList variant="line">
-              <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="instructions">Instructions</TabsTrigger>
-              <TabsTrigger value="connectors">Connectors</TabsTrigger>
-              <TabsTrigger value="automations">Automations</TabsTrigger>
+              <TabsTrigger value="overview">
+                {t("botScreen.overview")}
+              </TabsTrigger>
+              <TabsTrigger value="instructions">
+                {t("instructions.title")}
+              </TabsTrigger>
+              <TabsTrigger value="connectors">
+                {t("botConnectors.title")}
+              </TabsTrigger>
+              <TabsTrigger value="automations">
+                {t("automations.title")}
+              </TabsTrigger>
             </TabsList>
             <TabsContent value="overview" className="flex flex-col gap-4">
               <BotLookSetting core={core} id={name} saved={changed} />
@@ -216,9 +231,7 @@ export function BotScreen({
       ) : (
         <>
           <BotLookSetting core={core} id={name} saved={changed} />
-          <p className="text-sm text-muted-foreground">
-            This bot is no longer on this PC.
-          </p>
+          <p className="text-sm text-muted-foreground">{t("botScreen.gone")}</p>
         </>
       )}
     </>
@@ -241,50 +254,54 @@ function Now({
   cancelChange: () => void;
   stopNow: () => void;
 }) {
-  const state = stateOf(bot);
+  const t = useT();
+  const format = useFormat();
+  const state = stateOf(bot, t, (at) => clock(at, format.time));
   const { current } = bot.activity;
   return (
     <section
-      aria-label="Now"
+      aria-label={t("botScreen.now")}
       className="flex flex-col gap-1 rounded-xl border bg-card px-4 py-3"
     >
       <div className="flex items-center gap-2">
         <Dot kind={state.kind} />
-        <span className="text-sm font-semibold">{WORDS[state.kind]}</span>
+        <span className="text-sm font-semibold">
+          {t(`state.${state.kind}`)}
+        </span>
         {state.since && (
           <span className="ml-auto text-xs text-muted-foreground">
-            {age(state.since, now)}
+            {age(state.since, now, t)}
           </span>
         )}
       </div>
       <p className="text-sm first-letter:uppercase">{state.sentence}</p>
       {current && state.kind !== "working" && state.kind !== "pausing" && (
         <p className="text-xs text-muted-foreground">
-          Current task: {current.summary}
+          {t("botScreen.currentTask", { task: current.summary })}
         </p>
       )}
       {state.kind === "pausing" && current && (
         <div className="flex items-center gap-2">
           {pending && (
             <p className="text-xs text-muted-foreground">
-              A change to the bot waits for this task to end.
+              {t("botScreen.changeWaits")}
             </p>
           )}
           <div className="ml-auto flex gap-2">
             {pending && (
               <Button size="sm" variant="outline" onClick={cancelChange}>
-                Cancel the change
+                {t("botScreen.cancelChange")}
               </Button>
             )}
             <Button size="sm" variant="outline" onClick={stopNow}>
-              Stop the task now…
+              {t("botScreen.stopTask")}
             </Button>
           </div>
         </div>
       )}
       {bot.stopped && (
         <Button size="sm" className="mt-1 self-start" onClick={resume}>
-          Resume
+          {t("botScreen.resume")}
         </Button>
       )}
     </section>
@@ -300,16 +317,20 @@ function Today({
   bot: Bot;
   openLink: (url: string) => void;
 }) {
+  const t = useT();
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="px-1 text-sm font-semibold">Today</h2>
+      <h2 className="px-1 text-sm font-semibold">{t("botScreen.today")}</h2>
       {current || finished?.length ? (
-        <ul aria-label="Today" className="divide-y rounded-xl border bg-card">
+        <ul
+          aria-label={t("botScreen.today")}
+          className="divide-y rounded-xl border bg-card"
+        >
           {current && (
             <Entry time={current.startedAt}>
               <span className="min-w-0 flex-1">{current.summary}</span>
               <span className="rounded-full bg-info/10 px-2 text-xs font-medium text-info">
-                now
+                {t("botScreen.running")}
               </span>
             </Entry>
           )}
@@ -328,14 +349,14 @@ function Today({
               <span
                 className={`text-xs ${task.outcome === "failed" ? "text-danger" : "text-muted-foreground"}`}
               >
-                {OUTCOMES[task.outcome]}
+                {t(OUTCOMES[task.outcome])}
               </span>
             </Entry>
           ))}
         </ul>
       ) : (
         <p className="px-1 text-xs text-muted-foreground">
-          No tasks in the last 24 hours.
+          {t("botScreen.noTasks")}
         </p>
       )}
     </section>
@@ -349,13 +370,14 @@ function Entry({
   time: string;
   children: React.ReactNode;
 }) {
+  const format = useFormat();
   return (
     <li className="flex items-baseline gap-3 px-4 py-3 text-sm">
       <time
         dateTime={time}
         className="w-11 shrink-0 text-[12.5px] text-muted-foreground tabular-nums"
       >
-        {clock(time)}
+        {clock(time, format.time)}
       </time>
       {children}
     </li>

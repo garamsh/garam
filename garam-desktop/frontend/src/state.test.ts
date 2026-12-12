@@ -1,18 +1,25 @@
 import { expect, test } from "vitest";
 
 import { type Bot } from "./place";
-import { stateOf } from "./state";
+import { translate } from "./i18n";
+import { clock, stateOf } from "./state";
 
 const available = (reason: string, message?: string) =>
   ({
     stopped: false,
     activity: {},
-    available: { status: "False", reason, since: "2030-01-01T10:00:00Z", message },
+    available: {
+      status: "False",
+      reason,
+      since: "2030-01-01T10:00:00Z",
+      message,
+    },
   }) as unknown as Bot;
 
 test("a Bot whose accounts are exhausted shows the daemon's message", () => {
   expect(
-    stateOf(available("AuthExhausted", "auth exhausted, resumes 15:04")).sentence,
+    stateOf(available("AuthExhausted", "auth exhausted, resumes 15:04"))
+      .sentence,
   ).toBe("auth exhausted, resumes 15:04");
 });
 
@@ -20,4 +27,26 @@ test("a Bot with exhausted accounts and no message shows a fixed sentence", () =
   expect(stateOf(available("AuthExhausted")).sentence).toBe(
     "No AI account is ready",
   );
+});
+
+const korean = (
+  word: Parameters<typeof translate>[1],
+  values?: Record<string, string | number>,
+) => translate("ko", word, values);
+const at = (time: string) =>
+  clock(time, (when, options) =>
+    new Date(when).toLocaleTimeString("ko", { hourCycle: "h23", ...options }),
+  );
+
+test("the sentences of a state are Korean and name the time on 24 hours", () => {
+  const { sentence } = stateOf(available("Stopped"), korean, at);
+  expect(sentence).toMatch(/^\d\d:\d\d부터$/);
+  expect(stateOf(available("NoWorkspace"), korean, at).sentence).toBe(
+    "작업 공간이 없습니다",
+  );
+});
+
+test("a time after noon reads on 24 hours in Korean", () => {
+  const evening = new Date(2030, 0, 1, 15, 4).toISOString();
+  expect(at(evening)).toBe("15:04");
 });

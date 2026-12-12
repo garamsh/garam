@@ -10,6 +10,8 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "./App";
+import { BotScreen } from "./BotScreen";
+import { LanguageProvider } from "./i18n";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
 import { stubSettings } from "./stubSettings";
@@ -89,13 +91,13 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
       daemonOlder: false,
     })),
     daemonStatus: async () => ({
-    state: ListingState.ListingRead,
-    status: { version: "0.1.0", kind: "pc", providers: [] },
-    detail: "",
-    user: "",
-    daemonOlder: false,
-  }),
-  startService: vi.fn(async () => ({
+      state: ListingState.ListingRead,
+      status: { version: "0.1.0", kind: "pc", providers: [] },
+      detail: "",
+      user: "",
+      daemonOlder: false,
+    }),
+    startService: vi.fn(async () => ({
       outcome: StartOutcome.Started,
       detail: "",
     })),
@@ -385,4 +387,64 @@ test("restarts only after asking, saying the task starts over", async () => {
 
   expect(core.restart).toHaveBeenCalledWith("reviewer");
   expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+// Renders the screen in Korean, where the account keeps it.
+function inKorean(bot: Bot | undefined, core: Core) {
+  const language = {
+    language: vi.fn(async () => "ko"),
+    setLanguage: vi.fn(async (kept: string) => kept),
+  };
+  render(
+    <LanguageProvider core={language as never}>
+      <BotScreen
+        name="reviewer"
+        bot={bot}
+        now={Date.parse("2026-12-05T14:10:00")}
+        core={core}
+        changed={() => {}}
+        paused={() => {}}
+      />
+    </LanguageProvider>,
+  );
+}
+
+test("says the state, the day and the outcomes in Korean on 24 hours", async () => {
+  inKorean(busy, fake(busy));
+
+  const now = await screen.findByRole("region", { name: "지금" });
+  expect(now.textContent).toContain("작업 중");
+  expect(now.textContent).toContain("8분");
+  expect(screen.getByText("Reviews pull requests · 이 PC")).toBeDefined();
+  expect(
+    within(screen.getByRole("list", { name: "오늘" }))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual([
+    "14:02Reviewing PR #412진행 중",
+    "13:40Approved PR #409완료",
+    "11:12Ran the tests실패",
+  ]);
+  expect(screen.getByRole("button", { name: "동작" })).toBeDefined();
+  for (const tab of ["개요", "지침", "커넥터", "자동화"]) {
+    expect(screen.getByRole("tab", { name: tab })).toBeDefined();
+  }
+});
+
+test("says a paused bot's time and Resume in Korean", async () => {
+  inKorean(stopped, fake(stopped));
+
+  const now = await screen.findByRole("region", { name: "지금" });
+  expect(now.textContent).toContain("일시 중지됨");
+  expect(now.textContent).toContain("14:02부터");
+  expect(screen.getByRole("button", { name: "재개" })).toBeDefined();
+  expect(screen.getByText("지난 24시간 동안 작업이 없습니다.")).toBeDefined();
+});
+
+test("says a bot that left the PC in Korean", async () => {
+  inKorean(undefined, fake(busy));
+
+  expect(
+    await screen.findByText("이 봇은 더 이상 이 PC에 없습니다."),
+  ).toBeDefined();
 });

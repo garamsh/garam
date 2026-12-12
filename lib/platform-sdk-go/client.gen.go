@@ -95,6 +95,24 @@ func (e AgentEnrollmentListingState) Valid() bool {
 	}
 }
 
+// Defines values for AgentEventKind.
+const (
+	Provisioning AgentEventKind = "provisioning"
+	Runtime      AgentEventKind = "runtime"
+)
+
+// Valid indicates whether the value is a known member of the AgentEventKind enum.
+func (e AgentEventKind) Valid() bool {
+	switch e {
+	case Provisioning:
+		return true
+	case Runtime:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentProvisioningState.
 const (
 	AgentProvisioningStateFailed      AgentProvisioningState = "failed"
@@ -1335,8 +1353,14 @@ type Agent struct {
 	Name   *string `json:"name,omitempty"`
 	OrgGrn string  `json:"orgGrn"`
 
+	// ProvisioningSince When the agent entered the provisioning state it reports now. For a `ready` agent this is when its setup finished.
+	ProvisioningSince time.Time `json:"provisioningSince"`
+
 	// ProvisioningState What the operator reports about the agent's pod. `pending` is an agent no operator has reported on yet. `provisioned` is an agent whose workload an operator built and which reports no ready replica: it says the pod was built and nothing about its health. `ready` is an agent whose workload reports a ready replica, so its containers are running; it says nothing about whether the agent inside them works. `failed` is an agent an operator observed cannot start, which is a stricter observation than an absent ready replica: an operator with only a replica count reports `provisioned`, so a state other than `failed` is not evidence the pod can start. What an operator may report, and when, is `api/machine.yaml`'s — the specification the reporting party holds, not this one.
 	ProvisioningState AgentProvisioningState `json:"provisioningState"`
+
+	// RuntimeSince When the agent entered the runtime state it reports now.
+	RuntimeSince time.Time `json:"runtimeSince"`
 
 	// RuntimeState What the agent reports about itself. `unknown` is an agent that has not reported since it was created. `connected` and `disconnected` are what the agent last reported about whether it is running: garam records the report and checks nothing behind it, so each names what the agent last said rather than what is true now.
 	RuntimeState AgentRuntimeState `json:"runtimeState"`
@@ -1430,6 +1454,23 @@ type AgentEnrollmentReplacement struct {
 	AssigneeGrn string `json:"assigneeGrn"`
 	Epoch       int    `json:"epoch"`
 }
+
+// AgentEvent One change of an agent's state.
+type AgentEvent struct {
+	At time.Time `json:"at"`
+
+	// Kind Which of the two states changed.
+	Kind AgentEventKind `json:"kind"`
+
+	// Previous The state it left.
+	Previous string `json:"previous"`
+
+	// State The state the agent entered.
+	State string `json:"state"`
+}
+
+// AgentEventKind Which of the two states changed.
+type AgentEventKind string
 
 // AgentPatch defines model for AgentPatch.
 type AgentPatch struct {
@@ -3159,6 +3200,12 @@ type ListAgentsParams struct {
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// ListAgentEventsParams defines parameters for ListAgentEvents.
+type ListAgentEventsParams struct {
+	// Limit Maximum entries to return; 0 means no limit.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListAuditRecordsParams defines parameters for ListAuditRecords.
 type ListAuditRecordsParams struct {
 	// PageSize Maximum records to return; 0 and anything above the policy service's bound mean the bound.
@@ -3910,6 +3957,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /orgs/{org}/agents/{agent} (the `RenameAgent` operationId).
 	RenameAgent(ctx context.Context, org Org, agentSlug AgentSlug, body RenameAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListAgentEvents List an agent's recent changes of state. Requires the `member` role.
+	//
+	// The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. `limit` defaults to 20 and is at most 100.
+	//
+	// Corresponds with GET /orgs/{org}/agents/{agent}/events (the `ListAgentEvents` operationId).
+	ListAgentEvents(ctx context.Context, org Org, agentSlug AgentSlug, params *ListAgentEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// WatchAgent Watch an agent work. Requires the `iam:bot.watch` action.
 	//
@@ -5788,6 +5842,23 @@ func (c *Client) RenameAgentWithBody(ctx context.Context, org Org, agentSlug Age
 // Corresponds with PATCH /orgs/{org}/agents/{agent} (the `RenameAgent` operationId).
 func (c *Client) RenameAgent(ctx context.Context, org Org, agentSlug AgentSlug, body RenameAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRenameAgentRequest(c.Server, org, agentSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListAgentEvents List an agent's recent changes of state. Requires the `member` role.
+//
+// The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. `limit` defaults to 20 and is at most 100.
+//
+// Corresponds with GET /orgs/{org}/agents/{agent}/events (the `ListAgentEvents` operationId).
+func (c *Client) ListAgentEvents(ctx context.Context, org Org, agentSlug AgentSlug, params *ListAgentEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAgentEventsRequest(c.Server, org, agentSlug, params)
 	if err != nil {
 		return nil, err
 	}
@@ -9463,6 +9534,74 @@ func NewRenameAgentRequestWithBody(server string, org Org, agentSlug AgentSlug, 
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListAgentEventsRequest constructs an http.Request for the ListAgentEvents method
+func NewListAgentEventsRequest(server string, org Org, agentSlug AgentSlug, params *ListAgentEventsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "agent", agentSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/agents/" + pathParam1 + "/events"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -14606,6 +14745,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /orgs/{org}/agents/{agent} (the `RenameAgent` operationId).
 	RenameAgentWithResponse(ctx context.Context, org Org, agentSlug AgentSlug, body RenameAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameAgentResponse, error)
 
+	// ListAgentEventsWithResponse List an agent's recent changes of state. Requires the `member` role.
+	//
+	// The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. `limit` defaults to 20 and is at most 100.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/agents/{agent}/events (the `ListAgentEvents` operationId).
+	ListAgentEventsWithResponse(ctx context.Context, org Org, agentSlug AgentSlug, params *ListAgentEventsParams, reqEditors ...RequestEditorFn) (*ListAgentEventsResponse, error)
+
 	// WatchAgentWithResponse Watch an agent work. Requires the `iam:bot.watch` action.
 	//
 	// What the agent is saying now, as server-sent events, for as long as the caller holds the response open (ADR-0022). Watching is granted separately from reading: `iam:bot.read` says an agent exists and reports the states two parties report about it, and this exposes the content of its work, so a caller holding only the read is refused here.
@@ -17673,6 +17821,75 @@ func (r RenameAgentResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RenameAgentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListAgentEventsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]AgentEvent
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListAgentEventsResponse) GetJSON200() *[]AgentEvent {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListAgentEventsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListAgentEventsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListAgentEventsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListAgentEventsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListAgentEventsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAgentEventsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAgentEventsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAgentEventsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24949,6 +25166,21 @@ func (c *ClientWithResponses) RenameAgentWithResponse(ctx context.Context, org O
 	return ParseRenameAgentResponse(rsp)
 }
 
+// ListAgentEventsWithResponse List an agent's recent changes of state. Requires the `member` role.
+//
+// The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. `limit` defaults to 20 and is at most 100.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/agents/{agent}/events (the `ListAgentEvents` operationId).
+func (c *ClientWithResponses) ListAgentEventsWithResponse(ctx context.Context, org Org, agentSlug AgentSlug, params *ListAgentEventsParams, reqEditors ...RequestEditorFn) (*ListAgentEventsResponse, error) {
+	rsp, err := c.ListAgentEvents(ctx, org, agentSlug, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAgentEventsResponse(rsp)
+}
+
 // WatchAgentWithResponse Watch an agent work. Requires the `iam:bot.watch` action.
 //
 // What the agent is saying now, as server-sent events, for as long as the caller holds the response open (ADR-0022). Watching is granted separately from reading: `iam:bot.read` says an agent exists and reports the states two parties report about it, and this exposes the content of its work, so a caller holding only the read is refused here.
@@ -28289,6 +28521,60 @@ func ParseRenameAgentResponse(rsp *http.Response) (*RenameAgentResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Agent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListAgentEventsResponse parses an HTTP response from a ListAgentEventsWithResponse call
+func ParseListAgentEventsResponse(rsp *http.Response) (*ListAgentEventsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAgentEventsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []AgentEvent
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

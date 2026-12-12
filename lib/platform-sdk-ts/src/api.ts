@@ -757,6 +757,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/agents/{agent}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List an agent's recent changes of state. Requires the `member` role.
+         * @description The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. `limit` defaults to 20 and is at most 100.
+         */
+        get: operations["listAgentEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/agents/{agent}": {
         parameters: {
             query?: never;
@@ -2572,6 +2592,30 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /**
+             * Format: date-time
+             * @description When the agent entered the provisioning state it reports now. For a `ready` agent this is when its setup finished.
+             */
+            provisioningSince: string;
+            /**
+             * Format: date-time
+             * @description When the agent entered the runtime state it reports now.
+             */
+            runtimeSince: string;
+        };
+        /** @description One change of an agent's state. */
+        AgentEvent: {
+            /** Format: date-time */
+            at: string;
+            /**
+             * @description Which of the two states changed.
+             * @enum {string}
+             */
+            kind: "provisioning" | "runtime";
+            /** @description The state the agent entered. */
+            state: string;
+            /** @description The state it left. */
+            previous: string;
         };
         CredentialEvent: {
             subjectGrn: string;
@@ -4585,6 +4629,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Agent"][];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAgentEvents: {
+        parameters: {
+            query?: {
+                /** @description Maximum entries to return; 0 means no limit. */
+                limit?: components["parameters"]["limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Agent identifier (the last GRN segment). */
+                agent: components["parameters"]["agent"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentEvent"][];
                 };
             };
             400: components["responses"]["Error"];

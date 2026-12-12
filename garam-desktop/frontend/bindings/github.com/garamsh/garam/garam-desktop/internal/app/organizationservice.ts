@@ -50,7 +50,8 @@ export function Leave(id: string): $CancellablePromise<void> {
 
 /**
  * LeaveMembership makes the signed-in account leave the organization
- * on the platform, then forgets it on this PC as Leave does.
+ * on the platform. It does not forget the organization on this PC; Leave
+ * does.
  */
 export function LeaveMembership(id: string): $CancellablePromise<void> {
     return $Call.ByID(1607076417, id);

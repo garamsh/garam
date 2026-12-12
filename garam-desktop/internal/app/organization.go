@@ -92,7 +92,8 @@ func (s *OrganizationService) TransferOwnership(ctx context.Context, id, member 
 }
 
 // LeaveMembership makes the signed-in account leave the organization
-// on the platform, then forgets it on this PC as Leave does.
+// on the platform. It does not forget the organization on this PC; Leave
+// does.
 func (s *OrganizationService) LeaveMembership(ctx context.Context, id string) error {
 	return s.organizations.LeaveMembership(ctx, id)
 }

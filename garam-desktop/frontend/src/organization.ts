@@ -24,8 +24,8 @@ export const organizationCore = {
   leaveOrganization: async (id: string) => {
     await OrganizationService.Leave(id);
   },
-  // Leaves on the platform, then forgets the organization on this PC.
-  // The last owner is refused.
+  // Leaves on the platform only; leaveOrganization then forgets it on
+  // this PC. The last owner is refused.
   leaveMembership: async (id: string) => {
     await OrganizationService.LeaveMembership(id);
   },

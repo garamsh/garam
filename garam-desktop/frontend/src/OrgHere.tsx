@@ -35,6 +35,46 @@ export function OrgHere({
   const [failure, setFailure] = useState<string>();
   const [leaving, setLeaving] = useState(false);
   const [leavingMembership, setLeavingMembership] = useState(false);
+  // True while the platform call and the forget on this PC run, so the
+  // confirmation cannot be sent twice.
+  const [pending, setPending] = useState(false);
+  // True once the platform has accepted the leave; only this PC is left
+  // to forget it, which "Leave {name}" does.
+  const [left, setLeft] = useState(false);
+
+  const leaveMembership = async () => {
+    setPending(true);
+    try {
+      if (!left) {
+        await core.leaveMembership(org.id);
+        setLeft(true);
+      }
+    } catch (error) {
+      setPending(false);
+      setLeavingMembership(false);
+      setFailure(
+        t("here.leaveMembershipFailed", {
+          name: org.name,
+          reason: message(error),
+        }),
+      );
+      return;
+    }
+    try {
+      await core.leaveOrganization(org.id);
+    } catch (error) {
+      setPending(false);
+      setLeavingMembership(false);
+      setFailure(
+        t("here.leftNotForgotten", { name: org.name, reason: message(error) }),
+      );
+      return;
+    }
+    setPending(false);
+    setLeavingMembership(false);
+    setFailure(undefined);
+    changed();
+  };
   const published = org.published ?? [];
 
   const change = (change: Promise<unknown>) =>
@@ -109,18 +149,22 @@ export function OrgHere({
         <Button variant="outline" size="sm" onClick={() => setLeaving(true)}>
           {t("here.leaveOrg", { name: org.name })}
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setLeavingMembership(true)}
-        >
-          {t("here.leaveMembership", { name: org.name })}
-        </Button>
+        {!left && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setLeavingMembership(true)}
+          >
+            {t("here.leaveMembership", { name: org.name })}
+          </Button>
+        )}
       </div>
       {leavingMembership && (
         <AlertDialog
           open
-          onOpenChange={(open) => !open && setLeavingMembership(false)}
+          onOpenChange={(open) =>
+            !open && !pending && setLeavingMembership(false)
+          }
         >
           <AlertDialogContent className="gap-3 p-6 data-[size=default]:max-w-lg data-[size=default]:sm:max-w-lg">
             <AlertDialogTitle className="text-xl font-bold">
@@ -133,22 +177,8 @@ export function OrgHere({
               <AlertDialogCancel>{t("here.cancel")}</AlertDialogCancel>
               <Button
                 variant="destructive"
-                onClick={() => {
-                  setLeavingMembership(false);
-                  core.leaveMembership(org.id).then(
-                    () => {
-                      setFailure(undefined);
-                      changed();
-                    },
-                    (error) =>
-                      setFailure(
-                        t("here.leaveMembershipFailed", {
-                          name: org.name,
-                          reason: message(error),
-                        }),
-                      ),
-                  );
-                }}
+                disabled={pending}
+                onClick={() => void leaveMembership()}
               >
                 {t("here.leaveMembershipConfirm")}
               </Button>

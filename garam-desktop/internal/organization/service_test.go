@@ -287,7 +287,7 @@ func TestLeave_ForgetsTheOrganizationAndKeepsThePCsBots(t *testing.T) {
 	assert.ErrorIs(t, h.Leave(t.Context(), "acme"), organization.ErrUnknown)
 }
 
-func TestLeaveMembership_LeavesOnThePlatformThenForgetsItOnThisPC(t *testing.T) {
+func TestLeaveMembership_LeavesOnThePlatformAndLeavesThisPCToLeave(t *testing.T) {
 	h := newHub(t, noa)
 	_, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)
@@ -297,10 +297,16 @@ func TestLeaveMembership_LeavesOnThePlatformThenForgetsItOnThisPC(t *testing.T) 
 	assert.Equal(t, []string{"leave acme"}, h.account.changes)
 	o, err := h.Overview(t.Context())
 	require.NoError(t, err)
+	assert.Len(t, o.Joined, 1, "this PC forgets it by Leave, which can be retried alone")
+
+	require.NoError(t, h.Leave(t.Context(), "acme"))
+	assert.Equal(t, []string{"leave acme"}, h.account.changes, "forgetting does not leave again")
+	o, err = h.Overview(t.Context())
+	require.NoError(t, err)
 	assert.Empty(t, o.Joined)
 }
 
-func TestLeaveMembership_ARefusalKeepsTheOrganizationOnThisPC(t *testing.T) {
+func TestLeaveMembership_ARefusalChangesNothing(t *testing.T) {
 	h := newHub(t, noa)
 	_, err := h.Join(t.Context(), "acme")
 	require.NoError(t, err)

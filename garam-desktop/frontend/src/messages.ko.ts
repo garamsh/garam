@@ -187,6 +187,8 @@ export const ko: Record<Word, string> = {
     "모든 PC에서 {name}에 접근할 수 없게 되고 그룹과 프로젝트에서도 빠집니다. 다시 들어오려면 초대를 받아야 합니다. 이 PC의 봇과 문서는 그대로 남습니다.",
   "here.leaveMembershipConfirm": "조직에서 탈퇴",
   "here.leaveMembershipFailed": "{name}에서 탈퇴하지 못했습니다: {reason}",
+  "here.leftNotForgotten":
+    "{name}에서 탈퇴했지만 이 PC에서 잊지 못했습니다: {reason}. “{name} 나가기”로 이 PC에서 잊으세요.",
   "here.cancel": "취소",
   "here.leave": "나가기",
 

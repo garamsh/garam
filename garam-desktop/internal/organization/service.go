@@ -80,8 +80,8 @@ type Service interface {
 	// TransferOwnership hands the account's ownership of id to member.
 	TransferOwnership(ctx context.Context, id, member string) error
 	// LeaveMembership ends the account's membership of id on the
-	// platform, then forgets id on this PC as Leave does. A refusal
-	// leaves both as they were.
+	// platform only. Leave then forgets id on this PC; the two are
+	// apart so a failed forget is retried without leaving again.
 	LeaveMembership(ctx context.Context, id string) error
 }
 
@@ -160,10 +160,7 @@ func (s *service) LeaveMembership(ctx context.Context, id string) error {
 	if !s.account.SignedIn(ctx) {
 		return ErrSignedOut
 	}
-	if err := s.account.LeaveOrg(ctx, id); err != nil {
-		return err
-	}
-	return s.repository.Leave(ctx, id)
+	return s.account.LeaveOrg(ctx, id)
 }
 
 func (s *service) Overview(ctx context.Context) (Overview, error) {

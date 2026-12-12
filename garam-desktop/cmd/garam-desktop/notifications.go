@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"log"
-	"os"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
@@ -41,17 +40,6 @@ const (
 type chatOpened struct {
 	Participant string `json:"participant"`
 	Message     string `json:"message"`
-}
-
-// systemLocale is the locale name the computer is set to, as its
-// environment holds it, empty when it holds none.
-func systemLocale() string {
-	for _, name := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
-		if locale := os.Getenv(name); locale != "" {
-			return locale
-		}
-	}
-	return ""
 }
 
 // botNotifications runs the notifiers for as long as the app runs. A

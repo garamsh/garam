@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
@@ -25,13 +26,23 @@ const (
 type Speech struct {
 	read   func(context.Context) (account.Language, error)
 	system string
+	now    func() time.Time
+
+	mu    sync.Mutex
+	kept  Tongue
+	asked time.Time
 }
+
+// speechKeeps is how long a read choice is reused, so a burst of
+// notifications asks the platform once. A change made on another
+// computer is honoured within it.
+const speechKeeps = time.Minute
 
 // NewSpeech returns a Speech that reads the person's choice by read,
 // and takes system, a locale name such as "ko_KR.UTF-8", for the
 // computer's language.
 func NewSpeech(read func(context.Context) (account.Language, error), system string) *Speech {
-	return &Speech{read: read, system: system}
+	return &Speech{read: read, system: system, now: time.Now}
 }
 
 // Tongue is the language to word a notification in now. A choice that
@@ -41,23 +52,51 @@ func (s *Speech) Tongue(ctx context.Context) Tongue {
 	if s == nil {
 		return English
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.kept != "" && s.now().Sub(s.asked) < speechKeeps {
+		return s.kept
+	}
+	tongue := tongueOf(s.system)
 	if s.read != nil {
 		ctx, cancel := context.WithTimeout(ctx, listWait)
 		defer cancel()
-		if chosen, err := s.read(ctx); err == nil && chosen != systemLanguage {
-			return tongueOf(string(chosen))
+		chosen, err := s.read(ctx)
+		if err != nil {
+			// Not kept: the next notification asks again.
+			return tongue
+		}
+		if chosen != systemLanguage {
+			tongue = tongueOf(string(chosen))
 		}
 	}
-	return tongueOf(s.system)
+	s.kept, s.asked = tongue, s.now()
+	return tongue
+}
+
+// Reset forgets the language read, as when the person signs in or out
+// or changes the choice, so the next notification is worded in the
+// language of whoever is signed in then.
+func (s *Speech) Reset() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.kept = ""
+	s.mu.Unlock()
 }
 
 // systemLanguage is the choice that leaves the language to the computer.
 const systemLanguage account.Language = "system"
 
-// tongueOf is Korean for a locale name that starts with "ko", and
-// English for any other.
+// tongueOf is Korean for a locale name whose language is ko ("ko",
+// "ko-KR", "ko_KR.UTF-8"), and English for any other, "kok" included.
 func tongueOf(locale string) Tongue {
-	if strings.HasPrefix(strings.ToLower(locale), "ko") {
+	end := strings.IndexAny(locale, "-_.@")
+	if end < 0 {
+		end = len(locale)
+	}
+	if strings.EqualFold(locale[:end], "ko") {
 		return Korean
 	}
 	return English

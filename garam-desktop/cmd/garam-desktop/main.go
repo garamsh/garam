@@ -48,9 +48,10 @@ func main() {
 		log.Fatal(err)
 	}
 	gate := app.NewNotifyGate(signedIn.Notifications, signedIn.SetNotification)
+	speech := app.NewSpeech(signedIn.Language, systemLocale())
 	var window *application.WebviewWindow
 	var wails *application.App
-	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, titles: app.ItemTitles(hub.Products), speech: app.NewSpeech(signedIn.Language, systemLocale()), open: func(event string, data any) {
+	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, titles: app.ItemTitles(hub.Products), speech: speech, open: func(event string, data any) {
 		window.Show()
 		window.UnMinimise()
 		window.Focus()
@@ -65,7 +66,7 @@ func main() {
 			application.NewService(app.NewPlaceService(local)),
 			application.NewService(app.NewLoginService(local)),
 			application.NewService(app.NewMemoryService(local)),
-			application.NewService(app.NewAccountService(signedIn, gate)),
+			application.NewService(app.NewAccountService(signedIn, gate, speech)),
 			application.NewService(app.NewRegistrationService(registration.New(signedIn, local))),
 			application.NewService(app.NewParticipantService(hub.Participants)),
 			application.NewService(app.NewEngineService(engine.NewService(lookpath.Finder{}))),

@@ -1,3 +1,4 @@
+import { docsEn } from "./messages.docs.en";
 import { settingsEn } from "./messages.settings.en";
 import { botsEn } from "./messages.bots.en";
 import { chatEn } from "./messages.chat.en";
@@ -272,6 +273,7 @@ export const en = {
   ...settingsEn,
   ...chatEn,
   ...botsEn,
+  ...docsEn,
 } as const;
 
 // A word of the app.

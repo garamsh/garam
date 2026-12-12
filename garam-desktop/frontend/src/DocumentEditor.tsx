@@ -25,6 +25,7 @@ import {
   type Suggestion,
 } from "./hub";
 import type { InlineSuggestion } from "./DocumentText";
+import { useT } from "./i18n";
 import { message } from "./message";
 import { changesBetween } from "./textSync";
 
@@ -56,6 +57,7 @@ export function LiveEditor({
   suggestions: InlineSuggestion[];
   decide: (suggestion: Suggestion, accept: boolean) => void;
 }) {
+  const t = useT();
   const [synced, setSynced] = useState<SyncedDocument>();
   const images = useMemo(() => canvasImagesOf(core, id), [core, id]);
   const [failure, setFailure] = useState<string>();
@@ -67,7 +69,7 @@ export function LiveEditor({
     let session: SyncedDocument | undefined;
     setFailure(undefined);
     syncDocument(link, id, (err) =>
-      setFailure(`Lost the document: ${message(err)}`),
+      setFailure(t("docs.lost", { reason: message(err) })),
     ).then(
       (made) => {
         if (!current) {
@@ -78,14 +80,14 @@ export function LiveEditor({
         setSynced(made);
       },
       (err) =>
-        current && setFailure(`Couldn’t open the document: ${message(err)}`),
+        current && setFailure(t("docs.openFailed", { reason: message(err) })),
     );
     return () => {
       current = false;
       setSynced(undefined);
       void session?.leave();
     };
-  }, [link, id, joined]);
+  }, [link, id, joined, t]);
 
   return (
     <div className="flex flex-col gap-2">
@@ -99,7 +101,7 @@ export function LiveEditor({
             size="sm"
             onClick={() => setJoined((n) => n + 1)}
           >
-            Join again
+            {t("docs.joinAgain")}
           </Button>
         </div>
       )}
@@ -132,6 +134,7 @@ export function SuggestEditor({
   document: HubDocument;
   sent: () => void;
 }) {
+  const t = useT();
   const [text, setText] = useState(document.content);
   const [note, setNote] = useState("");
   const [working, setWorking] = useState(false);
@@ -169,7 +172,7 @@ export function SuggestEditor({
       }
       sent();
     } catch (error) {
-      setFailure(`Couldn’t send the suggestion: ${message(error)}`);
+      setFailure(t("docs.suggestFailed", { reason: message(error) }));
       setWorking(false);
     }
   };
@@ -177,7 +180,7 @@ export function SuggestEditor({
   return (
     <form onSubmit={send} className="flex flex-col gap-2">
       <Textarea
-        aria-label="Content"
+        aria-label={t("docs.content")}
         className={AREA}
         value={text}
         onChange={(event) => setText(event.target.value)}
@@ -189,14 +192,14 @@ export function SuggestEditor({
       )}
       <div className="flex items-center gap-2">
         <Input
-          aria-label="Note"
-          placeholder="Note"
+          aria-label={t("docs.note")}
+          placeholder={t("docs.note")}
           value={note}
           onChange={(event) => setNote(event.target.value)}
           className="font-normal"
         />
         <Button type="submit" disabled={unchanged || working}>
-          Suggest
+          {t("docs.suggest")}
         </Button>
       </div>
     </form>
@@ -216,6 +219,7 @@ export function CopyWriter({
   written: (id: string) => void;
   cancel: () => void;
 }) {
+  const t = useT();
   const [text, setText] = useState(document.content);
   const [note, setNote] = useState("");
   const [working, setWorking] = useState(false);
@@ -237,18 +241,18 @@ export function CopyWriter({
         .then(
           (copy) => written(copy.id),
           (error) => {
-            setFailure(`Couldn’t save the copy: ${message(error)}`);
+            setFailure(t("docs.copyFailed", { reason: message(error) }));
             setWorking(false);
           },
         );
     },
-    [core, document, text, note, written],
+    [core, document, text, note, written, t],
   );
 
   return (
     <form onSubmit={save} className="flex flex-col gap-2">
       <Textarea
-        aria-label="Copy"
+        aria-label={t("docs.copy")}
         className={AREA}
         value={text}
         onChange={(event) => setText(event.target.value)}
@@ -260,17 +264,17 @@ export function CopyWriter({
       )}
       <div className="flex items-center gap-2">
         <Input
-          aria-label="Note"
-          placeholder="Note"
+          aria-label={t("docs.note")}
+          placeholder={t("docs.note")}
           value={note}
           onChange={(event) => setNote(event.target.value)}
           className="font-normal"
         />
         <Button type="button" variant="outline" onClick={cancel}>
-          Cancel
+          {t("docs.cancel")}
         </Button>
         <Button type="submit" disabled={text === document.content || working}>
-          Save copy
+          {t("docs.saveCopy")}
         </Button>
       </div>
     </form>

@@ -9,6 +9,7 @@ import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { useState } from "react";
 
+import type { Word } from "./messages.en";
 import {
   DocumentLevel,
   type DocumentFolder,
@@ -17,12 +18,13 @@ import {
   OWNER,
   type Participant,
 } from "./hub";
+import { useT } from "./i18n";
 import { message } from "./message";
 
-export const LEVEL_WORDS: Record<DocumentLevel, string> = {
-  [DocumentLevel.$zero]: "Default",
-  [DocumentLevel.LevelEdit]: "Edit directly",
-  [DocumentLevel.LevelSuggest]: "Suggest only",
+export const LEVEL_WORDS: Record<DocumentLevel, Word> = {
+  [DocumentLevel.$zero]: "docs.level.default",
+  [DocumentLevel.LevelEdit]: "docs.level.edit",
+  [DocumentLevel.LevelSuggest]: "docs.level.suggest",
 };
 
 // A folder, or the top where folder is absent: who may edit what is in
@@ -43,19 +45,20 @@ export function FolderPane({
   changed: () => void;
   removed: () => void;
 }) {
+  const t = useT();
   const [name, setName] = useState(folder?.name ?? "");
   const [failure, setFailure] = useState<string>();
   const [removing, setRemoving] = useState(false);
 
-  const fail = (what: string) => (error: unknown) =>
-    setFailure(`Couldn’t ${what}: ${message(error)}`);
+  const fail = (what: Word) => (error: unknown) =>
+    setFailure(t(what, { reason: message(error) }));
   const levelOf = (who: string) =>
     rules.find((r) => r.participant === who)?.level ?? DocumentLevel.$zero;
   const setLevel = (participant: string, level: DocumentLevel) => {
     setFailure(undefined);
     core
       .setDocumentRule({ folder: folder?.id ?? "", participant, level })
-      .then(changed, fail("set the access"));
+      .then(changed, fail("docs.setAccessFailed"));
   };
   const rename = (event: React.FormEvent) => {
     event.preventDefault();
@@ -63,14 +66,14 @@ export function FolderPane({
     setFailure(undefined);
     core
       .changeDocumentFolder(folder.id, name.trim(), folder.parent)
-      .then(changed, fail("rename the folder"));
+      .then(changed, fail("docs.renameFailed"));
   };
 
   return (
     <div className="flex flex-col gap-4 pt-2">
       <div className="flex items-center gap-3">
         <h1 className="text-2xl font-bold tracking-tight">
-          {folder?.name ?? "All documents"}
+          {folder?.name ?? t("docs.all")}
         </h1>
         {folder && (
           <Button
@@ -78,7 +81,7 @@ export function FolderPane({
             variant="outline"
             onClick={() => setRemoving(true)}
           >
-            Remove
+            {t("docs.remove")}
           </Button>
         )}
       </div>
@@ -90,7 +93,7 @@ export function FolderPane({
       {folder && (
         <form onSubmit={rename} className="flex gap-2">
           <Input
-            aria-label="Name"
+            aria-label={t("docs.name")}
             value={name}
             onChange={(event) => setName(event.target.value)}
             className="font-normal"
@@ -100,12 +103,12 @@ export function FolderPane({
             variant="outline"
             disabled={!name.trim() || name.trim() === folder.name}
           >
-            Rename
+            {t("docs.rename")}
           </Button>
         </form>
       )}
-      <section aria-label="Access" className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold">Access</h2>
+      <section aria-label={t("docs.access")} className="flex flex-col gap-2">
+        <h2 className="text-sm font-semibold">{t("docs.access")}</h2>
         <ul className="divide-y rounded-xl border bg-card">
           {participants
             .filter((p) => p.id !== OWNER)
@@ -113,7 +116,7 @@ export function FolderPane({
               <li key={p.id} className="flex items-center gap-3 px-3 py-2">
                 <span className="truncate text-sm">{p.name}</span>
                 <select
-                  aria-label={`Access of ${p.name}`}
+                  aria-label={t("docs.accessOf", { name: p.name })}
                   value={levelOf(p.id)}
                   onChange={(event) =>
                     setLevel(p.id, event.target.value as DocumentLevel)
@@ -122,7 +125,7 @@ export function FolderPane({
                 >
                   {Object.values(DocumentLevel).map((level) => (
                     <option key={level} value={level}>
-                      {LEVEL_WORDS[level]}
+                      {t(LEVEL_WORDS[level])}
                     </option>
                   ))}
                 </select>
@@ -130,30 +133,30 @@ export function FolderPane({
             ))}
         </ul>
         <p className="text-xs text-muted-foreground">
-          Applies to everything inside, unless a folder inside sets its own.
+          {t("docs.accessApplies")}
         </p>
       </section>
       {removing && folder && (
         <AlertDialog open onOpenChange={(open) => !open && setRemoving(false)}>
           <AlertDialogContent className="gap-3 p-6">
             <AlertDialogTitle className="text-xl font-bold">
-              Remove “{folder.name}”?
+              {t("docs.removeAsk", { name: folder.name })}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Only an empty folder can be removed.
+              {t("docs.removeOnlyEmpty")}
             </AlertDialogDescription>
             <div className="flex justify-end gap-2">
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogCancel>{t("docs.cancel")}</AlertDialogCancel>
               <Button
                 variant="destructive"
                 onClick={() => {
                   setRemoving(false);
                   core
                     .removeDocumentFolder(folder.id)
-                    .then(removed, fail("remove the folder"));
+                    .then(removed, fail("docs.removeFolderFailed"));
                 }}
               >
-                Remove
+                {t("docs.remove")}
               </Button>
             </div>
           </AlertDialogContent>

@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
@@ -13,11 +14,30 @@ import (
 // tool calls waiting for the owner.
 type MessageService struct {
 	messages message.Service
+	opens    Opens
 }
 
 // NewMessageService returns the service over messages.
 func NewMessageService(messages message.Service) *MessageService {
 	return &MessageService{messages: messages}
+}
+
+// NewAccessedMessageService returns the service over messages whose
+// owner's reads of another bot's mailbox and chat go through the rule
+// table, which writes each to that bot's record (ADR-0257). The owner's
+// sends do, through the messages given to the service. It is a function
+// rather than a method so the page's bindings do not carry it.
+func NewAccessedMessageService(messages message.Service, opens Opens) *MessageService {
+	return &MessageService{messages: messages, opens: opens}
+}
+
+// opened is the owner's open of target of bot, which no bot but another
+// is.
+func (s *MessageService) opened(ctx context.Context, bot string, target botaccess.Target) error {
+	if s.opens.Access == nil || bot == participant.OwnerID {
+		return nil
+	}
+	return s.opens.open(ctx, participant.OwnerID, bot, target)
 }
 
 // SendMessage keeps the owner's chat to the bot, which the courier
@@ -52,6 +72,9 @@ func (s *MessageService) SendMessageIn(ctx context.Context, bot, thread, body st
 // Threads answers the bot's open conversations with the owner: the
 // default one first, then the topics.
 func (s *MessageService) Threads(ctx context.Context, bot string) ([]message.Thread, error) {
+	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+		return nil, err
+	}
 	return s.messages.Threads(ctx, bot)
 }
 
@@ -73,6 +96,9 @@ func (s *MessageService) CloseThread(ctx context.Context, thread string) error {
 // ConversationIn answers the chat of the owner with the bot in one of
 // its conversations, a closed one included.
 func (s *MessageService) ConversationIn(ctx context.Context, bot, thread string) ([]message.Entry, error) {
+	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+		return nil, err
+	}
 	return s.messages.ConversationIn(ctx, participant.OwnerID, bot, thread)
 }
 
@@ -96,28 +122,45 @@ func (s *MessageService) send(ctx context.Context, draft message.Draft) (message
 // and the answers other bots sent it, in order. An empty thread is the
 // default one.
 func (s *MessageService) ConversationEvents(ctx context.Context, bot, thread string) ([]message.Event, error) {
+	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+		return nil, err
+	}
 	return s.messages.Events(ctx, participant.OwnerID, bot, thread)
 }
 
 // Conversation answers the chat between the owner and the bot.
 func (s *MessageService) Conversation(ctx context.Context, bot string) ([]message.Entry, error) {
+	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+		return nil, err
+	}
 	return s.messages.Conversation(ctx, participant.OwnerID, bot)
 }
 
 // ConversationBetween answers the chat between two participants, which
 // the owner reads and does not take part in.
 func (s *MessageService) ConversationBetween(ctx context.Context, a, b string) ([]message.Entry, error) {
+	for _, bot := range []string{a, b} {
+		if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+			return nil, err
+		}
+	}
 	return s.messages.Conversation(ctx, a, b)
 }
 
 // Conversations answers every chat the participant takes part in, the
 // latest first.
 func (s *MessageService) Conversations(ctx context.Context, participant string) ([]message.Conversation, error) {
+	if err := s.opened(ctx, participant, botaccess.TargetChat); err != nil {
+		return nil, err
+	}
 	return s.messages.Conversations(ctx, participant)
 }
 
 // Inbox answers the participant's mail, read and unread.
 func (s *MessageService) Inbox(ctx context.Context, participant string) ([]message.Mail, error) {
+	if err := s.opened(ctx, participant, botaccess.TargetMailbox); err != nil {
+		return nil, err
+	}
 	return s.messages.Inbox(ctx, participant)
 }
 

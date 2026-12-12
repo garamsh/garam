@@ -6,6 +6,10 @@ import "context"
 type Service interface {
 	// EnsureOwner keeps the owner, under name, unless it is kept.
 	EnsureOwner(ctx context.Context, name string) error
+	// EnsureCorrespondent keeps the participant id, a person named name
+	// that stands for people outside this PC in a bot's inbox, unless it
+	// is kept. It is no owner and takes no part in a chat.
+	EnsureCorrespondent(ctx context.Context, id, name string) error
 	// CreateBot keeps a new bot and declares its Bot.
 	CreateBot(ctx context.Context, bot NewBot) (Participant, error)
 	// SetEngine has the bot id run on the engine harness, by its

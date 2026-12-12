@@ -59,6 +59,7 @@ export type EngineAccount = place.EngineAccount;
 // The event the core sends when a notification is clicked, which
 // cmd/garam-desktop spells too.
 const OPEN_BOT = "open-bot";
+const ACCESS_NOTICE = "botaccess:notice";
 // The event the core sends when a chat's notification is clicked, with
 // an OpenedChat.
 const OPEN_CHAT = "open-chat";
@@ -110,6 +111,13 @@ export const core = {
   // what ends that.
   onOpenBot: (open: (name: string) => void) =>
     Events.On(OPEN_BOT, (event) => open(event.data as string)),
+  // Calls told with the organization a personal bot just opened a
+  // registered bot of, and answers what ends that.
+  onAccessNotice: (told: (organization: string) => void) =>
+    Events.On(ACCESS_NOTICE, (event) => {
+      const notice = event.data as { organization?: string } | undefined;
+      if (notice?.organization) told(notice.organization);
+    }),
   // Calls open with the chat a clicked notification names, and answers
   // what ends that.
   onOpenChat: (open: (chat: OpenedChat) => void) =>

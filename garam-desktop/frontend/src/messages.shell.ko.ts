@@ -5,6 +5,9 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.readSignInFailed": "로그인 상태를 읽지 못했습니다: {reason}",
   "shell.readPersonFailed": "로그인한 사용자를 읽지 못했습니다: {reason}",
   "shell.signOutFailed": "로그아웃하지 못했습니다: {reason}",
+  "shell.accessNotice":
+    "내 봇이 {organization}에 등록된 봇의 우편함을 열었습니다. 해당 조직에서 이 기록을 볼 수 있습니다.",
+  "shell.accessNoticeDismiss": "닫기",
   "shell.undoFailed": "되돌리지 못했습니다: {reason}",
   "shell.checkFailedTitle": "이 PC의 봇을 확인하지 못했습니다",
   "shell.checkFailedNow": "지금은 확인하지 못했습니다: {reason}",

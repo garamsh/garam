@@ -49,6 +49,7 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
     detail: "",
   }),
   onOpenBot: () => () => {},
+  onAccessNotice: () => () => {},
   onOpenChat: () => () => {},
   onOpenItem: () => () => {},
   copy: async () => {},

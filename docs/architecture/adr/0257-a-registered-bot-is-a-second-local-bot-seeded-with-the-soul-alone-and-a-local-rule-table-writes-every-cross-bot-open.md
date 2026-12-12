@@ -1,0 +1,103 @@
+# ADR 0257: A registered bot is a second local bot seeded with the SOUL alone, and a local rule table writes every cross-bot open
+
+> Status: accepted
+> Date: 2026-12-13
+
+Built for #2776 and #2781. Carries out, on the desktop, decisions 1 to 4
+of
+[ADR-0251](./0251-a-registered-personal-bot-is-a-soul-its-owner-hands-an-organization-by-a-handshake-and-nothing-else-of-it-crosses.md)
+and decisions 9 to 12 of
+[ADR-0255](./0255-a-registered-bot-reads-and-answers-its-mail-with-a-credential-of-its-own-and-the-organization-reads-who-opened-it.md),
+which fixed what garam holds and left what the desktop does to this
+change. The decision is the owner's in
+[#2481](https://github.com/garamsh/garam/issues/2481#issuecomment-7654545498)
+and its
+[addition](https://github.com/garamsh/garam/issues/2481#issuecomment-7654670161).
+It narrows
+[ADR-0225](./0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md)
+decision on the default representative.
+
+## Context
+
+- After ADR-0225 a joined organization was shown one of the owner's own
+  bots: the one the owner chose, or else the first assistant, or else
+  the first bot. A bot nobody chose was therefore shown to an
+  organization, with the owner's inbox behind it.
+- ADR-0251 hands an organization a SOUL by a handshake, and ADR-0255
+  gives the registered bot a credential and routes of its own. Nothing
+  on the desktop yet made the bot that credential belongs to, carried
+  its mail or wrote who opened it.
+- The hub opens a bot's chat and mailbox to whoever asks. With a second
+  principal on the PC, that has to be a rule rather than a habit.
+
+## Decision
+
+1. **Accepting a registration makes a second local bot, seeded with the
+   SOUL and nothing else.** It has a name, a SOUL, no memory, no
+   documents, no secrets, no connectors and none of the owner's bots'
+   files. The owner's bot is read and written by nothing in the
+   handshake. The bot is made first and the credential is issued last,
+   so a failure leaves no credential for a bot that does not exist.
+2. **The credential is kept in the OS keyring under
+   `registered-bot/<id>`**, never in SQLite, never in a log. The
+   carrier presents it to the mail and access routes and uses the
+   owner's session for the handshake alone.
+3. **The carrier moves mail between garam and the bot's inbox.** Each
+   30 seconds it lists, takes and delivers what garam holds for the
+   bot, as the correspondent participant `org:<org>` (who stands for the
+   organization's members and is neither the owner nor a bot), and
+   carries the bot's reply back with `replyTo`. A message is carried
+   once: `registered_bot_mail` keeps its remote identifier unique per
+   registration and direction.
+4. **No default representative.** Joining an organization shows it no
+   bot. A representative exists only where the owner chose one, and a
+   registered bot is never one. This narrows ADR-0225, whose default
+   showed the owner's first bot.
+5. **One local rule table, for three subjects.** The subject is the
+   owner, a personal bot or a registered bot. The owner and a personal
+   bot may open a bot's chat or mailbox; a registered bot opens its own
+   and no other, the owner's included. The table is one function of
+   `(subject, action, target, own)`, and a refusal is a typed error,
+   not an empty list.
+6. **Every open of another bot is written, locally and then to the
+   organization.** `bot_access` keeps who opened what of which bot and
+   when. Opens by the same actor of the same target inside five minutes
+   are one entry, whose end moves, so reading a thread is not hundreds
+   of rows. An entry of a registered bot is sent to garam with the bot's
+   credential; one that fails, because garam.sh is down, stays unsent
+   and is sent by the carrier's next pass in batches of 50. The record
+   is kept whatever the network does.
+7. **A personal bot's open of a registered bot's mailbox is shown to the
+   owner on screen** as a notice, unless the owner
+   already shows that organization that bot. The owner's own opens are
+   not a notice.
+8. **Workspace opens are not in the table.** The desktop has no path by
+   which an actor reads another bot's workspace; the host sandbox and
+   the daemon refuse it (ADR-0253). A rule for a case the hub does not
+   serve would be a table that tests nothing.
+
+## Consequences
+
+- An organization is shown no bot of the owner unless the owner says so,
+  and the one it is shown is a copy of a SOUL that holds nothing else.
+- The owner reads who opened a registered bot, and so does the
+  organization, so the arrangement is checkable from both ends.
+- A registered bot that is ended loses its credential at once; its local
+  bot and the entries it wrote stay with the owner.
+- The carrier polls. Mail waits up to 30 seconds, and a PC that is off
+  receives it when it is on again.
+- Every message read now passes the table, so a new way to read a chat
+  or a mailbox has to go through it. The scenario test that opens each
+  route is the check.
+
+## Signs the decision was wrong
+
+- Owners ask for the representative to be chosen for them, or an
+  organization asks for one it never received.
+- The five-minute window hides an open a reader meant to see, or the
+  record grows so that the trace is not read.
+- A registered bot needs the owner's files to be useful, and owners
+  copy them in by hand, which is the leak the SOUL-only rule exists to
+  stop.
+- Unsent entries pile up in `bot_access` because the route refuses them
+  for a reason the desktop does not see.

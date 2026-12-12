@@ -73,6 +73,8 @@ export function App({ core }: { core: Core }) {
   const [openedDocument, setOpenedDocument] = useState<{ id: string }>();
   const [undo, setUndo] = useState<Undoable>();
   const [undoFailure, setUndoFailure] = useState<string>();
+  // The organization a personal bot just opened a registered bot of.
+  const [accessed, setAccessed] = useState<string>();
   const [state, setState] = useState<State>({ busy: true });
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
@@ -297,6 +299,11 @@ export function App({ core }: { core: Core }) {
       }),
     [onOpenBot],
   );
+  const { onAccessNotice } = core;
+  useEffect(
+    () => onAccessNotice((organization) => setAccessed(organization)),
+    [onAccessNotice],
+  );
   const { onOpenChat } = core;
   useEffect(
     () =>
@@ -434,6 +441,18 @@ export function App({ core }: { core: Core }) {
             {undoFailure && (
               <p role="alert" className="text-xs text-danger">
                 {undoFailure}
+              </p>
+            )}
+            {accessed && (
+              <p role="status" className="text-xs text-muted-foreground">
+                {t("shell.accessNotice", { organization: accessed })}{" "}
+                <button
+                  type="button"
+                  className="underline-offset-4 hover:underline"
+                  onClick={() => setAccessed(undefined)}
+                >
+                  {t("shell.accessNoticeDismiss")}
+                </button>
               </p>
             )}
             {signingIn ? (

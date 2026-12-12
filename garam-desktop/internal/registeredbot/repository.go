@@ -1,0 +1,29 @@
+package registeredbot
+
+import "context"
+
+// Repository keeps the registrations and the mail that crossed.
+type Repository interface {
+	// Add keeps r. An organization and slug already kept is ErrState.
+	Add(ctx context.Context, r Registration) error
+	// Get answers the registration id, or ErrUnknown.
+	Get(ctx context.Context, id string) (Registration, error)
+	// List answers every registration, oldest first.
+	List(ctx context.Context) ([]Registration, error)
+	// ByBot answers the registration whose local bot is bot.
+	ByBot(ctx context.Context, bot string) (Registration, bool, error)
+	// Save replaces what is kept of r.ID except its SOUL.
+	Save(ctx context.Context, r Registration) error
+	// Delivered says whether the organization's mail remote reached
+	// the registration's bot.
+	Delivered(ctx context.Context, registration, remote string) (bool, error)
+	// AddMail keeps that the hub's message is the organization's mail
+	// remote, in for the organization's and out for a reply.
+	AddMail(ctx context.Context, registration, message, remote string, in bool) error
+	// Remote answers the organization's id of the message the
+	// registration kept, and whether it was kept.
+	Remote(ctx context.Context, registration, message string) (string, bool, error)
+	// ReplyTold says whether the organization's mail remote was answered
+	// already: it is answered once, so a second reply stays local.
+	ReplyTold(ctx context.Context, registration, remote string) (bool, error)
+}

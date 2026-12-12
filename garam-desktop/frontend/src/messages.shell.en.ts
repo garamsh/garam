@@ -5,6 +5,9 @@ export const shellEn = {
   "shell.readSignInFailed": "Couldn’t read your sign-in: {reason}",
   "shell.readPersonFailed": "Couldn’t read who is signed in: {reason}",
   "shell.signOutFailed": "Couldn’t sign out: {reason}",
+  "shell.accessNotice":
+    "One of your bots opened the mailbox of a bot registered with {organization}; that organization can see it.",
+  "shell.accessNoticeDismiss": "Dismiss",
   "shell.undoFailed": "Couldn’t undo: {reason}",
   "shell.checkFailedTitle": "Couldn’t check the bots on this PC",
   "shell.checkFailedNow": "Couldn’t check just now: {reason}",

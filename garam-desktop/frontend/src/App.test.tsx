@@ -110,6 +110,7 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
     detail: "",
   }),
   onOpenBot: () => () => {},
+  onAccessNotice: () => () => {},
   onOpenChat: () => () => {},
   onOpenItem: () => () => {},
   copy: async () => {},

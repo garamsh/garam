@@ -32,6 +32,19 @@ func (s *service) EnsureOwner(ctx context.Context, name string) error {
 	return err
 }
 
+// EnsureCorrespondent keeps id as a person standing for people outside
+// this PC.
+func (s *service) EnsureCorrespondent(ctx context.Context, id, name string) error {
+	if id == OwnerID {
+		return ErrTaken
+	}
+	err := s.repository.Add(ctx, Participant{ID: id, Kind: KindPerson, Name: name, Role: "organization"})
+	if errors.Is(err, ErrTaken) {
+		return nil
+	}
+	return err
+}
+
 // CreateBot takes the first identifier made from the display name that
 // neither the hub nor the daemon holds.
 func (s *service) CreateBot(ctx context.Context, bot NewBot) (_ Participant, err error) {

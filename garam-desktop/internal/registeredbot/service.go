@@ -1,0 +1,98 @@
+package registeredbot
+
+import (
+	"context"
+	"crypto/rand"
+	"strings"
+	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
+)
+
+// Organizations is the organizations this PC joined.
+type Organizations interface {
+	// IDs answers the identifiers of the joined organizations.
+	IDs(ctx context.Context) ([]string, error)
+}
+
+// Service is what the app does with registered bots. A registered
+// bot's SOUL is the only thing of its owner's bot the organization or
+// its local bot ever holds.
+type Service interface {
+	// Request offers o to org. The registration waits as requested until
+	// an administrator accepts the SOUL they read.
+	Request(ctx context.Context, org string, o Offer) (Registration, error)
+	// Invitations lists the invitations of every joined organization to
+	// the signed-in person, keeping each as a registration of this PC.
+	Invitations(ctx context.Context) ([]Registration, error)
+	// Answer answers the invitation id with o, which becomes requested.
+	Answer(ctx context.Context, id string, o Offer) (Registration, error)
+	// List answers this PC's registrations, oldest first.
+	List(ctx context.Context) ([]Registration, error)
+	// Sync reads where each open registration stands. An accepted one
+	// gets its local bot, its tag and its credential; an ended one is
+	// unlinked.
+	Sync(ctx context.Context) error
+	// End ends the registration id with the organization and unlinks
+	// its bot, which stays on this PC as it is with its memory.
+	End(ctx context.Context, id string) error
+	// Deliver is the carrier: the organization's mail to each active
+	// registered bot's inbox, and the bot's replies back, with the bot's
+	// own credential. A registration that fails does not stop the others.
+	Deliver(ctx context.Context) error
+	// Registered answers the organization bot is registered with, as a
+	// principal of its own, and whether it is.
+	Registered(ctx context.Context, bot string) (string, bool, error)
+	// Trace tells the organization of e, with the bot's credential.
+	botaccess.Tracer
+}
+
+type service struct {
+	repository    Repository
+	platform      Platform
+	credentials   Credentials
+	hub           Hub
+	organizations Organizations
+	now           func() time.Time
+}
+
+// NewService returns the Service over its parts, which tells the time
+// by now.
+func NewService(
+	repository Repository, platform Platform, credentials Credentials, hub Hub, organizations Organizations,
+	now func() time.Time,
+) Service {
+	return &service{
+		repository: repository, platform: platform, credentials: credentials, hub: hub,
+		organizations: organizations, now: now,
+	}
+}
+
+func validOffer(o Offer) (Offer, error) {
+	o.Name, o.SOUL = strings.TrimSpace(o.Name), strings.TrimSpace(o.SOUL)
+	if o.Name == "" || o.SOUL == "" {
+		return Offer{}, ErrSOUL
+	}
+	return o, nil
+}
+
+func (s *service) List(ctx context.Context) ([]Registration, error) {
+	return s.repository.List(ctx)
+}
+
+func (s *service) Registered(ctx context.Context, bot string) (string, bool, error) {
+	r, ok, err := s.repository.ByBot(ctx, bot)
+	if err != nil || !ok || r.State != StateActive {
+		return "", false, err
+	}
+	return r.Organization, true, nil
+}
+
+// kept makes the registration of remote, which this PC keeps under
+// org.
+func (s *service) kept(org string, remote Remote, soul string) Registration {
+	return Registration{
+		ID: rand.Text(), Organization: org, Slug: remote.Slug, Name: remote.Name, State: remote.State,
+		StartedBy: remote.StartedBy, SoulVersion: remote.SoulVersion, SOUL: soul, CreatedAt: s.now().UTC(),
+	}
+}

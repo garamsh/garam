@@ -105,6 +105,7 @@ const coreOf = (over: Partial<Core> = {}, bots: Bot[] = []): Core => ({
     detail: "",
   }),
   onOpenBot: () => () => {},
+  onAccessNotice: () => () => {},
   onOpenChat: () => () => {},
   onOpenItem: () => () => {},
   copy: async () => {},

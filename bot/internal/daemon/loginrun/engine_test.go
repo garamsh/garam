@@ -249,3 +249,38 @@ echo OK
 	require.NoError(t, err)
 	assert.Contains(t, string(stored), "r-secret", "the store keeps the refresh token")
 }
+
+func TestEngine_AnAccountSignInHandsTheVerifiedLoginToKeepAndLeavesTheStore(t *testing.T) {
+	bin, authorise := standInCodex(t, "owner")
+	h, store := newCodex(t, bin)
+	h.log = discardLogger()
+
+	var kept string
+	run, err := h.SignInAccount(context.Background(), func(dir string) error {
+		_, err := os.Stat(filepath.Join(dir, "auth.json"))
+		kept = dir
+		return err
+	})
+	require.NoError(t, err)
+	device := run.(daemon.LoginDeviceSignIn)
+	require.NoError(t, os.WriteFile(authorise, nil, 0o600))
+	digest, err := device.Wait(func() {})
+	require.NoError(t, err)
+	assert.Empty(t, digest, "ACCT-5: no digest of the engine's own login")
+	assert.NotEmpty(t, kept, "keep took the login")
+	assert.NoFileExists(t, filepath.Join(store, "codex", "auth.json"), "ACCT-5: the engine's own login is not written")
+}
+
+func TestEngine_AnAccountSignInTheProviderRefusesIsNotKept(t *testing.T) {
+	bin, authorise := standInCodex(t, "stranger")
+	h, _ := newCodex(t, bin)
+	h.log = discardLogger()
+
+	called := false
+	run, err := h.SignInAccount(context.Background(), func(string) error { called = true; return nil })
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(authorise, nil, 0o600))
+	_, err = run.(daemon.LoginDeviceSignIn).Wait(func() {})
+	require.Error(t, err)
+	assert.False(t, called)
+}

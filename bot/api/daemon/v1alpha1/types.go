@@ -165,6 +165,22 @@ type LoginSession struct {
 	CreatedAt time.Time  `json:"createdAt"`
 	UpdatedAt time.Time  `json:"updatedAt"`
 	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+	// Account is the account the session signs in, as the start asked for it: NewAccount for a
+	// further account, an account's id to sign that account in again, absent for the engine's own
+	// login (ACCT-5). Since 0.11.0.
+	Account string `json:"account,omitempty"`
+}
+
+// NewAccount is the account a session names to add a further account of the engine (ACCT-5).
+// Since 0.11.0.
+const NewAccount = "new"
+
+// LoginSessionStart is the optional body of the request that starts a session (LOGIN-4, ACCT-5).
+// Since 0.11.0.
+type LoginSessionStart struct {
+	// Account is NewAccount, or the id of a held account to sign in again; empty for the engine's own
+	// login.
+	Account string `json:"account,omitempty"`
 }
 
 // Account is one account of an engine at the place: a login the engine runs on, a subscription or a

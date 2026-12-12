@@ -538,7 +538,15 @@ func (h *handler) getLogin(w http.ResponseWriter, r *http.Request) {
 
 // startLogin starts a session and answers 201 with the login and its new session (LOGIN-4).
 func (h *handler) startLogin(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.StartLogin(r.Context(), r.PathValue("harness"))
+	var body v1alpha1.LoginSessionStart
+	if data, err := io.ReadAll(r.Body); err != nil {
+		h.fail(w, r, err)
+		return
+	} else if len(data) > 0 && json.Unmarshal(data, &body) != nil {
+		h.fail(w, r, fmt.Errorf("%w: the body is not a session start", ErrInvalidRequest))
+		return
+	}
+	l, err := h.svc.StartLogin(r.Context(), r.PathValue("harness"), body.Account)
 	if err != nil {
 		h.fail(w, r, err)
 		return

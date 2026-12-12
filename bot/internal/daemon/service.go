@@ -122,8 +122,9 @@ type Service interface {
 	Logins() []v1alpha1.Login
 	// Login is one harness's login (LOGIN-1).
 	Login(harness string) (v1alpha1.Login, error)
-	// StartLogin starts a session of a harness's login (LOGIN-4).
-	StartLogin(ctx context.Context, harness string) (v1alpha1.Login, error)
+	// StartLogin starts a session of a harness's login (LOGIN-4); account names the account it signs
+	// in, empty for the engine's own login (ACCT-5).
+	StartLogin(ctx context.Context, harness, account string) (v1alpha1.Login, error)
 	// AnswerLoginCode hands a session the code the person pasted, once (LOGIN-6).
 	AnswerLoginCode(ctx context.Context, harness, id, code string) (v1alpha1.Login, error)
 	// CancelLogin ends a running session (LOGIN-8).

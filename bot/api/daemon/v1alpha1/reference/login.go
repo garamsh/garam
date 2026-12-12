@@ -2,7 +2,9 @@ package reference
 
 import (
 	"cmp"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"slices"
@@ -101,6 +103,16 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.Unlock()
 	l, ok := s.loginLocked(w, r)
 	if !ok {
+		return
+	}
+	var body v1alpha1.LoginSessionStart
+	if data, err := io.ReadAll(r.Body); err != nil || (len(data) > 0 && json.Unmarshal(data, &body) != nil) {
+		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "the body is not a session start")
+		return
+	}
+	if body.Account != "" && body.Account != defaultAccount {
+		// The stand-in login's harness keeps no accounts (ACCT-5).
+		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "the place keeps no accounts for this harness")
 		return
 	}
 	if active(l.Session) {

@@ -332,3 +332,51 @@ func (s *service) afterAccountChange(harness string) {
 	s.changed(v1alpha1.ChangeLogin, harness)
 	s.moveBotsLocked(harness)
 }
+
+// accountSignInLocked is the sign-in a session of the account starts (ACCT-5): the harness's own for
+// the engine's own login, and for a further account (NewAccount) or an account held (an id) the
+// harness's sign-in whose verified login the store takes. It refuses an account of a harness the place
+// keeps none of, an id it does not hold, and a harness that cannot sign one in. s.mu is held.
+func (s *service) accountSignInLocked(l *login, harness, account string) (func(context.Context) (LoginSignIn, error), error) {
+	if account == "" || account == accounts.DefaultID {
+		return l.harness.SignIn, nil
+	}
+	store, err := s.accountsOf(harness)
+	if err != nil {
+		return nil, err
+	}
+	if account != v1alpha1.NewAccount {
+		list, err := store.List(harness)
+		if err != nil {
+			return nil, accountError(err)
+		}
+		if !slices.ContainsFunc(list, func(a accounts.Account) bool { return a.ID == account }) {
+			return nil, fmt.Errorf("%w: the place holds no account %q of %s", ErrNotFound, account, harness)
+		}
+	}
+	signer, ok := l.harness.(LoginAccountHarness)
+	if !ok {
+		return nil, fmt.Errorf("%w: the sign-in of %s adds no account", ErrInvalidRequest, harness)
+	}
+	keep := func(dir string) error {
+		var err error
+		if account == v1alpha1.NewAccount {
+			_, err = store.Add(harness, dir, "")
+		} else {
+			_, err = store.ReplaceAccount(harness, account, dir)
+		}
+		switch {
+		case errors.Is(err, accounts.ErrDuplicate):
+			return errors.New("the place already holds this account")
+		case errors.Is(err, accounts.ErrInvalid) && account != v1alpha1.NewAccount:
+			return errors.New("the login is of another account than the one signed in again")
+		case err != nil:
+			return errors.New("the login could not be written to the accounts")
+		}
+		s.afterAccountChange(harness)
+
+		return nil
+	}
+
+	return func(ctx context.Context) (LoginSignIn, error) { return signer.SignInAccount(ctx, keep) }, nil
+}

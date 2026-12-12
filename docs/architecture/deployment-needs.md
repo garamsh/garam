@@ -1,6 +1,6 @@
 # What a deployment must give each garam process
 
-For each of the six images, what any deployment must provide and what
+For each of the four images, what any deployment must provide and what
 the process does with it, read off the source, so that a deployment that
 is not the Helm chart is written from this document.
 
@@ -540,7 +540,7 @@ its objects:
   garam's database. `pg_notify` is called by `serve api`
   (`postgres_relay.go:76,101`). A pooler that does not keep a
   session for the connection breaks the listeners; whether it does is
-  the pooler's. No other process in the six listens.
+  the pooler's. No other process in the four listens.
 - The roles' privileges beyond those the migrations need are not
   established, and the connection options a URL carries are the
   deployment's: `deploy/charts/garam/README.md` §Values a deployment

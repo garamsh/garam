@@ -47,7 +47,8 @@ it through `POST /auth/handoff/redeem` with that state
 once, and is issued only on a browser's session, never on a bearer.
 
 The handoff's client is a fixed list of one, the console
-([ADR-0245](./adr/0245-cowork-is-removed-and-documents-chat-and-mail-take-its-role.md)). An app is named by an identifier and never by an origin:
+([ADR-0245](./adr/0245-cowork-is-removed-and-documents-chat-and-mail-take-its-role.md)).
+An app is named by an identifier and never by an origin:
 `lib/platform-sdk-ts/src/handoff.ts` holds the list, and the site maps
 each identifier to `GARAM_CONSOLE_URL` (`site-web/src/lib/app-url.ts`). One off the list is refused. A return
 path is a path on the app it is for, under the rule

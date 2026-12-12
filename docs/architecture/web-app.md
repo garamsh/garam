@@ -154,7 +154,8 @@ the organization switcher, then Bots, then Starred, and at its foot
 Settings and the account. Chat and Documents are not entries: cowork,
 which they linked to, is removed, and chat and documents are decided
 by their own records
-([ADR-0245](./adr/0245-cowork-is-removed-and-documents-chat-and-mail-take-its-role.md)). A reader reorders and hides entries, and stars a bot from its
+([ADR-0245](./adr/0245-cowork-is-removed-and-documents-chat-and-mail-take-its-role.md)).
+A reader reorders and hides entries, and stars a bot from its
 page; the browser keeps both, the stars apart per organization and per
 signed-in person (`menu-prefs.ts`, `starred.ts` beside
 `navigation.ts`). The sidebar is resized by its edge and collapses to a

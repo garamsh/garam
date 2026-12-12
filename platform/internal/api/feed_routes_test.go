@@ -68,6 +68,7 @@ var feedClassification = map[string]string{
 	"moveOwnDocuments":             "writes the document tables, which no trigger watches (ADR-0277)",
 	"createDocument":               "writes the document tables, which no trigger watches (ADR-0277)",
 	"changeDocument":               "writes the document tables, which no trigger watches (ADR-0277)",
+	"importDocuments":              "writes the document tables, which no trigger watches (ADR-0285)",
 	"deleteDocument":               "writes the document tables, which no trigger watches (ADR-0277)",
 	"deleteDocumentFolder":         "writes the document tables, which no trigger watches (ADR-0277)",
 	"readChat":                     "writes the chat tables, which no trigger watches (ADR-0274)",

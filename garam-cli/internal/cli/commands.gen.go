@@ -1656,6 +1656,20 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "importDocuments", Method: "POST", Path: "/orgs/{org}/documents/import",
+		Words: []string{"documents"}, Verb: "import", Short: "Bring documents the caller kept elsewhere into the organization. Requires `iam:document.write`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "documents", In: "body", Kind: "json", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "title", "description", "format", "folder", "access", "author", "editor", "version", "createdAt", "changedAt"},
+		Rows:     "documents",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewImportDocumentsRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
 		ID: "moveOwnDocuments", Method: "POST", Path: "/orgs/{org}/documents/mine",
 		Words: []string{"documents", "mine"}, Verb: "move", Short: "Move the documents the caller made into a folder. Requires `iam:document.write`.",
 		Args: []string(nil), FromOrg: true,

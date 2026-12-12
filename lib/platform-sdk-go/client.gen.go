@@ -2758,6 +2758,16 @@ type DocumentFolderList struct {
 // DocumentFormat defines model for DocumentFormat.
 type DocumentFormat string
 
+// DocumentImport defines model for DocumentImport.
+type DocumentImport struct {
+	Documents []DocumentDraft `json:"documents"`
+}
+
+// DocumentImported defines model for DocumentImported.
+type DocumentImported struct {
+	Documents []DocumentSummary `json:"documents"`
+}
+
 // DocumentList defines model for DocumentList.
 type DocumentList struct {
 	Documents []DocumentSummary `json:"documents"`
@@ -4833,6 +4843,9 @@ type CreateDocumentFolderJSONRequestBody = DocumentFolderDraft
 // CreateDocumentJSONRequestBody defines body for CreateDocument for application/json ContentType.
 type CreateDocumentJSONRequestBody = DocumentDraft
 
+// ImportDocumentsJSONRequestBody defines body for ImportDocuments for application/json ContentType.
+type ImportDocumentsJSONRequestBody = DocumentImport
+
 // MoveOwnDocumentsJSONRequestBody defines body for MoveOwnDocuments for application/json ContentType.
 type MoveOwnDocumentsJSONRequestBody = DocumentMove
 
@@ -6084,6 +6097,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
 	CreateDocument(ctx context.Context, org Org, body CreateDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ImportDocumentsWithBody Bring documents the caller kept elsewhere into the organization. Requires `iam:document.write`.
+	//
+	// Writes each document as version 1 with the caller as its author, so the caller goes on editing and sharing it as any member does the documents they made. The platform keeps no personal documents: a person's own live on their desktop, and a client that holds them sends them here, which is what moving them into the organization is. One to 50 documents, all or none (ADR-0285).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/documents/import (the `ImportDocuments` operationId).
+	ImportDocumentsWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ImportDocuments Bring documents the caller kept elsewhere into the organization. Requires `iam:document.write`.
+	//
+	// Writes each document as version 1 with the caller as its author, so the caller goes on editing and sharing it as any member does the documents they made. The platform keeps no personal documents: a person's own live on their desktop, and a client that holds them sends them here, which is what moving them into the organization is. One to 50 documents, all or none (ADR-0285).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/documents/import (the `ImportDocuments` operationId).
+	ImportDocuments(ctx context.Context, org Org, body ImportDocumentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MoveOwnDocumentsWithBody Move the documents the caller made into a folder. Requires `iam:document.write`.
 	//
@@ -9871,6 +9902,44 @@ func (c *Client) CreateDocumentWithBody(ctx context.Context, org Org, contentTyp
 // Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
 func (c *Client) CreateDocument(ctx context.Context, org Org, body CreateDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateDocumentRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ImportDocumentsWithBody Bring documents the caller kept elsewhere into the organization. Requires `iam:document.write`.
+//
+// Writes each document as version 1 with the caller as its author, so the caller goes on editing and sharing it as any member does the documents they made. The platform keeps no personal documents: a person's own live on their desktop, and a client that holds them sends them here, which is what moving them into the organization is. One to 50 documents, all or none (ADR-0285).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/documents/import (the `ImportDocuments` operationId).
+func (c *Client) ImportDocumentsWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewImportDocumentsRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ImportDocuments Bring documents the caller kept elsewhere into the organization. Requires `iam:document.write`.
+//
+// Writes each document as version 1 with the caller as its author, so the caller goes on editing and sharing it as any member does the documents they made. The platform keeps no personal documents: a person's own live on their desktop, and a client that holds them sends them here, which is what moving them into the organization is. One to 50 documents, all or none (ADR-0285).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/documents/import (the `ImportDocuments` operationId).
+func (c *Client) ImportDocuments(ctx context.Context, org Org, body ImportDocumentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewImportDocumentsRequest(c.Server, org, body)
 	if err != nil {
 		return nil, err
 	}
@@ -17448,6 +17517,53 @@ func NewCreateDocumentRequestWithBody(server string, org Org, contentType string
 	}
 
 	operationPath := "/orgs/" + pathParam0 + "/documents"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewImportDocumentsRequest calls the generic ImportDocuments builder with application/json body
+func NewImportDocumentsRequest(server string, org Org, body ImportDocumentsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewImportDocumentsRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewImportDocumentsRequestWithBody constructs an http.Request for the ImportDocuments method, with any body, and a specified content type
+func NewImportDocumentsRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/documents/import"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -25204,6 +25320,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
 	CreateDocumentWithResponse(ctx context.Context, org Org, body CreateDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDocumentResponse, error)
 
+	// ImportDocumentsWithBodyWithResponse Bring documents the caller kept elsewhere into the organization. Requires `iam:document.write`.
+	//
+	// Writes each document as version 1 with the caller as its author, so the caller goes on editing and sharing it as any member does the documents they made. The platform keeps no personal documents: a person's own live on their desktop, and a client that holds them sends them here, which is what moving them into the organization is. One to 50 documents, all or none (ADR-0285).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/documents/import (the `ImportDocuments` operationId).
+	ImportDocumentsWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImportDocumentsResponse, error)
+
+	// ImportDocumentsWithResponse Bring documents the caller kept elsewhere into the organization. Requires `iam:document.write`.
+	//
+	// Writes each document as version 1 with the caller as its author, so the caller goes on editing and sharing it as any member does the documents they made. The platform keeps no personal documents: a person's own live on their desktop, and a client that holds them sends them here, which is what moving them into the organization is. One to 50 documents, all or none (ADR-0285).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/documents/import (the `ImportDocuments` operationId).
+	ImportDocumentsWithResponse(ctx context.Context, org Org, body ImportDocumentsJSONRequestBody, reqEditors ...RequestEditorFn) (*ImportDocumentsResponse, error)
+
 	// MoveOwnDocumentsWithBodyWithResponse Move the documents the caller made into a folder. Requires `iam:document.write`.
 	//
 	// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
@@ -32931,6 +33065,82 @@ func (r CreateDocumentResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateDocumentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ImportDocumentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *DocumentImported
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ImportDocumentsResponse) GetJSON201() *DocumentImported {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ImportDocumentsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ImportDocumentsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ImportDocumentsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ImportDocumentsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ImportDocumentsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ImportDocumentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ImportDocumentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ImportDocumentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ImportDocumentsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -44330,6 +44540,36 @@ func (c *ClientWithResponses) CreateDocumentWithResponse(ctx context.Context, or
 	return ParseCreateDocumentResponse(rsp)
 }
 
+// ImportDocumentsWithBodyWithResponse Bring documents the caller kept elsewhere into the organization. Requires `iam:document.write`.
+//
+// Writes each document as version 1 with the caller as its author, so the caller goes on editing and sharing it as any member does the documents they made. The platform keeps no personal documents: a person's own live on their desktop, and a client that holds them sends them here, which is what moving them into the organization is. One to 50 documents, all or none (ADR-0285).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/documents/import (the `ImportDocuments` operationId).
+func (c *ClientWithResponses) ImportDocumentsWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImportDocumentsResponse, error) {
+	rsp, err := c.ImportDocumentsWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseImportDocumentsResponse(rsp)
+}
+
+// ImportDocumentsWithResponse Bring documents the caller kept elsewhere into the organization. Requires `iam:document.write`.
+//
+// Writes each document as version 1 with the caller as its author, so the caller goes on editing and sharing it as any member does the documents they made. The platform keeps no personal documents: a person's own live on their desktop, and a client that holds them sends them here, which is what moving them into the organization is. One to 50 documents, all or none (ADR-0285).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/documents/import (the `ImportDocuments` operationId).
+func (c *ClientWithResponses) ImportDocumentsWithResponse(ctx context.Context, org Org, body ImportDocumentsJSONRequestBody, reqEditors ...RequestEditorFn) (*ImportDocumentsResponse, error) {
+	rsp, err := c.ImportDocuments(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseImportDocumentsResponse(rsp)
+}
+
 // MoveOwnDocumentsWithBodyWithResponse Move the documents the caller made into a folder. Requires `iam:document.write`.
 //
 // Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
@@ -51855,6 +52095,67 @@ func ParseCreateDocumentResponse(rsp *http.Response) (*CreateDocumentResponse, e
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
 		var dest Document
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseImportDocumentsResponse parses an HTTP response from a ImportDocumentsWithResponse call
+func ParseImportDocumentsResponse(rsp *http.Response) (*ImportDocumentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ImportDocumentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest DocumentImported
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

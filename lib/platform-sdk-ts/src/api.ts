@@ -2786,6 +2786,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/documents/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring documents the caller kept elsewhere into the organization. Requires `iam:document.write`.
+         * @description Writes each document as version 1 with the caller as its author, so the caller goes on editing and sharing it as any member does the documents they made. The platform keeps no personal documents: a person's own live on their desktop, and a client that holds them sends them here, which is what moving them into the organization is. One to 50 documents, all or none (ADR-0285).
+         */
+        post: operations["importDocuments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/documents/mine": {
         parameters: {
             query?: never;
@@ -5172,6 +5192,12 @@ export interface components {
             /** @description The identifier of a folder of the organization, absent for the top. */
             folder?: string;
             access?: components["schemas"]["DocumentAccess"];
+        };
+        DocumentImport: {
+            documents: components["schemas"]["DocumentDraft"][];
+        };
+        DocumentImported: {
+            documents: components["schemas"]["DocumentSummary"][];
         };
         DocumentFolderDeleted: {
             /** @description How many documents the folder held, now at the top. */
@@ -11098,6 +11124,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Document"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    importDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentImport"];
+            };
+        };
+        responses: {
+            /** @description The documents written, in the order sent. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentImported"];
                 };
             };
             400: components["responses"]["Error"];

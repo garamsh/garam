@@ -66,4 +66,13 @@ export const documentsEn = {
   "documents.deleteFolderTitle": "Delete the folder {name}",
   "documents.deleteFolderBody":
     "The folder {name} is deleted. The documents in it are not: they are at the top, in No folder.",
+  "documents.import": "Bring documents in",
+  "documents.importTitle": "Bring documents into {folder}",
+  "documents.importBody":
+    "Choose files from this device: Markdown, HTML, text or canvas. Each is written into {folder} with you as its author, so you go on editing and sharing it as a member. The files stay where they are.",
+  "documents.importFiles": "Files",
+  "documents.importConfirm": "Bring in",
+  "documents.importReady": "{count} documents are ready.",
+  "documents.importLeft":
+    "Left out, not a document this size or format: {names}",
 } as const;

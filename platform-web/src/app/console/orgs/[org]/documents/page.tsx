@@ -15,6 +15,7 @@ import { PageHeader } from "../../../_components/page-header";
 import { RefusedRead } from "../../../_components/refused-read";
 import { NewDocument } from "./_components/new-document";
 import { DeleteDocument } from "./_components/delete-document";
+import { ImportDocuments } from "./_components/import-documents";
 import { MoveMine } from "./_components/move-mine";
 import { NewFolder } from "./_components/new-folder";
 import { lookupNames } from "./_components/names";
@@ -122,6 +123,12 @@ export default async function DocumentsPage({ params, searchParams }: Params) {
                 locale={locale}
               />
             )}
+            <ImportDocuments
+              org={org}
+              folder={open === TOP ? "" : (folder?.id ?? "")}
+              name={shown.name}
+              locale={locale}
+            />
             <NewFolder org={org} locale={locale} />
             <NewDocument
               org={org}

@@ -89,7 +89,7 @@ var (
 	// its author nor one who manages documents.
 	ErrNotYours = errorx.NewWithCode(errorx.KindPermissionDenied, "document.not_yours",
 		"only a document's author or an administrator deletes it", nil)
-	ErrFolderTaken   = errorx.NewWithCode(errorx.KindAlreadyExists, "document.folder_taken", "the organization has a folder of this name", nil)
+	ErrFolderTaken = errorx.NewWithCode(errorx.KindAlreadyExists, "document.folder_taken", "the organization has a folder of this name", nil)
 	// ErrViewOnly is a change by a member who may only read the document.
 	ErrViewOnly = errorx.NewWithCode(errorx.KindPermissionDenied, "document.view_only",
 		"you may only read this document: its author or an administrator changes it", nil)
@@ -162,6 +162,13 @@ type Change struct {
 	Version int
 }
 
+// MaxImport is how many documents one import writes.
+const MaxImport = 50
+
+// ErrImport is an import that holds no document or more than MaxImport.
+var ErrImport = errorx.NewWithCode(errorx.KindInvalidArgument, "document.import",
+	fmt.Sprintf("an import holds 1 to %d documents", MaxImport), map[string]string{"max": strconv.Itoa(MaxImport)})
+
 // Page is one page of documents, the latest change first. Next is the
 // cursor of the page after it, empty on the last.
 type Page struct {
@@ -193,6 +200,10 @@ type Store interface {
 	// only where its access is edit; only the author and the privileged
 	// change its access.
 	Change(ctx context.Context, org grn.GRN, editor, id string, c Change, privileged bool) (Document, error)
+	// Import keeps every draft as version 1 written by author, in one
+	// transaction: a draft the store refuses leaves none of them kept. The
+	// caller has validated each.
+	Import(ctx context.Context, org grn.GRN, author string, drafts []Draft) ([]Document, error)
 	// MoveOwn puts every document of the organization that author made
 	// into folder, the top where it is empty, and answers how many were
 	// elsewhere. It writes no version: where a document is filed is not

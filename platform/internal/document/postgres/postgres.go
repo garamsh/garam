@@ -125,38 +125,51 @@ func (s *Store) Get(ctx context.Context, org grn.GRN, id string) (document.Docum
 
 // Create implements document.Store.
 func (s *Store) Create(ctx context.Context, org grn.GRN, author string, d document.Draft) (document.Document, error) {
-	folder, err := s.folder(ctx, s.q, org, d.Folder)
+	made, err := s.Import(ctx, org, author, []document.Draft{d})
 	if err != nil {
 		return document.Document{}, err
 	}
+	return made[0], nil
+}
+
+// Import implements document.Store.
+func (s *Store) Import(ctx context.Context, org grn.GRN, author string, drafts []document.Draft) ([]document.Document, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return document.Document{}, pgxerr.Classify(err, "begin create document", nil, nil)
+		return nil, pgxerr.Classify(err, "begin create document", nil, nil)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := s.q.WithTx(tx)
-	row, err := q.InsertDocument(ctx, db.InsertDocumentParams{
-		OrgGrn: org.String(), FolderID: folder, Title: d.Title, Description: d.Description,
-		Format: string(d.Format), Content: d.Content, Access: string(d.Access), AuthorGrn: author,
-	})
-	if err != nil {
-		return document.Document{}, pgxerr.Classify(err, "create document", nil, nil)
-	}
-	if err := q.InsertVersion(ctx, db.InsertVersionParams{
-		DocumentID: row.ID, Version: 1, Content: d.Content, Kind: "create", EditorGrn: author,
-	}); err != nil {
-		return document.Document{}, pgxerr.Classify(err, "keep the first version", nil, nil)
+	out := make([]document.Document, 0, len(drafts))
+	for _, d := range drafts {
+		folder, err := s.folder(ctx, q, org, d.Folder)
+		if err != nil {
+			return nil, err
+		}
+		row, err := q.InsertDocument(ctx, db.InsertDocumentParams{
+			OrgGrn: org.String(), FolderID: folder, Title: d.Title, Description: d.Description,
+			Format: string(d.Format), Content: d.Content, Access: string(d.Access), AuthorGrn: author,
+		})
+		if err != nil {
+			return nil, pgxerr.Classify(err, "create document", nil, nil)
+		}
+		if err := q.InsertVersion(ctx, db.InsertVersionParams{
+			DocumentID: row.ID, Version: 1, Content: d.Content, Kind: "create", EditorGrn: author,
+		}); err != nil {
+			return nil, pgxerr.Classify(err, "keep the first version", nil, nil)
+		}
+		out = append(out, document.Document{
+			Summary: document.Summary{
+				ID: uuidString(row.ID), Folder: uuidString(folder), Title: d.Title, Description: d.Description, Format: d.Format,
+				Access: d.Access, Author: author, Editor: author, Version: 1, CreatedAt: row.CreatedAt.Time, ChangedAt: row.ChangedAt.Time,
+			},
+			Content: d.Content,
+		})
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return document.Document{}, pgxerr.Classify(err, "commit create document", nil, nil)
+		return nil, pgxerr.Classify(err, "commit create document", nil, nil)
 	}
-	return document.Document{
-		Summary: document.Summary{
-			ID: uuidString(row.ID), Folder: uuidString(folder), Title: d.Title, Description: d.Description, Format: d.Format,
-			Access: d.Access, Author: author, Editor: author, Version: 1, CreatedAt: row.CreatedAt.Time, ChangedAt: row.ChangedAt.Time,
-		},
-		Content: d.Content,
-	}, nil
+	return out, nil
 }
 
 // folder answers the folder id as a column value, or ErrUnknownFolder

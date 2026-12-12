@@ -7,6 +7,7 @@ import {
   createDocumentFolder,
   deleteDocument,
   deleteDocumentFolder,
+  importDocuments,
   moveOwnDocuments,
   shareDocument,
 } from "@/features/orgs/api/document-writes";
@@ -178,5 +179,57 @@ describe("the document writes", () => {
       deleteDocumentFolder(IDLE, form({ org: "acme", id: "f1" })),
     ).rejects.toThrow("NEXT_REDIRECT:/console/orgs/acme/documents");
     expect(hit).toEqual(["/orgs/acme/document-folders/f1"]);
+  });
+
+  it("brings the chosen documents into the open folder, all in one write", async () => {
+    const sent = accept("post", "/documents/import");
+    const documents = [
+      { title: "one", format: "md", content: "a" },
+      { title: "two", format: "canvas", content: "garam-canvas 1\n" },
+    ];
+    const state = await importDocuments(
+      IDLE,
+      form({ org: "acme", folder: "f1", documents: JSON.stringify(documents) }),
+    );
+
+    expect(state.status).toBe("done");
+    expect(sent).toEqual([
+      { documents: documents.map((d) => ({ ...d, folder: "f1" })) },
+    ]);
+  });
+
+  it("brings them to the top where no folder is open", async () => {
+    const sent = accept("post", "/documents/import");
+    await importDocuments(
+      IDLE,
+      form({
+        org: "acme",
+        folder: "",
+        documents: JSON.stringify([
+          { title: "one", format: "txt", content: "" },
+        ]),
+      }),
+    );
+
+    expect(sent).toEqual([
+      { documents: [{ title: "one", format: "txt", content: "" }] },
+    ]);
+  });
+
+  it("refuses what is no list of documents, and sends nothing", async () => {
+    const sent = accept("post", "/documents/import");
+    for (const documents of [
+      "not json",
+      "[]",
+      '[{"title":"","format":"md","content":""}]',
+      '[{"title":"x","format":"exe","content":""}]',
+    ]) {
+      const state = await importDocuments(
+        IDLE,
+        form({ org: "acme", documents }),
+      );
+      expect(state.status, documents).toBe("error");
+    }
+    expect(sent).toEqual([]);
   });
 });

@@ -204,6 +204,25 @@ describe("the organization's Documents", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("offers to bring documents in where the caller may write, and not otherwise", async () => {
+    answer({ folders: [], top: 0 }, { documents: [] });
+    await render();
+    expect(
+      screen.getByRole("button", { name: "Bring documents in" }),
+    ).toBeInTheDocument();
+    cleanup();
+
+    server.use(
+      answerPermissionChecks((action) =>
+        action === "iam:document.write" ? "deny" : "allow",
+      ),
+    );
+    await render();
+    expect(
+      screen.queryByRole("button", { name: "Bring documents in" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("asks the platform for the folder and the page named", async () => {
     const seen: URL[] = [];
     answer({ folders: [], top: 0 }, { documents: [], next: "n2" }, seen);

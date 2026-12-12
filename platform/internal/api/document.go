@@ -147,17 +147,7 @@ func (s *Server) CreateDocument(w http.ResponseWriter, r *http.Request, orgSlug 
 		writeError(w, err)
 		return
 	}
-	d := document.Draft{Title: body.Title, Content: body.Content, Format: document.Format(body.Format)}
-	if body.Description != nil {
-		d.Description = *body.Description
-	}
-	if body.Folder != nil {
-		d.Folder = *body.Folder
-	}
-	if body.Access != nil {
-		d.Access = document.Access(*body.Access)
-	}
-	d, err = d.Valid()
+	d, err := draftOf(body).Valid()
 	if err != nil {
 		writeError(w, err)
 		return
@@ -299,4 +289,62 @@ func (s *Server) DeleteDocumentFolder(w http.ResponseWriter, r *http.Request, or
 		return
 	}
 	writeJSON(w, http.StatusOK, apigen.DocumentFolderDeleted{Released: released})
+}
+
+// draftOf is what the caller wrote of a document, not yet checked.
+func draftOf(body apigen.DocumentDraft) document.Draft {
+	d := document.Draft{Title: body.Title, Content: body.Content, Format: document.Format(body.Format)}
+	if body.Description != nil {
+		d.Description = *body.Description
+	}
+	if body.Folder != nil {
+		d.Folder = *body.Folder
+	}
+	if body.Access != nil {
+		d.Access = document.Access(*body.Access)
+	}
+	return d
+}
+
+// maxImportBody holds MaxImport documents of the longest content, with
+// the escapes JSON adds.
+const maxImportBody = 16 << 20
+
+// ImportDocuments writes the documents a client brings, the caller as
+// the author of each, or none of them.
+func (s *Server) ImportDocuments(w http.ResponseWriter, r *http.Request, orgSlug apigen.Org) {
+	c, err := s.documentCall(r, orgSlug, org.ActionDocumentWrite)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxImportBody)
+	var body apigen.DocumentImport
+	if err := decodeJSON(r, &body); err != nil {
+		writeError(w, err)
+		return
+	}
+	if len(body.Documents) == 0 || len(body.Documents) > document.MaxImport {
+		writeError(w, document.ErrImport)
+		return
+	}
+	drafts := make([]document.Draft, 0, len(body.Documents))
+	for _, in := range body.Documents {
+		d, err := draftOf(in).Valid()
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		drafts = append(drafts, d)
+	}
+	made, err := s.documents.Import(r.Context(), c.org, c.user.GRN.String(), drafts)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	out := apigen.DocumentImported{Documents: make([]apigen.DocumentSummary, 0, len(made))}
+	for _, d := range made {
+		out.Documents = append(out.Documents, documentSummaryToAPI(d.Summary))
+	}
+	writeJSON(w, http.StatusCreated, out)
 }

@@ -99,8 +99,7 @@ read a hub.
   as moving a person's own documents into the organization, which then
   owns them. The platform keeps no personal documents, so what is built
   is filing the caller's documents of this organization in the open
-  folder; the move from a person's own documents waits for a decision on
-  where those live (#2863).
+  folder; the move from a person's own documents is 0285 (#2863).
 - **Where the screen differs from the mockup, on purpose.** The list
   column has no "Shared with" entry (#2856) or product entries, and the
   list has no Owner chip, no "Editing now" column (#2820) and no

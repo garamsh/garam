@@ -68,4 +68,12 @@ export const documentsKo: Record<keyof typeof documentsEn, string> = {
   "documents.deleteFolderTitle": "{name} 폴더 삭제",
   "documents.deleteFolderBody":
     "{name} 폴더가 삭제됩니다. 안의 문서는 삭제되지 않고 폴더 없음에 남습니다.",
+  "documents.import": "문서 가져오기",
+  "documents.importTitle": "{folder}(으)로 문서 가져오기",
+  "documents.importBody":
+    "이 기기에서 마크다운, HTML, 텍스트 또는 캔버스 파일을 고르세요. 각 파일은 내가 작성자가 되어 {folder}에 만들어지므로, 구성원으로서 계속 편집하고 공유할 수 있습니다. 원본 파일은 그대로 남습니다.",
+  "documents.importFiles": "파일",
+  "documents.importConfirm": "가져오기",
+  "documents.importReady": "문서 {count}개를 가져올 준비가 되었습니다.",
+  "documents.importLeft": "제외됨(형식이나 크기가 맞지 않음): {names}",
 };

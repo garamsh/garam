@@ -166,3 +166,35 @@ func TestDocumentStore_DeletionTakesTheVersionsAndLeavesAFoldersDocuments(t *tes
 	assert.Zero(t, versions, "its versions went with it")
 	assert.ErrorIs(t, store.Delete(ctx, w.org, ada, made.ID, false), document.ErrUnknown)
 }
+
+// TestDocumentStore_AnImportKeepsAllOfItsDocumentsOrNone holds the
+// transaction of ADR-0285's import against the schema.
+func TestDocumentStore_AnImportKeepsAllOfItsDocumentsOrNone(t *testing.T) {
+	ctx := context.Background()
+	w := newRegistrationWorld(t, "docimport")
+	store := documentpg.New(w.pool)
+	ada := w.owner.String()
+	folder, err := store.CreateFolder(ctx, w.org, ada, "imported")
+	require.NoError(t, err)
+
+	made, err := store.Import(ctx, w.org, ada, []document.Draft{
+		{Title: "one", Format: document.FormatText, Content: "a", Folder: folder.ID, Access: document.AccessEdit},
+		{Title: "two", Format: document.FormatMarkdown, Content: "b", Access: document.AccessView},
+	})
+	require.NoError(t, err)
+	require.Len(t, made, 2)
+	assert.Equal(t, ada, made[0].Author)
+	assert.Equal(t, folder.ID, made[0].Folder)
+	got, err := store.Get(ctx, w.org, made[1].ID)
+	require.NoError(t, err)
+	assert.Equal(t, "b", got.Content)
+
+	_, err = store.Import(ctx, w.org, ada, []document.Draft{
+		{Title: "three", Format: document.FormatText, Content: "c", Access: document.AccessEdit},
+		{Title: "four", Format: document.FormatText, Content: "d", Folder: "00000000-0000-0000-0000-000000000000", Access: document.AccessEdit},
+	})
+	assert.ErrorIs(t, err, document.ErrUnknownFolder)
+	page, err := store.List(ctx, w.org, "", "")
+	require.NoError(t, err)
+	assert.Len(t, page.Documents, 2, "the refused import kept neither of its documents")
+}

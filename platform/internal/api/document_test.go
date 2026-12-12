@@ -123,6 +123,23 @@ func (m *memoryDocuments) Create(_ context.Context, o grn.GRN, author string, d 
 	return made, nil
 }
 
+func (m *memoryDocuments) Import(ctx context.Context, o grn.GRN, author string, drafts []document.Draft) ([]document.Document, error) {
+	for _, d := range drafts {
+		if _, ok := m.folders[o][d.Folder]; d.Folder != "" && !ok {
+			return nil, document.ErrUnknownFolder
+		}
+	}
+	var out []document.Document
+	for _, d := range drafts {
+		made, err := m.Create(ctx, o, author, d)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, made)
+	}
+	return out, nil
+}
+
 func (m *memoryDocuments) Change(_ context.Context, o grn.GRN, editor, id string, c document.Change, privileged bool) (document.Document, error) {
 	i, err := m.find(o, id)
 	if err != nil {
@@ -482,4 +499,60 @@ func TestDocuments_AnotherOrganizationDeletesNothingOfThisOne(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, f.do(t, "DELETE", own+"/document-folders/"+folder.Id, "", other).Code)
 	assert.Len(t, f.store.docs, 1)
 	assert.Len(t, f.store.folders, 1)
+}
+
+func TestDocuments_AMemberImportsTheDocumentsTheyKeptElsewhereAsTheirAuthor(t *testing.T) {
+	f := newDocumentFixture(t)
+	folder := decodeBody[apigen.DocumentFolder](t, f.do(t, "POST", f.path("/document-folders"), `{"name":"mine"}`, f.member))
+
+	rec := f.do(t, "POST", f.path("/documents/import"), `{"documents":[
+		{"title":"One","format":"md","content":"a\n","folder":"`+folder.Id+`"},
+		{"title":"Two","format":"canvas","content":"garam-canvas 1\n# {\"id\":\"p\",\"name\":\"Main\"}\n","access":"view"}]}`, f.member)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	got := decodeBody[apigen.DocumentImported](t, rec).Documents
+	require.Len(t, got, 2)
+	assert.Equal(t, "One", got[0].Title, "in the order sent")
+	assert.Equal(t, userGRNOf("member-sub").String(), got[0].Author, "the importer is the author")
+	assert.Equal(t, apigen.View, got[1].Access)
+	require.NotNil(t, got[0].Folder)
+	assert.Equal(t, folder.Id, *got[0].Folder)
+	mine := decodeBody[apigen.Document](t, f.do(t, "GET", f.path("/documents/"+got[0].Id), "", f.member))
+	assert.True(t, mine.CanShare, "the author goes on sharing it")
+	assert.True(t, mine.CanEdit)
+}
+
+func TestDocuments_AnImportIsAllOrNone(t *testing.T) {
+	f := newDocumentFixture(t)
+	bad := []string{
+		`{"documents":[]}`,
+		`{"documents":[{"title":"ok","format":"md","content":"a"},{"title":"","format":"md","content":"a"}]}`,
+		`{"documents":[{"title":"ok","format":"md","content":"a"},{"title":"canvas","format":"canvas","content":"not a canvas"}]}`,
+		`{"documents":[{"title":"ok","format":"md","content":"a"},{"title":"x","format":"md","content":"a","folder":"nope"}]}`,
+	}
+	for _, body := range bad {
+		code := f.do(t, "POST", f.path("/documents/import"), body, f.member).Code
+		assert.Contains(t, []int{http.StatusBadRequest, http.StatusNotFound}, code, body)
+	}
+	assert.Empty(t, f.store.docs, "a refused import keeps none of its documents")
+
+	many := `{"documents":[` + strings.Repeat(`{"title":"t","format":"txt","content":"a"},`, document.MaxImport) + `{"title":"t","format":"txt","content":"a"}]}`
+	assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", f.path("/documents/import"), many, f.member).Code, "more than the limit")
+	assert.Empty(t, f.store.docs)
+}
+
+func TestDocuments_OnlyAMemberWhoWritesImports(t *testing.T) {
+	f := newDocumentFixture(t)
+	delete(f.allowed, permission{userGRNOf("reader-sub"), org.ActionDocumentWrite})
+	const one = `{"documents":[{"title":"t","format":"txt","content":"a"}]}`
+	assert.Equal(t, http.StatusForbidden, f.do(t, "POST", f.path("/documents/import"), one, f.reader).Code)
+	assert.Equal(t, http.StatusForbidden, f.do(t, "POST", f.path("/documents/import"), one, f.nobody).Code)
+	assert.Equal(t, http.StatusUnauthorized, f.do(t, "POST", f.path("/documents/import"), one).Code)
+
+	other := f.sessionCookieFor(t, "other-sub", "Other")
+	theirs := createOrg(t, f.fixture, other, "globex")
+	f.allowed[permission{userGRNOf("other-sub"), org.ActionDocumentWrite}] = true
+	assert.Equal(t, http.StatusForbidden, f.do(t, "POST", f.path("/documents/import"), one, other).Code, "not into an organization they are not in")
+	assert.Equal(t, http.StatusCreated, f.do(t, "POST", "/orgs/"+theirs+"/documents/import", one, other).Code, "their own")
+	assert.Len(t, f.store.docs, 1, "and it is theirs alone")
+	assert.Equal(t, http.StatusNotFound, f.do(t, "POST", "/orgs/"+theirs+"/documents/import", `{"documents":[{"title":"t","format":"txt","content":"a","folder":"nope"}]}`, other).Code)
 }

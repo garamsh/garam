@@ -205,3 +205,47 @@ export async function deleteDocumentFolder(
   if (state.status !== "done") return state;
   redirect(`/console/orgs/${org}/documents`);
 }
+
+const Imported = z.object({
+  org: z.string().min(1),
+  folder: z.string().default(""),
+  documents: z
+    .string()
+    .transform((text, ctx) => {
+      try {
+        return JSON.parse(text) as unknown;
+      } catch {
+        ctx.addIssue({ code: "custom", message: "not JSON" });
+        return z.NEVER;
+      }
+    })
+    .pipe(
+      z
+        .array(
+          z.object({
+            title: z.string().trim().min(1).max(200),
+            format: z.enum(["md", "html", "txt", "canvas"]),
+            content: z.string().max(131072),
+          }),
+        )
+        .min(1)
+        .max(50),
+    ),
+});
+
+/**
+ * Brings the documents the person chose from their own device into the
+ * organization, each written with them as its author, all or none
+ * (ADR-0285).
+ */
+export async function importDocuments(
+  _state: RegistrationState,
+  formData: FormData,
+): Promise<RegistrationState> {
+  const parsed = Imported.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return refused();
+  const { org, folder, documents } = parsed.data;
+  return send(org, "POST", "/documents/import", {
+    documents: documents.map((d) => ({ ...d, ...(folder ? { folder } : {}) })),
+  } satisfies Schemas["DocumentImport"]);
+}

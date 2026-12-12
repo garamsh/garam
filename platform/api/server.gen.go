@@ -2757,6 +2757,16 @@ type DocumentFolderList struct {
 // DocumentFormat defines model for DocumentFormat.
 type DocumentFormat string
 
+// DocumentImport defines model for DocumentImport.
+type DocumentImport struct {
+	Documents []DocumentDraft `json:"documents"`
+}
+
+// DocumentImported defines model for DocumentImported.
+type DocumentImported struct {
+	Documents []DocumentSummary `json:"documents"`
+}
+
 // DocumentList defines model for DocumentList.
 type DocumentList struct {
 	Documents []DocumentSummary `json:"documents"`
@@ -4832,6 +4842,9 @@ type CreateDocumentFolderJSONRequestBody = DocumentFolderDraft
 // CreateDocumentJSONRequestBody defines body for CreateDocument for application/json ContentType.
 type CreateDocumentJSONRequestBody = DocumentDraft
 
+// ImportDocumentsJSONRequestBody defines body for ImportDocuments for application/json ContentType.
+type ImportDocumentsJSONRequestBody = DocumentImport
+
 // MoveOwnDocumentsJSONRequestBody defines body for MoveOwnDocuments for application/json ContentType.
 type MoveOwnDocumentsJSONRequestBody = DocumentMove
 
@@ -5284,6 +5297,9 @@ type ServerInterface interface {
 	// CreateDocument Write a new document. Requires `iam:document.write`.
 	// (POST /orgs/{org}/documents)
 	CreateDocument(w http.ResponseWriter, r *http.Request, org Org)
+	// ImportDocuments Bring documents the caller kept elsewhere into the organization. Requires `iam:document.write`.
+	// (POST /orgs/{org}/documents/import)
+	ImportDocuments(w http.ResponseWriter, r *http.Request, org Org)
 	// MoveOwnDocuments Move the documents the caller made into a folder. Requires `iam:document.write`.
 	// (POST /orgs/{org}/documents/mine)
 	MoveOwnDocuments(w http.ResponseWriter, r *http.Request, org Org)
@@ -8511,6 +8527,32 @@ func (siw *ServerInterfaceWrapper) CreateDocument(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateDocument(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ImportDocuments operation middleware
+func (siw *ServerInterfaceWrapper) ImportDocuments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportDocuments(w, r, org)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13792,6 +13834,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/document-folders/{folder}", wrapper.DeleteDocumentFolder)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/documents", wrapper.ListDocuments)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/documents", wrapper.CreateDocument)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/documents/import", wrapper.ImportDocuments)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/documents/mine", wrapper.MoveOwnDocuments)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/documents/{document}", wrapper.DeleteDocument)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/documents/{document}", wrapper.GetDocument)

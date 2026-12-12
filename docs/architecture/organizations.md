@@ -279,6 +279,10 @@ together ([ADR-0277](./adr/0277-an-organization-keeps-documents-in-folders-that-
   manages; a folder only by one who manages, and its documents stay at
   the top
   ([ADR-0285](./adr/0285-an-organization-deletes-documents-and-folders-shares-documents-with-another-organization-and-edits-canvases-in-the-console.md)).
+- A client brings a person's own documents in with `importDocuments`:
+  one to 50, each written as version 1 with the caller as its author,
+  all or none, with `iam:document.write`. The platform keeps no personal
+  documents; the console sends the files the person chooses.
 
 ### Presence and work
 

@@ -90,3 +90,19 @@ func TestDeploymentEvents_RaisesAWarningOnTheConnectorsDeployment(t *testing.T) 
 	want := corev1.ObjectReference{APIVersion: "apps/v1", Kind: "Deployment", Namespace: namespace, Name: deployment}
 	assert.Equal(t, want, event.InvolvedObject)
 }
+
+func TestMvmdProvider_ReportsBoundedReadOnlyWhereThePlaceStatesIt(t *testing.T) {
+	o := completeMvmd(t)
+	off, err := mvmdProvider(o, fake.NewClientset(), namespace, quiet())
+	require.NoError(t, err)
+	caps, err := off.Capabilities(t.Context())
+	require.NoError(t, err)
+	assert.False(t, caps.BoundedRead, "the default: the naru host's read follows links")
+
+	o.boundedRead = true
+	on, err := mvmdProvider(o, fake.NewClientset(), namespace, quiet())
+	require.NoError(t, err)
+	caps, err = on.Capabilities(t.Context())
+	require.NoError(t, err)
+	assert.True(t, caps.BoundedRead)
+}

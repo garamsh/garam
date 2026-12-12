@@ -42,6 +42,12 @@ type Config struct {
 	// RootDiskBytes is the root disk of every Machine, the place's configuration (README §Mapping
 	// onto naru's Machine API).
 	RootDiskBytes uint64
+	// BoundedRead states that the mvmd Machine API host's file read follows no symbolic link at any component
+	// of the path, which READ-1 needs and the Machine API's read cannot be asked: it carries no
+	// such rule and no bound. The provider holds the bound itself, as far as the client's cap on a
+	// response lets it, but a link is the host's to refuse, so a place whose naru does not read so
+	// leaves this false and the workspace reports no BoundedRead.
+	BoundedRead bool
 	// Warn reports what the place's operator must act on: a certificate that renews no more.
 	Warn func(message string)
 	// Log receives what the provider does. It is never given a key, a certificate or a token.
@@ -161,9 +167,9 @@ func (p *Provider) Run(ctx context.Context) error {
 }
 
 // Capabilities reports what README §Mapping onto naru's Machine API states: snapshots of the
-// volume, egress rules, and no exec input.
+// volume, egress rules, no exec input, and BoundedRead as the place configured it.
 func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) {
-	return v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: false, Labels: false}, nil
+	return v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: false, Labels: false, BoundedRead: p.cfg.BoundedRead}, nil
 }
 
 // list replaces the record with the Machines orch lists, and follows the log from the cursor the

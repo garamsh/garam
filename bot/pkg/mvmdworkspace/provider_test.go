@@ -193,3 +193,40 @@ func TestConfigCheck_RefusesAConfigWithoutWhatItNeeds(t *testing.T) {
 		assert.Error(t, cfg.check(), name)
 	}
 }
+
+func TestReadFileBounded_ReportsAndServesOnlyWhereThePlaceStatesNoLinkIsFollowed(t *testing.T) {
+	f := newFake()
+	off := newProvider(Config{Place: "test", Gateway: gateway, RootDiskBytes: 1 << 30}, f)
+	off.writes = true
+	_, _, err := off.Create(t.Context(), "ws", testSpec())
+	require.NoError(t, err)
+	require.NoError(t, off.WriteFile(t.Context(), "ws", "/workspace/a", []byte("abc")))
+
+	caps, err := off.Capabilities(t.Context())
+	require.NoError(t, err)
+	assert.False(t, caps.BoundedRead)
+	_, err = off.ReadFileBounded(t.Context(), "ws", "/workspace/a", 10)
+	assert.ErrorIs(t, err, v1alpha1.ErrUnsupported)
+
+	on := newTestProvider(t, f, "test")
+	caps, err = on.Capabilities(t.Context())
+	require.NoError(t, err)
+	assert.True(t, caps.BoundedRead)
+	got, err := on.ReadFileBounded(t.Context(), "ws", "/workspace/a", 3)
+	require.NoError(t, err)
+	assert.Equal(t, "abc", string(got))
+}
+
+func TestReadFileBounded_StopsTheStreamAtTheBound(t *testing.T) {
+	f := newFake()
+	p := newTestProvider(t, f, "test")
+	_, _, err := p.Create(t.Context(), "ws", testSpec())
+	require.NoError(t, err)
+	require.NoError(t, p.WriteFile(t.Context(), "ws", "/workspace/a", []byte("abcdef")))
+
+	got, err := p.ReadFileBounded(t.Context(), "ws", "/workspace/a", 5)
+	assert.ErrorIs(t, err, v1alpha1.ErrFileTooLarge)
+	assert.Empty(t, got, "nothing of a longer file")
+	_, err = p.ReadFileBounded(t.Context(), "ws", "/workspace/a", 0)
+	assert.ErrorIs(t, err, v1alpha1.ErrInvalid)
+}

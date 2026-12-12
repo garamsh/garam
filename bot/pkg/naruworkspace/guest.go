@@ -49,6 +49,28 @@ func (p *Provider) ReadFile(ctx context.Context, name v1alpha1.Name, path string
 	return b, nil
 }
 
+// ReadFileBounded returns the file at path, at most limit bytes of it (READ-1). The Machine API
+// answers a file whole, up to machineapi.MaxGuestBytes, so the bound is held on what came back and
+// nothing of a longer file is returned. A read follows no link only where the place states naru's
+// does (Config.BoundedRead); otherwise it is ErrUnsupported and reads nothing.
+func (p *Provider) ReadFileBounded(ctx context.Context, name v1alpha1.Name, path string, limit int64) ([]byte, error) {
+	if limit <= 0 {
+		return nil, fmt.Errorf("%w: a read's limit is above zero", v1alpha1.ErrInvalid)
+	}
+	if !p.cfg.BoundedRead {
+		return nil, fmt.Errorf("%w: the Machine API's read follows symbolic links until naru's host refuses them", v1alpha1.ErrUnsupported)
+	}
+	b, err := p.ReadFile(ctx, name, path)
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(b)) > limit {
+		return nil, fmt.Errorf("%w: %s is past %d bytes", v1alpha1.ErrFileTooLarge, path, limit)
+	}
+
+	return b, nil
+}
+
 // WriteFile replaces the file at path in the running Machine with content, whole.
 func (p *Provider) WriteFile(ctx context.Context, name v1alpha1.Name, path string, content []byte) error {
 	if _, err := v1alpha1.ParseName(string(name)); err != nil {

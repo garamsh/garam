@@ -28,6 +28,7 @@ type mvmdOptions struct {
 	proxyAddress  string
 	proxyRootFile string
 	rootDiskBytes uint64
+	boundedRead   bool
 	deployment    string
 }
 
@@ -46,6 +47,9 @@ func (o *mvmdOptions) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.proxyRootFile, "mvmd-proxy-root-file", "",
 		"PEM file holding the root mvm-proxy's certificate chains to. Empty, the system's roots.")
 	fs.Uint64Var(&o.rootDiskBytes, "mvmd-root-disk-bytes", 0, "The root disk of every workspace's Machine, in bytes.")
+	fs.BoolVar(&o.boundedRead, "mvmd-bounded-read", false,
+		"States that the mvmd Machine API host's file read follows no symbolic link, so the provider reports BoundedRead (interface 3 READ-1). "+
+			"Off, a Bot's memory is not served over this provider.")
 	fs.StringVar(&o.deployment, "connector-deployment", "",
 		"The connector's Deployment in the release namespace, which a Warning Event the provider raises names.")
 }
@@ -90,6 +94,7 @@ func mvmdProvider(
 		ProxyAddress:  o.proxyAddress,
 		ProxyRoots:    proxyRoots,
 		RootDiskBytes: o.rootDiskBytes,
+		BoundedRead:   o.boundedRead,
 		Warn:          events.warn,
 		Log:           log.With("component", "mvmd-workspace"),
 	})

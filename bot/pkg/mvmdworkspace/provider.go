@@ -27,6 +27,12 @@ type Config struct {
 	Gateway netip.Addr
 	// RootDiskBytes is the size of each Machine's root disk, which holds nothing that is kept.
 	RootDiskBytes uint64
+	// BoundedRead states that the node's mvmd reads a file through no symbolic link at any
+	// component of its path (the guest agent opens it with openat2 and RESOLVE_NO_SYMLINKS), which
+	// READ-1 needs and mvmd's runtime API cannot be asked: its ReadFileRequest carries no such
+	// rule. The provider holds the bound itself, but a link is the guest's to refuse, so a place
+	// whose mvmd does not read so leaves this false and the workspace reports no BoundedRead.
+	BoundedRead bool
 }
 
 func (c Config) check() error {
@@ -95,7 +101,8 @@ func (p *Provider) Close() error {
 	return p.close()
 }
 
-// Capabilities reports no Stdin: mvmd's Exec takes no input (EXEC-2).
+// Capabilities reports no Stdin: mvmd's Exec takes no input (EXEC-2), and BoundedRead as the
+// place configured it.
 func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) {
-	return v1alpha1.Capabilities{Snapshot: true, Egress: true, Labels: true}, nil
+	return v1alpha1.Capabilities{Snapshot: true, Egress: true, Labels: true, BoundedRead: p.cfg.BoundedRead}, nil
 }

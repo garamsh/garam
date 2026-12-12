@@ -129,6 +129,48 @@ func (p *Provider) ReadFile(ctx context.Context, name v1alpha1.Name, path string
 	}
 }
 
+// ReadFileBounded returns the file at path, at most limit bytes of it (READ-1). The stream is read
+// to limit+1 bytes and cancelled there, so a file as large as the disk costs no more than the
+// bound. A read follows no link only where the place states mvmd's does (Config.BoundedRead);
+// otherwise it is ErrUnsupported and reads nothing.
+func (p *Provider) ReadFileBounded(ctx context.Context, name v1alpha1.Name, path string, limit int64) ([]byte, error) {
+	if limit <= 0 {
+		return nil, fmt.Errorf("%w: a read's limit is above zero", v1alpha1.ErrInvalid)
+	}
+	if err := guestPath(path); err != nil {
+		return nil, err
+	}
+	if _, _, err := p.running(ctx, name); err != nil {
+		return nil, err
+	}
+	if !p.cfg.BoundedRead {
+		return nil, fmt.Errorf("%w: mvmd's read follows symbolic links until its guest agent refuses them", v1alpha1.ErrUnsupported)
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stream, err := p.client.ReadFile(ctx, &mvmd.ReadFileRequest{MachineId: p.id(name), Path: path})
+	if err != nil {
+		return nil, translate("read "+path, err)
+	}
+	content := []byte{}
+	for {
+		part, err := stream.Recv()
+		if errors.Is(err, io.EOF) {
+			return content, nil
+		}
+		if kind := mvmd.KindOf(err); kind == mvmd.OutcomeKind_OUTCOME_KIND_NOT_FOUND || kind == mvmd.OutcomeKind_OUTCOME_KIND_REJECTED {
+			return nil, fmt.Errorf("%w: %s: %v", v1alpha1.ErrFileNotFound, path, err)
+		}
+		if err != nil {
+			return nil, translate("read "+path, err)
+		}
+		content = append(content, part.GetChunk()...)
+		if int64(len(content)) > limit {
+			return nil, fmt.Errorf("%w: %s is past %d bytes", v1alpha1.ErrFileTooLarge, path, limit)
+		}
+	}
+}
+
 // WriteFile replaces the file at path with content (FILE-1, FILE-3, FILE-4). It refuses every
 // write with ErrUnsupported until mvmd's own follows no link and makes the directories.
 func (p *Provider) WriteFile(ctx context.Context, name v1alpha1.Name, path string, content []byte) error {

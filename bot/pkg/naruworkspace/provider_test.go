@@ -280,3 +280,16 @@ func (w *warnings) all() []string {
 
 	return append([]string(nil), w.list...)
 }
+
+func TestReadFileBounded_ServesOnlyWhereThePlaceStatesNoLinkIsFollowed(t *testing.T) {
+	f := newFleet(t)
+	off := run(t, f.config(&memoryStore{}, nil))
+	_, _, err := off.Create(t.Context(), "ws", v1alpha1.Spec{Image: image, Resources: v1alpha1.Resources{CPU: 1, MemoryBytes: 256 << 20, DiskBytes: 1 << 30}})
+	require.NoError(t, err)
+
+	caps, err := off.Capabilities(t.Context())
+	require.NoError(t, err)
+	assert.False(t, caps.BoundedRead, "the default: the Machine API's read follows links")
+	_, err = off.ReadFileBounded(t.Context(), "ws", v1alpha1.DataPath+"/a", 10)
+	assert.ErrorIs(t, err, v1alpha1.ErrUnsupported)
+}

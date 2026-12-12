@@ -31,8 +31,8 @@ after #2811 (0259) and #2812 (0260).
    space of its own.
 3. **A column of 260 pixels shows a space's menu, then drills down.**
    You has Chat, Documents, Bots and Inbox. An organization has Chat,
-   Documents, Products, Bots and People, and an owner or admin also
-   Admin, last. Picking a menu shows that screen's list in the column
+   Documents, Products, Bots and People, for every member, and an
+   owner or admin also Admin, last. Picking a menu shows that screen's list in the column
    under a top row, as tall as the tab bar, holding a back arrow to the
    menu. The lists of Chat and Bots are placed in the column; the other
    screens keep their list in the screen.

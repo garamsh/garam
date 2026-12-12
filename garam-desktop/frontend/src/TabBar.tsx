@@ -5,7 +5,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@garam/design/ui/dropdown-menu";
-import { PlusIcon, XIcon } from "lucide-react";
+import { PlusIcon, StoreIcon, XIcon } from "lucide-react";
+import { useRef } from "react";
 
 import { useT } from "./i18n";
 
@@ -20,6 +21,11 @@ export interface Tab {
   // The last tab left stays open.
   closable: boolean;
 }
+
+// The tab shown and the screen it is of, which name each other for a
+// screen reader.
+export const SHOWN_TAB = "shown-tab";
+export const SCREEN = "screen";
 
 // The strip above the screen: the screens open, the current one
 // joined to the screen below, and a way to open another.
@@ -38,10 +44,37 @@ export function TabBar({
   open: (key: string) => void;
 }) {
   const t = useT();
+  const list = useRef<HTMLDivElement>(null);
+  // The arrows, Home and End move between the tabs and open the one
+  // reached; Delete closes the one focused. Only the current tab is in
+  // the tab order.
+  const keys = (event: React.KeyboardEvent) => {
+    const at = tabs.findIndex((tab) => tab.current);
+    const to =
+      event.key === "ArrowRight"
+        ? (at + 1) % tabs.length
+        : event.key === "ArrowLeft"
+          ? (at - 1 + tabs.length) % tabs.length
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? tabs.length - 1
+              : -1;
+    if (event.key === "Delete" && tabs[at]?.closable) {
+      event.preventDefault();
+      close(tabs[at].key);
+    }
+    if (to < 0 || at < 0) return;
+    event.preventDefault();
+    select(tabs[to].key);
+    list.current?.querySelectorAll<HTMLElement>('[role="tab"]')[to]?.focus();
+  };
   return (
     <div className="flex h-topbar shrink-0 items-end gap-0.5 border-b bg-muted/50 px-2.5 pt-1.5">
       <div
+        ref={list}
         role="tablist"
+        onKeyDown={keys}
         aria-label={t("shell.tabs")}
         className="flex min-w-0 flex-1 items-end gap-0.5 overflow-hidden"
       >
@@ -57,6 +90,9 @@ export function TabBar({
               type="button"
               role="tab"
               aria-selected={tab.current}
+              tabIndex={tab.current ? 0 : -1}
+              id={tab.current ? SHOWN_TAB : undefined}
+              aria-controls={tab.current ? SCREEN : undefined}
               title={tab.label}
               onClick={() => select(tab.key)}
               className={cn(
@@ -71,7 +107,7 @@ export function TabBar({
                   tab.store ? "bg-ok" : "bg-primary",
                 )}
               >
-                {tab.initial}
+                {tab.store ? <StoreIcon className="size-3" /> : tab.initial}
               </span>
               <span className="truncate">{tab.label}</span>
             </button>

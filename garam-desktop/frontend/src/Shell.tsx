@@ -2,6 +2,7 @@ import { cn } from "@garam/design/lib/utils";
 import { useState } from "react";
 
 import { ListSlot } from "./ListColumn";
+import { SCREEN, SHOWN_TAB } from "./TabBar";
 
 // The app's frame: the rail at the far left, the list column beside it
 // (the space's menu, or the list of the menu opened, under its top
@@ -44,6 +45,9 @@ export function Shell({
         {tabs}
         <main className="min-h-0 flex-1 overflow-y-auto px-4 py-6">
           <div
+            id={SCREEN}
+            role="tabpanel"
+            aria-labelledby={SHOWN_TAB}
             className={cn(
               "mx-auto flex flex-col gap-4",
               wide ? "max-w-4xl" : "max-w-2xl",

@@ -18,11 +18,11 @@ export const MENU_WORDS: Record<MenuKey, Word> = {
 // organizations' are their ids.
 export const YOU = "";
 
-// The menu of a space. Inbox is the person's alone; People and Admin
-// are listed where the person administers the organization, since the
-// screens behind them are the administrator's.
+// The menu of a space. Inbox is the person's alone; People is every
+// member's, and Admin is listed where the person administers the
+// organization.
 export function menuOf(space: string, admin: boolean): MenuKey[] {
   if (space === YOU) return ["chat", "documents", "bots", "inbox"];
-  const own: MenuKey[] = ["chat", "documents", "products", "bots"];
-  return admin ? [...own, "people", "admin"] : own;
+  const own: MenuKey[] = ["chat", "documents", "products", "bots", "people"];
+  return admin ? [...own, "admin"] : own;
 }

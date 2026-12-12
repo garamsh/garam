@@ -21,10 +21,14 @@ import { usePolled } from "./usePolled";
 export function ChatDock({
   core,
   openFull,
+  shown,
 }: {
   core: Pick<HubCore, "participants" | "conversation" | "send">;
   // Opens a chat on the Chat screen.
   openFull: (bot: Participant) => void;
+  // Not on the screens that hold the chats themselves. The dock keeps
+  // its chat and whether it is open for when it shows again.
+  shown: boolean;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -49,10 +53,24 @@ export function ChatDock({
     };
   }, [core, open]);
 
+  // Focus goes into the dock as it opens, and back to its button as it
+  // is minimized, but not on the first render.
+  const launcher = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const was = useRef(open);
+  useEffect(() => {
+    if (was.current !== open) (open ? panel : launcher).current?.focus();
+    was.current = open;
+  }, [open]);
+
+  if (!shown) return null;
   if (!open) {
     return (
       <button
+        ref={launcher}
         type="button"
+        aria-expanded="false"
+        aria-haspopup="dialog"
         onClick={() => setOpen(true)}
         className="fixed right-4 bottom-4 z-20 flex h-12 items-center gap-2.5 rounded-full border bg-popover px-4 text-sm font-semibold text-popover-foreground shadow-lg hover:bg-muted"
       >
@@ -63,9 +81,18 @@ export function ChatDock({
   }
   return (
     <section
+      ref={panel}
+      tabIndex={-1}
+      // Escape minimizes, unless it ends an input method's composition.
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+          event.stopPropagation();
+          setOpen(false);
+        }
+      }}
       role="dialog"
       aria-label={room ? room.name : t("dock.chats")}
-      className="fixed right-4 bottom-4 z-20 flex h-135 w-95 flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg"
+      className="fixed right-4 bottom-4 z-20 flex h-135 w-95 flex-col outline-none overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg"
     >
       <header className="flex items-center gap-1 px-2 py-2">
         {room && (

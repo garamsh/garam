@@ -63,16 +63,31 @@ and one for each organization, the one shown marked; a + that offers
 joining or creating an organization; the Store, only with an organization
 joined; and, at the bottom, the gear for Settings and the account menu.
 A space has a menu the column shows: You has Chat, Documents, Bots and
-Inbox; an organization adds Products and People, and an owner or admin
-sees Admin, last. A menu picked drills down: the column shows that
+Inbox; an organization has Chat, Documents, Products, Bots and People,
+for every member, and an owner or admin also sees Admin, last. People
+opens the members for an owner or admin and the person's own membership
+for a member. What is hidden from a member is a courtesy of the page:
+the platform refuses a member the administrator's routes whatever the
+page shows (`TestGroupFlow_RoleEnforcement` and
+`TestUpdateOrgMember_Refusals` in `platform/internal/api`; the core
+answers such a refusal as `permission denied`, not as a role,
+`TestRole_AnswersARefusalOfTheMembersAndNeverARole` and
+`TestAdministrationReads_AnswerARefusalAndNeverARecord` in
+`garam-desktop/internal/account`).
+A menu picked drills down: the column shows that
 screen's list under a top row, as tall as the tab bar, with a back
 arrow to the menu. The screens whose list lives in the column (Chat,
 Bots) place it there through a slot of the shell; the others keep their
 list in the screen. Each screen opened keeps a tab in the tab bar, named
 by its space and menu, and closing the one shown opens its neighbour.
-The dock, at the bottom right, starts collapsed, lists the bots, and
-opens one as a chat room, or as the full Chat screen; it is not shown on
-an organization's Chat. The tabs are kept in the page; none of the shell
+The dock, at the bottom right, starts collapsed, lists the bots the Chat
+screen lists, and opens one as a chat room, or as the full Chat screen;
+it is not shown on an organization's Chat, and keeps its room and
+whether it is open for when it is shown again. It takes the focus as it
+opens, gives it back to its button as it is minimized, and Escape
+minimizes it. The tabs are a tab list: the arrows, Home and End move
+between them and open the one reached, Delete closes the one focused,
+and the screen is their tab panel. The tabs are kept in the page; none of the shell
 is kept in local storage. The core keeps the organizations this PC
 joined and the current one, and binds them through `OrganizationService`
 ([desktop-hub.md](./desktop-hub.md) §Organizations, ADR-0225); the rail

@@ -411,7 +411,7 @@ export function App({ core }: { core: Core }) {
   };
   // The menu a Settings section is the screen of, in the space shown.
   const settingsMenu = (): OpenTab["menu"] =>
-    org && admin && section === "members"
+    org && (section === "members" || section === "membership")
       ? "people"
       : org &&
           admin &&
@@ -616,7 +616,7 @@ export function App({ core }: { core: Core }) {
                   store: tab.menu === "store",
                   initial:
                     tab.menu === "store"
-                      ? "◆"
+                      ? ""
                       : tab.space === YOU
                         ? youInitial
                         : ([...spaceName(tab.space)][0] ?? ""),
@@ -644,9 +644,11 @@ export function App({ core }: { core: Core }) {
               />
             }
             dock={
-              !(space !== YOU && shown === "chat") && (
-                <ChatDock core={core} openFull={openChat} />
-              )
+              <ChatDock
+                core={core}
+                openFull={openChat}
+                shown={!(space !== YOU && shown === "chat")}
+              />
             }
           >
             <UpdateNotice core={core} />

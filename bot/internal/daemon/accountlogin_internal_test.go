@@ -254,6 +254,28 @@ func claudeSignInPlace(t *testing.T) (*service, *claudeSignerStub, *accounts.Sto
 	return svc.(*service), stub, store
 }
 
+type failingSigner struct{ dir string }
+
+func (f *failingSigner) SignInFolder(_ context.Context, dir string) (LoginSignIn, error) {
+	f.dir = dir
+
+	return nil, errors.New("Claude Code's sign-in showed no address in time")
+}
+
+func TestStartLogin_AClaudeSignInThatStartsNothingRemovesItsFolderAndSaysWhy(t *testing.T) {
+	s, _, store := claudeSignInPlace(t)
+	failing := &failingSigner{}
+	s.opts.ClaudeSigner = failing
+	_, err := s.StartLogin(context.Background(), "claude-code", v1alpha1.NewAccount)
+	require.NoError(t, err)
+	session := claudeSession(t, s, v1alpha1.SessionFailed)
+	assert.Equal(t, "Claude Code's sign-in showed no address in time", session.Message)
+	assert.NoDirExists(t, failing.dir)
+	list, err := store.List("claude-code")
+	require.NoError(t, err)
+	assert.Empty(t, list)
+}
+
 func claudeSession(t *testing.T, s *service, state string) *v1alpha1.LoginSession {
 	t.Helper()
 	require.Eventually(t, func() bool {
@@ -274,8 +296,7 @@ func TestStartLogin_ANewClaudeAccountMakesItsFolderAndRunsClaudeCodesLoginThere(
 
 	list, err := store.List("claude-code")
 	require.NoError(t, err)
-	require.Len(t, list, 1)
-	assert.Equal(t, filepath.Join(store.Dir("claude-code"), list[0].ID), stub.dir, "the run is in the account's own folder")
+	assert.Empty(t, list, "the account is not listed, so no Bot moves to it, while it is signed in to")
 	info, err := os.Stat(stub.dir)
 	require.NoError(t, err)
 	assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
@@ -284,7 +305,9 @@ func TestStartLogin_ANewClaudeAccountMakesItsFolderAndRunsClaudeCodesLoginThere(
 	claudeSession(t, s, v1alpha1.SessionSucceeded)
 	list, err = store.List("claude-code")
 	require.NoError(t, err)
-	assert.Len(t, list, 1, "a completed sign-in keeps the account")
+	require.Len(t, list, 1, "a completed sign-in lists the account")
+	assert.Equal(t, filepath.Join(store.Dir("claude-code"), list[0].ID), stub.dir, "the run was in the account's own folder")
+	assert.DirExists(t, stub.dir, "the session end that follows a completed sign-in removes nothing")
 }
 
 func TestStartLogin_AClaudeSignInThatDoesNotCompleteRemovesTheFolderItMade(t *testing.T) {

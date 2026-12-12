@@ -35,24 +35,23 @@ func (s *service) claudeSignInLocked(harness, account string) (func(context.Cont
 	}
 	if account == v1alpha1.NewAccount {
 		return func(ctx context.Context) (LoginSignIn, error) {
-			made, err := store.Create("")
+			// The folder is not listed, and so no Bot moves to it, until the sign-in completes.
+			id, err := store.CreatePending("")
 			if err != nil {
 				return nil, errors.New("the account's folder could not be made")
 			}
-			dir, err := store.Folder(harness, made.ID)
+			dir, err := store.Folder(harness, id)
 			if err != nil {
-				_ = store.Remove(harness, made.ID)
+				_ = store.Remove(harness, id)
 				return nil, errors.New("the account's folder could not be made")
 			}
-			s.afterAccountChange(harness)
 			run, err := s.opts.ClaudeSigner.SignInFolder(ctx, dir)
 			if err != nil {
-				_ = store.Remove(harness, made.ID)
-				s.afterAccountChange(harness)
+				_ = store.Remove(harness, id)
 				return nil, err
 			}
 
-			return &claudeAccountRun{LoginDeviceSignIn: asDevice(run), s: s, store: store, harness: harness, made: made.ID}, nil
+			return &claudeAccountRun{LoginDeviceSignIn: asDevice(run), s: s, store: store, harness: harness, made: id}, nil
 		}, nil
 	}
 	dir, err := store.Folder(harness, account)
@@ -111,10 +110,16 @@ func (c *claudeAccountRun) Wait(verifying func()) (string, error) {
 	_, err := c.LoginDeviceSignIn.Wait(verifying)
 	if err != nil {
 		c.discard()
-		c.s.afterAccountChange(c.harness)
 		return "", err
 	}
 	c.mu.Lock()
+	if c.made != "" {
+		if err := c.store.Complete(c.harness, c.made); err != nil {
+			c.mu.Unlock()
+			c.discard()
+			return "", errors.New("the account could not be listed after its sign-in")
+		}
+	}
 	c.done = true
 	c.mu.Unlock()
 	c.s.afterAccountChange(c.harness)

@@ -1,9 +1,14 @@
+//go:build unix
+
 package loginrun
 
 import (
 	"context"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -20,11 +25,13 @@ func standInClaude(t *testing.T) (program, finish, seen string) {
 	bin := t.TempDir()
 	finish, seen = filepath.Join(t.TempDir(), "finish"), filepath.Join(t.TempDir(), "seen")
 	script := `#!/bin/sh
+if [ "$1 $2" = "auth status" ]; then [ -e "$CLAUDE_CONFIG_DIR/.credentials.json" ]; exit $?; fi
 [ "$1 $2" = "auth login" ] || exit 2
 printf 'CONFIG=%s\nOAUTH=%s\nKEY=%s\n' "$CLAUDE_CONFIG_DIR" "$CLAUDE_CODE_OAUTH_TOKEN" "$ANTHROPIC_API_KEY" > '` + seen + `'
 printf 'Opening browser to sign in\nIf the browser did not open, visit: https://claude.ai/oauth/authorize?code=true&client_id=x\n'
 while [ ! -e '` + finish + `' ]; do sleep 0.05; done
 [ -s '` + finish + `' ] && exit 1
+[ -e '` + finish + `.abandon' ] && exit 0
 printf '{}' > "$CLAUDE_CONFIG_DIR/.credentials.json"
 `
 	program = filepath.Join(bin, "claude")
@@ -36,6 +43,7 @@ printf '{}' > "$CLAUDE_CONFIG_DIR/.credentials.json"
 func TestClaude_SignsInInTheFolderWithClaudeCodesOwnLoginAndReadsNothingOfIt(t *testing.T) {
 	program, finish, seen := standInClaude(t)
 	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "from-the-daemons-environment")
+	t.Setenv("CLAUDE_CODE_OTHER", "x")
 	t.Setenv("ANTHROPIC_API_KEY", "key-of-the-daemon")
 	folder := t.TempDir()
 
@@ -87,4 +95,31 @@ func TestClaude_ARunThatPrintsNoAddressOrIsNeverFinishedEnds(t *testing.T) {
 
 	_, err = NewClaude(ClaudeConfig{Program: filepath.Join(t.TempDir(), "missing")}).SignInFolder(context.Background(), t.TempDir())
 	assert.Error(t, err)
+}
+
+func TestClaude_ACleanExitWithNoSignInIsNotASignIn(t *testing.T) {
+	program, finish, _ := standInClaude(t)
+	require.NoError(t, os.WriteFile(finish+".abandon", nil, 0o600))
+	require.NoError(t, os.WriteFile(finish, nil, 0o600))
+	run, err := NewClaude(ClaudeConfig{Program: program}).SignInFolder(context.Background(), t.TempDir())
+	require.NoError(t, err)
+	_, err = run.(daemon.LoginDeviceSignIn).Wait(func() {})
+	assert.EqualError(t, err, "Claude Code reports no sign-in in the account's folder")
+}
+
+func TestClaude_EndingARunEndsWhatItStarted(t *testing.T) {
+	bin := t.TempDir()
+	pidFile := filepath.Join(t.TempDir(), "child.pid")
+	script := "#!/bin/sh\nsleep 60 &\necho $! > '" + pidFile + "'\nprintf 'https://claude.ai/oauth/authorize?x=1\\n'\nwait\n"
+	program := filepath.Join(bin, "claude")
+	require.NoError(t, os.WriteFile(program, []byte(script), 0o755))
+	run, err := NewClaude(ClaudeConfig{Program: program}).SignInFolder(context.Background(), t.TempDir())
+	require.NoError(t, err)
+	raw, err := os.ReadFile(pidFile)
+	require.NoError(t, err)
+	pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
+	require.NoError(t, err)
+	require.NoError(t, syscall.Kill(pid, 0), "the child runs")
+	run.End()
+	assert.Eventually(t, func() bool { return syscall.Kill(pid, 0) != nil }, 5*time.Second, 20*time.Millisecond, "the child is gone with its group")
 }

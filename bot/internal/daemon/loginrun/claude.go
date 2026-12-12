@@ -38,22 +38,34 @@ func NewClaude(cfg ClaudeConfig) daemon.ClaudeSigner {
 	return &claudeSigner{cfg: cfg}
 }
 
+// statusTimeout bounds Claude Code's own check that the sign-in took.
+const statusTimeout = 30 * time.Second
+
 type claudeSigner struct{ cfg ClaudeConfig }
 
-// credentialEnv are the variables that make Claude Code use a login of the daemon's own environment
-// instead of the folder's, so a sign-in run does not inherit them.
-var credentialEnv = []string{"CLAUDE_CONFIG_DIR=", "CLAUDE_CODE_OAUTH_TOKEN=", "ANTHROPIC_API_KEY=", "ANTHROPIC_AUTH_TOKEN="}
+// ownEnv are the prefixes of the variables that make Claude Code use a login of the daemon's own
+// environment instead of the folder's, whatever they are called: a sign-in run inherits none of them.
+var ownEnv = []string{"CLAUDE_", "ANTHROPIC_"}
+
+// runEnv is the daemon's environment without any variable of Claude Code or the API, and with the
+// account's folder.
+func runEnv(dir string) []string {
+	var env []string
+	for _, kv := range os.Environ() {
+		if !hasAnyPrefix(kv, ownEnv) {
+			env = append(env, kv)
+		}
+	}
+
+	return append(env, "CLAUDE_CONFIG_DIR="+dir)
+}
 
 // SignInFolder starts the sign-in in dir and answers the address Claude Code printed.
 func (c *claudeSigner) SignInFolder(ctx context.Context, dir string) (daemon.LoginSignIn, error) {
 	cmd := exec.Command(c.cfg.Program, "auth", "login")
-	for _, kv := range os.Environ() {
-		if !hasAnyPrefix(kv, credentialEnv) {
-			cmd.Env = append(cmd.Env, kv)
-		}
-	}
-	cmd.Env = append(cmd.Env, "CLAUDE_CONFIG_DIR="+dir)
-	r := &claudeRun{authoriseWithin: orDefault(c.cfg.AuthoriseWithin, v1alpha1.CodeWait), seen: make(chan struct{}), done: make(chan struct{})}
+	cmd.Env = runEnv(dir)
+	ownGroup(cmd)
+	r := &claudeRun{program: c.cfg.Program, env: cmd.Env, authoriseWithin: orDefault(c.cfg.AuthoriseWithin, v1alpha1.CodeWait), seen: make(chan struct{}), done: make(chan struct{})}
 	r.lines.addressOnly = true
 	r.lines.onBoth = func() { close(r.seen) }
 	cmd.Stdout, cmd.Stderr = &r.lines, &r.lines
@@ -92,6 +104,8 @@ func hasAnyPrefix(s string, prefixes []string) bool {
 
 // claudeRun is one running `claude auth login`.
 type claudeRun struct {
+	program         string
+	env             []string
 	cmd             *exec.Cmd
 	lines           lineSink
 	authoriseWithin time.Duration
@@ -123,7 +137,7 @@ func (*claudeRun) Code(string) (string, error) {
 func (r *claudeRun) End() bool {
 	r.ended.Store(true)
 	r.once.Do(func() {
-		_ = r.cmd.Process.Kill()
+		killRun(r.cmd)
 		<-r.done
 	})
 
@@ -141,6 +155,16 @@ func (r *claudeRun) Wait(verifying func()) (string, error) {
 	}
 	if r.ended.Load() || r.err != nil {
 		return "", errors.New("Claude Code's sign-in did not complete")
+	}
+	// Claude Code's own answer, not a read of the folder: a login the person abandoned can still end
+	// the run cleanly.
+	status := exec.Command(r.program, "auth", "status")
+	status.Env = r.env
+	ownGroup(status)
+	timer := time.AfterFunc(statusTimeout, func() { killRun(status) })
+	defer timer.Stop()
+	if err := status.Run(); err != nil {
+		return "", errors.New("Claude Code reports no sign-in in the account's folder")
 	}
 
 	return "", nil

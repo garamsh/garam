@@ -282,7 +282,12 @@ func (s *service) StartLogin(ctx context.Context, harness, account string) (v1al
 			return
 		}
 		if err != nil {
-			s.endSessionLocked(l, v1alpha1.SessionFailed, "the harness's login printed no address")
+			message := "the harness's login printed no address"
+			if harness == hostworkspace.ClaudeHarness {
+				// The runner's errors are display text that carries none of Claude Code's output (LOGIN-7).
+				message = err.Error()
+			}
+			s.endSessionLocked(l, v1alpha1.SessionFailed, message)
 			return
 		}
 		address := run.URL()

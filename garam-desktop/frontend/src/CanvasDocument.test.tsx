@@ -43,7 +43,11 @@ let report:
     ) => void)
   | undefined;
 let added: { id: string }[] = [];
+const exportToBlob = vi.fn(
+  async (_options?: unknown) => new Blob(["png"], { type: "image/png" }),
+);
 vi.mock("@excalidraw/excalidraw", () => ({
+  exportToBlob: (options: unknown) => exportToBlob(options),
   Excalidraw: ({
     initialData,
     viewModeEnabled,
@@ -70,6 +74,7 @@ vi.mock("@excalidraw/excalidraw", () => ({
         getSceneElements: () => scene,
         updateScene: ({ elements }: { elements: Element[] }) =>
           setShown(elements),
+        getFiles: () => ({ f1: { id: "f1" } }),
         addFiles: (files: { id: string }[]) => {
           added = files;
         },
@@ -494,4 +499,66 @@ test("an image of a type the hub does not keep is not sent", async () => {
   );
   expect(putCanvasImage).not.toHaveBeenCalled();
   expect(hub.text()).toBe(canvas(line("e1")));
+});
+
+test("a page is exported as a PNG named for it, in Read as in Edit", async () => {
+  const hub = liveHub(canvas(line("e1"), line("e2")));
+  await open(hubOf(doc(canvas(line("e1"), line("e2")))), hub.link);
+  await screen.findByTestId("board", {}, { timeout: 5000 });
+
+  const created = vi.fn(() => "blob:png");
+  const revoked = vi.fn();
+  Object.assign(URL, { createObjectURL: created, revokeObjectURL: revoked });
+  const saved: string[] = [];
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(`${this.download}=${this.href}`);
+    });
+
+  const button = screen.getByRole("button", { name: "Export PNG" });
+  await waitFor(() =>
+    expect((button as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(button);
+
+  await waitFor(() => expect(saved).toEqual(["Cover.png=blob:png"]));
+  expect(exportToBlob).toHaveBeenCalledWith(
+    expect.objectContaining({
+      mimeType: "image/png",
+      elements: [
+        expect.objectContaining({ id: "e1" }),
+        expect.objectContaining({ id: "e2" }),
+      ],
+      files: { f1: { id: "f1" } },
+    }),
+  );
+  expect(revoked).toHaveBeenCalledWith("blob:png");
+  click.mockRestore();
+});
+
+test("an empty page has nothing to export, and a failed export is told", async () => {
+  const hub = liveHub(canvas());
+  await open(hubOf(doc(canvas())), hub.link);
+  await screen.findByTestId("board", {}, { timeout: 5000 });
+  expect(
+    (screen.getByRole("button", { name: "Export PNG" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+
+  cleanup();
+  const full = liveHub(canvas(line("e1")));
+  await open(hubOf(doc(canvas(line("e1")))), full.link);
+  await screen.findByTestId("board", {}, { timeout: 5000 });
+  exportToBlob.mockRejectedValueOnce(
+    new Error("the page is too large to draw"),
+  );
+  const button = screen.getByRole("button", { name: "Export PNG" });
+  await waitFor(() =>
+    expect((button as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(button);
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "the page is too large to draw",
+  );
 });

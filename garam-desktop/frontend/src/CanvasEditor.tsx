@@ -6,7 +6,7 @@ import type {
 } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { Button } from "@garam/design/ui/button";
-import { Plus } from "lucide-react";
+import { Download, Plus } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import {
@@ -171,6 +171,29 @@ export function CanvasEditor({
     );
   };
 
+  // The page as it is drawn, as a PNG the person saves.
+  const exportPng = async () => {
+    if (!api) return;
+    try {
+      const { exportToBlob } = await import("@excalidraw/excalidraw");
+      const blob = await exportToBlob({
+        elements: page.elements,
+        files: api.getFiles(),
+        mimeType: "image/png",
+        appState: { exportBackground: true, exportWithDarkMode: dark },
+        exportPadding: 20,
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${found.name.replace(/[\\/:*?"<>|]/g, "_") || "Page"}.png`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setProblem(message(err));
+    }
+  };
+
   const add = () => {
     const added = newPage(`Page ${pages.length + 1}`);
     send([...pages, added]);
@@ -209,6 +232,17 @@ export function CanvasEditor({
             <Plus />
           </Button>
         )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Export PNG"
+          className="ml-auto"
+          disabled={!api || page.elements.length === 0}
+          onClick={() => void exportPng()}
+        >
+          <Download />
+        </Button>
       </div>
       {problem && (
         <p role="alert" className="text-xs text-danger">

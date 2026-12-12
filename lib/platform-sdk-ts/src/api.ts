@@ -41,7 +41,11 @@ export interface paths {
          */
         get: operations["oauthCallback"];
         put?: never;
-        post?: never;
+        /**
+         * Take a provider's answer posted by form and continue it as the `GET` callback.
+         * @description For a provider that answers by form post (`response_mode=form_post`), Apple's. The post is cross-site, so it carries none of the login's `SameSite=Lax` cookies, and nothing is exchanged here: it answers 303 to this same URL with `code` and `state` in the query, a top-level `GET` that does carry them, and the `GET` callback checks the state and the PKCE verifier as for any provider (ADR-0235). A name the post carries, which Apple sends on the first authorization alone, is held in a short-lived cookie bound to the state, names the account the callback creates, and reaches no URL. A post carrying `error`, or no code or state, is refused. A provider that does not answer by form post answers 404.
+         */
+        post: operations["oauthFormCallback"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2297,6 +2301,16 @@ export interface components {
             /** @description The path on that app to land on once signed in. */
             next?: string;
         };
+        OAuthFormCallback: {
+            /** @description The authorization code. */
+            code?: string;
+            /** @description The state the login issued. */
+            state?: string;
+            /** @description Apple's JSON of the person's name and email, sent on the first authorization alone and not signed. */
+            user?: string;
+            /** @description The provider's refusal, such as `user_cancelled_authorize`. */
+            error?: string;
+        };
         InvitationPreview: {
             /** @description Organization identifier (the last GRN segment), the one the API's own paths take. */
             org: string;
@@ -3167,7 +3181,7 @@ export interface components {
     parameters: {
         /** @description Must be `operation-authority.v1` (ADR-0079); any other value is refused with 400 naming it. */
         contractVersion: string;
-        /** @description Authentication provider name (`google`). */
+        /** @description Authentication provider name (`google`, `apple`). */
         provider: string;
         /** @description Organization identifier (the last GRN segment). */
         org: string;
@@ -3231,7 +3245,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Authentication provider name (`google`). */
+                /** @description Authentication provider name (`google`, `apple`). */
                 provider: components["parameters"]["provider"];
             };
             cookie?: never;
@@ -3255,7 +3269,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Authentication provider name (`google`). */
+                /** @description Authentication provider name (`google`, `apple`). */
                 provider: components["parameters"]["provider"];
             };
             cookie?: never;
@@ -3287,7 +3301,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description Authentication provider name (`google`). */
+                /** @description Authentication provider name (`google`, `apple`). */
                 provider: components["parameters"]["provider"];
             };
             cookie?: never;
@@ -3296,6 +3310,35 @@ export interface operations {
         responses: {
             /** @description Redirect to `/` with the session cookie set. */
             302: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    oauthFormCallback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Authentication provider name (`google`, `apple`). */
+                provider: components["parameters"]["provider"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["OAuthFormCallback"];
+            };
+        };
+        responses: {
+            /** @description Continue at the `GET` callback. */
+            303: {
                 headers: {
                     Location?: string;
                     [name: string]: unknown;

@@ -29,7 +29,8 @@ type Task struct {
 	Prompt string
 }
 
-// Prepare writes the definition into root and configDir, makes root/repo and the task's worktree
+// Prepare writes the definition into root and configDir (none where configDir is empty: the harness's
+// configuration folder is one the adapter knows no layout of), makes root/repo and the task's worktree
 // under root/tasks, and builds the prompt. It replaces a link at any path it writes rather than
 // following it, so a link the Bot planted cannot send a write elsewhere.
 func Prepare(root, configDir string, home *v1alpha1.Home, taskID string) (Task, error) {
@@ -53,8 +54,10 @@ func Prepare(root, configDir string, home *v1alpha1.Home, taskID string) (Task, 
 			return Task{}, err
 		}
 	}
-	if err := writeConfig(configDir, home.Config); err != nil {
-		return Task{}, err
+	if configDir != "" {
+		if err := writeConfig(configDir, home.Config); err != nil {
+			return Task{}, err
+		}
 	}
 	dir, err := worktree(root, taskID)
 	if err != nil {

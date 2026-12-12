@@ -66,6 +66,13 @@ type rig struct {
 
 func newRig(t *testing.T, profile acpadapter.Profile) *rig {
 	t.Helper()
+
+	return newRigIn(t, profile, "")
+}
+
+// newRigIn is newRig with the adapter's working root at root, "/workspace" where empty.
+func newRigIn(t *testing.T, profile acpadapter.Profile, root string) *rig {
+	t.Helper()
 	r := &rig{t: t, token: "adapter-token", files: t.TempDir(), state: t.TempDir(), tools: &mcpfake.Server{}}
 	r.startGateway()
 	stub := httptest.NewTLSServer(r.tools)
@@ -90,10 +97,11 @@ func newRig(t *testing.T, profile acpadapter.Profile) *rig {
 		WorkingDir:   t.TempDir(),
 	}
 	adapter := acpadapter.New(acpadapter.Config{
-		Profile:  profile,
-		Token:    func() ([]byte, error) { return os.ReadFile(r.path("adapter")) },
-		Version:  "9.9.9",
-		StateDir: r.state,
+		Profile:    profile,
+		Token:      func() ([]byte, error) { return os.ReadFile(r.path("adapter")) },
+		Version:    "9.9.9",
+		StateDir:   r.state,
+		DefaultDir: root,
 	})
 	srv := httptest.NewServer(adapter)
 	t.Cleanup(srv.Close)
@@ -275,7 +283,7 @@ func TestAdapter_AnswersInfoWithTheProfilesHarness(t *testing.T) {
 	require.Equal(t, http.StatusOK, status)
 	var info v1alpha1.Info
 	require.NoError(t, json.Unmarshal(body, &info))
-	assert.Equal(t, v1alpha1.Info{Harness: "fake", Version: "9.9.9", SpecRelease: "0.8.0", Services: []string{"codehub"}}, info)
+	assert.Equal(t, v1alpha1.Info{Harness: "fake", Version: "9.9.9", SpecRelease: v1alpha1.SpecRelease, Services: []string{"codehub"}}, info)
 }
 
 // TestAdapter_GivesTheAgentEachToolAsALoopbackServerWithNoHeader holds ADR 0048 decision 4: the ACP
@@ -657,4 +665,31 @@ func TestAdapter_FailsATaskThatNamesAModelAnAgentOffersNoOptionFor(t *testing.T)
 	last := events[len(events)-1]
 	assert.Equal(t, v1alpha1.OutcomeFailed, last.Outcome)
 	assert.Contains(t, last.Reason, "offers no model to choose")
+}
+
+func TestAdapter_UnderAHomeEachTaskIsANewSessionInItsOwnWorktreeFromItsSoulAndMemory(t *testing.T) {
+	root := t.TempDir()
+	r := newRigIn(t, fakeProfile(), root)
+	r.spec.WorkingDir = ""
+	r.spec.Instructions = ""
+	r.spec.Home = &v1alpha1.Home{Soul: "I am Mira.", Instructions: "Be brief."}
+	require.NoError(t, os.WriteFile(filepath.Join(root, "MEMORY.md"), []byte("- likes tea"), 0o644))
+	r.start("s", r.spec)
+
+	first, other := r.seen("s", "one"), r.seen("s", "two")
+
+	assert.Equal(t, filepath.Join(root, "tasks", "one"), first.Cwd)
+	assert.Equal(t, filepath.Join(root, "tasks", "two"), other.Cwd, "each task is a session of its own, in its own worktree")
+	var prompt struct {
+		Content []struct{ Text string } `json:"content"`
+	}
+	require.NoError(t, json.Unmarshal(other.SystemPrompt, &prompt))
+	require.Len(t, prompt.Content, 1)
+	for _, want := range []string{"I am Mira.", "Be brief.", "- likes tea", filepath.Join(root, "memory")} {
+		assert.Contains(t, prompt.Content[0].Text, want)
+	}
+	assert.FileExists(t, filepath.Join(root, "SOUL.md"))
+	home, ok := envOf(other.Env, "HOME")
+	require.True(t, ok)
+	assert.Equal(t, filepath.Join(root, ".home"), home, "through the gateway the agent's HOME is the volume's")
 }

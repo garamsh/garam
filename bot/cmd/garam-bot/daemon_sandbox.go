@@ -128,17 +128,18 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 	}
 	link := func(place string, network bool) (*hostworkspace.Provider, error) {
 		return hostworkspace.New(hostworkspace.Config{
-			Place:         place,
-			StateDir:      filepath.Join(cfg.options.StateDir, hostProvider),
-			RuntimeDir:    sb.runtimeDir,
-			HelperArgs:    []string{guestCommand},
-			Entrypoint:    []string{sb.entrypoint},
-			Engines:       hostEngines(sb),
-			ReadOnly:      sb.readOnly,
-			PublicNetwork: network,
-			LoginDir:      cfg.userLoginDir,
-			Unsandboxed:   sb.developerMode,
-			Logger:        cfg.options.Logger,
+			Place:          place,
+			StateDir:       filepath.Join(cfg.options.StateDir, hostProvider),
+			RuntimeDir:     sb.runtimeDir,
+			HelperArgs:     []string{guestCommand},
+			Entrypoint:     []string{sb.entrypoint},
+			Engines:        hostEngines(sb),
+			ReadOnly:       sb.readOnly,
+			PublicNetwork:  network,
+			LoginDir:       cfg.userLoginDir,
+			ClaudeAccounts: cfg.claudeAccountsDir,
+			Unsandboxed:    sb.developerMode,
+			Logger:         cfg.options.Logger,
 		})
 	}
 	provider, err := link(place, cfg.workspaceNetwork && !sb.developerMode)

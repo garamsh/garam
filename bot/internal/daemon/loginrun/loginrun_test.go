@@ -3,7 +3,10 @@ package loginrun
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -354,4 +357,51 @@ func TestContainerSpec_PinsTheSandbox(t *testing.T) {
 	assert.Equal(t, container.NetworkMode("none"), check.NetworkMode)
 	assert.True(t, check.Mounts[0].ReadOnly)
 	assert.Equal(t, [2]uint{}, check.ConsoleSize)
+}
+
+func TestHarness_SignInAccountHandsTheVerifiedTokenToKeepAndNeverWritesTheStore(t *testing.T) {
+	engine := &fakeEngine{login: signInScreen + tokenScreen(aToken), result: verified}
+	h := testHarness(engine)
+	var held, mode string
+	var folderMode os.FileMode
+	var dir string
+	run, err := h.SignInAccount(context.Background(), func(d string) error {
+		dir = d
+		raw, err := os.ReadFile(filepath.Join(d, tokenName))
+		require.NoError(t, err)
+		held = string(raw)
+		info, err := os.Stat(filepath.Join(d, tokenName))
+		require.NoError(t, err)
+		mode = info.Mode().Perm().String()
+		fi, err := os.Stat(d)
+		require.NoError(t, err)
+		folderMode = fi.Mode().Perm()
+		return nil
+	})
+	require.NoError(t, err)
+	digest, err := run.Code("the-code#the-state")
+	require.NoError(t, err)
+	assert.Empty(t, digest, "no token of the place's own login changed")
+	assert.Equal(t, aToken, held)
+	assert.Equal(t, "-rw-------", mode)
+	assert.Equal(t, os.FileMode(0o700), folderMode)
+	assert.NoDirExists(t, dir, "the private folder goes with the call")
+	assert.Equal(t, []string{"verify"}, engine.calls(), "the place's store is not written")
+}
+
+func TestHarness_SignInAccountKeepsNothingForARefusedTokenAndShowsKeepsErrorAlone(t *testing.T) {
+	engine := &fakeEngine{login: signInScreen + tokenScreen(aToken), result: refused, status: 1}
+	kept := false
+	run, err := testHarness(engine).SignInAccount(context.Background(), func(string) error { kept = true; return nil })
+	require.NoError(t, err)
+	_, err = run.Code("c")
+	require.Error(t, err)
+	assert.False(t, kept)
+
+	engine = &fakeEngine{login: signInScreen + tokenScreen(aToken), result: verified}
+	run, err = testHarness(engine).SignInAccount(context.Background(), func(string) error { return errors.New("the place already holds this account") })
+	require.NoError(t, err)
+	_, err = run.Code("c")
+	require.EqualError(t, err, "the place already holds this account")
+	assert.NotContains(t, err.Error(), "sk-ant")
 }

@@ -464,6 +464,9 @@ func ImportLoginFrom(harness, from, storeDir string) error {
 // in from, under the stores' lock and the checks of ImportLogin (bot ADR 0070). The id is a base
 // name.
 func ImportAccount(harness, from, accountsDir, id string) error {
+	if harness == ClaudeHarness {
+		return importClaudeAccount(from, accountsDir, id)
+	}
 	if !filepath.IsAbs(accountsDir) || filepath.Clean(accountsDir) != accountsDir {
 		return fmt.Errorf("hostworkspace: accounts folder %q is not a clean absolute path", accountsDir)
 	}
@@ -479,6 +482,9 @@ func ImportAccount(harness, from, accountsDir, id string) error {
 // AccountOf is whose login the folder of login files holds, as the import would record it: the
 // account reader's answer for the engine, and an error where the folder holds none it can prove.
 func AccountOf(harness, dir string) (string, error) {
+	if harness == ClaudeHarness {
+		return ClaudeAccount(dir)
+	}
 	where, ok := EnginePath[harness]
 	if !ok {
 		return "", fmt.Errorf("hostworkspace: %q is not an engine whose login location is known", harness)
@@ -488,4 +494,19 @@ func AccountOf(harness, dir string) (string, error) {
 	}
 
 	return where.Account(dir)
+}
+
+// importClaudeAccount is ImportAccount for the Claude token (bot ADR 0073).
+func importClaudeAccount(from, accountsDir, id string) error {
+	if !filepath.IsAbs(accountsDir) || filepath.Clean(accountsDir) != accountsDir {
+		return fmt.Errorf("hostworkspace: accounts folder %q is not a clean absolute path", accountsDir)
+	}
+	if id == "" || id != filepath.Base(id) || strings.Contains(id, ".") {
+		return fmt.Errorf("hostworkspace: account %q is not a base name", id)
+	}
+	storeMu.Lock()
+	defer storeMu.Unlock()
+	recoverStore(filepath.Join(accountsDir, id))
+
+	return importClaudeTo(from, filepath.Join(accountsDir, id))
 }

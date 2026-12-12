@@ -30,6 +30,8 @@ type HostConfig struct {
 	Claude string
 	// Sandbox is the host sandbox the runs are made in.
 	Sandbox hostworkspace.SandboxConfig
+	// Scratch is Config.Scratch.
+	Scratch string
 	// Logger receives what a run reports; slog.Default() where nil.
 	Logger *slog.Logger
 	// LoginCommand and VerifyCommand are Config's.
@@ -77,7 +79,7 @@ func NewHost(cfg HostConfig) (daemon.LoginHarness, error) {
 		return nil, fmt.Errorf("loginrun: %w", err)
 	}
 	runner := Config{
-		Harness: cfg.Harness, Store: cfg.Store, Logger: cfg.Logger,
+		Harness: cfg.Harness, Store: cfg.Store, Scratch: cfg.Scratch, Logger: cfg.Logger,
 		LoginCommand: cfg.LoginCommand, VerifyCommand: cfg.VerifyCommand,
 	}
 	if len(runner.LoginCommand) == 0 {

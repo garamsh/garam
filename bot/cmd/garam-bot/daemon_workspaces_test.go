@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -112,4 +114,38 @@ func TestWorkspacesOf_LinksAProviderWithNoNetworkBesideOneWhoseNetworkIsOn(t *te
 	require.NoError(t, err)
 	assert.False(t, caps.PublicNetwork, "the provider beside the one whose network is on has no network")
 	assert.NoError(t, closeOn())
+}
+
+func TestLoginImageOf_TakesClaudeAccountsWhereTheHostSignsTheLoginInAlone(t *testing.T) {
+	cfg := daemonConfig{userLoginDir: "/var/lib/login", claudeAccountsDir: "/var/lib/claude-accounts"}
+	cfg.options.Kind = "pc"
+	_, err := loginImageOf(cfg, 0)
+	assert.NoError(t, err, "the host sandbox signs the login in at a pc")
+
+	cfg.sandbox.off = true
+	_, err = loginImageOf(cfg, 3)
+	assert.ErrorContains(t, err, "--claude-accounts-dir needs --user-login-dir at a pc", "a container workspace is given the whole login folder")
+
+	cfg = daemonConfig{claudeAccountsDir: "/var/lib/claude-accounts"}
+	cfg.options.Kind = "pc"
+	_, err = loginImageOf(cfg, 0)
+	assert.ErrorContains(t, err, "--claude-accounts-dir needs --user-login-dir", "no login folder")
+}
+
+func TestCheckClaudeAccountsDir_MakesItPrivateAndRefusesOneOthersCanReachOrALink(t *testing.T) {
+	root := t.TempDir()
+	made := filepath.Join(root, "made")
+	require.NoError(t, checkClaudeAccountsDir(made))
+	info, err := os.Stat(made)
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
+
+	open := filepath.Join(root, "open")
+	require.NoError(t, os.Mkdir(open, 0o755))
+	require.NoError(t, os.Chmod(open, 0o755))
+	assert.ErrorContains(t, checkClaudeAccountsDir(open), "make it 0700")
+
+	link := filepath.Join(root, "link")
+	require.NoError(t, os.Symlink(made, link))
+	assert.ErrorContains(t, checkClaudeAccountsDir(link), "not a folder")
 }

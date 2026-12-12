@@ -375,8 +375,11 @@ func (s *service) AnswerLoginCode(ctx context.Context, harness, id, code string)
 		defer s.mu.Unlock()
 		if err == nil {
 			// The store holds the new token, verified by the harness's own call (LOGIN-4), whatever
-			// became of the session meanwhile.
-			s.verifiedLocked(l, digest, s.clock())
+			// became of the session meanwhile. A further account's sign-in answers no digest: it
+			// changed no token of the place's own login.
+			if digest != "" {
+				s.verifiedLocked(l, digest, s.clock())
+			}
 			s.refreshLoginBotsLocked(harness)
 		}
 		if l.Session == nil || l.Session.State != v1alpha1.SessionVerifying {

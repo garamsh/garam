@@ -11,7 +11,6 @@ import (
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
-	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // reasonAuthExhausted is the reason of a Bot whose engine has no account it can use now: each one
@@ -39,9 +38,8 @@ func (s *service) accountEngine(harness string) bool {
 	if s.opts.Accounts == nil {
 		return false
 	}
-	_, ok := hostworkspace.EnginePath[harness]
 
-	return ok
+	return s.opts.Accounts.Keeps(harness)
 }
 
 // accountChoiceLocked is the account the Bot runs on now, from its declared list and the place's

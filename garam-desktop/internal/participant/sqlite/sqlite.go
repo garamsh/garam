@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"syscall"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -115,7 +114,7 @@ func (r *Repository) Declared(ctx context.Context, id string) error {
 }
 
 // Lock implements participant.Repository with an advisory lock on a
-// file beside the database, which the kernel drops with its process. A
+// file beside the database, which the system drops with its process. A
 // held lock is asked for again until ctx is done, since flock waits
 // without one.
 func (r *Repository) Lock(ctx context.Context) (func() error, error) {
@@ -131,11 +130,11 @@ func (r *Repository) Lock(ctx context.Context) (func() error, error) {
 		return nil, errorx.Wrap(err, "lock the participants")
 	}
 	for {
-		err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
-		if err == nil {
+		held, err := tryLock(file)
+		if err == nil && !held {
 			return file.Close, nil
 		}
-		if errors.Is(err, syscall.EWOULDBLOCK) {
+		if held {
 			select {
 			case <-ctx.Done():
 				err = ctx.Err()

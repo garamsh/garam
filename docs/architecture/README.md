@@ -1992,7 +1992,7 @@ ADRs:
   thread of the owner's chat with its own messages, hand-off and task
   input, while SOUL and memory stay the bot's; the owner opens, lists,
   retitles and closes topics and a bot's `send_chat` names the one it
-  answers; accepted, built (#2487)
+  answers; superseded by 0265 (#2487)
 - [0234](./adr/0234-a-product-belongs-to-the-organization-it-was-made-in-and-carries-the-promotion-its-manager-publishes-in-the-store.md)
   — a product belongs to the organization current when it was made and
   never moves, is listed only for the current organization (none for
@@ -2203,6 +2203,15 @@ ADRs:
   document a bot handles in `bot_material`, so the mixed-organization
   notice counts them beside delivered orders; amends 0253; accepted
   (#2786)
+- [0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md)
+  — the You space's Chat is one chat for each bot or person with files
+  on a message, Inbox is a column of mailboxes and filters with what
+  needs the owner, Documents is a searched tree, their lists in the column; Ctrl+T,
+  Ctrl+W and Ctrl+K; amends 0261; accepted (#2806, #2821)
+- [0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
+  — a bot has one chat, and its screen shows the chat beside its work
+  and settings; topic conversations are removed and migration 0039 folds
+  them into the one chat; supersedes 0230; accepted, built (#2807)
 - [0266](./adr/0266-an-organization-keeps-products-with-processes-and-a-board-of-items-and-shows-a-promotion-in-the-store.md)
   — an organization keeps products with processes, items that move
   along them and a promotion; `iam:product.read`, `.work` and `.manage`

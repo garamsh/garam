@@ -4,32 +4,27 @@ import type { chatEn } from "./messages.chat.en";
 // Korean. Merged into `ko` in messages.ko.ts.
 export const chatKo: Record<keyof typeof chatEn, string> = {
   "chat.list": "채팅 목록",
-  "chat.new": "새로 만들기",
+  "chat.new": "새 채팅",
   "chat.find": "봇 찾기",
   "chat.noMatch": "일치하는 봇이 없습니다",
   "chat.bots": "봇",
   "chat.chats": "채팅",
   "chat.working": "작업 중",
-  "chat.newTopic": "새 주제",
   "chat.newBot": "새 봇",
   "chat.tryAgain": "다시 시도",
   "chat.missing":
     "{name} 봇이 더 이상 없습니다. 목록에서 다른 봇을 선택하세요.",
-  "chat.topicFailed": "{bot} 봇과 주제를 시작하지 못했습니다: {reason}",
   "chat.whereFailed": "봇이 실행되는 위치를 읽지 못했습니다: {reason}",
   "chat.enginesFailed": "사용할 수 있는 엔진을 읽지 못했습니다: {reason}",
   "chat.workingFailed": "작업 중인 봇을 읽지 못했습니다: {reason}",
-  "chat.topicsFailed": "주제를 읽지 못했습니다: {reason}",
-  "chat.topicUnread": "이 주제를 읽지 못했습니다: {reason}",
+  "chat.chatsFailed": "채팅을 읽지 못했습니다: {reason}",
   "chat.hereFailed": "이곳에 누가 있는지 읽지 못했습니다: {reason}",
 
   "transcript.title": "대화",
+  "transcript.files": "파일",
   "transcript.said": "{name}의 말",
   "transcript.failed": "{name}이(가) 이 메시지에 답하지 못했습니다.",
 
-  "waiting.title": "확인을 기다리는 항목",
-  "waiting.readFailed": "기다리는 항목을 읽지 못했습니다: {reason}",
-  "waiting.requestFrom": "{name}의 권한 요청",
   "waiting.useConnector": "{name}이(가) {connector} 커넥터의 사용을 요청합니다",
   "waiting.asksFor":
     "{name}이(가) {resource}에 대한 {action} 권한을 요청합니다",

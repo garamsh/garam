@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, FileText, Folder } from "lucide-react";
+import { FileText, Folder, FolderOpen } from "lucide-react";
 
 import type { DocumentFolder, DocumentSummary } from "./hub";
 import { useT } from "./i18n";
@@ -16,6 +16,7 @@ export function DocumentTree({
   folders,
   documents,
   closed,
+  query,
   selected,
   select,
   toggle,
@@ -24,6 +25,9 @@ export function DocumentTree({
   documents: DocumentSummary[];
   // The folders closed; all the others show what is inside.
   closed: ReadonlySet<string>;
+  // What the documents are searched for; the tree shows the ones whose
+  // title has it, with no folders.
+  query: string;
   selected?: Selected;
   select: (what: Selected) => void;
   toggle: (folder: string) => void;
@@ -47,14 +51,11 @@ export function DocumentTree({
                 select({ at: "folder", id: f.id });
               }}
               icon={
-                <>
-                  {open ? (
-                    <ChevronDown className="size-3.5" aria-hidden />
-                  ) : (
-                    <ChevronRight className="size-3.5" aria-hidden />
-                  )}
+                open ? (
+                  <FolderOpen className="size-4" aria-hidden />
+                ) : (
                   <Folder className="size-4" aria-hidden />
-                </>
+                )
               }
             />
             {open && <ul>{level(f.id, depth + 1)}</ul>}
@@ -71,22 +72,42 @@ export function DocumentTree({
             active={selected?.at === "document" && selected.id === d.id}
             label={d.title}
             onClick={() => select({ at: "document", id: d.id })}
-            icon={<FileText className="ml-[18px] size-4" aria-hidden />}
+            icon={<FileText className="size-4" aria-hidden />}
           />
         </li>
       )),
   ];
 
+  const search = query.trim().toLowerCase();
+  const found = documents
+    .filter((d) => d.title.toLowerCase().includes(search))
+    .sort((a, b) => byName(a.title, b.title));
   return (
     <nav aria-label={t("docs.title")} className="flex flex-col gap-0.5">
-      <Row
-        depth={0}
-        active={selected?.at === "folder" && selected.id === ""}
-        label={t("docs.all")}
-        onClick={() => select({ at: "folder", id: "" })}
-        icon={<Folder className="size-4" aria-hidden />}
-      />
-      <ul>{level("", 1)}</ul>
+      {search ? (
+        <>
+          <ul>
+            {found.map((d) => (
+              <li key={`d${d.id}`}>
+                <Row
+                  depth={0}
+                  active={selected?.at === "document" && selected.id === d.id}
+                  label={d.title}
+                  onClick={() => select({ at: "document", id: d.id })}
+                  icon={<FileText className="size-4" aria-hidden />}
+                />
+              </li>
+            ))}
+          </ul>
+          {found.length === 0 && (
+            <p className="px-2 py-1.5 text-sm text-muted-foreground">
+              {t("docs.noMatch")}
+            </p>
+          )}
+        </>
+      ) : (
+        <ul>{level("", 0)}</ul>
+      )}
     </nav>
   );
 }
@@ -113,8 +134,8 @@ function Row({
       aria-expanded={expanded}
       onClick={onClick}
       style={{ paddingLeft: 8 + depth * 14 }}
-      className={`flex h-8 w-full items-center gap-1.5 rounded-md pr-2 text-left text-sm ${
-        active ? "bg-muted font-semibold" : "hover:bg-muted/50"
+      className={`flex h-9 w-full items-center gap-2 rounded-lg pr-2 text-left text-sm ${
+        active ? "bg-muted font-semibold" : "hover:bg-muted/60"
       }`}
     >
       {icon}

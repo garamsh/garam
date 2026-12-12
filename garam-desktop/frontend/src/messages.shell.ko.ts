@@ -102,14 +102,17 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.connector.sign_in_again":
     "이 커넥터는 다시 로그인해야 합니다. 서버가 토큰을 거부했거나 이 PC에 토큰이 없습니다.",
 
-  "conversation.topicTitle": "주제 제목",
   "conversation.idle": "대기 중",
-  "conversation.botSettings": "봇 설정",
-  "conversation.more": "더 보기",
-  "conversation.withBots": "봇과 함께",
-  "conversation.inbox": "받은 편지함",
-  "conversation.renameTopic": "주제 이름 바꾸기",
-  "conversation.closeTopic": "주제 닫기",
+  "conversation.doing": "하는 일",
+  "conversation.sendFailed": "보내지 못했습니다: {reason}",
+  "conversation.readFailed": "대화를 읽지 못했습니다: {reason}",
+  "conversation.empty": "아직 나눈 말이 없습니다. 아래에 {name}에게 써 보세요.",
+  "conversation.waiting": "{name}의 답을 기다리는 중…",
+  "conversation.attach": "파일 붙이기",
+  "conversation.files": "보낼 파일",
+  "conversation.detach": "{name} 빼기",
+  "conversation.mailNoFiles":
+    "메일에는 파일을 담을 수 없습니다. 파일을 빼거나 채팅으로 보내세요.",
   "conversation.you": "나",
   "conversation.mailSent": "메일을 보냈습니다",
   "conversation.mailTo": "{name}에게 메일",
@@ -123,11 +126,6 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
 
   "error.message.body_invalid":
     "메시지에는 데몬이 받을 수 있는 길이의 내용이 있어야 합니다.",
-  "error.message.thread_not_found": "이 봇과의 그런 대화가 없습니다.",
-  "error.message.thread_closed": "이 대화는 닫혀 있습니다.",
-  "error.message.thread_title": "대화 제목은 1자에서 80자 사이여야 합니다.",
-  "error.message.thread_default":
-    "기본 대화는 이름을 바꾸거나 닫을 수 없습니다.",
   "error.message.denied":
     "보내지 못했습니다. 메일 한도나 깨우기 연쇄 한도를 넘었거나, 봇끼리는 메시지를 보낼 수 없습니다.",
   "error.message.daemon_unreachable":

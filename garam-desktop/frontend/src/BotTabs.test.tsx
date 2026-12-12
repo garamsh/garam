@@ -196,7 +196,7 @@ test("keeps the edit and says why where saving fails", async () => {
   expect(changed).not.toHaveBeenCalled();
 });
 
-test("keeps an unsaved edit across a switch of tab", async () => {
+test("keeps an unsaved edit while another section is open", async () => {
   const core: Core = { ...stubCore(), readBot: async () => botSettings() };
   render(
     <BotScreen
@@ -208,22 +208,15 @@ test("keeps an unsaved edit across a switch of tab", async () => {
       paused={() => {}}
     />,
   );
-  const open = (name: string) => {
-    const tab = screen.getByRole("tab", { name });
-    fireEvent.mouseDown(tab, { button: 0 });
-  };
+  fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
+  const open = (name: string) =>
+    fireEvent.click(screen.getByRole("button", { name }));
 
   open("Instructions");
   const box = await screen.findByRole("textbox", { name: "Instructions" });
   fireEvent.change(box, { target: { value: "Unsaved words" } });
+  open("Instructions");
   open("Connectors");
-  await waitFor(() =>
-    expect(
-      screen
-        .getByRole("tab", { name: "Connectors" })
-        .getAttribute("data-state"),
-    ).toBe("active"),
-  );
   open("Instructions");
 
   await waitFor(() =>

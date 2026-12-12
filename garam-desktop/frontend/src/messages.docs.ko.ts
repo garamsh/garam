@@ -4,6 +4,13 @@ import type { docsEn } from "./messages.docs.en";
 export const docsKo: Record<keyof typeof docsEn, string> = {
   "docs.title": "문서",
   "docs.all": "모든 문서",
+  "docs.search": "모든 문서 검색",
+  "docs.noMatch": "맞는 문서가 없습니다",
+  "docs.share": "공유",
+  "docs.more": "더 보기",
+  "docs.liveNow":
+    "{names}이(가) 지금 편집 중입니다. 내 편집과 함께 입력하는 대로 합쳐집니다.",
+  "docs.new": "새로 만들기",
   "docs.newDocument": "새 문서",
   "docs.newFolder": "새 폴더",
   "docs.readFailed": "문서를 읽지 못했습니다: {reason}",
@@ -26,7 +33,6 @@ export const docsKo: Record<keyof typeof docsEn, string> = {
   "docs.accessIs": "접근: {level}",
   "docs.details": "세부 정보",
   "docs.editingNow": "지금 편집 중",
-  "docs.editing": "편집 중:",
   "docs.acceptFailed": "제안을 수락하지 못했습니다: {reason}",
   "docs.refuseFailed": "제안을 거절하지 못했습니다: {reason}",
   "docs.removeDocAsk": "“{title}” 문서를 삭제하시겠습니까?",

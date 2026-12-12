@@ -127,3 +127,42 @@ func TestDocumentStore_VersionsFoldersAndOrganizationsHoldAgainstTheSchema(t *te
 	require.NoError(t, w.pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM org_documents) + (SELECT count(*) FROM org_document_folders) + (SELECT count(*) FROM org_document_versions WHERE document_id = $1::uuid)`, made.ID).Scan(&left))
 	assert.Zero(t, left, "deleting the organization deletes its documents, folders and versions")
 }
+
+// TestDocumentStore_DeletionTakesTheVersionsAndLeavesAFoldersDocuments
+// holds ADR-0285 against the schema: a document goes with its versions
+// and only for its author or a manager, and a folder goes with its
+// documents left at the top.
+func TestDocumentStore_DeletionTakesTheVersionsAndLeavesAFoldersDocuments(t *testing.T) {
+	ctx := context.Background()
+	w := newRegistrationWorld(t, "docdelete")
+	store := documentpg.New(w.pool)
+	ada, bob := w.owner.String(), w.sender.String()
+	other := grnOf("org", "someone-else")
+
+	folder, err := store.CreateFolder(ctx, w.org, ada, "old")
+	require.NoError(t, err)
+	made, err := store.Create(ctx, w.org, ada, document.Draft{Title: "Notes", Format: document.FormatText, Content: "a\n", Folder: folder.ID, Access: document.AccessEdit})
+	require.NoError(t, err)
+	_, err = store.Change(ctx, w.org, ada, made.ID, document.Change{Content: text("b\n")}, false)
+	require.NoError(t, err)
+
+	assert.ErrorIs(t, store.Delete(ctx, w.org, bob, made.ID, false), document.ErrNotYours)
+	assert.ErrorIs(t, store.Delete(ctx, other, ada, made.ID, true), document.ErrUnknown, "not through another organization")
+	assert.ErrorIs(t, store.Delete(ctx, w.org, ada, "not-a-uuid", false), document.ErrUnknown)
+	released, err := store.DeleteFolder(ctx, w.org, folder.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 1, released)
+	got, err := store.Get(ctx, w.org, made.ID)
+	require.NoError(t, err)
+	assert.Empty(t, got.Folder, "the document is at the top")
+	_, err = store.DeleteFolder(ctx, w.org, folder.ID)
+	assert.ErrorIs(t, err, document.ErrUnknownFolder)
+
+	require.NoError(t, store.Delete(ctx, w.org, bob, made.ID, true), "a manager deletes another's")
+	_, err = store.Get(ctx, w.org, made.ID)
+	assert.ErrorIs(t, err, document.ErrUnknown)
+	var versions int
+	require.NoError(t, w.pool.QueryRow(ctx, `SELECT count(*) FROM org_document_versions WHERE document_id = $1`, made.ID).Scan(&versions))
+	assert.Zero(t, versions, "its versions went with it")
+	assert.ErrorIs(t, store.Delete(ctx, w.org, ada, made.ID, false), document.ErrUnknown)
+}

@@ -58,4 +58,12 @@ export const documentsEn = {
   "documents.moveMineBody":
     "Every document you made goes into {folder}, wherever it is now. Documents others made stay where they are, and nothing is rewritten.",
   "documents.move": "Move",
+  "documents.delete": "Delete",
+  "documents.deleteTitle": "Delete {name}",
+  "documents.deleteBody":
+    "{name} and every version of it are deleted for the whole organization. Nothing brings them back.",
+  "documents.deleteFolder": "Delete folder",
+  "documents.deleteFolderTitle": "Delete the folder {name}",
+  "documents.deleteFolderBody":
+    "The folder {name} is deleted. The documents in it are not: they are at the top, in No folder.",
 } as const;

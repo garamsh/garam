@@ -170,6 +170,40 @@ describe("the organization's Documents", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("offers Delete folder to one who manages documents, in a folder only", async () => {
+    answer(
+      { folders: [{ id: "f1", name: "Plans", documents: 1 }], top: 1 },
+      { documents: [summary("d1", "Roadmap")] },
+    );
+    await render({ folder: "f1" });
+    expect(
+      screen.getByRole("button", { name: "Delete folder" }),
+    ).toBeInTheDocument();
+    cleanup();
+
+    await render({ folder: "top" });
+    expect(
+      screen.queryByRole("button", { name: "Delete folder" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers no Delete folder to one who does not manage documents", async () => {
+    server.use(
+      answerPermissionChecks((action) =>
+        action === "iam:document.manage" ? "deny" : "allow",
+      ),
+    );
+    answer(
+      { folders: [{ id: "f1", name: "Plans", documents: 1 }], top: 0 },
+      { documents: [summary("d1", "Roadmap")] },
+    );
+    await render({ folder: "f1" });
+
+    expect(
+      screen.queryByRole("button", { name: "Delete folder" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("asks the platform for the folder and the page named", async () => {
     const seen: URL[] = [];
     answer({ folders: [], top: 0 }, { documents: [], next: "n2" }, seen);
@@ -261,6 +295,17 @@ describe("one document", () => {
     expect(screen.getByText(/<b>raw<\/b>/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
+  });
+
+  it("offers Delete to the one who may share it, and to no one else", async () => {
+    await open(full());
+    expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
+    cleanup();
+
+    await open(full({ canEdit: true, canShare: false }));
+    expect(
+      screen.queryByRole("button", { name: "Delete" }),
+    ).not.toBeInTheDocument();
   });
 
   it("says HTML is not run", async () => {

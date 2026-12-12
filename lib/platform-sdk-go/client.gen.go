@@ -2736,6 +2736,12 @@ type DocumentFolder struct {
 	Name      string `json:"name"`
 }
 
+// DocumentFolderDeleted defines model for DocumentFolderDeleted.
+type DocumentFolderDeleted struct {
+	// Released How many documents the folder held, now at the top.
+	Released int `json:"released"`
+}
+
 // DocumentFolderDraft defines model for DocumentFolderDraft.
 type DocumentFolderDraft struct {
 	Name string `json:"name"`
@@ -4389,6 +4395,9 @@ type DeclarationID = string
 
 // DocumentID defines model for document.
 type DocumentID = string
+
+// DocumentFolderID defines model for documentFolder.
+type DocumentFolderID = string
 
 // GroupSlug defines model for group.
 type GroupSlug = string
@@ -6044,6 +6053,13 @@ type ClientInterface interface {
 	// Corresponds with POST /orgs/{org}/document-folders (the `CreateDocumentFolder` operationId).
 	CreateDocumentFolder(ctx context.Context, org Org, body CreateDocumentFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeleteDocumentFolder Delete a document folder. Requires `iam:document.manage`.
+	//
+	// The folder goes and its documents are not deleted: they are at the top. It answers how many (ADR-0285).
+	//
+	// Corresponds with DELETE /orgs/{org}/document-folders/{folder} (the `DeleteDocumentFolder` operationId).
+	DeleteDocumentFolder(ctx context.Context, org Org, documentFolderID DocumentFolderID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListDocuments List the organization's documents. Requires `iam:document.read`.
 	//
 	// The documents of the organization without their content, the latest change first, 50 to a page. `folder` is a folder's identifier, or `top` for the documents in no folder; without it every document is listed. `next` of a page is the `before` of the one after it, and is absent on the last. A member reads every document of the organization and no one reads another organization's (ADR-0277).
@@ -6086,6 +6102,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
 	MoveOwnDocuments(ctx context.Context, org Org, body MoveOwnDocumentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteDocument Delete a document. Requires `iam:document.write`.
+	//
+	// The document and every version of it go. Its author deletes it, and the holders of `iam:document.manage` delete any; another member is 403 (ADR-0285).
+	//
+	// Corresponds with DELETE /orgs/{org}/documents/{document} (the `DeleteDocument` operationId).
+	DeleteDocument(ctx context.Context, org Org, documentID DocumentID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDocument Read a document. Requires `iam:document.read`.
 	//
@@ -9786,6 +9809,23 @@ func (c *Client) CreateDocumentFolder(ctx context.Context, org Org, body CreateD
 	return c.Client.Do(req)
 }
 
+// DeleteDocumentFolder Delete a document folder. Requires `iam:document.manage`.
+//
+// The folder goes and its documents are not deleted: they are at the top. It answers how many (ADR-0285).
+//
+// Corresponds with DELETE /orgs/{org}/document-folders/{folder} (the `DeleteDocumentFolder` operationId).
+func (c *Client) DeleteDocumentFolder(ctx context.Context, org Org, documentFolderID DocumentFolderID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteDocumentFolderRequest(c.Server, org, documentFolderID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListDocuments List the organization's documents. Requires `iam:document.read`.
 //
 // The documents of the organization without their content, the latest change first, 50 to a page. `folder` is a folder's identifier, or `top` for the documents in no folder; without it every document is listed. `next` of a page is the `before` of the one after it, and is absent on the last. A member reads every document of the organization and no one reads another organization's (ADR-0277).
@@ -9869,6 +9909,23 @@ func (c *Client) MoveOwnDocumentsWithBody(ctx context.Context, org Org, contentT
 // Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
 func (c *Client) MoveOwnDocuments(ctx context.Context, org Org, body MoveOwnDocumentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMoveOwnDocumentsRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteDocument Delete a document. Requires `iam:document.write`.
+//
+// The document and every version of it go. Its author deletes it, and the holders of `iam:document.manage` delete any; another member is 403 (ADR-0285).
+//
+// Corresponds with DELETE /orgs/{org}/documents/{document} (the `DeleteDocument` operationId).
+func (c *Client) DeleteDocument(ctx context.Context, org Org, documentID DocumentID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteDocumentRequest(c.Server, org, documentID)
 	if err != nil {
 		return nil, err
 	}
@@ -17249,6 +17306,47 @@ func NewCreateDocumentFolderRequestWithBody(server string, org Org, contentType 
 	return req, nil
 }
 
+// NewDeleteDocumentFolderRequest constructs an http.Request for the DeleteDocumentFolder method
+func NewDeleteDocumentFolderRequest(server string, org Org, documentFolderID DocumentFolderID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "folder", documentFolderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/document-folders/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListDocumentsRequest constructs an http.Request for the ListDocuments method
 func NewListDocumentsRequest(server string, org Org, params *ListDocumentsParams) (*http.Request, error) {
 	var err error
@@ -17412,6 +17510,47 @@ func NewMoveOwnDocumentsRequestWithBody(server string, org Org, contentType stri
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteDocumentRequest constructs an http.Request for the DeleteDocument method
+func NewDeleteDocumentRequest(server string, org Org, documentID DocumentID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "document", documentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/documents/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -25029,6 +25168,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /orgs/{org}/document-folders (the `CreateDocumentFolder` operationId).
 	CreateDocumentFolderWithResponse(ctx context.Context, org Org, body CreateDocumentFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDocumentFolderResponse, error)
 
+	// DeleteDocumentFolderWithResponse Delete a document folder. Requires `iam:document.manage`.
+	//
+	// The folder goes and its documents are not deleted: they are at the top. It answers how many (ADR-0285).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /orgs/{org}/document-folders/{folder} (the `DeleteDocumentFolder` operationId).
+	DeleteDocumentFolderWithResponse(ctx context.Context, org Org, documentFolderID DocumentFolderID, reqEditors ...RequestEditorFn) (*DeleteDocumentFolderResponse, error)
+
 	// ListDocumentsWithResponse List the organization's documents. Requires `iam:document.read`.
 	//
 	// The documents of the organization without their content, the latest change first, 50 to a page. `folder` is a folder's identifier, or `top` for the documents in no folder; without it every document is listed. `next` of a page is the `before` of the one after it, and is absent on the last. A member reads every document of the organization and no one reads another organization's (ADR-0277).
@@ -25073,6 +25221,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
 	MoveOwnDocumentsWithResponse(ctx context.Context, org Org, body MoveOwnDocumentsJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveOwnDocumentsResponse, error)
+
+	// DeleteDocumentWithResponse Delete a document. Requires `iam:document.write`.
+	//
+	// The document and every version of it go. Its author deletes it, and the holders of `iam:document.manage` delete any; another member is 403 (ADR-0285).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /orgs/{org}/documents/{document} (the `DeleteDocument` operationId).
+	DeleteDocumentWithResponse(ctx context.Context, org Org, documentID DocumentID, reqEditors ...RequestEditorFn) (*DeleteDocumentResponse, error)
 
 	// GetDocumentWithResponse Read a document. Requires `iam:document.read`.
 	//
@@ -32559,6 +32716,75 @@ func (r CreateDocumentFolderResponse) ContentType() string {
 	return ""
 }
 
+type DeleteDocumentFolderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DocumentFolderDeleted
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeleteDocumentFolderResponse) GetJSON200() *DocumentFolderDeleted {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteDocumentFolderResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteDocumentFolderResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteDocumentFolderResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DeleteDocumentFolderResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteDocumentFolderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteDocumentFolderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteDocumentFolderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteDocumentFolderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListDocumentsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -32781,6 +33007,68 @@ func (r MoveOwnDocumentsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r MoveOwnDocumentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteDocumentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteDocumentResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteDocumentResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteDocumentResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DeleteDocumentResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteDocumentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteDocumentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteDocumentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteDocumentResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -43982,6 +44270,21 @@ func (c *ClientWithResponses) CreateDocumentFolderWithResponse(ctx context.Conte
 	return ParseCreateDocumentFolderResponse(rsp)
 }
 
+// DeleteDocumentFolderWithResponse Delete a document folder. Requires `iam:document.manage`.
+//
+// The folder goes and its documents are not deleted: they are at the top. It answers how many (ADR-0285).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /orgs/{org}/document-folders/{folder} (the `DeleteDocumentFolder` operationId).
+func (c *ClientWithResponses) DeleteDocumentFolderWithResponse(ctx context.Context, org Org, documentFolderID DocumentFolderID, reqEditors ...RequestEditorFn) (*DeleteDocumentFolderResponse, error) {
+	rsp, err := c.DeleteDocumentFolder(ctx, org, documentFolderID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteDocumentFolderResponse(rsp)
+}
+
 // ListDocumentsWithResponse List the organization's documents. Requires `iam:document.read`.
 //
 // The documents of the organization without their content, the latest change first, 50 to a page. `folder` is a folder's identifier, or `top` for the documents in no folder; without it every document is listed. `next` of a page is the `before` of the one after it, and is absent on the last. A member reads every document of the organization and no one reads another organization's (ADR-0277).
@@ -44055,6 +44358,21 @@ func (c *ClientWithResponses) MoveOwnDocumentsWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseMoveOwnDocumentsResponse(rsp)
+}
+
+// DeleteDocumentWithResponse Delete a document. Requires `iam:document.write`.
+//
+// The document and every version of it go. Its author deletes it, and the holders of `iam:document.manage` delete any; another member is 403 (ADR-0285).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /orgs/{org}/documents/{document} (the `DeleteDocument` operationId).
+func (c *ClientWithResponses) DeleteDocumentWithResponse(ctx context.Context, org Org, documentID DocumentID, reqEditors ...RequestEditorFn) (*DeleteDocumentResponse, error) {
+	rsp, err := c.DeleteDocument(ctx, org, documentID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteDocumentResponse(rsp)
 }
 
 // GetDocumentWithResponse Read a document. Requires `iam:document.read`.
@@ -51406,6 +51724,60 @@ func ParseCreateDocumentFolderResponse(rsp *http.Response) (*CreateDocumentFolde
 	return response, nil
 }
 
+// ParseDeleteDocumentFolderResponse parses an HTTP response from a DeleteDocumentFolderWithResponse call
+func ParseDeleteDocumentFolderResponse(rsp *http.Response) (*DeleteDocumentFolderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteDocumentFolderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DocumentFolderDeleted
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListDocumentsResponse parses an HTTP response from a ListDocumentsWithResponse call
 func ParseListDocumentsResponse(rsp *http.Response) (*ListDocumentsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -51555,6 +51927,56 @@ func ParseMoveOwnDocumentsResponse(rsp *http.Response) (*MoveOwnDocumentsRespons
 			return nil, err
 		}
 		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteDocumentResponse parses an HTTP response from a DeleteDocumentWithResponse call
+func ParseDeleteDocumentResponse(rsp *http.Response) (*DeleteDocumentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteDocumentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Error

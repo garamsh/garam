@@ -2742,6 +2742,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/document-folders/{folder}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a document folder. Requires `iam:document.manage`.
+         * @description The folder goes and its documents are not deleted: they are at the top. It answers how many (ADR-0285).
+         */
+        delete: operations["deleteDocumentFolder"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/documents": {
         parameters: {
             query?: never;
@@ -2800,7 +2820,11 @@ export interface paths {
         get: operations["getDocument"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a document. Requires `iam:document.write`.
+         * @description The document and every version of it go. Its author deletes it, and the holders of `iam:document.manage` delete any; another member is 403 (ADR-0285).
+         */
+        delete: operations["deleteDocument"];
         options?: never;
         head?: never;
         /**
@@ -5149,6 +5173,10 @@ export interface components {
             folder?: string;
             access?: components["schemas"]["DocumentAccess"];
         };
+        DocumentFolderDeleted: {
+            /** @description How many documents the folder held, now at the top. */
+            released: number;
+        };
         DocumentChange: {
             title?: string;
             description?: string;
@@ -5349,6 +5377,8 @@ export interface components {
         chatUpTo: string;
         /** @description A document's identifier. */
         document: string;
+        /** @description A document folder's identifier. */
+        documentFolder: string;
         /** @description A product's identifier. */
         product: string;
         /** @description An order's identifier. */
@@ -10983,6 +11013,35 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    deleteDocumentFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A document folder's identifier. */
+                folder: components["parameters"]["documentFolder"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The folder is gone. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentFolderDeleted"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     listDocuments: {
         parameters: {
             query?: {
@@ -11102,6 +11161,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Document"];
                 };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A document's identifier. */
+                document: components["parameters"]["document"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document is gone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];

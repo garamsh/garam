@@ -14,6 +14,7 @@ import { orgHref } from "../../../_components/navigation";
 import { PageHeader } from "../../../_components/page-header";
 import { RefusedRead } from "../../../_components/refused-read";
 import { NewDocument } from "./_components/new-document";
+import { DeleteDocument } from "./_components/delete-document";
 import { MoveMine } from "./_components/move-mine";
 import { NewFolder } from "./_components/new-folder";
 import { lookupNames } from "./_components/names";
@@ -46,7 +47,10 @@ export default async function DocumentsPage({ params, searchParams }: Params) {
     lookupDocumentFolders(org),
     lookupDocuments(org, { folder: query.folder, before: query.before }),
     lookupNames(org),
-    checkPermissions(org, { write: { action: "iam:document.write" } }),
+    checkPermissions(org, {
+      write: { action: "iam:document.write" },
+      manage: { action: "iam:document.manage" },
+    }),
   ]);
 
   if (folders.status === "unreachable" || documents.status === "unreachable") {
@@ -67,6 +71,7 @@ export default async function DocumentsPage({ params, searchParams }: Params) {
   }
 
   const mayWrite = permissions.get("write") !== "denied";
+  const mayManage = permissions.get("manage") !== "denied";
   const open = query.folder;
   // What the page shows is the open folder, the documents in none, or
   // all of them; its header says which, and how many it holds in all,
@@ -105,6 +110,15 @@ export default async function DocumentsPage({ params, searchParams }: Params) {
                 org={org}
                 folder={open === TOP ? "" : (open ?? "")}
                 name={shown.name}
+                locale={locale}
+              />
+            )}
+            {folder && mayManage && (
+              <DeleteDocument
+                org={org}
+                id={folder.id}
+                name={folder.name}
+                kind="folder"
                 locale={locale}
               />
             )}

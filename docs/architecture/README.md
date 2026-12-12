@@ -2278,3 +2278,7 @@ ADRs:
   — a registered bot reports its own presence with its credential and
   its page shows its dot and what it was given; an agent is shown no
   dot; completes 0278; accepted (#2853)
+- [0285](./adr/0285-an-organization-deletes-documents-and-folders-shares-documents-with-another-organization-and-edits-canvases-in-the-console.md)
+  — an organization deletes documents and folders, shares documents with
+  another organization and edits canvases in the console; completes 0277;
+  accepted (#2855, #2856, #2857, #2863)

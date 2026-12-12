@@ -6030,6 +6030,32 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /orgs/{org}/document-folders/{folder}:
+    delete:
+      operationId: deleteDocumentFolder
+      tags: [document]
+      summary: Delete a document folder. Requires `iam:document.manage`.
+      description: >-
+        The folder goes and its documents are not deleted: they are at the
+        top. It answers how many (ADR-0285).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/documentFolder'
+      responses:
+        '200':
+          description: The folder is gone.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentFolderDeleted'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /orgs/{org}/documents:
     get:
       operationId: listDocuments
@@ -6203,6 +6229,28 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
         '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteDocument
+      tags: [document]
+      summary: Delete a document. Requires `iam:document.write`.
+      description: >-
+        The document and every version of it go. Its author deletes it, and
+        the holders of `iam:document.manage` delete any; another member is
+        403 (ADR-0285).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/document'
+      responses:
+        '204':
+          description: The document is gone.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -7205,6 +7253,15 @@ components:
       required: true
       description: A document's identifier.
       x-go-name: DocumentID
+      schema:
+        type: string
+        maxLength: 64
+    documentFolder:
+      name: folder
+      in: path
+      required: true
+      description: A document folder's identifier.
+      x-go-name: DocumentFolderID
       schema:
         type: string
         maxLength: 64
@@ -10765,6 +10822,14 @@ components:
           description: The identifier of a folder of the organization, absent for the top.
         access:
           $ref: '#/components/schemas/DocumentAccess'
+    DocumentFolderDeleted:
+      type: object
+      required: [released]
+      properties:
+        released:
+          type: integer
+          minimum: 0
+          description: How many documents the folder held, now at the top.
     DocumentChange:
       type: object
       properties:

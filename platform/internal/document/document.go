@@ -85,6 +85,10 @@ var (
 	// what another organization has.
 	ErrUnknown       = errorx.NewWithCode(errorx.KindNotFound, "document.unknown", "no such document", nil)
 	ErrUnknownFolder = errorx.NewWithCode(errorx.KindNotFound, "document.unknown_folder", "no such folder", nil)
+	// ErrNotYours is the deletion of a document by a member who is neither
+	// its author nor one who manages documents.
+	ErrNotYours = errorx.NewWithCode(errorx.KindPermissionDenied, "document.not_yours",
+		"only a document's author or an administrator deletes it", nil)
 	ErrFolderTaken   = errorx.NewWithCode(errorx.KindAlreadyExists, "document.folder_taken", "the organization has a folder of this name", nil)
 	// ErrViewOnly is a change by a member who may only read the document.
 	ErrViewOnly = errorx.NewWithCode(errorx.KindPermissionDenied, "document.view_only",
@@ -195,6 +199,14 @@ type Store interface {
 	// its content. A folder the organization does not have is
 	// ErrUnknownFolder.
 	MoveOwn(ctx context.Context, org grn.GRN, author, folder string) (int, error)
+	// Delete removes a document and every version of it. Only its author
+	// and the privileged delete it, else ErrNotYours; a document the
+	// organization does not hold is ErrUnknown.
+	Delete(ctx context.Context, org grn.GRN, by, id string, privileged bool) error
+	// DeleteFolder removes a folder and answers how many documents it held:
+	// they are not deleted, they are at the top. A folder the organization
+	// does not have is ErrUnknownFolder.
+	DeleteFolder(ctx context.Context, org grn.GRN, id string) (released int, err error)
 }
 
 // Valid answers d with its title trimmed, or why it cannot be kept.

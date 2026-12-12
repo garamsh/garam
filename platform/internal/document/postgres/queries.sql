@@ -66,3 +66,14 @@ UPDATE org_documents
 SET folder_id = sqlc.narg('folder_id')
 WHERE org_grn = @org_grn AND author_grn = @author_grn
   AND folder_id IS DISTINCT FROM sqlc.narg('folder_id');
+
+-- name: DeleteDocument :execrows
+-- The versions go with it (ON DELETE CASCADE).
+DELETE FROM org_documents WHERE org_grn = @org_grn AND id = @id;
+
+-- name: CountFolderDocuments :one
+SELECT count(*)::bigint FROM org_documents WHERE folder_id = @folder_id;
+
+-- name: DeleteFolder :execrows
+-- Its documents are left at the top (ON DELETE SET NULL).
+DELETE FROM org_document_folders WHERE org_grn = @org_grn AND id = @id;

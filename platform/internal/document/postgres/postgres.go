@@ -269,3 +269,60 @@ func (s *Store) MoveOwn(ctx context.Context, org grn.GRN, author, folder string)
 	}
 	return int(moved), nil
 }
+
+// Delete implements document.Store. The row is locked while its author
+// is read, so a deletion is of the document the check saw.
+func (s *Store) Delete(ctx context.Context, org grn.GRN, by, id string, privileged bool) error {
+	u, err := uuid.Parse(id)
+	if err != nil {
+		return document.ErrUnknown
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return pgxerr.Classify(err, "begin delete document", nil, nil)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := s.q.WithTx(tx)
+	pid := pgtype.UUID{Bytes: u, Valid: true}
+	cur, err := q.LockDocument(ctx, db.LockDocumentParams{OrgGrn: org.String(), ID: pid})
+	if err != nil {
+		return pgxerr.Classify(err, "lock document", document.ErrUnknown, nil)
+	}
+	if cur.AuthorGrn != by && !privileged {
+		return document.ErrNotYours
+	}
+	if _, err := q.DeleteDocument(ctx, db.DeleteDocumentParams{OrgGrn: org.String(), ID: pid}); err != nil {
+		return pgxerr.Classify(err, "delete document", nil, nil)
+	}
+	return pgxerr.Classify(tx.Commit(ctx), "commit delete document", nil, nil)
+}
+
+// DeleteFolder implements document.Store.
+func (s *Store) DeleteFolder(ctx context.Context, org grn.GRN, id string) (int, error) {
+	u, err := uuid.Parse(id)
+	if err != nil {
+		return 0, document.ErrUnknownFolder
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return 0, pgxerr.Classify(err, "begin delete document folder", nil, nil)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := s.q.WithTx(tx)
+	fid := pgtype.UUID{Bytes: u, Valid: true}
+	held, err := q.CountFolderDocuments(ctx, fid)
+	if err != nil {
+		return 0, pgxerr.Classify(err, "count the folder's documents", nil, nil)
+	}
+	gone, err := q.DeleteFolder(ctx, db.DeleteFolderParams{OrgGrn: org.String(), ID: fid})
+	if err != nil {
+		return 0, pgxerr.Classify(err, "delete document folder", nil, nil)
+	}
+	if gone == 0 {
+		return 0, document.ErrUnknownFolder
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, pgxerr.Classify(err, "commit delete document folder", nil, nil)
+	}
+	return int(held), nil
+}

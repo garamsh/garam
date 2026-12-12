@@ -275,6 +275,10 @@ together ([ADR-0277](./adr/0277-an-organization-keeps-documents-in-folders-that-
 - A member files every document they made in a folder, or at the top,
   with `iam:document.write`; it moves no one else's and writes no
   version.
+- A document is deleted with its versions by its author or by one who
+  manages; a folder only by one who manages, and its documents stay at
+  the top
+  ([ADR-0285](./adr/0285-an-organization-deletes-documents-and-folders-shares-documents-with-another-organization-and-edits-canvases-in-the-console.md)).
 
 ### Presence and work
 

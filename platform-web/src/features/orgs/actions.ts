@@ -165,6 +165,8 @@ export {
   createDocument,
   createDocumentFolder,
   moveOwnDocuments,
+  deleteDocument,
+  deleteDocumentFolder,
   shareDocument,
 } from "./api/document-writes";
 export {

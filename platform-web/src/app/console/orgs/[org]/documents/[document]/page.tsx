@@ -11,6 +11,7 @@ import { ApiUnreachable } from "../../../../_components/api-unreachable";
 import { orgHref } from "../../../../_components/navigation";
 import { PageHeader } from "../../../../_components/page-header";
 import { RefusedRead } from "../../../../_components/refused-read";
+import { DeleteDocument } from "../_components/delete-document";
 import { CanvasView } from "../_components/canvas-view";
 import { EditDocument } from "../_components/edit-document";
 import { lookupNames } from "../_components/names";
@@ -65,6 +66,15 @@ export default async function DocumentPage({ params }: Params) {
         {t("documents.back")}
       </Link>
       <PageHeader title={doc.title} description={doc.description || undefined}>
+        {doc.canShare && (
+          <DeleteDocument
+            org={org}
+            id={doc.id}
+            name={doc.title}
+            kind="document"
+            locale={locale}
+          />
+        )}
         {doc.canShare && (
           <ShareDocument
             org={org}

@@ -265,3 +265,38 @@ func (s *Server) MoveOwnDocuments(w http.ResponseWriter, r *http.Request, orgSlu
 	}
 	writeJSON(w, http.StatusOK, apigen.DocumentMoved{Moved: moved})
 }
+
+// DeleteDocument deletes a document the caller made, or any where the
+// caller manages documents.
+func (s *Server) DeleteDocument(w http.ResponseWriter, r *http.Request, orgSlug apigen.Org, id apigen.DocumentID) {
+	c, err := s.documentCall(r, orgSlug, org.ActionDocumentWrite)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	manager, err := s.manages(r, c)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	if err := s.documents.Delete(r.Context(), c.org, c.user.GRN.String(), id, manager); err != nil {
+		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// DeleteDocumentFolder deletes a folder, leaving its documents at the top.
+func (s *Server) DeleteDocumentFolder(w http.ResponseWriter, r *http.Request, orgSlug apigen.Org, id apigen.DocumentFolderID) {
+	c, err := s.documentCall(r, orgSlug, org.ActionDocumentManage)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	released, err := s.documents.DeleteFolder(r.Context(), c.org, id)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apigen.DocumentFolderDeleted{Released: released})
+}

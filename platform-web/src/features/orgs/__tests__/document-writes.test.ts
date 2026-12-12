@@ -5,6 +5,8 @@ import {
   changeDocument,
   createDocument,
   createDocumentFolder,
+  deleteDocument,
+  deleteDocumentFolder,
   moveOwnDocuments,
   shareDocument,
 } from "@/features/orgs/api/document-writes";
@@ -12,6 +14,11 @@ import { API_URL } from "@/testing/mocks/handlers";
 import { server } from "@/testing/setup";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new Error(`NEXT_REDIRECT:${url}`);
+  },
+}));
 vi.mock("@/lib/locale-server", () => ({ readLocale: async () => "en" }));
 
 const IDLE = { status: "idle" } as const;
@@ -127,5 +134,49 @@ describe("the document writes", () => {
     const shared = accept("patch", "/documents/d1");
     await shareDocument(IDLE, form({ org: "acme", id: "d1", access: "view" }));
     expect(shared[0]).toMatchObject({ access: "view" });
+  });
+
+  it("deletes a document and shows the list", async () => {
+    const hit: string[] = [];
+    server.use(
+      http.delete(`${API_URL}/orgs/acme/documents/d1`, ({ request }) => {
+        hit.push(new URL(request.url).pathname);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    await expect(
+      deleteDocument(IDLE, form({ org: "acme", id: "d1" })),
+    ).rejects.toThrow("NEXT_REDIRECT:/console/orgs/acme/documents");
+    expect(hit).toEqual(["/orgs/acme/documents/d1"]);
+  });
+
+  it("says a deletion the platform refused, and stays", async () => {
+    server.use(
+      http.delete(`${API_URL}/orgs/acme/documents/d1`, () =>
+        HttpResponse.json(
+          { kind: "permission_denied", message: "no" },
+          { status: 403 },
+        ),
+      ),
+    );
+
+    const state = await deleteDocument(IDLE, form({ org: "acme", id: "d1" }));
+    expect(state.status).toBe("error");
+  });
+
+  it("deletes a folder and shows the list", async () => {
+    const hit: string[] = [];
+    server.use(
+      http.delete(`${API_URL}/orgs/acme/document-folders/f1`, ({ request }) => {
+        hit.push(new URL(request.url).pathname);
+        return HttpResponse.json({ released: 2 });
+      }),
+    );
+
+    await expect(
+      deleteDocumentFolder(IDLE, form({ org: "acme", id: "f1" })),
+    ).rejects.toThrow("NEXT_REDIRECT:/console/orgs/acme/documents");
+    expect(hit).toEqual(["/orgs/acme/document-folders/f1"]);
   });
 });

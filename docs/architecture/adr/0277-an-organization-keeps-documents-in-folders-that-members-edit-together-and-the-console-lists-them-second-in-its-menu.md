@@ -119,9 +119,8 @@ read a hub.
   list of what others shared with this one, wait for the cross-
   organization model (#2856).
 - **Who is editing now is not shown.** Presence is its own work (#2820).
-- **A document and a folder cannot be deleted yet** (#2857): the
-  desktop's hub has no deletion either, and a deletion needs a decision
-  about the versions it leaves.
+- **A document and a folder are deleted by 0285** (#2857), which
+  decides the versions it leaves.
 - **The machine side is not built.** A bot reads and writes documents
   through an API of its own (#2846); the permissions apply to a member
   (`Iam::User`) alone, as chat's do (ADR-0274).

@@ -156,6 +156,35 @@ func (m *memoryDocuments) MoveOwn(_ context.Context, o grn.GRN, author, folder s
 	return moved, nil
 }
 
+func (m *memoryDocuments) Delete(_ context.Context, o grn.GRN, by, id string, privileged bool) error {
+	i, err := m.find(o, id)
+	if err != nil {
+		return err
+	}
+	if m.docs[i].Author != by && !privileged {
+		return document.ErrNotYours
+	}
+	m.docs = append(m.docs[:i], m.docs[i+1:]...)
+	delete(m.orgs, id)
+	delete(m.versions, id)
+	return nil
+}
+
+func (m *memoryDocuments) DeleteFolder(_ context.Context, o grn.GRN, id string) (int, error) {
+	if _, ok := m.folders[o][id]; !ok {
+		return 0, document.ErrUnknownFolder
+	}
+	released := 0
+	for i, d := range m.docs {
+		if m.orgs[d.ID] == o && d.Folder == id {
+			m.docs[i].Folder = ""
+			released++
+		}
+	}
+	delete(m.folders[o], id)
+	return released, nil
+}
+
 func derefString(s *string) string {
 	if s == nil {
 		return ""
@@ -401,4 +430,56 @@ func TestDocuments_AnotherOrganizationReadsAndWritesNothingOfThisOne(t *testing.
 	rec = f.do(t, "GET", own+"/document-folders", "", other)
 	assert.Empty(t, decodeBody[apigen.DocumentFolderList](t, rec).Folders)
 	assert.Equal(t, "Release notes", f.store.docs[0].Title, "nothing was changed through the other organization")
+}
+
+func TestDocuments_AuthorsAndAdministratorsDeleteADocument(t *testing.T) {
+	f := newDocumentFixture(t)
+	mine := f.write(t, f.member, note)
+	theirs := f.write(t, f.member, note)
+
+	assert.Equal(t, http.StatusForbidden, f.do(t, "DELETE", f.path("/documents/"+mine.Id), "", f.reader).Code, "a member who did not write it")
+	assert.Equal(t, http.StatusNoContent, f.do(t, "DELETE", f.path("/documents/"+mine.Id), "", f.member).Code, "its author")
+	assert.Equal(t, http.StatusNotFound, f.do(t, "GET", f.path("/documents/"+mine.Id), "", f.member).Code, "it is gone")
+	assert.Equal(t, http.StatusNotFound, f.do(t, "DELETE", f.path("/documents/"+mine.Id), "", f.member).Code, "and not there to delete twice")
+	assert.Equal(t, http.StatusNoContent, f.do(t, "DELETE", f.path("/documents/"+theirs.Id), "", f.admin).Code, "one who manages deletes any")
+	assert.Empty(t, f.store.versions, "its versions go with it")
+
+	delete(f.allowed, permission{userGRNOf("member-sub"), org.ActionDocumentWrite})
+	again := f.write(t, f.admin, note)
+	assert.Equal(t, http.StatusForbidden, f.do(t, "DELETE", f.path("/documents/"+again.Id), "", f.member).Code, "reading is not deleting")
+	assert.Equal(t, http.StatusForbidden, f.do(t, "DELETE", f.path("/documents/"+again.Id), "", f.nobody).Code, "a stranger deletes none")
+	assert.Equal(t, http.StatusUnauthorized, f.do(t, "DELETE", f.path("/documents/"+again.Id), "").Code)
+}
+
+func TestDocuments_AFolderIsDeletedByWhoManagesAndItsDocumentsStayAtTheTop(t *testing.T) {
+	f := newDocumentFixture(t)
+	folder := decodeBody[apigen.DocumentFolder](t, f.do(t, "POST", f.path("/document-folders"), `{"name":"old"}`, f.member))
+	kept := f.write(t, f.member, `{"title":"kept","format":"txt","content":"x","folder":"`+folder.Id+`"}`)
+
+	assert.Equal(t, http.StatusForbidden, f.do(t, "DELETE", f.path("/document-folders/"+folder.Id), "", f.member).Code, "a member does not manage")
+	rec := f.do(t, "DELETE", f.path("/document-folders/"+folder.Id), "", f.admin)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, 1, decodeBody[apigen.DocumentFolderDeleted](t, rec).Released)
+	got := decodeBody[apigen.Document](t, f.do(t, "GET", f.path("/documents/"+kept.Id), "", f.member))
+	assert.Nil(t, got.Folder, "its document is at the top")
+	assert.Equal(t, http.StatusNotFound, f.do(t, "DELETE", f.path("/document-folders/"+folder.Id), "", f.admin).Code)
+}
+
+func TestDocuments_AnotherOrganizationDeletesNothingOfThisOne(t *testing.T) {
+	f := newDocumentFixture(t)
+	ours := f.write(t, f.member, note)
+	folder := decodeBody[apigen.DocumentFolder](t, f.do(t, "POST", f.path("/document-folders"), `{"name":"private"}`, f.member))
+	other := f.sessionCookieFor(t, "other-sub", "Other")
+	theirs := createOrg(t, f.fixture, other, "globex")
+	for _, action := range []string{org.ActionDocumentRead, org.ActionDocumentWrite, org.ActionDocumentManage} {
+		f.allowed[permission{userGRNOf("other-sub"), action}] = true
+	}
+	own := "/orgs/" + theirs
+
+	assert.Equal(t, http.StatusForbidden, f.do(t, "DELETE", f.path("/documents/"+ours.Id), "", other).Code)
+	assert.Equal(t, http.StatusForbidden, f.do(t, "DELETE", f.path("/document-folders/"+folder.Id), "", other).Code)
+	assert.Equal(t, http.StatusNotFound, f.do(t, "DELETE", own+"/documents/"+ours.Id, "", other).Code, "nor through their own organization")
+	assert.Equal(t, http.StatusNotFound, f.do(t, "DELETE", own+"/document-folders/"+folder.Id, "", other).Code)
+	assert.Len(t, f.store.docs, 1)
+	assert.Len(t, f.store.folders, 1)
 }

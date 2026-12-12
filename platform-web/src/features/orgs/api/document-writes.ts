@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { garamFetchAuthenticated, refusal } from "@/lib/garam";
@@ -22,9 +23,9 @@ async function refused(): Promise<RegistrationState> {
 
 async function send(
   org: string,
-  method: "POST" | "PATCH",
+  method: "POST" | "PATCH" | "DELETE",
   path: string,
-  body: unknown,
+  body?: unknown,
 ): Promise<RegistrationState> {
   try {
     await garamFetchAuthenticated(
@@ -32,8 +33,12 @@ async function send(
       z.unknown(),
       {
         method,
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
+        ...(body === undefined
+          ? {}
+          : {
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify(body),
+            }),
       },
     );
   } catch (error) {
@@ -154,4 +159,49 @@ export async function moveOwnDocuments(
   return send(parsed.data.org, "POST", "/documents/mine", {
     ...(parsed.data.folder ? { folder: parsed.data.folder } : {}),
   } satisfies Schemas["DocumentMove"]);
+}
+
+const Removal = z.object({
+  org: z.string().min(1),
+  id: z.string().min(1),
+});
+
+/**
+ * Deletes a document and every version of it, then shows the list: the
+ * page it was on is gone (ADR-0285).
+ */
+export async function deleteDocument(
+  _state: RegistrationState,
+  formData: FormData,
+): Promise<RegistrationState> {
+  const parsed = Removal.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return refused();
+  const { org, id } = parsed.data;
+  const state = await send(
+    org,
+    "DELETE",
+    `/documents/${encodeURIComponent(id)}`,
+  );
+  if (state.status !== "done") return state;
+  redirect(`/console/orgs/${org}/documents`);
+}
+
+/**
+ * Deletes a folder, leaving its documents at the top, then shows the
+ * list: the folder the page showed is gone.
+ */
+export async function deleteDocumentFolder(
+  _state: RegistrationState,
+  formData: FormData,
+): Promise<RegistrationState> {
+  const parsed = Removal.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return refused();
+  const { org, id } = parsed.data;
+  const state = await send(
+    org,
+    "DELETE",
+    `/document-folders/${encodeURIComponent(id)}`,
+  );
+  if (state.status !== "done") return state;
+  redirect(`/console/orgs/${org}/documents`);
 }

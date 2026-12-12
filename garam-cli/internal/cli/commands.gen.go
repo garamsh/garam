@@ -1616,6 +1616,15 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "deleteDocumentFolder", Method: "DELETE", Path: "/orgs/{org}/document-folders/{folder}",
+		Words: []string{"document-folders"}, Verb: "delete", Short: "Delete a document folder. Requires `iam:document.manage`.",
+		Args: []string{"folder"}, FromOrg: true,
+		Columns: []string{"released"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteDocumentFolderRequest(server, path[0], path[1])
+		},
+	},
+	{
 		ID: "listDocuments", Method: "GET", Path: "/orgs/{org}/documents",
 		Words: []string{"documents"}, Verb: "list", Short: "List the organization's documents. Requires `iam:document.read`.",
 		Args: []string(nil), FromOrg: true,
@@ -1682,6 +1691,14 @@ var apiOperations = []apiOperation{
 		BodyType: "application/json",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewChangeDocumentRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "deleteDocument", Method: "DELETE", Path: "/orgs/{org}/documents/{document}",
+		Words: []string{"documents"}, Verb: "delete", Short: "Delete a document. Requires `iam:document.write`.",
+		Args: []string{"document"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteDocumentRequest(server, path[0], path[1])
 		},
 	},
 	{

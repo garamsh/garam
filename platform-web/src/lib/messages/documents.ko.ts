@@ -60,4 +60,12 @@ export const documentsKo: Record<keyof typeof documentsEn, string> = {
   "documents.moveMineBody":
     "내가 만든 문서가 지금 어디에 있든 모두 {folder}(으)로 옮겨집니다. 다른 사람이 만든 문서는 그대로 두며, 내용은 바뀌지 않습니다.",
   "documents.move": "옮기기",
+  "documents.delete": "삭제",
+  "documents.deleteTitle": "{name} 삭제",
+  "documents.deleteBody":
+    "{name}과(와) 그 모든 버전이 조직 전체에서 삭제됩니다. 되돌릴 수 없습니다.",
+  "documents.deleteFolder": "폴더 삭제",
+  "documents.deleteFolderTitle": "{name} 폴더 삭제",
+  "documents.deleteFolderBody":
+    "{name} 폴더가 삭제됩니다. 안의 문서는 삭제되지 않고 폴더 없음에 남습니다.",
 };

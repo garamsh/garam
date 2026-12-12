@@ -11,6 +11,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countFolderDocuments = `-- name: CountFolderDocuments :one
+SELECT count(*)::bigint FROM org_documents WHERE folder_id = $1
+`
+
+func (q *Queries) CountFolderDocuments(ctx context.Context, folderID pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countFolderDocuments, folderID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countTopDocuments = `-- name: CountTopDocuments :one
 SELECT count(*)::bigint FROM org_documents WHERE org_grn = $1 AND folder_id IS NULL
 `
@@ -20,6 +31,42 @@ func (q *Queries) CountTopDocuments(ctx context.Context, orgGrn string) (int64, 
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const deleteDocument = `-- name: DeleteDocument :execrows
+DELETE FROM org_documents WHERE org_grn = $1 AND id = $2
+`
+
+type DeleteDocumentParams struct {
+	OrgGrn string
+	ID     pgtype.UUID
+}
+
+// The versions go with it (ON DELETE CASCADE).
+func (q *Queries) DeleteDocument(ctx context.Context, arg DeleteDocumentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDocument, arg.OrgGrn, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteFolder = `-- name: DeleteFolder :execrows
+DELETE FROM org_document_folders WHERE org_grn = $1 AND id = $2
+`
+
+type DeleteFolderParams struct {
+	OrgGrn string
+	ID     pgtype.UUID
+}
+
+// Its documents are left at the top (ON DELETE SET NULL).
+func (q *Queries) DeleteFolder(ctx context.Context, arg DeleteFolderParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteFolder, arg.OrgGrn, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const folderInOrg = `-- name: FolderInOrg :one

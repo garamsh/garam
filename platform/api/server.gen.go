@@ -2735,6 +2735,12 @@ type DocumentFolder struct {
 	Name      string `json:"name"`
 }
 
+// DocumentFolderDeleted defines model for DocumentFolderDeleted.
+type DocumentFolderDeleted struct {
+	// Released How many documents the folder held, now at the top.
+	Released int `json:"released"`
+}
+
 // DocumentFolderDraft defines model for DocumentFolderDraft.
 type DocumentFolderDraft struct {
 	Name string `json:"name"`
@@ -4389,6 +4395,9 @@ type DeclarationID = string
 // DocumentID defines model for document.
 type DocumentID = string
 
+// DocumentFolderID defines model for documentFolder.
+type DocumentFolderID = string
+
 // GroupSlug defines model for group.
 type GroupSlug = string
 
@@ -5266,6 +5275,9 @@ type ServerInterface interface {
 	// CreateDocumentFolder Make a document folder. Requires `iam:document.write`.
 	// (POST /orgs/{org}/document-folders)
 	CreateDocumentFolder(w http.ResponseWriter, r *http.Request, org Org)
+	// DeleteDocumentFolder Delete a document folder. Requires `iam:document.manage`.
+	// (DELETE /orgs/{org}/document-folders/{folder})
+	DeleteDocumentFolder(w http.ResponseWriter, r *http.Request, org Org, documentFolderID DocumentFolderID)
 	// ListDocuments List the organization's documents. Requires `iam:document.read`.
 	// (GET /orgs/{org}/documents)
 	ListDocuments(w http.ResponseWriter, r *http.Request, org Org, params ListDocumentsParams)
@@ -5275,6 +5287,9 @@ type ServerInterface interface {
 	// MoveOwnDocuments Move the documents the caller made into a folder. Requires `iam:document.write`.
 	// (POST /orgs/{org}/documents/mine)
 	MoveOwnDocuments(w http.ResponseWriter, r *http.Request, org Org)
+	// DeleteDocument Delete a document. Requires `iam:document.write`.
+	// (DELETE /orgs/{org}/documents/{document})
+	DeleteDocument(w http.ResponseWriter, r *http.Request, org Org, documentID DocumentID)
 	// GetDocument Read a document. Requires `iam:document.read`.
 	// (GET /orgs/{org}/documents/{document})
 	GetDocument(w http.ResponseWriter, r *http.Request, org Org, documentID DocumentID)
@@ -8389,6 +8404,41 @@ func (siw *ServerInterfaceWrapper) CreateDocumentFolder(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteDocumentFolder operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDocumentFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "folder" -------------
+	var documentFolderID DocumentFolderID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "folder", r.PathValue("folder"), &documentFolderID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "folder", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDocumentFolder(w, r, org, documentFolderID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListDocuments operation middleware
 func (siw *ServerInterfaceWrapper) ListDocuments(w http.ResponseWriter, r *http.Request) {
 
@@ -8487,6 +8537,41 @@ func (siw *ServerInterfaceWrapper) MoveOwnDocuments(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MoveOwnDocuments(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDocument operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "document" -------------
+	var documentID DocumentID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "document", r.PathValue("document"), &documentID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "document", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDocument(w, r, org, documentID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13704,9 +13789,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/chat/read", wrapper.ReadChat)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/document-folders", wrapper.ListDocumentFolders)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/document-folders", wrapper.CreateDocumentFolder)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/document-folders/{folder}", wrapper.DeleteDocumentFolder)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/documents", wrapper.ListDocuments)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/documents", wrapper.CreateDocument)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/documents/mine", wrapper.MoveOwnDocuments)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/documents/{document}", wrapper.DeleteDocument)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/documents/{document}", wrapper.GetDocument)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/orgs/{org}/documents/{document}", wrapper.ChangeDocument)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/presence", wrapper.ListPresence)

@@ -83,6 +83,9 @@ type Value = {
   choose: (language: Language) => Promise<void>;
   // Reads the choice from the account again, as after signing in.
   refresh: () => void;
+  // Forgets the choice and this PC's copy of it, as after signing out,
+  // so the next account does not start in this one's language.
+  forget: () => void;
 };
 
 const Context = createContext<Value>({
@@ -90,11 +93,13 @@ const Context = createContext<Value>({
   spoken: "en",
   choose: async () => {},
   refresh: () => {},
+  forget: () => {},
 });
 
 // LanguageProvider holds the language of the app's words. It starts from
 // what this PC last kept and takes what the account says once it can
-// be read, so the choice follows the person to any computer.
+// be read, so the choice follows the person to any computer. The copy
+// is the account's, so it is forgotten when the account signs out.
 export function LanguageProvider({
   core,
   children,
@@ -117,6 +122,14 @@ export function LanguageProvider({
     );
   }, [core]);
   useEffect(refresh, [refresh]);
+  const forget = useCallback(() => {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // A copy that stays is read over by the next account's choice.
+    }
+    setLanguage("system");
+  }, []);
   const choose = useCallback(
     async (chosen: Language) => {
       const kept = parseLanguage(await core.setLanguage(chosen));
@@ -130,8 +143,8 @@ export function LanguageProvider({
     document.documentElement.lang = words;
   }, [words]);
   const value = useMemo(
-    () => ({ language, spoken: words, choose, refresh }),
-    [language, words, choose, refresh],
+    () => ({ language, spoken: words, choose, refresh, forget }),
+    [language, words, choose, refresh, forget],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

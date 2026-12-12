@@ -14,6 +14,7 @@ import {
   parseLanguage,
   spoken,
   translate,
+  useLanguage,
 } from "./i18n";
 import { Look } from "./Look";
 import { en } from "./messages.en";
@@ -135,4 +136,27 @@ test("a language the account refuses is not applied, and the person is told", as
   expect((await screen.findByRole("alert")).textContent).toContain("offline");
   expect(screen.getByRole("heading", { level: 1, name: "Look and language" })).toBeDefined();
   expect(localStorage.getItem("garam-desktop:language")).toBe("system");
+});
+
+test("signing out forgets the language so the next account does not inherit it", async () => {
+  function Out() {
+    const { forget } = useLanguage();
+    return (
+      <button type="button" onClick={forget}>
+        forget
+      </button>
+    );
+  }
+  render(
+    <LanguageProvider core={account("ko")}>
+      <Out />
+      <AccountMenu signedIn={false} compact={false} signIn={() => {}} signOut={() => {}} />
+    </LanguageProvider>,
+  );
+  expect(await screen.findByRole("button", { name: "로그인" })).toBeDefined();
+
+  fireEvent.click(screen.getByRole("button", { name: "forget" }));
+
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeDefined();
+  expect(localStorage.getItem("garam-desktop:language")).toBeNull();
 });

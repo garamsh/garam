@@ -54,7 +54,7 @@ type View = MenuId | "settings" | "new" | "first";
 // The window: the shell holding the sidebar and the screen it names,
 // or the sign-in.
 export function App({ core }: { core: Core }) {
-  const { refresh: refreshLanguage } = useLanguage();
+  const { refresh: refreshLanguage, forget: forgetLanguage } = useLanguage();
   const { listBots, participants } = core;
   // Absent until the first reads say which screen to open on.
   const [view, setView] = useState<View>();
@@ -246,6 +246,10 @@ export function App({ core }: { core: Core }) {
       current = false;
     };
   }, [core, emptyAt]);
+  // No account is signed in, so none's language is this PC's.
+  useEffect(() => {
+    if (signedIn === false) forgetLanguage();
+  }, [signedIn, forgetLanguage]);
   const signedInNow = () => {
     setSigningIn(false);
     setSignedIn(true);

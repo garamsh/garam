@@ -264,7 +264,7 @@ export function Chat({
     if (open && unreadTopic !== undefined) {
       return (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read this topic: {unreadTopic}
+          {t("chat.topicUnread", { reason: unreadTopic })}
         </p>
       );
     }

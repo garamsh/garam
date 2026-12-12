@@ -20,6 +20,7 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "chat.enginesFailed": "사용할 수 있는 엔진을 읽지 못했습니다: {reason}",
   "chat.workingFailed": "작업 중인 봇을 읽지 못했습니다: {reason}",
   "chat.topicsFailed": "주제를 읽지 못했습니다: {reason}",
+  "chat.topicUnread": "이 주제를 읽지 못했습니다: {reason}",
   "chat.hereFailed": "이곳에 누가 있는지 읽지 못했습니다: {reason}",
 
   "transcript.title": "대화",

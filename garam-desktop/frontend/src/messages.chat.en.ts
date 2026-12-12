@@ -17,6 +17,7 @@ export const chatEn = {
   "chat.enginesFailed": "Couldn’t read which engines there are: {reason}",
   "chat.workingFailed": "Couldn’t read which bots are working: {reason}",
   "chat.topicsFailed": "Couldn’t read the topics: {reason}",
+  "chat.topicUnread": "Couldn’t read this topic: {reason}",
   "chat.hereFailed": "Couldn’t read who is here: {reason}",
 
   "transcript.title": "Conversation",

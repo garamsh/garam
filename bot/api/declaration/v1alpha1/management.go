@@ -12,7 +12,7 @@ import (
 // The ownership marker an object of a declared kind carries in its metadata.
 const (
 	// LabelManagedBy is the label naming the object's owner, OwnerGaram or OwnerCluster. An object
-	// without it is the execution place's own, at a cluster, a PC or a naru-host place alike.
+	// without it is the execution place's own, at a cluster, a PC or a mvmd-host place alike.
 	LabelManagedBy = "bot.garam.sh/managed-by"
 	// AnnotationCluster is the GRN of the cluster record that applied a garam-owned object.
 	AnnotationCluster = "bot.garam.sh/cluster"

@@ -23,52 +23,52 @@ const (
 
 func quiet() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
-// completeNaru is a whole naru configuration, its root a PEM file.
-func completeNaru(t *testing.T) naruOptions {
+// completeMvmd is a whole mvmd configuration, its root a PEM file.
+func completeMvmd(t *testing.T) mvmdOptions {
 	t.Helper()
-	root := filepath.Join(t.TempDir(), "naru-root.pem")
+	root := filepath.Join(t.TempDir(), "mvmd-root.pem")
 	cert := selfSigned(t)
 	encoded := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert.Certificate[0]})
 	require.NoError(t, os.WriteFile(root, encoded, 0o600))
-	return naruOptions{
+	return mvmdOptions{
 		url:           "https://orch.example:7600",
 		rootFile:      root,
 		tokenFile:     filepath.Join(t.TempDir(), "token"),
-		callerSecret:  "garam-connector-naru-caller",
+		callerSecret:  "garam-connector-mvmd-caller",
 		proxyAddress:  "proxy.example:443",
 		rootDiskBytes: 1 << 30,
 		deployment:    deployment,
 	}
 }
 
-func TestNaruProvider_IsOffWithoutAnyOption(t *testing.T) {
-	provider, err := naruProvider(naruOptions{}, fake.NewClientset(), namespace, quiet())
+func TestMvmdProvider_IsOffWithoutAnyOption(t *testing.T) {
+	provider, err := mvmdProvider(mvmdOptions{}, fake.NewClientset(), namespace, quiet())
 	require.NoError(t, err)
 	assert.Nil(t, provider)
 }
 
-func TestNaruProvider_RefusesAnIncompleteConfiguration(t *testing.T) {
-	complete := completeNaru(t)
-	provider, err := naruProvider(complete, fake.NewClientset(), namespace, quiet())
+func TestMvmdProvider_RefusesAnIncompleteConfiguration(t *testing.T) {
+	complete := completeMvmd(t)
+	provider, err := mvmdProvider(complete, fake.NewClientset(), namespace, quiet())
 	require.NoError(t, err, "control: the whole configuration builds the provider")
 	require.NotNil(t, provider)
 
-	for name, breakIt := range map[string]func(*naruOptions){
-		"no URL":             func(o *naruOptions) { o.url = "" },
-		"no root file":       func(o *naruOptions) { o.rootFile = "" },
-		"a root of no PEM":   func(o *naruOptions) { o.rootFile = o.tokenFile },
-		"no token file":      func(o *naruOptions) { o.tokenFile = "" },
-		"no caller Secret":   func(o *naruOptions) { o.callerSecret = "" },
-		"no proxy address":   func(o *naruOptions) { o.proxyAddress = "" },
-		"no root disk":       func(o *naruOptions) { o.rootDiskBytes = 0 },
-		"no Deployment":      func(o *naruOptions) { o.deployment = "" },
-		"an http URL":        func(o *naruOptions) { o.url = "http://orch.example:7600" },
-		"no proxy root file": func(o *naruOptions) { o.proxyRootFile = filepath.Join(t.TempDir(), "absent.pem") },
+	for name, breakIt := range map[string]func(*mvmdOptions){
+		"no URL":             func(o *mvmdOptions) { o.url = "" },
+		"no root file":       func(o *mvmdOptions) { o.rootFile = "" },
+		"a root of no PEM":   func(o *mvmdOptions) { o.rootFile = o.tokenFile },
+		"no token file":      func(o *mvmdOptions) { o.tokenFile = "" },
+		"no caller Secret":   func(o *mvmdOptions) { o.callerSecret = "" },
+		"no proxy address":   func(o *mvmdOptions) { o.proxyAddress = "" },
+		"no root disk":       func(o *mvmdOptions) { o.rootDiskBytes = 0 },
+		"no Deployment":      func(o *mvmdOptions) { o.deployment = "" },
+		"an http URL":        func(o *mvmdOptions) { o.url = "http://orch.example:7600" },
+		"no proxy root file": func(o *mvmdOptions) { o.proxyRootFile = filepath.Join(t.TempDir(), "absent.pem") },
 	} {
 		t.Run(name, func(t *testing.T) {
 			o := complete
 			breakIt(&o)
-			provider, err := naruProvider(o, fake.NewClientset(), namespace, quiet())
+			provider, err := mvmdProvider(o, fake.NewClientset(), namespace, quiet())
 			require.Error(t, err)
 			assert.Nil(t, provider)
 		})
@@ -85,7 +85,7 @@ func TestDeploymentEvents_RaisesAWarningOnTheConnectorsDeployment(t *testing.T) 
 	require.Len(t, list.Items, 1)
 	event := list.Items[0]
 	assert.Equal(t, corev1.EventTypeWarning, event.Type)
-	assert.Equal(t, naruWarningReason, event.Reason)
+	assert.Equal(t, mvmdWarningReason, event.Reason)
 	assert.Equal(t, "the Machine API caller certificate renews no more", event.Message)
 	want := corev1.ObjectReference{APIVersion: "apps/v1", Kind: "Deployment", Namespace: namespace, Name: deployment}
 	assert.Equal(t, want, event.InvolvedObject)

@@ -5,7 +5,7 @@ ConfigMap names are its flags' defaults, which the manager's flags name too.
 {{- define "garam-connector.serviceName" -}}garam-connector{{- end -}}
 {{- define "garam-connector.identitySecret" -}}garam-connector-identity{{- end -}}
 {{- define "garam-connector.trustConfigMap" -}}garam-connector-trust{{- end -}}
-{{- define "garam-connector.naruCallerSecret" -}}garam-connector-naru-caller{{- end -}}
+{{- define "garam-connector.mvmdCallerSecret" -}}garam-connector-mvmd-caller{{- end -}}
 {{- define "garam-connector.claimName" -}}garam-connector-claim{{- end -}}
 {{- define "garam-connector.audience" -}}garam-connector{{- end -}}
 {{- define "garam-connector.botTokenPort" -}}8443{{- end -}}
@@ -161,14 +161,14 @@ configuration as the connector does, so a render does not ship one it would refu
 {{- if has $w.namespace (append $watched .Release.Namespace) -}}
 {{- fail (printf "workspaces.namespace %s is the release namespace or a watched one" $w.namespace) -}}
 {{- end -}}
-{{- if not .Values.connector.naru.enabled -}}
-{{- if or $w.naru.modelGatewayURL $w.naru.toolProxyURL $w.naru.egress -}}
-{{- fail "workspaces.naru is set where connector.naru is off" -}}
+{{- if not .Values.connector.mvmd.enabled -}}
+{{- if or $w.mvmd.modelGatewayURL $w.mvmd.toolProxyURL $w.mvmd.egress -}}
+{{- fail "workspaces.mvmd is set where connector.mvmd is off" -}}
 {{- end -}}
 {{- end -}}
 true
-{{- else if and .Values.connector.enabled (or .Values.images.workspaceHelper .Values.images.agents $w.pod.modelGatewayURL $w.pod.toolProxyURL $w.pod.egress $w.naru.modelGatewayURL $w.naru.toolProxyURL $w.naru.egress) -}}
-{{- fail "images.workspaceHelper, images.agents or workspaces.pod or naru is set without workspaces.namespace" -}}
+{{- else if and .Values.connector.enabled (or .Values.images.workspaceHelper .Values.images.agents $w.pod.modelGatewayURL $w.pod.toolProxyURL $w.pod.egress $w.mvmd.modelGatewayURL $w.mvmd.toolProxyURL $w.mvmd.egress) -}}
+{{- fail "images.workspaceHelper, images.agents or workspaces.pod or mvmd is set without workspaces.namespace" -}}
 {{- end -}}
 {{- end -}}
 

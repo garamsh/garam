@@ -40,7 +40,7 @@ import (
 // every other subcommand is the reference's, which reaches the serving process at its control
 // listener or signs with the key in DIR. The suite thereby runs against the daemon's own service and
 // server. A daemon has one place and one host child, so the fixture holds a place for each host
-// instance the suite makes: a PC's with --pc, a naru host's otherwise.
+// instance the suite makes: a PC's with --pc, a mvmd host's otherwise.
 const hostingFixtureVerb = "hosting-fixture"
 
 // fixtureIssuer and fixtureKeyID are what the reference's credential subcommand signs with.
@@ -260,7 +260,7 @@ func (p *hostingPlaces) run(name string, args []string) (any, error) {
 
 // host makes a workload instance: a host of a place of its own, or with --none one that is no host.
 func (p *hostingPlaces) host(args []string) (any, error) {
-	kind := v1alpha1.PlaceNaruHost
+	kind := v1alpha1.PlaceMvmdHost
 	if len(args) == 2 && args[1] == "--pc" {
 		kind, args = v1alpha1.PlacePC, args[:1]
 	}

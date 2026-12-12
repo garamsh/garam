@@ -41,7 +41,7 @@ func TestWorkspacesOf_TakesALoginFolderAtAPCWithAClaudeCodeImageAlone(t *testing
 	// Without the host sandbox the login is the container provider's.
 	cfg.sandbox.off = true
 	cfg.options.Logger = slog.New(slog.DiscardHandler)
-	cfg.options.Kind = "naruHost"
+	cfg.options.Kind = "mvmdHost"
 	_, _, _, err := workspacesOf(t.Context(), cfg, "place")
 	assert.ErrorContains(t, err, "pc's alone")
 

@@ -300,7 +300,7 @@ const unknown = "unknown"
 
 func normalise(p v1alpha1.Place) v1alpha1.Place {
 	switch p.Kind {
-	case v1alpha1.PlacePC, v1alpha1.PlaceNaruHost:
+	case v1alpha1.PlacePC, v1alpha1.PlaceMvmdHost:
 	default:
 		p.Kind = unknown
 	}

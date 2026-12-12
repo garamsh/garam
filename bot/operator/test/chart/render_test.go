@@ -228,8 +228,8 @@ metadata: {name: allowed}
 }
 
 // valueSets are the renders every invariant is checked on: the full values, the connector off, a
-// proxy, metrics on, the release namespace watched alone, naru, the bots' workspaces, garam off,
-// garam's mailbox, directly and through a proxy, and the model gateway, alone and beside naru.
+// proxy, metrics on, the release namespace watched alone, mvmd, the bots' workspaces, garam off,
+// garam's mailbox, directly and through a proxy, and the model gateway, alone and beside mvmd.
 var valueSets = map[string][]string{
 	"full":          nil,
 	"connector off": {"--set=connector.enabled=false"},
@@ -239,15 +239,15 @@ var valueSets = map[string][]string{
 		`--set-json=metrics.from=[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"monitoring"}}}]`,
 	},
 	"release namespace alone": {releaseNamespaceAlone},
-	"naru":                    naruValues,
+	"mvmd":                    mvmdValues,
 	"workspaces":              workspaceValues,
-	"naru workspaces":         naruWorkspaceValues,
+	"mvmd workspaces":         mvmdWorkspaceValues,
 	"garam off":               garamOffValues,
 	"garam off workspaces":    append(slices.Clone(garamOffValues), workspaceValues...),
 	"mailbox":                 mailboxValues,
 	"mailbox proxy":           mailboxProxyValues,
 	"model gateway":           gatewayValues,
-	"naru model gateway": append(slices.DeleteFunc(slices.Clone(naruWorkspaceValues), func(arg string) bool {
+	"mvmd model gateway": append(slices.DeleteFunc(slices.Clone(mvmdWorkspaceValues), func(arg string) bool {
 		return strings.HasPrefix(arg, "--set=workspaces.pod.modelGatewayURL=")
 	}), "--set=modelGateway.enabled=true", "--set=modelGateway.namespace="+gatewayNamespace,
 		"--set=images.modelGateway="+gatewayImage),
@@ -258,14 +258,14 @@ var valueSets = map[string][]string{
 		"--set=images.modelGateway="+gatewayImage),
 }
 
-// naruValues turn the naru Machine provider on, with every value it requires.
-var naruValues = []string{
-	"--set=connector.naru.enabled=true",
-	"--set=connector.naru.url=https://orch.example:7600",
-	"--set=connector.naru.root.configMap=naru-root",
-	"--set=connector.naru.proxyAddress=proxy.example:443",
-	"--set=connector.naru.rootDiskBytes=4294967296",
-	`--set-json=connector.naru.egress=[{"cidr":"10.20.0.0/24","port":7600},{"cidr":"10.20.1.0/24","port":443}]`,
+// mvmdValues turn the mvmd Machine provider on, with every value it requires.
+var mvmdValues = []string{
+	"--set=connector.mvmd.enabled=true",
+	"--set=connector.mvmd.url=https://orch.example:7600",
+	"--set=connector.mvmd.root.configMap=mvmd-root",
+	"--set=connector.mvmd.proxyAddress=proxy.example:443",
+	"--set=connector.mvmd.rootDiskBytes=4294967296",
+	`--set-json=connector.mvmd.egress=[{"cidr":"10.20.0.0/24","port":7600},{"cidr":"10.20.1.0/24","port":443}]`,
 }
 
 func TestChart_RendersNoClusterRightAndNoInboundPathFromOutside(t *testing.T) {

@@ -24,7 +24,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 
 - **Daemon:** the server.
 - **Client:** any program connected to the daemon's socket.
-- **Place:** the execution place the daemon serves: a PC, or a naru host (ADR 0039). A place holds one namespace (ADR 0047).
+- **Place:** the execution place the daemon serves: a PC, or a mvmd host (ADR 0039). A place holds one namespace (ADR 0047).
 - **Object:** an object of interface 1's four kinds: Bot, Workspace, WorkspaceClass and BotPool.
 - **Origin:** where an object came from. `api` means it was applied through this API. `file` means it was read from the daemon's declarations directory.
 - **Owner:** an object's `bot.garam.sh/managed-by` value. It is `cluster` for the place's own object (interface 1 OWN-1) and otherwise the name of a controller binding.
@@ -125,7 +125,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
   | Member | Type | What |
   |---|---|---|
   | `id` | string | The place's identifier, a UUID the daemon makes at its first start and keeps for good |
-  | `kind` | string, open | `pc` or `naruHost` |
+  | `kind` | string, open | `pc` or `mvmdHost` |
   | `namespace` | string | The one namespace the place holds |
   | `providers` | list | Each interface 3 provider configured: `name`, `ready` (bool), `message` |
   | `host.state` | string, open | The host child's state: `starting`, `running`, `stopped` or `failed` |

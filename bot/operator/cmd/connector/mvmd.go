@@ -18,9 +18,9 @@ import (
 	"github.com/garamsh/garam/bot/pkg/naruworkspace/secret"
 )
 
-// naruOptions configure interface 3's naru Machine provider, which the connector runs where a naru
+// mvmdOptions configure interface 3's mvmd Machine provider, which the connector runs where a mvmd
 // fleet is reached (garam-bot#1209). With url empty it is off, and every other option must be too.
-type naruOptions struct {
+type mvmdOptions struct {
 	url           string
 	rootFile      string
 	tokenFile     string
@@ -31,45 +31,45 @@ type naruOptions struct {
 	deployment    string
 }
 
-func (o *naruOptions) register(fs *flag.FlagSet) {
-	fs.StringVar(&o.url, "naru-url", "",
-		"orch's Machine API base URL, https, without /machines/v1alpha1. Empty, the naru Machine provider is off.")
-	fs.StringVar(&o.rootFile, "naru-root-file", "",
+func (o *mvmdOptions) register(fs *flag.FlagSet) {
+	fs.StringVar(&o.url, "mvmd-url", "",
+		"orch's Machine API base URL, https, without /machines/v1alpha1. Empty, the mvmd Machine provider is off.")
+	fs.StringVar(&o.rootFile, "mvmd-root-file", "",
 		"PEM file holding the root orch's certificate chains to. Nothing else is trusted for it.")
-	fs.StringVar(&o.tokenFile, "naru-registration-token-file", "",
-		"File holding naru's one-time caller registration token, read only while no caller certificate is held. "+
+	fs.StringVar(&o.tokenFile, "mvmd-registration-token-file", "",
+		"File holding mvmd's one-time caller registration token, read only while no caller certificate is held. "+
 			"It is never logged.")
-	fs.StringVar(&o.callerSecret, "naru-caller-secret", "",
-		"The Secret in the release namespace that holds the naru caller's key and certificate. The chart creates it empty.")
-	fs.StringVar(&o.proxyAddress, "naru-proxy-address", "",
+	fs.StringVar(&o.callerSecret, "mvmd-caller-secret", "",
+		"The Secret in the release namespace that holds the mvmd caller's key and certificate. The chart creates it empty.")
+	fs.StringVar(&o.proxyAddress, "mvmd-proxy-address", "",
 		"mvm-proxy's host:port, which a workspace's port is dialled through.")
-	fs.StringVar(&o.proxyRootFile, "naru-proxy-root-file", "",
+	fs.StringVar(&o.proxyRootFile, "mvmd-proxy-root-file", "",
 		"PEM file holding the root mvm-proxy's certificate chains to. Empty, the system's roots.")
-	fs.Uint64Var(&o.rootDiskBytes, "naru-root-disk-bytes", 0, "The root disk of every workspace's Machine, in bytes.")
+	fs.Uint64Var(&o.rootDiskBytes, "mvmd-root-disk-bytes", 0, "The root disk of every workspace's Machine, in bytes.")
 	fs.StringVar(&o.deployment, "connector-deployment", "",
 		"The connector's Deployment in the release namespace, which a Warning Event the provider raises names.")
 }
 
 // set reports whether any option is given.
-func (o naruOptions) set() bool {
-	return o != naruOptions{}
+func (o mvmdOptions) set() bool {
+	return o != mvmdOptions{}
 }
 
-// naruProvider builds the naru Machine provider from o, or answers nil where it is off. A partial
+// mvmdProvider builds the mvmd Machine provider from o, or answers nil where it is off. A partial
 // configuration is refused, so the connector does not start on one.
-func naruProvider(
-	o naruOptions, kube kubernetes.Interface, namespace string, log *slog.Logger,
+func mvmdProvider(
+	o mvmdOptions, kube kubernetes.Interface, namespace string, log *slog.Logger,
 ) (*naruworkspace.Provider, error) {
 	if o.url == "" {
 		if o.set() {
-			return nil, errors.New("a --naru-* option is set without --naru-url")
+			return nil, errors.New("a --mvmd-* option is set without --mvmd-url")
 		}
 		return nil, nil
 	}
 	if o.rootFile == "" || o.tokenFile == "" || o.callerSecret == "" || o.proxyAddress == "" || o.rootDiskBytes == 0 ||
 		o.deployment == "" {
-		return nil, errors.New("with --naru-url, --naru-root-file, --naru-registration-token-file, --naru-caller-secret, " +
-			"--naru-proxy-address, --naru-root-disk-bytes and --connector-deployment are all required")
+		return nil, errors.New("with --mvmd-url, --mvmd-root-file, --mvmd-registration-token-file, --mvmd-caller-secret, " +
+			"--mvmd-proxy-address, --mvmd-root-disk-bytes and --connector-deployment are all required")
 	}
 	roots, err := readRoots(o.rootFile)
 	if err != nil {
@@ -91,7 +91,7 @@ func naruProvider(
 		ProxyRoots:    proxyRoots,
 		RootDiskBytes: o.rootDiskBytes,
 		Warn:          events.warn,
-		Log:           log.With("component", "naru-workspace"),
+		Log:           log.With("component", "mvmd-workspace"),
 	})
 	if err != nil {
 		return nil, err
@@ -112,8 +112,8 @@ func readRoots(path string) (*x509.CertPool, error) {
 	return roots, nil
 }
 
-// naruWarningReason is the reason of the Warning Event the naru Machine provider raises.
-const naruWarningReason = "NaruCallerCertificate"
+// mvmdWarningReason is the reason of the Warning Event the mvmd Machine provider raises.
+const mvmdWarningReason = "MvmdCallerCertificate"
 
 // deploymentEvents raises the provider's warnings as Warning Events on the connector's Deployment,
 // where the cluster's operator sees them.
@@ -134,7 +134,7 @@ func (d deploymentEvents) warn(message string) {
 		InvolvedObject: corev1.ObjectReference{
 			APIVersion: "apps/v1", Kind: "Deployment", Namespace: d.namespace, Name: d.deployment,
 		},
-		Reason:         naruWarningReason,
+		Reason:         mvmdWarningReason,
 		Message:        message,
 		Type:           corev1.EventTypeWarning,
 		Source:         corev1.EventSource{Component: "garam-connector"},
@@ -143,6 +143,6 @@ func (d deploymentEvents) warn(message string) {
 		Count:          1,
 	}, metav1.CreateOptions{})
 	if err != nil {
-		d.log.Error("raise the naru Machine provider's warning as an Event", "error", err)
+		d.log.Error("raise the mvmd Machine provider's warning as an Event", "error", err)
 	}
 }

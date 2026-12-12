@@ -158,7 +158,7 @@ func (v *View) apply(changes []v1alpha1.Change) {
 
 func normalise(place v1alpha1.Place) v1alpha1.Place {
 	switch place.Kind {
-	case v1alpha1.PlacePC, v1alpha1.PlaceNaruHost:
+	case v1alpha1.PlacePC, v1alpha1.PlaceMvmdHost:
 	default:
 		place.Kind = unknown
 	}

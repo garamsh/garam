@@ -36,7 +36,7 @@ The normative specification of garam-bot's interface 7, workspace access, at ver
 |---|---|---|
 | `reference` | none: it issues its own place credentials, models workload instances and their restarts, holds its bots and workspaces in memory, echoes on each workspace's interface 2 port, and issues stub session tokens | the reference implementation, built, passing the server suite |
 | `operator/cmd/connector` | a user's cluster (`operator/docs/architecture/connector.md`, garam-bot-operator ADR 0099) | first production implementation, built in `operator/internal/workspaceaccess`, passing the server suite over a harness (garam-bot#1281) |
-| the daemon | a PC or a naru host (ADR 0039) | second production implementation, built in `internal/daemon` over the container provider. Its server suite run over a harness skips what needs the deletion sweep, which it does not have (garam-bot#1439) |
+| the daemon | a PC or a mvmd host (ADR 0039) | second production implementation, built in `internal/daemon` over the container provider. Its server suite run over a harness skips what needs the deletion sweep, which it does not have (garam-bot#1439) |
 
 ## Transport
 
@@ -275,6 +275,6 @@ Interface 3's errors reach the client so:
 
 - **The rest of an attachment.** This release serves an attachment by `template` with the `Bot` lifetime and `Exclusive` access. A `ref` to a Workspace object, `SharedRead` access and the `Session` lifetime are refused (WS-1). ADR 0050 decides a release that serves a `ref` held `Exclusive` (garam-bot#1361). `SharedRead` stays refused, since interface 3 has no read of one workspace from another, and so does `Session`.
 - **A bot's own egress.** Its `permissions.egress` names hosts, which the server does not resolve into interface 3's prefixes in this release. The daemon gives a bot that declares none no network, and one that declares any the place's rule where the place allows internet, and says in the bot's status that the hosts are not enforced.
-- **The issuers' wire.** The server obtains a model token by interface 5's issue surface and a tool token by interface 8's (ADR 0045). How a server at a PC and a naru host reaches them is decided with the daemon.
-- **A credential at a PC and a naru host** is decided with the daemon, as interface 6's is (ADR 0039).
+- **The issuers' wire.** The server obtains a model token by interface 5's issue surface and a tool token by interface 8's (ADR 0045). How a server at a PC and a mvmd host reaches them is decided with the daemon.
+- **A credential at a PC and a mvmd host** is decided with the daemon, as interface 6's is (ADR 0039).
 - **Several workspaces for one bot.** A client drives its first attachment. Whether interface 2 reaches more than one is not decided.

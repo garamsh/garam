@@ -166,7 +166,7 @@ func TestWorkspaceAccess_IsOffWithoutTheNamespaceAndRefusesAPartialConfiguration
 		{"no tool proxy", func(o *workspaceOptions) { o.podToolProxyURL = "" }},
 		{"an agent image not by digest", func(o *workspaceOptions) { o.agentImages = stringList{"claude-code=agent"} }},
 		{"egress that does not parse", func(o *workspaceOptions) { o.podEgress = "anywhere" }},
-		{"a naru option without naru", func(o *workspaceOptions) { o.naruModelURL = gatewayURL }},
+		{"a mvmd option without mvmd", func(o *workspaceOptions) { o.mvmdModelURL = gatewayURL }},
 		{"the gateway's roots without the issuers' credential", func(o *workspaceOptions) {
 			o.podGatewayTrust = gatewayNamespace + "/garam-model-gateway-trust"
 		}},
@@ -197,7 +197,7 @@ func TestPlacesOf_GivesThePodPlaceAloneAnIssuerAtItsGatewaysIssueSurface(t *test
 	credential := filepath.Join(t.TempDir(), "token")
 	require.NoError(t, os.WriteFile(credential, []byte("connector-credential"), 0o600))
 	env := workspaceEnv{
-		naru: naruStub{},
+		mvmd: mvmdStub{},
 		kube: kubefake.NewClientset(&corev1.ConfigMap{
 			Namespace: gatewayNamespace, Name: "garam-model-gateway-trust",
 			Data: map[string]string{servingkube.TrustKey: root},
@@ -205,7 +205,7 @@ func TestPlacesOf_GivesThePodPlaceAloneAnIssuerAtItsGatewaysIssueSurface(t *test
 	}
 	with := workspaceOptions{
 		podModelURL: gatewayURL, podToolProxyURL: toolProxyURL,
-		naruModelURL: "https://naru-gateway.invalid", naruToolProxyURL: "https://naru-tools.invalid",
+		mvmdModelURL: "https://mvmd-gateway.invalid", mvmdToolProxyURL: "https://mvmd-tools.invalid",
 		gatewayCredentialFile: credential, podIssueURL: gateway.URL,
 		podGatewayTrust: gatewayNamespace + "/garam-model-gateway-trust",
 	}
@@ -222,10 +222,10 @@ func TestPlacesOf_GivesThePodPlaceAloneAnIssuerAtItsGatewaysIssueSurface(t *test
 	assert.Equal(t, "model-token", token.Token)
 	assert.Equal(t, 1, issued, "the issuer calls the issue surface's base URL, not the model surface's")
 	assert.Nil(t, pod.Tools, "no place has a tool issuer before the tool proxy (G6)")
-	naru, ok := places["naru"]
+	mvmd, ok := places["mvmd"]
 	require.True(t, ok)
-	assert.Nil(t, naru.Model, "the naru place has no issuer in v1, so the credential never leaves the chart")
-	assert.Nil(t, naru.Tools)
+	assert.Nil(t, mvmd.Model, "the mvmd place has no issuer in v1, so the credential never leaves the chart")
+	assert.Nil(t, mvmd.Tools)
 
 	without, err := placesOf(workspaceOptions{podModelURL: gatewayURL, podToolProxyURL: toolProxyURL},
 		workspaceEnv{}, nil, nil)
@@ -249,8 +249,8 @@ func TestPlacesOf_GivesThePodPlaceAloneAnIssuerAtItsGatewaysIssueSurface(t *test
 	}
 }
 
-// naruStub is the naru Machine provider, which building the places calls nothing of.
-type naruStub struct{ workspace.Provider }
+// mvmdStub is the mvmd Machine provider, which building the places calls nothing of.
+type mvmdStub struct{ workspace.Provider }
 
 // placeStub is the place's keys, Pods and Bots, which building the service reads none of.
 type placeStub struct{}
@@ -343,7 +343,7 @@ func TestPlacesOf_GivesThePodPlaceTheChartsToolProxyAsItsToolIssuerWhereItsFlags
 		Tools: []toolcatalog.Tool{{Name: "deploy", Mode: toolcatalog.ModeFederated, Audience: "deploy.example.com"}},
 	})
 	require.NoError(t, err)
-	env := workspaceEnv{naru: naruStub{}, kube: kubefake.NewClientset(
+	env := workspaceEnv{mvmd: mvmdStub{}, kube: kubefake.NewClientset(
 		&corev1.ConfigMap{
 			Namespace: proxyNamespace, Name: "garam-tool-proxy-trust", Data: map[string]string{servingkube.TrustKey: root},
 		},
@@ -351,7 +351,7 @@ func TestPlacesOf_GivesThePodPlaceTheChartsToolProxyAsItsToolIssuerWhereItsFlags
 	)}
 	with := workspaceOptions{
 		podModelURL: gatewayURL, podToolProxyURL: toolProxyURL,
-		naruModelURL: "https://naru-gateway.invalid", naruToolProxyURL: "https://naru-tools.invalid",
+		mvmdModelURL: "https://mvmd-gateway.invalid", mvmdToolProxyURL: "https://mvmd-tools.invalid",
 		toolCredentialFile: "/run/token", podToolIssueURL: "https://garam-tool-proxy.garam-tool-proxy.svc:8444",
 		podToolTrust: proxyNamespace + "/garam-tool-proxy-trust", podToolCatalogs: catalogs,
 	}
@@ -366,7 +366,7 @@ func TestPlacesOf_GivesThePodPlaceTheChartsToolProxyAsItsToolIssuerWhereItsFlags
 	require.NoError(t, err)
 	assert.Equal(t, []workspaceaccess.PlaceTool{{Name: "deploy", Audience: "deploy.example.com"}}, held,
 		"the Bots' tools are read from their catalogs' namespace")
-	assert.Nil(t, places["naru"].Tools, "the naru place has no tool issuer, so the credential never leaves the chart")
+	assert.Nil(t, places["mvmd"].Tools, "the mvmd place has no tool issuer, so the credential never leaves the chart")
 
 	for name, change := range map[string]func(*workspaceOptions){
 		"no credential":           func(o *workspaceOptions) { o.toolCredentialFile = "" },

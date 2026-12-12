@@ -5,7 +5,7 @@
 {{- $garam := include "garam-connector.garamOn" . -}}
 {{- $gateway := include "garam-connector.modelGatewayOn" . -}}
 {{- $tools := include "garam-connector.toolProxyOn" . -}}
-{{- $mounts := or $garam $c.naru.enabled $gateway $tools -}}
+{{- $mounts := or $garam $c.mvmd.enabled $gateway $tools -}}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -26,14 +26,14 @@ metadata:
     {{- include "garam-connector.labels" . | nindent 4 }}
 type: Opaque
 {{- end }}
-{{- if $c.naru.enabled }}
+{{- if $c.mvmd.enabled }}
 ---
-# The naru caller's key and certificate, which the connector writes and nothing else does. The chart
+# The mvmd caller's key and certificate, which the connector writes and nothing else does. The chart
 # creates it empty and never writes its data, so an upgrade keeps the pair (garam-bot#1209).
 apiVersion: v1
 kind: Secret
 metadata:
-  name: {{ include "garam-connector.naruCallerSecret" . }}
+  name: {{ include "garam-connector.mvmdCallerSecret" . }}
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "garam-connector.labels" . | nindent 4 }}
@@ -95,20 +95,20 @@ spec:
             - --bot-token-service={{ include "garam-connector.serviceName" . }}
             - --bot-token-audience={{ include "garam-connector.audience" . }}
             - --trust-configmap={{ include "garam-connector.trustConfigMap" . }}
-            {{- with $c.naru }}
+            {{- with $c.mvmd }}
             {{- if .enabled }}
-            - --naru-url={{ required "connector.naru.url is required where connector.naru is enabled" .url }}
-            - --naru-root-file=/etc/garam-connector/naru-root/{{ .root.key }}
-            - --naru-registration-token-file=/etc/garam-connector/naru-registration/{{ .registrationToken.key }}
-            - --naru-caller-secret={{ include "garam-connector.naruCallerSecret" $ }}
-            - --naru-proxy-address={{ required "connector.naru.proxyAddress is required where connector.naru is enabled" .proxyAddress }}
+            - --mvmd-url={{ required "connector.mvmd.url is required where connector.mvmd is enabled" .url }}
+            - --mvmd-root-file=/etc/garam-connector/mvmd-root/{{ .root.key }}
+            - --mvmd-registration-token-file=/etc/garam-connector/mvmd-registration/{{ .registrationToken.key }}
+            - --mvmd-caller-secret={{ include "garam-connector.mvmdCallerSecret" $ }}
+            - --mvmd-proxy-address={{ required "connector.mvmd.proxyAddress is required where connector.mvmd is enabled" .proxyAddress }}
             {{- if .proxyRoot.configMap }}
-            - --naru-proxy-root-file=/etc/garam-connector/naru-proxy-root/{{ .proxyRoot.key }}
+            - --mvmd-proxy-root-file=/etc/garam-connector/mvmd-proxy-root/{{ .proxyRoot.key }}
             {{- end }}
             {{- if not .rootDiskBytes }}
-            {{- fail "connector.naru.rootDiskBytes is required where connector.naru is enabled" }}
+            {{- fail "connector.mvmd.rootDiskBytes is required where connector.mvmd is enabled" }}
             {{- end }}
-            - --naru-root-disk-bytes={{ .rootDiskBytes | int64 }}
+            - --mvmd-root-disk-bytes={{ .rootDiskBytes | int64 }}
             - --connector-deployment={{ $.Release.Name }}-connector
             {{- end }}
             {{- end }}
@@ -145,10 +145,10 @@ spec:
             - --pod-tool-proxy-url={{ required "workspaces.pod.toolProxyURL is required where workspaces.namespace is set and toolProxy is off" .pod.toolProxyURL }}
             {{- end }}
             - --pod-workspace-egress={{ include "garam-connector.workspaceEgress" (dict "name" "pod" "rules" .pod.egress) }}
-            {{- if $.Values.connector.naru.enabled }}
-            - --naru-model-gateway-url={{ required "workspaces.naru.modelGatewayURL is required where workspaces.namespace is set and connector.naru is enabled" .naru.modelGatewayURL }}
-            - --naru-tool-proxy-url={{ required "workspaces.naru.toolProxyURL is required where workspaces.namespace is set and connector.naru is enabled" .naru.toolProxyURL }}
-            - --naru-workspace-egress={{ include "garam-connector.workspaceEgress" (dict "name" "naru" "rules" .naru.egress) }}
+            {{- if $.Values.connector.mvmd.enabled }}
+            - --mvmd-model-gateway-url={{ required "workspaces.mvmd.modelGatewayURL is required where workspaces.namespace is set and connector.mvmd is enabled" .mvmd.modelGatewayURL }}
+            - --mvmd-tool-proxy-url={{ required "workspaces.mvmd.toolProxyURL is required where workspaces.namespace is set and connector.mvmd is enabled" .mvmd.toolProxyURL }}
+            - --mvmd-workspace-egress={{ include "garam-connector.workspaceEgress" (dict "name" "mvmd" "rules" .mvmd.egress) }}
             {{- end }}
             {{- end }}
             {{- end }}
@@ -177,16 +177,16 @@ spec:
               mountPath: /etc/garam-connector/registration
               readOnly: true
             {{- end }}
-            {{- if $c.naru.enabled }}
-            - name: naru-root
-              mountPath: /etc/garam-connector/naru-root
+            {{- if $c.mvmd.enabled }}
+            - name: mvmd-root
+              mountPath: /etc/garam-connector/mvmd-root
               readOnly: true
-            - name: naru-registration
-              mountPath: /etc/garam-connector/naru-registration
+            - name: mvmd-registration
+              mountPath: /etc/garam-connector/mvmd-registration
               readOnly: true
-            {{- if $c.naru.proxyRoot.configMap }}
-            - name: naru-proxy-root
-              mountPath: /etc/garam-connector/naru-proxy-root
+            {{- if $c.mvmd.proxyRoot.configMap }}
+            - name: mvmd-proxy-root
+              mountPath: /etc/garam-connector/mvmd-proxy-root
               readOnly: true
             {{- end }}
             {{- end }}
@@ -213,19 +213,19 @@ spec:
             secretName: {{ $c.registrationToken.secret }}
             optional: true
         {{- end }}
-        {{- if $c.naru.enabled }}
-        - name: naru-root
+        {{- if $c.mvmd.enabled }}
+        - name: mvmd-root
           configMap:
-            name: {{ required "connector.naru.root.configMap is required where connector.naru is enabled" $c.naru.root.configMap }}
+            name: {{ required "connector.mvmd.root.configMap is required where connector.mvmd is enabled" $c.mvmd.root.configMap }}
         # Read only while the connector holds no caller certificate, so it may be deleted after.
-        - name: naru-registration
+        - name: mvmd-registration
           secret:
-            secretName: {{ $c.naru.registrationToken.secret }}
+            secretName: {{ $c.mvmd.registrationToken.secret }}
             optional: true
-        {{- if $c.naru.proxyRoot.configMap }}
-        - name: naru-proxy-root
+        {{- if $c.mvmd.proxyRoot.configMap }}
+        - name: mvmd-proxy-root
           configMap:
-            name: {{ $c.naru.proxyRoot.configMap }}
+            name: {{ $c.mvmd.proxyRoot.configMap }}
         {{- end }}
         {{- end }}
         {{- if $gateway }}
@@ -272,7 +272,7 @@ spec:
 ---
 # The connector admits the bots' processes of the watched namespaces on its bot token port alone, and
 # reaches garam where it is on, through the proxy where one is set, cluster DNS and the API server (ADR 0091 decision
-# 4, ADR 0097 decision 4), orch and mvm-proxy where the naru Machine provider is on, and the chart's
+# 4, ADR 0097 decision 4), orch and mvm-proxy where the mvmd Machine provider is on, and the chart's
 # model gateway's issue surface where it is on (ADR 0100).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -317,17 +317,17 @@ spec:
         - protocol: TCP
           port: 443
     {{- end }}
-    {{- if $c.naru.enabled }}
-    {{- if not $c.naru.egress }}
-    {{- fail "connector.naru.egress is required where connector.naru is enabled" }}
+    {{- if $c.mvmd.enabled }}
+    {{- if not $c.mvmd.egress }}
+    {{- fail "connector.mvmd.egress is required where connector.mvmd is enabled" }}
     {{- end }}
-    {{- range $c.naru.egress }}
+    {{- range $c.mvmd.egress }}
     - to:
         - ipBlock:
-            cidr: {{ required "each connector.naru.egress entry needs a cidr" .cidr }}
+            cidr: {{ required "each connector.mvmd.egress entry needs a cidr" .cidr }}
       ports:
         - protocol: TCP
-          port: {{ required "each connector.naru.egress entry needs a port" .port }}
+          port: {{ required "each connector.mvmd.egress entry needs a port" .port }}
     {{- end }}
     {{- end }}
     {{- if $gateway }}

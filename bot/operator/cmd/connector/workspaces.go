@@ -42,9 +42,9 @@ type workspaceOptions struct {
 	podModelURL       string
 	podToolProxyURL   string
 	podEgress         string
-	naruModelURL      string
-	naruToolProxyURL  string
-	naruEgress        string
+	mvmdModelURL      string
+	mvmdToolProxyURL  string
+	mvmdEgress        string
 	maxDials          int
 	// gatewayCredentialFile is the Pod place's issuer's credential, podIssueURL the base URL of its
 	// gateway's issue surface, and podGatewayTrust the trust ConfigMap that gateway publishes its roots
@@ -87,16 +87,16 @@ func (o *workspaceOptions) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.podToolProxyURL, "pod-tool-proxy-url", "", "The tool proxy a Pod workspace reaches.")
 	fs.StringVar(&o.podEgress, "pod-workspace-egress", "",
 		"Comma-separated egress rules of every Pod workspace, each <cidr>/<protocol>/<port>[-<port>].")
-	fs.StringVar(&o.naruModelURL, "naru-model-gateway-url", "", "The model gateway a naru Machine reaches.")
-	fs.StringVar(&o.naruToolProxyURL, "naru-tool-proxy-url", "", "The tool proxy a naru Machine reaches.")
-	fs.StringVar(&o.naruEgress, "naru-workspace-egress", "",
-		"Comma-separated egress rules of every naru Machine, each <cidr>/<protocol>/<port>[-<port>].")
+	fs.StringVar(&o.mvmdModelURL, "mvmd-model-gateway-url", "", "The model gateway a mvmd Machine reaches.")
+	fs.StringVar(&o.mvmdToolProxyURL, "mvmd-tool-proxy-url", "", "The tool proxy a mvmd Machine reaches.")
+	fs.StringVar(&o.mvmdEgress, "mvmd-workspace-egress", "",
+		"Comma-separated egress rules of every mvmd Machine, each <cidr>/<protocol>/<port>[-<port>].")
 	fs.IntVar(&o.maxDials, "max-dials", workspaceaccess.DefaultMaxDials, "The most dials open in all (DIAL-3).")
 	fs.StringVar(&o.gatewayCredentialFile, "model-gateway-credential-file", "",
 		"File of the connector's projected ServiceAccount token of the audience garam-model-gateway, with which the "+
 			"Pod place's issuer obtains its Bots' model tokens from the chart's gateway. Set with "+
 			"--pod-model-gateway-issue-url and --pod-model-gateway-trust-configmap. Empty, no place has an issuer, "+
-			"and every session tokens call is answered waiting_for_gateway. A naru place has none either way, as its "+
+			"and every session tokens call is answered waiting_for_gateway. A mvmd place has none either way, as its "+
 			"gateway is not the chart's.")
 	fs.StringVar(&o.podGatewayTrust, "pod-model-gateway-trust-configmap", "",
 		"The ConfigMap, as <namespace>/<name>, the Pod workspaces' model gateway publishes its roots to, under "+
@@ -148,7 +148,7 @@ type workspaceEnv struct {
 	bots       workspaceaccess.Bots
 	liveBots   workspaceaccess.LiveBots
 	pods       workspaceaccess.Pods
-	naru       workspace.Provider
+	mvmd       workspace.Provider
 	// service and address are the bot token server's Service and listen address, whose names and port
 	// are the origins a proof names.
 	service string
@@ -207,10 +207,10 @@ func workspaceAccess(ctx context.Context, o workspaceOptions, env workspaceEnv) 
 	})
 }
 
-// placesOf are the places the connector serves workspaces at: the Pod place, and the naru place where
-// the naru Machine provider runs. The Pod place's issuer is the chart's model gateway's, verified
+// placesOf are the places the connector serves workspaces at: the Pod place, and the mvmd place where
+// the mvmd Machine provider runs. The Pod place's issuer is the chart's model gateway's, verified
 // against the roots it publishes, and its tool issuer the chart's tool proxy's, verified so too (ADR
-// 0103). The naru place has neither in v1, since a credential of the chart's services' audiences is not
+// 0103). The mvmd place has neither in v1, since a credential of the chart's services' audiences is not
 // sent to a service outside it (ADR 0100 decision 7), so its Bots wait for one.
 func placesOf(
 	o workspaceOptions, env workspaceEnv, pod workspace.Provider, podEgress []workspace.EgressRule,
@@ -247,22 +247,22 @@ func placesOf(
 		podPlace.Tools = tools
 	}
 	places := map[string]workspaceaccess.Place{"pod": podPlace}
-	if env.naru == nil {
-		if o.naruModelURL != "" || o.naruToolProxyURL != "" || o.naruEgress != "" {
-			return nil, errors.New("a --naru-*-url or --naru-workspace-egress option is set without --naru-url")
+	if env.mvmd == nil {
+		if o.mvmdModelURL != "" || o.mvmdToolProxyURL != "" || o.mvmdEgress != "" {
+			return nil, errors.New("a --mvmd-*-url or --mvmd-workspace-egress option is set without --mvmd-url")
 		}
 		return places, nil
 	}
-	if o.naruModelURL == "" || o.naruToolProxyURL == "" {
-		return nil, errors.New("with the naru Machine provider, --naru-model-gateway-url and " +
-			"--naru-tool-proxy-url are required")
+	if o.mvmdModelURL == "" || o.mvmdToolProxyURL == "" {
+		return nil, errors.New("with the mvmd Machine provider, --mvmd-model-gateway-url and " +
+			"--mvmd-tool-proxy-url are required")
 	}
-	naruEgress, err := egressRules(o.naruEgress)
+	mvmdEgress, err := egressRules(o.mvmdEgress)
 	if err != nil {
-		return nil, fmt.Errorf("--naru-workspace-egress: %w", err)
+		return nil, fmt.Errorf("--mvmd-workspace-egress: %w", err)
 	}
-	places["naru"] = workspaceaccess.Place{
-		Provider: env.naru, ModelURL: o.naruModelURL, ToolProxyURL: o.naruToolProxyURL, Egress: naruEgress,
+	places["mvmd"] = workspaceaccess.Place{
+		Provider: env.mvmd, ModelURL: o.mvmdModelURL, ToolProxyURL: o.mvmdToolProxyURL, Egress: mvmdEgress,
 	}
 	return places, nil
 }

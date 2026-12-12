@@ -75,9 +75,9 @@ connector:
   reportOnly: false
   # rotationPeriod is how long the cluster's key signs before the connector rotates it.
   rotationPeriod: 720h
-  # naru runs interface 3's naru Machine provider in the connector, as the Machine API's caller of a
-  # naru fleet (garam-bot#1209). Off by default.
-  naru:
+  # mvmd runs interface 3's mvmd Machine provider in the connector, as the Machine API's caller of a
+  # mvmd fleet (garam-bot#1209). Off by default.
+  mvmd:
     enabled: false
     # url is orch's Machine API base URL, https, without /machines/v1alpha1.
     url: ""
@@ -85,11 +85,11 @@ connector:
     root:
       configMap: ""
       key: ca.crt
-    # registrationToken is the Secret you create holding naru's one-time caller registration token,
+    # registrationToken is the Secret you create holding mvmd's one-time caller registration token,
     # under key. It is read only while the connector holds no caller certificate, and may be deleted
     # after.
     registrationToken:
-      secret: garam-connector-naru-registration
+      secret: garam-connector-mvmd-registration
       key: token
     # proxyAddress is mvm-proxy's host:port, which a workspace's port is dialled through.
     proxyAddress: ""
@@ -141,10 +141,10 @@ workspaces:
     # protocol tcp or udp, endPort optional. They name Pod or host addresses after DNAT, never a
     # Service's address. The chart refuses a list without a rule to port 53.
     egress: []
-  # naru is the naru Machine provider's workspaces, where connector.naru is enabled. A Machine runs
+  # mvmd is the mvmd Machine provider's workspaces, where connector.mvmd is enabled. A Machine runs
   # outside the cluster, so its URLs and egress are ones it reaches from there. All three are required
-  # there, egress as pod.egress is, and refused where connector.naru is off.
-  naru:
+  # there, egress as pod.egress is, and refused where connector.mvmd is off.
+  mvmd:
     modelGatewayURL: ""
     toolProxyURL: ""
     egress: []
@@ -153,9 +153,9 @@ workspaces:
 # (operator ADR 0100): the workspaces call the provider through it with short-lived model tokens, and it
 # swaps in your organization's own provider key, which never reaches a workspace. It needs the bots'
 # workspaces on, and workspaces.pod.modelGatewayURL then is unset, since the chart gives the Pod
-# workspaces this gateway, and needs workspaces.pod.enforcesNetworkPolicy. A naru Machine runs outside
-# the cluster and cannot reach it, so workspaces.naru.modelGatewayURL still names a gateway of yours;
-# the connector obtains no model token for a naru Machine in v1, so its Bots wait for one.
+# workspaces this gateway, and needs workspaces.pod.enforcesNetworkPolicy. A mvmd Machine runs outside
+# the cluster and cannot reach it, so workspaces.mvmd.modelGatewayURL still names a gateway of yours;
+# the connector obtains no model token for a mvmd Machine in v1, so its Bots wait for one.
 modelGateway:
   enabled: false
   # namespace is the gateway's own, which the chart renders and keeps on uninstall with the gateway's
@@ -193,8 +193,8 @@ modelGateway:
 # tokens, and it adds each tool's own credential, which never reaches a workspace. It reads each Bot's
 # tools and credentials from the one Secret the manager writes per Bot into its namespace. It needs the
 # bots' workspaces on, and workspaces.pod.toolProxyURL then is unset, since the chart gives the Pod
-# workspaces this proxy, and needs workspaces.pod.enforcesNetworkPolicy. A naru Machine runs outside
-# the cluster and cannot reach it, so workspaces.naru.toolProxyURL still names a proxy of yours.
+# workspaces this proxy, and needs workspaces.pod.enforcesNetworkPolicy. A mvmd Machine runs outside
+# the cluster and cannot reach it, so workspaces.mvmd.toolProxyURL still names a proxy of yours.
 toolProxy:
   enabled: false
   # namespace is the proxy's own, which the chart renders and keeps on uninstall with the proxy's keys

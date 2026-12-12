@@ -772,15 +772,16 @@ unchanged.
 **A provider sign-in can land on a path of one of garam's apps.**
 `POST /auth/login/{provider}` starts the same flow as `GET` and takes
 `app` and `next` in its form body (ADR-0135). `app` names the console,
-the console where it is absent, and any other value is refused
+which is also the choice where it is absent, and any other value is
+refused
 ([ADR-0245](./adr/0245-cowork-is-removed-and-documents-chat-and-mail-take-its-role.md)).
-A path off that app is dropped by the rule the site applies to
-the password sign-in (`platform/internal/api/return_path.go`,
+A path off that app is dropped by the rule the site applies to the
+password sign-in (`platform/internal/api/return_path.go`,
 `lib/platform-sdk-ts/src/return-path.ts`), which bounds it in UTF-8
 bytes and is tested on both sides against one table,
 `platform/internal/api/testdata/return-path-vectors.json`. What is kept
-is held on the login's `oauth_states` row: the console path. It is spent with
-the state by the callback that completes and expires with it. The
+is held on the login's `oauth_states` row: the console path. It is spent
+with the state by the callback that completes and expires with it. The
 callback redirects to it, checked again, or to `/console`, and no answer
 repeats it. A cross-site form can start such a login, and the most it
 decides is where inside one of garam's apps that login lands.

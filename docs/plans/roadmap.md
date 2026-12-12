@@ -130,7 +130,8 @@ model configuration. #1655 records the decisions and orders the work.
   moves today's tree, #1661 runs CI per affected module, and #1660
   splits the web app into `site-web/` and `platform-web/`.
 - Agents reach models through an AI gateway (#1658).
-- `ai-gateway/` is filed once that decision is recorded. Product management has no design yet.
+- `ai-gateway/` is filed once that decision is recorded. Product
+  management has no design yet.
 
 P3's workflow core is not dropped. Where it lands among these
 services is decided when its work starts.

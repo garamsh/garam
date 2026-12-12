@@ -50,14 +50,14 @@ The handoff's client is a fixed list of one, the console
 ([ADR-0245](./adr/0245-cowork-is-removed-and-documents-chat-and-mail-take-its-role.md)).
 An app is named by an identifier and never by an origin:
 `lib/platform-sdk-ts/src/handoff.ts` holds the list, and the site maps
-each identifier to `GARAM_CONSOLE_URL` (`site-web/src/lib/app-url.ts`). One off the list is refused. A return
-path is a path on the app it is for, under the rule
-`lib/platform-sdk-ts/src/return-path.ts` and
+each identifier to `GARAM_CONSOLE_URL` (`site-web/src/lib/app-url.ts`).
+One off the list is refused. A return path is a path on the app it is
+for, under the rule `lib/platform-sdk-ts/src/return-path.ts` and
 `platform/internal/api/return_path.go` both hold. A sign-in carries the
 app through `/login`: a provider sign-in holds the destination with its
-state, and a password sign-in goes to the app's origin. Either way the app starts the handoff again, and
-this time the site has a session to hand. `/register` stays the
-console's.
+state, and a password sign-in goes to the app's origin. Either way the
+app starts the handoff again, and this time the site has a session to
+hand. `/register` stays the console's.
 
 The session a redemption creates records the sign-in it came from
 (`sessions.handed_off_from`) and expires with it, and signing out or

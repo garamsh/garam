@@ -777,10 +777,10 @@ Built, as §A platform app's principal states it:
   organization that existed. The organization's deletion removes them by
   cascade.
 - **One deployment key for every organization**, published at codehub's
-  JWKS URL or held in the service keys file under the name `codehub`, at most two keys, RS256 as §A platform
-  app's principal states it. A deployment that configures no codehub key
-  authenticates no codehub installation, and nothing else about the
-  listener differs.
+  JWKS URL or held in the service keys file under the name `codehub`, at
+  most two keys, RS256 as §A platform app's principal states it. A
+  deployment that configures no codehub key authenticates no codehub
+  installation, and nothing else about the listener differs.
 - **The exchange** answers a codehub installation's assertion, with
   `audience` `policy`, the issuer's JWT whose `sub` is the
   installation. An unconfigured key, a replayed jti and

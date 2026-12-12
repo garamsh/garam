@@ -28,12 +28,12 @@ of its own (#1689), and the engine is removed (ADR-0177). The sections
 from Policy document to Policy attachment say what the engine did and
 where each part went.
 
-`policy/` holds the contract, the schema, the system tier, its stores
-of grants and entities, the access report and the binary.
+`policy/` holds the contract, the schema, the system tier, its stores of
+grants and entities, the access report and the binary.
 [ADR-0138](./adr/0138-a-caller-of-the-policy-service-presents-a-short-lived-signed-token-and-owners-write-entities-through-a-sequenced-rpc.md)
 states how a caller authenticates and how an owner writes, and
-`ApplyEntityChanges` serves that write. The platform signs its own
-calls with a minimal signer, and
+`ApplyEntityChanges` serves that write. The platform signs its own calls
+with a minimal signer, and
 [ADR-0141](./adr/0141-garam-is-an-oidc-issuer-that-exchanges-sessions-for-audience-bound-tokens-and-services-call-the-policy-service-directly.md)
 decides the issuer: garam is an OIDC issuer whose exchanged token a
 service verifies offline, and each service calls the policy service
@@ -41,11 +41,10 @@ directly under its own caller token, owning a Cedar namespace and
 feeding its own entities. Nothing of that issuer is built.
 [ADR-0140](./adr/0140-owners-feed-the-policy-service-from-a-dirty-set-of-entities-read-at-delivery-and-a-caller-is-a-closed-list-of-services.md)
 closes who may call: `platform` and each platform app's installation,
-every other `sub` refused, and each caller writing only the types it owns. The list
-is `policy/README.md` §Callers.
-ADR-0141 supersedes in part its §2: the platform asks for no app's
-checks, since an app asks the policy service itself, and the list stays
-closed and static.
+every other `sub` refused, and each caller writing only the types it
+owns. The list is `policy/README.md` §Callers. ADR-0141 supersedes in
+part its §2: the platform asks for no app's checks, since an app asks
+the policy service itself, and the list stays closed and static.
 
 The platform has a client that asks the policy service for a decision
 (`platform/internal/policydecision`, #1915): `Evaluate` and

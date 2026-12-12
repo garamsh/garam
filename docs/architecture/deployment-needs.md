@@ -129,11 +129,11 @@ Dockerfile under `deploy/local/`.
   `GARAM_POLICY_SIGNING_KEY_FILE` and `GARAM_POLICY_TOKEN_ISSUER` on the
   api and runs `garam policy-feed start` once the api's database is
   migrated (`deploy/local/docker-compose.yml`, the `policy-keys` and
-  `policy-feed` services). It also runs the machine listener and turns the
-  identity issuer on for the api and the listener (the
-  `machine-material` and `machine` services).
-  What it orders by `depends_on` is its own choice and is stated
-  under each entry's Before start.
+  `policy-feed` services). It also runs the machine listener and turns
+  the identity issuer on for the api and the listener (the
+  `machine-material` and `machine` services). What it orders by
+  `depends_on` is its own choice and is stated under each entry's Before
+  start.
 - The Go processes' only probe command is their own:
   `garam probe` and `policy probe <url>`, an HTTP GET
   that fails unless the answer is 200
@@ -282,10 +282,11 @@ owner's states the rule on what may stand in front of it.
   URL, a list or another string is refused as a bad client, and the
   operator exchange takes the URL form only
   (`platform/internal/operator/assertion.go`,
-  [machine-identity.md](./machine-identity.md) §A platform app's principal).
-  The token URL must still end in `/oauth/token` where the service keys
-  or the JWKS URLs are set (`identity.go:110-121`). An unknown organization answers 400
-  `unauthorized_client`; every other failure is `invalid_client`.
+  [machine-identity.md](./machine-identity.md) §A platform app's
+  principal). The token URL must still end in `/oauth/token` where the
+  service keys or the JWKS URLs are set (`identity.go:110-121`). An
+  unknown organization answers 400 `unauthorized_client`; every other
+  failure is `invalid_client`.
 - **Stop.** The TLS listener through `serveHTTP`, 10s as `serve api`;
   the health listener has no graceful stop (`machine.go:150,157`).
 - **Before start.** `garam migrate` complete; the same absence.

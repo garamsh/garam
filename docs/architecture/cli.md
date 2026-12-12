@@ -54,8 +54,8 @@ Every browser API operation becomes a command derived from
 
 `garam-cli/internal/cli/cligen` writes
 `garam-cli/internal/cli/commands.gen.go` from the platform's
-specification and `garam-cli/internal/cli/commands.yaml`, which
-`make -C garam-cli gen` runs and `make -C garam-cli check-gen` holds current.
+specification and `garam-cli/internal/cli/commands.yaml`, which `make -C
+garam-cli gen` runs and `make -C garam-cli check-gen` holds current.
 
 - **Grammar.** `garam <noun>... <verb> [arguments]`:
   - the nouns are the path's static segments;
@@ -64,9 +64,9 @@ specification and `garam-cli/internal/cli/commands.yaml`, which
     with `-` follows `--`;
   - a path that ends in its own verb names it once
     (`invitations accept <token>`);
-  - query parameters and body properties are kebab-case flags, an
-    object one as JSON or `@file`, and `--body` sends the whole body,
-    except where a body property is itself named `body`: the flag is that
+  - query parameters and body properties are kebab-case flags, an object
+    one as JSON or `@file`, and `--body` sends the whole body, except
+    where a body property is itself named `body`: the flag is that
     property's.
   - `commands.yaml` renames the few whose derived name reads badly.
 - **Sessions.** An operation the specification lets a caller reach

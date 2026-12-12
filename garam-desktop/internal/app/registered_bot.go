@@ -372,3 +372,16 @@ func IsolationOf(client *place.Client) func(ctx context.Context, kind participan
 		return "on_this_pc"
 	}
 }
+
+// registeredBots answers which bots are registered with an organization.
+type registeredBots struct {
+	registered registeredbot.Service
+}
+
+// Registered says whether bot is one registered with an organization,
+// in whatever state its registration is. The tools of the owner's
+// documents, products, orders, connectors and secrets are not served it.
+func (r registeredBots) Registered(ctx context.Context, bot string) (bool, error) {
+	_, _, found, err := r.registered.Standing(ctx, bot)
+	return found, err
+}

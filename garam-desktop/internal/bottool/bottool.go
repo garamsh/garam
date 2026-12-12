@@ -131,16 +131,35 @@ type service struct {
 	orders       Orders
 	connectors   Connectors
 	secrets      Secrets
+	// restricted says whether a bot is served the messaging tools alone.
+	restricted func(ctx context.Context, bot string) (bool, error)
+}
+
+// Option changes how NewService serves.
+type Option func(*service)
+
+// Restricting has the hub serve a bot for which restricted answers true
+// the messaging tools alone, the ones that reach its own chat and mail.
+// A bot registered with an organization is one: it is made from a SOUL
+// and holds nothing of the owner's, so the owner's documents, products,
+// orders, connectors and secrets are not served it (ADR-0258). An
+// answer it cannot read refuses the call.
+func Restricting(restricted func(ctx context.Context, bot string) (bool, error)) Option {
+	return func(s *service) { s.restricted = restricted }
 }
 
 // NewService returns the tools over messages, participants, documents,
 // products, connectors and secrets.
 func NewService(
 	messages Messages, participants Participants, documents Documents, products Products, orders Orders,
-	connectors Connectors, secrets Secrets,
+	connectors Connectors, secrets Secrets, options ...Option,
 ) Service {
-	return &service{
+	s := &service{
 		messages: messages, participants: participants, documents: documents, products: products, orders: orders,
 		connectors: connectors, secrets: secrets,
 	}
+	for _, o := range options {
+		o(s)
+	}
+	return s
 }

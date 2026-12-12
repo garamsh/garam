@@ -128,11 +128,24 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 	return answer
 }
 
+// messaging is the tools a restricted bot is served: those that reach
+// its own chat and mail.
+var messaging = []string{SendChat, SendMail, ListInbox, ReadMail, ListParticipants}
+
 func (s *service) call(ctx context.Context, c Call) Answer {
 	var (
 		value any
 		err   error
 	)
+	if s.restricted != nil && !slices.Contains(messaging, c.Name) {
+		limited, err := s.restricted(ctx, c.Bot)
+		if err != nil {
+			return failed(fmt.Sprintf("the hub could not tell what %q is served: %v", c.Bot, err))
+		}
+		if limited {
+			return failed(fmt.Sprintf("the hub does not serve %q to a bot registered with an organization", c.Name))
+		}
+	}
 	switch c.Name {
 	case SendChat:
 		value, err = s.send(ctx, c, message.KindChat)

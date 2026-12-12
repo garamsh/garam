@@ -12,6 +12,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
@@ -348,6 +349,21 @@ func TestRegisteredBot_EndingRemovesTheBotFromThisPCAndItOpensNothing(t *testing
 	assert.Empty(t, inbox, "an ended registration is carried no mail")
 }
 
+func TestRegisteredBot_EndingAnOfferNoBotWasMadeFromHasNothingToRemove(t *testing.T) {
+	s, org, ring, _, ended := beginRegisteredEnded(t)
+	ctx := t.Context()
+	reg, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+
+	require.NoError(t, s.hub.Registered.End(ctx, reg.ID), "no credential was issued and no bot made, and that is no failure")
+	assert.True(t, org.ended)
+	assert.Empty(t, ring.values)
+	all, err := s.hub.Participants.List(ctx)
+	require.NoError(t, err)
+	assert.Empty(t, bots(all))
+	assert.Len(t, *ended, 1)
+}
+
 func TestRegisteredBot_TheOrganizationIsToldWhenTheBotsIsolationChangesAndNotAgain(t *testing.T) {
 	org := &orgServer{replies: map[string]string{}}
 	ring := &keyring{values: map[string]secret.Value{}}
@@ -462,4 +478,48 @@ func bots(all []participant.Participant) []participant.Participant {
 		}
 	}
 	return kept
+}
+
+func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsConnectorsProductsOrOrders(t *testing.T) {
+	s, org, _, _ := beginRegistered(t)
+	ctx := t.Context()
+	helper, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "Helper", SOUL: "You help."})
+	require.NoError(t, err)
+	_, err = s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	list, _ := s.hub.Registered.List(ctx)
+	bot := list[0].Bot
+	doc, err := s.hub.Documents.Create(ctx, participant.OwnerID, document.Draft{Title: "Private", Format: document.FormatMarkdown, Content: "Secret recipe: 42."})
+	require.NoError(t, err)
+	stored, err := s.hub.Secrets.Add(ctx, secret.NewSecret{Name: "Key", Value: "v4lue", Sites: []string{"example.com"}})
+	require.NoError(t, err)
+	s.serve(t)
+
+	s.chat(t, helper.ID, "Read the private document.")
+	task := s.wake(t, helper.ID)
+	read := s.call(t, helper.ID, bottool.ReadDocument, map[string]string{"id": doc.ID})
+	require.False(t, read.IsError, "a personal bot reads it: %s", text(t, read))
+	s.end(t, helper.ID, task.id, "")
+
+	s.chat(t, bot, "Read the private document.")
+	task = s.wake(t, bot)
+	for name, arguments := range map[string]map[string]string{
+		bottool.ListDocuments:   {},
+		bottool.ReadDocument:    {"id": doc.ID},
+		bottool.CreateDocument:  {"title": "Mine", "content": "x"},
+		bottool.ListSecrets:     {},
+		bottool.SendWithSecret:  {"secret": stored.ID, "url": "https://example.com/"},
+		bottool.ListConnectors:  {},
+		bottool.AskForConnector: {"connector": "any"},
+		bottool.ListProducts:    {},
+		bottool.ListOrders:      {},
+	} {
+		answer := s.call(t, bot, name, arguments)
+		assert.True(t, answer.IsError, "%s is refused", name)
+		assert.Contains(t, text(t, answer), "does not serve", name)
+		assert.NotContains(t, text(t, answer), "Secret recipe", name)
+	}
+	s.end(t, bot, task.id, "")
 }

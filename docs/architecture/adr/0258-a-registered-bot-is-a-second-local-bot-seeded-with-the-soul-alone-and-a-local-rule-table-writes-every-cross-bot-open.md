@@ -59,22 +59,48 @@ decision on the default representative.
    and no other, the owner's included. The table is one function of
    `(subject, action, target, own)`, and a refusal is a typed error,
    not an empty list.
-6. **Every open of another bot is written, locally and then to the
-   organization.** `bot_access` keeps who opened what of which bot and
-   when. Opens by the same actor of the same target inside five minutes
-   are one entry, whose end moves, so reading a thread is not hundreds
-   of rows. An entry of a registered bot is sent to garam with the bot's
-   credential; one that fails, because garam.sh is down, stays unsent
-   and is sent by the carrier's next pass in batches of 50. The record
-   is kept whatever the network does.
+6. **Every open of another bot is written locally, and told to the
+   organization from a queue of its own.** `bot_access` keeps one row
+   for each open: who opened what of which bot and when. What is told
+   merges the opens by the same actor of the same target inside five
+   minutes into one entry, so reading a thread is not hundreds of
+   lines, but nothing is merged away locally. Each registered bot,
+   that is each organization, has its own queue. An entry garam.sh did
+   not take stays waiting and is retried with a persisted backoff, 30
+   seconds doubling to one hour; it is never dropped by age. One
+   organization failing holds back no other. A queue that keeps
+   failing is shown on that bot's access status (how many wait, since
+   when, the next try, why), not only in the log. An entry whose
+   registration ended is left in the record and no longer sent.
 7. **A personal bot's open of a registered bot's mailbox is shown to the
    owner on screen** as a notice, unless the owner
    already shows that organization that bot. The owner's own opens are
    not a notice.
-8. **Workspace opens are not in the table.** The desktop has no path by
-   which an actor reads another bot's workspace; the host sandbox and
-   the daemon refuse it (ADR-0253). A rule for a case the hub does not
-   serve would be a table that tests nothing.
+8. **Ending a registration removes the bot; it never becomes a personal
+   bot.** An ended bot is in no row of the table, so it opens nothing
+   and a standing the hub cannot read refuses too (the table fails
+   closed). On an end, by the owner or by the organization, the state
+   goes to ended first, then the bot is untagged, its credential
+   deleted (a registration with no credential issued is no error), the
+   Bot stopped and removed from the daemon, and the owner told on
+   screen that what it built belongs to the organization. The
+   participant row stays as history, because messages and the record
+   refer to it.
+9. **A change in how a registered bot is isolated is told to the
+   organization.** The registration keeps the isolation the
+   organization was last told, and a sync that finds the bot's
+   workspace kind reads otherwise sends it with the owner's session
+   (#2800). A desktop is always `member_pc`, so where it runs never
+   changes.
+10. **The table has two targets, the mailbox and the chat.** A workspace
+    target is dropped, as the host sandbox and the daemon refuse a
+    workspace read (ADR-0253) and the desktop has no path for one. The
+    document, connector and secret entries, and those of products and
+    orders, are not in the table either: they act by the calling bot,
+    and a registered bot is served the messaging tools alone, so each
+    is refused for it (`bottool.Restricting`), with a test for each
+    entry. A rule for a case the hub does not serve would be a table
+    that tests nothing.
 
 ## Consequences
 
@@ -82,8 +108,8 @@ decision on the default representative.
   and the one it is shown is a copy of a SOUL that holds nothing else.
 - The owner reads who opened a registered bot, and so does the
   organization, so the arrangement is checkable from both ends.
-- A registered bot that is ended loses its credential at once; its local
-  bot and the entries it wrote stay with the owner.
+- A registered bot that is ended loses its credential at once and is
+  removed from this PC; the entries it wrote stay with the owner.
 - The carrier polls. Mail waits up to 30 seconds, and a PC that is off
   receives it when it is on again.
 - Every message read now passes the table, so a new way to read a chat
@@ -94,8 +120,8 @@ decision on the default representative.
 
 - Owners ask for the representative to be chosen for them, or an
   organization asks for one it never received.
-- The five-minute window hides an open a reader meant to see, or the
-  record grows so that the trace is not read.
+- The five-minute merge of what is told hides an open a reader meant to
+  see, or the record grows so that the trace is not read.
 - A registered bot needs the owner's files to be useful, and owners
   copy them in by hand, which is the leak the SOUL-only rule exists to
   stop.

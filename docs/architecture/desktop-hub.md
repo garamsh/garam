@@ -724,15 +724,26 @@ Where the ADR is silent the hub decides (#2438):
   `internal/app/`'s `RegisteredBotService` binds request, invitations,
   answering, listing, refreshing and ending; `internal/account/`'s
   `RegisteredBots` speaks to garam, with the owner's session for the
-  handshake and the bot's credential for mail and the trace.
+  handshake (and for telling the organization how the bot is isolated
+  when that changes) and the bot's credential for mail and the trace.
+  Ending a registration, by either side, removes the bot from this PC
+  and tells the owner on screen (`registeredbot:ended`); it never
+  becomes a personal bot, and what it built belongs to the organization.
+  A registered bot is served the messaging tools alone
+  (`bottool.Restricting`).
 - `internal/botaccess/` is the one rule table for who opens whose chat
   or mailbox: the owner and a personal bot open another bot's, a
   registered bot opens its own and no other. Every read and send in
   `internal/app/` passes it (`Gated`, `WithAccess`); a refusal is
-  `botaccess.denied`. An open of another bot is written to `bot_access`,
-  coalesced when the same actor opens the same target within five
-  minutes, and told to the organization with the bot's credential;
-  entries garam.sh did not take are sent by the carrier's next pass. A
+  `botaccess.denied`; a standing that cannot be read refuses, and an
+  ended bot opens nothing. Every open of another bot is written to
+  `bot_access`, and told to the organization with the bot's credential
+  from a queue of that organization alone: opens by the same actor of
+  the same target within five minutes are merged when told, a failing
+  send is retried with a backoff of 30 seconds doubling to an hour and
+  is never dropped by age, one organization failing holds back no
+  other, and the failure shows on the bot's access status
+  (`AccessStatus`). A
   personal bot's open of a registered bot's mailbox is shown on screen
   as `botaccess:notice` unless the owner already shows that
   organization that bot

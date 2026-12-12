@@ -204,7 +204,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Products:      products,
 		Connectors:    connected,
 		Secrets:       secrets,
-		Tools: bottooldaemon.New(bottool.NewService(gated, participants, documents, products, orders, connected, secrets),
+		Tools: bottooldaemon.New(bottool.NewService(gated, participants, documents, products, orders, connected, secrets,
+			bottool.Restricting(registeredBots{registered}.Registered)),
 			participants, parts.Daemon, parts.Sleep),
 	}, nil
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -511,4 +512,29 @@ func TestCall_RefusesToReadADocumentThatIsNoCanvasAsOne(t *testing.T) {
 		assert.True(t, answer.Failed, name)
 		assert.Contains(t, answer.Text, "not a canvas", name)
 	}
+}
+
+func TestCall_ARestrictedBotIsServedTheMessagingToolsAlone(t *testing.T) {
+	restrict := func(limited bool, failure error) bottool.Option {
+		return bottool.Restricting(func(context.Context, string) (bool, error) { return limited, failure })
+	}
+	s := func(o bottool.Option) bottool.Service {
+		return bottool.NewService(&messages{}, participants{}, newDocuments(), newProducts(), &orders{}, owned(), nil, o)
+	}
+
+	refused := s(restrict(true, nil)).Call(t.Context(), call(bottool.ListDocuments, `{}`))
+	assert.True(t, refused.Failed)
+	assert.Contains(t, refused.Text, "does not serve")
+	connector := s(restrict(true, nil)).Call(t.Context(), call("c1"+bottool.Separator+"echo", `{}`))
+	assert.True(t, connector.Failed, "a connector's tool is refused too")
+	assert.Contains(t, connector.Text, "does not serve")
+
+	unreadable := s(restrict(false, errors.New("the table is locked"))).Call(t.Context(), call(bottool.ListDocuments, `{}`))
+	assert.True(t, unreadable.Failed, "what cannot be read refuses")
+	assert.Contains(t, unreadable.Text, "table is locked")
+
+	messaging := s(restrict(true, nil)).Call(t.Context(), call(bottool.ListParticipants, `{}`))
+	assert.False(t, messaging.Failed, messaging.Text)
+	free := s(restrict(false, nil)).Call(t.Context(), call(bottool.ListDocuments, `{}`))
+	assert.False(t, free.Failed, free.Text)
 }

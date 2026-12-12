@@ -21,6 +21,8 @@ var (
 	ErrNotRunning = errors.New("not running")
 	// ErrFileNotFound: a read of a path that holds no file (FILE-2).
 	ErrFileNotFound = errors.New("file not found")
+	// ErrFileTooLarge: a bounded read of a file longer than the bound the caller gave (READ-1).
+	ErrFileTooLarge = errors.New("file too large")
 	// ErrUnsupported: a call the implementation's Capabilities exclude (NET-1, SNAP-3).
 	ErrUnsupported = errors.New("unsupported")
 )

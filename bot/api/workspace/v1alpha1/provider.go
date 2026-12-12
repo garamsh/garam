@@ -7,7 +7,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.9.0"
+const SpecRelease = "0.10.0"
 
 // DataPath is where a workspace's data volume is mounted: what survives a stop, a start and a
 // restore is under it (DATA-1, SNAP-2).
@@ -82,4 +82,18 @@ type Capabilities struct {
 	// the Unix sockets the caller listens on in it. Without it, only a spec with none is taken
 	// (SOCK-1).
 	Sockets bool
+	// BoundedRead is whether the implementation also serves BoundedReader (release 0.10.0): a read
+	// that follows no symbolic link and fails past a bound the caller gives (READ-1).
+	BoundedRead bool
+}
+
+// BoundedReader is the read a caller makes of a file it does not trust the workspace to have
+// left alone: code in the workspace can plant a link where the caller reads, and can make a file
+// as large as its volume. An implementation that reports Capabilities.BoundedRead (release 0.10.0)
+// serves it, and a caller asserts for it after reading the capability (READ-1).
+type BoundedReader interface {
+	// ReadFileBounded returns the file at path, at most limit bytes of it, and follows no symbolic
+	// link at any component of the path, the last included (READ-1). limit is above zero, or the
+	// call is ErrInvalid. A file longer than limit is ErrFileTooLarge, and nothing of it is returned.
+	ReadFileBounded(ctx context.Context, name Name, path string, limit int64) ([]byte, error)
 }

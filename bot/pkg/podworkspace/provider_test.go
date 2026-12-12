@@ -151,7 +151,7 @@ func TestCapabilitiesFollowTheClusterAndTheConfiguration(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			caps, err := newFixture(t, tc.egress, tc.snapshots).provider.Capabilities(t.Context())
 			require.NoError(t, err)
-			assert.Equal(t, v1alpha1.Capabilities{Egress: tc.egress, Snapshot: tc.snapshots, Stdin: true, Labels: true}, caps)
+			assert.Equal(t, v1alpha1.Capabilities{Egress: tc.egress, Snapshot: tc.snapshots, Stdin: true, Labels: true, BoundedRead: true}, caps)
 		})
 	}
 }
@@ -260,6 +260,33 @@ func TestFileCallsGoThroughTheHelperAndNeverAShell(t *testing.T) {
 
 	_, err = f.provider.ReadFile(ctx, "one", "/proc/self/environ")
 	assert.ErrorIs(t, err, v1alpha1.ErrInvalid, "a system directory is refused before the Pod is reached")
+}
+
+func TestBoundedReadGoesThroughTheHelperWithItsLimitAndMapsItsExits(t *testing.T) {
+	f := newFixture(t, false, false)
+	ctx := t.Context()
+	_, _, err := f.provider.Create(ctx, "one", testSpec())
+	require.NoError(t, err)
+	f.run(t, "one")
+
+	f.guest.result = v1alpha1.ExecResult{Stdout: []byte("body")}
+	got, err := f.provider.ReadFileBounded(ctx, "one", "/workspace/MEMORY.md", 1048576)
+	require.NoError(t, err)
+	assert.Equal(t, []byte("body"), got)
+	assert.Equal(t, [][]string{{helperPath, "read", "/workspace/MEMORY.md", "1048576"}}, f.guest.commands)
+
+	for exit, want := range map[int32]error{exitFileNotFound: v1alpha1.ErrFileNotFound, exitLink: v1alpha1.ErrInvalid, exitTooLarge: v1alpha1.ErrFileTooLarge, exitUnsupported: v1alpha1.ErrUnsupported} {
+		f.guest.result = v1alpha1.ExecResult{ExitCode: exit}
+		_, err = f.provider.ReadFileBounded(ctx, "one", "/workspace/MEMORY.md", 10)
+		assert.ErrorIs(t, err, want, "helper exit %d", exit)
+	}
+
+	n := len(f.guest.commands)
+	_, err = f.provider.ReadFileBounded(ctx, "one", "/workspace/MEMORY.md", 0)
+	assert.ErrorIs(t, err, v1alpha1.ErrInvalid, "a limit of zero")
+	_, err = f.provider.ReadFileBounded(ctx, "one", "/proc/self/environ", 10)
+	assert.ErrorIs(t, err, v1alpha1.ErrInvalid, "a system directory")
+	assert.Len(t, f.guest.commands, n, "neither reached the Pod")
 }
 
 func TestExecBoundsTheCommandByItsTimeout(t *testing.T) {

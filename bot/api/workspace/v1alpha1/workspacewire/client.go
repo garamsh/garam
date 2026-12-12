@@ -3,6 +3,7 @@ package workspacewire
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"time"
@@ -43,7 +44,7 @@ func (c *Client) Capabilities(ctx context.Context) (v1alpha1.Capabilities, error
 		return v1alpha1.Capabilities{}, fromStatus(ctx, err)
 	}
 
-	return v1alpha1.Capabilities{Snapshot: r.GetSnapshot(), Egress: r.GetEgress(), Stdin: r.GetStdin(), Labels: r.GetLabels(), PublicNetwork: r.GetPublicNetwork(), HostTools: r.GetHostTools(), Sockets: r.GetSockets()}, nil
+	return v1alpha1.Capabilities{Snapshot: r.GetSnapshot(), Egress: r.GetEgress(), Stdin: r.GetStdin(), Labels: r.GetLabels(), PublicNetwork: r.GetPublicNetwork(), HostTools: r.GetHostTools(), Sockets: r.GetSockets(), BoundedRead: r.GetBoundedRead()}, nil
 }
 
 // Create implements v1alpha1.Provider.
@@ -167,9 +168,23 @@ func (c *Client) Exec(ctx context.Context, name v1alpha1.Name, req v1alpha1.Exec
 
 // ReadFile implements v1alpha1.Provider.
 func (c *Client) ReadFile(ctx context.Context, name v1alpha1.Name, path string) ([]byte, error) {
+	return c.read(ctx, &ReadFileRequest{Name: string(name), Path: path})
+}
+
+// ReadFileBounded implements v1alpha1.BoundedReader. A provider that does not report
+// Capabilities.BoundedRead answers ErrUnsupported.
+func (c *Client) ReadFileBounded(ctx context.Context, name v1alpha1.Name, path string, limit int64) ([]byte, error) {
+	if limit <= 0 {
+		return nil, fmt.Errorf("%w: a read's limit is above zero", v1alpha1.ErrInvalid)
+	}
+
+	return c.read(ctx, &ReadFileRequest{Name: string(name), Path: path, Limit: uint64(limit)})
+}
+
+func (c *Client) read(ctx context.Context, req *ReadFileRequest) ([]byte, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	stream, err := c.rpc.ReadFile(ctx, &ReadFileRequest{Name: string(name), Path: path})
+	stream, err := c.rpc.ReadFile(ctx, req)
 	if err != nil {
 		return nil, fromStatus(ctx, err)
 	}

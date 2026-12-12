@@ -45,6 +45,27 @@ type snapshot struct {
 
 var _ v1alpha1.Provider = (*Provider)(nil)
 
+// ReadFileBounded returns the file at file where it is at most limit bytes (READ-1). The fake holds
+// no link, so the bound alone is its own. It answers ErrUnsupported without Capabilities.BoundedRead,
+// the answer a caller that did not read the capability gets.
+func (p *Provider) ReadFileBounded(ctx context.Context, name v1alpha1.Name, file string, limit int64) ([]byte, error) {
+	if !p.caps.BoundedRead {
+		return nil, fmt.Errorf("%w: a bounded read", v1alpha1.ErrUnsupported)
+	}
+	if limit <= 0 {
+		return nil, fmt.Errorf("%w: a read's limit is above zero", v1alpha1.ErrInvalid)
+	}
+	content, err := p.ReadFile(ctx, name, file)
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(content)) > limit {
+		return nil, fmt.Errorf("%w: %s is %d bytes, past %d", v1alpha1.ErrFileTooLarge, file, len(content), limit)
+	}
+
+	return content, nil
+}
+
 // New returns an empty Provider offering caps.
 func New(caps v1alpha1.Capabilities) *Provider {
 	return &Provider{

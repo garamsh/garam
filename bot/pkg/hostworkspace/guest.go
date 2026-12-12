@@ -135,6 +135,40 @@ func (p *Provider) ReadFile(ctx context.Context, name v1alpha1.Name, path string
 	return nil, failure(res, "read "+path)
 }
 
+// ReadFileBounded returns the file at path, read by the helper through no link and at most limit
+// bytes of it (READ-1).
+func (p *Provider) ReadFileBounded(ctx context.Context, name v1alpha1.Name, path string, limit int64) ([]byte, error) {
+	if limit <= 0 {
+		return nil, fmt.Errorf("%w: a read's limit is above zero", v1alpha1.ErrInvalid)
+	}
+	if err := v1alpha1.CheckPath(path); err != nil {
+		return nil, err
+	}
+	_, proc, err := p.running(name)
+	if err != nil {
+		return nil, err
+	}
+	res, err := proc.guest.call(ctx, http.MethodGet, "/file", url.Values{"path": {path}, "limit": {strconv.FormatInt(limit, 10)}}, nil)
+	if err != nil {
+		return nil, fmt.Errorf("read %s in %s: %w", path, name, err)
+	}
+	defer res.Body.Close()
+	switch res.StatusCode {
+	case http.StatusOK:
+		return io.ReadAll(res.Body)
+	case guest.StatusFileNotFound:
+		return nil, fmt.Errorf("%w: %s", v1alpha1.ErrFileNotFound, path)
+	case guest.StatusLink:
+		return nil, fmt.Errorf("%w: %s passes through a link", v1alpha1.ErrInvalid, path)
+	case guest.StatusTooLarge:
+		return nil, fmt.Errorf("%w: %s is past %d bytes", v1alpha1.ErrFileTooLarge, path, limit)
+	case guest.StatusUnsupported:
+		return nil, fmt.Errorf("%w: the kernel cannot read %s without following a link", v1alpha1.ErrUnsupported, path)
+	}
+
+	return nil, failure(res, "read "+path)
+}
+
 // WriteFile replaces the file at path with content, written by the helper, which follows no link
 // (FILE-1, FILE-3, FILE-4).
 func (p *Provider) WriteFile(ctx context.Context, name v1alpha1.Name, path string, content []byte) error {

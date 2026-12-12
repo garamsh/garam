@@ -40,6 +40,8 @@ func Cases() []Case {
 		{Requirement: "FILE-1", Name: "a written file reads back whole", run: fileRoundTrip},
 		{Requirement: "FILE-1", Name: "a path that is not absolute and clean, or is a system directory, is refused", run: fileRefused},
 		{Requirement: "FILE-2", Name: "a read of a missing file is file not found", run: fileMissing},
+		{Requirement: "READ-1", Name: "a bounded read returns a file within its bound and refuses a longer one", run: readBounded},
+		{Requirement: "READ-1", Name: "a bounded read refuses a bound of zero, a path CheckPath refuses and a missing file", run: readBoundedRefused},
 		{Requirement: "FILE-4", Name: "a write creates the missing directories of its path", run: fileParents},
 		{Requirement: "ISO-1", Name: "one workspace does not see another's files", run: isolated},
 		{Requirement: "DIAL-1", Name: "dial reaches a spec port and refuses another", run: dial},
@@ -318,6 +320,58 @@ func fileParents(t *testing.T, e *env) {
 	if !bytes.Equal(got, want) {
 		t.Fatalf("ReadFile beside: %q, want %q", got, want)
 	}
+}
+
+// bounded is the provider's BoundedReader, or skips the case where it reports no BoundedRead.
+func bounded(t *testing.T, e *env) v1alpha1.BoundedReader {
+	t.Helper()
+	if !e.caps.BoundedRead {
+		t.Skip("the implementation offers no bounded read")
+	}
+	r, ok := e.Provider.(v1alpha1.BoundedReader)
+	if !ok {
+		t.Fatal("the implementation reports BoundedRead and is no BoundedReader")
+	}
+
+	return r
+}
+
+func readBounded(t *testing.T, e *env) {
+	r := bounded(t, e)
+	name := e.running(t, e.spec())
+	want := []byte("ten bytes!")
+	wantNoErr(t, "WriteFile", e.Provider.WriteFile(t.Context(), name, file, want))
+	got, err := r.ReadFileBounded(t.Context(), name, file, int64(len(want)))
+	wantNoErr(t, "ReadFileBounded at the file's length", err)
+	if !bytes.Equal(got, want) {
+		t.Fatalf("ReadFileBounded: %q, want %q", got, want)
+	}
+	got, err = r.ReadFileBounded(t.Context(), name, file, 1<<20)
+	wantNoErr(t, "ReadFileBounded well within its bound", err)
+	if !bytes.Equal(got, want) {
+		t.Fatalf("ReadFileBounded: %q, want %q", got, want)
+	}
+	got, err = r.ReadFileBounded(t.Context(), name, file, int64(len(want))-1)
+	wantErr(t, "ReadFileBounded one byte short", err, v1alpha1.ErrFileTooLarge)
+	if len(got) != 0 {
+		t.Fatalf("ReadFileBounded past its bound returned %d bytes, want none", len(got))
+	}
+}
+
+func readBoundedRefused(t *testing.T, e *env) {
+	r := bounded(t, e)
+	name := e.running(t, e.spec())
+	wantNoErr(t, "WriteFile", e.Provider.WriteFile(t.Context(), name, file, []byte("x"))) // control
+	for _, limit := range []int64{0, -1} {
+		_, err := r.ReadFileBounded(t.Context(), name, file, limit)
+		wantErr(t, fmt.Sprintf("ReadFileBounded(limit %d)", limit), err, v1alpha1.ErrInvalid)
+	}
+	for _, p := range []string{"workspace/relative.txt", v1alpha1.DataPath + "/../etc/x", "/", "/proc/self/environ"} {
+		_, err := r.ReadFileBounded(t.Context(), name, p, 10)
+		wantErr(t, "ReadFileBounded("+p+")", err, v1alpha1.ErrInvalid)
+	}
+	_, err := r.ReadFileBounded(t.Context(), name, v1alpha1.DataPath+"/absent.txt", 10)
+	wantErr(t, "ReadFileBounded of a missing file", err, v1alpha1.ErrFileNotFound)
 }
 
 func fileMissing(t *testing.T, e *env) {

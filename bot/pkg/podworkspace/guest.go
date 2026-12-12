@@ -32,6 +32,7 @@ const (
 	exitFileNotFound = 3
 	exitLink         = 4
 	exitUnsupported  = 5
+	exitTooLarge     = 6
 )
 
 // guest reaches into a workspace's Pod: the two calls of the Kubernetes API that are not plain
@@ -91,6 +92,38 @@ func (p *Provider) ReadFile(ctx context.Context, name v1alpha1.Name, path string
 		return res.Stdout, nil
 	case exitFileNotFound:
 		return nil, fmt.Errorf("%w: %s", v1alpha1.ErrFileNotFound, path)
+	}
+
+	return nil, fmt.Errorf("read %s: helper exit %d: %s", path, res.ExitCode, bytes.TrimSpace(res.Stderr))
+}
+
+// ReadFileBounded returns the file at path, read by the helper through no link and at most limit
+// bytes of it (READ-1).
+func (p *Provider) ReadFileBounded(ctx context.Context, name v1alpha1.Name, path string, limit int64) ([]byte, error) {
+	if limit <= 0 {
+		return nil, fmt.Errorf("%w: a read's limit is above zero", v1alpha1.ErrInvalid)
+	}
+	if err := v1alpha1.CheckPath(path); err != nil {
+		return nil, err
+	}
+	if _, err := p.running(ctx, name); err != nil {
+		return nil, err
+	}
+	res, err := p.guest.exec(ctx, string(name), []string{helperPath, "read", path, strconv.FormatInt(limit, 10)}, nil)
+	if err != nil {
+		return nil, err
+	}
+	switch res.ExitCode {
+	case 0:
+		return res.Stdout, nil
+	case exitFileNotFound:
+		return nil, fmt.Errorf("%w: %s", v1alpha1.ErrFileNotFound, path)
+	case exitLink:
+		return nil, fmt.Errorf("%w: %s passes through a symbolic link", v1alpha1.ErrInvalid, path)
+	case exitTooLarge:
+		return nil, fmt.Errorf("%w: %s is past %d bytes", v1alpha1.ErrFileTooLarge, path, limit)
+	case exitUnsupported:
+		return nil, fmt.Errorf("%w: read %s: %s", v1alpha1.ErrUnsupported, path, bytes.TrimSpace(res.Stderr))
 	}
 
 	return nil, fmt.Errorf("read %s: helper exit %d: %s", path, res.ExitCode, bytes.TrimSpace(res.Stderr))

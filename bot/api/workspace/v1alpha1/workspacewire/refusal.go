@@ -28,6 +28,7 @@ var refusals = []struct {
 	{v1alpha1.ErrDeleting, "deleting", codes.FailedPrecondition},
 	{v1alpha1.ErrNotRunning, "not-running", codes.FailedPrecondition},
 	{v1alpha1.ErrFileNotFound, "file-not-found", codes.NotFound},
+	{v1alpha1.ErrFileTooLarge, "file-too-large", codes.OutOfRange},
 	{v1alpha1.ErrUnsupported, "unsupported", codes.Unimplemented},
 }
 

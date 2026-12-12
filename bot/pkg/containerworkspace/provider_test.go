@@ -54,7 +54,7 @@ func TestCapabilities_ReportsWhatTheEngineCannotDoAsFalse(t *testing.T) {
 	caps, err := provider(t).Capabilities(t.Context())
 
 	require.NoError(t, err)
-	assert.Equal(t, v1alpha1.Capabilities{Stdin: true, Labels: true, Sockets: true}, caps)
+	assert.Equal(t, v1alpha1.Capabilities{Stdin: true, Labels: true, Sockets: true, BoundedRead: true}, caps)
 }
 
 func TestCapabilities_ReportsThePublicNetworkWhereThePlaceTurnsItOn(t *testing.T) {
@@ -64,7 +64,7 @@ func TestCapabilities_ReportsThePublicNetworkWhereThePlaceTurnsItOn(t *testing.T
 	caps, err := p.Capabilities(t.Context())
 
 	require.NoError(t, err)
-	assert.Equal(t, v1alpha1.Capabilities{Stdin: true, Labels: true, Sockets: true, Egress: true, PublicNetwork: true}, caps)
+	assert.Equal(t, v1alpha1.Capabilities{Stdin: true, Labels: true, Sockets: true, BoundedRead: true, Egress: true, PublicNetwork: true}, caps)
 }
 
 func TestCheckEgress_RefusesARuleOutsideThePlacesRule(t *testing.T) {

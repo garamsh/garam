@@ -78,6 +78,8 @@ func parseCapabilities(list string) (v1alpha1.Capabilities, error) {
 			caps.HostTools = true
 		case "sockets":
 			caps.Sockets = true
+		case "bounded-read":
+			caps.BoundedRead = true
 		default:
 			return caps, fmt.Errorf("unknown capability %q", capability)
 		}

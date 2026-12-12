@@ -1,5 +1,6 @@
 // Command workspacefile is the guest helper of the Pod and container workspace providers:
-// "workspacefile read <path>" writes the file to stdout, "workspacefile write <path>" replaces the
+// "workspacefile read <path>" writes the file to stdout, "workspacefile read <path> <limit>" does so
+// following no link and failing past limit bytes (interface 3's READ-1), "workspacefile write <path>" replaces the
 // file with stdin, "workspacefile install <dir>" copies the helper into dir, and "workspacefile dial
 // <port>" joins stdin and stdout to a TCP port on the workspace's loopback. The provider runs it in
 // the workspace through exec, so no image has to carry a shell or cat for the file calls
@@ -19,6 +20,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	"github.com/garamsh/garam/bot/pkg/guestfile"
 )
@@ -29,6 +31,7 @@ const (
 	exitFileNotFound = 3
 	exitLink         = 4
 	exitUnsupported  = 5
+	exitTooLarge     = 6
 )
 
 func main() {
@@ -37,8 +40,9 @@ func main() {
 
 func run(args []string, in io.Reader, out, errOut io.Writer) int {
 	filters := len(args) > 0 && (args[0] == "guard" || args[0] == "block")
-	if len(args) != 2 && !filters {
-		fmt.Fprintln(errOut, "usage: workspacefile read <path> | write <path> | install <dir> | dial <port> | guard <policy> ... | block <policy> ...")
+	bounded := len(args) == 3 && args[0] == "read"
+	if len(args) != 2 && !filters && !bounded {
+		fmt.Fprintln(errOut, "usage: workspacefile read <path> [<limit>] | write <path> | install <dir> | dial <port> | guard <policy> ... | block <policy> ...")
 		return exitFailure
 	}
 	var err error
@@ -48,7 +52,7 @@ func run(args []string, in io.Reader, out, errOut io.Writer) int {
 	case "block":
 		err = block(args[1:])
 	case "read":
-		err = readFile(args[1], out)
+		err = readFile(args[1:], out)
 	case "write":
 		err = guestfile.Write(args[1], in)
 	case "install":
@@ -68,6 +72,9 @@ func run(args []string, in io.Reader, out, errOut io.Writer) int {
 	if errors.Is(err, guestfile.ErrLink) {
 		return exitLink
 	}
+	if errors.Is(err, guestfile.ErrTooLarge) {
+		return exitTooLarge
+	}
 	if errors.Is(err, guestfile.ErrUnsupported) {
 		return exitUnsupported
 	}
@@ -75,7 +82,17 @@ func run(args []string, in io.Reader, out, errOut io.Writer) int {
 	return exitFailure
 }
 
-func readFile(path string, out io.Writer) error {
+// readFile reads args[0], whole, or with a limit args[1], at most that many bytes and through no link.
+func readFile(args []string, out io.Writer) error {
+	path := args[0]
+	if len(args) == 2 {
+		limit, err := strconv.ParseInt(args[1], 10, 64)
+		if err != nil || limit <= 0 {
+			return fmt.Errorf("limit %q is not a number above zero", args[1])
+		}
+
+		return guestfile.Read(path, limit, out)
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return err

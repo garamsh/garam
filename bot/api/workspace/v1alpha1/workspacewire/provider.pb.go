@@ -687,7 +687,9 @@ type CapabilitiesResponse struct {
 	// Release 0.8.0: a workspace runs the host's own tools, and a spec names no image (HOST-1).
 	HostTools bool `protobuf:"varint,6,opt,name=host_tools,json=hostTools,proto3" json:"host_tools,omitempty"`
 	// Release 0.9.0: a spec's socket_dirs are served (SOCK-1).
-	Sockets       bool `protobuf:"varint,7,opt,name=sockets,proto3" json:"sockets,omitempty"`
+	Sockets bool `protobuf:"varint,7,opt,name=sockets,proto3" json:"sockets,omitempty"`
+	// Release 0.10.0: ReadFile with a limit serves READ-1.
+	BoundedRead   bool `protobuf:"varint,8,opt,name=bounded_read,json=boundedRead,proto3" json:"bounded_read,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -767,6 +769,13 @@ func (x *CapabilitiesResponse) GetHostTools() bool {
 func (x *CapabilitiesResponse) GetSockets() bool {
 	if x != nil {
 		return x.Sockets
+	}
+	return false
+}
+
+func (x *CapabilitiesResponse) GetBoundedRead() bool {
+	if x != nil {
+		return x.BoundedRead
 	}
 	return false
 }
@@ -1440,9 +1449,12 @@ func (x *ExecResponse) GetExitCode() int32 {
 }
 
 type ReadFileRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Path  string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	// Release 0.10.0: above zero, the read is READ-1's bounded read of at most this many bytes.
+	// Zero is FILE-1's read.
+	Limit         uint64 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1489,6 +1501,13 @@ func (x *ReadFileRequest) GetPath() string {
 		return x.Path
 	}
 	return ""
+}
+
+func (x *ReadFileRequest) GetLimit() uint64 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
 }
 
 type ReadFileResponse struct {
@@ -2071,7 +2090,7 @@ const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fspec_release\x18\x02 \x01(\tR\vspecRelease\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\tR\aversion\"\x15\n" +
-	"\x13CapabilitiesRequest\"\xd8\x01\n" +
+	"\x13CapabilitiesRequest\"\xfb\x01\n" +
 	"\x14CapabilitiesResponse\x12\x1a\n" +
 	"\bsnapshot\x18\x01 \x01(\bR\bsnapshot\x12\x16\n" +
 	"\x06egress\x18\x02 \x01(\bR\x06egress\x12\x14\n" +
@@ -2080,7 +2099,8 @@ const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"\x0epublic_network\x18\x05 \x01(\bR\rpublicNetwork\x12\x1d\n" +
 	"\n" +
 	"host_tools\x18\x06 \x01(\bR\thostTools\x12\x18\n" +
-	"\asockets\x18\a \x01(\bR\asockets\"W\n" +
+	"\asockets\x18\a \x01(\bR\asockets\x12!\n" +
+	"\fbounded_read\x18\b \x01(\bR\vboundedRead\"W\n" +
 	"\rCreateRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x122\n" +
 	"\x04spec\x18\x02 \x01(\v2\x1e.garam.workspace.v1alpha1.SpecR\x04spec\"m\n" +
@@ -2117,10 +2137,11 @@ const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"\x06stderr\x18\x02 \x01(\fR\x06stderr\x12 \n" +
 	"\texit_code\x18\x03 \x01(\x05H\x00R\bexitCode\x88\x01\x01B\f\n" +
 	"\n" +
-	"_exit_code\"9\n" +
+	"_exit_code\"O\n" +
 	"\x0fReadFileRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\",\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x04R\x05limit\",\n" +
 	"\x10ReadFileResponse\x12\x18\n" +
 	"\acontent\x18\x01 \x01(\fR\acontent\"T\n" +
 	"\x10WriteFileRequest\x12\x12\n" +

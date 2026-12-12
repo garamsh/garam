@@ -96,8 +96,10 @@ type ExecResult struct {
 const (
 	// StatusFileNotFound is a read of a path that holds no file (FILE-2).
 	StatusFileNotFound = http.StatusNotFound
-	// StatusLink is a write whose path passes through a link (FILE-3).
+	// StatusLink is a write or a bounded read whose path passes through a link (FILE-3, READ-1).
 	StatusLink = http.StatusConflict
+	// StatusTooLarge is a bounded read of a file longer than its limit (READ-1).
+	StatusTooLarge = http.StatusRequestEntityTooLarge
 	// StatusUnsupported is a write the kernel cannot make while following no link.
 	StatusUnsupported = http.StatusNotImplemented
 )

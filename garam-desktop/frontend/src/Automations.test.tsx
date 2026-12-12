@@ -17,6 +17,7 @@ import {
   Kind,
   type Participant,
 } from "./hub";
+import { translate } from "./i18n";
 import { scheduleWords } from "./schedule";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
@@ -123,7 +124,7 @@ test("creates a weekly automation for the chosen bot and lists it", async () => 
   ).toBeTruthy();
   expect(within(row).getByText("Plan the week")).toBeTruthy();
   expect(within(row).getByText("Never")).toBeTruthy();
-  expect(within(row).getByText(/Mon 14 Dec, 08:30/)).toBeTruthy();
+  expect(within(row).getByText(/Mon, Dec 14,? 08:30/)).toBeTruthy();
 });
 
 test("keeps the form and says why when the hub refuses the text", async () => {
@@ -159,8 +160,8 @@ test("shows an automation's last firing and its next one", async () => {
   render(<Automations core={hubWith([daily])} />);
   const row = await screen.findByRole("listitem", { name: "Ada" });
   expect(within(row).getByText("Every day at 09:00")).toBeTruthy();
-  expect(within(row).getByText(/Fri 11 Dec, 09:00/)).toBeTruthy();
-  expect(within(row).getByText(/Sat 12 Dec, 09:00/)).toBeTruthy();
+  expect(within(row).getByText(/Fri, Dec 11,? 09:00/)).toBeTruthy();
+  expect(within(row).getByText(/Sat, Dec 12,? 09:00/)).toBeTruthy();
 });
 
 test("changes an automation's text and keeps the rest", async () => {
@@ -225,7 +226,7 @@ test("removes an automation only once the owner confirms", async () => {
 
 test("says a schedule in words", () => {
   const of = (schedule: Partial<Automation["schedule"]>) =>
-    scheduleWords({
+    scheduleWords((word, values) => translate("en", word, values), {
       every: Every.EveryDay,
       interval: 0,
       at: "",

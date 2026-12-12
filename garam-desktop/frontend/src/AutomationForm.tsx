@@ -10,15 +10,17 @@ import {
   type Participant,
   type Schedule,
 } from "./hub";
+import { useT } from "./i18n";
 import { message } from "./message";
+import type { Word } from "./messages.en";
 import { WEEKDAYS } from "./schedule";
 
 // The schedule's kinds, in the form's words.
-const KINDS: [Schedule["every"], string][] = [
-  [Every.EveryMinutes, "Every so many minutes"],
-  [Every.EveryHours, "Every so many hours"],
-  [Every.EveryDay, "Every day"],
-  [Every.EveryWeek, "On days of the week"],
+const KINDS: [Schedule["every"], Word][] = [
+  [Every.EveryMinutes, "automations.everyMinutes"],
+  [Every.EveryHours, "automations.everyHours"],
+  [Every.EveryDay, "automations.everyDay"],
+  [Every.EveryWeek, "automations.everyWeek"],
 ];
 
 const SELECT = "h-9 rounded-md border bg-background px-2 text-sm font-normal";
@@ -36,6 +38,7 @@ export function AutomationForm({
   save: (draft: AutomationDraft) => Promise<unknown>;
   cancel: () => void;
 }) {
+  const t = useT();
   const [bot, setBot] = useState(editing?.bot ?? bots[0]?.id ?? "");
   const [every, setEvery] = useState<Schedule["every"]>(
     editing?.schedule.every ?? Every.EveryDay,
@@ -65,7 +68,7 @@ export function AutomationForm({
       ? { every, interval: Number(interval), at: "", days: null }
       : { every, interval: 0, at, days: every === "weekly" ? days : null };
     save({ bot, schedule, text, on: editing?.on ?? true }).catch((error) => {
-      setFailure(`Couldn’t save the automation: ${message(error)}`);
+      setFailure(t("automations.saveFailed", { reason: message(error) }));
       setBusy(false);
     });
   };
@@ -73,12 +76,12 @@ export function AutomationForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-4 pt-2">
       <h1 className="text-2xl font-bold tracking-tight">
-        {editing ? "Change automation" : "New automation"}
+        {editing ? t("automations.formChange") : t("automations.new")}
       </h1>
       {/* Nothing changes under a save on its way. */}
       <fieldset disabled={busy} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Bot
+          {t("automations.bot")}
           <select
             value={bot}
             onChange={(event) => setBot(event.target.value)}
@@ -92,7 +95,7 @@ export function AutomationForm({
           </select>
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Repeats
+          {t("automations.repeats")}
           <select
             value={every}
             onChange={(event) =>
@@ -102,14 +105,16 @@ export function AutomationForm({
           >
             {KINDS.map(([kind, words]) => (
               <option key={kind} value={kind}>
-                {words}
+                {t(words)}
               </option>
             ))}
           </select>
         </label>
         {byInterval ? (
           <label className="flex flex-col gap-1.5 text-sm font-medium">
-            {every === "minutes" ? "Minutes between" : "Hours between"}
+            {every === "minutes"
+              ? t("automations.minutesBetween")
+              : t("automations.hoursBetween")}
             <Input
               type="number"
               min={1}
@@ -121,7 +126,7 @@ export function AutomationForm({
           </label>
         ) : (
           <label className="flex flex-col gap-1.5 text-sm font-medium">
-            At
+            {t("automations.at")}
             <Input
               type="time"
               value={at}
@@ -132,7 +137,7 @@ export function AutomationForm({
         )}
         {every === "weekly" && (
           <fieldset className="flex flex-col gap-1.5">
-            <legend className="text-sm font-medium">On</legend>
+            <legend className="text-sm font-medium">{t("automations.on")}</legend>
             <div className="flex flex-wrap gap-x-4 gap-y-2">
               {WEEKDAYS.map(([day, name]) => (
                 <label key={day} className="flex items-center gap-2 text-sm">
@@ -148,18 +153,18 @@ export function AutomationForm({
                     }
                     className="size-4 accent-primary"
                   />
-                  {name}
+                  {t(name)}
                 </label>
               ))}
             </div>
           </fieldset>
         )}
         <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Text
+          {t("automations.text")}
           <Textarea
             value={text}
             onChange={(event) => setText(event.target.value)}
-            placeholder="What you say to the bot each time"
+            placeholder={t("automations.textHint")}
             className="min-h-24 font-normal"
           />
         </label>
@@ -170,10 +175,14 @@ export function AutomationForm({
         )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={cancel}>
-            Cancel
+            {t("automations.cancel")}
           </Button>
           <Button type="submit" disabled={!complete}>
-            {busy ? "Saving…" : editing ? "Save" : "Create automation"}
+            {busy
+              ? t("automations.saving")
+              : editing
+                ? t("automations.save")
+                : t("automations.create")}
           </Button>
         </div>
       </fieldset>

@@ -1,36 +1,56 @@
 import { Every, type Schedule } from "./hub";
+import type { useFormat, useT } from "./i18n";
+import type { Word } from "./messages.en";
 
 // The weekdays Monday first, each with the core's number for it, which
-// counts from 0 for Sunday.
+// counts from 0 for Sunday, and the word for its name.
 export const WEEKDAYS = [
-  [1, "Monday"],
-  [2, "Tuesday"],
-  [3, "Wednesday"],
-  [4, "Thursday"],
-  [5, "Friday"],
-  [6, "Saturday"],
-  [0, "Sunday"],
-] as const;
+  [1, "schedule.monday"],
+  [2, "schedule.tuesday"],
+  [3, "schedule.wednesday"],
+  [4, "schedule.thursday"],
+  [5, "schedule.friday"],
+  [6, "schedule.saturday"],
+  [0, "schedule.sunday"],
+] as const satisfies readonly (readonly [number, Word])[];
+
+type Say = ReturnType<typeof useT>;
 
 // "Monday", "Monday and Friday", "Monday, Wednesday and Friday".
-const listed = (words: string[]) =>
+const listed = (t: Say, words: string[]) =>
   words.length < 2
     ? words.join("")
-    : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+    : t("schedule.and", {
+        rest: words.slice(0, -1).join(t("schedule.comma")),
+        last: words[words.length - 1],
+      });
 
 // A schedule in words: "Every 15 minutes", "Every day at 09:00" or
 // "Every Monday and Friday at 09:00".
-export function scheduleWords({ every, interval, at, days }: Schedule): string {
+export function scheduleWords(
+  t: Say,
+  { every, interval, at, days }: Schedule,
+): string {
   switch (every) {
     case Every.EveryMinutes:
-      return interval === 1 ? "Every minute" : `Every ${interval} minutes`;
+      return interval === 1
+        ? t("schedule.minute")
+        : t("schedule.minutes", { count: interval });
     case Every.EveryHours:
-      return interval === 1 ? "Every hour" : `Every ${interval} hours`;
+      return interval === 1
+        ? t("schedule.hour")
+        : t("schedule.hours", { count: interval });
     case Every.EveryDay:
-      return `Every day at ${at}`;
+      return t("schedule.day", { at });
     case Every.EveryWeek: {
       const on = WEEKDAYS.filter(([day]) => days?.includes(day));
-      return `Every ${listed(on.map(([, name]) => name))} at ${at}`;
+      return t("schedule.week", {
+        days: listed(
+          t,
+          on.map(([, name]) => t(name)),
+        ),
+        at,
+      });
     }
     default:
       // Go's zero value, which the core never answers.
@@ -38,9 +58,13 @@ export function scheduleWords({ every, interval, at, days }: Schedule): string {
   }
 }
 
-// A moment as "Sat 12 Dec, 09:00", in the computer's local time.
-export function moment(time: string): string {
-  return new Date(time).toLocaleString("en-GB", {
+// A moment as "Sat, Dec 12, 09:00 AM", in the computer's local time and
+// the person's language.
+export function moment(
+  format: ReturnType<typeof useFormat>,
+  time: string,
+): string {
+  return format.dateTime(time, {
     weekday: "short",
     day: "numeric",
     month: "short",

@@ -43,7 +43,7 @@ spec:
 {{- include "garam.containerSecurityContext" . }}
           env:
             {{- include "garam.databaseEnv" . | nindent 12 }}
-          resources: {{- toYaml .Values.policyFeed.resources | nindent 12 }}
+          resources: {{- toYaml (default .Values.migrate.resources .Values.policyFeed.resources) | nindent 12 }}
 ---
 {{- /*
 The Job's account is created in the same phase and at a lower weight, so

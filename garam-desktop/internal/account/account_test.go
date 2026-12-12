@@ -201,9 +201,9 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.mu.Unlock()
 		w.WriteHeader(http.StatusNoContent)
 	case len(parts) == 3 && parts[2] == "members":
-		members := []map[string]any{{"userGrn": "grn:user:u-9", "role": "owner", "since": time.Unix(0, 0)}}
+		members := []map[string]any{{"userGrn": "grn:user:u-9", "role": "owner", "since": time.Unix(0, 0).UTC()}}
 		if !f.unlisted {
-			members = append(members, map[string]any{"userGrn": "grn:user:u-1", "role": "admin", "since": time.Unix(0, 0)})
+			members = append(members, map[string]any{"userGrn": "grn:user:u-1", "role": "admin", "since": time.Unix(0, 0).UTC()})
 		}
 		send(w, members)
 	case len(parts) == 3 && parts[2] == "bot-usage":
@@ -233,7 +233,7 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		for i := off; i < len(f.agents) && i < off+100; i++ {
 			out = append(out, map[string]any{"grn": grn.New(parts[1], "bot", f.agents[i]).String(), "name": "bot " + f.agents[i],
 				"orgGrn": grn.Org(parts[1]).String(), "provisioningState": "ready", "runtimeState": "connected",
-				"provisioningSince": time.Unix(0, 0), "runtimeSince": time.Unix(0, 0), "createdAt": time.Unix(0, 0), "updatedAt": time.Unix(0, 0)})
+				"provisioningSince": time.Unix(0, 0).UTC(), "runtimeSince": time.Unix(0, 0).UTC(), "createdAt": time.Unix(0, 0).UTC(), "updatedAt": time.Unix(0, 0).UTC()})
 		}
 		send(w, out)
 	case len(parts) == 3 && parts[2] == "operators":
